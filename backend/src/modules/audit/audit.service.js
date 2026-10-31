@@ -1,3 +1,4 @@
+import { addDays } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import * as repository from './audit.repository.js';
 
@@ -12,6 +13,12 @@ export async function list(query) {
   if (query.entity) where.entity = query.entity;
   if (query.entityId) where.entityId = query.entityId;
   if (query.userId) where.userId = query.userId;
+  // Rentang tanggal dihitung dalam zona aplikasi (process.env.TZ), dari awal hari `from` sampai akhir hari `to`.
+  if (query.from || query.to) {
+    where.createdAt = {};
+    if (query.from) where.createdAt.gte = new Date(`${query.from}T00:00:00`);
+    if (query.to) where.createdAt.lt = new Date(`${addDays(query.to, 1)}T00:00:00`);
+  }
   if (query.search) where.OR = [{ action: { contains: query.search, mode: 'insensitive' } }, { reason: { contains: query.search, mode: 'insensitive' } }];
   const [items, total] = await repository.findMany(where, toPrismaPage(query));
   return { items, meta: pageMeta(query, total) };

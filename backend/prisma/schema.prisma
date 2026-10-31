@@ -634,6 +634,8 @@ model Participant {
   hubunganPemilik      AccountOwner?     @map("hubungan_pemilik")
   status               ParticipantStatus @default(menunggu_data)
   isMinor              Boolean           @default(false) @map("is_minor")
+  // Waktu peserta di bawah umur menyatakan orang tua/wali menyetujui pemakaian data, rekening, dan dokumennya.
+  persetujuanWaliAt    DateTime?         @map("persetujuan_wali_at") @db.Timestamptz(6)
   emailVerifiedAt      DateTime?         @map("email_verified_at") @db.Timestamptz(6)
   // Akun DBIS melekat pada peserta (bukan per sesi pembekalan), karena peserta bisa diundang ke lebih dari satu sesi.
   dbisStatus           DbisStatus        @default(belum) @map("dbis_status")

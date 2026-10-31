@@ -1,6 +1,8 @@
 # Dokumentasi API
 
-Semua endpoint di bawah `/api/v1`. Format respons dan error mengikuti instruksi bagian 3. Dokumen ini diperbarui di setiap fase; versi OpenAPI disusun di Fase 8.
+Semua endpoint di bawah `/api/v1`. Format respons dan error mengikuti instruksi bagian 3. Dokumen ini menjelaskan aturan bisnis per endpoint.
+
+Spesifikasi OpenAPI 3.1 ada di `docs/openapi.json`, dibangkitkan dari route dan skema zod server dengan `npm run docs:openapi --workspace=backend`. Isinya mencakup parameter, body, peran, dan rate limit. File ini bisa diimpor ke Postman, Insomnia, atau Swagger Editor. Test `tests/openapi.test.js` gagal bila route berubah tetapi file belum dibangkitkan ulang.
 
 ## Autentikasi
 
@@ -26,7 +28,7 @@ Semua endpoint di bawah `/api/v1`. Format respons dan error mengikuti instruksi 
 | `GET /notifications/outbox` | admin, hrd | Daftar outbox. Query `page, limit, search, sort, status, channel`. Isi email tidak ikut dikirim |
 | `POST /notifications/:id/retry` | admin, hrd | Kirim ulang notifikasi berstatus `failed` |
 | `POST /notifications/test-email` | admin | Body `{ recipient }`. Memasukkan email uji coba ke outbox |
-| `GET /audit-logs` | admin, hrd | Query `page, limit, search, sort, entity, entityId, userId` |
+| `GET /audit-logs` | admin, hrd | Query `page, limit, search, sort, entity, entityId, userId, from, to` (`YYYY-MM-DD`, hari penuh WIB; `from`/`to` ditambahkan di Fase 8) |
 
 ## Endpoint Fase 1
 
@@ -111,8 +113,8 @@ Nomor surat mengikuti `settings.letter_number_format` (bawaan `{nomor}/{jenis}/P
 | `POST /participants/:id/documents/:type/verify` | admin, hrd | Body `{ status: terverifikasi|ditolak, note? }`; `note` wajib saat ditolak |
 | `POST /participants/:id/data-complete` | admin, hrd | Menunggu Data → Data Lengkap. Syarat: identitas, kontak (HP wali bila di bawah 18 tahun), rekening, dan semua dokumen wajib terverifikasi; jika belum, `DATA_INCOMPLETE` berisi daftar yang kurang |
 | `POST /participants/:id/data-link` | admin, hrd | Kirim tautan data diri baru (hanya saat Menunggu Data) |
-| `GET /public/participant-form/:token` | token | Isian awal, daftar dokumen wajib/opsional beserta status dan catatan penolakan, daftar bank, rekening tersimpan disamarkan |
-| `POST /public/participant-form/:token` | token, rate limit 10/15 menit | Multipart: `tempatLahir, tanggalLahir, alamat, phone, phoneWali, bankName, noRekening (kosong = tidak diubah), namaPemilikRekening, hubunganPemilik`, file `kartu_pelajar, kk, ktp, bpjs_tk`. Tautan sekali pakai |
+| `GET /public/participant-form/:token` | token, rate limit 60/menit | Isian awal, daftar dokumen wajib/opsional beserta status dan catatan penolakan, daftar bank, rekening tersimpan disamarkan |
+| `POST /public/participant-form/:token` | token, rate limit 10/15 menit | Multipart: `tempatLahir, tanggalLahir, alamat, phone, phoneWali, bankName, noRekening (kosong = tidak diubah), namaPemilikRekening, hubunganPemilik, persetujuanWali` (`true` wajib untuk peserta di bawah 18 tahun, ditambahkan di Fase 8), file `kartu_pelajar, kk, ktp, bpjs_tk`. Tautan sekali pakai |
 
 Tautan data diri dikirim otomatis saat pelamar diterima (`settings.data_form_ttl_days`). Bank harus dari daftar `backend/src/config/banks.js`; nama e-wallet ditolak dengan pesan khusus. Nomor rekening disimpan terenkripsi AES-256-GCM (`DATA_ENCRYPTION_KEY`). `is_minor` dihitung dari tanggal lahir. Dokumen peserta hanya bisa diunduh HRD dan admin.
 
@@ -151,7 +153,12 @@ Tautan data diri dikirim otomatis saat pelamar diterima (`settings.data_form_ttl
 | `POST /letters/:id/send` | admin, hrd | Disetujui → Terkirim. Penerima: kontak sekolah (permohonan); peserta dan kontak sekolah/pemohon (surat tentang peserta). Tanpa email kontak → `NO_RECIPIENT` |
 | `GET /letters` | admin, hrd | Filter tambahan `status, participantId` |
 
-## Job harian
+## Endpoint Fase 8
+
+| Metode dan path | Akses | Keterangan |
+|---|---|---|
+| `GET /dashboard/summary` | admin, hrd | Ringkasan monitoring tanpa cache. `kuota` (kebutuhan Dibuka: jumlah, terisi, sisa, 10 batas pendaftaran terdekat), `kebutuhan`/`pelamar`/`peserta` (jumlah per status, termasuk 0), `akanSelesai` (Siap Mulai/Aktif yang selesai dalam 30 hari), `dokumen` (menunggu verifikasi, belum unggah dokumen wajib, ditolak, total Menunggu Data), `mou` (aktif yang berakhir dalam ambang terbesar `settings.mou_reminder_days`), `notifikasi` (jumlah gagal dan tertunda, 5 kegagalan terakhir tanpa isi email) |
+
 
 | Jadwal (WIB) | Job |
 |---|---|

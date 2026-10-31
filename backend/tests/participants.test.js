@@ -47,7 +47,7 @@ async function newLink(participant) {
 
 const validFields = (extra = {}) => ({
   tempatLahir: 'Bekasi', tanggalLahir: yearsAgo(16), alamat: 'Jl. Melati No. 5, Bekasi', phone: '081234567890', phoneWali: '081298765432',
-  bankName: 'Bank Rakyat Indonesia (BRI)', noRekening: '123456789012', namaPemilikRekening: 'Siti Aminah', hubunganPemilik: 'orang_tua', ...extra,
+  bankName: 'Bank Rakyat Indonesia (BRI)', noRekening: '123456789012', namaPemilikRekening: 'Siti Aminah', hubunganPemilik: 'orang_tua', persetujuanWali: 'true', ...extra,
 });
 function submit(token, fields, docs = { kartu_pelajar: png, kk: png }) {
   let req = api().post(`/api/v1/public/participant-form/${token}`);
@@ -78,6 +78,9 @@ describe('form data diri lewat tautan', () => {
     expect(ewallet.body.error.details).toContainEqual({ field: 'bankName', message: 'Rekening e-wallet tidak diterima. Gunakan rekening bank atas nama sendiri atau orang tua.' });
     expect((await submit(token, validFields({ bankName: 'Bank Antah Berantah' }))).body.error.details[0]).toEqual({ field: 'bankName', message: 'Pilih bank dari daftar.' });
     expect((await submit(token, validFields({ phoneWali: '' }))).body.error.details[0].field).toBe('phoneWali');
+    expect((await submit(token, validFields({ persetujuanWali: 'false' }))).body.error.details[0]).toEqual({ field: 'persetujuanWali', message: 'Peserta di bawah 18 tahun wajib menyatakan persetujuan orang tua atau wali.' });
+    // Peserta dewasa tidak perlu menyatakan persetujuan wali.
+    expect((await submit(token, validFields({ tanggalLahir: yearsAgo(19), persetujuanWali: '', phoneWali: '' }), {})).body.error.details.map((x) => x.field)).toEqual(['dokumen.kartu_pelajar', 'dokumen.kk']);
     const noDocs = await submit(token, validFields(), {});
     expect(noDocs.body.error.details.map((x) => x.field)).toEqual(['dokumen.kartu_pelajar', 'dokumen.kk']);
     const wrongType = await submit(token, validFields(), { kartu_pelajar: png, kk: Buffer.from('bukan gambar') });
@@ -95,6 +98,7 @@ describe('form data diri lewat tautan', () => {
     expect(row.noRekening).not.toContain('123456789012');
     expect(row).toMatchObject({ isMinor: true, tempatLahir: 'Bekasi', bankName: 'Bank Rakyat Indonesia (BRI)', status: 'menunggu_data' });
     expect(row.emailVerifiedAt).toBeInstanceOf(Date);
+    expect(row.persetujuanWaliAt).toBeInstanceOf(Date);
     expect(row.documents.map((x) => [x.type, x.status]).sort()).toEqual([['kartu_pelajar', 'diunggah'], ['kk', 'diunggah']]);
     expect((await api().get(`/api/v1/public/participant-form/${token}`)).status).toBe(404);
     expect((await submit(token, validFields())).status).toBe(404);

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate, authorize } from '../../middleware/auth.js';
-import { applyLimiter } from '../../middleware/rate-limit.js';
+import { applyLimiter, publicLimiter } from '../../middleware/rate-limit.js';
 import { namedFiles } from '../../middleware/upload.js';
 import { validate } from '../../middleware/validate.js';
 import { asyncHandler } from '../../utils/async-handler.js';
@@ -24,7 +24,7 @@ participantsRouter.post('/:id/data-link', staff, validate(byId), asyncHandler(co
 
 // Form data diri lewat tautan token, tanpa login.
 export const participantFormRouter = Router();
-participantFormRouter.get('/:token', validate({ params: schema.tokenParams }), asyncHandler(controller.getForm));
+participantFormRouter.get('/:token', publicLimiter, validate({ params: schema.tokenParams }), asyncHandler(controller.getForm));
 participantFormRouter.post(
   '/:token',
   applyLimiter,

@@ -11,7 +11,7 @@ import { promoteIfReady } from '../participants/participants.service.js';
 import * as service from './dbis.service.js';
 
 // File impor CSV tidak bisa dikenali dari isinya, jadi dibatasi ukuran dan ekstensinya saja.
-const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 1024 * 1024, files: 1 } }).single('file');
+const csvUpload = Object.assign(multer({ storage: multer.memoryStorage(), limits: { fileSize: 1024 * 1024, files: 1 } }).single('file'), { openapi: { files: ['file'] } });
 const logsQuery = listQuery(['createdAt'], '-createdAt').extend({ entity: z.string().max(50).optional(), entityId: z.coerce.number().int().positive().optional() });
 
 const router = Router();

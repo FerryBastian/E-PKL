@@ -7,6 +7,7 @@ import orientationsRoutes from './modules/orientations/orientations.routes.js';
 import reportsRoutes from './modules/reports/reports.routes.js';
 import { extensionsRouter, participantFormRouter, participantsRouter } from './modules/participants/participants.routes.js';
 import auditRoutes from './modules/audit/audit.routes.js';
+import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import filesRoutes from './modules/files/files.routes.js';
 import healthRoutes from './modules/health/health.routes.js';
@@ -19,30 +20,35 @@ import requestsRoutes from './modules/requests/requests.routes.js';
 import usersRoutes, { schoolAccountsRouter } from './modules/users/users.routes.js';
 
 const router = Router();
-router.use('/health', healthRoutes);
-router.use('/auth', authRoutes);
-router.use('/files', filesRoutes);
-router.use('/settings', settingsRoutes);
-router.use('/users', usersRoutes);
-router.use('/school-accounts', schoolAccountsRouter);
-router.use('/divisions', divisionsRouter);
-router.use('/workshops', workshopsRouter);
-router.use('/majors', majorsRouter);
-router.use('/schools', schoolsRouter);
-router.use('/mou', mouRouter);
-router.use('/mou-proposals', proposalsRouter);
-router.use('/requests', requestsRoutes);
-router.use('/applications', applicationsRoutes);
-router.use('/application-students', applicantsRouter);
-router.use('/interviews', interviewsRouter);
-router.use('/letters', lettersRoutes);
-router.use('/participants', participantsRouter);
-router.use('/extension-requests', extensionsRouter);
-router.use('/orientations', orientationsRoutes);
-router.use('/dbis', dbisRoutes);
-router.use('/reports', reportsRoutes);
-router.use('/public/participant-form', participantFormRouter);
-router.use('/public', publicRoutes);
-router.use('/notifications', notificationsRoutes);
-router.use('/audit-logs', auditRoutes);
+// Daftar mount juga dibaca scripts/openapi.js untuk menyusun dokumentasi API.
+export const mounts = [
+  ['/health', healthRoutes],
+  ['/auth', authRoutes],
+  ['/files', filesRoutes],
+  ['/settings', settingsRoutes],
+  ['/users', usersRoutes],
+  ['/school-accounts', schoolAccountsRouter],
+  ['/divisions', divisionsRouter],
+  ['/workshops', workshopsRouter],
+  ['/majors', majorsRouter],
+  ['/schools', schoolsRouter],
+  ['/mou', mouRouter],
+  ['/mou-proposals', proposalsRouter],
+  ['/requests', requestsRoutes],
+  ['/applications', applicationsRoutes],
+  ['/application-students', applicantsRouter],
+  ['/interviews', interviewsRouter],
+  ['/letters', lettersRoutes],
+  ['/participants', participantsRouter],
+  ['/extension-requests', extensionsRouter],
+  ['/orientations', orientationsRoutes],
+  ['/dbis', dbisRoutes],
+  ['/reports', reportsRoutes],
+  ['/public/participant-form', participantFormRouter],
+  ['/public', publicRoutes],
+  ['/notifications', notificationsRoutes],
+  ['/audit-logs', auditRoutes],
+  ['/dashboard', dashboardRoutes],
+];
+for (const [path, mounted] of mounts) router.use(path, mounted);
 export default router;

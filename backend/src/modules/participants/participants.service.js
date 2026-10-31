@@ -247,6 +247,7 @@ export async function submitForm(rawToken, body, uploads = {}) {
   if (body.tanggalLahir >= today() || age > 60) details.push({ field: 'tanggalLahir', message: 'Periksa kembali tanggal lahir.' });
   const isMinor = age < 18;
   if (isMinor && !body.phoneWali) details.push({ field: 'phoneWali', message: 'Peserta di bawah 18 tahun wajib mencantumkan nomor HP orang tua atau wali.' });
+  if (isMinor && !body.persetujuanWali) details.push({ field: 'persetujuanWali', message: 'Peserta di bawah 18 tahun wajib menyatakan persetujuan orang tua atau wali.' });
 
   const { wajib, opsional } = await settings.get('participant_documents');
   for (const type of wajib) {
@@ -275,6 +276,7 @@ export async function submitForm(rawToken, body, uploads = {}) {
     const data = {
       tempatLahir: body.tempatLahir, tanggalLahir: body.tanggalLahir, alamat: body.alamat, phone: body.phone, phoneWali: body.phoneWali || null,
       bankName: bank, namaPemilikRekening: body.namaPemilikRekening, hubunganPemilik: body.hubunganPemilik, isMinor,
+      persetujuanWaliAt: isMinor ? new Date() : null,
       emailVerifiedAt: participant.emailVerifiedAt ?? new Date(),
     };
     if (body.noRekening) data.noRekening = encrypt(body.noRekening);
@@ -282,7 +284,7 @@ export async function submitForm(rawToken, body, uploads = {}) {
     for (const [type, file] of Object.entries(savedFiles)) await repository.upsertDocument(participant.id, type, file.id, tx);
     await audit.log(tx, {
       entity: 'participants', entityId: participant.id, action: 'data_diri',
-      newValue: { ...Object.fromEntries(PERSONAL_FIELDS.map((f) => [f, data[f] ?? null])), bankName: bank, noRekening: body.noRekening ? maskTail(body.noRekening) : 'tidak diubah', dokumen: Object.keys(savedFiles) },
+      newValue: { ...Object.fromEntries(PERSONAL_FIELDS.map((f) => [f, data[f] ?? null])), bankName: bank, noRekening: body.noRekening ? maskTail(body.noRekening) : 'tidak diubah', persetujuanWali: isMinor, dokumen: Object.keys(savedFiles) },
     });
   });
   return { kodePeserta: participant.kodePeserta };

@@ -58,5 +58,6 @@ export const dataFormBody = z.object({
   bankName: z.string().trim().min(1).max(100),
   noRekening: z.union([z.literal(''), z.string().trim().regex(/^\d{6,20}$/, { message: 'Nomor rekening berisi 6 sampai 20 angka, tanpa spasi atau tanda.' })]).optional(),
   namaPemilikRekening: z.string().trim().min(1).max(120),
-  hubunganPemilik: z.enum(['sendiri', 'orang_tua'], { errorMap: () => ({ message: 'Pilih pemilik rekening: sendiri atau orang tua.' }) }),
+  hubunganPemilik: z.enum(['sendiri', 'orang_tua'], { error: 'Pilih pemilik rekening: sendiri atau orang tua.' }),
+  persetujuanWali: z.enum(['true', 'false', '']).optional().transform((v) => v === 'true'),
 });

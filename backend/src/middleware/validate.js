@@ -1,7 +1,8 @@
 import { AppError } from '../utils/app-error.js';
 
 // Hasil parse menggantikan req.body/params; query disimpan di req.validatedQuery karena req.query di Express 5 hanya getter.
-export const validate = (schemas) => (req, res, next) => {
+// Skema ditempel ke middleware (`openapi`) supaya scripts/openapi.js bisa membaca skema yang benar-benar dipakai.
+export const validate = (schemas) => Object.assign((req, res, next) => {
   const details = [];
   const parsed = {};
   for (const part of ['body', 'query', 'params']) {
@@ -15,4 +16,4 @@ export const validate = (schemas) => (req, res, next) => {
   if (parsed.params) req.params = parsed.params;
   if (parsed.query) req.validatedQuery = parsed.query;
   next();
-};
+}, { openapi: { schemas } });

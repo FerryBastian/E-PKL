@@ -23,8 +23,8 @@ export const authenticate = asyncHandler(async (req, res, next) => {
   next();
 });
 
-export const authorize = (...roles) => (req, res, next) => {
+export const authorize = (...roles) => Object.assign((req, res, next) => {
   if (!req.user) return next(unauthorized());
   if (!roles.includes(req.user.role)) return next(new AppError('Anda tidak memiliki akses ke fitur ini.', 403, 'FORBIDDEN'));
   next();
-};
+}, { openapi: { roles } });

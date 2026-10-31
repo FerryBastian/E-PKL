@@ -2,7 +2,7 @@
 
 Sistem digitalisasi PKL. Stack: Vue 3 + Vite + Tailwind CSS 4 (frontend), Express 5 + Prisma + PostgreSQL (backend), dalam satu npm workspace.
 
-Dokumen acuan ada di `docs/`: ruang lingkup dan fase di `instruksi-alur-pengeerjaan.md`, tampilan di `DESIGN.md` dan `warna.md`, endpoint di `api.md`, riwayat perubahan di `riwayat-pengerjaan.md`.
+Dokumen acuan ada di `docs/`: ruang lingkup dan fase di `instruksi-alur-pengeerjaan.md`, tampilan di `DESIGN.md` dan `warna.md`, endpoint di `api.md` dan `openapi.json`, hasil review keamanan dan uji beban di `keamanan.md`, riwayat perubahan di `riwayat-pengerjaan.md`.
 
 ## Setup
 
@@ -40,6 +40,12 @@ npm run lint
 ```
 
 Test backend menerapkan migration ke database `_test` lalu mengosongkan tabel di setiap test. Database yang namanya tidak berakhiran `_test` tidak akan disentuh.
+
+Setelah menambah atau mengubah route atau skema validasi, bangkitkan ulang dokumentasi OpenAPI:
+
+```bash
+npm run docs:openapi --workspace=backend    # menulis docs/openapi.json
+```
 
 ## Struktur
 

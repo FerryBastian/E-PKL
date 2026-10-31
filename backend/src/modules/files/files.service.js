@@ -62,8 +62,8 @@ export async function storeGenerated({ buffer, originalName, mime, ext, category
   }, db);
 }
 
-// Fase 0: HRD dan admin melihat semua file, pengguna lain hanya file unggahannya sendiri.
-// Modul berikutnya (dokumen peserta, MOU) menambah aturannya di sini.
+// HRD dan admin melihat semua file, termasuk dokumen peserta yang diunggah lewat form tanpa login.
+// Pengguna lain (sekolah, divisi) hanya file unggahannya sendiri.
 export function canAccess(user, file) {
   if (user.role === 'admin' || user.role === 'hrd') return true;
   return file.uploadedBy === user.id;

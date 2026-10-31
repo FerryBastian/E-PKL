@@ -30,6 +30,34 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 8 backend: review keamanan, dashboard, OpenAPI, uji beban
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** menyelesaikan bagian backend Fase 8 (instruksi bagian 10): ringkasan dashboard, review keamanan terhadap bagian 12, uji beban ringan, dokumentasi API, dan checklist bagian 13.
+
+**Perubahan:**
+
+- `backend/src/modules/dashboard/*`: endpoint baru `GET /dashboard/summary` (admin, hrd). Isinya kuota dibuka/terisi/sisa per kebutuhan, jumlah per status kebutuhan/pelamar/peserta, peserta selesai dalam 30 hari, kelengkapan dokumen, MOU hampir habis, dan notifikasi gagal/tertunda.
+- `backend/src/modules/audit/audit.schema.js`, `audit.service.js`: filter `from`/`to` (hari penuh zona aplikasi) untuk halaman audit log.
+- `backend/src/config/zod.js`, `backend/package.json`, `package-lock.json`: zod 3.25 ke 4.6.7 (GHSA-mrhx-c7xc-m3w5, high). Error map Bahasa Indonesia ditulis ulang dengan `z.config({ customError })`.
+- `backend/src/modules/participants/participants.schema.js`: opsi `errorMap` di `z.enum` diganti `error` (API zod 4); field `persetujuanWali` di form data diri.
+- `backend/prisma/schema.prisma`, migration `20261031070321_persetujuan_wali`: kolom `participants.persetujuan_wali_at`.
+- `backend/src/modules/participants/participants.service.js`: persetujuan orang tua/wali wajib untuk peserta di bawah 18 tahun (instruksi 12 butir 8), waktunya disimpan dan tercatat di audit log.
+- `backend/src/middleware/request-log.js`: `redactPath()` menyamarkan token tautan di path log.
+- `backend/src/modules/participants/participants.routes.js`: `GET /public/participant-form/:token` diberi `publicLimiter`.
+- `backend/src/modules/files/files.service.js`: komentar aturan akses file diperbarui (tidak lagi menyebut Fase 0).
+- `backend/src/routes.js`: daftar mount diekspor sebagai `mounts` untuk generator OpenAPI.
+- `backend/src/middleware/validate.js`, `auth.js`, `upload.js`, `backend/src/modules/dbis/dbis.routes.js`: middleware menempelkan metadata `openapi` (skema, peran, field file) tanpa mengubah perilakunya.
+- `backend/scripts/openapi.js`, script `docs:openapi`: membangkitkan `docs/openapi.json` (OpenAPI 3.1, 105 operasi) dari route dan skema zod. Lint ikut memeriksa folder `scripts`.
+- `backend/tests/dashboard.test.js`, `tests/openapi.test.js`, `tests/participants.test.js`: test dashboard, filter tanggal audit, kesesuaian file OpenAPI, daftar endpoint publik yang dikunci, dan persetujuan wali.
+- `docs/keamanan.md`: laporan review bagian 12, temuan yang diperbaiki, keputusan dependency, hasil uji beban, bukti migration dari database kosong, dan checklist bagian 13.
+- `docs/api.md`, `docs/openapi.json`, `README.md`: endpoint Fase 8, rujukan OpenAPI, dan perintah `docs:openapi`.
+
+**Verifikasi:** `npm test --workspace=backend`: 133 lulus, 0 gagal (17 berkas). `npm run lint` bersih. `prisma migrate deploy` ke database baru `pkl_db_bersih` menerapkan 10 migration, lalu `prisma db seed` berhasil. Uji beban 20 koneksi paralel x 10 detik pada 3.000 peserta dan 20.000 audit log: 0 gagal, p95 dari 50 ms (`/mou/expiring`) sampai 288 ms (`/dashboard/summary`). Rate limit publik memberi 429 pada permintaan ke-61. Database `pkl_db_bersih` dihapus setelah uji.
+
+**Catatan:** dua temuan `npm audit` diterima dengan alasan tertulis di `docs/keamanan.md`: `deepmerge-ts` lewat CLI Prisma, perbaikannya baru di Prisma 7; dan `minimatch`/`uuid` lewat `exceljs`. Linter OpenAPI eksternal (Redocly) tidak dijalankan karena unduhan paket luar ditolak. Penggantinya, validasi struktur ada di `tests/openapi.test.js`. Job penghapusan data (`data_retention_days`) dan bentuk persetujuan wali yang sah menunggu keputusan HRD dan Legal.
+
 ## 2026-10-31: Fase 7 frontend: Data PKL, perpanjangan, surat lanjutan; perbaikan nomor surat
 
 **Ruang lingkup:** frontend | backend | docs
