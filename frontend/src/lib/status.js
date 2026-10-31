@@ -59,4 +59,9 @@ export const schoolTypeLabels = { smk: 'SMK', sma: 'SMA', universitas: 'Universi
 export const proposalSteps = ['draft', 'review_internal', 'dikirim', 'direspons', 'pembahasan', 'final', 'ditandatangani']
   .map((key) => ({ key, label: statuses[key].label }));
 
+export const requestTypeLabels = { rutin: 'Rutin', tambahan: 'Tambahan' };
+
+// Alur utama pengajuan kebutuhan (instruksi 6.1). Perlu Revisi dan Ditolak ditampilkan sebagai keadaan tahap Diajukan.
+export const requestSteps = ['draft', 'diajukan', 'disetujui', 'dibuka', 'terpenuhi'].map((key) => ({ key, label: statuses[key].label }));
+
 export const roleLabels = { admin: 'Admin', hrd: 'HRD', divisi: 'Divisi', sekolah: 'Sekolah' };

@@ -1,44 +1,29 @@
 <script setup>
-import { onMounted, ref } from 'vue';
 import { listOutbox } from '../api/notifications';
+import { listRequests } from '../api/requests';
 import { expiringMou } from '../api/schools';
-import BaseButton from '../components/BaseButton.vue';
-import StateMessage from '../components/StateMessage.vue';
-import { formatDate, formatDateTime, formatNumber } from '../lib/format';
+import QueueCard from '../components/QueueCard.vue';
+import { formatDate, formatDateTime } from '../lib/format';
 import { useAuthStore } from '../stores/auth';
 
 // Beranda menjawab "apa yang menunggu saya?" (DESIGN.md bagian 5). Antrean lain menyusul sesuai fase.
 const auth = useAuthStore();
-const canSeeOutbox = auth.hasRole('admin', 'hrd');
+const isStaff = auth.hasRole('admin', 'hrd');
+const isDivisi = auth.hasRole('divisi');
 
-const failed = ref({ state: 'loading', items: [], total: 0 });
-
-async function loadFailed() {
-  failed.value = { ...failed.value, state: 'loading' };
-  try {
-    const { items, meta } = await listOutbox({ status: 'failed', limit: 5, sort: '-updatedAt' });
-    failed.value = { state: 'ready', items, total: meta.total };
-  } catch {
-    failed.value = { state: 'error', items: [], total: 0 };
-  }
-}
-
-const expiring = ref({ state: 'loading', items: [] });
-async function loadExpiring() {
-  expiring.value = { ...expiring.value, state: 'loading' };
-  try {
-    expiring.value = { state: 'ready', items: await expiringMou(90) };
-  } catch {
-    expiring.value = { state: 'error', items: [] };
-  }
-}
-
-onMounted(() => {
-  if (canSeeOutbox) {
-    loadExpiring();
-    loadFailed();
-  }
-});
+const requestsWith = (status, sort) => async () => {
+  const { items, meta } = await listRequests({ status, limit: 5, sort });
+  return { items, total: meta.total };
+};
+const loadExpiring = async () => {
+  const items = await expiringMou(90);
+  return { items, total: items.length };
+};
+const loadFailed = async () => {
+  const { items, meta } = await listOutbox({ status: 'failed', limit: 5, sort: '-updatedAt' });
+  return { items, total: meta.total };
+};
+const requestTitle = (r) => [r.division.name, r.workshop?.name].filter(Boolean).join(', ');
 </script>
 
 <template>
@@ -47,145 +32,127 @@ onMounted(() => {
       Halo, {{ auth.user.name }}.
     </p>
 
-    <section
-      v-if="canSeeOutbox"
-      aria-labelledby="judul-mou-berakhir"
-      class="rounded-lg border border-garis bg-permukaan"
-    >
-      <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-garis px-4 py-3 md:px-6">
-        <h2
-          id="judul-mou-berakhir"
-          class="text-lg font-semibold"
-        >
-          MOU berakhir dalam 90 hari
-          <span
-            v-if="expiring.state === 'ready' && expiring.items.length"
-            class="font-normal tabular-nums text-teks-lembut"
-          >({{ formatNumber(expiring.items.length) }})</span>
-        </h2>
-        <RouterLink
-          v-if="expiring.state === 'ready' && expiring.items.length"
-          :to="{ name: 'sekolah', query: { mou: 'akan_berakhir' } }"
-          class="inline-flex h-11 items-center text-sm text-primer underline-offset-2 hover:underline"
-        >
-          Buka di Sekolah dan MOU
-        </RouterLink>
-      </div>
-      <StateMessage
-        v-if="expiring.state === 'loading'"
-        kind="loading"
-        message="Memuat MOU yang akan berakhir…"
-      />
-      <StateMessage
-        v-else-if="expiring.state === 'error'"
-        kind="error"
-        message="Daftar tidak dapat dimuat. Periksa koneksi lalu coba lagi."
+    <template v-if="isStaff">
+      <QueueCard
+        title="Pengajuan kebutuhan menunggu review"
+        :load="requestsWith('diajukan', 'submittedAt')"
+        :to="{ name: 'kebutuhan', query: { status: 'diajukan' } }"
+        loading-message="Memuat pengajuan yang menunggu review…"
+        empty-message="Tidak ada pengajuan yang menunggu review."
       >
-        <BaseButton
-          variant="secondary"
-          @click="loadExpiring"
-        >
-          Coba lagi
-        </BaseButton>
-      </StateMessage>
-      <StateMessage
-        v-else-if="!expiring.items.length"
-        kind="empty"
-        message="Tidak ada MOU yang berakhir dalam 90 hari ke depan."
-      />
-      <ul
-        v-else
-        class="divide-y divide-garis"
-      >
-        <li
-          v-for="mou in expiring.items"
-          :key="mou.id"
-        >
+        <template #item="{ item }">
           <RouterLink
-            :to="{ name: 'sekolah-detail', params: { id: mou.school.id } }"
+            :to="{ name: 'kebutuhan-detail', params: { id: item.id } }"
             class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
           >
-            <span class="text-sm font-medium text-primer">{{ mou.school.name }}</span>
-            <span class="text-sm tabular-nums text-teks-lembut">Berakhir {{ formatDate(mou.tanggalBerakhir) }}, {{ mou.sisaHari }} hari lagi</span>
+            <span class="text-sm font-medium text-primer">{{ requestTitle(item) }}, {{ item.jumlah }} peserta</span>
+            <span class="font-mono text-sm text-teks-lembut">{{ item.nomor }}</span>
           </RouterLink>
-        </li>
-      </ul>
-    </section>
+        </template>
+      </QueueCard>
 
-    <section
-      v-if="canSeeOutbox"
-      aria-labelledby="judul-notifikasi-gagal"
-      class="rounded-lg border border-garis bg-permukaan"
-    >
-      <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-garis px-4 py-3 md:px-6">
-        <h2
-          id="judul-notifikasi-gagal"
-          class="text-lg font-semibold"
-        >
-          Notifikasi gagal
-          <span
-            v-if="failed.state === 'ready' && failed.total"
-            class="font-normal tabular-nums text-teks-lembut"
-          >({{ formatNumber(failed.total) }})</span>
-        </h2>
-        <RouterLink
-          v-if="failed.state === 'ready' && failed.total"
-          :to="{ name: 'notifikasi', query: { status: 'failed' } }"
-          class="inline-flex h-11 items-center text-sm text-primer underline-offset-2 hover:underline"
-        >
-          Buka di Notifikasi
-        </RouterLink>
-      </div>
+      <QueueCard
+        title="Disetujui, kuota belum dibuka"
+        :load="requestsWith('disetujui', 'updatedAt')"
+        :to="{ name: 'kebutuhan', query: { status: 'disetujui' } }"
+        loading-message="Memuat pengajuan yang sudah disetujui…"
+        empty-message="Semua pengajuan yang disetujui sudah dibuka kuotanya."
+      >
+        <template #item="{ item }">
+          <RouterLink
+            :to="{ name: 'kebutuhan-detail', params: { id: item.id } }"
+            class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+          >
+            <span class="text-sm font-medium text-primer">{{ requestTitle(item) }}, {{ item.jumlah }} peserta</span>
+            <span class="text-sm tabular-nums text-teks-lembut">Mulai {{ formatDate(item.periodeMulai) }}</span>
+          </RouterLink>
+        </template>
+      </QueueCard>
 
-      <StateMessage
-        v-if="failed.state === 'loading'"
-        kind="loading"
-        message="Memuat notifikasi gagal…"
-      />
-      <StateMessage
-        v-else-if="failed.state === 'error'"
-        kind="error"
-        message="Daftar tidak dapat dimuat. Periksa koneksi lalu coba lagi."
+      <QueueCard
+        title="MOU berakhir dalam 90 hari"
+        :load="loadExpiring"
+        :to="{ name: 'sekolah', query: { mou: 'akan_berakhir' } }"
+        link-label="Buka di Sekolah dan MOU"
+        loading-message="Memuat MOU yang akan berakhir…"
+        empty-message="Tidak ada MOU yang berakhir dalam 90 hari ke depan."
       >
-        <BaseButton
-          variant="secondary"
-          @click="loadFailed"
-        >
-          Coba lagi
-        </BaseButton>
-      </StateMessage>
-      <StateMessage
-        v-else-if="!failed.items.length"
-        kind="empty"
-        message="Tidak ada notifikasi gagal. Email yang sudah masuk antrean terkirim atau masih menunggu giliran."
-      />
-      <ul
-        v-else
-        class="divide-y divide-garis"
+        <template #item="{ item }">
+          <RouterLink
+            :to="{ name: 'sekolah-detail', params: { id: item.school.id } }"
+            class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+          >
+            <span class="text-sm font-medium text-primer">{{ item.school.name }}</span>
+            <span class="text-sm tabular-nums text-teks-lembut">Berakhir {{ formatDate(item.tanggalBerakhir) }}, {{ item.sisaHari }} hari lagi</span>
+          </RouterLink>
+        </template>
+      </QueueCard>
+
+      <QueueCard
+        title="Notifikasi gagal"
+        :load="loadFailed"
+        :to="{ name: 'notifikasi', query: { status: 'failed' } }"
+        link-label="Buka di Notifikasi"
+        loading-message="Memuat notifikasi gagal…"
+        empty-message="Tidak ada notifikasi gagal. Email yang sudah masuk antrean terkirim atau masih menunggu giliran."
       >
-        <li
-          v-for="item in failed.items"
-          :key="item.id"
-          class="flex flex-col gap-0.5 px-4 py-3 md:px-6"
-        >
-          <span class="text-sm font-medium text-teks">{{ item.subject }}</span>
-          <span class="break-all text-sm text-teks-lembut">{{ item.recipient }}</span>
-          <span class="text-xs tabular-nums text-teks-samar">Terakhir dicoba {{ formatDateTime(item.updatedAt) }}</span>
-        </li>
-      </ul>
-    </section>
+        <template #item="{ item }">
+          <div class="flex flex-col gap-0.5 px-4 py-3 md:px-6">
+            <span class="text-sm font-medium text-teks">{{ item.subject }}</span>
+            <span class="break-all text-sm text-teks-lembut">{{ item.recipient }}</span>
+            <span class="text-xs tabular-nums text-teks-samar">Terakhir dicoba {{ formatDateTime(item.updatedAt) }}</span>
+          </div>
+        </template>
+      </QueueCard>
+    </template>
+
+    <template v-else-if="isDivisi">
+      <QueueCard
+        title="Pengajuan perlu revisi"
+        :load="requestsWith('perlu_revisi', '-updatedAt')"
+        :to="{ name: 'kebutuhan', query: { status: 'perlu_revisi' } }"
+        loading-message="Memuat pengajuan yang perlu direvisi…"
+        empty-message="Tidak ada pengajuan yang perlu direvisi."
+      >
+        <template #item="{ item }">
+          <RouterLink
+            :to="{ name: 'kebutuhan-detail', params: { id: item.id } }"
+            class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:px-6"
+          >
+            <span class="text-sm font-medium text-primer">{{ item.nomor }}, {{ item.jumlah }} peserta</span>
+            <span class="line-clamp-2 text-sm text-teks-lembut">Catatan HRD: {{ item.reviewNote }}</span>
+          </RouterLink>
+        </template>
+      </QueueCard>
+
+      <QueueCard
+        title="Draft belum diajukan"
+        :load="requestsWith('draft', '-updatedAt')"
+        :to="{ name: 'kebutuhan', query: { status: 'draft' } }"
+        loading-message="Memuat draft pengajuan…"
+        empty-message="Tidak ada draft. Pengajuan baru dibuat dari menu Kebutuhan PKL."
+      >
+        <template #item="{ item }">
+          <RouterLink
+            :to="{ name: 'kebutuhan-detail', params: { id: item.id } }"
+            class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+          >
+            <span class="text-sm font-medium text-primer">{{ requestTitle(item) }}, {{ item.jumlah }} peserta</span>
+            <span class="text-sm tabular-nums text-teks-lembut">Diubah {{ formatDate(item.updatedAt) }}</span>
+          </RouterLink>
+        </template>
+      </QueueCard>
+      <p class="max-w-prose text-sm text-teks-lembut">
+        Peserta yang akan selesai dan perpanjangan yang menunggu persetujuan akan muncul di sini setelah fitur penerimaan peserta tersedia.
+      </p>
+    </template>
 
     <section
       v-else
       class="rounded-lg border border-garis bg-permukaan p-4 md:p-6"
     >
       <p class="max-w-prose text-base text-teks-lembut">
-        <template v-if="auth.user.role === 'divisi'">
-          Pengajuan yang perlu direvisi, peserta yang akan selesai, dan perpanjangan yang menunggu persetujuan akan muncul di sini setelah fitur pengajuan kebutuhan tersedia.
-        </template>
-        <template v-else>
-          Status pengajuan PKL sekolah Anda akan muncul di sini setelah fitur pendaftaran tersedia.
-        </template>
+        Status pengajuan PKL sekolah Anda akan muncul di sini setelah fitur pendaftaran tersedia.
       </p>
     </section>
   </div>

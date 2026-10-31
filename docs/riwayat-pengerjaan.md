@@ -30,6 +30,29 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 2 frontend: kebutuhan PKL, review HRD, portal kuota
+
+**Ruang lingkup:** frontend | backend | docs
+
+**Alasan:** menyelesaikan Fase 2 (instruksi bagian 10): formulir kebutuhan untuk Divisi, daftar dan detail pengajuan, layar review dan publikasi untuk HRD, dan portal publik daftar kuota.
+
+**Perubahan:**
+
+- `frontend/src/views/kebutuhan/`: `RequestsView` (daftar dengan filter status dan pencarian, kartu di HP, tabel di layar lebar), `RequestFormView` (buat dan ubah draft, ringkasan error dengan tautan ke field, catatan revisi HRD, "Simpan draft" dan "Ajukan ke HRD"), `RequestDetailView` (Jejak Tahap termasuk Perlu Revisi dan cabang Ditolak, isi pengajuan, aksi Divisi dan HRD: setujui dengan jumlah yang disahkan, minta revisi, tolak, buka kuota).
+- `frontend/src/views/public/QuotasView.vue`: portal `/kuota` tanpa login, filter jurusan dan divisi, pencarian, kartu kuota dengan sisa, periode, batas pendaftaran, dan persyaratan. Tautan dari halaman masuk.
+- `frontend/src/views/HomeView.vue`: ditulis ulang dengan `QueueCard`. HRD/admin: menunggu review, disetujui belum dibuka, MOU berakhir, notifikasi gagal. Divisi: perlu revisi dan draft.
+- `frontend/src/components/`: `QueueCard` (antrean beranda dengan empat keadaan), `ErrorSummary` (ringkasan error formulir panjang, DESIGN.md bagian 6).
+- `frontend/src/api/`: `requests.js`, `public.js`, `listWorkshops`. `lib/status.js`: tahap pengajuan dan label jenis. `lib/format.js`: `formatPeriod`. Menu "Kebutuhan PKL" untuk admin, HRD, dan Divisi.
+- `backend/src/modules/public/public.service.js`: field `jenis` dihapus dari respons publik agar sesuai daftar field aman instruksi bagian 4.
+- `docs/api.md`: daftar field publik diperbarui.
+
+**Verifikasi:** `npm test --workspace=backend`: 70 lulus. `npm test --workspace=frontend`: 12 lulus. `npm run lint`: bersih. `npm run build`: berhasil. Klik-tembus Playwright dengan akun Divisi dan HRD bergantian (1280px dan 390px): 27/27 lulus, mencakup ringkasan error dan fokus ke field, nomor REQ, minta revisi tanpa catatan ditolak, revisi dengan nomor tetap, persetujuan dengan jumlah yang disahkan, batas pendaftaran tidak valid, buka kuota, penolakan dengan alasan di Jejak Tahap, portal tanpa nomor internal/alasan/PIC, filter jurusan, tanpa overflow, kontrol minimal 44px, tanpa error JavaScript. Data uji dihapus dari `pkl_db`.
+
+**Catatan:**
+
+- Kriteria "Selesai bila" Fase 2 terpenuhi: alur Draft sampai Dibuka berjalan, transisi tidak sah ditolak (test backend), portal publik tidak membocorkan data internal (test backend dan klik-tembus).
+- Pengujian browser memakai server terpisah di port 3011/5191 karena proses `npm run dev` lama masih memegang port 3010/5190.
+
 ## 2026-10-31: Fase 2 backend: kebutuhan Divisi, review HRD, publikasi kuota
 
 **Ruang lingkup:** backend | docs

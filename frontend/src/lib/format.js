@@ -27,3 +27,6 @@ export const formatNumber = (value) => new Intl.NumberFormat('id-ID').format(val
 
 // •••• 1234
 export const maskAccount = (value) => (value ? `•••• ${String(value).slice(-4)}` : '');
+
+// 26 Jan 2026 sampai 25 Jul 2026; kosong jika salah satu tanggal belum diisi.
+export const formatPeriod = (start, end) => (start && end ? `${formatDate(start)} sampai ${formatDate(end)}` : '');

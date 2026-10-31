@@ -7,6 +7,7 @@ export const listDivisions = (params = {}) => apiList(withQuery('/divisions', { 
 export const createDivision = (body) => api('/divisions', { method: 'POST', body });
 export const updateDivision = (id, body) => api(`/divisions/${id}`, { method: 'PATCH', body });
 
+export const listWorkshops = (params = {}) => apiList(withQuery('/workshops', { ...all, ...params }));
 export const createWorkshop = (body) => api('/workshops', { method: 'POST', body });
 export const updateWorkshop = (id, body) => api(`/workshops/${id}`, { method: 'PATCH', body });
 

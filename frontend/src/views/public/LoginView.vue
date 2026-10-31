@@ -118,5 +118,15 @@ async function submit() {
         </BaseButton>
       </div>
     </form>
+
+    <p class="mt-6 text-base text-teks-lembut">
+      Ingin tahu penempatan PKL yang sedang dibuka?
+      <RouterLink
+        :to="{ name: 'kuota' }"
+        class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"
+      >
+        Lihat kuota PKL
+      </RouterLink>
+    </p>
   </div>
 </template>

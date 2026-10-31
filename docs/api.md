@@ -61,7 +61,7 @@ Semua endpoint di bawah `/api/v1`. Format respons dan error mengikuti instruksi 
 | `POST /requests/:id/submit` | divisi (miliknya) | `draft`/`perlu_revisi` → `diajukan`. Wajib periode, alasan, minimal satu jurusan, tanggal mulai belum lewat. Nomor `REQ-YYYY-NNNN` dibuat saat pengajuan pertama |
 | `POST /requests/:id/review` | admin, hrd | Body `{ keputusan: disetujui|perlu_revisi|ditolak, catatan?, jumlah? }`. Catatan wajib untuk revisi dan tolak. `jumlah` mengganti jumlah menjadi jumlah yang disahkan. Email ke PIC |
 | `POST /requests/:id/publish` | admin, hrd | Body `{ batasPendaftaran, persyaratan? }`. `disetujui` → `dibuka`; batas belum lewat dan tidak setelah tanggal mulai. Email ke PIC |
-| `GET /public/quotas` | publik, rate limit | Kuota `dibuka` yang batasnya belum lewat. Query `page, limit, search, divisionId, majorId`. Hanya field aman: divisi, workshop, jurusan, jenis, jumlah, sisa, periode, batas, persyaratan |
+| `GET /public/quotas` | publik, rate limit | Kuota `dibuka` yang batasnya belum lewat. Query `page, limit, search, divisionId, majorId`. Hanya field aman: divisi, workshop, jurusan, jumlah, sisa, periode, batas, persyaratan |
 | `GET /public/quotas/filters` | publik | Divisi dan jurusan yang sedang punya kuota dibuka |
 | `GET /public/quotas/:id` | publik | 404 jika kuota tidak dibuka atau batasnya lewat |
 

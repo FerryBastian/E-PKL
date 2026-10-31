@@ -18,7 +18,37 @@ const routes = [
     component: () => import('../views/public/ResetPasswordView.vue'),
     meta: { layout: 'public', title: 'Buat kata sandi baru' },
   },
+  {
+    path: '/kuota',
+    name: 'kuota',
+    component: () => import('../views/public/QuotasView.vue'),
+    meta: { layout: 'public', title: 'Kuota PKL yang dibuka' },
+  },
   { path: '/', name: 'beranda', component: HomeView, meta: { layout: 'app', title: 'Beranda' } },
+  {
+    path: '/kebutuhan',
+    name: 'kebutuhan',
+    component: () => import('../views/kebutuhan/RequestsView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi'], title: 'Kebutuhan PKL' },
+  },
+  {
+    path: '/kebutuhan/baru',
+    name: 'kebutuhan-baru',
+    component: () => import('../views/kebutuhan/RequestFormView.vue'),
+    meta: { layout: 'app', roles: ['divisi'], title: 'Ajukan kebutuhan PKL', menu: 'kebutuhan' },
+  },
+  {
+    path: '/kebutuhan/:id(\\d+)',
+    name: 'kebutuhan-detail',
+    component: () => import('../views/kebutuhan/RequestDetailView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi'], title: 'Kebutuhan PKL', menu: 'kebutuhan' },
+  },
+  {
+    path: '/kebutuhan/:id(\\d+)/ubah',
+    name: 'kebutuhan-ubah',
+    component: () => import('../views/kebutuhan/RequestFormView.vue'),
+    meta: { layout: 'app', roles: ['divisi'], title: 'Ubah pengajuan kebutuhan', menu: 'kebutuhan' },
+  },
   {
     path: '/sekolah',
     name: 'sekolah',

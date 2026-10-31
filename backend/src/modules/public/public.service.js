@@ -16,7 +16,6 @@ const toPublic = (request, filled) => ({
   division: { name: request.division.name },
   workshop: request.workshop ? { name: request.workshop.name } : null,
   majors: request.majors,
-  jenis: request.jenis,
   jumlah: request.jumlah,
   sisa: Math.max(0, request.jumlah - (filled.get(request.id) ?? 0)),
   periodeMulai: request.periodeMulai,
