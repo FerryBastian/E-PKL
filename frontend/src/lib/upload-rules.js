@@ -1,13 +1,15 @@
 import { uploadRules } from '../api/files';
+import { publicUploadRules } from '../api/public';
 
 const labels = { 'application/pdf': 'PDF', 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WEBP' };
 const extensions = { 'application/pdf': '.pdf', 'image/jpeg': '.jpg,.jpeg', 'image/png': '.png', 'image/webp': '.webp' };
 let cached = null;
 
 // Aturan dibaca sekali per sesi dari settings; ditampilkan di field unggah dan dipakai untuk cek awal di browser.
-export function loadUploadRules() {
+// Halaman publik memakai endpoint publik karena belum ada sesi login.
+export function loadUploadRules({ publicPage = false } = {}) {
   if (!cached) {
-    cached = uploadRules().then((rules) => ({
+    cached = (publicPage ? publicUploadRules() : uploadRules()).then((rules) => ({
       ...rules,
       accept: rules.allowedMimes.map((mime) => extensions[mime] ?? mime).join(','),
       hint: `${joinIndonesian(rules.allowedMimes.map((mime) => labels[mime] ?? mime))}. Maksimal ${rules.maxSizeMb} MB.`,

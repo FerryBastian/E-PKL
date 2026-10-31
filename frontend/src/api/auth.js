@@ -8,3 +8,5 @@ export const logout = () => api('/auth/logout', { method: 'POST', ...noRefresh }
 export const me = () => api('/auth/me');
 export const forgotPassword = (email) => apiWithMessage('/auth/forgot-password', { method: 'POST', body: { email }, ...noRefresh });
 export const resetPassword = (token, password) => apiWithMessage('/auth/reset-password', { method: 'POST', body: { token, password }, ...noRefresh });
+export const registerSchool = (body) => apiWithMessage('/auth/register-sekolah', { method: 'POST', body, ...noRefresh });
+export const verifyEmail = (token) => apiWithMessage('/auth/verify-email', { method: 'POST', body: { token }, ...noRefresh });

@@ -77,6 +77,7 @@ Semua endpoint di bawah `/api/v1`. Format respons dan error mengikuti instruksi 
 | `POST /school-accounts/:id/approve` | admin, hrd | Akun bisa masuk; email ke pendaftar |
 | `POST /school-accounts/:id/reject` | admin, hrd | Body `{ alasan }`. Akun dinonaktifkan; email berisi alasan |
 | `GET /public/schools` | publik | `{ id, name }` sekolah dengan MOU aktif |
+| `GET /public/upload-rules` | publik | Sama dengan `/settings/upload-rules`, untuk formulir tanpa login |
 | `POST /applications` | sekolah | Body `{ requestId, contactName, contactEmail, contactPhone, suratFileId, students: [{ nama, majorId, nisnNim, email, phone }] }` (1 sampai 50 siswa). Surat diunggah lebih dulu lewat `POST /files` (kategori `surat_pengajuan`) oleh akun yang sama |
 | `POST /public/applications` | publik, rate limit 10/15 menit | Multipart: `requestId, schoolId, nama, majorId, nisnNim, email, phone`, file `surat` |
 | `GET /applications`, `GET /applications/:id` | admin, hrd, sekolah (miliknya) | Query `page, limit, search, sort, requestId` |

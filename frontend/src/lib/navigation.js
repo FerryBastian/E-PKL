@@ -5,14 +5,18 @@ import Home from '@carbon/icons/es/home/20';
 import ListChecked from '@carbon/icons/es/list--checked/20';
 import Notification from '@carbon/icons/es/notification/20';
 import UserMultiple from '@carbon/icons/es/user--multiple/20';
+import UserFollow from '@carbon/icons/es/user--follow/20';
+import DocumentAdd from '@carbon/icons/es/document--add/20';
 
 // Menu sidebar per peran. Fitur yang belum dibangun tidak didaftarkan di sini (DESIGN.md bagian 5).
 export const menuItems = [
   { to: { name: 'beranda' }, label: 'Beranda', icon: Home, roles: ['admin', 'hrd', 'divisi', 'sekolah'] },
+  { to: { name: 'pendaftaran' }, label: 'Pendaftaran PKL', icon: DocumentAdd, roles: ['sekolah'] },
   { to: { name: 'kebutuhan' }, label: 'Kebutuhan PKL', icon: ListChecked, roles: ['admin', 'hrd', 'divisi'] },
   { to: { name: 'sekolah' }, label: 'Sekolah dan MOU', icon: Education, roles: ['admin', 'hrd'] },
   { to: { name: 'proposal-mou' }, label: 'Proposal MOU', icon: DocumentTasks, roles: ['admin', 'hrd'] },
   { to: { name: 'referensi' }, label: 'Referensi', icon: Catalog, roles: ['admin', 'hrd'] },
+  { to: { name: 'akun-sekolah' }, label: 'Akun sekolah', icon: UserFollow, roles: ['admin', 'hrd'] },
   { to: { name: 'pengguna' }, label: 'Pengguna', icon: UserMultiple, roles: ['admin'] },
   { to: { name: 'notifikasi' }, label: 'Notifikasi', icon: Notification, roles: ['admin', 'hrd'] },
 ];

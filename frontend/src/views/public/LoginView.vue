@@ -120,6 +120,15 @@ async function submit() {
     </form>
 
     <p class="mt-6 text-base text-teks-lembut">
+      Sekolah atau kampus mitra yang belum punya akun?
+      <RouterLink
+        :to="{ name: 'daftar-sekolah' }"
+        class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"
+      >
+        Daftarkan akun sekolah
+      </RouterLink>
+    </p>
+    <p class="text-base text-teks-lembut">
       Ingin tahu penempatan PKL yang sedang dibuka?
       <RouterLink
         :to="{ name: 'kuota' }"

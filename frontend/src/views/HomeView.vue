@@ -1,7 +1,10 @@
 <script setup>
+import { listApplications } from '../api/applications';
 import { listOutbox } from '../api/notifications';
 import { listRequests } from '../api/requests';
 import { expiringMou } from '../api/schools';
+import { listPendingSchoolAccounts } from '../api/users';
+import StatusChip from '../components/StatusChip.vue';
 import QueueCard from '../components/QueueCard.vue';
 import { formatDate, formatDateTime } from '../lib/format';
 import { useAuthStore } from '../stores/auth';
@@ -21,6 +24,14 @@ const loadExpiring = async () => {
 };
 const loadFailed = async () => {
   const { items, meta } = await listOutbox({ status: 'failed', limit: 5, sort: '-updatedAt' });
+  return { items, total: meta.total };
+};
+const loadPendingAccounts = async () => {
+  const items = await listPendingSchoolAccounts();
+  return { items: items.slice(0, 5), total: items.length };
+};
+const loadApplications = async () => {
+  const { items, meta } = await listApplications({ limit: 5, sort: '-submittedAt' });
   return { items, total: meta.total };
 };
 const requestTitle = (r) => [r.division.name, r.workshop?.name].filter(Boolean).join(', ');
@@ -65,6 +76,25 @@ const requestTitle = (r) => [r.division.name, r.workshop?.name].filter(Boolean).
           >
             <span class="text-sm font-medium text-primer">{{ requestTitle(item) }}, {{ item.jumlah }} peserta</span>
             <span class="text-sm tabular-nums text-teks-lembut">Mulai {{ formatDate(item.periodeMulai) }}</span>
+          </RouterLink>
+        </template>
+      </QueueCard>
+
+      <QueueCard
+        title="Akun sekolah menunggu persetujuan"
+        :load="loadPendingAccounts"
+        :to="{ name: 'akun-sekolah' }"
+        link-label="Buka di Akun sekolah"
+        loading-message="Memuat akun sekolah yang menunggu persetujuan…"
+        empty-message="Tidak ada akun sekolah yang menunggu persetujuan."
+      >
+        <template #item="{ item }">
+          <RouterLink
+            :to="{ name: 'akun-sekolah' }"
+            class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+          >
+            <span class="text-sm font-medium text-primer">{{ item.school?.name }}</span>
+            <span class="break-all text-sm text-teks-lembut">{{ item.name }}, {{ item.email }}</span>
           </RouterLink>
         </template>
       </QueueCard>
@@ -147,13 +177,32 @@ const requestTitle = (r) => [r.division.name, r.workshop?.name].filter(Boolean).
       </p>
     </template>
 
-    <section
+    <QueueCard
       v-else
-      class="rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+      title="Pengajuan PKL terbaru"
+      :load="loadApplications"
+      :to="{ name: 'pendaftaran' }"
+      loading-message="Memuat pengajuan sekolah Anda…"
+      empty-message="Belum ada pengajuan. Daftarkan siswa dari menu Pendaftaran PKL."
     >
-      <p class="max-w-prose text-base text-teks-lembut">
-        Status pengajuan PKL sekolah Anda akan muncul di sini setelah fitur pendaftaran tersedia.
-      </p>
-    </section>
+      <template #item="{ item }">
+        <RouterLink
+          :to="{ name: 'pendaftaran-detail', params: { id: item.id } }"
+          class="flex flex-col gap-1 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+        >
+          <span>
+            <span class="block font-mono text-sm text-primer">{{ item.noRegistrasi }}</span>
+            <span class="block text-sm text-teks">{{ item.request.division.name }}, {{ item.students.length }} siswa</span>
+          </span>
+          <span class="flex flex-wrap gap-1">
+            <StatusChip
+              v-for="s in item.students.slice(0, 3)"
+              :key="s.id"
+              :value="s.status"
+            />
+          </span>
+        </RouterLink>
+      </template>
+    </QueueCard>
   </div>
 </template>

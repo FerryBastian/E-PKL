@@ -1,5 +1,18 @@
-import { apiList, api, withQuery } from './client';
+import { api, apiList, apiWithMessage, withQuery } from './client';
 
-// Endpoint publik tidak butuh login; jika sedang masuk, token ikut terkirim tanpa efek.
-export const listQuotas = (params) => apiList(withQuery('/public/quotas', params), { skipRefresh: true });
-export const quotaFilters = () => api('/public/quotas/filters', { skipRefresh: true });
+// Endpoint publik tidak butuh login dan tidak memicu refresh sesi.
+const open = { skipRefresh: true };
+
+export const listQuotas = (params) => apiList(withQuery('/public/quotas', params), open);
+export const quotaFilters = () => api('/public/quotas/filters', open);
+export const getQuota = (id) => api(`/public/quotas/${id}`, open);
+export const publicSchools = () => api('/public/schools', open);
+export const publicUploadRules = () => api('/public/upload-rules', open);
+export const statusByToken = (token) => api(`/public/status/${encodeURIComponent(token)}`, open);
+
+export function applyAsStudent(fields, surat) {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) form.append(key, value ?? '');
+  if (surat) form.append('surat', surat);
+  return apiWithMessage('/public/applications', { method: 'POST', body: form, ...open });
+}

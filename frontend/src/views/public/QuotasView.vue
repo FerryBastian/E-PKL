@@ -9,12 +9,16 @@ import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
 import { formatDateLong, formatNumber, formatPeriod } from '../../lib/format';
 import { useUrlList } from '../../lib/use-url-list';
+import { buttonClasses } from '../../components/button-classes';
+import { useAuthStore } from '../../stores/auth';
 
 const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   ({ majorId, divisionId, search, page, limit }) => listQuotas({ majorId, divisionId, search, page, limit }),
   { params: { majorId: 'jurusan', divisionId: 'divisi', search: 'cari' }, limit: 10 },
 );
 const searchText = ref(filters.value.search);
+const auth = useAuthStore();
+const isSchool = auth.hasRole('sekolah');
 
 const options = ref({ divisions: [], majors: [] });
 onMounted(async () => {
@@ -33,7 +37,19 @@ onMounted(async () => {
 <template>
   <div class="flex flex-col gap-6">
     <p class="max-w-prose text-base text-teks-lembut">
-      Daftar penempatan PKL yang sedang menerima pendaftaran. Pendaftaran diajukan oleh sekolah atau kampus yang sudah memiliki MOU aktif dengan perusahaan.
+      Daftar penempatan PKL yang sedang menerima pendaftaran. Hanya siswa dari sekolah atau kampus yang memiliki MOU aktif dengan perusahaan yang bisa mendaftar.
+    </p>
+    <p
+      v-if="!isSchool"
+      class="max-w-prose text-base text-teks-lembut"
+    >
+      Mendaftarkan beberapa siswa sekaligus dari sekolah?
+      <RouterLink
+        :to="{ name: auth.isAuthenticated ? 'beranda' : 'masuk' }"
+        class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"
+      >
+        Masuk dengan akun sekolah
+      </RouterLink>
     </p>
 
     <form
@@ -175,6 +191,14 @@ onMounted(async () => {
                   {{ quota.persyaratan }}
                 </p>
               </details>
+              <div class="border-t border-garis pt-4">
+                <RouterLink
+                  :to="isSchool ? { name: 'pendaftaran-baru', query: { kuota: quota.id } } : { name: 'daftar-mandiri', params: { id: quota.id } }"
+                  :class="[buttonClasses('primary'), 'max-sm:w-full']"
+                >
+                  {{ isSchool ? 'Daftarkan siswa' : 'Daftar sebagai siswa' }}
+                </RouterLink>
+              </div>
             </article>
           </li>
         </ul>

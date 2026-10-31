@@ -7,6 +7,7 @@ import { success, successList } from '../../utils/api-response.js';
 import { asyncHandler } from '../../utils/async-handler.js';
 import * as applications from '../applications/applications.controller.js';
 import * as applicationSchema from '../applications/applications.schema.js';
+import * as settings from '../references/settings.service.js';
 import * as service from './public.service.js';
 
 const quotaQuery = z.object({
@@ -27,6 +28,7 @@ router.get('/quotas', validate({ query: quotaQuery }), asyncHandler(async (req, 
 }));
 router.get('/quotas/filters', asyncHandler(async (req, res) => success(res, await service.quotaFilters())));
 router.get('/quotas/:id', validate({ params: idParams }), asyncHandler(async (req, res) => success(res, await service.getQuota(req.params.id))));
+router.get('/upload-rules', asyncHandler(async (req, res) => success(res, await settings.uploadRules())));
 router.get('/schools', asyncHandler(async (req, res) => success(res, await service.schoolsWithActiveMou())));
 router.post('/applications', applyLimiter, singleFile('surat'), validate({ body: applicationSchema.studentApplicationBody }), asyncHandler(applications.createByStudent));
 router.get('/status/:token', validate({ params: applicationSchema.tokenParams }), asyncHandler(applications.statusByToken));

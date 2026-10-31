@@ -217,5 +217,6 @@ describe('pendaftaran siswa mandiri dan cek status', () => {
     const res = await api().get('/api/v1/public/schools');
     expect(res.body.data.map((s) => s.name)).toEqual(['SMK Bermou']);
     expect(Object.keys(res.body.data[0]).sort()).toEqual(['id', 'name']);
+    expect((await api().get('/api/v1/public/upload-rules')).body.data).toEqual({ maxSizeMb: 5, allowedMimes: ['application/pdf', 'image/jpeg', 'image/png'] });
   });
 });

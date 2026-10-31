@@ -30,6 +30,31 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 3 frontend: registrasi sekolah, pendaftaran PKL, cek status
+
+**Ruang lingkup:** frontend | backend | docs
+
+**Alasan:** menyelesaikan Fase 3 (instruksi bagian 10): portal pendaftaran sekolah (pilih kuota, banyak siswa, unggah surat), jalur siswa mandiri, halaman cek status, dan daftar pengajuan milik sekolah, ditambah persetujuan akun sekolah oleh HRD sesuai keputusan sesi.
+
+**Perubahan:**
+
+- `frontend/src/views/public/`: `SchoolRegisterView` (registrasi akun sekolah dari daftar sekolah ber-MOU), `VerifyEmailView`, `StudentApplyView` (pendaftaran mandiri satu kolom untuk HP, surat dikirim bersama isian), `ApplicationStatusView` (Jejak Tahap seleksi dan langkah berikutnya, tanpa data pribadi). `QuotasView`: tombol "Daftar sebagai siswa" atau "Daftarkan siswa" untuk akun sekolah. `LoginView`: tautan registrasi akun sekolah.
+- `frontend/src/views/pendaftaran/`: `ApplicationsView` (pengajuan milik sekolah dengan ringkasan status siswa), `ApplicationFormView` (pilih kuota, siswa dinamis dengan error per siswa di ringkasan, pemohon, surat), `ApplicationDetailView` (nomor registrasi, siswa, unduh surat).
+- `frontend/src/views/admin/SchoolAccountsView.vue`: persetujuan dan penolakan akun sekolah lewat dialog.
+- `frontend/src/views/HomeView.vue`: antrean "Akun sekolah menunggu persetujuan" untuk HRD/admin dan "Pengajuan PKL terbaru" untuk sekolah.
+- `frontend/src/components/LocalFileField.vue`: field file untuk formulir publik (dikirim bersama isian).
+- `frontend/src/api/`: `applications.js`, fungsi publik (sekolah, kuota, pendaftaran, status, aturan unggah), registrasi dan verifikasi, persetujuan akun sekolah. Menu "Pendaftaran PKL" (sekolah) dan "Akun sekolah" (admin, HRD). `lib/status.js`: tahap seleksi.
+- `backend/src/modules/public/public.routes.js`: `GET /public/upload-rules` untuk formulir tanpa login.
+- `docs/api.md`: endpoint aturan unggah publik.
+
+**Verifikasi:** `npm test --workspace=backend`: 81 lulus. `npm test --workspace=frontend`: 12 lulus. `npm run lint`: bersih. `npm run build`: berhasil. Klik-tembus Playwright (390px dan 1280px): 22/22 lulus, mencakup pendaftaran mandiri dari portal, ringkasan error, surat wajib, nomor REG, halaman status tanpa NISN/email, tautan status palsu, registrasi akun sekolah, verifikasi email, penolakan masuk sebelum disetujui, persetujuan HRD dari beranda, pendaftaran dua siswa dengan NISN ganda ditandai per siswa, unduh surat, tanpa overflow, kontrol minimal 44px, tanpa error JavaScript. Data uji dihapus dari `pkl_db`.
+
+**Catatan:**
+
+- Kriteria "Selesai bila" Fase 3 terpenuhi (test backend dan klik-tembus).
+- Akun sekolah juga melihat pengajuan siswa mandiri yang memilih sekolahnya sebagai asal sekolah.
+- Daftar pengajuan untuk HRD (Master List Pengajuan) dibangun di Fase 4.
+
 ## 2026-10-31: Fase 3 backend: akun sekolah, pendaftaran PKL, cek status
 
 **Ruang lingkup:** backend | docs
