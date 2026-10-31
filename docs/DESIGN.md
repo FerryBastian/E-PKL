@@ -220,7 +220,7 @@ Label status ditulis sama persis dengan dokumen workflow. Nilai di database (`pe
 
 Ikon dipakai seperlunya: menu sidebar, jenis file, centang di Jejak Tahap, dan pendamping teks error. Ikon tidak berdiri sendiri tanpa label, kecuali tombol yang punya `aria-label` dan tooltip.
 
-Pustaka ikon: **[BELUM DIPUTUSKAN]**. Syaratnya: ketebalan garis serasi dengan IBM Plex Sans, lisensi terbuka, dan bisa diimpor per ikon.
+Pustaka ikon: **Carbon** (`@carbon/icons`, Apache-2.0), diputuskan di Fase 0. Dirancang IBM bersama IBM Plex, jadi ketebalan dan proporsinya serasi dengan huruf antarmuka. Paket Vue resminya belum mendukung Vue 3, sehingga data ikon diimpor per file (`@carbon/icons/es/<nama>/<ukuran>`) dan dirender oleh komponen `AppIcon`. Ukuran 16px di dalam teks dan chip, 20px di menu dan tombol.
 
 ---
 
@@ -277,7 +277,7 @@ Tidak ada animasi berulang, animasi saat menggulir, atau gerak dekoratif. Semua 
 |---|---|
 | Logo perusahaan | Pakai tulisan "E-PKL" dengan IBM Plex Sans 600 sampai logo resmi diberikan. Tidak membuat logo sendiri. |
 | Nama perusahaan di portal dan surat | Tulis `[NAMA PERUSAHAAN]` sampai dikonfirmasi |
-| Pustaka ikon | [BELUM DIPUTUSKAN], diputuskan di Fase 0 |
+| Pustaka ikon | Sudah diputuskan: Carbon (bagian 6) |
 | Foto atau ilustrasi | Tidak dipakai. Portal publik cukup teks dan data kuota. |
 
 ---

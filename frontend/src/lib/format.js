@@ -1,0 +1,29 @@
+const TIME_ZONE = 'Asia/Jakarta';
+const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
+
+// Tanggal PKL dikirim API sebagai "YYYY-MM-DD" (tanggal kalender); dibaca sebagai UTC supaya tidak bergeser sehari.
+function toDate(value) {
+  if (value instanceof Date) return { date: value, timeZone: TIME_ZONE };
+  if (dateOnly.test(value)) return { date: new Date(`${value}T00:00:00Z`), timeZone: 'UTC' };
+  return { date: new Date(value), timeZone: TIME_ZONE };
+}
+
+function format(value, options) {
+  if (value === null || value === undefined || value === '') return '';
+  const { date, timeZone } = toDate(value);
+  return new Intl.DateTimeFormat('id-ID', { timeZone, ...options }).format(date);
+}
+
+// 26 Jan 2026
+export const formatDate = (value) => format(value, { day: 'numeric', month: 'short', year: 'numeric' });
+// Senin, 26 Januari 2026
+export const formatDateLong = (value) => format(value, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+// 08.00 WIB
+export const formatTime = (value) => (value ? `${format(value, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} WIB` : '');
+// 26 Jan 2026, 08.00 WIB
+export const formatDateTime = (value) => (value ? `${formatDate(value)}, ${formatTime(value)}` : '');
+
+export const formatNumber = (value) => new Intl.NumberFormat('id-ID').format(value);
+
+// •••• 1234
+export const maskAccount = (value) => (value ? `•••• ${String(value).slice(-4)}` : '');

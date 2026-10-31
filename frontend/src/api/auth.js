@@ -1,0 +1,10 @@
+import { api, apiWithMessage } from './client';
+
+const noRefresh = { skipRefresh: true };
+
+export const login = (email, password) => api('/auth/login', { method: 'POST', body: { email, password }, ...noRefresh });
+export const refresh = () => api('/auth/refresh', { method: 'POST', ...noRefresh });
+export const logout = () => api('/auth/logout', { method: 'POST', ...noRefresh });
+export const me = () => api('/auth/me');
+export const forgotPassword = (email) => apiWithMessage('/auth/forgot-password', { method: 'POST', body: { email }, ...noRefresh });
+export const resetPassword = (token, password) => apiWithMessage('/auth/reset-password', { method: 'POST', body: { token, password }, ...noRefresh });

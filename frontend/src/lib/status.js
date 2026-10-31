@@ -1,0 +1,52 @@
+// Satu-satunya tempat nilai status database diubah menjadi label tampilan (DESIGN.md bagian 6).
+// Label mengikuti dokumen workflow; nada warna mengikuti kelompok di tabel chip status.
+export const statuses = {
+  draft: { label: 'Draft', tone: 'netral' },
+  diajukan: { label: 'Diajukan', tone: 'warn' },
+  perlu_revisi: { label: 'Perlu Revisi', tone: 'warn' },
+  disetujui: { label: 'Disetujui', tone: 'info' },
+  ditolak: { label: 'Ditolak', tone: 'bahaya' },
+  dibuka: { label: 'Dibuka', tone: 'info' },
+  terpenuhi: { label: 'Terpenuhi', tone: 'sukses' },
+
+  pengajuan_masuk: { label: 'Pengajuan Masuk', tone: 'warn' },
+  interview: { label: 'Interview', tone: 'info' },
+  diterima: { label: 'Diterima', tone: 'sukses' },
+  dijadwalkan: { label: 'Dijadwalkan', tone: 'info' },
+  hadir: { label: 'Hadir', tone: 'sukses' },
+  tidak_hadir: { label: 'Tidak Hadir', tone: 'bahaya' },
+  dijadwal_ulang: { label: 'Dijadwal Ulang', tone: 'warn' },
+
+  menunggu_data: { label: 'Menunggu Data', tone: 'warn' },
+  data_lengkap: { label: 'Data Lengkap', tone: 'sukses' },
+  siap_mulai: { label: 'Siap Mulai', tone: 'info' },
+  aktif: { label: 'Aktif', tone: 'info' },
+  selesai: { label: 'Selesai', tone: 'netral' },
+  mengundurkan_diri: { label: 'Mengundurkan Diri', tone: 'bahaya' },
+  dikembalikan: { label: 'Dikembalikan', tone: 'bahaya' },
+
+  diunggah: { label: 'Diunggah', tone: 'warn' },
+  terverifikasi: { label: 'Terverifikasi', tone: 'sukses' },
+  belum: { label: 'Belum', tone: 'netral' },
+
+  kedaluwarsa: { label: 'Kedaluwarsa', tone: 'bahaya' },
+  arsip: { label: 'Arsip', tone: 'netral' },
+  review_internal: { label: 'Review Internal', tone: 'warn' },
+  dikirim: { label: 'Dikirim', tone: 'info' },
+  direspons: { label: 'Direspons', tone: 'warn' },
+  pembahasan: { label: 'Pembahasan', tone: 'info' },
+  final: { label: 'Final', tone: 'info' },
+  ditandatangani: { label: 'Ditandatangani', tone: 'sukses' },
+
+  diperiksa: { label: 'Diperiksa', tone: 'info' },
+  terkirim: { label: 'Terkirim', tone: 'sukses' },
+
+  pending: { label: 'Menunggu', tone: 'info' },
+  sent: { label: 'Terkirim', tone: 'sukses' },
+  failed: { label: 'Gagal', tone: 'bahaya' },
+};
+
+export const statusLabel = (value) => statuses[value]?.label ?? value;
+export const statusTone = (value) => statuses[value]?.tone ?? 'netral';
+
+export const roleLabels = { admin: 'Admin', hrd: 'HRD', divisi: 'Divisi', sekolah: 'Sekolah' };

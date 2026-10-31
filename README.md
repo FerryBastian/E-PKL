@@ -1,42 +1,65 @@
 # E-PKL
 
-Stack: Vue 3 + Vite + Tailwind CSS (frontend), Express 5 + Prisma + PostgreSQL (backend), in one npm workspace.
+Sistem digitalisasi PKL. Stack: Vue 3 + Vite + Tailwind CSS 4 (frontend), Express 5 + Prisma + PostgreSQL (backend), dalam satu npm workspace.
+
+Dokumen acuan ada di `docs/`: ruang lingkup dan fase di `instruksi-alur-pengeerjaan.md`, tampilan di `DESIGN.md` dan `warna.md`, endpoint di `api.md`, riwayat perubahan di `riwayat-pengerjaan.md`.
 
 ## Setup
 
-1. Create the database, e.g. `createdb pkl_db`.
-2. Copy `backend/.env.example` to `backend/.env` and fill in `DATABASE_URL`.
-3. Copy `frontend/.env.example` to `frontend/.env`.
-4. Install and generate the Prisma client:
+1. Buat database, misalnya `createdb pkl_db`. Pengguna database perlu hak `CREATEDB`, karena `prisma migrate dev` dan test membuat database bantu.
+2. Salin `backend/.env.example` ke `backend/.env`, lalu isi minimal `DATABASE_URL`, `JWT_SECRET` (32 karakter acak atau lebih), dan `SEED_ADMIN_PASSWORD` (12 karakter atau lebih). Isi `SEED_DEV_PASSWORD` jika ingin akun contoh hrd, divisi, dan sekolah.
+3. Salin `frontend/.env.example` ke `frontend/.env`.
+4. Pasang dependency, jalankan migration, dan isi data awal:
    ```bash
    npm install
-   npm run prisma:generate --workspace=backend
+   npm run prisma:migrate --workspace=backend
+   npm run prisma:seed --workspace=backend
    ```
-5. Start both apps: `npm run dev`.
+5. Jalankan keduanya: `npm run dev`.
 
-| Part | Address |
+| Bagian | Alamat |
 | --- | --- |
 | Frontend | http://localhost:5190 |
-| API | http://localhost:3010/api |
-| Health check (API + database) | http://localhost:3010/api/health |
+| API | http://localhost:3010/api/v1 |
+| Cek API dan database | http://localhost:3010/api/v1/health |
 
-The Vite dev server proxies `/api` to the backend, so the frontend calls `/api/...` directly.
+Server Vite meneruskan `/api/v1` ke backend, jadi frontend memanggil `/api/v1/...` langsung.
 
-## Layout
+Akun hasil seed: `admin@epkl.test` (kata sandi dari `SEED_ADMIN_PASSWORD`). Di luar produksi juga `hrd@epkl.test`, `divisi@epkl.test`, dan `sekolah@epkl.test` (kata sandi dari `SEED_DEV_PASSWORD`).
+
+Tanpa `SMTP_HOST`, email tidak dikirim ke mana pun: worker outbox mencetaknya di log backend. Di mode development isi email ikut dicetak, termasuk tautan atur ulang kata sandi.
+
+## Test dan lint
+
+```bash
+npm test --workspace=backend    # memakai database <nama>_test, dibuat otomatis
+npm test --workspace=frontend
+npm run lint
+```
+
+Test backend menerapkan migration ke database `_test` lalu mengosongkan tabel di setiap test. Database yang namanya tidak berakhiran `_test` tidak akan disentuh.
+
+## Struktur
 
 ```
 backend/
-  prisma/schema.prisma   database models (none yet)
+  prisma/              schema.prisma, migrations/, seed.js
   src/
-    app.js, server.js    Express app and entry point
-    config/              environment and Prisma client
-    routes/              route definitions, mounted under /api
-    controllers/ services/ repositories/ validators/
-    middleware/          request id, error handler
-    utils/               AppError, response and async helpers
+    app.js, server.js, routes.js
+    config/            env, prisma, logger, mail, zod, definisi settings
+    middleware/        request id, log, auth, validate, upload, rate limit, error handler
+    modules/<modul>/   <modul>.routes, .controller, .service, .repository, .schema
+    jobs/              cron (worker outbox)
+    utils/
+  tests/
 frontend/
   src/
-    router/ views/ components/ stores/ services/api.js
+    api/               client.js (token dan refresh otomatis) + satu file per modul
+    assets/main.css    token warna dan tema
+    components/        komponen dasar (DESIGN.md bagian 6)
+    layouts/           AppLayout (sidebar), PublicLayout
+    lib/               label status, format tanggal/angka, menu
+    router/ stores/ views/
 ```
 
-Add the first table in `backend/prisma/schema.prisma`, then run `npm run prisma:migrate --workspace=backend`.
+Aturan bisnis hanya ada di `service`. Perubahan skema selalu lewat `npm run prisma:migrate --workspace=backend -- --name <nama>`.

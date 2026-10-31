@@ -1,1 +1,21 @@
-<!doctype html><html lang="id"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>E-PKL</title></head><body><div id="app"></div><script type="module" src="/src/main.js"></script></body></html>
+<!doctype html>
+<html lang="id" data-theme="system">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>E-PKL</title>
+    <!-- Logo resmi belum ada; ikon kosong mencegah permintaan /favicon.ico yang selalu 404. -->
+    <link rel="icon" href="data:," />
+    <script>
+      // Tema dipasang sebelum CSS dirender supaya halaman tidak berkedip terang lalu gelap.
+      try {
+        var tema = localStorage.getItem('epkl-tema');
+        if (tema === 'light' || tema === 'dark' || tema === 'system') document.documentElement.dataset.theme = tema;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

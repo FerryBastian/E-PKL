@@ -1,0 +1,37 @@
+<script setup>
+import Close from '@carbon/icons/es/close/16';
+import CheckmarkFilled from '@carbon/icons/es/checkmark--filled/20';
+import { useToastStore } from '../stores/toast';
+import AppIcon from './AppIcon';
+
+const toast = useToastStore();
+</script>
+
+<template>
+  <div
+    aria-live="polite"
+    class="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2 md:inset-x-auto md:right-6 md:items-end"
+  >
+    <div
+      v-for="item in toast.items"
+      :key="item.id"
+      class="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-lg border border-garis bg-permukaan p-3 pl-4 text-sm text-teks shadow-md"
+    >
+      <AppIcon
+        :icon="CheckmarkFilled"
+        class="mt-0.5 text-sukses"
+      />
+      <p class="flex-1 pt-0.5">
+        {{ item.message }}
+      </p>
+      <button
+        type="button"
+        class="-my-1.5 -mr-1.5 inline-flex size-11 items-center justify-center rounded-md text-teks-lembut hover:bg-permukaan-2"
+        aria-label="Tutup pemberitahuan"
+        @click="toast.dismiss(item.id)"
+      >
+        <AppIcon :icon="Close" />
+      </button>
+    </div>
+  </div>
+</template>

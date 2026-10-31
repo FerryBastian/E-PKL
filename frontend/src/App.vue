@@ -1,3 +1,34 @@
+<script setup>
+import { computed } from 'vue';
+import { useRoute } from 'vue-router';
+import ToastRegion from './components/ToastRegion.vue';
+import AppLayout from './layouts/AppLayout.vue';
+import PublicLayout from './layouts/PublicLayout.vue';
+import { useAuthStore } from './stores/auth';
+
+const route = useRoute();
+const auth = useAuthStore();
+// Sebelum navigasi pertama selesai, meta.layout belum ada; jangan merender layout internal tanpa pengguna.
+const layout = computed(() => {
+  if (route.meta.layout === 'public') return PublicLayout;
+  if (route.meta.layout === 'app' && auth.isAuthenticated) return AppLayout;
+  return null;
+});
+</script>
+
 <template>
-  <RouterView />
+  <component
+    :is="layout"
+    v-if="layout"
+  >
+    <RouterView />
+  </component>
+  <p
+    v-else
+    role="status"
+    class="p-6 text-base text-teks-lembut"
+  >
+    Memuat E-PKL…
+  </p>
+  <ToastRegion />
 </template>

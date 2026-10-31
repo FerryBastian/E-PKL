@@ -30,6 +30,35 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 0 frontend: token, tema, layout, login, komponen dasar
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** menyelesaikan bagian frontend Fase 0 (instruksi bagian 10): fondasi tampilan sesuai DESIGN.md dan warna.md, sesi login per peran, dan halaman monitoring notifikasi untuk membuktikan alur outbox dari UI.
+
+**Perubahan:**
+
+- `frontend/src/assets/main.css`: token warna warna.md di `@theme`, mode gelap untuk pilihan Gelap dan Ikuti sistem, huruf IBM Plex, penanda fokus 2px, `prefers-reduced-motion`.
+- `frontend/src/main.js`, `index.html`: memuat IBM Plex Sans 400/500/600 dan Mono 400/500 dari npm, memasang tema sebelum render, ikon tab kosong (logo belum ada).
+- `frontend/src/api/`: `client.js` menggantikan `services/api.js` (prefix `/api/v1`, token di memori, refresh otomatis sekali saat 401), `auth.js`, `notifications.js`.
+- `frontend/src/stores/`: `auth` (pulihkan sesi dari cookie, login, logout, satu refresh untuk banyak 401), `theme` (Terang/Gelap/Ikuti sistem disimpan di perangkat), `toast` (hanya konfirmasi berhasil).
+- `frontend/src/router/index.js`: rute `/masuk`, `/lupa-kata-sandi`, `/atur-ulang-kata-sandi`, `/`, `/notifikasi`, `/tanpa-akses`, halaman tidak ditemukan; guard login dan peran.
+- `frontend/src/layouts/`: `AppLayout` (sidebar 256px tetap mulai 1024px, laci `<dialog>` dengan tombol Menu di bawahnya, bilah atas 56px), `PublicLayout` (kepala biru navigasi, `[NAMA PERUSAHAAN]`).
+- `frontend/src/components/`: `BaseButton` (utama, sekunder, bahaya, teks; 44px), `BaseField`, `TextInput`, `StatusChip`, `InlineAlert`, `StateMessage`, `BaseDialog`, `StageTrail` (Jejak Tahap), `DocNumber`, `ToastRegion`, `UserMenu`, `SidebarNav`, `AppIcon` (pembungkus ikon Carbon).
+- `frontend/src/lib/`: `status.js` (satu-satunya pemetaan nilai status ke label dan warna), `format.js` (tanggal, jam WIB, angka, rekening), `navigation.js` (menu per peran).
+- `frontend/src/views/`: halaman masuk, lupa dan atur ulang kata sandi, beranda per peran (HRD/admin: antrean notifikasi gagal), Notifikasi (filter, cari, halaman, kirim ulang, email uji coba untuk admin), tanpa akses, tidak ditemukan.
+- `frontend/vite.config.js`, `.env.example`, `package.json`: proxy dan `VITE_API_BASE_URL` ke `/api/v1`, konfigurasi `vitest` (jsdom), script `test`.
+- `docs/DESIGN.md`: pustaka ikon diputuskan Carbon beserta alasannya.
+- `README.md`: ditulis ulang dalam Bahasa Indonesia sesuai setup baru (JWT, seed, test, prefix `/api/v1`).
+
+**Verifikasi:** `npm test --workspace=frontend`: 12 lulus, 0 gagal. `npm test --workspace=backend`: 36 lulus. `npm run lint`: bersih. `npm run build`: berhasil. Klik-tembus Playwright pada `npm run dev` (Chromium, 1280px, 820px, 390px): 39/39 lulus, mencakup redirect login, error per field, login per peran, guard peran, filter dan pencarian, dialog (Escape dan fokus kembali), kirim ulang, email uji coba sampai terkirim oleh worker, tema gelap, laci HP, keluar, lupa/atur ulang kata sandi, tanpa overflow horizontal, semua kontrol minimal 44px di bawah 1024px, dan tanpa error JavaScript.
+
+**Catatan:**
+
+- Rate limit login (10 per 15 menit per IP) ikut terpicu saat uji klik berulang; penghitungnya di memori dan kosong lagi saat backend direstart.
+- Akun sekolah belum bisa dibuat lewat aplikasi; registrasi dan verifikasi email sekolah dikerjakan di Fase 3.
+- `StageTrail` dan `DocNumber` belum dipakai di halaman mana pun; keduanya dipakai mulai Fase 2.
+
 ## 2026-10-31: Fase 0 backend: auth, files, settings, audit, outbox
 
 **Ruang lingkup:** backend | docs

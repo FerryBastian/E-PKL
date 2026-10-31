@@ -1,1 +1,118 @@
 @import "tailwindcss";
+
+/* Nilai token harus selalu sama dengan docs/warna.md bagian 2 dan 3. */
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-dasar: #F2F6FC;
+  --color-permukaan: #FFFFFF;
+  --color-permukaan-2: #EAF1FA;
+  --color-teks: #172B4D;
+  --color-teks-lembut: #405675;
+  --color-teks-samar: #536B8A;
+
+  --color-garis: #D3DEEC;
+  --color-garis-kuat: #7188A8;
+
+  --color-primer: #245FC7;
+  --color-primer-hover: #1D4FA8;
+  --color-di-primer: #FFFFFF;
+  --color-primer-lembut: #E8F0FF;
+  --color-nav: #203B68;
+  --color-nav-teks: #DCE9FF;
+  --color-aksen-nav: #76A7FF;
+
+  --color-sukses: #176B43;
+  --color-sukses-latar: #E2F5E9;
+  --color-warn: #8A5700;
+  --color-warn-latar: #FFF3D6;
+  --color-info: #245FC7;
+  --color-info-latar: #E8F0FF;
+  --color-bahaya: #B42332;
+  --color-bahaya-latar: #FDEBEC;
+}
+
+/* Mode gelap dipasang dua kali: pilihan "Gelap", dan "Ikuti sistem" saat sistem memakai mode gelap. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-dasar: #14243A;
+  --color-permukaan: #1C304B;
+  --color-permukaan-2: #243B59;
+  --color-teks: #EAF2FF;
+  --color-teks-lembut: #C4D3E8;
+  --color-teks-samar: #A9BEDA;
+  --color-garis: #2C4566;
+  --color-garis-kuat: #6F8DB8;
+  --color-primer: #8AB4FF;
+  --color-primer-hover: #A6C6FF;
+  --color-di-primer: #14243A;
+  --color-primer-lembut: #1B3150;
+  --color-aksen-nav: #8AB4FF;
+  --color-sukses: #65D69A;
+  --color-sukses-latar: #173B2A;
+  --color-warn: #F2C66D;
+  --color-warn-latar: #3A2D16;
+  --color-info: #8AB4FF;
+  --color-info-latar: #1B3150;
+  --color-bahaya: #FF8D96;
+  --color-bahaya-latar: #451F2A;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --color-dasar: #14243A;
+    --color-permukaan: #1C304B;
+    --color-permukaan-2: #243B59;
+    --color-teks: #EAF2FF;
+    --color-teks-lembut: #C4D3E8;
+    --color-teks-samar: #A9BEDA;
+    --color-garis: #2C4566;
+    --color-garis-kuat: #6F8DB8;
+    --color-primer: #8AB4FF;
+    --color-primer-hover: #A6C6FF;
+    --color-di-primer: #14243A;
+    --color-primer-lembut: #1B3150;
+    --color-aksen-nav: #8AB4FF;
+    --color-sukses: #65D69A;
+    --color-sukses-latar: #173B2A;
+    --color-warn: #F2C66D;
+    --color-warn-latar: #3A2D16;
+    --color-info: #8AB4FF;
+    --color-info-latar: #1B3150;
+    --color-bahaya: #FF8D96;
+    --color-bahaya-latar: #451F2A;
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-dasar font-sans text-teks antialiased;
+  }
+
+  /* warna.md aturan 5: garis 2px, offset 2px; primer di konten, aksen-nav di dalam sidebar. */
+  :focus-visible {
+    outline: 2px solid var(--color-primer);
+    outline-offset: 2px;
+  }
+
+  .on-nav :focus-visible {
+    outline-color: var(--color-aksen-nav);
+  }
+
+  dialog::backdrop {
+    background: rgb(10 20 35 / 0.55);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
