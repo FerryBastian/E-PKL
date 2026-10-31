@@ -30,6 +30,27 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 6 frontend: pembekalan, kehadiran, aktivasi DBIS
+
+**Ruang lingkup:** frontend
+
+**Alasan:** menyelesaikan Fase 6 (instruksi bagian 10): halaman sesi pembekalan, daftar kehadiran, tombol aktivasi DBIS, dan impor/ekspor CSV untuk mode manual.
+
+**Perubahan:**
+
+- `frontend/src/views/pembekalan/OrientationsView.vue`: daftar sesi mendatang/lewat dengan jumlah hadir, dialog buat sesi, panel DBIS yang menjelaskan mode aktif; di mode manual tombol unduh CSV peserta dan impor status aktivasi beserta hasilnya per baris.
+- `frontend/src/views/pembekalan/OrientationDetailView.vue`: info sesi, undang peserta Data Lengkap (daftar centang), catat hadir/tidak hadir, tandai DBIS aktif; tombol per baris punya `aria-label` yang menyebut nama peserta.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: status akun DBIS dan tombol ubah manual; riwayat menampilkan perubahan DBIS.
+- `frontend/src/views/HomeView.vue`: antrean "Data lengkap, belum diundang pembekalan".
+- `frontend/src/api/orientations.js`, `api/dbis.js`, `lib/today.js`; menu "Pembekalan"; label kehadiran Diundang.
+
+**Verifikasi:** `npm test --workspace=backend`: 108 lulus. `npm test --workspace=frontend`: 12 lulus. `npm run lint`: bersih. `npm run build`: berhasil. Klik-tembus Playwright sebagai HRD dalam dua putaran: mode `mock` 10/10 (antrean beranda, sesi tanggal lewat ditolak, undangan, hadir langsung Siap Mulai, tidak hadir, detail peserta, tanpa overflow, kontrol minimal 44px) dan mode `manual` 7/7 (hadir menunggu aktivasi, ekspor CSV, impor dengan baris tidak cocok, Siap Mulai setelah impor, riwayat DBIS); tanpa error JavaScript. Data uji dihapus dari `pkl_db`.
+
+**Catatan:**
+
+- Klik-tembus menemukan dua hal yang sudah diperbaiki: tombol "Hadir/Tidak hadir" per baris tidak menyebut nama peserta untuk pembaca layar, dan tautan nama peserta di HP kurang dari 44px.
+- Kriteria "Selesai bila" Fase 6 terpenuhi: peserta yang hadir dan DBIS aktif menjadi Siap Mulai, setiap panggilan DBIS tercatat di `dbis_sync_logs`.
+
 ## 2026-10-31: Fase 6 backend: pembekalan, adapter DBIS, Siap Mulai otomatis
 
 **Ruang lingkup:** backend | docs

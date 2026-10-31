@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import Download from '@carbon/icons/es/download/16';
 import { downloadFile } from '../../api/files';
 import * as participantsApi from '../../api/participants';
+import { setDbisActivation } from '../../api/dbis';
 import { listDivisions } from '../../api/references';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
@@ -63,6 +64,7 @@ async function run(key, fn, success) {
 const download = (file) => downloadFile(file.id, file.originalName).catch((error) => { actionError.value = error.message; });
 const verify = (type) => run(`verify-${type}`, () => participantsApi.verifyDocument(id.value, type, { status: 'terverifikasi' }), `${documentLabels[type]} diverifikasi.`);
 const complete = () => run('complete', () => participantsApi.markDataComplete(id.value), 'Status peserta menjadi Data Lengkap.');
+const toggleDbis = () => run('dbis', () => setDbisActivation(id.value, p.value.dbisStatus === 'aktif' ? 'belum' : 'aktif'), 'Status akun DBIS disimpan.');
 const resendLink = () => run('link', async () => { await participantsApi.resendDataLink(id.value); return null; }, 'Tautan data diri baru dikirim ke email peserta.');
 
 const rejectDialog = ref(false);
@@ -126,17 +128,17 @@ async function saveWork() {
 // Riwayat dari audit log, dibahasakan untuk dibaca HRD.
 const fieldLabels = {
   tanggalMasuk: 'tanggal masuk', tanggalSelesai: 'tanggal selesai', divisionId: 'divisi', workshopId: 'workshop', tempatLahir: 'tempat lahir',
-  tanggalLahir: 'tanggal lahir', alamat: 'alamat', phone: 'HP', phoneWali: 'HP wali', kodePeserta: 'kode peserta', status: 'status',
+  tanggalLahir: 'tanggal lahir', alamat: 'alamat', phone: 'HP', phoneWali: 'HP wali', kodePeserta: 'kode peserta', status: 'status', dbisStatus: 'DBIS',
 };
 const nameOf = (field, value) => {
   if (value === null || value === undefined) return 'kosong';
   if (field === 'divisionId') return divisions.value.find((dv) => dv.id === value)?.name ?? `divisi #${value}`;
   if (field === 'workshopId') return divisions.value.flatMap((dv) => dv.workshops).find((w) => w.id === value)?.name ?? `workshop #${value}`;
-  if (field === 'status') return statusLabel(value);
+  if (field === 'status' || field === 'dbisStatus') return statusLabel(value);
   if (/^tanggal/.test(field)) return formatDate(value);
   return String(value);
 };
-const actionLabels = { create: 'Peserta tercatat', data_diri: 'Peserta mengirim data diri', update: 'Data diri diubah HRD', update_penempatan: 'Penempatan atau tanggal diubah', status: 'Status diubah' };
+const actionLabels = { dbis: 'Status akun DBIS diubah', create: 'Peserta tercatat', data_diri: 'Peserta mengirim data diri', update: 'Data diri diubah HRD', update_penempatan: 'Penempatan atau tanggal diubah', status: 'Status diubah' };
 function describe(entry) {
   const changes = Object.keys(entry.newValue ?? {})
     .filter((f) => fieldLabels[f] && entry.oldValue && f in entry.oldValue)
@@ -388,6 +390,22 @@ watch(() => page.value.history, async (history) => {
             <template v-else>
               Belum diisi
             </template>
+          </dd>
+          <dt class="text-sm text-teks-lembut sm:pt-0.5">
+            Akun DBIS
+          </dt>
+          <dd class="flex flex-wrap items-center gap-3 text-teks">
+            <StatusChip :value="p.dbisStatus" />
+            <BaseButton
+              v-if="['data_lengkap', 'siap_mulai', 'aktif'].includes(p.status)"
+              variant="text"
+              compact
+              :loading="busy === 'dbis'"
+              loading-text="Menyimpan…"
+              @click="toggleDbis"
+            >
+              {{ p.dbisStatus === 'aktif' ? 'Tandai belum aktif' : 'Tandai aktif' }}
+            </BaseButton>
           </dd>
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
             Email terverifikasi

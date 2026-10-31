@@ -2,6 +2,7 @@ import Catalog from '@carbon/icons/es/catalog/20';
 import DocumentTasks from '@carbon/icons/es/document--tasks/20';
 import Education from '@carbon/icons/es/education/20';
 import DocumentPdf from '@carbon/icons/es/document--pdf/20';
+import Events from '@carbon/icons/es/events/20';
 import Home from '@carbon/icons/es/home/20';
 import Identification from '@carbon/icons/es/identification/20';
 import TaskApproved from '@carbon/icons/es/task--approved/20';
@@ -18,6 +19,7 @@ export const menuItems = [
   { to: { name: 'kebutuhan' }, label: 'Kebutuhan PKL', icon: ListChecked, roles: ['admin', 'hrd', 'divisi'] },
   { to: { name: 'seleksi' }, label: 'Seleksi pelamar', icon: TaskApproved, roles: ['admin', 'hrd'] },
   { to: { name: 'peserta' }, label: 'Master Data', icon: Identification, roles: ['admin', 'hrd'] },
+  { to: { name: 'pembekalan' }, label: 'Pembekalan', icon: Events, roles: ['admin', 'hrd'] },
   { to: { name: 'surat' }, label: 'Surat', icon: DocumentPdf, roles: ['admin', 'hrd'] },
   { to: { name: 'sekolah' }, label: 'Sekolah dan MOU', icon: Education, roles: ['admin', 'hrd'] },
   { to: { name: 'proposal-mou' }, label: 'Proposal MOU', icon: DocumentTasks, roles: ['admin', 'hrd'] },

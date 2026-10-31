@@ -28,6 +28,7 @@ export const statuses = {
   diunggah: { label: 'Diunggah', tone: 'warn' },
   terverifikasi: { label: 'Terverifikasi', tone: 'sukses' },
   belum: { label: 'Belum', tone: 'netral' },
+  diundang: { label: 'Diundang', tone: 'warn' },
 
   kedaluwarsa: { label: 'Kedaluwarsa', tone: 'bahaya' },
   akan_berakhir: { label: 'Akan Berakhir', tone: 'warn' },

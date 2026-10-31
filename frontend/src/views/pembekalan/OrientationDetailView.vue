@@ -1,0 +1,326 @@
+<script setup>
+import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { setDbisActivation } from '../../api/dbis';
+import { getOrientation, inviteParticipants, recordOrientationAttendance } from '../../api/orientations';
+import { listParticipants } from '../../api/participants';
+import BaseButton from '../../components/BaseButton.vue';
+import BaseDialog from '../../components/BaseDialog.vue';
+import InlineAlert from '../../components/InlineAlert.vue';
+import StateMessage from '../../components/StateMessage.vue';
+import StatusChip from '../../components/StatusChip.vue';
+import { buttonClasses } from '../../components/button-classes';
+import { formatDateLong, formatPeriod } from '../../lib/format';
+import { today as todayString } from '../../lib/today';
+import { useToastStore } from '../../stores/toast';
+
+const route = useRoute();
+const toast = useToastStore();
+const id = computed(() => Number(route.params.id));
+const page = ref({ state: 'loading', session: null });
+async function load() {
+  try {
+    page.value = { state: 'ready', session: await getOrientation(id.value) };
+  } catch (error) {
+    page.value = { state: error.status === 404 ? 'missing' : 'error', session: null };
+  }
+}
+watch(id, load, { immediate: true });
+const session = computed(() => page.value.session);
+const upcoming = computed(() => session.value && session.value.tanggal >= todayString());
+
+const actionError = ref('');
+const busy = ref('');
+async function mark(participantId, kehadiran) {
+  actionError.value = '';
+  busy.value = `${participantId}-${kehadiran}`;
+  try {
+    page.value.session = await recordOrientationAttendance(id.value, [{ participantId, kehadiran }]);
+    const updated = page.value.session.attendees.find((a) => a.participant.id === participantId).participant;
+    toast.success(kehadiran === 'hadir'
+      ? (updated.status === 'siap_mulai' ? `${updated.nama} hadir dan sekarang Siap Mulai.` : `${updated.nama} dicatat hadir.`)
+      : 'Peserta dicatat tidak hadir. Undang ke sesi lain bila perlu.');
+  } catch (error) {
+    actionError.value = error.message;
+  } finally {
+    busy.value = '';
+  }
+}
+async function activate(participantId) {
+  actionError.value = '';
+  busy.value = `${participantId}-dbis`;
+  try {
+    await setDbisActivation(participantId, 'aktif');
+    await load();
+    toast.success('Akun DBIS ditandai aktif.');
+  } catch (error) {
+    actionError.value = error.message;
+  } finally {
+    busy.value = '';
+  }
+}
+
+// Undang peserta: hanya peserta Data Lengkap yang belum punya undangan aktif.
+const inviteDialog = ref(false);
+const candidates = ref({ state: 'loading', items: [] });
+const chosen = ref([]);
+const inviteError = ref('');
+const inviting = ref(false);
+async function openInvite() {
+  chosen.value = [];
+  inviteError.value = '';
+  inviteDialog.value = true;
+  candidates.value = { state: 'loading', items: [] };
+  try {
+    candidates.value = { state: 'ready', items: (await listParticipants({ pembekalan: 'belum', limit: 100, sort: 'tanggalMasuk' })).items };
+  } catch {
+    candidates.value = { state: 'error', items: [] };
+  }
+}
+async function sendInvites() {
+  inviteError.value = '';
+  if (!chosen.value.length) {
+    inviteError.value = 'Pilih minimal satu peserta.';
+    return;
+  }
+  inviting.value = true;
+  try {
+    const { data, message } = await inviteParticipants(id.value, chosen.value);
+    page.value.session = data;
+    toast.success(message);
+    inviteDialog.value = false;
+  } catch (error) {
+    inviteError.value = error.details ? error.details.map((d) => d.message).join(' ') : error.message;
+  } finally {
+    inviting.value = false;
+  }
+}
+</script>
+
+<template>
+  <div class="flex max-w-4xl flex-col gap-4 lg:gap-6">
+    <StateMessage
+      v-if="page.state === 'loading'"
+      kind="loading"
+      message="Memuat sesi pembekalan…"
+    />
+    <section
+      v-else-if="page.state !== 'ready'"
+      class="rounded-lg border border-garis bg-permukaan"
+    >
+      <StateMessage
+        :kind="page.state === 'error' ? 'error' : 'empty'"
+        :message="page.state === 'missing' ? 'Sesi pembekalan tidak ditemukan.' : 'Sesi tidak dapat dimuat. Periksa koneksi lalu coba lagi.'"
+      >
+        <BaseButton
+          v-if="page.state === 'error'"
+          variant="secondary"
+          @click="load"
+        >
+          Coba lagi
+        </BaseButton>
+        <RouterLink
+          v-else
+          :to="{ name: 'pembekalan' }"
+          :class="buttonClasses('secondary')"
+        >
+          Kembali ke Pembekalan
+        </RouterLink>
+      </StateMessage>
+    </section>
+
+    <template v-else>
+      <RouterLink
+        :to="{ name: 'pembekalan' }"
+        class="inline-flex h-11 items-center self-start text-sm text-primer underline-offset-2 hover:underline"
+      >
+        Kembali ke Pembekalan
+      </RouterLink>
+      <header class="flex flex-col gap-1">
+        <h2 class="text-xl font-semibold md:text-2xl">
+          {{ formatDateLong(session.tanggal) }}, {{ session.waktu }} WIB
+        </h2>
+        <p class="text-base text-teks">
+          {{ session.lokasi }}
+        </p>
+        <p class="text-base text-teks-lembut">
+          Kontak: {{ session.kontakHrd }}
+        </p>
+        <p
+          v-if="session.catatan"
+          class="max-w-prose text-base text-teks-lembut"
+        >
+          Catatan: {{ session.catatan }}
+        </p>
+      </header>
+
+      <InlineAlert
+        v-if="actionError"
+        tone="bahaya"
+      >
+        {{ actionError }}
+      </InlineAlert>
+
+      <section
+        aria-labelledby="judul-peserta"
+        class="rounded-lg border border-garis bg-permukaan"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis px-4 py-3 md:px-6">
+          <h3
+            id="judul-peserta"
+            class="text-lg font-semibold"
+          >
+            Peserta ({{ session.attendees.length }})
+          </h3>
+          <BaseButton
+            v-if="upcoming"
+            class="max-sm:w-full"
+            @click="openInvite"
+          >
+            Undang peserta
+          </BaseButton>
+        </div>
+        <StateMessage
+          v-if="!session.attendees.length"
+          kind="empty"
+          message="Belum ada peserta yang diundang ke sesi ini."
+        />
+        <ul
+          v-else
+          class="divide-y divide-garis"
+        >
+          <li
+            v-for="a in session.attendees"
+            :key="a.id"
+            class="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6"
+          >
+            <div class="flex flex-col gap-1">
+              <RouterLink
+                :to="{ name: 'peserta-detail', params: { id: a.participant.id } }"
+                class="inline-flex min-h-11 items-center self-start font-medium text-primer underline-offset-2 hover:underline md:min-h-0"
+              >
+                {{ a.participant.nama }}
+              </RouterLink>
+              <span class="text-sm text-teks-lembut"><span class="font-mono">{{ a.participant.kodePeserta }}</span>, {{ a.participant.school.name }}</span>
+              <span class="flex flex-wrap items-center gap-2 text-sm text-teks-lembut">
+                <StatusChip :value="a.kehadiran" />
+                <span>DBIS</span>
+                <StatusChip :value="a.participant.dbisStatus" />
+                <span>Peserta</span>
+                <StatusChip :value="a.participant.status" />
+              </span>
+            </div>
+            <div class="flex flex-col gap-2 sm:flex-row">
+              <template v-if="a.kehadiran === 'diundang'">
+                <BaseButton
+                  variant="secondary"
+                  compact
+                  :loading="busy === `${a.participant.id}-hadir`"
+                  loading-text="Menyimpan…"
+                  :aria-label="`Catat ${a.participant.nama} hadir`"
+                  @click="mark(a.participant.id, 'hadir')"
+                >
+                  Hadir
+                </BaseButton>
+                <BaseButton
+                  variant="text"
+                  compact
+                  :loading="busy === `${a.participant.id}-tidak_hadir`"
+                  loading-text="Menyimpan…"
+                  :aria-label="`Catat ${a.participant.nama} tidak hadir`"
+                  @click="mark(a.participant.id, 'tidak_hadir')"
+                >
+                  Tidak hadir
+                </BaseButton>
+              </template>
+              <BaseButton
+                v-else-if="a.kehadiran === 'hadir' && a.participant.dbisStatus !== 'aktif'"
+                variant="secondary"
+                compact
+                :loading="busy === `${a.participant.id}-dbis`"
+                loading-text="Menyimpan…"
+                :aria-label="`Tandai akun DBIS ${a.participant.nama} aktif`"
+                @click="activate(a.participant.id)"
+              >
+                Tandai DBIS aktif
+              </BaseButton>
+            </div>
+          </li>
+        </ul>
+      </section>
+    </template>
+
+    <BaseDialog
+      v-model:open="inviteDialog"
+      title="Undang peserta ke pembekalan"
+    >
+      <div class="flex flex-col gap-4">
+        <p class="text-base text-teks">
+          Hanya peserta berstatus Data Lengkap yang belum diundang ke sesi lain. Undangan dikirim ke email peserta.
+        </p>
+        <InlineAlert
+          v-if="inviteError"
+          tone="bahaya"
+        >
+          {{ inviteError }}
+        </InlineAlert>
+        <StateMessage
+          v-if="candidates.state === 'loading'"
+          kind="loading"
+          message="Memuat peserta…"
+        />
+        <StateMessage
+          v-else-if="candidates.state === 'error'"
+          kind="error"
+          message="Daftar peserta tidak dapat dimuat."
+        />
+        <p
+          v-else-if="!candidates.items.length"
+          class="text-base text-teks-lembut"
+        >
+          Tidak ada peserta Data Lengkap yang menunggu undangan pembekalan.
+        </p>
+        <fieldset
+          v-else
+          class="flex max-h-80 flex-col overflow-y-auto"
+        >
+          <legend class="sr-only">
+            Peserta yang diundang
+          </legend>
+          <label
+            v-for="c in candidates.items"
+            :key="c.id"
+            class="flex min-h-11 items-start gap-3 py-2 text-base text-teks"
+          >
+            <input
+              v-model="chosen"
+              type="checkbox"
+              :value="c.id"
+              class="mt-1 size-4 rounded-sm accent-primer"
+            >
+            <span>
+              {{ c.nama }}
+              <span class="block text-sm text-teks-lembut">{{ c.school.name }}, {{ formatPeriod(c.tanggalMasuk, c.tanggalSelesai) }}</span>
+            </span>
+          </label>
+        </fieldset>
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="inviteDialog = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            :loading="inviting"
+            loading-text="Mengirim undangan…"
+            :disabled="!candidates.items.length"
+            @click="sendInvites"
+          >
+            {{ chosen.length ? `Undang ${chosen.length} peserta` : 'Undang peserta' }}
+          </BaseButton>
+        </div>
+      </div>
+    </BaseDialog>
+  </div>
+</template>

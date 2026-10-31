@@ -37,6 +37,10 @@ const loadDocuments = async () => {
   const { items, meta } = await listParticipants({ dokumen: 'menunggu', limit: 5, sort: 'updatedAt' });
   return { items, total: meta.total };
 };
+const loadNeedOrientation = async () => {
+  const { items, meta } = await listParticipants({ pembekalan: 'belum', limit: 5, sort: 'tanggalMasuk' });
+  return { items, total: meta.total };
+};
 const loadPendingAccounts = async () => {
   const items = await listPendingSchoolAccounts();
   return { items: items.slice(0, 5), total: items.length };
@@ -108,6 +112,25 @@ const requestTitle = (r) => [r.division.name, r.workshop?.name].filter(Boolean).
           >
             <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.school.name }}</span>
             <span class="text-sm tabular-nums text-teks-lembut">{{ item.documents.filter((x) => x.status === 'diunggah').length }} dokumen baru</span>
+          </RouterLink>
+        </template>
+      </QueueCard>
+
+      <QueueCard
+        title="Data lengkap, belum diundang pembekalan"
+        :load="loadNeedOrientation"
+        :to="{ name: 'pembekalan' }"
+        link-label="Buka Pembekalan"
+        loading-message="Memuat peserta yang menunggu pembekalan…"
+        empty-message="Semua peserta Data Lengkap sudah diundang pembekalan."
+      >
+        <template #item="{ item }">
+          <RouterLink
+            :to="{ name: 'peserta-detail', params: { id: item.id } }"
+            class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+          >
+            <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.school.name }}</span>
+            <span class="text-sm tabular-nums text-teks-lembut">Mulai PKL {{ formatDate(item.tanggalMasuk) }}</span>
           </RouterLink>
         </template>
       </QueueCard>

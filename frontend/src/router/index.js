@@ -98,6 +98,18 @@ const routes = [
     meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Master Data PKL', menu: 'peserta' },
   },
   {
+    path: '/pembekalan',
+    name: 'pembekalan',
+    component: () => import('../views/pembekalan/OrientationsView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Pembekalan' },
+  },
+  {
+    path: '/pembekalan/:id(\\d+)',
+    name: 'pembekalan-detail',
+    component: () => import('../views/pembekalan/OrientationDetailView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Pembekalan', menu: 'pembekalan' },
+  },
+  {
     path: '/surat',
     name: 'surat',
     component: () => import('../views/surat/LettersView.vue'),
