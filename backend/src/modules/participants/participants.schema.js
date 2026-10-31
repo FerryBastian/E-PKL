@@ -20,7 +20,9 @@ export const listParticipantsQuery = listQuery(['createdAt', 'updatedAt', 'nama'
   schoolId: id.optional(),
   majorId: id.optional(),
   dokumen: z.enum(['menunggu']).optional(),
+  pembekalan: z.enum(['belum']).optional(),
 });
+export const dbisActivationBody = z.object({ status: z.enum(['aktif', 'belum']) });
 
 export const updateParticipantBody = z.object({
   tempatLahir: z.string().trim().min(1).max(100).optional(),

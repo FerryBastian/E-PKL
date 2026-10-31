@@ -18,6 +18,7 @@ participantsRouter.get('/:id', validate(byId), asyncHandler(controller.get));
 participantsRouter.patch('/:id', staff, validate({ ...byId, body: schema.updateParticipantBody }), asyncHandler(controller.update));
 participantsRouter.post('/:id/documents/:type/verify', staff, validate({ params: schema.documentParams, body: schema.verifyDocumentBody }), asyncHandler(controller.verifyDocument));
 participantsRouter.post('/:id/data-complete', staff, validate(byId), asyncHandler(controller.markDataComplete));
+participantsRouter.patch('/:id/dbis-activation', staff, validate({ ...byId, body: schema.dbisActivationBody }), asyncHandler(controller.setDbisActivation));
 participantsRouter.post('/:id/data-link', staff, validate(byId), asyncHandler(controller.resendDataLink));
 
 // Form data diri lewat tautan token, tanpa login.

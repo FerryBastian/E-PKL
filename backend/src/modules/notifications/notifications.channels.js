@@ -2,6 +2,7 @@ import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { mailFrom, mailIsLogOnly, mailTransport } from '../../config/mail.js';
 import { prisma } from '../../config/prisma.js';
+import * as dbis from '../dbis/dbis.service.js';
 import { resolveStoredPath } from '../files/files.service.js';
 
 // Lampiran disimpan sebagai id file di payload; isi file dibaca saat dikirim, bukan disalin ke outbox.
@@ -24,9 +25,8 @@ async function sendEmail(row) {
   }
 }
 
-// Adapter DBIS dibangun di Fase 6. Sampai saat itu baris channel dbis gagal dengan alasan yang terbaca di monitoring.
-async function sendDbis() {
-  throw new Error('Channel DBIS belum tersedia.');
+async function sendDbis(row) {
+  await dbis.sendNotification(prisma, { email: row.recipient, title: row.subject, body: row.body, outboxId: row.id });
 }
 
 export const channels = { email: sendEmail, dbis: sendDbis };

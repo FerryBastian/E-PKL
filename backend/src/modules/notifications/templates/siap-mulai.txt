@@ -1,0 +1,10 @@
+Subjek: Anda siap mulai PKL: {{kodePeserta}}
+
+Halo {{name}},
+
+Anda sudah mengikuti pembekalan dan akun DBIS Anda aktif. Status Anda sekarang Siap Mulai.
+
+Penempatan: {{penempatan}}
+Hari pertama: {{tanggalMasuk}}
+
+Absensi, izin, dan notifikasi selama PKL dilakukan lewat DBIS.

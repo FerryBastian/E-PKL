@@ -27,6 +27,8 @@ Server Vite meneruskan `/api/v1` ke backend, jadi frontend memanggil `/api/v1/..
 
 Akun hasil seed: `admin@epkl.test` (kata sandi dari `SEED_ADMIN_PASSWORD`). Di luar produksi juga `hrd@epkl.test`, `divisi@epkl.test`, dan `sekolah@epkl.test` (kata sandi dari `SEED_DEV_PASSWORD`).
 
+`DBIS_MODE` bawaan `mock`: semua panggilan DBIS hanya dicatat di `dbis_sync_logs` dan akun dianggap langsung aktif.
+
 Tanpa `SMTP_HOST`, email tidak dikirim ke mana pun: worker outbox mencetaknya di log backend. Di mode development isi email ikut dicetak, termasuk tautan atur ulang kata sandi.
 
 ## Test dan lint

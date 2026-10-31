@@ -30,6 +30,34 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 6 backend: pembekalan, adapter DBIS, Siap Mulai otomatis
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** Fase 6 instruksi bagian 10: sesi pembekalan dengan undangan, pencatatan kehadiran, status aktivasi DBIS (manual atau lewat adapter), adapter DBIS mode `mock` dan `manual` (ekspor/impor CSV), dan status Siap Mulai otomatis.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, migrations `20261031062128_pembekalan_dbis` dan `20261031062538_dbis_peserta`: tabel `orientation_sessions`, `orientation_attendees`, `dbis_sync_logs`; kolom `participants.dbis_status` dan `dbis_activated_at`; enum kehadiran dan status DBIS.
+- `backend/src/modules/dbis/`: adapter dengan kontrak instruksi bagian 8 (`mock`, `manual`, `api` belum tersedia), pencatatan setiap panggilan ke `dbis_sync_logs`, ekspor CSV peserta, impor CSV status aktivasi, log.
+- `backend/src/modules/orientations/`: sesi, undangan (hanya Data Lengkap, tanpa undangan ganda), kehadiran yang mendaftarkan akun DBIS saat hadir.
+- `backend/src/modules/participants/`: `promoteIfReady` (Data Lengkap + hadir + DBIS aktif → Siap Mulai, dengan audit dan email), `PATCH /participants/:id/dbis-activation`, filter `pembekalan=belum`.
+- `backend/src/modules/notifications/notifications.channels.js`: channel `dbis` memakai adapter (sebelumnya selalu gagal).
+- `backend/src/modules/requests/requests.service.js`: notifikasi status ke PIC lewat email dan DBIS bila mode mendukung.
+- `backend/src/utils/csv.js`: tulis/baca CSV dengan penetral rumus spreadsheet.
+- `backend/src/config/env.js`, `.env.example`: `DBIS_MODE` (bawaan `mock`, wajib di produksi), `DBIS_BASE_URL`, `DBIS_API_KEY`.
+- `backend/src/modules/notifications/templates/`: `undangan-pembekalan`, `siap-mulai`.
+- `backend/tests/orientations.test.js`: 9 test baru.
+- `docs/api.md`, `README.md`: endpoint Fase 6 dan mode DBIS.
+
+**Verifikasi:** `npm test --workspace=backend`: 108 lulus, 0 gagal, termasuk Siap Mulai otomatis di mode mock dan manual (lewat impor CSV), log DBIS untuk panggilan sukses dan gagal, ekspor/impor CSV. `npm run lint --workspace=backend`: bersih.
+
+**Catatan:**
+
+- Status DBIS disimpan di `participants`, bukan di `orientation_attendees` seperti instruksi 5.5, karena akun DBIS melekat pada peserta dan peserta bisa diundang ke lebih dari satu sesi.
+- Kolom DBIS peserta ditambahkan lewat migration kedua karena penyisipan pertama di `schema.prisma` tidak cocok setelah `prisma format`; migration yang sudah diterapkan tidak diedit.
+- Siap Mulai otomatis adalah asumsi instruksi (hadir pembekalan dan DBIS aktif).
+
 ## 2026-10-31: Fase 5 frontend: form data diri, Master Data, verifikasi dokumen
 
 **Ruang lingkup:** frontend | backend

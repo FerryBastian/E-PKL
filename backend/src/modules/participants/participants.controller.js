@@ -22,3 +22,4 @@ export const submitForm = async (req, res) => {
   const result = await service.submitForm(req.params.token, req.body, uploads);
   success(res, result, 'Data diri terkirim. HRD akan memverifikasi data dan dokumen Anda.');
 };
+export const setDbisActivation = async (req, res) => success(res, await service.setDbisActivation(req.params.id, req.body.status, req.user), 'Status akun DBIS disimpan.');

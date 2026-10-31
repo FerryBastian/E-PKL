@@ -1,0 +1,193 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { env } from '../src/config/env.js';
+import { prisma } from '../src/config/prisma.js';
+import { enqueue, processOutbox } from '../src/modules/notifications/notifications.service.js';
+import { parseCsv, toCsv } from '../src/utils/csv.js';
+import { addDays, today } from '../src/utils/dates.js';
+import { api, auth, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+
+const T = today();
+const d = (s) => new Date(`${s}T00:00:00Z`);
+
+beforeEach(resetDb);
+afterEach(() => { env.dbis.mode = 'mock'; });
+
+let seq = 0;
+async function makeParticipant(ctx, status = 'data_lengkap') {
+  seq += 1;
+  const app = await prisma.application.create({
+    data: {
+      noRegistrasi: `REG-2099-${seq}`, requestId: ctx.quota.id, schoolId: ctx.school.id, source: 'siswa', contactName: 'x', contactEmail: `p${seq}@uji.test`, contactPhone: '0812', suratPengajuanFileId: ctx.surat.id,
+      students: { create: [{ noRegistrasiPeserta: `REG-2099-${seq}-01`, nama: `Peserta ${seq}`, majorId: ctx.major.id, nisnNim: `00${seq}`, email: `p${seq}@uji.test`, phone: '0812', status: 'diterima' }] },
+    },
+    include: { students: true },
+  });
+  return prisma.participant.create({
+    data: {
+      kodePeserta: `PKL-2099-${String(seq).padStart(4, '0')}`, applicationStudentId: app.students[0].id, requestId: ctx.quota.id, nama: `Peserta ${seq}`, schoolId: ctx.school.id,
+      majorId: ctx.major.id, nisnNim: `00${seq}`, email: `p${seq}@uji.test`, tanggalMasuk: d(addDays(T, 30)), tanggalSelesai: d(addDays(T, 200)), divisionId: ctx.division.id, status,
+    },
+  });
+}
+
+async function setup() {
+  const division = await prisma.division.create({ data: { name: 'Produksi' } });
+  const pic = await createUser('divisi', { divisionId: division.id });
+  const major = await prisma.major.create({ data: { name: 'Teknik Mesin' } });
+  const school = await createSchool();
+  const surat = await createFile('surat_pengajuan');
+  const quota = await prisma.placementRequest.create({
+    data: { nomor: 'REQ-2099-0001', divisionId: division.id, picUserId: pic.id, jumlah: 5, jenis: 'rutin', status: 'dibuka', alasan: 'x', periodeMulai: d(addDays(T, 30)), periodeSelesai: d(addDays(T, 200)), batasPendaftaran: d(addDays(T, 10)) },
+  });
+  const hrd = await loginAs('hrd');
+  return { division, major, school, surat, quota, hrd };
+}
+
+const createSession = (ctx, extra = {}) => api().post('/api/v1/orientations').set(auth(ctx.hrd.token))
+  .send({ tanggal: addDays(T, 7), waktu: '08:30', lokasi: 'Ruang Training Gedung A', kontakHrd: 'Bu Ani, 0812-0000-1111', ...extra });
+const invite = (ctx, sessionId, ids) => api().post(`/api/v1/orientations/${sessionId}/invite`).set(auth(ctx.hrd.token)).send({ participantIds: ids });
+const attend = (ctx, sessionId, items) => api().patch(`/api/v1/orientations/${sessionId}/attendance`).set(auth(ctx.hrd.token)).send({ items });
+
+describe('sesi dan undangan pembekalan', () => {
+  it('membuat sesi, mengundang peserta Data Lengkap, dan mencegah undangan ganda', async () => {
+    const ctx = await setup();
+    expect((await createSession(ctx, { tanggal: addDays(T, -1) })).body.error.details[0].field).toBe('tanggal');
+    expect((await createSession(ctx, { waktu: '8.30' })).body.error.details[0].field).toBe('waktu');
+    const session = (await createSession(ctx)).body.data;
+    const ready = await makeParticipant(ctx);
+    const waiting = await makeParticipant(ctx, 'menunggu_data');
+
+    const mixed = await invite(ctx, session.id, [ready.id, waiting.id]);
+    expect(mixed.status).toBe(409);
+    expect(mixed.body.error.details).toEqual([{ field: `participantIds.${waiting.id}`, message: `${waiting.nama} belum berstatus Data Lengkap.` }]);
+
+    const ok = await invite(ctx, session.id, [ready.id]);
+    expect(ok.body.data.attendees).toHaveLength(1);
+    expect(ok.body.data.attendees[0]).toMatchObject({ kehadiran: 'diundang', participant: { id: ready.id } });
+    const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: ready.email } });
+    expect(mail.subject).toMatch(/^Undangan pembekalan peserta PKL: /);
+    expect(mail.body).toContain('Ruang Training Gedung A');
+
+    const second = (await createSession(ctx, { tanggal: addDays(T, 14) })).body.data;
+    expect((await invite(ctx, second.id, [ready.id])).body.error.details[0].message).toMatch(/sudah diundang ke sesi pembekalan lain/);
+    const list = await api().get('/api/v1/orientations?waktu=mendatang').set(auth(ctx.hrd.token));
+    expect(list.body.data.map((s) => s.peserta.total)).toEqual([1, 0]);
+    const belum = await api().get('/api/v1/participants?pembekalan=belum').set(auth(ctx.hrd.token));
+    expect(belum.body.meta.total).toBe(0);
+  });
+});
+
+describe('kehadiran dan DBIS mode mock', () => {
+  it('hadir mendaftarkan akun DBIS, mencatat log, dan menaikkan status ke Siap Mulai', async () => {
+    const ctx = await setup();
+    const session = (await createSession(ctx)).body.data;
+    const p = await makeParticipant(ctx);
+    await invite(ctx, session.id, [p.id]);
+    const res = await attend(ctx, session.id, [{ participantId: p.id, kehadiran: 'hadir' }]);
+    expect(res.body.data.attendees[0]).toMatchObject({ kehadiran: 'hadir', participant: { status: 'siap_mulai', dbisStatus: 'aktif' } });
+    const log = await prisma.dbisSyncLog.findFirst({ where: { entity: 'participants', entityId: p.id } });
+    expect(log).toMatchObject({ status: 'sukses', direction: 'keluar', response: { status: 'aktif' } });
+    expect(log.request).toMatchObject({ mode: 'mock', action: 'createOrUpdateAccount', email: p.email });
+    expect(await prisma.notificationOutbox.count({ where: { recipient: p.email, subject: { startsWith: 'Anda siap mulai PKL' } } })).toBe(1);
+    const audit = await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: p.id, action: 'status' } });
+    expect(audit).toMatchObject({ newValue: { status: 'siap_mulai' }, reason: 'Hadir pembekalan dan akun DBIS aktif (otomatis).' });
+  });
+
+  it('tidak hadir tidak menaikkan status dan peserta boleh diundang ke sesi lain', async () => {
+    const ctx = await setup();
+    const first = (await createSession(ctx)).body.data;
+    const p = await makeParticipant(ctx);
+    await invite(ctx, first.id, [p.id]);
+    await attend(ctx, first.id, [{ participantId: p.id, kehadiran: 'tidak_hadir' }]);
+    expect((await prisma.participant.findUnique({ where: { id: p.id } })).status).toBe('data_lengkap');
+    expect(await prisma.dbisSyncLog.count()).toBe(0);
+    const second = (await createSession(ctx, { tanggal: addDays(T, 14) })).body.data;
+    expect((await invite(ctx, second.id, [p.id])).status).toBe(200);
+    expect((await attend(ctx, second.id, [{ participantId: 999999, kehadiran: 'hadir' }])).status).toBe(404);
+  });
+
+  it('notifikasi channel dbis dikirim lewat adapter dan tercatat', async () => {
+    await enqueue(prisma, { channel: 'dbis', recipient: 'pic@uji.test', template: 'uji-coba', data: { senderName: 'Admin' } });
+    expect(await processOutbox()).toEqual({ sent: 1, retried: 0, failed: 0 });
+    const log = await prisma.dbisSyncLog.findFirst({ where: { entity: 'notification_outbox' } });
+    expect(log).toMatchObject({ status: 'sukses', request: { action: 'sendNotification', email: 'pic@uji.test' } });
+  });
+
+  it('status kebutuhan ke PIC dikirim lewat email dan DBIS', async () => {
+    const division = await prisma.division.create({ data: { name: 'Produksi' } });
+    const major = await prisma.major.create({ data: { name: 'Teknik Mesin' } });
+    const divisi = await loginAs('divisi', { divisionId: division.id });
+    const hrd = await loginAs('hrd');
+    const { body } = await api().post('/api/v1/requests').set(auth(divisi.token)).send({
+      jumlah: 1, jenis: 'rutin', periodeMulai: addDays(T, 30), periodeSelesai: addDays(T, 90), alasan: 'x', majorIds: [major.id],
+    });
+    await api().post(`/api/v1/requests/${body.data.id}/submit`).set(auth(divisi.token));
+    await api().post(`/api/v1/requests/${body.data.id}/review`).set(auth(hrd.token)).send({ keputusan: 'disetujui' });
+    const rows = await prisma.notificationOutbox.findMany({ where: { recipient: divisi.user.email } });
+    expect(rows.map((r) => r.channel).sort()).toEqual(['dbis', 'email']);
+  });
+});
+
+describe('DBIS mode manual', () => {
+  it('hadir tidak langsung mengaktifkan; ekspor CSV lalu impor status menaikkan ke Siap Mulai', async () => {
+    env.dbis.mode = 'manual';
+    const ctx = await setup();
+    const session = (await createSession(ctx)).body.data;
+    const p = await makeParticipant(ctx);
+    const other = await makeParticipant(ctx);
+    await invite(ctx, session.id, [p.id]);
+    await attend(ctx, session.id, [{ participantId: p.id, kehadiran: 'hadir' }]);
+    expect(await prisma.participant.findUnique({ where: { id: p.id } })).toMatchObject({ status: 'data_lengkap', dbisStatus: 'belum' });
+    expect((await prisma.dbisSyncLog.findFirst()).response).toEqual({ status: 'menunggu_manual' });
+    expect((await api().get('/api/v1/dbis/status').set(auth(ctx.hrd.token))).body.data).toEqual({ mode: 'manual', supportsNotifications: false });
+
+    const exported = await api().get('/api/v1/dbis/export').set(auth(ctx.hrd.token));
+    expect(exported.headers['content-type']).toMatch(/text\/csv/);
+    const rows = parseCsv(exported.text);
+    expect(rows.map((r) => r.email).sort()).toEqual([p.email, other.email].sort());
+    expect(Object.keys(rows[0])).toEqual(['kode_peserta', 'nama', 'email', 'sekolah', 'divisi', 'workshop', 'tanggal_masuk', 'tanggal_selesai', 'status']);
+
+    const csv = `email,status\n${p.email.toUpperCase()},aktif\ntidak.ada@uji.test,aktif\n${other.email},sudah\n`;
+    const imported = await api().post('/api/v1/dbis/import').set(auth(ctx.hrd.token)).attach('file', Buffer.from(csv), 'aktivasi.csv');
+    expect(imported.body.data).toEqual({
+      diperbarui: 1,
+      tidakDitemukan: [{ baris: 3, email: 'tidak.ada@uji.test' }],
+      tidakValid: [{ baris: 4, email: other.email, alasan: 'Status harus aktif atau belum.' }],
+    });
+    expect(await prisma.participant.findUnique({ where: { id: p.id } })).toMatchObject({ status: 'siap_mulai', dbisStatus: 'aktif' });
+    expect(await prisma.dbisSyncLog.count({ where: { direction: { in: ['ekspor', 'impor'] } } })).toBe(2);
+    expect((await api().post('/api/v1/dbis/import').set(auth(ctx.hrd.token)).attach('file', Buffer.from('a,b\n1,2'), 'data.txt')).status).toBe(400);
+    expect((await api().post('/api/v1/dbis/import').set(auth(ctx.hrd.token)).attach('file', Buffer.from('nama,x\n1,2'), 'x.csv')).status).toBe(400);
+  });
+
+  it('HRD mengubah status DBIS manual; Siap Mulai hanya bila sudah hadir', async () => {
+    env.dbis.mode = 'manual';
+    const ctx = await setup();
+    const session = (await createSession(ctx)).body.data;
+    const p = await makeParticipant(ctx);
+    const set = (status) => api().patch(`/api/v1/participants/${p.id}/dbis-activation`).set(auth(ctx.hrd.token)).send({ status });
+    expect((await set('aktif')).body.data).toMatchObject({ dbisStatus: 'aktif', status: 'data_lengkap' });
+    await invite(ctx, session.id, [p.id]);
+    await attend(ctx, session.id, [{ participantId: p.id, kehadiran: 'hadir' }]);
+    expect((await prisma.participant.findUnique({ where: { id: p.id } })).status).toBe('siap_mulai');
+    const divisi = await loginAs('divisi', { divisionId: ctx.division.id });
+    expect((await api().patch(`/api/v1/participants/${p.id}/dbis-activation`).set(auth(divisi.token)).send({ status: 'belum' })).status).toBe(403);
+  });
+
+  it('notifikasi DBIS gagal dengan alasan jelas di mode manual', async () => {
+    env.dbis.mode = 'manual';
+    await enqueue(prisma, { channel: 'dbis', recipient: 'pic@uji.test', template: 'uji-coba', data: { senderName: 'Admin' } });
+    await processOutbox();
+    expect((await prisma.notificationOutbox.findFirst()).lastError).toBe('DBIS mode manual tidak mengirim notifikasi otomatis.');
+    expect((await prisma.dbisSyncLog.findFirst()).status).toBe('gagal');
+  });
+});
+
+describe('CSV', () => {
+  it('membaca kutip, titik koma, dan BOM; ekspor menetralkan rumus', () => {
+    expect(parseCsv('﻿Email;Status\r\n"a@b.test";aktif\r\n"koma, ""kutip""",x\r\n')).toEqual([
+      { email: 'a@b.test', status: 'aktif' }, { email: 'koma, "kutip"', status: 'x' },
+    ]);
+    expect(toCsv(['nama'], [{ nama: '=HYPERLINK("x")' }, { nama: 'Budi, S' }])).toBe('nama\r\n"\'=HYPERLINK(""x"")"\r\n"Budi, S"');
+  });
+});

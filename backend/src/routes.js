@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { applicantsRouter, interviewsRouter } from './modules/applications/applicants.routes.js';
 import applicationsRoutes from './modules/applications/applications.routes.js';
+import dbisRoutes from './modules/dbis/dbis.routes.js';
 import lettersRoutes from './modules/letters/letters.routes.js';
+import orientationsRoutes from './modules/orientations/orientations.routes.js';
 import { participantFormRouter, participantsRouter } from './modules/participants/participants.routes.js';
 import auditRoutes from './modules/audit/audit.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
@@ -34,6 +36,8 @@ router.use('/application-students', applicantsRouter);
 router.use('/interviews', interviewsRouter);
 router.use('/letters', lettersRoutes);
 router.use('/participants', participantsRouter);
+router.use('/orientations', orientationsRoutes);
+router.use('/dbis', dbisRoutes);
 router.use('/public/participant-form', participantFormRouter);
 router.use('/public', publicRoutes);
 router.use('/notifications', notificationsRoutes);

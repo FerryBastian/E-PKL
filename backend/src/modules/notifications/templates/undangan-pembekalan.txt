@@ -1,0 +1,14 @@
+Subjek: Undangan pembekalan peserta PKL: {{tanggal}}
+
+Halo {{name}},
+
+Sebagai peserta PKL dengan kode {{kodePeserta}}, Anda diundang mengikuti pembekalan sebelum mulai PKL.
+
+Hari dan tanggal: {{tanggal}}
+Jam: {{waktu}} WIB
+Lokasi: {{lokasi}}
+Kontak HRD: {{kontak}}
+
+Dalam pembekalan, HRD menjelaskan tata tertib serta penggunaan DBIS untuk absensi, izin, dan notifikasi. Akun DBIS Anda memakai email ini, jadi pastikan email ini bisa Anda buka.
+
+{{catatan}}

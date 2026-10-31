@@ -61,3 +61,15 @@ export const upsertDocument = (participantId, type, fileId, db) => db.participan
 });
 export const findDocument = (participantId, type, db = prisma) => db.participantDocument.findUnique({ where: { participantId_type: { participantId, type } } });
 export const updateDocument = (id, data, db) => db.participantDocument.update({ where: { id }, data });
+
+export const findForDbisExport = () => prisma.participant.findMany({
+  where: { deletedAt: null, dbisStatus: 'belum', status: { in: ['data_lengkap', 'siap_mulai'] } },
+  include: { division: { select: { name: true } }, workshop: { select: { name: true } }, school: { select: { name: true } } },
+  orderBy: { kodePeserta: 'asc' },
+});
+export const findByEmail = (email, db = prisma) => db.participant.findFirst({ where: { email, deletedAt: null } });
+export const setDbisStatus = (id, value, db) => db.participant.update({
+  where: { id },
+  data: { dbisStatus: value, dbisActivatedAt: value === 'aktif' ? new Date() : null },
+});
+export const hasAttended = async (participantId, db = prisma) => (await db.orientationAttendee.count({ where: { participantId, kehadiran: 'hadir' } })) > 0;

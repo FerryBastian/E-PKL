@@ -71,6 +71,10 @@ export async function list(query, user) {
   if (query.workshopId) where.workshopId = query.workshopId;
   if (query.majorId) where.majorId = query.majorId;
   if (query.dokumen === 'menunggu' && isStaff(user)) where.documents = { some: { status: 'diunggah' } };
+  if (query.pembekalan === 'belum') {
+    where.status = 'data_lengkap';
+    where.orientations = { none: { kehadiran: { in: ['diundang', 'hadir'] } } };
+  }
   if (query.search) {
     where.OR = [
       { nama: { contains: query.search, mode: 'insensitive' } },
@@ -277,4 +281,40 @@ export async function submitForm(rawToken, body, uploads = {}) {
     });
   });
   return { kodePeserta: participant.kodePeserta };
+}
+
+// Siap Mulai otomatis bila Data Lengkap, hadir pembekalan, dan DBIS aktif (asumsi instruksi Fase 6).
+// Dipanggil di transaksi yang sama dengan perubahan kehadiran atau status DBIS.
+export async function promoteIfReady(tx, participantId, userId = null) {
+  const participant = await repository.findById(participantId, tx);
+  if (participant.status !== 'data_lengkap' || participant.dbisStatus !== 'aktif' || !await repository.hasAttended(participantId, tx)) return false;
+  const { count } = await repository.updateStatusIf(participantId, 'data_lengkap', { status: 'siap_mulai' }, tx);
+  if (!count) return false;
+  await audit.log(tx, {
+    entity: 'participants', entityId: participantId, action: 'status', oldValue: { status: 'data_lengkap' }, newValue: { status: 'siap_mulai' },
+    reason: 'Hadir pembekalan dan akun DBIS aktif (otomatis).', userId,
+  });
+  await notifications.enqueue(tx, {
+    recipient: participant.email,
+    template: 'siap-mulai',
+    data: {
+      name: participant.nama, kodePeserta: participant.kodePeserta, penempatan: [participant.division.name, participant.workshop?.name].filter(Boolean).join(', '),
+      tanggalMasuk: new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${participant.tanggalMasuk}T00:00:00Z`)),
+    },
+    relatedType: 'participant',
+    relatedId: participantId,
+  });
+  return true;
+}
+
+// Status DBIS manual oleh HRD selama integrasi API belum ada (instruksi bagian 8).
+export async function setDbisActivation(id, value, user) {
+  await prisma.$transaction(async (tx) => {
+    const participant = await getScoped(id, user, tx);
+    if (participant.dbisStatus === value) return;
+    await repository.setDbisStatus(id, value, tx);
+    await audit.log(tx, { entity: 'participants', entityId: id, action: 'dbis', oldValue: { dbisStatus: participant.dbisStatus }, newValue: { dbisStatus: value }, userId: user.id });
+    if (value === 'aktif') await promoteIfReady(tx, id, user.id);
+  });
+  return get(id, user);
 }

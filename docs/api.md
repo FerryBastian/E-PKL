@@ -116,6 +116,24 @@ Nomor surat mengikuti `settings.letter_number_format` (bawaan `{nomor}/PKL-HRD/{
 
 Tautan data diri dikirim otomatis saat pelamar diterima (`settings.data_form_ttl_days`). Bank harus dari daftar `backend/src/config/banks.js`; nama e-wallet ditolak dengan pesan khusus. Nomor rekening disimpan terenkripsi AES-256-GCM (`DATA_ENCRYPTION_KEY`). `is_minor` dihitung dari tanggal lahir. Dokumen peserta hanya bisa diunduh HRD dan admin.
 
+## Endpoint Fase 6
+
+| Metode dan path | Akses | Keterangan |
+|---|---|---|
+| `GET /orientations` | admin, hrd | Sesi pembekalan dengan jumlah peserta (`total, hadir, tidakHadir, diundang`). Query `page, limit, waktu` (`mendatang`, `lewat`) |
+| `POST /orientations` | admin, hrd | Body `{ tanggal, waktu (HH:mm WIB), lokasi, kontakHrd, catatan? }`; tanggal tidak boleh lewat |
+| `GET /orientations/:id` | admin, hrd | Sesi beserta peserta, kehadiran, status peserta, dan status DBIS |
+| `POST /orientations/:id/invite` | admin, hrd | Body `{ participantIds }`. Hanya peserta Data Lengkap yang belum punya undangan aktif (diundang/hadir) di sesi mana pun. Undangan dikirim lewat email |
+| `PATCH /orientations/:id/attendance` | admin, hrd | Body `{ items: [{ participantId, kehadiran: hadir|tidak_hadir }] }`. Hadir → akun didaftarkan ke DBIS lewat adapter; jika aktif dan peserta Data Lengkap → Siap Mulai otomatis |
+| `PATCH /participants/:id/dbis-activation` | admin, hrd | Body `{ status: aktif|belum }`. Status DBIS manual |
+| `GET /participants?pembekalan=belum` | admin, hrd | Peserta Data Lengkap yang belum diundang pembekalan |
+| `GET /dbis/status` | admin, hrd | `{ mode, supportsNotifications }` |
+| `GET /dbis/export` | admin, hrd | CSV peserta Data Lengkap/Siap Mulai yang DBIS-nya belum aktif |
+| `POST /dbis/import` | admin, hrd | Multipart `file` (.csv, maks 1 MB) dengan kolom `email, status` (`aktif`/`belum`). Hasil `{ diperbarui, tidakDitemukan, tidakValid }` |
+| `GET /dbis/logs` | admin, hrd | Log semua panggilan, ekspor, dan impor DBIS. Query `entity, entityId` |
+
+`DBIS_MODE`: `mock` (bawaan di luar produksi; selalu sukses, akun langsung aktif), `manual` (akun didaftarkan HRD dari CSV ekspor; notifikasi channel `dbis` gagal dengan alasan jelas dan tidak diantrekan), `api` (belum tersedia). Notifikasi status kebutuhan ke PIC dikirim lewat email dan, bila mode mendukung, DBIS.
+
 ## Job harian
 
 | Jadwal (WIB) | Job |

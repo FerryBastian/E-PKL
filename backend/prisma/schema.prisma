@@ -170,6 +170,21 @@ enum DocumentStatus {
   @@map("document_status")
 }
 
+enum DbisStatus {
+  belum
+  aktif
+
+  @@map("dbis_status")
+}
+
+enum Attendance {
+  diundang
+  hadir
+  tidak_hadir
+
+  @@map("attendance")
+}
+
 model User {
   id              Int       @id @default(autoincrement())
   name            String
@@ -611,19 +626,23 @@ model Participant {
   status               ParticipantStatus @default(menunggu_data)
   isMinor              Boolean           @default(false) @map("is_minor")
   emailVerifiedAt      DateTime?         @map("email_verified_at") @db.Timestamptz(6)
+  // Akun DBIS melekat pada peserta (bukan per sesi pembekalan), karena peserta bisa diundang ke lebih dari satu sesi.
+  dbisStatus           DbisStatus        @default(belum) @map("dbis_status")
+  dbisActivatedAt      DateTime?         @map("dbis_activated_at") @db.Timestamptz(6)
   createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy            Int?              @map("created_by")
   deletedAt            DateTime?         @map("deleted_at") @db.Timestamptz(6)
 
-  applicant ApplicationStudent    @relation(fields: [applicationStudentId], references: [id])
-  request   PlacementRequest      @relation(fields: [requestId], references: [id])
-  school    School                @relation(fields: [schoolId], references: [id])
-  major     Major                 @relation(fields: [majorId], references: [id])
-  division  Division              @relation(fields: [divisionId], references: [id])
-  workshop  Workshop?             @relation(fields: [workshopId], references: [id])
-  letters   Letter[]
-  documents ParticipantDocument[]
+  applicant    ApplicationStudent    @relation(fields: [applicationStudentId], references: [id])
+  request      PlacementRequest      @relation(fields: [requestId], references: [id])
+  school       School                @relation(fields: [schoolId], references: [id])
+  major        Major                 @relation(fields: [majorId], references: [id])
+  division     Division              @relation(fields: [divisionId], references: [id])
+  workshop     Workshop?             @relation(fields: [workshopId], references: [id])
+  letters      Letter[]
+  documents    ParticipantDocument[]
+  orientations OrientationAttendee[]
 
   @@index([tanggalMasuk, tanggalSelesai])
   @@index([divisionId])
@@ -715,4 +734,53 @@ model ParticipantDocument {
   @@unique([participantId, type])
   @@index([status])
   @@map("participant_documents")
+}
+
+model OrientationSession {
+  id        Int      @id @default(autoincrement())
+  tanggal   DateTime @db.Date
+  // Jam mulai "HH:mm" WIB.
+  waktu     String
+  lokasi    String
+  kontakHrd String   @map("kontak_hrd")
+  catatan   String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy Int?     @map("created_by")
+
+  attendees OrientationAttendee[]
+
+  @@index([tanggal])
+  @@map("orientation_sessions")
+}
+
+model OrientationAttendee {
+  id            Int        @id @default(autoincrement())
+  sessionId     Int        @map("session_id")
+  participantId Int        @map("participant_id")
+  kehadiran     Attendance @default(diundang)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  session     OrientationSession @relation(fields: [sessionId], references: [id])
+  participant Participant        @relation(fields: [participantId], references: [id])
+
+  @@unique([sessionId, participantId])
+  @@index([participantId])
+  @@map("orientation_attendees")
+}
+
+model DbisSyncLog {
+  id        Int      @id @default(autoincrement())
+  direction String
+  entity    String
+  entityId  Int?     @map("entity_id")
+  status    String
+  request   Json?
+  response  Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("dbis_sync_logs")
 }

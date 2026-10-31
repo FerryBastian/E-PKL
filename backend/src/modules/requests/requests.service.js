@@ -5,6 +5,7 @@ import { today } from '../../utils/dates.js';
 import { nextDocumentNumber } from '../../utils/document-number.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import * as audit from '../audit/audit.service.js';
+import { status as dbisStatus } from '../dbis/dbis.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as references from '../references/references.repository.js';
 import * as repository from './requests.repository.js';
@@ -82,8 +83,16 @@ function checkDates({ periodeMulai, periodeSelesai, batasPendaftaran }, { requir
 
 const auditFields = (r) => ({ status: r.status, jumlah: r.jumlah, batasPendaftaran: r.batasPendaftaran, reviewNote: r.reviewNote });
 
-function notifyPic(tx, request, keterangan) {
+// Email selalu; DBIS bila mode adapter mendukung notifikasi (instruksi bagian 9).
+async function notifyPic(tx, request, keterangan) {
+  for (const channel of ['email', ...(dbisStatus().supportsNotifications ? ['dbis'] : [])]) {
+    await enqueuePic(tx, request, keterangan, channel);
+  }
+}
+
+function enqueuePic(tx, request, keterangan, channel) {
   return notifications.enqueue(tx, {
+    channel,
     recipient: request.pic.email,
     template: 'status-kebutuhan',
     data: {
