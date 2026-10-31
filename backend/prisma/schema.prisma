@@ -6,3 +6,230 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+enum Role {
+  admin
+  hrd
+  divisi
+  sekolah
+
+  @@map("role")
+}
+
+enum SchoolType {
+  smk
+  sma
+  universitas
+  politeknik
+  lainnya
+
+  @@map("school_type")
+}
+
+enum TokenPurpose {
+  reset_password
+  verify_email
+  data_diri
+  status_pengajuan
+
+  @@map("token_purpose")
+}
+
+enum NotificationChannel {
+  email
+  dbis
+
+  @@map("notification_channel")
+}
+
+enum NotificationStatus {
+  pending
+  sent
+  failed
+
+  @@map("notification_status")
+}
+
+model User {
+  id              Int       @id @default(autoincrement())
+  name            String
+  email           String    @unique
+  passwordHash    String    @map("password_hash")
+  role            Role
+  divisionId      Int?      @map("division_id")
+  schoolId        Int?      @map("school_id")
+  isActive        Boolean   @default(true) @map("is_active")
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy       Int?      @map("created_by")
+
+  division      Division?      @relation(fields: [divisionId], references: [id])
+  school        School?        @relation(fields: [schoolId], references: [id])
+  refreshTokens RefreshToken[]
+  files         File[]
+  auditLogs     AuditLog[]
+
+  @@index([role])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  userAgent String?   @map("user_agent")
+  ip        String?
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Division {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy Int?     @map("created_by")
+
+  workshops Workshop[]
+  users     User[]
+
+  @@map("divisions")
+}
+
+model Workshop {
+  id         Int      @id @default(autoincrement())
+  divisionId Int      @map("division_id")
+  name       String
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy  Int?     @map("created_by")
+
+  division Division @relation(fields: [divisionId], references: [id])
+
+  @@unique([divisionId, name])
+  @@map("workshops")
+}
+
+model Major {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy Int?     @map("created_by")
+
+  @@map("majors")
+}
+
+model School {
+  id           Int        @id @default(autoincrement())
+  name         String
+  type         SchoolType
+  address      String?
+  contactName  String?    @map("contact_name")
+  contactEmail String?    @map("contact_email")
+  contactPhone String?    @map("contact_phone")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy    Int?       @map("created_by")
+  deletedAt    DateTime?  @map("deleted_at") @db.Timestamptz(6)
+
+  users User[]
+
+  @@map("schools")
+}
+
+model Setting {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique
+  value       Json
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy   Int?     @map("updated_by")
+
+  @@map("settings")
+}
+
+model File {
+  id           Int       @id @default(autoincrement())
+  originalName String    @map("original_name")
+  storedPath   String    @map("stored_path")
+  mime         String
+  size         Int
+  sha256       String
+  category     String
+  uploadedBy   Int?      @map("uploaded_by")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  uploader User? @relation(fields: [uploadedBy], references: [id])
+
+  @@map("files")
+}
+
+model SecureToken {
+  id          Int          @id @default(autoincrement())
+  tokenHash   String       @unique @map("token_hash")
+  purpose     TokenPurpose
+  subjectType String       @map("subject_type")
+  subjectId   Int          @map("subject_id")
+  expiresAt   DateTime     @map("expires_at") @db.Timestamptz(6)
+  usedAt      DateTime?    @map("used_at") @db.Timestamptz(6)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([subjectType, subjectId, purpose])
+  @@map("secure_tokens")
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  entity    String
+  entityId  Int?     @map("entity_id")
+  action    String
+  oldValue  Json?    @map("old_value")
+  newValue  Json?    @map("new_value")
+  reason    String?
+  userId    Int?     @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model NotificationOutbox {
+  id            Int                 @id @default(autoincrement())
+  channel       NotificationChannel
+  recipient     String
+  subject       String
+  body          String
+  payload       Json?
+  status        NotificationStatus  @default(pending)
+  attempts      Int                 @default(0)
+  lastError     String?             @map("last_error")
+  relatedType   String?             @map("related_type")
+  relatedId     Int?                @map("related_id")
+  // Baris pending baru diambil worker setelah waktu ini; dipakai untuk jeda retry dan sewa saat sedang dikirim.
+  nextAttemptAt DateTime            @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  sentAt        DateTime?           @map("sent_at") @db.Timestamptz(6)
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy     Int?                @map("created_by")
+
+  @@index([status])
+  @@index([status, nextAttemptAt])
+  @@map("notification_outbox")
+}

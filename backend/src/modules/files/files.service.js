@@ -1,0 +1,65 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileTypeFromBuffer } from 'file-type';
+import { env } from '../../config/env.js';
+import { prisma } from '../../config/prisma.js';
+import { AppError } from '../../utils/app-error.js';
+import * as settings from '../references/settings.service.js';
+import * as repository from './files.repository.js';
+
+const mimeLabels = { 'application/pdf': 'PDF', 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WEBP' };
+
+const toPublic = (file) => ({ id: file.id, originalName: file.originalName, mime: file.mime, size: file.size, category: file.category, createdAt: file.createdAt });
+
+export function resolveStoredPath(storedPath) {
+  const absolute = path.resolve(env.storagePath, storedPath);
+  if (!absolute.startsWith(env.storagePath + path.sep)) throw new Error('Stored path escapes storage directory');
+  return absolute;
+}
+
+// Tipe ditentukan dari isi file (magic bytes), bukan dari nama atau header yang dikirim browser.
+export async function store({ buffer, originalName, category, uploadedBy = null }, db = prisma) {
+  if (!buffer?.length) throw new AppError('Pilih file yang akan diunggah.', 400, 'FILE_REQUIRED');
+  const allowed = await settings.get('upload_allowed_mimes');
+  const detected = await fileTypeFromBuffer(buffer);
+  if (!detected || !allowed.includes(detected.mime)) {
+    const accepted = allowed.map((mime) => mimeLabels[mime] ?? mime).join(', ');
+    throw new AppError(`Jenis file tidak diterima. Unggah file ${accepted}.`, 415, 'UNSUPPORTED_FILE_TYPE');
+  }
+  const now = new Date();
+  const relativeDir = path.join(String(now.getFullYear()), String(now.getMonth() + 1).padStart(2, '0'));
+  const storedPath = path.join(relativeDir, `${randomBytes(16).toString('hex')}.${detected.ext}`);
+  const absolute = resolveStoredPath(storedPath);
+  await mkdir(path.dirname(absolute), { recursive: true, mode: 0o700 });
+  await writeFile(absolute, buffer, { flag: 'wx', mode: 0o600 });
+  try {
+    const file = await repository.create({
+      originalName: path.basename(originalName || 'berkas').slice(0, 255),
+      storedPath,
+      mime: detected.mime,
+      size: buffer.length,
+      sha256: createHash('sha256').update(buffer).digest('hex'),
+      category,
+      uploadedBy,
+    }, db);
+    return toPublic(file);
+  } catch (error) {
+    await unlink(absolute).catch(() => {});
+    throw error;
+  }
+}
+
+// Fase 0: HRD dan admin melihat semua file, pengguna lain hanya file unggahannya sendiri.
+// Modul berikutnya (dokumen peserta, MOU) menambah aturannya di sini.
+export function canAccess(user, file) {
+  if (user.role === 'admin' || user.role === 'hrd') return true;
+  return file.uploadedBy === user.id;
+}
+
+export async function getForDownload(id, user) {
+  const file = await repository.findActiveById(id);
+  if (!file) throw new AppError('File tidak ditemukan.', 404, 'NOT_FOUND');
+  if (!canAccess(user, file)) throw new AppError('Anda tidak memiliki akses ke file ini.', 403, 'FORBIDDEN');
+  return { file, absolutePath: resolveStoredPath(file.storedPath) };
+}

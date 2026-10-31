@@ -1,18 +1,37 @@
 import 'dotenv/config';
+import path from 'node:path';
 
 // Setting TZ before anything else runs makes Date read form values in the company's time zone.
 const appTimezone = process.env.APP_TIMEZONE || 'Asia/Jakarta';
 process.env.TZ = appTimezone;
 
-const required = ['DATABASE_URL', 'FRONTEND_ORIGIN'];
+const nodeEnv = process.env.NODE_ENV || 'development';
+const required = ['DATABASE_URL', 'FRONTEND_ORIGIN', 'JWT_SECRET', 'APP_BASE_URL'];
+// Without SMTP, non-production environments fall back to a transport that only logs the message.
+if (nodeEnv === 'production') required.push('SMTP_HOST', 'SMTP_FROM');
 for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
 }
+if (process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET must be at least 32 characters long');
 
 export const env = {
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv,
   appTimezone,
   port: Number(process.env.PORT || 3010),
   frontendOrigin: process.env.FRONTEND_ORIGIN,
   trustProxy: process.env.TRUST_PROXY || 'loopback',
+  appBaseUrl: process.env.APP_BASE_URL.replace(/\/+$/, ''),
+  jwtSecret: process.env.JWT_SECRET,
+  accessTokenTtl: process.env.ACCESS_TOKEN_TTL || '15m',
+  refreshTokenDays: Number(process.env.REFRESH_TOKEN_DAYS || 7),
+  storagePath: path.resolve(process.env.STORAGE_PATH || 'storage'),
+  smtp: {
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: process.env.SMTP_SECURE === 'true',
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+    from: process.env.SMTP_FROM || 'E-PKL <no-reply@localhost>',
+  },
+  jobsEnabled: process.env.JOBS_ENABLED !== 'false',
 };

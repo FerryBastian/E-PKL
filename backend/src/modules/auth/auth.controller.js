@@ -1,0 +1,39 @@
+import { env } from '../../config/env.js';
+import { noContent, success } from '../../utils/api-response.js';
+import * as service from './auth.service.js';
+
+export const REFRESH_COOKIE = 'epkl_refresh';
+const cookieOptions = {
+  httpOnly: true,
+  sameSite: 'strict',
+  secure: env.nodeEnv === 'production',
+  path: '/api/v1/auth',
+};
+
+const meta = (req) => ({ userAgent: req.get('user-agent'), ip: req.ip });
+
+function sendSession(res, { accessToken, refreshToken, user }, message) {
+  res.cookie(REFRESH_COOKIE, refreshToken, { ...cookieOptions, maxAge: env.refreshTokenDays * 24 * 60 * 60 * 1000 });
+  success(res, { accessToken, user }, message);
+}
+
+export const login = async (req, res) => sendSession(res, await service.login(req.body.email, req.body.password, meta(req)), 'Berhasil masuk.');
+export const refresh = async (req, res) => sendSession(res, await service.refresh(req.cookies?.[REFRESH_COOKIE], meta(req)));
+
+export const logout = async (req, res) => {
+  await service.logout(req.cookies?.[REFRESH_COOKIE]);
+  res.clearCookie(REFRESH_COOKIE, cookieOptions);
+  noContent(res);
+};
+
+export const me = async (req, res) => success(res, await service.me(req.user.id));
+
+export const forgotPassword = async (req, res) => {
+  await service.forgotPassword(req.body.email);
+  success(res, null, 'Jika email terdaftar, tautan atur ulang kata sandi sudah dikirim ke email tersebut.');
+};
+
+export const resetPassword = async (req, res) => {
+  await service.resetPassword(req.body.token, req.body.password);
+  success(res, null, 'Kata sandi berhasil diubah. Silakan masuk dengan kata sandi baru.');
+};

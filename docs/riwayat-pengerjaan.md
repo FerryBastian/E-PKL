@@ -30,6 +30,38 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 0 backend: auth, files, settings, audit, outbox
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** memulai Fase 0 sesuai instruksi bagian 10: merapikan kerangka ke struktur per modul dan membangun fondasi yang dipakai semua fase berikutnya.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261031034932_fondasi/`: tabel `users`, `refresh_tokens`, `divisions`, `workshops`, `majors`, `schools`, `settings`, `files`, `secure_tokens`, `audit_logs`, `notification_outbox` beserta enum peran, jenis sekolah, tujuan token, channel, dan status notifikasi.
+- `backend/prisma/seed.js`: nilai awal `settings`, akun admin (`SEED_ADMIN_PASSWORD`), dan di luar produksi data contoh divisi/workshop/jurusan/sekolah serta akun hrd, divisi, sekolah (`SEED_DEV_PASSWORD`).
+- `backend/src/modules/`: struktur per modul menggantikan folder per lapisan. Modul `auth` (login, refresh berotasi, logout, me, lupa/atur ulang kata sandi), `users` (repository), `files` (unggah dan unduh), `references/settings`, `audit`, `notifications` (template file, outbox, worker, monitoring), `health`.
+- `backend/src/middleware/`: `auth.js` (`authenticate`, `authorize`), `validate.js`, `upload.js`, `rate-limit.js`, `request-log.js`. `error-handler.js` menangani error multer dan memakai logger.
+- `backend/src/config/`: `env.js` mewajibkan `JWT_SECRET` dan `APP_BASE_URL` (plus `SMTP_HOST`/`SMTP_FROM` di produksi), `logger.js`, `mail.js`, `zod.js` (pesan validasi bahasa Indonesia), `settings-definitions.js` (daftar tunggal kunci settings beserta validasinya).
+- `backend/src/routes.js`, `app.js`: prefix diubah dari `/api` ke `/api/v1`. `server.js` menjalankan cron worker outbox (`src/jobs/`).
+- `backend/src/utils/`: `successList` untuk respons daftar dengan `meta`, `pagination.js`, `tokens.js`.
+- `backend/tests/`, `backend/vitest.config.js`: test integrasi dengan database terpisah `<nama>_test`.
+- `backend/package.json`, `package-lock.json`: dependency `argon2`, `jsonwebtoken`, `multer`, `nodemailer`, `node-cron`, `express-rate-limit`, `file-type`, dev `vitest`, `supertest`; script `test`, `prisma:seed`, `prisma:reset`. Dependency frontend (`@fontsource/ibm-plex-*`, `@carbon/icons`, dev `vitest`, `jsdom`, `@vue/test-utils`) ikut terpasang di lockfile yang sama.
+- `backend/.env.example`: variabel baru (JWT, SMTP, storage, jobs, log, seed).
+- `.gitignore`: `backend/storage/`.
+- `docs/api.md`: baru, daftar endpoint Fase 0 dan kode error.
+- `CLAUDE.md`: aturan ke-4, tanpa atribusi Claude di commit dan PR.
+
+**Verifikasi:** `npm test --workspace=backend`: 36 lulus, 0 gagal (4 file: auth, files, notifications, settings-audit). `npm run lint --workspace=backend`: bersih. `prisma migrate dev` dan `prisma db seed` berhasil di `pkl_db`; `GET /api/v1/health` dan login admin dicoba manual lewat curl.
+
+**Catatan:**
+
+- Refresh token berupa token acak yang di-hash, bukan JWT, supaya bisa dicabut. Karena itu `JWT_REFRESH_SECRET` dari instruksi bagian 3 tidak dipakai.
+- Prisma menolak `migrate reset` yang dijalankan agen AI. Test memakai `prisma migrate deploy` ke database `_test` lalu mengosongkan tabel per test; pengosongan menolak berjalan di database yang namanya tidak berakhiran `_test`.
+- Channel `dbis` di outbox selalu gagal dengan pesan "Channel DBIS belum tersedia" sampai adapter dibangun di Fase 6.
+- Konfigurasi seed masih di `package.json#prisma`; Prisma memberi peringatan bahwa ini dihapus di Prisma 7.
+- `.env` lokal ditambah `APP_BASE_URL`, `JWT_SECRET`, `STORAGE_PATH`, dan kata sandi seed acak. File ini tidak di-commit.
+
 ## 2026-10-31: Penunjuk dokumen acuan di CLAUDE.md
 
 **Ruang lingkup:** docs

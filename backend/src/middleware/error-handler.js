@@ -1,5 +1,7 @@
 import { Prisma } from '@prisma/client';
+import multer from 'multer';
 import { env } from '../config/env.js';
+import { logger } from '../config/logger.js';
 import { AppError } from '../utils/app-error.js';
 
 const known = (error, code) => error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
@@ -12,8 +14,13 @@ export const errorHandler = (error, req, res, _next) => {
   if (known(error, 'P2003')) normalized = new AppError('Data yang dipilih tidak ditemukan atau sudah dihapus.', 400, 'INVALID_REFERENCE');
   if (error?.type === 'entity.too.large') normalized = new AppError('Data yang dikirim terlalu besar.', 413, 'PAYLOAD_TOO_LARGE');
   if (error?.type === 'entity.parse.failed') normalized = new AppError('Format data tidak valid.', 400, 'BAD_REQUEST');
+  if (error instanceof multer.MulterError) {
+    normalized = error.code === 'LIMIT_FILE_SIZE'
+      ? new AppError('Ukuran file melebihi batas yang diizinkan.', 413, 'FILE_TOO_LARGE')
+      : new AppError('File tidak dapat diterima. Unggah satu file pada field "file".', 400, 'BAD_UPLOAD');
+  }
   if (!(normalized instanceof AppError)) {
-    console.error(error);
+    logger.error(error?.message || 'Unhandled error', { requestId: req.id, stack: error?.stack });
     normalized = new AppError('Terjadi kesalahan pada server. Silakan coba lagi.');
   }
   const body = { success: false, message: normalized.message, error: { code: normalized.code, requestId: req.id } };

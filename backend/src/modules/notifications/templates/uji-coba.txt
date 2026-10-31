@@ -1,0 +1,7 @@
+Subjek: Email uji coba E-PKL
+
+Halo,
+
+Email ini dikirim dari menu Notifikasi E-PKL oleh {{senderName}} untuk memastikan pengiriman email berjalan.
+
+Jika Anda menerima email ini, pengaturan email sudah benar. Tidak ada tindakan lain yang perlu dilakukan.

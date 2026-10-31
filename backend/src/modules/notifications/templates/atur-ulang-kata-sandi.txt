@@ -1,0 +1,11 @@
+Subjek: Atur ulang kata sandi E-PKL
+
+Halo {{name}},
+
+Kami menerima permintaan untuk mengatur ulang kata sandi akun E-PKL Anda. Buka tautan berikut untuk membuat kata sandi baru:
+
+{{resetUrl}}
+
+Tautan ini berlaku {{ttlMinutes}} menit dan hanya bisa dipakai sekali.
+
+Jika Anda tidak meminta pengaturan ulang, abaikan email ini. Kata sandi Anda tidak berubah.

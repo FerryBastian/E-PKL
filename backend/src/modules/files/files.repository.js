@@ -1,0 +1,4 @@
+import { prisma } from '../../config/prisma.js';
+
+export const create = (data, db = prisma) => db.file.create({ data });
+export const findActiveById = (id, db = prisma) => db.file.findFirst({ where: { id, deletedAt: null } });

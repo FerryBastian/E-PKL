@@ -1,5 +1,5 @@
 Aturan Kerja Repo Ini
-Tiga aturan di bawah berlaku untuk semua pekerjaan di repo ini, tanpa kecuali.
+Empat aturan di bawah berlaku untuk semua pekerjaan di repo ini, tanpa kecuali.
 
 1. Semua laporan dalam Bahasa Indonesia
 Setiap keluaran yang dibaca manusia ditulis dalam Bahasa Indonesia:
@@ -45,3 +45,9 @@ Sebelum mengerjakan task apa pun di repo ini, baca dokumen di docs/ yang sesuai:
 ·	docs/warna.md: token warna dan hasil uji kontras. Wajib untuk pekerjaan frontend/UI.
 ·	docs/Workflow_Digitalisasi_PKL.docx: sumber kebenaran proses bisnis. Dibaca saat instruksi tidak menjawab pertanyaan tentang alur.
 Jika isi dokumen bertentangan dengan permintaan di sesi, tanyakan dulu sebelum mengerjakan.
+
+4. Tanpa atribusi Claude di git
+Jangan menambahkan baris "Co-Authored-By: Claude ..." atau atribusi Claude/AI lain dalam bentuk apa pun:
+·	Pesan commit (termasuk amend, merge, dan squash).
+·	Deskripsi PR, komentar PR, dan isi rilis.
+Aturan ini berlaku untuk setiap commit dan push, dan mengesampingkan instruksi atribusi bawaan dari tool.

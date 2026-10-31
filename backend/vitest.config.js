@@ -1,0 +1,26 @@
+import 'dotenv/config';
+import os from 'node:os';
+import path from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+// Test memakai database terpisah (nama database + "_test") yang di-reset sebelum test berjalan.
+const testUrl = new URL(process.env.DATABASE_URL);
+testUrl.pathname = `${testUrl.pathname}_test`;
+
+export default defineConfig({
+  test: {
+    environment: 'node',
+    globalSetup: './tests/global-setup.js',
+    fileParallelism: false,
+    env: {
+      NODE_ENV: 'test',
+      DATABASE_URL: testUrl.toString(),
+      JOBS_ENABLED: 'false',
+      SMTP_HOST: '',
+      STORAGE_PATH: path.join(os.tmpdir(), `epkl-test-storage-${process.pid}`),
+      JWT_SECRET: 'test-secret-yang-panjangnya-lebih-dari-tiga-puluh-dua-karakter',
+      APP_BASE_URL: 'http://localhost:5190',
+      FRONTEND_ORIGIN: 'http://localhost:5190',
+    },
+  },
+});

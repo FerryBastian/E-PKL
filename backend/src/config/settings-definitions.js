@@ -1,0 +1,51 @@
+import { z } from './zod.js';
+
+const day = z.number().int().min(1).max(31);
+const documentType = z.enum(['kartu_pelajar', 'kk', 'ktp', 'bpjs_tk']);
+
+// Satu-satunya daftar kunci settings. Seed mengisi nilai awal dari sini, dan PATCH hanya menerima kunci yang ada di sini.
+export const settingDefinitions = {
+  cutoff_start_day: { value: 26, description: 'Tanggal awal periode cut-off (bulan sebelumnya).', schema: day },
+  cutoff_end_day: { value: 25, description: 'Tanggal akhir periode cut-off.', schema: day },
+  reminder_days_before_end: {
+    value: 14,
+    description: 'Berapa hari sebelum tanggal selesai peserta PIC Divisi diingatkan membuat kebutuhan baru.',
+    schema: z.number().int().min(1).max(90),
+  },
+  mou_reminder_days: {
+    value: [90, 60, 30],
+    description: 'Hari sebelum MOU berakhir saat HRD diingatkan.',
+    schema: z.array(z.number().int().min(1).max(365)).min(1).max(5),
+  },
+  participant_documents: {
+    value: { wajib: ['kartu_pelajar', 'kk'], opsional: ['ktp', 'bpjs_tk'] },
+    description: 'Dokumen peserta yang wajib dan opsional.',
+    schema: z.object({ wajib: z.array(documentType), opsional: z.array(documentType) }),
+  },
+  upload_max_size_mb: { value: 5, description: 'Ukuran maksimum satu file unggahan (MB).', schema: z.number().int().min(1).max(25) },
+  upload_allowed_mimes: {
+    value: ['application/pdf', 'image/jpeg', 'image/png'],
+    description: 'Jenis file yang boleh diunggah, diperiksa dari isi file.',
+    schema: z.array(z.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'])).min(1),
+  },
+  monthly_cap: {
+    value: null,
+    description: 'Batas penerimaan peserta per bulan. Kosong berarti tidak aktif.',
+    schema: z.number().int().min(1).nullable(),
+  },
+  data_retention_days: {
+    value: null,
+    description: 'Masa simpan data pribadi peserta setelah selesai (hari). Kosong berarti belum ditetapkan.',
+    schema: z.number().int().min(30).nullable(),
+  },
+  reset_password_ttl_minutes: {
+    value: 60,
+    description: 'Masa berlaku tautan atur ulang kata sandi (menit).',
+    schema: z.number().int().min(10).max(1440),
+  },
+  hrd_contact: {
+    value: { email: null, phone: null },
+    description: 'Kontak HRD yang ditampilkan saat tautan kedaluwarsa atau pendaftaran ditolak.',
+    schema: z.object({ email: z.string().email().nullable(), phone: z.string().max(30).nullable() }),
+  },
+};

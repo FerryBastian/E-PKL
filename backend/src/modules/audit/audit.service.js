@@ -1,0 +1,18 @@
+import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
+import * as repository from './audit.repository.js';
+
+// Wajib dipanggil dengan `tx` dari transaksi yang mengubah data, supaya log dan perubahan selalu tersimpan bersama.
+export function log(tx, { entity, entityId = null, action, oldValue = null, newValue = null, reason = null, userId = null }) {
+  if (!tx) throw new Error('audit.log requires a transaction client');
+  return repository.create(tx, { entity, entityId, action, oldValue, newValue, reason, userId });
+}
+
+export async function list(query) {
+  const where = {};
+  if (query.entity) where.entity = query.entity;
+  if (query.entityId) where.entityId = query.entityId;
+  if (query.userId) where.userId = query.userId;
+  if (query.search) where.OR = [{ action: { contains: query.search, mode: 'insensitive' } }, { reason: { contains: query.search, mode: 'insensitive' } }];
+  const [items, total] = await repository.findMany(where, toPrismaPage(query));
+  return { items, meta: pageMeta(query, total) };
+}

@@ -1,0 +1,77 @@
+import 'dotenv/config';
+import argon2 from 'argon2';
+import { PrismaClient } from '@prisma/client';
+import { settingDefinitions } from '../src/config/settings-definitions.js';
+
+const prisma = new PrismaClient();
+const isProduction = process.env.NODE_ENV === 'production';
+
+// Data contoh untuk pengembangan. Nama divisi, workshop, dan sekolah di bawah bukan data perusahaan;
+// di produksi data referensi diisi HRD/admin lewat aplikasi.
+const sampleDivisions = [
+  { name: 'Produksi', workshops: ['WS Perakitan', 'WS Pengecatan'] },
+  { name: 'Maintenance', workshops: ['WS Mekanik', 'WS Elektrik'] },
+  { name: 'Quality Control', workshops: ['WS Inspeksi'] },
+];
+const sampleMajors = ['Teknik Mesin', 'Teknik Elektro', 'Teknik Kendaraan Ringan', 'Teknik Komputer dan Jaringan', 'Akuntansi'];
+
+async function seedSettings() {
+  for (const [key, { value, description }] of Object.entries(settingDefinitions)) {
+    // Nilai yang sudah diubah admin tidak ditimpa saat seed dijalankan ulang.
+    await prisma.setting.upsert({ where: { key }, update: { description }, create: { key, value, description } });
+  }
+}
+
+async function seedUser({ email, name, role, password, divisionId = null, schoolId = null }) {
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) return existing;
+  return prisma.user.create({
+    data: { email, name, role, divisionId, schoolId, passwordHash: await argon2.hash(password), emailVerifiedAt: new Date() },
+  });
+}
+
+async function seedSampleReferences() {
+  const divisions = [];
+  for (const { name, workshops } of sampleDivisions) {
+    const division = await prisma.division.upsert({ where: { name }, update: {}, create: { name } });
+    for (const workshop of workshops) {
+      await prisma.workshop.upsert({
+        where: { divisionId_name: { divisionId: division.id, name: workshop } },
+        update: {},
+        create: { divisionId: division.id, name: workshop },
+      });
+    }
+    divisions.push(division);
+  }
+  for (const name of sampleMajors) await prisma.major.upsert({ where: { name }, update: {}, create: { name } });
+  const school = await prisma.school.findFirst({ where: { name: 'SMK Contoh' } })
+    ?? await prisma.school.create({ data: { name: 'SMK Contoh', type: 'smk', contactEmail: 'sekolah@epkl.test' } });
+  return { divisions, school };
+}
+
+async function main() {
+  await seedSettings();
+
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (!adminPassword || adminPassword.length < 12) throw new Error('SEED_ADMIN_PASSWORD must be set (at least 12 characters)');
+  await seedUser({ email: (process.env.SEED_ADMIN_EMAIL || 'admin@epkl.test').toLowerCase(), name: 'Administrator', role: 'admin', password: adminPassword });
+
+  if (isProduction) return;
+  const { divisions, school } = await seedSampleReferences();
+  const devPassword = process.env.SEED_DEV_PASSWORD;
+  if (!devPassword) {
+    console.log('SEED_DEV_PASSWORD is empty, skipping sample hrd/divisi/sekolah accounts.');
+    return;
+  }
+  await seedUser({ email: 'hrd@epkl.test', name: 'Akun HRD Contoh', role: 'hrd', password: devPassword });
+  await seedUser({ email: 'divisi@epkl.test', name: 'Akun Divisi Contoh', role: 'divisi', password: devPassword, divisionId: divisions[0].id });
+  await seedUser({ email: 'sekolah@epkl.test', name: 'Akun Sekolah Contoh', role: 'sekolah', password: devPassword, schoolId: school.id });
+}
+
+main()
+  .then(() => console.log('Seed selesai.'))
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());
