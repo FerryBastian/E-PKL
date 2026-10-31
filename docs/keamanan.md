@@ -74,6 +74,15 @@ Database baru `pkl_db_bersih` dibuat dari kosong dengan `prisma migrate deploy` 
 | Dokumentasi API diperbarui | Terpenuhi: `docs/api.md` dan `docs/openapi.json` |
 | Tidak ada rahasia atau data pribadi nyata di repositori | Terpenuhi. `.env` tidak di-commit; data seed dan test memakai domain `.test` |
 
+## Akun superadmin demo
+
+Akun `superadmin@epkl.test` (ditambahkan setelah review Fase 8) bisa memakai akun lain tanpa kata sandinya. Batasannya:
+
+- Hanya aktif bila `ROLE_SWITCH_ENABLED=true`. `config/env.js` menolak menyalakan server bila flag ini aktif di production.
+- Hanya akun dengan `can_switch_role` (diisi seed di luar production) yang bisa beralih. Superadmin lain tidak bisa dijadikan tujuan.
+- Token peralihan diperiksa ulang di setiap request. Mematikan flag atau mencabut hak superadmin langsung mengakhiri sesi peralihan.
+- Setiap peralihan tercatat di audit log (`switch_account`, `switch_back`) dengan superadmin sebagai pengubah. Tindakan selama peralihan tercatat atas nama akun yang dipakai.
+
 ## Belum dikerjakan (menunggu keputusan)
 
 - Job penghapusan atau anonimisasi data setelah `data_retention_days` (menunggu kebijakan HRD).

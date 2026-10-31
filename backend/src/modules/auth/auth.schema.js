@@ -15,3 +15,4 @@ export const registerSchoolBody = z.object({
   password: newPassword,
 });
 export const tokenBody = z.object({ token: z.string().min(20).max(200) });
+export const switchBody = z.object({ userId: z.coerce.number().int().positive() });

@@ -30,6 +30,29 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Akun superadmin demo yang bisa beralih akun
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: satu akun superadmin di seed yang bisa berganti menjadi HRD, Divisi, Sekolah, atau peran lain lewat dropdown, supaya demo dan uji manual tidak perlu keluar-masuk akun contoh.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, migration `20261031072853_peralihan_akun_demo`: kolom `users.can_switch_role` dan `refresh_tokens.actor_id`.
+- `backend/src/config/env.js`, `backend/.env.example`: flag `ROLE_SWITCH_ENABLED` (bawaan mati), ditolak di production.
+- `backend/src/middleware/auth.js`: `canSwitchAccounts()`; access token dengan klaim `act` hanya sah bila superadmin masih berhak dan flag menyala.
+- `backend/src/modules/auth/*`, `backend/src/modules/users/users.repository.js`: `GET /auth/switch-targets` dan `POST /auth/switch`. Sesi lama dicabut, refresh token menyimpan `actor_id` supaya peralihan bertahan setelah muat ulang, profil memuat `roleSwitch`, dan peralihan tercatat di audit log.
+- `backend/prisma/seed.js`: akun `superadmin@epkl.test` (peran admin, `canSwitchRole`) di luar production, kata sandi dari `SEED_DEV_PASSWORD`.
+- `backend/tests/role-switch.test.js`: 6 test (daftar tujuan, scoping Divisi, bertahan setelah refresh, kembali, audit, akun yang ditolak, akun biasa, flag mati).
+- `frontend/src/components/RoleSwitcher.vue`, `frontend/src/layouts/AppLayout.vue`: strip Mode demo di bawah header dengan dropdown akun dikelompokkan per peran. Hanya tampil bila profil memuat `roleSwitch`.
+- `frontend/src/stores/auth.js`, `frontend/src/api/auth.js`: aksi `switchAccount`.
+- `frontend/src/views/audit/AuditLogView.vue`: label tindakan `switch_account` dan `switch_back`.
+- `README.md`, `docs/api.md`, `docs/keamanan.md`, `docs/openapi.json`: cara pakai, endpoint, batasan keamanan, dan spesifikasi diperbarui (107 operasi).
+
+**Verifikasi:** `npm test --workspace=backend`: 139 lulus (18 berkas). `npm test --workspace=frontend`: 13 lulus. `npm run lint` bersih, `npm run build` berhasil, seed dijalankan ulang di `pkl_db`. Klik-tembus Playwright 13/13 lulus: superadmin beralih ke HRD, Divisi, dan Sekolah dengan menu yang sesuai, tetap di akun Divisi setelah muat ulang, kembali ke superadmin, tanpa overflow di HP 390 px, dropdown 44 px, dan akun HRD biasa tidak melihat strip.
+
+**Catatan:** `backend/.env` lokal ditambah `ROLE_SWITCH_ENABLED=true` (file ini tidak di-commit). Server produksi tidak boleh memakai flag ini.
+
 ## 2026-10-31: Fase 8 frontend: Monitoring, Audit log, persetujuan wali
 
 **Ruang lingkup:** frontend

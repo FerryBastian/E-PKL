@@ -209,6 +209,8 @@ model User {
   approvedAt      DateTime? @map("approved_at") @db.Timestamptz(6)
   approvedBy      Int?      @map("approved_by")
   phone           String?
+  // Akun demo (superadmin) yang boleh beralih ke akun lain. Hanya berlaku bila ROLE_SWITCH_ENABLED=true dan bukan produksi.
+  canSwitchRole   Boolean   @default(false) @map("can_switch_role")
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy       Int?      @map("created_by")
@@ -237,6 +239,8 @@ model RefreshToken {
   revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
   userAgent String?   @map("user_agent")
   ip        String?
+  // Diisi saat superadmin sedang memakai akun `userId`; sesi kembali ke akun ini saat peralihan diakhiri.
+  actorId   Int?      @map("actor_id")
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id])

@@ -4,10 +4,13 @@ import { useRoute } from 'vue-router';
 import Close from '@carbon/icons/es/close/20';
 import Menu from '@carbon/icons/es/menu/20';
 import AppIcon from '../components/AppIcon';
+import RoleSwitcher from '../components/RoleSwitcher.vue';
 import SidebarNav from '../components/SidebarNav.vue';
 import UserMenu from '../components/UserMenu.vue';
+import { useAuthStore } from '../stores/auth';
 
 const route = useRoute();
+const auth = useAuthStore();
 const title = computed(() => route.meta.title || 'E-PKL');
 
 // Laci memakai <dialog> supaya fokus terkunci, Escape menutup, dan fokus kembali ke tombol Menu.
@@ -60,6 +63,10 @@ watch(() => route.fullPath, closeDrawer);
         </h1>
         <UserMenu />
       </header>
+      <RoleSwitcher
+        v-if="auth.user?.roleSwitch"
+        :key="auth.user.roleSwitch.actor.id"
+      />
       <main class="px-4 py-6 md:px-6 lg:px-8">
         <slot />
       </main>

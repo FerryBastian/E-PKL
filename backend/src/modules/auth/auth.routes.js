@@ -11,6 +11,8 @@ router.post('/login', loginLimiter, validate({ body: schema.loginBody }), asyncH
 router.post('/refresh', asyncHandler(controller.refresh));
 router.post('/logout', asyncHandler(controller.logout));
 router.get('/me', authenticate, asyncHandler(controller.me));
+router.get('/switch-targets', authenticate, asyncHandler(controller.switchTargets));
+router.post('/switch', authenticate, validate({ body: schema.switchBody }), asyncHandler(controller.switchAccount));
 router.post('/forgot-password', passwordResetLimiter, validate({ body: schema.forgotPasswordBody }), asyncHandler(controller.forgotPassword));
 router.post('/reset-password', passwordResetLimiter, validate({ body: schema.resetPasswordBody }), asyncHandler(controller.resetPassword));
 router.post('/register-sekolah', passwordResetLimiter, validate({ body: schema.registerSchoolBody }), asyncHandler(controller.registerSchool));

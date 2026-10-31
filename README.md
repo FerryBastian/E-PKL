@@ -25,7 +25,9 @@ Dokumen acuan ada di `docs/`: ruang lingkup dan fase di `instruksi-alur-pengeerj
 
 Server Vite meneruskan `/api/v1` ke backend, jadi frontend memanggil `/api/v1/...` langsung.
 
-Akun hasil seed: `admin@epkl.test` (kata sandi dari `SEED_ADMIN_PASSWORD`). Di luar produksi juga `hrd@epkl.test`, `divisi@epkl.test`, dan `sekolah@epkl.test` (kata sandi dari `SEED_DEV_PASSWORD`).
+Akun hasil seed: `admin@epkl.test` (kata sandi dari `SEED_ADMIN_PASSWORD`). Di luar produksi juga `hrd@epkl.test`, `divisi@epkl.test`, `sekolah@epkl.test`, dan `superadmin@epkl.test` (kata sandi dari `SEED_DEV_PASSWORD`).
+
+Akun `superadmin@epkl.test` untuk demo dan uji manual. Dengan `ROLE_SWITCH_ENABLED=true` di `backend/.env`, setelah masuk muncul strip **Mode demo** di bawah judul halaman. Dropdown di strip itu memindahkan sesi ke akun Admin, HRD, Divisi, atau Sekolah mana pun yang aktif, tanpa keluar dan masuk lagi. Pilihan pertama di dropdown mengembalikan ke akun superadmin. Data yang tampil mengikuti akun yang dipakai, termasuk divisi atau sekolahnya, dan tindakan selama memakai akun lain tercatat atas nama akun tersebut. Setiap peralihan tercatat di audit log. Server menolak menyala bila flag ini aktif di production.
 
 `DBIS_MODE` bawaan `mock`: semua panggilan DBIS hanya dicatat di `dbis_sync_logs` dan akun dianggap langsung aktif.
 

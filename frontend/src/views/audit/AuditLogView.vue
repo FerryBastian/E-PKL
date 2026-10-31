@@ -41,6 +41,7 @@ const actionLabels = {
   approve: 'Disetujui', reject: 'Ditolak', validate: 'Divalidasi', expire: 'Kedaluwarsa otomatis', archive: 'Diarsipkan', register: 'Mendaftar akun',
   reset_password: 'Kata sandi diatur ulang', data_diri: 'Data diri dikirim peserta', update_penempatan: 'Penempatan atau tanggal diubah', dbis: 'Status DBIS diubah',
   invite: 'Diundang pembekalan', attendance: 'Kehadiran dicatat', terverifikasi: 'Dokumen diverifikasi', ditolak: 'Dokumen ditolak',
+  switch_account: 'Superadmin demo memakai akun ini', switch_back: 'Superadmin demo kembali ke akunnya',
 };
 const entityLabel = (entry) => entities[entry.entity]?.label ?? entry.entity;
 const entityLink = (entry) => entities[entry.entity]?.link?.(entry) || null;

@@ -2,6 +2,7 @@ import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
+import { canSwitchAccounts } from '../../middleware/auth.js';
 import { AppError } from '../../utils/app-error.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
 import * as audit from '../audit/audit.service.js';
@@ -23,12 +24,22 @@ const dummyHash = argon2.hash('pengganti-untuk-email-tidak-terdaftar');
 
 export const hashPassword = (password) => argon2.hash(password);
 
-const issueAccessToken = (user) => jwt.sign({ sub: String(user.id), role: user.role }, env.jwtSecret, {
+// `act` diisi saat superadmin demo sedang memakai akun lain (lihat switchAccount).
+const issueAccessToken = (user, actor) => jwt.sign({ sub: String(user.id), role: user.role, ...(actor ? { act: String(actor.id) } : {}) }, env.jwtSecret, {
   algorithm: 'HS256',
   expiresIn: env.accessTokenTtl,
 });
 
-async function issueSession(user, meta, db) {
+// Profil ditambah info peralihan akun bila superadmin demo yang memegang sesi ini.
+async function profileFor(userId, actor, db) {
+  const profile = await users.findProfileById(userId, db);
+  if (!profile) return null;
+  const owner = actor ?? profile;
+  const roleSwitch = canSwitchAccounts(owner) ? { actor: { id: owner.id, name: owner.name }, active: Boolean(actor) } : null;
+  return { ...users.toProfile(profile), roleSwitch };
+}
+
+async function issueSession(user, meta, db, actor = null) {
   const refreshToken = generateToken();
   await repository.createRefreshToken({
     userId: user.id,
@@ -36,9 +47,9 @@ async function issueSession(user, meta, db) {
     expiresAt: new Date(Date.now() + env.refreshTokenDays * 24 * 60 * 60 * 1000),
     userAgent: meta.userAgent?.slice(0, 255) ?? null,
     ip: meta.ip ?? null,
+    actorId: actor?.id ?? null,
   }, db);
-  const profile = await users.findProfileById(user.id, db);
-  return { accessToken: issueAccessToken(user), refreshToken, user: users.toProfile(profile) };
+  return { accessToken: issueAccessToken(user, actor), refreshToken, user: await profileFor(user.id, actor, db) };
 }
 
 export async function login(email, password, meta) {
@@ -67,9 +78,11 @@ export async function refresh(rawToken, meta) {
       return { error: true };
     }
     if (stored.expiresAt <= new Date() || !stored.user.isActive) return { error: true };
+    const actor = stored.actorId ? await users.findById(stored.actorId, tx) : null;
+    if (stored.actorId && !canSwitchAccounts(actor)) return { error: true };
     const { count } = await repository.revokeRefreshTokenIfActive(stored.id, tx);
     if (count === 0) return { error: true };
-    return issueSession(stored.user, meta, tx);
+    return issueSession(stored.user, meta, tx, actor);
   });
   // Pencabutan sesi di atas harus tetap tersimpan, jadi error dilempar setelah transaksi selesai.
   if (outcome.error) throw sessionExpired();
@@ -82,10 +95,41 @@ export async function logout(rawToken) {
   if (stored && !stored.revokedAt) await repository.revokeRefreshToken(stored.id);
 }
 
-export async function me(userId) {
-  const profile = await users.findProfileById(userId);
+export async function me(userId, actor = null) {
+  const profile = await profileFor(userId, actor ? await users.findById(actor.id) : null);
   if (!profile) throw sessionExpired();
-  return users.toProfile(profile);
+  return profile;
+}
+
+// Akun demo: daftar akun yang bisa dipakai superadmin, dikelompokkan per peran.
+const canBeUsed = (user) => user.isActive && user.approvedAt && (user.role !== 'sekolah' || user.emailVerifiedAt);
+const forbiddenSwitch = () => new AppError('Peralihan akun hanya untuk akun superadmin demo.', 403, 'FORBIDDEN');
+
+export async function switchTargets(actorId) {
+  const actor = await users.findById(actorId);
+  if (!canSwitchAccounts(actor)) throw forbiddenSwitch();
+  const rows = await users.findSwitchTargets(actorId);
+  return rows.filter(canBeUsed).map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, division: u.division, school: u.school }));
+}
+
+// Mengganti sesi menjadi milik akun tujuan tanpa kata sandinya. `targetUserId` = superadmin sendiri berarti kembali.
+export async function switchAccount(actorId, targetUserId, currentRefresh, meta) {
+  const actor = await users.findById(actorId);
+  if (!canSwitchAccounts(actor)) throw forbiddenSwitch();
+  const back = targetUserId === actor.id;
+  const target = back ? actor : await users.findById(targetUserId);
+  if (!target || !canBeUsed(target) || (!back && target.canSwitchRole)) throw new AppError('Akun tujuan tidak ditemukan atau tidak aktif.', 404, 'NOT_FOUND');
+  return prisma.$transaction(async (tx) => {
+    if (currentRefresh) {
+      const stored = await repository.findRefreshToken(hashToken(currentRefresh), tx);
+      if (stored && !stored.revokedAt) await repository.revokeRefreshToken(stored.id, tx);
+    }
+    await audit.log(tx, {
+      entity: 'users', entityId: target.id, action: back ? 'switch_back' : 'switch_account',
+      newValue: { role: target.role, email: target.email }, userId: actor.id,
+    });
+    return issueSession(target, meta, tx, back ? null : actor);
+  });
 }
 
 // Dipakai untuk lupa kata sandi dan untuk akun baru yang dibuat admin. Tautan lama yang belum dipakai dibatalkan.

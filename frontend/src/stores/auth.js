@@ -53,6 +53,11 @@ export const useAuthStore = defineStore('auth', () => {
     applySession(await authApi.login(email, password));
   }
 
+  // Superadmin demo: sesi diganti menjadi milik akun lain (atau kembali ke akun sendiri).
+  async function switchAccount(userId) {
+    applySession(await authApi.switchAccount(userId));
+  }
+
   async function logout() {
     try {
       await authApi.logout();
@@ -63,5 +68,5 @@ export const useAuthStore = defineStore('auth', () => {
 
   const hasRole = (...roles) => Boolean(user.value && roles.includes(user.value.role));
 
-  return { user, ready, isAuthenticated, init, login, logout, refreshSession, hasRole };
+  return { user, ready, isAuthenticated, init, login, logout, switchAccount, refreshSession, hasRole };
 });

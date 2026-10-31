@@ -13,6 +13,11 @@ export const updateLastLogin = (id, db = prisma) => db.user.update({ where: { id
 export const updatePassword = (id, passwordHash, db = prisma) => db.user.update({ where: { id }, data: { passwordHash } });
 export const markEmailVerified = (id, db = prisma) => db.user.updateMany({ where: { id, emailVerifiedAt: null }, data: { emailVerifiedAt: new Date() } });
 
+export const findSwitchTargets = (actorId, db = prisma) => db.user.findMany({
+  where: { id: { not: actorId }, isActive: true, canSwitchRole: false },
+  include: profileInclude,
+  orderBy: [{ role: 'asc' }, { name: 'asc' }],
+});
 export const findActiveByRole = (role, db = prisma) => db.user.findMany({ where: { role, isActive: true }, select: { id: true, name: true, email: true } });
 
 export const findMany = (where, page) => prisma.$transaction([

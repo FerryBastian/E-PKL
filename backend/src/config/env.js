@@ -16,6 +16,9 @@ if (process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET must be at l
 if (process.env.DATA_ENCRYPTION_KEY.length < 32) throw new Error('DATA_ENCRYPTION_KEY must be at least 32 characters long');
 const dbisMode = process.env.DBIS_MODE || 'mock';
 if (!['mock', 'manual', 'api'].includes(dbisMode)) throw new Error('DBIS_MODE must be one of mock, manual, api');
+// The demo superadmin can act as other accounts without their password, so it must never run in production.
+const roleSwitchEnabled = process.env.ROLE_SWITCH_ENABLED === 'true';
+if (roleSwitchEnabled && nodeEnv === 'production') throw new Error('ROLE_SWITCH_ENABLED must not be true in production');
 
 export const env = {
   nodeEnv,
@@ -38,5 +41,6 @@ export const env = {
     from: process.env.SMTP_FROM || 'E-PKL <no-reply@localhost>',
   },
   jobsEnabled: process.env.JOBS_ENABLED !== 'false',
+  roleSwitchEnabled,
   dbis: { mode: dbisMode, baseUrl: process.env.DBIS_BASE_URL, apiKey: process.env.DBIS_API_KEY },
 };

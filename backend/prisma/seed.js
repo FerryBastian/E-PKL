@@ -31,11 +31,11 @@ async function seedLetterTemplates() {
   }
 }
 
-async function seedUser({ email, name, role, password, divisionId = null, schoolId = null }) {
+async function seedUser({ email, name, role, password, divisionId = null, schoolId = null, canSwitchRole = false }) {
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) return existing;
   return prisma.user.create({
-    data: { email, name, role, divisionId, schoolId, passwordHash: await argon2.hash(password), emailVerifiedAt: new Date(), approvedAt: new Date() },
+    data: { email, name, role, divisionId, schoolId, canSwitchRole, passwordHash: await argon2.hash(password), emailVerifiedAt: new Date(), approvedAt: new Date() },
   });
 }
 
@@ -76,6 +76,8 @@ async function main() {
   await seedUser({ email: 'hrd@epkl.test', name: 'Akun HRD Contoh', role: 'hrd', password: devPassword });
   await seedUser({ email: 'divisi@epkl.test', name: 'Akun Divisi Contoh', role: 'divisi', password: devPassword, divisionId: divisions[0].id });
   await seedUser({ email: 'sekolah@epkl.test', name: 'Akun Sekolah Contoh', role: 'sekolah', password: devPassword, schoolId: school.id });
+  // Superadmin demo: berperan admin dan bisa beralih ke akun lain lewat strip Mode demo (perlu ROLE_SWITCH_ENABLED=true).
+  await seedUser({ email: 'superadmin@epkl.test', name: 'Superadmin Demo', role: 'admin', password: devPassword, canSwitchRole: true });
 }
 
 main()

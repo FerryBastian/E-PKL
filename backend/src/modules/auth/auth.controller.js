@@ -26,7 +26,15 @@ export const logout = async (req, res) => {
   noContent(res);
 };
 
-export const me = async (req, res) => success(res, await service.me(req.user.id));
+export const me = async (req, res) => success(res, await service.me(req.user.id, req.actor));
+
+// Superadmin demo memakai id aslinya walau sedang memegang sesi akun lain.
+export const switchTargets = async (req, res) => success(res, await service.switchTargets(req.actor?.id ?? req.user.id));
+export const switchAccount = async (req, res) => sendSession(
+  res,
+  await service.switchAccount(req.actor?.id ?? req.user.id, req.body.userId, req.cookies?.[REFRESH_COOKIE], meta(req)),
+  'Akun berhasil dialihkan.',
+);
 
 export const forgotPassword = async (req, res) => {
   await service.forgotPassword(req.body.email);

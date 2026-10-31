@@ -9,6 +9,11 @@ Spesifikasi OpenAPI 3.1 ada di `docs/openapi.json`, dibangkitkan dari route dan 
 - Access token (JWT, 15 menit) dikirim di header `Authorization: Bearer <token>`.
 - Refresh token acak disimpan di cookie httpOnly `epkl_refresh` (path `/api/v1/auth`, SameSite Strict, 7 hari). Di database hanya hash-nya yang disimpan.
 - Setiap `POST /auth/refresh` merotasi refresh token. Token lama yang dipakai lagi lebih dari 30 detik setelah dirotasi dianggap dicuri, dan semua sesi pengguna itu dicabut.
+- Akun demo (`users.can_switch_role`, hanya bila `ROLE_SWITCH_ENABLED=true` dan bukan production):
+  - `GET /auth/switch-targets` mengembalikan akun aktif yang bisa dipakai.
+  - `POST /auth/switch` dengan body `{ userId }` mengganti sesi menjadi milik akun itu; `userId` milik superadmin sendiri berarti kembali.
+  - Selama peralihan, access token membawa klaim `act` dan refresh token menyimpan `actor_id`. Keduanya ditolak begitu flag dimatikan atau hak superadmin dicabut.
+  - Profil (`login`, `refresh`, `me`) memuat `roleSwitch: { actor, active }`, atau `null` untuk akun biasa.
 
 ## Endpoint Fase 0
 
