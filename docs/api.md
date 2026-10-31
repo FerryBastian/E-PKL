@@ -134,11 +134,30 @@ Tautan data diri dikirim otomatis saat pelamar diterima (`settings.data_form_ttl
 
 `DBIS_MODE`: `mock` (bawaan di luar produksi; selalu sukses, akun langsung aktif), `manual` (akun didaftarkan HRD dari CSV ekspor; notifikasi channel `dbis` gagal dengan alasan jelas dan tidak diantrekan), `api` (belum tersedia). Notifikasi status kebutuhan ke PIC dikirim lewat email dan, bila mode mendukung, DBIS.
 
+## Endpoint Fase 7
+
+| Metode dan path | Akses | Keterangan |
+|---|---|---|
+| `GET /reports/pkl-berjalan?year=` | admin, hrd, divisi (divisinya) | Peserta yang periodenya beririsan dengan tahun tersebut. Query `format` (`json` bawaan, `csv`, `xlsx`), `page, limit, search, divisionId, workshopId, schoolId, majorId, status`. CSV/XLSX berisi semua baris |
+| `GET /reports/pkl-kunci?period=YYYY-MM` | admin, hrd, divisi (divisinya) | Peserta yang beririsan dengan periode cut-off (`settings.cutoff_start_day`/`cutoff_end_day`, bawaan 26-25). `meta` memuat `start`, `end`, `judul` |
+| `GET /participants?selesaiDalam=N` | admin, hrd, divisi (divisinya) | Peserta Siap Mulai/Aktif yang selesai dalam N hari |
+| `POST /participants/:id/end` | admin, hrd | Body `{ status: dikembalikan|mengundurkan_diri, alasan }` (A8). Dikembalikan membuat surat pengembalian draft |
+| `GET /extension-requests` | admin, hrd, divisi (divisinya) | Query `page, limit, sort, status, participantId` |
+| `POST /extension-requests` | admin, hrd, divisi (divisinya) | Body `{ participantId, alasan, tanggalSelesaiBaru }`. Sebelum tanggal selesai; satu pengajuan aktif per peserta. Pengajuan oleh Divisi langsung tercatat disetujui divisi; oleh HRD memberi tahu PIC Divisi |
+| `POST /extension-requests/:id/approve` | divisi lalu admin/hrd | Diajukan → Disetujui Divisi → Disetujui. Persetujuan akhir mengubah tanggal selesai (audit dengan alasan) dan mengirim surat perpanjangan |
+| `POST /extension-requests/:id/reject` | admin, hrd, divisi | Body `{ alasan }` |
+| `POST /letters/generate` | admin, hrd | Body `{ type: permohonan, schoolId, requestId }` atau `{ type: keterangan_pkl, participantId }` (Aktif/Selesai). Hasil draft |
+| `POST /letters/:id/approve` | admin, hrd | Draft → Disetujui |
+| `POST /letters/:id/send` | admin, hrd | Disetujui → Terkirim. Penerima: kontak sekolah (permohonan); peserta dan kontak sekolah/pemohon (surat tentang peserta). Tanpa email kontak → `NO_RECIPIENT` |
+| `GET /letters` | admin, hrd | Filter tambahan `status, participantId` |
+
 ## Job harian
 
 | Jadwal (WIB) | Job |
 |---|---|
 | 00.05 | MOU `aktif` yang tanggal berakhirnya sudah lewat menjadi `kedaluwarsa`, tercatat di audit log |
+| 00.10 | Peserta Siap Mulai → Aktif pada tanggal masuk; Aktif → Selesai setelah tanggal selesai (audit tanpa pengguna) |
+| 07.05 | Pengingat kebutuhan rutin ke PIC Divisi untuk peserta Siap Mulai/Aktif yang selesai dalam `settings.reminder_days_before_end` hari (bawaan 14). Satu pesan per PIC lewat email dan DBIS, dicegah ganda oleh `reminder_logs`, kebutuhan tambahan tidak diingatkan |
 | 07.00 | Pengingat MOU hampir habis ke semua HRD aktif, sekali per ambang `settings.mou_reminder_days` (bawaan 90, 60, 30), dicegah ganda oleh `reminder_logs` |
 
 ## Kode error
@@ -159,6 +178,7 @@ Tautan data diri dikirim otomatis saat pelamar diterima (`settings.data_form_ttl
 | `CONFLICT` | 409 | Nama atau email sudah dipakai |
 | `MOU_INCOMPLETE` | 400 | Data MOU belum lengkap untuk divalidasi |
 | `DATA_INCOMPLETE` | 409 | Data peserta belum memenuhi syarat Data Lengkap |
+| `NO_RECIPIENT` | 409 | Surat tidak punya alamat email penerima |
 | `INVALID_REFERENCE` | 400 | Data yang dirujuk tidak ada atau nonaktif |
 | `TOKEN_INVALID` | 400 | Tautan token kedaluwarsa atau sudah dipakai |
 | `FILE_REQUIRED`, `BAD_UPLOAD` | 400 | File tidak dikirim atau field salah |

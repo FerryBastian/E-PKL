@@ -12,5 +12,8 @@ router.get('/', validate({ query: schema.listLettersQuery }), asyncHandler(async
   const { items, meta } = await service.list(req.validatedQuery);
   successList(res, items, meta);
 }));
+router.post('/generate', validate({ body: schema.generateBody }), asyncHandler(async (req, res) => success(res, await service.generateManual(req.body, req.user), 'Surat dibuat sebagai draft. Periksa lalu setujui sebelum dikirim.', 201)));
+router.post('/:id/approve', validate({ params: schema.idParams }), asyncHandler(async (req, res) => success(res, await service.approve(req.params.id, req.user), 'Surat disetujui.')));
+router.post('/:id/send', validate({ params: schema.idParams }), asyncHandler(async (req, res) => success(res, await service.send(req.params.id, req.user), 'Surat dikirim ke penerima.')));
 router.get('/:id', validate({ params: schema.idParams }), asyncHandler(async (req, res) => success(res, await service.get(req.params.id))));
 export default router;

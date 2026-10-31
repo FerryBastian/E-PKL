@@ -1,0 +1,10 @@
+Subjek: {{jumlah}} peserta PKL di {{divisi}} segera selesai
+
+Halo {{name}},
+
+Peserta PKL berikut dari kebutuhan rutin divisi Anda akan selesai dalam waktu dekat:
+
+{{daftar}}
+
+Agar pengganti bisa direkrut tepat waktu, buat pengajuan kebutuhan PKL baru:
+{{url}}

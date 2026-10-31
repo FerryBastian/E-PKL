@@ -1,0 +1,245 @@
+import ExcelJS from 'exceljs';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { prisma } from '../src/config/prisma.js';
+import { sendRoutineReminders, updateDailyStatuses } from '../src/modules/participants/participant-jobs.js';
+import { addDays, today } from '../src/utils/dates.js';
+import { api, auth, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+
+const T = today();
+const d = (s) => new Date(`${s}T00:00:00Z`);
+beforeEach(resetDb);
+
+let seq = 0;
+async function base() {
+  const division = await prisma.division.create({ data: { name: 'Produksi' } });
+  const other = await prisma.division.create({ data: { name: 'Maintenance' } });
+  const pic = await createUser('divisi', { divisionId: division.id, email: 'pic@uji.test', name: 'PIC Produksi' });
+  const major = await prisma.major.create({ data: { name: 'Teknik Mesin' } });
+  const school = await createSchool({ name: 'SMK Bermou', contactEmail: null });
+  const surat = await createFile('surat_pengajuan');
+  const quota = (jenis = 'rutin', divisionId = division.id) => prisma.placementRequest.create({
+    data: { nomor: `REQ-2099-${++seq}`, divisionId, picUserId: pic.id, jumlah: 10, jenis, status: 'dibuka', alasan: 'x', periodeMulai: d(T), periodeSelesai: d(addDays(T, 100)), batasPendaftaran: d(addDays(T, 5)), majors: { create: [{ majorId: major.id }] } },
+  });
+  const rutin = await quota();
+  const hrd = await loginAs('hrd');
+  async function participant({ masuk, selesai, status = 'aktif', request = rutin, divisionId = division.id, nama }) {
+    seq += 1;
+    const app = await prisma.application.create({
+      data: {
+        noRegistrasi: `REG-2099-${seq}`, requestId: request.id, schoolId: school.id, source: 'sekolah', contactName: 'Guru', contactEmail: 'guru@smk.test', contactPhone: '0812', suratPengajuanFileId: surat.id,
+        students: { create: [{ noRegistrasiPeserta: `REG-2099-${seq}-01`, nama: nama ?? `Peserta ${seq}`, majorId: major.id, nisnNim: `00${seq}`, email: `p${seq}@uji.test`, phone: '0812', status: 'diterima' }] },
+      },
+      include: { students: true },
+    });
+    return prisma.participant.create({
+      data: {
+        kodePeserta: `PKL-2099-${String(seq).padStart(4, '0')}`, applicationStudentId: app.students[0].id, requestId: request.id, nama: nama ?? `Peserta ${seq}`, schoolId: school.id, majorId: major.id,
+        nisnNim: `00${seq}`, email: `p${seq}@uji.test`, tanggalMasuk: d(masuk), tanggalSelesai: d(selesai), divisionId, status,
+      },
+    });
+  }
+  return { division, other, pic, major, school, quota, rutin, hrd, participant };
+}
+
+describe('Data PKL Berjalan dan PKL Kunci', () => {
+  it('irisan tanggal: peserta lintas tahun muncul di kedua tahun', async () => {
+    const ctx = await base();
+    await ctx.participant({ masuk: '2026-11-01', selesai: '2027-03-31', nama: 'Lintas Tahun' });
+    await ctx.participant({ masuk: '2027-06-01', selesai: '2027-08-31', nama: 'Hanya 2027' });
+    await ctx.participant({ masuk: '2025-01-01', selesai: '2025-06-30', nama: 'Tahun Lalu' });
+    const names = async (year) => (await api().get(`/api/v1/reports/pkl-berjalan?year=${year}`).set(auth(ctx.hrd.token))).body.data.map((p) => p.nama);
+    expect(await names(2026)).toEqual(['Lintas Tahun']);
+    expect(await names(2027)).toEqual(['Lintas Tahun', 'Hanya 2027']);
+    expect(await names(2028)).toEqual([]);
+  });
+
+  it('PKL Kunci memakai rentang cut-off 26-25 dari settings', async () => {
+    const ctx = await base();
+    await ctx.participant({ masuk: '2027-01-20', selesai: '2027-01-26', nama: 'Menyentuh awal' });
+    await ctx.participant({ masuk: '2027-02-25', selesai: '2027-03-30', nama: 'Menyentuh akhir' });
+    await ctx.participant({ masuk: '2027-01-01', selesai: '2027-01-25', nama: 'Sebelum periode' });
+    await ctx.participant({ masuk: '2027-02-26', selesai: '2027-03-30', nama: 'Sesudah periode' });
+    const res = await api().get('/api/v1/reports/pkl-kunci?period=2027-02').set(auth(ctx.hrd.token));
+    expect(res.body.meta).toMatchObject({ start: '2027-01-26', end: '2027-02-25', judul: 'Data PKL Kunci periode Februari 2027' });
+    expect(res.body.data.map((p) => p.nama)).toEqual(['Menyentuh awal', 'Menyentuh akhir']);
+    await prisma.setting.create({ data: { key: 'cutoff_start_day', value: 21 } });
+    await prisma.setting.create({ data: { key: 'cutoff_end_day', value: 20 } });
+    expect((await api().get('/api/v1/reports/pkl-kunci?period=2027-02').set(auth(ctx.hrd.token))).body.meta).toMatchObject({ start: '2027-01-21', end: '2027-02-20' });
+  });
+
+  it('filter, scoping divisi, dan ekspor CSV/XLSX', async () => {
+    const ctx = await base();
+    await ctx.participant({ masuk: '2027-03-01', selesai: '2027-05-01', nama: '=Rumus Nama' });
+    await ctx.participant({ masuk: '2027-03-01', selesai: '2027-05-01', nama: 'Divisi Lain', divisionId: ctx.other.id, status: 'selesai' });
+    expect((await api().get('/api/v1/reports/pkl-berjalan?year=2027&status=selesai').set(auth(ctx.hrd.token))).body.meta.total).toBe(1);
+    const divisi = await loginAs('divisi', { divisionId: ctx.division.id });
+    expect((await api().get('/api/v1/reports/pkl-berjalan?year=2027').set(auth(divisi.token))).body.data.map((p) => p.nama)).toEqual(['=Rumus Nama']);
+
+    const csv = await api().get('/api/v1/reports/pkl-berjalan?year=2027&format=csv').set(auth(ctx.hrd.token));
+    expect(csv.headers['content-disposition']).toContain('pkl-berjalan-2027.csv');
+    const lines = csv.text.replace(/^\uFEFF/, '').split('\r\n');
+    expect(lines[0]).toBe('Kode peserta,Nama,Asal sekolah,Jurusan,Tanggal masuk,Tanggal selesai,Divisi,Workshop,Status');
+    expect(lines.some((line) => line.includes(",'=Rumus Nama,"))).toBe(true);
+    expect(lines).toHaveLength(3);
+
+    const xlsx = await api().get('/api/v1/reports/pkl-kunci?period=2027-03&format=xlsx').set(auth(ctx.hrd.token)).buffer(true).parse((res, cb) => {
+      const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(xlsx.body);
+    const sheet = book.worksheets[0];
+    expect(sheet.getCell('A1').value).toBe('Data PKL Kunci periode Maret 2027');
+    expect(sheet.getRow(4).values.slice(1, 3)).toEqual(['Kode peserta', 'Nama']);
+    expect(sheet.rowCount).toBe(6);
+    const sekolah = await loginAs('sekolah');
+    expect((await api().get('/api/v1/reports/pkl-berjalan?year=2027').set(auth(sekolah.token))).status).toBe(403);
+  });
+});
+
+describe('job harian status peserta', () => {
+  it('Siap Mulai menjadi Aktif pada tanggal masuk, Aktif menjadi Selesai setelah tanggal selesai', async () => {
+    const ctx = await base();
+    const mulaiHariIni = await ctx.participant({ masuk: T, selesai: addDays(T, 30), status: 'siap_mulai' });
+    const besok = await ctx.participant({ masuk: addDays(T, 1), selesai: addDays(T, 30), status: 'siap_mulai' });
+    const lewat = await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, -1), status: 'aktif' });
+    const hariTerakhir = await ctx.participant({ masuk: addDays(T, -60), selesai: T, status: 'aktif' });
+    const belumSiap = await ctx.participant({ masuk: T, selesai: addDays(T, 30), status: 'data_lengkap' });
+    expect(await updateDailyStatuses(T)).toEqual({ aktif: 1, selesai: 1 });
+    const status = async (p) => (await prisma.participant.findUnique({ where: { id: p.id } })).status;
+    expect(await status(mulaiHariIni)).toBe('aktif');
+    expect(await status(besok)).toBe('siap_mulai');
+    expect(await status(lewat)).toBe('selesai');
+    expect(await status(hariTerakhir)).toBe('aktif');
+    expect(await status(belumSiap)).toBe('data_lengkap');
+    expect(await updateDailyStatuses(T)).toEqual({ aktif: 0, selesai: 0 });
+    expect(await prisma.auditLog.count({ where: { entity: 'participants', action: 'status', userId: null } })).toBe(2);
+  });
+});
+
+describe('pengingat kebutuhan rutin H-14', () => {
+  it('tepat sasaran, digabung per PIC, tidak ganda, tidak untuk kebutuhan tambahan', async () => {
+    const ctx = await base();
+    const tambahan = await ctx.quota('tambahan');
+    await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, 5), nama: 'Rutin 5 hari' });
+    await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, 14), nama: 'Rutin 14 hari', status: 'siap_mulai' });
+    await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, 15), nama: 'Rutin 15 hari' });
+    await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, 5), nama: 'Tambahan', request: tambahan });
+    await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, 5), nama: 'Belum siap', status: 'data_lengkap' });
+
+    expect(await sendRoutineReminders(T)).toEqual({ reminded: 2 });
+    const rows = await prisma.notificationOutbox.findMany({ where: { recipient: 'pic@uji.test' } });
+    expect(rows.map((r) => r.channel).sort()).toEqual(['dbis', 'email']);
+    const email = rows.find((r) => r.channel === 'email');
+    expect(email.subject).toBe('2 peserta PKL di Produksi segera selesai');
+    expect(email.body).toContain('Rutin 5 hari');
+    expect(email.body).toContain('Rutin 14 hari');
+    expect(email.body).not.toMatch(/Rutin 15 hari|Tambahan|Belum siap/);
+    expect(email.body).toContain('/kebutuhan/baru');
+
+    expect(await sendRoutineReminders(T)).toEqual({ reminded: 0 });
+    expect(await sendRoutineReminders(addDays(T, 1))).toEqual({ reminded: 1 });
+    expect(await prisma.notificationOutbox.count({ where: { recipient: 'pic@uji.test', channel: 'email' } })).toBe(2);
+  });
+
+  it('PIC nonaktif dilewati tanpa mengklaim pengingat', async () => {
+    const ctx = await base();
+    await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, 5) });
+    await prisma.user.update({ where: { id: ctx.pic.id }, data: { isActive: false } });
+    expect(await sendRoutineReminders(T)).toEqual({ reminded: 0 });
+    expect(await prisma.reminderLog.count()).toBe(0);
+  });
+});
+
+describe('perpanjangan', () => {
+  it('HRD mengajukan, Divisi lalu HRD menyetujui, tanggal selesai berubah dan surat terkirim', async () => {
+    const ctx = await base();
+    const p = await ctx.participant({ masuk: addDays(T, -30), selesai: addDays(T, 20) });
+    const create = (body, token = ctx.hrd.token) => api().post('/api/v1/extension-requests').set(auth(token)).send({ participantId: p.id, ...body });
+    expect((await create({ alasan: 'x', tanggalSelesaiBaru: addDays(T, 10) })).body.error.details[0].field).toBe('tanggalSelesaiBaru');
+    const created = await create({ alasan: 'Proyek belum selesai.', tanggalSelesaiBaru: addDays(T, 50) });
+    expect(created.body.data.status).toBe('diajukan');
+    expect((await create({ alasan: 'lagi', tanggalSelesaiBaru: addDays(T, 60) })).status).toBe(409);
+    expect((await prisma.notificationOutbox.findFirst({ where: { recipient: 'pic@uji.test' } })).subject).toMatch(/^Perpanjangan PKL menunggu persetujuan/);
+
+    const id = created.body.data.id;
+    const approve = (token) => api().post(`/api/v1/extension-requests/${id}/approve`).set(auth(token));
+    expect((await approve(ctx.hrd.token)).body.message).toBe('Perpanjangan menunggu persetujuan Divisi lebih dulu.');
+    const otherDivisi = await loginAs('divisi', { divisionId: ctx.other.id });
+    expect((await approve(otherDivisi.token)).status).toBe(404);
+    const divisi = await loginAs('divisi', { divisionId: ctx.division.id });
+    expect((await approve(divisi.token)).body.data.status).toBe('disetujui_divisi');
+    const done = await approve(ctx.hrd.token);
+    expect(done.body.data.status).toBe('disetujui');
+
+    const updated = await prisma.participant.findUnique({ where: { id: p.id } });
+    expect(updated.tanggalSelesai.toISOString().slice(0, 10)).toBe(addDays(T, 50));
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: p.id, action: 'update_penempatan' } });
+    expect(log).toMatchObject({ reason: 'Perpanjangan disetujui: Proyek belum selesai.', oldValue: { tanggalSelesai: addDays(T, 20) }, newValue: { tanggalSelesai: addDays(T, 50) } });
+    const letter = await prisma.letter.findFirst({ where: { type: 'perpanjangan' }, include: { deliveries: true } });
+    expect(letter.status).toBe('terkirim');
+    expect(letter.deliveries.map((x) => x.recipient).sort()).toEqual(['guru@smk.test', p.email].sort());
+    expect((await approve(ctx.hrd.token)).status).toBe(409);
+  });
+
+  it('pengajuan oleh Divisi langsung tercatat disetujui divisi; penolakan wajib beralasan', async () => {
+    const ctx = await base();
+    const p = await ctx.participant({ masuk: addDays(T, -30), selesai: addDays(T, 20) });
+    const divisi = await loginAs('divisi', { divisionId: ctx.division.id });
+    const created = await api().post('/api/v1/extension-requests').set(auth(divisi.token)).send({ participantId: p.id, alasan: 'Butuh tenaga.', tanggalSelesaiBaru: addDays(T, 40) });
+    expect(created.body.data).toMatchObject({ status: 'disetujui_divisi', divisiApprovedBy: divisi.user.id });
+    expect((await api().post(`/api/v1/extension-requests/${created.body.data.id}/reject`).set(auth(ctx.hrd.token)).send({})).status).toBe(400);
+    const rejected = await api().post(`/api/v1/extension-requests/${created.body.data.id}/reject`).set(auth(ctx.hrd.token)).send({ alasan: 'Kuota penggantinya sudah ada.' });
+    expect(rejected.body.data).toMatchObject({ status: 'ditolak', rejectReason: 'Kuota penggantinya sudah ada.' });
+    expect((await api().get('/api/v1/extension-requests?status=ditolak').set(auth(divisi.token))).body.meta.total).toBe(1);
+  });
+});
+
+describe('surat lanjutan dan akhiri PKL', () => {
+  it('permohonan: draft, setujui, kirim ke email kontak sekolah', async () => {
+    const ctx = await base();
+    const gen = await api().post('/api/v1/letters/generate').set(auth(ctx.hrd.token)).send({ type: 'permohonan', schoolId: ctx.school.id, requestId: ctx.rutin.id });
+    expect(gen.status).toBe(201);
+    expect(gen.body.data).toMatchObject({ type: 'permohonan', status: 'draft' });
+    const id = gen.body.data.id;
+    expect((await api().post(`/api/v1/letters/${id}/send`).set(auth(ctx.hrd.token))).status).toBe(409);
+    expect((await api().post(`/api/v1/letters/${id}/approve`).set(auth(ctx.hrd.token))).body.data.status).toBe('disetujui');
+    const noContact = await api().post(`/api/v1/letters/${id}/send`).set(auth(ctx.hrd.token));
+    expect(noContact.body.error.code).toBe('NO_RECIPIENT');
+    await prisma.school.update({ where: { id: ctx.school.id }, data: { contactEmail: 'tu@smk.test' } });
+    const sent = await api().post(`/api/v1/letters/${id}/send`).set(auth(ctx.hrd.token));
+    expect(sent.body.data.status).toBe('terkirim');
+    expect(sent.body.data.deliveries.map((x) => x.recipient)).toEqual(['tu@smk.test']);
+  });
+
+  it('keterangan PKL hanya untuk peserta Aktif atau Selesai', async () => {
+    const ctx = await base();
+    const waiting = await ctx.participant({ masuk: T, selesai: addDays(T, 30), status: 'data_lengkap' });
+    const done = await ctx.participant({ masuk: addDays(T, -90), selesai: addDays(T, -1), status: 'selesai' });
+    const gen = (p) => api().post('/api/v1/letters/generate').set(auth(ctx.hrd.token)).send({ type: 'keterangan_pkl', participantId: p.id });
+    expect((await gen(waiting)).status).toBe(409);
+    expect((await gen(done)).body.data).toMatchObject({ type: 'keterangan_pkl', status: 'draft', participant: { id: done.id } });
+  });
+
+  it('Dikembalikan mencatat alasan dan membuat surat pengembalian draft; Mengundurkan Diri tanpa surat', async () => {
+    const ctx = await base();
+    const a = await ctx.participant({ masuk: addDays(T, -10), selesai: addDays(T, 30) });
+    const b = await ctx.participant({ masuk: addDays(T, -10), selesai: addDays(T, 30) });
+    const end = (p, body) => api().post(`/api/v1/participants/${p.id}/end`).set(auth(ctx.hrd.token)).send(body);
+    expect((await end(a, { status: 'dikembalikan' })).status).toBe(400);
+    expect((await end(a, { status: 'dikembalikan', alasan: 'Melanggar tata tertib berulang.' })).body.data.status).toBe('dikembalikan');
+    expect((await prisma.letter.findFirst({ where: { participantId: a.id } }))).toMatchObject({ type: 'pengembalian', status: 'draft' });
+    expect((await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: a.id, action: 'status' } })).reason).toBe('Melanggar tata tertib berulang.');
+    expect((await end(a, { status: 'mengundurkan_diri', alasan: 'x' })).status).toBe(409);
+    await end(b, { status: 'mengundurkan_diri', alasan: 'Pindah sekolah.' });
+    expect(await prisma.letter.count({ where: { participantId: b.id } })).toBe(0);
+  });
+
+  it('filter peserta yang akan selesai dalam N hari', async () => {
+    const ctx = await base();
+    await ctx.participant({ masuk: addDays(T, -30), selesai: addDays(T, 10), nama: 'Segera' });
+    await ctx.participant({ masuk: addDays(T, -30), selesai: addDays(T, 40), nama: 'Masih lama' });
+    const divisi = await loginAs('divisi', { divisionId: ctx.division.id });
+    const res = await api().get('/api/v1/participants?selesaiDalam=14').set(auth(divisi.token));
+    expect(res.body.data.map((p) => p.nama)).toEqual(['Segera']);
+  });
+});

@@ -2,6 +2,7 @@ import cron from 'node-cron';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { processOutbox } from '../modules/notifications/notifications.service.js';
+import { sendRoutineReminders, updateDailyStatuses } from '../modules/participants/participant-jobs.js';
 import { sendMouExpiryReminders } from '../modules/schools/mou-reminders.js';
 import { expireOverdue } from '../modules/schools/mou.service.js';
 
@@ -21,5 +22,7 @@ export function startJobs() {
     schedule('notification-outbox', '* * * * *', () => processOutbox()),
     schedule('mou-expire', '5 0 * * *', () => expireOverdue()),
     schedule('mou-reminder', '0 7 * * *', () => sendMouExpiryReminders()),
+    schedule('participant-status', '10 0 * * *', () => updateDailyStatuses()),
+    schedule('routine-reminder', '5 7 * * *', () => sendRoutineReminders()),
   ];
 }

@@ -3,6 +3,12 @@ import { AppError } from '../../utils/app-error.js';
 import { today } from '../../utils/dates.js';
 import { nextSequence } from '../../utils/document-number.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
+import { prisma } from '../../config/prisma.js';
+import * as audit from '../audit/audit.service.js';
+import * as notifications from '../notifications/notifications.service.js';
+import * as participants from '../participants/participants.repository.js';
+import * as requests from '../requests/requests.repository.js';
+import * as schools from '../schools/schools.repository.js';
 import * as files from '../files/files.service.js';
 import * as settings from '../references/settings.service.js';
 import { renderLetterPdf } from './letters.pdf.js';
@@ -37,7 +43,9 @@ function fill(text, values) {
 
 // Membuat surat (nomor, PDF, file, baris letters) di dalam transaksi pemanggil. Status awal `disetujui`
 // karena surat otomatis tidak melewati pemeriksaan manual; pemanggil menandai `terkirim` setelah email masuk antrean.
-export async function generate(tx, { type, values, table, kepada, schoolId = null, participantId = null, applicationId = null, createdBy = null }) {
+export async function generate(tx, {
+  type, values, table, kepada, schoolId = null, participantId = null, applicationId = null, createdBy = null, status = 'disetujui',
+}) {
   const template = await templateFor(type, tx);
   const date = today();
   const nomor = await nextLetterNumber(tx, type, date);
@@ -47,7 +55,8 @@ export async function generate(tx, { type, values, table, kepada, schoolId = nul
   const safeName = nomor.replace(/[^\w.-]+/g, '-');
   const file = await files.storeGenerated({ buffer: pdf, originalName: `Surat-${type}-${safeName}.pdf`, mime: 'application/pdf', ext: 'pdf', category: 'surat', uploadedBy: createdBy }, tx);
   return repository.create({
-    type, nomor, tanggal: date, templateId: template.id, schoolId, participantId, applicationId, fileId: file.id, status: 'disetujui', createdBy,
+    type, nomor, tanggal: date, templateId: template.id, schoolId, participantId, applicationId, fileId: file.id, status, createdBy,
+    approvedBy: status === 'disetujui' ? createdBy : null,
   }, tx);
 }
 
@@ -67,6 +76,8 @@ async function withDeliveryStatus(letter) {
 export async function list(query) {
   const where = {};
   if (query.type) where.type = query.type;
+  if (query.status) where.status = query.status;
+  if (query.participantId) where.participantId = query.participantId;
   if (query.search) {
     where.OR = [
       { nomor: { contains: query.search, mode: 'insensitive' } },
@@ -85,3 +96,87 @@ export async function get(id) {
 }
 
 export const forParticipant = async (participantId) => Promise.all((await repository.findByParticipant(participantId)).map(withDeliveryStatus));
+
+const PERIHAL = {
+  permohonan: 'Permohonan peserta PKL', balasan: 'Surat balasan PKL', pengembalian: 'Pengembalian peserta PKL',
+  keterangan_pkl: 'Keterangan pelaksanaan PKL', perpanjangan: 'Perpanjangan masa PKL',
+};
+const period = (start, end) => `${longDate(start)} sampai ${longDate(end)}`;
+export const participantTable = (p) => [
+  ['Nama', p.nama], ['NISN/NIM', p.nisnNim], ['Jurusan', p.major.name], ['Kode peserta', p.kodePeserta],
+  ['Penempatan', [p.division.name, p.workshop?.name].filter(Boolean).join(', ')], ['Periode PKL', period(p.tanggalMasuk, p.tanggalSelesai)],
+];
+
+// Surat yang dibuat HRD dari halaman Surat atau detail peserta; mulai sebagai draft dan harus disetujui sebelum dikirim.
+export async function generateManual(body, user) {
+  const letter = await prisma.$transaction(async (tx) => {
+    if (body.type === 'permohonan') {
+      const school = await schools.findActiveById(body.schoolId, tx);
+      const quota = await requests.findById(body.requestId, tx);
+      if (!school) throw new AppError('Sekolah tidak ditemukan.', 404, 'NOT_FOUND');
+      if (!quota || !['disetujui', 'dibuka'].includes(quota.status)) throw new AppError('Pilih kuota yang sudah disetujui atau dibuka.', 409, 'INVALID_STATE');
+      return generate(tx, {
+        type: 'permohonan', status: 'draft', schoolId: school.id, createdBy: user.id, kepada: [`Kepala ${school.name}`],
+        values: { sekolah: school.name, batas: quota.batasPendaftaran ? longDate(quota.batasPendaftaran) : 'batas yang diumumkan di portal' },
+        table: [
+          ['Penempatan', [quota.division.name, quota.workshop?.name].filter(Boolean).join(', ')], ['Jurusan', quota.majors.map((m) => m.name).join(', ')],
+          ['Jumlah peserta', `${quota.jumlah} orang`], ['Periode PKL', period(quota.periodeMulai, quota.periodeSelesai)],
+        ],
+      });
+    }
+    const participant = await participants.findById(body.participantId, tx);
+    if (!participant) throw new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND');
+    if (!['aktif', 'selesai'].includes(participant.status)) throw new AppError('Surat keterangan hanya untuk peserta berstatus Aktif atau Selesai.', 409, 'INVALID_STATE');
+    return generate(tx, {
+      type: 'keterangan_pkl', status: 'draft', schoolId: participant.schoolId, participantId: participant.id, createdBy: user.id,
+      kepada: [`Kepala ${participant.school.name}`], values: { sekolah: participant.school.name }, table: participantTable(participant),
+    });
+  });
+  return get(letter.id);
+}
+
+export async function approve(id, user) {
+  const letter = await get(id);
+  if (letter.status !== 'draft') throw new AppError('Hanya surat berstatus Draft yang bisa disetujui.', 409, 'INVALID_STATE');
+  await prisma.$transaction(async (tx) => {
+    await repository.update(id, { status: 'disetujui', approvedBy: user.id }, tx);
+    await audit.log(tx, { entity: 'letters', entityId: id, action: 'approve', userId: user.id });
+  });
+  return get(id);
+}
+
+// Penerima per jenis surat: sekolah untuk permohonan; peserta dan sekolah untuk surat tentang peserta.
+async function recipientsFor(letter, tx) {
+  const list = [];
+  const school = letter.schoolId ? await schools.findActiveById(letter.schoolId, tx) : null;
+  if (letter.participantId) {
+    const participant = await participants.findById(letter.participantId, tx);
+    list.push({ email: participant.email, name: participant.nama });
+    const contact = school?.contactEmail ?? (await repository.applicationContact(participant.applicationStudentId, tx));
+    if (contact) list.push({ email: contact, name: school?.contactName ?? school?.name ?? 'Bapak/Ibu' });
+  } else if (school?.contactEmail) {
+    list.push({ email: school.contactEmail, name: school.contactName ?? school.name });
+  }
+  if (!list.length) throw new AppError('Sekolah belum punya email kontak. Isi email kontak di data sekolah lalu kirim ulang.', 409, 'NO_RECIPIENT');
+  return [...new Map(list.map((r) => [r.email.toLowerCase(), r])).values()];
+}
+
+// Dipakai juga oleh alur otomatis (perpanjangan, pengembalian) di transaksi pemanggil.
+export async function sendInTx(tx, letter, userId) {
+  const recipients = await recipientsFor(letter, tx);
+  const outbox = [];
+  for (const r of recipients) {
+    outbox.push(await notifications.enqueue(tx, {
+      recipient: r.email, template: 'surat-umum', data: { name: r.name, perihal: PERIHAL[letter.type], nomor: letter.nomor },
+      attachments: [letter.fileId], relatedType: 'letter', relatedId: letter.id, createdBy: userId,
+    }));
+  }
+  await recordDeliveries(tx, letter.id, outbox);
+}
+
+export async function send(id, user) {
+  const letter = await get(id);
+  if (letter.status !== 'disetujui') throw new AppError('Surat harus disetujui sebelum dikirim.', 409, 'INVALID_STATE');
+  await prisma.$transaction((tx) => sendInTx(tx, letter, user.id));
+  return get(id);
+}

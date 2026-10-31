@@ -21,7 +21,15 @@ export const listParticipantsQuery = listQuery(['createdAt', 'updatedAt', 'nama'
   majorId: id.optional(),
   dokumen: z.enum(['menunggu']).optional(),
   pembekalan: z.enum(['belum']).optional(),
+  selesaiDalam: z.coerce.number().int().min(1).max(90).optional(),
 });
+export const endBody = z.object({ status: z.enum(['dikembalikan', 'mengundurkan_diri']), alasan: z.string().trim().min(1).max(1000) });
+export const extensionListQuery = listQuery(['createdAt', 'updatedAt'], '-createdAt').extend({
+  status: z.enum(['diajukan', 'disetujui_divisi', 'disetujui', 'ditolak']).optional(),
+  participantId: id.optional(),
+});
+export const extensionBody = z.object({ participantId: id, alasan: z.string().trim().min(1).max(1000), tanggalSelesaiBaru: date });
+export const rejectBody = z.object({ alasan: z.string().trim().min(1).max(1000) });
 export const dbisActivationBody = z.object({ status: z.enum(['aktif', 'belum']) });
 
 export const updateParticipantBody = z.object({

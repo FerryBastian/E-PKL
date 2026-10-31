@@ -73,3 +73,27 @@ export const setDbisStatus = (id, value, db) => db.participant.update({
   data: { dbisStatus: value, dbisActivatedAt: value === 'aktif' ? new Date() : null },
 });
 export const hasAttended = async (participantId, db = prisma) => (await db.orientationAttendee.count({ where: { participantId, kehadiran: 'hadir' } })) > 0;
+
+// Data PKL Berjalan dan PKL Kunci (instruksi 7.6): irisan rentang tanggal, bukan tabel terpisah.
+const reportSelect = {
+  id: true, kodePeserta: true, nama: true, status: true, tanggalMasuk: true, tanggalSelesai: true,
+  school: { select: { name: true } }, major: { select: { name: true } }, division: { select: { name: true } }, workshop: { select: { name: true } },
+};
+export const findOverlapping = async ({ start, end, where = {} }, page) => {
+  const filter = { deletedAt: null, tanggalMasuk: { lte: fromDateString(end) }, tanggalSelesai: { gte: fromDateString(start) }, ...where };
+  const [rows, total] = await prisma.$transaction([
+    prisma.participant.findMany({ where: filter, ...page, select: reportSelect }),
+    prisma.participant.count({ where: filter }),
+  ]);
+  return [rows.map(toParticipant), total];
+};
+
+export const findIdsForDailyStatus = (status, dateWhere) => prisma.participant.findMany({ where: { deletedAt: null, status, ...dateWhere }, select: { id: true } });
+export const findRoutineEnding = (from, to) => prisma.participant.findMany({
+  where: { deletedAt: null, status: { in: ['siap_mulai', 'aktif'] }, request: { jenis: 'rutin' }, tanggalSelesai: { gte: fromDateString(from), lte: fromDateString(to) } },
+  select: {
+    id: true, nama: true, kodePeserta: true, tanggalSelesai: true,
+    division: { select: { name: true } }, request: { select: { pic: { select: { id: true, name: true, email: true, isActive: true } } } },
+  },
+  orderBy: { tanggalSelesai: 'asc' },
+});

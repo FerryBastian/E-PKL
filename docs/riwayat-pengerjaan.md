@@ -30,6 +30,35 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 7 backend: PKL Berjalan/Kunci, job harian, perpanjangan, surat lanjutan
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** Fase 7 instruksi bagian 10: Data PKL Berjalan dan Data PKL Kunci beserta ekspor, job harian status peserta, pengingat H-14 kebutuhan rutin, surat permohonan, pengembalian, keterangan PKL, dan perpanjangan dengan persetujuan Divisi dan HRD.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261031063717_perpanjangan/`: tabel `extension_requests` (tanggal lama dan baru, persetujuan divisi dan HRD, penolakan, surat), enum status perpanjangan.
+- `backend/src/utils/cutoff.js`: `getCutoffRange` dan `getCutoffPeriodOf` (instruksi 7.5) dengan pemotongan hari di akhir bulan.
+- `backend/src/modules/reports/`: `/reports/pkl-berjalan` dan `/reports/pkl-kunci` (irisan tanggal, filter, scoping divisi) dengan keluaran JSON, CSV, dan XLSX (`exceljs`).
+- `backend/src/modules/participants/participant-jobs.js`: status harian Siap Mulai → Aktif → Selesai dan pengingat kebutuhan rutin per PIC lewat email dan DBIS dengan `reminder_logs`.
+- `backend/src/modules/participants/extensions.*`: pengajuan, persetujuan bertahap, penolakan; persetujuan akhir mengubah tanggal selesai dengan audit dan mengirim surat perpanjangan.
+- `backend/src/modules/participants/participants.service.js`: `endParticipation` (Dikembalikan/Mengundurkan Diri dengan alasan, surat pengembalian draft), filter `selesaiDalam`.
+- `backend/src/modules/letters/`: `generateManual` (permohonan, keterangan PKL), `approve`, `send`, `sendInTx`, penerima per jenis surat, filter status dan peserta.
+- `backend/src/config/letter-templates.js`: template permohonan, keterangan PKL, pengembalian, perpanjangan.
+- `backend/src/modules/notifications/templates/`: `pengingat-kebutuhan`, `perpanjangan-menunggu`, `surat-umum`.
+- `backend/src/jobs/index.js`: job 00.10 (status peserta) dan 07.05 (pengingat rutin).
+- `backend/tests/cutoff.test.js`, `backend/tests/monitoring.test.js`: 16 test baru.
+- `docs/api.md`: endpoint dan job Fase 7.
+
+**Verifikasi:** `npm test --workspace=backend`: 124 lulus, 0 gagal, termasuk cut-off (kasus instruksi dan setiap tanggal dua tahun masuk tepat satu periode), PKL Berjalan lintas tahun, PKL Kunci dengan settings berbeda, ekspor CSV/XLSX, status harian, pengingat H-14 tepat sasaran tanpa ganda dan tanpa kebutuhan tambahan, perpanjangan mengubah tanggal selesai dan tercatat di audit log. `npm run lint --workspace=backend`: bersih.
+
+**Catatan:**
+
+- Status surat `diperiksa` belum dipakai; alur manual adalah Draft → Disetujui → Terkirim.
+- Template surat baru masuk ke `letter_templates` lewat `npm run prisma:seed`; tanpa seed, modul surat memakai template bawaan.
+- Kriteria "Selesai bila" Fase 7 terpenuhi di sisi backend.
+
 ## 2026-10-31: Fase 6 frontend: pembekalan, kehadiran, aktivasi DBIS
 
 **Ruang lingkup:** frontend

@@ -3,12 +3,13 @@ import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { decrypt, encrypt, maskTail } from '../../utils/crypto.js';
-import { today } from '../../utils/dates.js';
+import { addDays, fromDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
 import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
 import * as files from '../files/files.service.js';
+import * as letters from '../letters/letters.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as references from '../references/references.repository.js';
 import * as settings from '../references/settings.service.js';
@@ -71,6 +72,10 @@ export async function list(query, user) {
   if (query.workshopId) where.workshopId = query.workshopId;
   if (query.majorId) where.majorId = query.majorId;
   if (query.dokumen === 'menunggu' && isStaff(user)) where.documents = { some: { status: 'diunggah' } };
+  if (query.selesaiDalam) {
+    where.status = { in: ['siap_mulai', 'aktif'] };
+    where.tanggalSelesai = { gte: fromDateString(today()), lte: fromDateString(addDays(today(), query.selesaiDalam)) };
+  }
   if (query.pembekalan === 'belum') {
     where.status = 'data_lengkap';
     where.orientations = { none: { kehadiran: { in: ['diundang', 'hadir'] } } };
@@ -315,6 +320,27 @@ export async function setDbisActivation(id, value, user) {
     await repository.setDbisStatus(id, value, tx);
     await audit.log(tx, { entity: 'participants', entityId: id, action: 'dbis', oldValue: { dbisStatus: participant.dbisStatus }, newValue: { dbisStatus: value }, userId: user.id });
     if (value === 'aktif') await promoteIfReady(tx, id, user.id);
+  });
+  return get(id, user);
+}
+
+// Mengakhiri PKL sebelum waktunya (A8): Dikembalikan ke sekolah atau Mengundurkan Diri, alasan wajib.
+// Dikembalikan membuat surat pengembalian berstatus draft untuk diperiksa HRD sebelum dikirim.
+export async function endParticipation(id, { status, alasan }, user) {
+  await prisma.$transaction(async (tx) => {
+    const participant = await getScoped(id, user, tx);
+    if (TRANSITIONS[participant.status]?.[status] !== 'hrd') {
+      throw new AppError('Peserta yang sudah selesai atau sudah diakhiri tidak bisa diubah lagi.', 409, 'INVALID_TRANSITION');
+    }
+    const { count } = await repository.updateStatusIf(id, participant.status, { status }, tx);
+    if (!count) throw new AppError('Status peserta baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
+    await audit.log(tx, { entity: 'participants', entityId: id, action: 'status', oldValue: { status: participant.status }, newValue: { status }, reason: alasan, userId: user.id });
+    if (status === 'dikembalikan') {
+      await letters.generate(tx, {
+        type: 'pengembalian', status: 'draft', schoolId: participant.schoolId, participantId: id, createdBy: user.id,
+        kepada: [`Kepala ${participant.school.name}`], values: { sekolah: participant.school.name, alasan }, table: letters.participantTable(participant),
+      });
+    }
   });
   return get(id, user);
 }

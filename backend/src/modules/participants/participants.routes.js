@@ -19,6 +19,7 @@ participantsRouter.patch('/:id', staff, validate({ ...byId, body: schema.updateP
 participantsRouter.post('/:id/documents/:type/verify', staff, validate({ params: schema.documentParams, body: schema.verifyDocumentBody }), asyncHandler(controller.verifyDocument));
 participantsRouter.post('/:id/data-complete', staff, validate(byId), asyncHandler(controller.markDataComplete));
 participantsRouter.patch('/:id/dbis-activation', staff, validate({ ...byId, body: schema.dbisActivationBody }), asyncHandler(controller.setDbisActivation));
+participantsRouter.post('/:id/end', staff, validate({ ...byId, body: schema.endBody }), asyncHandler(controller.endParticipation));
 participantsRouter.post('/:id/data-link', staff, validate(byId), asyncHandler(controller.resendDataLink));
 
 // Form data diri lewat tautan token, tanpa login.
@@ -31,3 +32,11 @@ participantFormRouter.post(
   validate({ params: schema.tokenParams, body: schema.dataFormBody }),
   asyncHandler(controller.submitForm),
 );
+
+// Perpanjangan: HRD dan Divisi (peserta divisinya) membuat dan memproses sesuai perannya.
+export const extensionsRouter = Router();
+extensionsRouter.use(authenticate, authorize('admin', 'hrd', 'divisi'));
+extensionsRouter.get('/', validate({ query: schema.extensionListQuery }), asyncHandler(controller.listExtensions));
+extensionsRouter.post('/', validate({ body: schema.extensionBody }), asyncHandler(controller.createExtension));
+extensionsRouter.post('/:id/approve', validate(byId), asyncHandler(controller.approveExtension));
+extensionsRouter.post('/:id/reject', validate({ ...byId, body: schema.rejectBody }), asyncHandler(controller.rejectExtension));

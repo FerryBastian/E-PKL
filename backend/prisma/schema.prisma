@@ -185,6 +185,15 @@ enum Attendance {
   @@map("attendance")
 }
 
+enum ExtensionStatus {
+  diajukan
+  disetujui_divisi
+  disetujui
+  ditolak
+
+  @@map("extension_status")
+}
+
 model User {
   id              Int       @id @default(autoincrement())
   name            String
@@ -643,6 +652,7 @@ model Participant {
   letters      Letter[]
   documents    ParticipantDocument[]
   orientations OrientationAttendee[]
+  extensions   ExtensionRequest[]
 
   @@index([tanggalMasuk, tanggalSelesai])
   @@index([divisionId])
@@ -783,4 +793,29 @@ model DbisSyncLog {
   @@index([entity, entityId])
   @@index([createdAt])
   @@map("dbis_sync_logs")
+}
+
+model ExtensionRequest {
+  id                 Int             @id @default(autoincrement())
+  participantId      Int             @map("participant_id")
+  alasan             String
+  tanggalSelesaiLama DateTime        @map("tanggal_selesai_lama") @db.Date
+  tanggalSelesaiBaru DateTime        @map("tanggal_selesai_baru") @db.Date
+  status             ExtensionStatus @default(diajukan)
+  divisiApprovedBy   Int?            @map("divisi_approved_by")
+  divisiApprovedAt   DateTime?       @map("divisi_approved_at") @db.Timestamptz(6)
+  hrdApprovedBy      Int?            @map("hrd_approved_by")
+  hrdApprovedAt      DateTime?       @map("hrd_approved_at") @db.Timestamptz(6)
+  rejectedBy         Int?            @map("rejected_by")
+  rejectReason       String?         @map("reject_reason")
+  letterId           Int?            @map("letter_id")
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy          Int?            @map("created_by")
+
+  participant Participant @relation(fields: [participantId], references: [id])
+
+  @@index([status])
+  @@index([participantId])
+  @@map("extension_requests")
 }

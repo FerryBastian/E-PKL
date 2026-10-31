@@ -22,3 +22,7 @@ export const findMany = async (where, page) => {
 export const findByParticipant = async (participantId) => (await prisma.letter.findMany({ where: { participantId }, include, orderBy: { id: 'asc' } })).map(toLetter);
 // Status pengiriman dibaca dari outbox, karena worker yang benar-benar mengirim.
 export const outboxStatus = (ids) => prisma.notificationOutbox.findMany({ where: { id: { in: ids } }, select: { id: true, status: true, sentAt: true, lastError: true } });
+export const update = (id, data, db) => db.letter.update({ where: { id }, data });
+export const applicationContact = async (applicationStudentId, db = prisma) => (await db.applicationStudent.findUnique({
+  where: { id: applicationStudentId }, select: { application: { select: { contactEmail: true } } },
+}))?.application.contactEmail ?? null;
