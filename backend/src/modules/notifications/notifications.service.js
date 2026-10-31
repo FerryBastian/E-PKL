@@ -12,10 +12,12 @@ const RETRY_DELAYS_MINUTES = [1, 5];
 
 // Panggil dengan `tx` dari transaksi bisnis supaya notifikasi hanya tercatat jika perubahan datanya tersimpan.
 // `sensitive` untuk email berisi tautan token: isinya dihapus dari outbox setelah terkirim.
-export function enqueue(db, { channel = 'email', recipient, template, data = {}, relatedType = null, relatedId = null, createdBy = null, sensitive = false }) {
+export function enqueue(db, {
+  channel = 'email', recipient, template, data = {}, relatedType = null, relatedId = null, createdBy = null, sensitive = false, attachments = [],
+}) {
   const { subject, text, html } = render(template, data);
   return repository.create(db, {
-    channel, recipient, subject, body: text, payload: { template, html, sensitive }, relatedType, relatedId, createdBy,
+    channel, recipient, subject, body: text, payload: { template, html, sensitive, attachments }, relatedType, relatedId, createdBy,
   });
 }
 

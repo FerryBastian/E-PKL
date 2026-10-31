@@ -106,6 +106,53 @@ enum ApplicantStatus {
   @@map("applicant_status")
 }
 
+enum InterviewStatus {
+  dijadwalkan
+  hadir
+  tidak_hadir
+  dijadwal_ulang
+
+  @@map("interview_status")
+}
+
+enum ParticipantStatus {
+  menunggu_data
+  data_lengkap
+  siap_mulai
+  aktif
+  selesai
+  mengundurkan_diri
+  dikembalikan
+
+  @@map("participant_status")
+}
+
+enum AccountOwner {
+  sendiri
+  orang_tua
+
+  @@map("account_owner")
+}
+
+enum LetterType {
+  permohonan
+  balasan
+  pengembalian
+  keterangan_pkl
+  perpanjangan
+
+  @@map("letter_type")
+}
+
+enum LetterStatus {
+  draft
+  diperiksa
+  disetujui
+  terkirim
+
+  @@map("letter_status")
+}
+
 model User {
   id              Int       @id @default(autoincrement())
   name            String
@@ -133,6 +180,7 @@ model User {
   validatedMous    Mou[]              @relation("MouValidator")
   picRequests      PlacementRequest[] @relation("RequestPic")
   applications     Application[]
+  interviews       Interview[]
   reviewedRequests PlacementRequest[] @relation("RequestReviewer")
   proposalLogs     MouProposalLog[]   @relation("MouProposalLogActor")
 
@@ -164,9 +212,10 @@ model Division {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy Int?     @map("created_by")
 
-  workshops Workshop[]
-  users     User[]
-  requests  PlacementRequest[]
+  workshops    Workshop[]
+  users        User[]
+  requests     PlacementRequest[]
+  participants Participant[]
 
   @@map("divisions")
 }
@@ -180,8 +229,9 @@ model Workshop {
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy  Int?     @map("created_by")
 
-  division Division           @relation(fields: [divisionId], references: [id])
-  requests PlacementRequest[]
+  division     Division           @relation(fields: [divisionId], references: [id])
+  requests     PlacementRequest[]
+  participants Participant[]
 
   @@unique([divisionId, name])
   @@map("workshops")
@@ -195,8 +245,9 @@ model Major {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy Int?     @map("created_by")
 
-  requests   PlacementRequestMajor[]
-  applicants ApplicationStudent[]
+  requests     PlacementRequestMajor[]
+  applicants   ApplicationStudent[]
+  participants Participant[]
 
   @@map("majors")
 }
@@ -218,6 +269,8 @@ model School {
   mous         Mou[]
   mouProposals MouProposal[]
   applications Application[]
+  participants Participant[]
+  letters      Letter[]
 
   @@map("schools")
 }
@@ -250,6 +303,7 @@ model File {
   mous         Mou[]
   mouProposals MouProposal[]
   applications Application[]
+  letters      Letter[]
 
   @@map("files")
 }
@@ -414,6 +468,7 @@ model PlacementRequest {
   reviewer     User?                   @relation("RequestReviewer", fields: [reviewedBy], references: [id])
   majors       PlacementRequestMajor[]
   applications Application[]
+  participants Participant[]
 
   @@index([status])
   @@index([divisionId])
@@ -460,6 +515,7 @@ model Application {
   submittedBy User?                @relation(fields: [submittedByUserId], references: [id])
   surat       File                 @relation(fields: [suratPengajuanFileId], references: [id])
   students    ApplicationStudent[]
+  letters     Letter[]
 
   @@index([requestId])
   @@index([schoolId])
@@ -480,10 +536,143 @@ model ApplicationStudent {
   createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  application Application @relation(fields: [applicationId], references: [id])
-  major       Major       @relation(fields: [majorId], references: [id])
+  application Application  @relation(fields: [applicationId], references: [id])
+  major       Major        @relation(fields: [majorId], references: [id])
+  interviews  Interview[]
+  participant Participant?
 
   @@index([status])
   @@index([nisnNim])
   @@map("application_students")
+}
+
+model Interview {
+  id                   Int             @id @default(autoincrement())
+  applicationStudentId Int             @map("application_student_id")
+  scheduledAt          DateTime        @map("scheduled_at") @db.Timestamptz(6)
+  zoomUrl              String          @map("zoom_url")
+  interviewerId        Int?            @map("interviewer_id")
+  status               InterviewStatus @default(dijadwalkan)
+  catatan              String?
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy            Int?            @map("created_by")
+
+  applicant   ApplicationStudent @relation(fields: [applicationStudentId], references: [id])
+  interviewer User?              @relation(fields: [interviewerId], references: [id])
+
+  @@index([applicationStudentId])
+  @@index([scheduledAt])
+  @@map("interviews")
+}
+
+model Participant {
+  id                   Int               @id @default(autoincrement())
+  kodePeserta          String            @unique @map("kode_peserta")
+  applicationStudentId Int               @unique @map("application_student_id")
+  requestId            Int               @map("request_id")
+  nama                 String
+  schoolId             Int               @map("school_id")
+  majorId              Int               @map("major_id")
+  nisnNim              String            @map("nisn_nim")
+  tempatLahir          String?           @map("tempat_lahir")
+  tanggalLahir         DateTime?         @map("tanggal_lahir") @db.Date
+  alamat               String?
+  phone                String?
+  phoneWali            String?           @map("phone_wali")
+  email                String
+  tanggalMasuk         DateTime          @map("tanggal_masuk") @db.Date
+  tanggalSelesai       DateTime          @map("tanggal_selesai") @db.Date
+  divisionId           Int               @map("division_id")
+  workshopId           Int?              @map("workshop_id")
+  bankName             String?           @map("bank_name")
+  noRekening           String?           @map("no_rekening")
+  namaPemilikRekening  String?           @map("nama_pemilik_rekening")
+  hubunganPemilik      AccountOwner?     @map("hubungan_pemilik")
+  status               ParticipantStatus @default(menunggu_data)
+  isMinor              Boolean           @default(false) @map("is_minor")
+  emailVerifiedAt      DateTime?         @map("email_verified_at") @db.Timestamptz(6)
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy            Int?              @map("created_by")
+  deletedAt            DateTime?         @map("deleted_at") @db.Timestamptz(6)
+
+  applicant ApplicationStudent @relation(fields: [applicationStudentId], references: [id])
+  request   PlacementRequest   @relation(fields: [requestId], references: [id])
+  school    School             @relation(fields: [schoolId], references: [id])
+  major     Major              @relation(fields: [majorId], references: [id])
+  division  Division           @relation(fields: [divisionId], references: [id])
+  workshop  Workshop?          @relation(fields: [workshopId], references: [id])
+  letters   Letter[]
+
+  @@index([tanggalMasuk, tanggalSelesai])
+  @@index([divisionId])
+  @@index([requestId])
+  @@map("participants")
+}
+
+model LetterTemplate {
+  id        Int        @id @default(autoincrement())
+  type      LetterType
+  name      String
+  // Paragraf dipisah baris kosong; {{nama_variabel}} diganti saat surat dibuat (lihat config/letter-templates.js).
+  body      String
+  perihal   String
+  variables Json
+  version   Int        @default(1)
+  isActive  Boolean    @default(true) @map("is_active")
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy Int?       @map("created_by")
+
+  letters Letter[]
+
+  @@index([type, isActive])
+  @@map("letter_templates")
+}
+
+model Letter {
+  id            Int          @id @default(autoincrement())
+  type          LetterType
+  nomor         String       @unique
+  tanggal       DateTime     @db.Date
+  templateId    Int?         @map("template_id")
+  schoolId      Int?         @map("school_id")
+  participantId Int?         @map("participant_id")
+  applicationId Int?         @map("application_id")
+  fileId        Int          @map("file_id")
+  version       Int          @default(1)
+  status        LetterStatus @default(draft)
+  createdBy     Int?         @map("created_by")
+  checkedBy     Int?         @map("checked_by")
+  approvedBy    Int?         @map("approved_by")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  template    LetterTemplate?  @relation(fields: [templateId], references: [id])
+  school      School?          @relation(fields: [schoolId], references: [id])
+  participant Participant?     @relation(fields: [participantId], references: [id])
+  application Application?     @relation(fields: [applicationId], references: [id])
+  file        File             @relation(fields: [fileId], references: [id])
+  deliveries  LetterDelivery[]
+
+  @@index([type, status])
+  @@map("letters")
+}
+
+model LetterDelivery {
+  id        Int       @id @default(autoincrement())
+  letterId  Int       @map("letter_id")
+  channel   String
+  recipient String
+  // Status pengiriman sebenarnya dibaca dari baris outbox ini.
+  outboxId  Int?      @map("outbox_id")
+  sentAt    DateTime? @map("sent_at") @db.Timestamptz(6)
+  status    String    @default("antre")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  letter Letter @relation(fields: [letterId], references: [id])
+
+  @@index([letterId])
+  @@map("letter_deliveries")
 }

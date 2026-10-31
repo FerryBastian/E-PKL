@@ -1,0 +1,9 @@
+Subjek: Hasil seleksi PKL: {{noRegistrasiPeserta}}
+
+Halo {{name}},
+
+Terima kasih atas minat {{nama}} untuk PKL di {{penempatan}}. Setelah seleksi, pengajuan dengan nomor registrasi {{noRegistrasiPeserta}} belum dapat kami terima.
+
+Alasan: {{alasan}}
+
+Anda tetap bisa mendaftar pada kuota lain yang dibuka di portal kuota PKL.

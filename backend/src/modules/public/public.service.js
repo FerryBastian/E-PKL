@@ -1,15 +1,13 @@
 import { AppError } from '../../utils/app-error.js';
 import { fromDateString, today } from '../../utils/dates.js';
 import { pageMeta } from '../../utils/pagination.js';
+import * as participants from '../participants/participants.repository.js';
 import * as requests from '../requests/requests.repository.js';
 import * as schools from '../schools/schools.repository.js';
 
 const openWhere = () => ({ status: 'dibuka', batasPendaftaran: { gte: fromDateString(today()) } });
 
-// Jumlah peserta diterima per pengajuan. Tabel participants dibuat di Fase 4; sampai itu terisi selalu 0.
-async function countFilled(requestIds) {
-  return new Map(requestIds.map((id) => [id, 0]));
-}
+const countFilled = (requestIds) => participants.countByRequests(requestIds);
 
 // Hanya field aman untuk publik (instruksi bagian 4): tanpa nomor internal, PIC, alasan, atau catatan review.
 const toPublic = (request, filled) => ({

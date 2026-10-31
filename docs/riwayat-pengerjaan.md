@@ -30,6 +30,37 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 4 backend: seleksi, interview, penerimaan, surat balasan
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** Fase 4 instruksi bagian 10: Master List Pengajuan, jadwal interview, terima dan tolak dengan aturan kuota 7.1, record peserta, dan surat balasan otomatis.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261031055528_seleksi_surat/`: tabel `interviews`, `participants`, `letter_templates`, `letters`, `letter_deliveries`, enum status interview, status peserta, pemilik rekening, jenis dan status surat.
+- `backend/src/modules/applications/applicants.*`: Master List dengan filter periode/institusi/jurusan/kuota/divisi/status, jadwal dan jadwal ulang interview dengan undangan email, catat kehadiran, terima (kunci baris kuota, cek terisi, buat peserta, tandai terpenuhi, surat balasan, email berlampiran), tolak dengan alasan. State machine 6.2.
+- `backend/src/modules/participants/participants.repository.js`: pembuatan peserta dan hitung kuota terisi. Portal publik kini menghitung sisa kuota dari peserta.
+- `backend/src/modules/letters/`: nomor surat dari `settings.letter_number_format`, PDF surat dengan `pdfkit` dan huruf IBM Plex, penyimpanan file, riwayat pengiriman, `GET /letters`.
+- `backend/src/config/letter-templates.js`, `backend/prisma/seed.js`: template surat balasan bawaan dan seed ke `letter_templates`.
+- `backend/src/config/settings-definitions.js`: `letter_number_format`, `company_profile` (isi placeholder).
+- `backend/src/modules/notifications/`: lampiran file pada email outbox; template `undangan-interview`, `hasil-diterima`, `surat-balasan`, `hasil-ditolak`.
+- `backend/src/modules/files/files.service.js`: `storeGenerated` untuk file buatan sistem.
+- `backend/src/utils/document-number.js`: `nextSequence` dipisah supaya surat bisa memakai angka urut saja.
+- `backend/package.json`: `pdfkit`, `@fontsource/ibm-plex-sans`.
+- `backend/tests/selection.test.js`: 7 test baru.
+- `docs/api.md`: endpoint Fase 4.
+
+**Verifikasi:** `npm test --workspace=backend`: 88 lulus, 0 gagal, termasuk dua penerimaan bersamaan pada sisa kuota 1 (hasil `[200, 409]`, satu peserta, satu surat), kuota otomatis `terpenuhi`, nomor surat unik dan berurutan, dan lampiran PDF dikirim worker. Contoh surat dirender ke gambar dan diperiksa tata letaknya. `npm run lint --workspace=backend`: bersih.
+
+**Catatan:**
+
+- Token form data diri belum dibuat saat penerimaan karena halaman formnya baru ada di Fase 5; email penerimaan menyebut tautan dikirim terpisah.
+- Penomoran surat memakai tabel `document_sequences` yang sama dengan nomor dokumen lain, bukan tabel `letter_sequences` terpisah seperti di instruksi 5.6.
+- Template surat disimpan di kolom `body` (teks berparagraf) dan `perihal`, bukan `body_html`.
+- Peserta punya kolom tambahan `major_id` untuk filter jurusan di PKL Berjalan.
+- Kop surat dan penanda tangan masih placeholder (`[NAMA PERUSAHAAN]` dan seterusnya) di `settings.company_profile`.
+
 ## 2026-10-31: Fase 3 frontend: registrasi sekolah, pendaftaran PKL, cek status
 
 **Ruang lingkup:** frontend | backend | docs

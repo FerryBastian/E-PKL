@@ -1,0 +1,20 @@
+import { Router } from 'express';
+import { authenticate, authorize } from '../../middleware/auth.js';
+import { validate } from '../../middleware/validate.js';
+import { asyncHandler } from '../../utils/async-handler.js';
+import * as controller from './applicants.controller.js';
+import * as schema from './applicants.schema.js';
+
+const byId = { params: schema.idParams };
+
+export const applicantsRouter = Router();
+applicantsRouter.use(authenticate, authorize('admin', 'hrd'));
+applicantsRouter.get('/', validate({ query: schema.listApplicantsQuery }), asyncHandler(controller.list));
+applicantsRouter.get('/:id', validate(byId), asyncHandler(controller.get));
+applicantsRouter.post('/:id/interviews', validate({ ...byId, body: schema.scheduleBody }), asyncHandler(controller.schedule));
+applicantsRouter.post('/:id/accept', validate({ ...byId, body: schema.acceptBody }), asyncHandler(controller.accept));
+applicantsRouter.post('/:id/reject', validate({ ...byId, body: schema.rejectBody }), asyncHandler(controller.reject));
+
+export const interviewsRouter = Router();
+interviewsRouter.use(authenticate, authorize('admin', 'hrd'));
+interviewsRouter.patch('/:id', validate({ ...byId, body: schema.attendanceBody }), asyncHandler(controller.attendance));

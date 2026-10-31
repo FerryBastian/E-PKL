@@ -1,11 +1,17 @@
 import { today } from './dates.js';
 
-// Nomor dokumen per jenis per tahun (REQ-2026-0001). INSERT ... ON CONFLICT menaikkan angka secara atomik,
-// jadi dua transaksi bersamaan tidak pernah mendapat nomor yang sama. Wajib dipanggil di dalam transaksi bisnis.
-export async function nextDocumentNumber(tx, prefix, year = Number(today().slice(0, 4))) {
+// Urutan per jenis per tahun. INSERT ... ON CONFLICT menaikkan angka secara atomik,
+// jadi dua transaksi bersamaan tidak pernah mendapat angka yang sama. Wajib dipanggil di dalam transaksi bisnis.
+export async function nextSequence(tx, type, year = Number(today().slice(0, 4))) {
   const [{ last_number: number }] = await tx.$queryRaw`
-    INSERT INTO document_sequences (type, year, last_number) VALUES (${prefix}, ${year}, 1)
+    INSERT INTO document_sequences (type, year, last_number) VALUES (${type}, ${year}, 1)
     ON CONFLICT (type, year) DO UPDATE SET last_number = document_sequences.last_number + 1
     RETURNING last_number`;
+  return number;
+}
+
+// Nomor dokumen internal: REQ-2026-0001, REG-2026-0001, PKL-2026-0001.
+export async function nextDocumentNumber(tx, prefix, year = Number(today().slice(0, 4))) {
+  const number = await nextSequence(tx, prefix, year);
   return `${prefix}-${year}-${String(number).padStart(4, '0')}`;
 }

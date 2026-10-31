@@ -50,6 +50,18 @@ export async function store({ buffer, originalName, category, uploadedBy = null 
   }
 }
 
+// File buatan sistem (mis. PDF surat): tipe sudah pasti, jadi tidak diperiksa dari isi.
+export async function storeGenerated({ buffer, originalName, mime, ext, category, uploadedBy = null }, db = prisma) {
+  const now = new Date();
+  const storedPath = path.join(String(now.getFullYear()), String(now.getMonth() + 1).padStart(2, '0'), `${randomBytes(16).toString('hex')}.${ext}`);
+  const absolute = resolveStoredPath(storedPath);
+  await mkdir(path.dirname(absolute), { recursive: true, mode: 0o700 });
+  await writeFile(absolute, buffer, { flag: 'wx', mode: 0o600 });
+  return repository.create({
+    originalName, storedPath, mime, size: buffer.length, sha256: createHash('sha256').update(buffer).digest('hex'), category, uploadedBy,
+  }, db);
+}
+
 // Fase 0: HRD dan admin melihat semua file, pengguna lain hanya file unggahannya sendiri.
 // Modul berikutnya (dokumen peserta, MOU) menambah aturannya di sini.
 export function canAccess(user, file) {

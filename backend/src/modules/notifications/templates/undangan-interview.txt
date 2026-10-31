@@ -1,0 +1,14 @@
+Subjek: Undangan interview PKL: {{tanggal}}, {{jam}}
+
+Halo {{name}},
+
+Anda diundang mengikuti interview PKL untuk penempatan {{penempatan}} (nomor registrasi {{noRegistrasiPeserta}}).
+
+Hari dan tanggal: {{tanggal}}
+Jam: {{jam}}
+Tempat: Zoom Meeting
+Tautan Zoom: {{zoomUrl}}
+
+{{perubahan}}
+
+{{catatan}}

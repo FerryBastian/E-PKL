@@ -1,0 +1,242 @@
+import { prisma } from '../../config/prisma.js';
+import { AppError } from '../../utils/app-error.js';
+import { nextDocumentNumber } from '../../utils/document-number.js';
+import { pageMeta } from '../../utils/pagination.js';
+import * as audit from '../audit/audit.service.js';
+import * as letters from '../letters/letters.service.js';
+import * as notifications from '../notifications/notifications.service.js';
+import * as participants from '../participants/participants.repository.js';
+import * as references from '../references/references.repository.js';
+import { markFulfilled } from '../requests/requests.service.js';
+import * as repository from './applicants.repository.js';
+
+// State machine instruksi 6.2: status asal → status tujuan yang sah.
+export const TRANSITIONS = {
+  pengajuan_masuk: ['interview', 'ditolak'],
+  interview: ['diterima', 'ditolak'],
+  diterima: [],
+  ditolak: [],
+};
+const LABELS = { pengajuan_masuk: 'Pengajuan Masuk', interview: 'Interview', diterima: 'Diterima', ditolak: 'Ditolak' };
+
+const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
+const fmt = (options) => (value) => new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', ...options }).format(new Date(value));
+const longDate = fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const time = (value) => `${fmt({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })(value)} WIB`;
+const calendarDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  .format(new Date(`${value}T00:00:00Z`));
+
+export function assertTransition(from, to) {
+  if (!TRANSITIONS[from]?.includes(to)) {
+    throw new AppError(`Pelamar berstatus ${LABELS[from]} tidak bisa diubah ke ${LABELS[to]}.`, 409, 'INVALID_TRANSITION');
+  }
+}
+
+async function getOr404(id, db) {
+  const applicant = await repository.findById(id, db);
+  if (!applicant) throw new AppError('Pelamar tidak ditemukan.', 404, 'NOT_FOUND');
+  return applicant;
+}
+
+const placementText = (request) => [request.division.name, request.workshop?.name].filter(Boolean).join(', ');
+
+// Master List Pengajuan: satu baris per pelamar, filter periode (bulan mulai PKL), institusi, jurusan, kuota/divisi, status.
+export async function list(query) {
+  const where = {};
+  if (query.status) where.status = query.status;
+  if (query.majorId) where.majorId = query.majorId;
+  const app = {};
+  if (query.schoolId) app.schoolId = query.schoolId;
+  if (query.requestId) app.requestId = query.requestId;
+  const req = {};
+  if (query.divisionId) req.divisionId = query.divisionId;
+  if (query.periode) req.periodeMulai = repository.periodRange(query.periode);
+  if (Object.keys(req).length) app.request = req;
+  if (Object.keys(app).length) where.application = app;
+  if (query.search) {
+    where.OR = [
+      { nama: { contains: query.search, mode: 'insensitive' } },
+      { noRegistrasiPeserta: { contains: query.search, mode: 'insensitive' } },
+      { nisnNim: { contains: query.search } },
+    ];
+  }
+  const field = query.sort.replace(/^-/, '');
+  const direction = query.sort.startsWith('-') ? 'desc' : 'asc';
+  const orderBy = field === 'submittedAt' ? [{ application: { submittedAt: direction } }, { id: direction }] : [{ [field]: direction }, { id: direction }];
+  const [items, total] = await repository.findMany(where, { skip: (query.page - 1) * query.limit, take: query.limit, orderBy });
+  return { items, meta: pageMeta(query, total) };
+}
+
+export async function get(id) {
+  const applicant = await getOr404(id);
+  const filled = await participants.countByRequest(applicant.application.request.id);
+  const letterList = applicant.participant ? await letters.forParticipant(applicant.participant.id) : [];
+  return { ...applicant, kuota: { jumlah: applicant.application.request.jumlah, terisi: filled }, letters: letterList };
+}
+
+// Menjadwalkan interview pertama (Pengajuan Masuk → Interview) atau menjadwal ulang. Jadwal lama yang belum terlaksana
+// ditandai Dijadwal Ulang, dan undangan baru dikirim.
+export async function scheduleInterview(id, { scheduledAt, zoomUrl, catatan }, user) {
+  if (new Date(scheduledAt) <= new Date()) throw invalid([{ field: 'scheduledAt', message: 'Pilih jadwal yang akan datang.' }]);
+  await prisma.$transaction(async (tx) => {
+    const applicant = await getOr404(id, tx);
+    if (applicant.status === 'pengajuan_masuk') {
+      assertTransition(applicant.status, 'interview');
+      const { count } = await repository.updateStatusIf(id, ['pengajuan_masuk'], { status: 'interview' }, tx);
+      if (!count) throw new AppError('Status pelamar baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
+      await audit.log(tx, { entity: 'application_students', entityId: id, action: 'status', oldValue: { status: 'pengajuan_masuk' }, newValue: { status: 'interview' }, userId: user.id });
+    } else if (applicant.status !== 'interview') {
+      throw new AppError(`Pelamar berstatus ${LABELS[applicant.status]} tidak bisa dijadwalkan interview.`, 409, 'INVALID_TRANSITION');
+    }
+    const rescheduled = (await repository.supersedeScheduled(id, tx)).count > 0;
+    const interview = await repository.createInterview({
+      applicationStudentId: id, scheduledAt: new Date(scheduledAt), zoomUrl, interviewerId: user.id, catatan: catatan || null, createdBy: user.id,
+    }, tx);
+    const request = applicant.application.request;
+    await notifications.enqueue(tx, {
+      recipient: applicant.email,
+      template: 'undangan-interview',
+      data: {
+        name: applicant.nama,
+        noRegistrasiPeserta: applicant.noRegistrasiPeserta,
+        penempatan: placementText(request),
+        tanggal: longDate(scheduledAt),
+        jam: time(scheduledAt),
+        zoomUrl,
+        perubahan: rescheduled ? 'Jadwal ini menggantikan jadwal interview sebelumnya.' : 'Hadir tepat waktu dan siapkan kartu pelajar atau KTM.',
+        catatan: catatan ? `Catatan dari HRD: ${catatan}` : 'Jika berhalangan, segera hubungi HRD dengan menyebut nomor registrasi Anda.',
+      },
+      relatedType: 'interview',
+      relatedId: interview.id,
+      createdBy: user.id,
+    });
+  });
+  return get(id);
+}
+
+export async function recordAttendance(interviewId, { status, catatan }, user) {
+  const interview = await repository.findInterview(interviewId);
+  if (!interview) throw new AppError('Jadwal interview tidak ditemukan.', 404, 'NOT_FOUND');
+  if (interview.status !== 'dijadwalkan') throw new AppError('Kehadiran sudah dicatat atau jadwal sudah diganti.', 409, 'INVALID_STATE');
+  await prisma.$transaction(async (tx) => {
+    await repository.updateInterview(interviewId, { status, catatan: catatan ?? interview.catatan }, tx);
+    await audit.log(tx, { entity: 'interviews', entityId: interviewId, action: 'attendance', newValue: { status }, userId: user.id });
+  });
+  return get(interview.applicationStudentId);
+}
+
+// Penerimaan (instruksi 7.1): baris kuota dikunci, kuota dicek, peserta dibuat, kuota ditandai terpenuhi bila penuh,
+// lalu surat balasan dibuat dan dikirim. Semua di satu transaksi supaya dua penerimaan bersamaan tidak melebihi kuota.
+export async function accept(id, body, user) {
+  if (body.tanggalSelesai <= body.tanggalMasuk) throw invalid([{ field: 'tanggalSelesai', message: 'Tanggal selesai harus setelah tanggal masuk.' }]);
+  const division = await references.findDivisionById(body.divisionId);
+  if (!division?.isActive) throw invalid([{ field: 'divisionId', message: 'Pilih divisi yang aktif.' }]);
+  if (body.workshopId) {
+    const workshop = await references.findWorkshopById(body.workshopId);
+    if (!workshop?.isActive || workshop.divisionId !== body.divisionId) throw invalid([{ field: 'workshopId', message: 'Pilih workshop aktif di divisi tersebut.' }]);
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const applicant = await getOr404(id, tx);
+    assertTransition(applicant.status, 'diterima');
+    const request = await repository.lockRequest(applicant.application.request.id, tx);
+    if (request.status !== 'dibuka') throw new AppError('Kuota ini sudah terpenuhi atau tidak dibuka.', 409, 'QUOTA_FULL');
+    const filled = await participants.countByRequest(request.id, tx);
+    if (filled >= request.jumlah) throw new AppError('Kuota sudah penuh.', 409, 'QUOTA_FULL');
+
+    const { count } = await repository.updateStatusIf(id, ['interview'], { status: 'diterima' }, tx);
+    if (!count) throw new AppError('Status pelamar baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
+    const participant = await participants.create({
+      kodePeserta: await nextDocumentNumber(tx, 'PKL'),
+      applicationStudentId: id,
+      requestId: request.id,
+      nama: applicant.nama,
+      schoolId: applicant.application.school.id,
+      majorId: applicant.majorId,
+      nisnNim: applicant.nisnNim,
+      phone: applicant.phone,
+      email: applicant.email,
+      tanggalMasuk: body.tanggalMasuk,
+      tanggalSelesai: body.tanggalSelesai,
+      divisionId: body.divisionId,
+      workshopId: body.workshopId ?? null,
+      status: 'menunggu_data',
+      createdBy: user.id,
+    }, tx);
+    await audit.log(tx, { entity: 'application_students', entityId: id, action: 'status', oldValue: { status: 'interview' }, newValue: { status: 'diterima' }, userId: user.id });
+    await audit.log(tx, {
+      entity: 'participants', entityId: participant.id, action: 'create',
+      newValue: { kodePeserta: participant.kodePeserta, tanggalMasuk: body.tanggalMasuk, tanggalSelesai: body.tanggalSelesai, divisionId: body.divisionId, workshopId: body.workshopId ?? null },
+      userId: user.id,
+    });
+    if (filled + 1 === request.jumlah) await markFulfilled(tx, request.id);
+
+    const workshop = body.workshopId ? await references.findWorkshopById(body.workshopId) : null;
+    const penempatan = [division.name, workshop?.name].filter(Boolean).join(', ');
+    const periode = `${calendarDate(body.tanggalMasuk)} sampai ${calendarDate(body.tanggalSelesai)}`;
+    const school = applicant.application.school;
+    const letter = await letters.generate(tx, {
+      type: 'balasan',
+      values: { sekolah: school.name, no_registrasi: applicant.application.noRegistrasi },
+      table: [
+        ['Nama', applicant.nama], ['NISN/NIM', applicant.nisnNim], ['Jurusan', applicant.major.name], ['Kode peserta', participant.kodePeserta],
+        ['Penempatan', penempatan], ['Periode PKL', periode],
+      ],
+      kepada: [`Kepala ${school.name}`],
+      schoolId: school.id,
+      participantId: participant.id,
+      applicationId: applicant.application.id,
+      createdBy: user.id,
+    });
+
+    // Surat balasan ke pemohon dan siswa (instruksi bagian 9). Siswa mandiri adalah pemohon itu sendiri, jadi cukup satu email.
+    const recipients = [...new Set([applicant.email, applicant.application.contactEmail])];
+    const outbox = [];
+    for (const recipient of recipients) {
+      const forStudent = recipient === applicant.email;
+      outbox.push(await notifications.enqueue(tx, {
+        recipient,
+        template: forStudent ? 'hasil-diterima' : 'surat-balasan',
+        data: {
+          name: forStudent ? applicant.nama : applicant.application.contactName,
+          nama: applicant.nama, kodePeserta: participant.kodePeserta, penempatan, periode, nomorSurat: letter.nomor, sekolah: school.name,
+        },
+        attachments: [letter.fileId],
+        relatedType: 'letter',
+        relatedId: letter.id,
+        createdBy: user.id,
+      }));
+    }
+    await letters.recordDeliveries(tx, letter.id, outbox);
+    return { participant, letter };
+  });
+  return { ...(await get(id)), accepted: result };
+}
+
+export async function reject(id, { alasan }, user) {
+  await prisma.$transaction(async (tx) => {
+    const applicant = await getOr404(id, tx);
+    assertTransition(applicant.status, 'ditolak');
+    const { count } = await repository.updateStatusIf(id, [applicant.status], { status: 'ditolak', rejectReason: alasan }, tx);
+    if (!count) throw new AppError('Status pelamar baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
+    await repository.supersedeScheduled(id, tx);
+    await audit.log(tx, {
+      entity: 'application_students', entityId: id, action: 'status', oldValue: { status: applicant.status }, newValue: { status: 'ditolak' }, reason: alasan, userId: user.id,
+    });
+    const recipients = [...new Set([applicant.email, applicant.application.contactEmail])];
+    for (const recipient of recipients) {
+      await notifications.enqueue(tx, {
+        recipient,
+        template: 'hasil-ditolak',
+        data: {
+          name: recipient === applicant.email ? applicant.nama : applicant.application.contactName,
+          nama: applicant.nama, noRegistrasiPeserta: applicant.noRegistrasiPeserta, penempatan: placementText(applicant.application.request), alasan,
+        },
+        relatedType: 'application_student',
+        relatedId: id,
+        createdBy: user.id,
+      });
+    }
+  });
+  return get(id);
+}

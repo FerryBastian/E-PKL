@@ -87,6 +87,20 @@ Validasi pendaftaran: kuota `dibuka` dan batasnya belum lewat (`QUOTA_CLOSED`), 
 
 Akun sekolah yang belum disetujui mendapat `ACCOUNT_PENDING` (403) saat masuk.
 
+## Endpoint Fase 4
+
+| Metode dan path | Akses | Keterangan |
+|---|---|---|
+| `GET /application-students` | admin, hrd | Master List Pengajuan, satu baris per pelamar. Query `page, limit, search` (nama, nomor registrasi, NISN), `sort` (`submittedAt` bawaan, `nama`, `status`, `createdAt`), `status, requestId, divisionId, schoolId, majorId, periode` (`YYYY-MM`, bulan mulai PKL) |
+| `GET /application-students/:id` | admin, hrd | Detail pelamar, riwayat interview, peserta (jika diterima), `kuota: { jumlah, terisi }`, surat beserta status pengirimannya |
+| `POST /application-students/:id/interviews` | admin, hrd | Body `{ scheduledAt (ISO dengan zona), zoomUrl (https), catatan? }`. Pengajuan Masuk → Interview. Jadwal lama yang belum terlaksana menjadi `dijadwal_ulang`. Undangan dikirim ke email siswa |
+| `PATCH /interviews/:id` | admin, hrd | Body `{ status: hadir|tidak_hadir, catatan? }`, hanya untuk jadwal `dijadwalkan` |
+| `POST /application-students/:id/accept` | admin, hrd | Body `{ divisionId, workshopId?, tanggalMasuk, tanggalSelesai }`. Dari Interview saja. Baris kuota dikunci (`FOR UPDATE`); kuota penuh atau tidak `dibuka` → `QUOTA_FULL`. Membuat peserta `PKL-YYYY-NNNN` (`menunggu_data`), menandai kuota `terpenuhi` bila penuh, membuat surat balasan PDF, dan mengirimnya ke siswa dan pemohon |
+| `POST /application-students/:id/reject` | admin, hrd | Body `{ alasan }`. Dari Pengajuan Masuk atau Interview; jadwal interview yang tersisa dibatalkan; email ke siswa dan pemohon |
+| `GET /letters`, `GET /letters/:id` | admin, hrd | Query `page, limit, search, sort, type`. Setiap surat membawa `deliveries` dengan status dari outbox |
+
+Nomor surat mengikuti `settings.letter_number_format` (bawaan `{nomor}/PKL-HRD/{bulan_romawi}/{tahun}`, urutan per jenis per tahun). Kop dan penanda tangan dari `settings.company_profile`. Template isi di tabel `letter_templates`, dengan cadangan `backend/src/config/letter-templates.js`.
+
 ## Job harian
 
 | Jadwal (WIB) | Job |
