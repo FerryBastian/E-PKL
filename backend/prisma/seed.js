@@ -26,7 +26,7 @@ async function seedUser({ email, name, role, password, divisionId = null, school
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) return existing;
   return prisma.user.create({
-    data: { email, name, role, divisionId, schoolId, passwordHash: await argon2.hash(password), emailVerifiedAt: new Date() },
+    data: { email, name, role, divisionId, schoolId, passwordHash: await argon2.hash(password), emailVerifiedAt: new Date(), approvedAt: new Date() },
   });
 }
 

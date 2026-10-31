@@ -15,3 +15,10 @@ export const findActiveById = (id, db = prisma) => db.school.findFirst({ where: 
 export const findDetail = (id) => prisma.school.findFirst({ where: { id, deletedAt: null }, include: { mous: mouSummarySelect } });
 export const create = (data) => prisma.school.create({ data });
 export const update = (id, data) => prisma.school.update({ where: { id }, data });
+
+// Sekolah dengan MOU yang berlaku pada tanggal tertentu; hanya id dan nama (dipakai portal publik).
+export const findWithActiveMou = (date) => prisma.school.findMany({
+  where: { deletedAt: null, mous: { some: { status: 'aktif', tanggalMulai: { lte: date }, tanggalBerakhir: { gte: date } } } },
+  select: { id: true, name: true },
+  orderBy: { name: 'asc' },
+});

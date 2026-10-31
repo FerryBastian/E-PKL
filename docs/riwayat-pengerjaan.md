@@ -30,6 +30,32 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 3 backend: akun sekolah, pendaftaran PKL, cek status
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** Fase 3 instruksi bagian 10: registrasi dan verifikasi akun sekolah, pendaftaran oleh sekolah (banyak siswa) dan siswa mandiri dengan validasi 7.2 dan 7.3, nomor registrasi, bukti penerimaan, dan cek status. Keputusan sesi: akun sekolah hasil registrasi mandiri harus disetujui HRD, dan portal boleh menampilkan nama sekolah ber-MOU aktif.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261031045357_pendaftaran/`: tabel `applications`, `application_students`, enum sumber dan status pelamar; kolom `users.approved_at`, `approved_by`, `phone`. Migration mengisi `approved_at` untuk akun yang sudah ada.
+- `backend/src/modules/auth/`: `POST /auth/register-sekolah`, `POST /auth/verify-email`; masuk ditolak dengan `ACCOUNT_PENDING` selama akun belum disetujui.
+- `backend/src/modules/users/`: router `/school-accounts` (daftar menunggu, setujui, tolak dengan alasan) untuk admin dan HRD; akun buatan admin langsung disetujui.
+- `backend/src/modules/applications/`: pendaftaran sekolah dan siswa mandiri, validasi kuota/MOU/jurusan/duplikat, nomor `REG`, tautan status per siswa (token di-hash), email bukti, scoping sekolah, cek status tanpa data pribadi.
+- `backend/src/modules/public/`: `GET /public/schools`, `POST /public/applications` (multipart, rate limit), `GET /public/status/:token`.
+- `backend/src/modules/notifications/templates/`: `verifikasi-email`, `akun-sekolah-menunggu`, `akun-sekolah-disetujui`, `akun-sekolah-ditolak`, `bukti-pendaftaran`, `tautan-status`.
+- `backend/src/config/settings-definitions.js`: `verify_email_ttl_hours`, `status_link_ttl_days`.
+- `backend/prisma/seed.js`, `backend/tests/helpers.js`: akun contoh dan akun uji dianggap sudah disetujui.
+- `backend/tests/applications.test.js`: 11 test baru.
+- `docs/api.md`: endpoint Fase 3 dan kode error baru.
+
+**Verifikasi:** `npm test --workspace=backend`: 81 lulus, 0 gagal. `npm run lint --workspace=backend`: bersih. `prisma migrate dev` berhasil.
+
+**Catatan:**
+
+- Kriteria "Selesai bila" Fase 3 di sisi backend teruji: pendaftaran ditolak untuk MOU tidak aktif, kuota tidak dibuka, batas lewat, kuota terpenuhi, dan jurusan tidak sesuai; pengajuan valid menghasilkan nomor registrasi dan email bukti.
+- Untuk jalur mandiri, file surat disimpan setelah semua validasi lolos. Jika transaksi gagal setelah file tersimpan, file itu tertinggal tanpa rujukan.
+
 ## 2026-10-31: Fase 2 frontend: kebutuhan PKL, review HRD, portal kuota
 
 **Ruang lingkup:** frontend | backend | docs

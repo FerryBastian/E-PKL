@@ -90,6 +90,22 @@ enum RequestStatus {
   @@map("request_status")
 }
 
+enum ApplicationSource {
+  sekolah
+  siswa
+
+  @@map("application_source")
+}
+
+enum ApplicantStatus {
+  pengajuan_masuk
+  interview
+  diterima
+  ditolak
+
+  @@map("applicant_status")
+}
+
 model User {
   id              Int       @id @default(autoincrement())
   name            String
@@ -101,6 +117,10 @@ model User {
   isActive        Boolean   @default(true) @map("is_active")
   emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
   lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(6)
+  // Akun sekolah hasil registrasi mandiri baru bisa masuk setelah disetujui HRD. Akun buatan admin langsung terisi.
+  approvedAt      DateTime? @map("approved_at") @db.Timestamptz(6)
+  approvedBy      Int?      @map("approved_by")
+  phone           String?
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy       Int?      @map("created_by")
@@ -112,6 +132,7 @@ model User {
   auditLogs        AuditLog[]
   validatedMous    Mou[]              @relation("MouValidator")
   picRequests      PlacementRequest[] @relation("RequestPic")
+  applications     Application[]
   reviewedRequests PlacementRequest[] @relation("RequestReviewer")
   proposalLogs     MouProposalLog[]   @relation("MouProposalLogActor")
 
@@ -174,7 +195,8 @@ model Major {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy Int?     @map("created_by")
 
-  requests PlacementRequestMajor[]
+  requests   PlacementRequestMajor[]
+  applicants ApplicationStudent[]
 
   @@map("majors")
 }
@@ -195,6 +217,7 @@ model School {
   users        User[]
   mous         Mou[]
   mouProposals MouProposal[]
+  applications Application[]
 
   @@map("schools")
 }
@@ -226,6 +249,7 @@ model File {
   uploader     User?         @relation(fields: [uploadedBy], references: [id])
   mous         Mou[]
   mouProposals MouProposal[]
+  applications Application[]
 
   @@map("files")
 }
@@ -384,11 +408,12 @@ model PlacementRequest {
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy        Int?          @map("created_by")
 
-  division Division                @relation(fields: [divisionId], references: [id])
-  workshop Workshop?               @relation(fields: [workshopId], references: [id])
-  pic      User                    @relation("RequestPic", fields: [picUserId], references: [id])
-  reviewer User?                   @relation("RequestReviewer", fields: [reviewedBy], references: [id])
-  majors   PlacementRequestMajor[]
+  division     Division                @relation(fields: [divisionId], references: [id])
+  workshop     Workshop?               @relation(fields: [workshopId], references: [id])
+  pic          User                    @relation("RequestPic", fields: [picUserId], references: [id])
+  reviewer     User?                   @relation("RequestReviewer", fields: [reviewedBy], references: [id])
+  majors       PlacementRequestMajor[]
+  applications Application[]
 
   @@index([status])
   @@index([divisionId])
@@ -413,4 +438,52 @@ model DocumentSequence {
 
   @@id([type, year])
   @@map("document_sequences")
+}
+
+model Application {
+  id                   Int               @id @default(autoincrement())
+  noRegistrasi         String            @unique @map("no_registrasi")
+  requestId            Int               @map("request_id")
+  schoolId             Int               @map("school_id")
+  source               ApplicationSource
+  submittedByUserId    Int?              @map("submitted_by_user_id")
+  contactName          String            @map("contact_name")
+  contactEmail         String            @map("contact_email")
+  contactPhone         String            @map("contact_phone")
+  suratPengajuanFileId Int               @map("surat_pengajuan_file_id")
+  submittedAt          DateTime          @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  request     PlacementRequest     @relation(fields: [requestId], references: [id])
+  school      School               @relation(fields: [schoolId], references: [id])
+  submittedBy User?                @relation(fields: [submittedByUserId], references: [id])
+  surat       File                 @relation(fields: [suratPengajuanFileId], references: [id])
+  students    ApplicationStudent[]
+
+  @@index([requestId])
+  @@index([schoolId])
+  @@map("applications")
+}
+
+model ApplicationStudent {
+  id                  Int             @id @default(autoincrement())
+  applicationId       Int             @map("application_id")
+  noRegistrasiPeserta String          @unique @map("no_registrasi_peserta")
+  nama                String
+  majorId             Int             @map("major_id")
+  nisnNim             String          @map("nisn_nim")
+  email               String
+  phone               String
+  status              ApplicantStatus @default(pengajuan_masuk)
+  rejectReason        String?         @map("reject_reason")
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  application Application @relation(fields: [applicationId], references: [id])
+  major       Major       @relation(fields: [majorId], references: [id])
+
+  @@index([status])
+  @@index([nisnNim])
+  @@map("application_students")
 }

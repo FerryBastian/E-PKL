@@ -2,6 +2,7 @@ import { AppError } from '../../utils/app-error.js';
 import { fromDateString, today } from '../../utils/dates.js';
 import { pageMeta } from '../../utils/pagination.js';
 import * as requests from '../requests/requests.repository.js';
+import * as schools from '../schools/schools.repository.js';
 
 const openWhere = () => ({ status: 'dibuka', batasPendaftaran: { gte: fromDateString(today()) } });
 
@@ -62,3 +63,6 @@ export async function quotaFilters() {
   const byName = (a, b) => a.name.localeCompare(b.name, 'id');
   return { divisions: [...divisions.values()].sort(byName), majors: [...majors.values()].sort(byName) };
 }
+
+// Nama sekolah ber-MOU aktif untuk pilihan asal sekolah di pendaftaran mandiri (disetujui untuk publik).
+export const schoolsWithActiveMou = () => schools.findWithActiveMou(fromDateString(today()));

@@ -13,4 +13,6 @@ router.post('/logout', asyncHandler(controller.logout));
 router.get('/me', authenticate, asyncHandler(controller.me));
 router.post('/forgot-password', passwordResetLimiter, validate({ body: schema.forgotPasswordBody }), asyncHandler(controller.forgotPassword));
 router.post('/reset-password', passwordResetLimiter, validate({ body: schema.resetPasswordBody }), asyncHandler(controller.resetPassword));
+router.post('/register-sekolah', passwordResetLimiter, validate({ body: schema.registerSchoolBody }), asyncHandler(controller.registerSchool));
+router.post('/verify-email', passwordResetLimiter, validate({ body: schema.tokenBody }), asyncHandler(controller.verifyEmail));
 export default router;

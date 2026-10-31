@@ -37,3 +37,13 @@ export const resetPassword = async (req, res) => {
   await service.resetPassword(req.body.token, req.body.password);
   success(res, null, 'Kata sandi berhasil diubah. Silakan masuk dengan kata sandi baru.');
 };
+
+export const registerSchool = async (req, res) => {
+  await service.registerSchool(req.body);
+  success(res, null, 'Pendaftaran akun diterima. Buka tautan verifikasi yang kami kirim ke email Anda.', 201);
+};
+
+export const verifyEmail = async (req, res) => {
+  await service.verifyEmail(req.body.token);
+  success(res, null, 'Email terverifikasi. Akun Anda menunggu persetujuan HRD; kami mengirim email setelah disetujui.');
+};

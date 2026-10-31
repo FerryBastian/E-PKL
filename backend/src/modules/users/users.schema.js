@@ -23,3 +23,5 @@ export const updateUserBody = z.object({
   schoolId: optionalId,
   isActive: z.boolean().optional(),
 }).refine((body) => Object.keys(body).length > 0, { message: 'Tidak ada perubahan yang dikirim.' });
+
+export const rejectBody = z.object({ alasan: z.string().trim().min(1).max(1000) });

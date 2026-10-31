@@ -1,0 +1,9 @@
+Subjek: Pendaftaran akun sekolah E-PKL tidak disetujui
+
+Halo {{name}},
+
+Pendaftaran akun sekolah Anda di E-PKL tidak disetujui HRD.
+
+Alasan: {{alasan}}
+
+Jika menurut Anda ini keliru, hubungi HRD perusahaan.

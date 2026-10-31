@@ -2,7 +2,7 @@ import { prisma } from '../../config/prisma.js';
 
 const profileInclude = { division: { select: { id: true, name: true } }, school: { select: { id: true, name: true } } };
 const listSelect = {
-  id: true, name: true, email: true, role: true, isActive: true, emailVerifiedAt: true, lastLoginAt: true, createdAt: true,
+  id: true, name: true, email: true, phone: true, role: true, isActive: true, emailVerifiedAt: true, approvedAt: true, lastLoginAt: true, createdAt: true,
   divisionId: true, schoolId: true, ...profileInclude,
 };
 
@@ -21,6 +21,11 @@ export const findMany = (where, page) => prisma.$transaction([
 ]);
 export const findListItem = (id, db = prisma) => db.user.findUnique({ where: { id }, select: listSelect });
 export const create = (data, db) => db.user.create({ data });
+export const findPendingSchoolAccounts = () => prisma.user.findMany({
+  where: { role: 'sekolah', isActive: true, approvedAt: null, emailVerifiedAt: { not: null } },
+  select: listSelect,
+  orderBy: { emailVerifiedAt: 'asc' },
+});
 export const update = (id, data, db) => db.user.update({ where: { id }, data });
 
 export const toProfile = (user) => ({

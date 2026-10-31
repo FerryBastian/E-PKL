@@ -11,3 +11,13 @@ export const resendPasswordLink = async (req, res) => {
   await service.resendPasswordLink(req.params.id, req.user);
   success(res, null, 'Tautan baru dikirim ke email pengguna.');
 };
+
+export const listPendingSchoolAccounts = async (req, res) => success(res, await service.listPendingSchoolAccounts());
+export const approveSchoolAccount = async (req, res) => {
+  await service.approveSchoolAccount(req.params.id, req.user);
+  success(res, null, 'Akun sekolah disetujui. Pengguna diberi tahu lewat email.');
+};
+export const rejectSchoolAccount = async (req, res) => {
+  await service.rejectSchoolAccount(req.params.id, req.body.alasan, req.user);
+  success(res, null, 'Akun sekolah ditolak. Pengguna diberi tahu lewat email.');
+};

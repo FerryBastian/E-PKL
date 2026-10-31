@@ -19,3 +19,4 @@ const build = (windowMinutes, limit, message) => rateLimit({
 export const loginLimiter = build(15, 10, 'Terlalu banyak percobaan masuk. Tunggu 15 menit lalu coba lagi.');
 export const passwordResetLimiter = build(15, 5, 'Terlalu banyak permintaan. Tunggu 15 menit lalu coba lagi.');
 export const publicLimiter = build(1, 60, 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.');
+export const applyLimiter = build(15, 10, 'Terlalu banyak pengajuan dari perangkat ini. Tunggu 15 menit lalu coba lagi.');

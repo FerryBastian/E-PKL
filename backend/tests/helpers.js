@@ -26,6 +26,7 @@ export async function createUser(role, data = {}) {
       role,
       passwordHash: await passwordHash,
       emailVerifiedAt: new Date(),
+      approvedAt: new Date(),
       ...data,
     },
   });

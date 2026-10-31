@@ -1,0 +1,16 @@
+Subjek: Pengajuan PKL {{noRegistrasi}} diterima
+
+Halo {{name}},
+
+Pengajuan PKL Anda sudah kami terima dengan nomor registrasi {{noRegistrasi}}. Sebutkan nomor ini setiap kali menghubungi HRD.
+
+Asal sekolah: {{sekolah}}
+Penempatan: {{penempatan}}
+Periode PKL: {{periode}}
+
+Siswa yang diajukan:
+{{daftar}}
+
+{{pantau}}
+
+Langkah berikutnya adalah seleksi oleh HRD. Undangan interview dikirim ke email setiap siswa.

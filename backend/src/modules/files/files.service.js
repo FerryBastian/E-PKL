@@ -57,6 +57,8 @@ export function canAccess(user, file) {
   return file.uploadedBy === user.id;
 }
 
+export const findActive = (id) => repository.findActiveById(id);
+
 export async function getForDownload(id, user) {
   const file = await repository.findActiveById(id);
   if (!file) throw new AppError('File tidak ditemukan.', 404, 'NOT_FOUND');

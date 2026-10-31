@@ -6,6 +6,7 @@ import { AppError } from '../../utils/app-error.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
 import * as audit from '../audit/audit.service.js';
 import * as notifications from '../notifications/notifications.service.js';
+import { hasActiveMou } from '../schools/mou.service.js';
 import * as settings from '../references/settings.service.js';
 import * as users from '../users/users.repository.js';
 import * as repository from './auth.repository.js';
@@ -46,6 +47,9 @@ export async function login(email, password, meta) {
   if (!user || !valid || !user.isActive) throw invalidLogin();
   if (user.role === 'sekolah' && !user.emailVerifiedAt) {
     throw new AppError('Email akun belum diverifikasi. Buka tautan verifikasi yang kami kirim ke email Anda.', 403, 'EMAIL_NOT_VERIFIED');
+  }
+  if (!user.approvedAt) {
+    throw new AppError('Akun Anda menunggu persetujuan HRD. Kami mengirim email setelah akun disetujui.', 403, 'ACCOUNT_PENDING');
   }
   return prisma.$transaction(async (tx) => {
     await users.updateLastLogin(user.id, tx);
@@ -111,6 +115,57 @@ export async function forgotPassword(email) {
   if (!user || !user.isActive) return;
   const ttlMinutes = await settings.get('reset_password_ttl_minutes');
   await prisma.$transaction((tx) => sendPasswordLink(tx, user, { template: 'atur-ulang-kata-sandi', ttlMinutes }));
+}
+
+// Registrasi akun sekolah: email diverifikasi lewat tautan, lalu akun menunggu persetujuan HRD sebelum bisa masuk.
+export async function registerSchool({ schoolId, name, email, phone, password }) {
+  if (!await hasActiveMou(schoolId)) {
+    throw new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', [{ field: 'schoolId', message: 'Pilih sekolah yang memiliki MOU aktif.' }]);
+  }
+  if (await users.findByEmail(email)) {
+    throw new AppError('Email sudah terdaftar.', 409, 'CONFLICT', [{ field: 'email', message: 'Email sudah terdaftar. Masuk dengan email ini atau gunakan Lupa kata sandi.' }]);
+  }
+  const passwordHash = await hashPassword(password);
+  const ttlHours = await settings.get('verify_email_ttl_hours');
+  const token = generateToken();
+  await prisma.$transaction(async (tx) => {
+    const user = await users.create({ name, email, phone, role: 'sekolah', schoolId, passwordHash }, tx);
+    await repository.createSecureToken({
+      tokenHash: hashToken(token), purpose: 'verify_email', subjectType: 'user', subjectId: user.id,
+      expiresAt: new Date(Date.now() + ttlHours * 60 * 60 * 1000),
+    }, tx);
+    await notifications.enqueue(tx, {
+      recipient: email,
+      template: 'verifikasi-email',
+      data: { name, url: `${env.appBaseUrl}/verifikasi-email?token=${token}`, ttlHours },
+      relatedType: 'user',
+      relatedId: user.id,
+      sensitive: true,
+    });
+    await audit.log(tx, { entity: 'users', entityId: user.id, action: 'register', newValue: { role: 'sekolah', schoolId }, userId: user.id });
+  });
+}
+
+export async function verifyEmail(rawToken) {
+  const stored = await repository.findSecureToken(hashToken(rawToken), 'verify_email');
+  if (!stored || stored.usedAt || stored.expiresAt <= new Date()) {
+    throw new AppError('Tautan verifikasi sudah tidak berlaku. Daftar ulang atau hubungi HRD.', 400, 'TOKEN_INVALID');
+  }
+  await prisma.$transaction(async (tx) => {
+    await repository.markSecureTokenUsed(stored.id, tx);
+    await users.markEmailVerified(stored.subjectId, tx);
+    const user = await users.findProfileById(stored.subjectId, tx);
+    // HRD diberi tahu ada akun sekolah yang menunggu persetujuan.
+    for (const hrd of await users.findActiveByRole('hrd', tx)) {
+      await notifications.enqueue(tx, {
+        recipient: hrd.email,
+        template: 'akun-sekolah-menunggu',
+        data: { name: hrd.name, pendaftar: user.name, email: user.email, sekolah: user.school?.name ?? '-', url: `${env.appBaseUrl}/akun-sekolah` },
+        relatedType: 'user',
+        relatedId: user.id,
+      });
+    }
+  });
 }
 
 export async function resetPassword(rawToken, password) {

@@ -67,6 +67,25 @@ Semua endpoint di bawah `/api/v1`. Format respons dan error mengikuti instruksi 
 
 `dibuka` → `terpenuhi` dijalankan sistem saat penerimaan peserta (Fase 4) lewat `markFulfilled`.
 
+## Endpoint Fase 3
+
+| Metode dan path | Akses | Keterangan |
+|---|---|---|
+| `POST /auth/register-sekolah` | publik, rate limit 5/15 menit | Body `{ schoolId, name, email, phone, password }`. Sekolah wajib ber-MOU aktif. Mengirim tautan verifikasi (`settings.verify_email_ttl_hours`) |
+| `POST /auth/verify-email` | publik | Body `{ token }`. Menandai email terverifikasi dan memberi tahu semua HRD aktif |
+| `GET /school-accounts` | admin, hrd | Akun sekolah yang emailnya terverifikasi dan menunggu persetujuan |
+| `POST /school-accounts/:id/approve` | admin, hrd | Akun bisa masuk; email ke pendaftar |
+| `POST /school-accounts/:id/reject` | admin, hrd | Body `{ alasan }`. Akun dinonaktifkan; email berisi alasan |
+| `GET /public/schools` | publik | `{ id, name }` sekolah dengan MOU aktif |
+| `POST /applications` | sekolah | Body `{ requestId, contactName, contactEmail, contactPhone, suratFileId, students: [{ nama, majorId, nisnNim, email, phone }] }` (1 sampai 50 siswa). Surat diunggah lebih dulu lewat `POST /files` (kategori `surat_pengajuan`) oleh akun yang sama |
+| `POST /public/applications` | publik, rate limit 10/15 menit | Multipart: `requestId, schoolId, nama, majorId, nisnNim, email, phone`, file `surat` |
+| `GET /applications`, `GET /applications/:id` | admin, hrd, sekolah (miliknya) | Query `page, limit, search, sort, requestId` |
+| `GET /public/status/:token` | token | Status pengajuan satu siswa tanpa NISN, email, atau nomor HP |
+
+Validasi pendaftaran: kuota `dibuka` dan batasnya belum lewat (`QUOTA_CLOSED`), bukan `terpenuhi` (`QUOTA_FULL`), sekolah ber-MOU aktif (`MOU_INACTIVE`), jurusan termasuk kuota, NISN/NIM tidak ganda dalam satu pengajuan, dan kombinasi NISN/NIM + email belum punya pengajuan aktif (belum ditolak) pada kuota yang sama. Nomor `REG-YYYY-NNNN` per pengajuan dan `REG-YYYY-NNNN-01` per siswa. Bukti penerimaan dikirim ke email pemohon; setiap siswa mendapat tautan cek status (`settings.status_link_ttl_days`).
+
+Akun sekolah yang belum disetujui mendapat `ACCOUNT_PENDING` (403) saat masuk.
+
 ## Job harian
 
 | Jadwal (WIB) | Job |
@@ -82,6 +101,9 @@ Semua endpoint di bawah `/api/v1`. Format respons dan error mengikuti instruksi 
 | `UNAUTHORIZED` | 401 | Token tidak ada, tidak valid, atau sesi berakhir |
 | `INVALID_CREDENTIALS` | 401 | Email atau kata sandi salah |
 | `EMAIL_NOT_VERIFIED` | 403 | Akun sekolah belum verifikasi email |
+| `ACCOUNT_PENDING` | 403 | Akun sekolah menunggu persetujuan HRD |
+| `MOU_INACTIVE` | 409 | Sekolah belum memiliki MOU aktif |
+| `QUOTA_CLOSED`, `QUOTA_FULL` | 409 | Kuota tidak menerima pendaftaran |
 | `FORBIDDEN` | 403 | Peran tidak berhak |
 | `NOT_FOUND` | 404 | Data atau alamat tidak ada |
 | `INVALID_STATE` | 409 | Aksi tidak sesuai status data saat ini |

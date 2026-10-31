@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import applicationsRoutes from './modules/applications/applications.routes.js';
 import auditRoutes from './modules/audit/audit.routes.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import filesRoutes from './modules/files/files.routes.js';
@@ -9,7 +10,7 @@ import { divisionsRouter, majorsRouter, workshopsRouter } from './modules/refere
 import settingsRoutes from './modules/references/settings.routes.js';
 import { mouRouter, proposalsRouter, schoolsRouter } from './modules/schools/schools.routes.js';
 import requestsRoutes from './modules/requests/requests.routes.js';
-import usersRoutes from './modules/users/users.routes.js';
+import usersRoutes, { schoolAccountsRouter } from './modules/users/users.routes.js';
 
 const router = Router();
 router.use('/health', healthRoutes);
@@ -17,6 +18,7 @@ router.use('/auth', authRoutes);
 router.use('/files', filesRoutes);
 router.use('/settings', settingsRoutes);
 router.use('/users', usersRoutes);
+router.use('/school-accounts', schoolAccountsRouter);
 router.use('/divisions', divisionsRouter);
 router.use('/workshops', workshopsRouter);
 router.use('/majors', majorsRouter);
@@ -24,6 +26,7 @@ router.use('/schools', schoolsRouter);
 router.use('/mou', mouRouter);
 router.use('/mou-proposals', proposalsRouter);
 router.use('/requests', requestsRoutes);
+router.use('/applications', applicationsRoutes);
 router.use('/public', publicRoutes);
 router.use('/notifications', notificationsRoutes);
 router.use('/audit-logs', auditRoutes);

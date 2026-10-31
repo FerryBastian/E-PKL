@@ -1,0 +1,11 @@
+Subjek: Pengajuan PKL Anda tercatat: {{noRegistrasiPeserta}}
+
+Halo {{name}},
+
+{{sekolah}} telah mendaftarkan Anda untuk PKL di {{penempatan}} dengan nomor registrasi {{noRegistrasiPeserta}}.
+
+Pantau status pengajuan Anda lewat tautan berikut. Simpan email ini, karena tautan yang sama dipakai sampai seleksi selesai:
+
+{{url}}
+
+Undangan interview dan hasil seleksi juga dikirim ke email ini.

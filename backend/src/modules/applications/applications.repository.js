@@ -1,0 +1,52 @@
+import { prisma } from '../../config/prisma.js';
+import { toDateString } from '../../utils/dates.js';
+
+const include = {
+  school: { select: { id: true, name: true } },
+  request: {
+    select: {
+      id: true, nomor: true, periodeMulai: true, periodeSelesai: true,
+      division: { select: { id: true, name: true } }, workshop: { select: { id: true, name: true } },
+    },
+  },
+  surat: { select: { id: true, originalName: true, mime: true, size: true } },
+  students: { include: { major: { select: { id: true, name: true } } }, orderBy: { noRegistrasiPeserta: 'asc' } },
+};
+
+export const toApplication = (row) => row && ({
+  ...row,
+  request: { ...row.request, periodeMulai: toDateString(row.request.periodeMulai), periodeSelesai: toDateString(row.request.periodeSelesai) },
+});
+
+export const findById = async (id, db = prisma) => toApplication(await db.application.findUnique({ where: { id }, include }));
+
+export const findMany = async (where, page) => {
+  const [rows, total] = await prisma.$transaction([
+    prisma.application.findMany({ where, ...page, include }),
+    prisma.application.count({ where }),
+  ]);
+  return [rows.map(toApplication), total];
+};
+
+export const create = ({ students, ...data }, db) => db.application.create({
+  data: { ...data, students: { create: students } },
+  include: { students: true },
+});
+
+// Pengajuan aktif = belum ditolak. Kombinasi NISN/NIM + email dicek per kuota (instruksi 7.3).
+export const findActiveDuplicates = (requestId, students, db = prisma) => db.applicationStudent.findMany({
+  where: {
+    status: { not: 'ditolak' },
+    application: { requestId },
+    OR: students.map((s) => ({ nisnNim: s.nisnNim, email: s.email })),
+  },
+  select: { nisnNim: true, email: true, noRegistrasiPeserta: true },
+});
+
+export const findStudentForStatus = async (id) => {
+  const row = await prisma.applicationStudent.findUnique({
+    where: { id },
+    include: { major: { select: { name: true } }, application: { include } },
+  });
+  return row && { ...row, application: toApplication(row.application) };
+};
