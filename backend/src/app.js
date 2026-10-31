@@ -1,0 +1,21 @@
+import express from 'express';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
+import { env } from './config/env.js';
+import routes from './routes/index.js';
+import { errorHandler, notFound } from './middleware/error-handler.js';
+import { requestId } from './middleware/request-id.js';
+
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', env.trustProxy);
+app.use(helmet());
+app.use(cors({ origin: env.frontendOrigin, credentials: true }));
+app.use(express.json({ limit: '1mb' }));
+app.use(cookieParser());
+app.use(requestId);
+app.use('/api', routes);
+app.use(notFound);
+app.use(errorHandler);
+export default app;
