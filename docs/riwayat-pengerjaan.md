@@ -30,6 +30,30 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 2 backend: kebutuhan Divisi, review HRD, publikasi kuota
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** Fase 2 instruksi bagian 10: pengajuan kebutuhan PKL oleh Divisi dengan state machine 6.1, review HRD, publikasi kuota, dan portal publik yang tidak membocorkan data internal.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261031043811_kebutuhan_kuota/`: tabel `placement_requests`, `placement_request_majors`, `document_sequences`, enum jenis dan status pengajuan.
+- `backend/src/utils/document-number.js`: nomor dokumen per jenis per tahun lewat `INSERT ... ON CONFLICT`, aman untuk transaksi bersamaan.
+- `backend/src/modules/requests/`: daftar dan detail dengan scoping divisi, buat dan ubah draft, ajukan (nomor dibuat saat pengajuan pertama), review (setuju dengan jumlah yang disahkan, revisi, tolak), buka kuota, `markFulfilled` untuk Fase 4. Transisi bersyarat pada status lama, tercatat di audit log, email status ke PIC.
+- `backend/src/modules/public/`: `GET /public/quotas`, `/quotas/filters`, `/quotas/:id` dengan rate limit dan hanya field aman.
+- `backend/src/modules/notifications/templates/status-kebutuhan.txt`: email status pengajuan ke PIC.
+- `backend/tests/requests.test.js`: tabel transisi, alur lengkap, transisi tidak sah, validasi, scoping, nomor dokumen bersamaan, portal publik.
+- `docs/api.md`: endpoint Fase 2.
+
+**Verifikasi:** `npm test --workspace=backend`: 70 lulus, 0 gagal. `npm run lint --workspace=backend`: bersih. `prisma migrate dev` berhasil.
+
+**Catatan:**
+
+- Notifikasi status ke PIC baru lewat email. Instruksi meminta email dan DBIS; channel DBIS ditambahkan setelah adapter dibuat di Fase 6.
+- Sisa kuota di portal sementara sama dengan jumlah, karena peserta diterima baru ada di Fase 4 (`countFilled` di `public.service.js`).
+- Nomor pengajuan dibuat saat pertama kali diajukan, bukan saat draft dibuat.
+
 ## 2026-10-31: Fase 1 frontend: pengguna, referensi, sekolah dan MOU, proposal MOU
 
 **Ruang lingkup:** frontend | backend

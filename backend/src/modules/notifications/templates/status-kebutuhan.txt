@@ -1,0 +1,10 @@
+Subjek: Pengajuan {{nomor}}: {{status}}
+
+Halo {{name}},
+
+Status pengajuan kebutuhan PKL {{nomor}} untuk divisi {{divisi}} sekarang {{status}}.
+
+{{keterangan}}
+
+Lihat detail pengajuan:
+{{url}}

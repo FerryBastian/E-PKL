@@ -1,0 +1,195 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { prisma } from '../src/config/prisma.js';
+import { TRANSITIONS, assertTransition, markFulfilled } from '../src/modules/requests/requests.service.js';
+import { addDays, today } from '../src/utils/dates.js';
+import { nextDocumentNumber } from '../src/utils/document-number.js';
+import { api, auth, loginAs, resetDb } from './helpers.js';
+
+const T = today();
+beforeEach(resetDb);
+
+async function setup() {
+  const division = await prisma.division.create({ data: { name: 'Produksi' } });
+  const other = await prisma.division.create({ data: { name: 'Maintenance' } });
+  const workshop = await prisma.workshop.create({ data: { divisionId: division.id, name: 'WS Perakitan' } });
+  const otherWorkshop = await prisma.workshop.create({ data: { divisionId: other.id, name: 'WS Mekanik' } });
+  const major = await prisma.major.create({ data: { name: 'Teknik Mesin' } });
+  const major2 = await prisma.major.create({ data: { name: 'Teknik Elektro' } });
+  const divisi = await loginAs('divisi', { divisionId: division.id });
+  const hrd = await loginAs('hrd');
+  return { division, other, workshop, otherWorkshop, major, major2, divisi, hrd };
+}
+
+const complete = (ctx, extra = {}) => ({
+  workshopId: ctx.workshop.id, jumlah: 3, jenis: 'rutin', periodeMulai: addDays(T, 30), periodeSelesai: addDays(T, 210),
+  alasan: 'Pengganti peserta yang selesai.', persyaratan: 'Kelas XII.', majorIds: [ctx.major.id], ...extra,
+});
+
+describe('state machine pengajuan (instruksi 6.1)', () => {
+  it('hanya transisi di tabel yang sah, oleh pihak yang benar', () => {
+    const allowed = [];
+    for (const [from, targets] of Object.entries(TRANSITIONS)) for (const [to, by] of Object.entries(targets)) allowed.push(`${from}>${to}:${by}`);
+    expect(allowed.sort()).toEqual([
+      'diajukan>disetujui:hrd', 'diajukan>ditolak:hrd', 'diajukan>perlu_revisi:hrd', 'dibuka>terpenuhi:sistem',
+      'disetujui>dibuka:hrd', 'draft>diajukan:divisi', 'perlu_revisi>diajukan:divisi',
+    ]);
+    expect(() => assertTransition('draft', 'disetujui', 'hrd')).toThrow(/Draft tidak bisa diubah ke Disetujui/);
+    expect(() => assertTransition('diajukan', 'disetujui', 'divisi')).toThrow();
+    expect(() => assertTransition('ditolak', 'diajukan', 'divisi')).toThrow();
+  });
+});
+
+describe('alur pengajuan sampai kuota dibuka', () => {
+  it('Draft, Diajukan, Perlu Revisi, Diajukan, Disetujui, Dibuka, Terpenuhi', async () => {
+    const ctx = await setup();
+    const created = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send({ jumlah: 3, jenis: 'rutin', majorIds: [] });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({ status: 'draft', nomor: null, divisionId: ctx.division.id, pic: { id: ctx.divisi.user.id } });
+    const id = created.body.data.id;
+
+    const incomplete = await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));
+    expect(incomplete.status).toBe(400);
+    expect(incomplete.body.error.details.map((d) => d.field)).toEqual(['periodeMulai', 'periodeSelesai', 'alasan', 'majorIds']);
+
+    await api().patch(`/api/v1/requests/${id}`).set(auth(ctx.divisi.token)).send(complete(ctx));
+    const submitted = await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));
+    expect(submitted.body.data).toMatchObject({ status: 'diajukan', nomor: `REQ-${T.slice(0, 4)}-0001` });
+
+    expect((await api().patch(`/api/v1/requests/${id}`).set(auth(ctx.divisi.token)).send({ jumlah: 9 })).status).toBe(409);
+
+    const noNote = await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'perlu_revisi' });
+    expect(noNote.status).toBe(400);
+    const revisi = await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'perlu_revisi', catatan: 'Tambahkan jurusan elektro.' });
+    expect(revisi.body.data).toMatchObject({ status: 'perlu_revisi', reviewNote: 'Tambahkan jurusan elektro.' });
+    const mail = await prisma.notificationOutbox.findFirst({ orderBy: { id: 'desc' } });
+    expect(mail).toMatchObject({ recipient: ctx.divisi.user.email, subject: `Pengajuan REQ-${T.slice(0, 4)}-0001: Perlu Revisi` });
+    expect(mail.body).toContain('Tambahkan jurusan elektro.');
+
+    await api().patch(`/api/v1/requests/${id}`).set(auth(ctx.divisi.token)).send({ majorIds: [ctx.major.id, ctx.major2.id] });
+    const resubmitted = await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));
+    expect(resubmitted.body.data.nomor).toBe(`REQ-${T.slice(0, 4)}-0001`);
+
+    const approved = await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'disetujui', jumlah: 2 });
+    expect(approved.body.data).toMatchObject({ status: 'disetujui', jumlah: 2, reviewer: { id: ctx.hrd.user.id } });
+
+    const late = await api().post(`/api/v1/requests/${id}/publish`).set(auth(ctx.hrd.token)).send({ batasPendaftaran: addDays(T, 40) });
+    expect(late.status).toBe(400);
+    expect(late.body.error.details[0].field).toBe('batasPendaftaran');
+    const published = await api().post(`/api/v1/requests/${id}/publish`).set(auth(ctx.hrd.token)).send({ batasPendaftaran: addDays(T, 14) });
+    expect(published.body.data).toMatchObject({ status: 'dibuka', batasPendaftaran: addDays(T, 14), pendaftaranDitutup: false });
+
+    await prisma.$transaction((tx) => markFulfilled(tx, id));
+    expect((await prisma.placementRequest.findUnique({ where: { id } })).status).toBe('terpenuhi');
+
+    const actions = (await prisma.auditLog.findMany({ where: { entity: 'placement_requests', entityId: id }, orderBy: { id: 'asc' } })).map((l) => l.action);
+    expect(actions).toEqual(['create', 'submit', 'review', 'submit', 'review', 'publish', 'fulfilled']);
+  });
+
+  it('menolak transisi tidak sah dengan 409 dan alasan wajib saat ditolak', async () => {
+    const ctx = await setup();
+    const { body } = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx));
+    const id = body.data.id;
+    expect((await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'disetujui' })).status).toBe(409);
+    expect((await api().post(`/api/v1/requests/${id}/publish`).set(auth(ctx.hrd.token)).send({ batasPendaftaran: addDays(T, 5) })).status).toBe(409);
+    await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));
+    expect((await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'ditolak' })).body.error.details[0])
+      .toEqual({ field: 'catatan', message: 'Tulis alasan penolakan.' });
+    const rejected = await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'ditolak', catatan: 'Kuota tahun ini penuh.' });
+    expect(rejected.body.data.status).toBe('ditolak');
+    expect((await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token))).status).toBe(409);
+  });
+
+  it('validasi tanggal, workshop divisi lain, dan jurusan nonaktif', async () => {
+    const ctx = await setup();
+    const inactive = await prisma.major.create({ data: { name: 'Akuntansi', isActive: false } });
+    const res = await api().post('/api/v1/requests').set(auth(ctx.divisi.token))
+      .send(complete(ctx, { workshopId: ctx.otherWorkshop.id, majorIds: [inactive.id] }));
+    expect(res.status).toBe(400);
+    expect(res.body.error.details.map((d) => d.field)).toEqual(['workshopId', 'majorIds']);
+    const dates = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx, { periodeSelesai: addDays(T, 10) }));
+    expect(dates.body.error.details[0]).toEqual({ field: 'periodeSelesai', message: 'Tanggal selesai harus setelah tanggal mulai.' });
+    const { body } = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx, { periodeMulai: addDays(T, -1), periodeSelesai: addDays(T, 100) }));
+    const past = await api().post(`/api/v1/requests/${body.data.id}/submit`).set(auth(ctx.divisi.token));
+    expect(past.body.error.details[0].field).toBe('periodeMulai');
+  });
+});
+
+describe('hak akses dan scoping', () => {
+  it('Divisi hanya melihat pengajuan divisinya; HRD melihat semua', async () => {
+    const ctx = await setup();
+    const mine = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx));
+    const otherDivisi = await loginAs('divisi', { divisionId: ctx.other.id });
+    await api().post('/api/v1/requests').set(auth(otherDivisi.token)).send(complete(ctx, { workshopId: ctx.otherWorkshop.id }));
+
+    expect((await api().get('/api/v1/requests').set(auth(ctx.divisi.token))).body.meta.total).toBe(1);
+    expect((await api().get('/api/v1/requests').set(auth(ctx.hrd.token))).body.meta.total).toBe(2);
+    expect((await api().get(`/api/v1/requests/${mine.body.data.id}`).set(auth(otherDivisi.token))).status).toBe(404);
+    expect((await api().patch(`/api/v1/requests/${mine.body.data.id}`).set(auth(otherDivisi.token)).send({ jumlah: 1 })).status).toBe(404);
+    // Filter divisionId diabaikan untuk akun Divisi.
+    expect((await api().get(`/api/v1/requests?divisionId=${ctx.other.id}`).set(auth(ctx.divisi.token))).body.meta.total).toBe(1);
+  });
+
+  it('HRD tidak membuat pengajuan, Divisi tidak mereview, Sekolah tidak punya akses', async () => {
+    const ctx = await setup();
+    expect((await api().post('/api/v1/requests').set(auth(ctx.hrd.token)).send(complete(ctx))).status).toBe(403);
+    const { body } = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx));
+    expect((await api().post(`/api/v1/requests/${body.data.id}/review`).set(auth(ctx.divisi.token)).send({ keputusan: 'disetujui' })).status).toBe(403);
+    const sekolah = await loginAs('sekolah');
+    expect((await api().get('/api/v1/requests').set(auth(sekolah.token))).status).toBe(403);
+  });
+});
+
+describe('nomor dokumen', () => {
+  it('berurutan per jenis per tahun dan aman saat bersamaan', async () => {
+    const numbers = await Promise.all(Array.from({ length: 10 }, () => prisma.$transaction((tx) => nextDocumentNumber(tx, 'REQ', 2030))));
+    expect(new Set(numbers).size).toBe(10);
+    expect(numbers.sort().at(-1)).toBe('REQ-2030-0010');
+    expect(await prisma.$transaction((tx) => nextDocumentNumber(tx, 'REG', 2030))).toBe('REG-2030-0001');
+    expect(await prisma.$transaction((tx) => nextDocumentNumber(tx, 'REQ', 2031))).toBe('REQ-2031-0001');
+  });
+});
+
+describe('portal publik kuota', () => {
+  async function openQuota(ctx, extra = {}) {
+    const { body } = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx, extra));
+    await api().post(`/api/v1/requests/${body.data.id}/submit`).set(auth(ctx.divisi.token));
+    await api().post(`/api/v1/requests/${body.data.id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'disetujui' });
+    await api().post(`/api/v1/requests/${body.data.id}/publish`).set(auth(ctx.hrd.token)).send({ batasPendaftaran: addDays(T, 10) });
+    return body.data.id;
+  }
+
+  it('hanya menampilkan kuota dibuka yang belum lewat batas, tanpa data internal', async () => {
+    const ctx = await setup();
+    const open = await openQuota(ctx);
+    const closed = await openQuota(ctx);
+    await prisma.placementRequest.update({ where: { id: closed }, data: { batasPendaftaran: new Date(`${addDays(T, -1)}T00:00:00Z`) } });
+    await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx));
+
+    const res = await api().get('/api/v1/public/quotas');
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(1);
+    const quota = res.body.data[0];
+    expect(Object.keys(quota).sort()).toEqual([
+      'batasPendaftaran', 'division', 'id', 'jenis', 'jumlah', 'majors', 'periodeMulai', 'periodeSelesai', 'persyaratan', 'sisa', 'workshop',
+    ]);
+    expect(quota).toMatchObject({ id: open, division: { name: 'Produksi' }, workshop: { name: 'WS Perakitan' }, jumlah: 3, sisa: 3 });
+    expect(JSON.stringify(res.body)).not.toMatch(/REQ-|alasan|pic|Pengganti peserta/);
+
+    expect((await api().get(`/api/v1/public/quotas/${open}`)).status).toBe(200);
+    expect((await api().get(`/api/v1/public/quotas/${closed}`)).status).toBe(404);
+  });
+
+  it('filter jurusan dan divisi, serta pilihan filter dari kuota yang dibuka', async () => {
+    const ctx = await setup();
+    await openQuota(ctx, { majorIds: [ctx.major.id] });
+    await openQuota(ctx, { majorIds: [ctx.major2.id] });
+    expect((await api().get(`/api/v1/public/quotas?majorId=${ctx.major2.id}`)).body.meta.total).toBe(1);
+    expect((await api().get(`/api/v1/public/quotas?divisionId=${ctx.other.id}`)).body.meta.total).toBe(0);
+    expect((await api().get('/api/v1/public/quotas?search=elektro')).body.meta.total).toBe(1);
+    const filters = await api().get('/api/v1/public/quotas/filters');
+    expect(filters.body.data).toEqual({
+      divisions: [{ id: ctx.division.id, name: 'Produksi' }],
+      majors: [{ id: ctx.major2.id, name: 'Teknik Elektro' }, { id: ctx.major.id, name: 'Teknik Mesin' }],
+    });
+  });
+});

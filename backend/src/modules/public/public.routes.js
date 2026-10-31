@@ -1,0 +1,27 @@
+import { Router } from 'express';
+import { publicLimiter } from '../../middleware/rate-limit.js';
+import { validate } from '../../middleware/validate.js';
+import { z } from '../../config/zod.js';
+import { success, successList } from '../../utils/api-response.js';
+import { asyncHandler } from '../../utils/async-handler.js';
+import * as service from './public.service.js';
+
+const quotaQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  search: z.string().trim().max(100).optional(),
+  divisionId: z.coerce.number().int().positive().optional(),
+  majorId: z.coerce.number().int().positive().optional(),
+});
+const idParams = z.object({ id: z.coerce.number().int().positive() });
+
+// Tanpa login; dibatasi rate limit karena terbuka untuk umum.
+const router = Router();
+router.use(publicLimiter);
+router.get('/quotas', validate({ query: quotaQuery }), asyncHandler(async (req, res) => {
+  const { items, meta } = await service.listQuotas(req.validatedQuery);
+  successList(res, items, meta);
+}));
+router.get('/quotas/filters', asyncHandler(async (req, res) => success(res, await service.quotaFilters())));
+router.get('/quotas/:id', validate({ params: idParams }), asyncHandler(async (req, res) => success(res, await service.getQuota(req.params.id))));
+export default router;

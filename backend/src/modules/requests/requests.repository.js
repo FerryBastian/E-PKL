@@ -1,0 +1,62 @@
+import { prisma } from '../../config/prisma.js';
+import { fromDateString, toDateString } from '../../utils/dates.js';
+
+const DATE_FIELDS = ['periodeMulai', 'periodeSelesai', 'batasPendaftaran'];
+
+const include = {
+  division: { select: { id: true, name: true } },
+  workshop: { select: { id: true, name: true } },
+  pic: { select: { id: true, name: true, email: true } },
+  reviewer: { select: { id: true, name: true } },
+  majors: { include: { major: { select: { id: true, name: true } } }, orderBy: { major: { name: 'asc' } } },
+};
+
+// Kolom tanggal keluar sebagai "YYYY-MM-DD"; jurusan diratakan menjadi [{ id, name }].
+export function toRequest(row) {
+  if (!row) return row;
+  const out = { ...row, majors: row.majors.map((m) => m.major) };
+  for (const field of DATE_FIELDS) out[field] = toDateString(row[field]);
+  return out;
+}
+
+function toData(data) {
+  const out = { ...data };
+  for (const field of DATE_FIELDS) if (field in data) out[field] = fromDateString(data[field]);
+  return out;
+}
+
+export const findMany = async (where, page) => {
+  const [rows, total] = await prisma.$transaction([
+    prisma.placementRequest.findMany({ where, ...page, include }),
+    prisma.placementRequest.count({ where }),
+  ]);
+  return [rows.map(toRequest), total];
+};
+
+export const findById = async (id, db = prisma) => toRequest(await db.placementRequest.findUnique({ where: { id }, include }));
+
+export const create = async ({ majorIds, ...data }, db) => toRequest(await db.placementRequest.create({
+  data: { ...toData(data), majors: { create: majorIds.map((majorId) => ({ majorId })) } },
+  include,
+}));
+
+export async function update(id, { majorIds, ...data }, db) {
+  if (majorIds) {
+    await db.placementRequestMajor.deleteMany({ where: { requestId: id } });
+    await db.placementRequestMajor.createMany({ data: majorIds.map((majorId) => ({ requestId: id, majorId })) });
+  }
+  return toRequest(await db.placementRequest.update({ where: { id }, data: toData(data), include }));
+}
+
+// Bersyarat pada status lama supaya dua aksi bersamaan (mis. dua HRD menekan Setujui) tidak sama-sama berhasil.
+export const updateStatusIf = (id, fromStatus, data, db) => db.placementRequest.updateMany({
+  where: { id, status: fromStatus },
+  data: toData(data),
+});
+
+export const countActiveMajors = (ids, db = prisma) => db.major.count({ where: { id: { in: ids }, isActive: true } });
+
+export const findFilterRows = (where) => prisma.placementRequest.findMany({
+  where,
+  select: { division: { select: { id: true, name: true } }, majors: { select: { major: { select: { id: true, name: true } } } } },
+});

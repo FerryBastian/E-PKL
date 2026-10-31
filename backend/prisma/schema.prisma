@@ -71,6 +71,25 @@ enum MouProposalStatus {
   @@map("mou_proposal_status")
 }
 
+enum RequestType {
+  rutin
+  tambahan
+
+  @@map("request_type")
+}
+
+enum RequestStatus {
+  draft
+  diajukan
+  perlu_revisi
+  disetujui
+  ditolak
+  dibuka
+  terpenuhi
+
+  @@map("request_status")
+}
+
 model User {
   id              Int       @id @default(autoincrement())
   name            String
@@ -86,13 +105,15 @@ model User {
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy       Int?      @map("created_by")
 
-  division      Division?        @relation(fields: [divisionId], references: [id])
-  school        School?          @relation(fields: [schoolId], references: [id])
-  refreshTokens RefreshToken[]
-  files         File[]
-  auditLogs     AuditLog[]
-  validatedMous Mou[]            @relation("MouValidator")
-  proposalLogs  MouProposalLog[] @relation("MouProposalLogActor")
+  division         Division?          @relation(fields: [divisionId], references: [id])
+  school           School?            @relation(fields: [schoolId], references: [id])
+  refreshTokens    RefreshToken[]
+  files            File[]
+  auditLogs        AuditLog[]
+  validatedMous    Mou[]              @relation("MouValidator")
+  picRequests      PlacementRequest[] @relation("RequestPic")
+  reviewedRequests PlacementRequest[] @relation("RequestReviewer")
+  proposalLogs     MouProposalLog[]   @relation("MouProposalLogActor")
 
   @@index([role])
   @@map("users")
@@ -124,6 +145,7 @@ model Division {
 
   workshops Workshop[]
   users     User[]
+  requests  PlacementRequest[]
 
   @@map("divisions")
 }
@@ -137,7 +159,8 @@ model Workshop {
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy  Int?     @map("created_by")
 
-  division Division @relation(fields: [divisionId], references: [id])
+  division Division           @relation(fields: [divisionId], references: [id])
+  requests PlacementRequest[]
 
   @@unique([divisionId, name])
   @@map("workshops")
@@ -150,6 +173,8 @@ model Major {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy Int?     @map("created_by")
+
+  requests PlacementRequestMajor[]
 
   @@map("majors")
 }
@@ -333,4 +358,59 @@ model ReminderLog {
 
   @@unique([type, entityId, scheduledFor])
   @@map("reminder_logs")
+}
+
+model PlacementRequest {
+  id               Int           @id @default(autoincrement())
+  // Dibuat saat pertama kali diajukan, supaya draft yang batal tidak menghabiskan nomor.
+  nomor            String?       @unique
+  divisionId       Int           @map("division_id")
+  workshopId       Int?          @map("workshop_id")
+  picUserId        Int           @map("pic_user_id")
+  jumlah           Int
+  jenis            RequestType
+  periodeMulai     DateTime?     @map("periode_mulai") @db.Date
+  periodeSelesai   DateTime?     @map("periode_selesai") @db.Date
+  alasan           String?
+  persyaratan      String?
+  batasPendaftaran DateTime?     @map("batas_pendaftaran") @db.Date
+  status           RequestStatus @default(draft)
+  reviewedBy       Int?          @map("reviewed_by")
+  reviewedAt       DateTime?     @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote       String?       @map("review_note")
+  submittedAt      DateTime?     @map("submitted_at") @db.Timestamptz(6)
+  publishedAt      DateTime?     @map("published_at") @db.Timestamptz(6)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy        Int?          @map("created_by")
+
+  division Division                @relation(fields: [divisionId], references: [id])
+  workshop Workshop?               @relation(fields: [workshopId], references: [id])
+  pic      User                    @relation("RequestPic", fields: [picUserId], references: [id])
+  reviewer User?                   @relation("RequestReviewer", fields: [reviewedBy], references: [id])
+  majors   PlacementRequestMajor[]
+
+  @@index([status])
+  @@index([divisionId])
+  @@map("placement_requests")
+}
+
+model PlacementRequestMajor {
+  requestId Int @map("request_id")
+  majorId   Int @map("major_id")
+
+  request PlacementRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  major   Major            @relation(fields: [majorId], references: [id])
+
+  @@id([requestId, majorId])
+  @@map("placement_request_majors")
+}
+
+model DocumentSequence {
+  type       String
+  year       Int
+  lastNumber Int    @map("last_number")
+
+  @@id([type, year])
+  @@map("document_sequences")
 }

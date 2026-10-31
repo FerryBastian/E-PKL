@@ -1,0 +1,65 @@
+import { AppError } from '../../utils/app-error.js';
+import { fromDateString, today } from '../../utils/dates.js';
+import { pageMeta } from '../../utils/pagination.js';
+import * as requests from '../requests/requests.repository.js';
+
+const openWhere = () => ({ status: 'dibuka', batasPendaftaran: { gte: fromDateString(today()) } });
+
+// Jumlah peserta diterima per pengajuan. Tabel participants dibuat di Fase 4; sampai itu terisi selalu 0.
+async function countFilled(requestIds) {
+  return new Map(requestIds.map((id) => [id, 0]));
+}
+
+// Hanya field aman untuk publik (instruksi bagian 4): tanpa nomor internal, PIC, alasan, atau catatan review.
+const toPublic = (request, filled) => ({
+  id: request.id,
+  division: { name: request.division.name },
+  workshop: request.workshop ? { name: request.workshop.name } : null,
+  majors: request.majors,
+  jenis: request.jenis,
+  jumlah: request.jumlah,
+  sisa: Math.max(0, request.jumlah - (filled.get(request.id) ?? 0)),
+  periodeMulai: request.periodeMulai,
+  periodeSelesai: request.periodeSelesai,
+  batasPendaftaran: request.batasPendaftaran,
+  persyaratan: request.persyaratan,
+});
+
+export async function listQuotas(query) {
+  const where = openWhere();
+  if (query.divisionId) where.divisionId = query.divisionId;
+  if (query.majorId) where.majors = { some: { majorId: query.majorId } };
+  if (query.search) {
+    where.OR = [
+      { division: { name: { contains: query.search, mode: 'insensitive' } } },
+      { workshop: { name: { contains: query.search, mode: 'insensitive' } } },
+      { majors: { some: { major: { name: { contains: query.search, mode: 'insensitive' } } } } },
+    ];
+  }
+  const page = { skip: (query.page - 1) * query.limit, take: query.limit, orderBy: [{ batasPendaftaran: 'asc' }, { id: 'asc' }] };
+  const [items, total] = await requests.findMany(where, page);
+  const filled = await countFilled(items.map((r) => r.id));
+  return { items: items.map((r) => toPublic(r, filled)), meta: pageMeta(query, total) };
+}
+
+export async function getQuota(id) {
+  const request = await requests.findById(id);
+  const date = today();
+  if (!request || request.status !== 'dibuka' || !request.batasPendaftaran || request.batasPendaftaran < date) {
+    throw new AppError('Kuota tidak ditemukan atau pendaftarannya sudah ditutup.', 404, 'NOT_FOUND');
+  }
+  return toPublic(request, await countFilled([id]));
+}
+
+// Pilihan filter portal: hanya divisi dan jurusan yang sedang punya kuota dibuka.
+export async function quotaFilters() {
+  const rows = await requests.findFilterRows(openWhere());
+  const divisions = new Map();
+  const majors = new Map();
+  for (const row of rows) {
+    divisions.set(row.division.id, row.division);
+    for (const { major } of row.majors) majors.set(major.id, major);
+  }
+  const byName = (a, b) => a.name.localeCompare(b.name, 'id');
+  return { divisions: [...divisions.values()].sort(byName), majors: [...majors.values()].sort(byName) };
+}

@@ -50,6 +50,23 @@ Semua endpoint di bawah `/api/v1`. Format respons dan error mengikuti instruksi 
 | `POST /mou-proposals/:id/notes` | admin, hrd | Body `{ catatan }`, masuk riwayat pembahasan |
 | `POST /mou-proposals/:id/transition` | admin, hrd | Body `{ to, catatan?, mou? }`. Alur: draft → review_internal (wajib file) → dikirim atau kembali ke draft (wajib catatan) → direspons (wajib catatan) → pembahasan → final → ditandatangani (wajib `mou.fileId`, membuat MOU draft) |
 
+## Endpoint Fase 2
+
+| Metode dan path | Akses | Keterangan |
+|---|---|---|
+| `GET /requests` | admin, hrd, divisi | Query `page, limit, search, sort, status, jenis, divisionId`. Divisi hanya melihat divisinya sendiri (filter `divisionId` diabaikan). Setiap item membawa `pendaftaranDitutup` |
+| `POST /requests` | divisi | Body `{ workshopId?, jumlah, jenis, periodeMulai?, periodeSelesai?, alasan?, persyaratan?, batasPendaftaran?, majorIds }`. Tersimpan sebagai `draft`, divisi dan PIC dari akun pengaju |
+| `GET /requests/:id` | admin, hrd, divisi (miliknya) | Detail beserta jurusan, PIC, dan peninjau |
+| `PATCH /requests/:id` | divisi (miliknya) | Hanya saat `draft` atau `perlu_revisi` |
+| `POST /requests/:id/submit` | divisi (miliknya) | `draft`/`perlu_revisi` → `diajukan`. Wajib periode, alasan, minimal satu jurusan, tanggal mulai belum lewat. Nomor `REQ-YYYY-NNNN` dibuat saat pengajuan pertama |
+| `POST /requests/:id/review` | admin, hrd | Body `{ keputusan: disetujui|perlu_revisi|ditolak, catatan?, jumlah? }`. Catatan wajib untuk revisi dan tolak. `jumlah` mengganti jumlah menjadi jumlah yang disahkan. Email ke PIC |
+| `POST /requests/:id/publish` | admin, hrd | Body `{ batasPendaftaran, persyaratan? }`. `disetujui` → `dibuka`; batas belum lewat dan tidak setelah tanggal mulai. Email ke PIC |
+| `GET /public/quotas` | publik, rate limit | Kuota `dibuka` yang batasnya belum lewat. Query `page, limit, search, divisionId, majorId`. Hanya field aman: divisi, workshop, jurusan, jenis, jumlah, sisa, periode, batas, persyaratan |
+| `GET /public/quotas/filters` | publik | Divisi dan jurusan yang sedang punya kuota dibuka |
+| `GET /public/quotas/:id` | publik | 404 jika kuota tidak dibuka atau batasnya lewat |
+
+`dibuka` → `terpenuhi` dijalankan sistem saat penerimaan peserta (Fase 4) lewat `markFulfilled`.
+
 ## Job harian
 
 | Jadwal (WIB) | Job |

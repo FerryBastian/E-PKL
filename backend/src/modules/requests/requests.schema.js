@@ -1,0 +1,38 @@
+import { z } from '../../config/zod.js';
+import { isDateString } from '../../utils/dates.js';
+import { listQuery } from '../../utils/pagination.js';
+
+const id = z.coerce.number().int().positive();
+const date = z.string().refine(isDateString, { message: 'Tanggal tidak valid.' });
+const optionalText = (max) => z.string().trim().max(max).transform((value) => value || null).nullable().optional();
+const status = z.enum(['draft', 'diajukan', 'perlu_revisi', 'disetujui', 'ditolak', 'dibuka', 'terpenuhi']);
+
+export const idParams = z.object({ id });
+
+export const listRequestsQuery = listQuery(['createdAt', 'updatedAt', 'submittedAt', 'periodeMulai', 'status'], '-updatedAt').extend({
+  status: status.optional(),
+  jenis: z.enum(['rutin', 'tambahan']).optional(),
+  divisionId: id.optional(),
+});
+
+const fields = {
+  workshopId: id.nullable().optional(),
+  jumlah: z.coerce.number().int().min(1).max(500),
+  jenis: z.enum(['rutin', 'tambahan']),
+  periodeMulai: date.nullable().optional(),
+  periodeSelesai: date.nullable().optional(),
+  alasan: optionalText(2000),
+  persyaratan: optionalText(4000),
+  batasPendaftaran: date.nullable().optional(),
+  majorIds: z.array(id).max(30).transform((ids) => [...new Set(ids)]),
+};
+export const createRequestBody = z.object(fields);
+export const updateRequestBody = z.object(fields).partial()
+  .refine((body) => Object.keys(body).length > 0, { message: 'Tidak ada perubahan yang dikirim.' });
+
+export const reviewBody = z.object({
+  keputusan: z.enum(['disetujui', 'perlu_revisi', 'ditolak']),
+  catatan: optionalText(2000),
+  jumlah: z.coerce.number().int().min(1).max(500).optional(),
+});
+export const publishBody = z.object({ batasPendaftaran: date, persyaratan: optionalText(4000) });
