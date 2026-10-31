@@ -1,0 +1,206 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { prisma } from '../src/config/prisma.js';
+import { isEWallet, sendDataLink } from '../src/modules/participants/participants.service.js';
+import { addDays, today } from '../src/utils/dates.js';
+import { api, auth, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+
+const T = today();
+const d = (s) => new Date(`${s}T00:00:00Z`);
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+const yearsAgo = (n) => `${Number(T.slice(0, 4)) - n}${T.slice(4)}`;
+
+beforeEach(resetDb);
+
+async function setup() {
+  const division = await prisma.division.create({ data: { name: 'Produksi' } });
+  const other = await prisma.division.create({ data: { name: 'Maintenance' } });
+  const workshop = await prisma.workshop.create({ data: { divisionId: division.id, name: 'WS Perakitan' } });
+  const pic = await createUser('divisi', { divisionId: division.id });
+  const major = await prisma.major.create({ data: { name: 'Teknik Mesin' } });
+  const school = await createSchool();
+  const quota = await prisma.placementRequest.create({
+    data: { nomor: 'REQ-2099-0001', divisionId: division.id, picUserId: pic.id, jumlah: 3, jenis: 'rutin', status: 'dibuka', alasan: 'x', periodeMulai: d(addDays(T, 30)), periodeSelesai: d(addDays(T, 200)), batasPendaftaran: d(addDays(T, 10)) },
+  });
+  const surat = await createFile('surat_pengajuan');
+  const app = await prisma.application.create({
+    data: {
+      noRegistrasi: 'REG-2099-0001', requestId: quota.id, schoolId: school.id, source: 'siswa', contactName: 'Rina', contactEmail: 'rina@uji.test', contactPhone: '0812', suratPengajuanFileId: surat.id,
+      students: { create: [{ noRegistrasiPeserta: 'REG-2099-0001-01', nama: 'Rina', majorId: major.id, nisnNim: '0012345678', email: 'rina@uji.test', phone: '0812', status: 'diterima' }] },
+    },
+    include: { students: true },
+  });
+  const participant = await prisma.participant.create({
+    data: {
+      kodePeserta: 'PKL-2099-0001', applicationStudentId: app.students[0].id, requestId: quota.id, nama: 'Rina', schoolId: school.id, majorId: major.id, nisnNim: '0012345678',
+      email: 'rina@uji.test', phone: '0812', tanggalMasuk: d(addDays(T, 30)), tanggalSelesai: d(addDays(T, 200)), divisionId: division.id, workshopId: workshop.id,
+    },
+  });
+  const hrd = await loginAs('hrd');
+  return { division, other, workshop, participant, hrd };
+}
+
+async function newLink(participant) {
+  await prisma.$transaction((tx) => sendDataLink(tx, participant));
+  const row = await prisma.notificationOutbox.findFirst({ where: { recipient: participant.email, subject: { startsWith: 'Lengkapi data diri' } }, orderBy: { id: 'desc' } });
+  return row.body.match(/\/data-diri\/([\w-]+)/)[1];
+}
+
+const validFields = (extra = {}) => ({
+  tempatLahir: 'Bekasi', tanggalLahir: yearsAgo(16), alamat: 'Jl. Melati No. 5, Bekasi', phone: '081234567890', phoneWali: '081298765432',
+  bankName: 'Bank Rakyat Indonesia (BRI)', noRekening: '123456789012', namaPemilikRekening: 'Siti Aminah', hubunganPemilik: 'orang_tua', ...extra,
+});
+function submit(token, fields, docs = { kartu_pelajar: png, kk: png }) {
+  let req = api().post(`/api/v1/public/participant-form/${token}`);
+  for (const [k, v] of Object.entries(fields)) req = req.field(k, String(v));
+  for (const [type, buffer] of Object.entries(docs)) req = req.attach(type, buffer, `${type}.png`);
+  return req;
+}
+
+describe('form data diri lewat tautan', () => {
+  it('tautan dikirim otomatis saat pelamar diterima', async () => {
+    const ctx = await setup();
+    const token = await newLink(ctx.participant);
+    const mail = await prisma.notificationOutbox.findFirst({ where: { subject: { startsWith: 'Lengkapi data diri' } } });
+    expect(mail.payload.sensitive).toBe(true);
+    const form = await api().get(`/api/v1/public/participant-form/${token}`);
+    expect(form.status).toBe(200);
+    expect(form.body.data).toMatchObject({ kodePeserta: 'PKL-2099-0001', nama: 'Rina', penempatan: 'Produksi, WS Perakitan' });
+    expect(form.body.data.documents.map((x) => [x.type, x.required])).toEqual([['kartu_pelajar', true], ['kk', true], ['ktp', false], ['bpjs_tk', false]]);
+    expect(form.body.data.banks).toContain('Bank Mandiri');
+    expect(form.body.data.banks.some((b) => isEWallet(b))).toBe(false);
+    expect(form.body.data.banks).toContain('Bank Danamon');
+  });
+
+  it('menolak e-wallet, bank di luar daftar, wali kosong untuk peserta di bawah umur, dan dokumen wajib yang belum ada', async () => {
+    const ctx = await setup();
+    const token = await newLink(ctx.participant);
+    const ewallet = await submit(token, validFields({ bankName: 'GoPay' }));
+    expect(ewallet.body.error.details).toContainEqual({ field: 'bankName', message: 'Rekening e-wallet tidak diterima. Gunakan rekening bank atas nama sendiri atau orang tua.' });
+    expect((await submit(token, validFields({ bankName: 'Bank Antah Berantah' }))).body.error.details[0]).toEqual({ field: 'bankName', message: 'Pilih bank dari daftar.' });
+    expect((await submit(token, validFields({ phoneWali: '' }))).body.error.details[0].field).toBe('phoneWali');
+    const noDocs = await submit(token, validFields(), {});
+    expect(noDocs.body.error.details.map((x) => x.field)).toEqual(['dokumen.kartu_pelajar', 'dokumen.kk']);
+    const wrongType = await submit(token, validFields(), { kartu_pelajar: png, kk: Buffer.from('bukan gambar') });
+    expect(wrongType.body.error.details[0].field).toBe('dokumen.kk');
+    expect((await submit(token, validFields({ noRekening: '12-34' }))).body.error.details[0].field).toBe('noRekening');
+  });
+
+  it('kiriman valid menyimpan data, mengenkripsi rekening, dan tautan tidak bisa dipakai lagi', async () => {
+    const ctx = await setup();
+    const token = await newLink(ctx.participant);
+    const res = await submit(token, validFields());
+    expect(res.status).toBe(200);
+    const row = await prisma.participant.findUnique({ where: { id: ctx.participant.id }, include: { documents: true } });
+    expect(row.noRekening.startsWith('v1:')).toBe(true);
+    expect(row.noRekening).not.toContain('123456789012');
+    expect(row).toMatchObject({ isMinor: true, tempatLahir: 'Bekasi', bankName: 'Bank Rakyat Indonesia (BRI)', status: 'menunggu_data' });
+    expect(row.emailVerifiedAt).toBeInstanceOf(Date);
+    expect(row.documents.map((x) => [x.type, x.status]).sort()).toEqual([['kartu_pelajar', 'diunggah'], ['kk', 'diunggah']]);
+    expect((await api().get(`/api/v1/public/participant-form/${token}`)).status).toBe(404);
+    expect((await submit(token, validFields())).status).toBe(404);
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', action: 'data_diri' } });
+    expect(JSON.stringify(log.newValue)).not.toContain('123456789012');
+  });
+});
+
+describe('pengenalan e-wallet', () => {
+  it('nama e-wallet dikenali tanpa salah menolak nama bank', () => {
+    for (const name of ['GoPay', 'Go Pay', 'OVO', 'DANA', 'ShopeePay', 'LinkAja']) expect(isEWallet(name), name).toBe(true);
+    for (const name of ['Bank Danamon', 'Bank Panin', 'Bank Mandiri', 'Bank Jago']) expect(isEWallet(name), name).toBe(false);
+  });
+
+  it('peserta yang memilih Bank Danamon diterima', async () => {
+    const ctx = await setup();
+    const token = await newLink(ctx.participant);
+    expect((await submit(token, validFields({ bankName: 'Bank Danamon' }))).status).toBe(200);
+  });
+});
+
+describe('Master Data dan verifikasi HRD', () => {
+  async function filled(ctx) {
+    await submit(await newLink(ctx.participant), validFields());
+  }
+
+  it('daftar menyamarkan rekening, detail HRD membukanya, divisi hanya melihat data kerja', async () => {
+    const ctx = await setup();
+    await filled(ctx);
+    const list = await api().get('/api/v1/participants').set(auth(ctx.hrd.token));
+    expect(list.body.data[0].noRekening).toBeUndefined();
+    const detail = await api().get(`/api/v1/participants/${ctx.participant.id}`).set(auth(ctx.hrd.token));
+    expect(detail.body.data.noRekening).toBe('123456789012');
+
+    const divisi = await loginAs('divisi', { divisionId: ctx.division.id });
+    const seen = await api().get(`/api/v1/participants/${ctx.participant.id}`).set(auth(divisi.token));
+    expect(Object.keys(seen.body.data).sort()).toEqual([
+      'division', 'id', 'kodePeserta', 'major', 'nama', 'school', 'status', 'tanggalMasuk', 'tanggalSelesai', 'workshop',
+    ]);
+    const otherDivisi = await loginAs('divisi', { divisionId: ctx.other.id });
+    expect((await api().get(`/api/v1/participants/${ctx.participant.id}`).set(auth(otherDivisi.token))).status).toBe(404);
+    expect((await api().get('/api/v1/participants').set(auth(otherDivisi.token))).body.meta.total).toBe(0);
+    const sekolah = await loginAs('sekolah');
+    expect((await api().get('/api/v1/participants').set(auth(sekolah.token))).status).toBe(403);
+  });
+
+  it('dokumen hanya bisa diunduh HRD dan admin', async () => {
+    const ctx = await setup();
+    await filled(ctx);
+    const doc = await prisma.participantDocument.findFirst();
+    expect((await api().get(`/api/v1/files/${doc.fileId}`).set(auth(ctx.hrd.token))).status).toBe(200);
+    for (const role of ['divisi', 'sekolah']) {
+      const { token } = await loginAs(role, role === 'divisi' ? { divisionId: ctx.division.id } : {});
+      expect((await api().get(`/api/v1/files/${doc.fileId}`).set(auth(token))).status).toBe(403);
+    }
+  });
+
+  it('Data Lengkap hanya setelah dokumen wajib terverifikasi', async () => {
+    const ctx = await setup();
+    await filled(ctx);
+    const id = ctx.participant.id;
+    const early = await api().post(`/api/v1/participants/${id}/data-complete`).set(auth(ctx.hrd.token));
+    expect(early.status).toBe(409);
+    expect(early.body.message).toMatch(/Kartu pelajar atau KTM terverifikasi/);
+    expect((await api().post(`/api/v1/participants/${id}/documents/kk/verify`).set(auth(ctx.hrd.token)).send({ status: 'ditolak' })).status).toBe(400);
+    for (const type of ['kartu_pelajar', 'kk']) {
+      expect((await api().post(`/api/v1/participants/${id}/documents/${type}/verify`).set(auth(ctx.hrd.token)).send({ status: 'terverifikasi' })).status).toBe(200);
+    }
+    const done = await api().post(`/api/v1/participants/${id}/data-complete`).set(auth(ctx.hrd.token));
+    expect(done.body.data.status).toBe('data_lengkap');
+    expect(await prisma.notificationOutbox.count({ where: { subject: { startsWith: 'Data peserta PKL' } } })).toBe(1);
+    expect((await api().post(`/api/v1/participants/${id}/data-link`).set(auth(ctx.hrd.token))).status).toBe(409);
+  });
+
+  it('dokumen ditolak: tautan baru, form menampilkan catatan, unggah ulang wajib', async () => {
+    const ctx = await setup();
+    await filled(ctx);
+    const id = ctx.participant.id;
+    await api().post(`/api/v1/participants/${id}/documents/kk/verify`).set(auth(ctx.hrd.token)).send({ status: 'ditolak', note: 'Foto KK buram.' });
+    expect((await api().post(`/api/v1/participants/${id}/data-link`).set(auth(ctx.hrd.token))).status).toBe(200);
+    const row = await prisma.notificationOutbox.findFirst({ where: { subject: { startsWith: 'Lengkapi data diri' } }, orderBy: { id: 'desc' } });
+    const token = row.body.match(/\/data-diri\/([\w-]+)/)[1];
+    const form = await api().get(`/api/v1/public/participant-form/${token}`);
+    expect(form.body.data.documents.find((x) => x.type === 'kk')).toMatchObject({ status: 'ditolak', note: 'Foto KK buram.' });
+    expect(form.body.data.data.noRekeningTersimpan).toBe('•••• 9012');
+    const noReupload = await submit(token, validFields({ noRekening: '' }), {});
+    expect(noReupload.body.error.details).toEqual([{ field: 'dokumen.kk', message: 'Kartu Keluarga ditolak HRD. Unggah ulang dokumen yang benar.' }]);
+    expect((await submit(token, validFields({ noRekening: '' }), { kk: png })).status).toBe(200);
+    const docs = await prisma.participantDocument.findMany({ where: { participantId: id }, orderBy: { type: 'asc' } });
+    expect(docs.map((x) => x.status)).toEqual(['diunggah', 'diunggah']);
+    const kept = await api().get(`/api/v1/participants/${id}`).set(auth(ctx.hrd.token));
+    expect(kept.body.data.noRekening).toBe('123456789012');
+  });
+
+  it('perubahan tanggal dan penempatan wajib beralasan dan tercatat di audit log', async () => {
+    const ctx = await setup();
+    const id = ctx.participant.id;
+    const noReason = await api().patch(`/api/v1/participants/${id}`).set(auth(ctx.hrd.token)).send({ tanggalSelesai: addDays(T, 220) });
+    expect(noReason.body.error.details[0].field).toBe('alasan');
+    expect((await api().patch(`/api/v1/participants/${id}`).set(auth(ctx.hrd.token)).send({ tanggalSelesai: addDays(T, 10), alasan: 'x' })).body.error.details[0].field).toBe('tanggalSelesai');
+    const moved = await api().patch(`/api/v1/participants/${id}`).set(auth(ctx.hrd.token))
+      .send({ divisionId: ctx.other.id, workshopId: null, tanggalSelesai: addDays(T, 220), alasan: 'Dipindah sesuai kebutuhan Maintenance.' });
+    expect(moved.body.data).toMatchObject({ division: { name: 'Maintenance' }, workshop: null, tanggalSelesai: addDays(T, 220) });
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: id, action: 'update_penempatan' } });
+    expect(log).toMatchObject({ reason: 'Dipindah sesuai kebutuhan Maintenance.', oldValue: { divisionId: ctx.division.id, tanggalSelesai: addDays(T, 200) }, newValue: { divisionId: ctx.other.id, tanggalSelesai: addDays(T, 220) } });
+    const divisi = await loginAs('divisi', { divisionId: ctx.division.id });
+    expect((await api().patch(`/api/v1/participants/${id}`).set(auth(divisi.token)).send({ phone: '0811111111' })).status).toBe(403);
+  });
+});

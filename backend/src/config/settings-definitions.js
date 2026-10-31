@@ -74,6 +74,11 @@ export const settingDefinitions = {
       signerTitle: z.string().trim().min(1).max(120),
     }),
   },
+  data_form_ttl_days: {
+    value: 14,
+    description: 'Masa berlaku tautan form data diri peserta (hari).',
+    schema: z.number().int().min(1).max(90),
+  },
   hrd_contact: {
     value: { email: null, phone: null },
     description: 'Kontak HRD yang ditampilkan saat tautan kedaluwarsa atau pendaftaran ditolak.',

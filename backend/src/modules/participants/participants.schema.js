@@ -1,0 +1,51 @@
+import { z } from '../../config/zod.js';
+import { isDateString } from '../../utils/dates.js';
+import { listQuery } from '../../utils/pagination.js';
+
+const id = z.coerce.number().int().positive();
+const date = z.string().refine(isDateString, { message: 'Tanggal tidak valid.' });
+const phone = z.string().trim().min(8).max(20).regex(/^[0-9+\-\s]+$/, { message: 'Nomor HP hanya berisi angka.' });
+const optionalPhone = z.union([z.literal(''), phone]).optional();
+const status = z.enum(['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai', 'mengundurkan_diri', 'dikembalikan']);
+export const documentType = z.enum(['kartu_pelajar', 'kk', 'ktp', 'bpjs_tk']);
+
+export const idParams = z.object({ id });
+export const documentParams = z.object({ id, type: documentType });
+export const tokenParams = z.object({ token: z.string().min(20).max(200) });
+
+export const listParticipantsQuery = listQuery(['createdAt', 'updatedAt', 'nama', 'tanggalMasuk', 'kodePeserta'], '-createdAt').extend({
+  status: status.optional(),
+  divisionId: id.optional(),
+  workshopId: id.optional(),
+  schoolId: id.optional(),
+  majorId: id.optional(),
+  dokumen: z.enum(['menunggu']).optional(),
+});
+
+export const updateParticipantBody = z.object({
+  tempatLahir: z.string().trim().min(1).max(100).optional(),
+  tanggalLahir: date.optional(),
+  alamat: z.string().trim().min(5).max(500).optional(),
+  phone: phone.optional(),
+  phoneWali: optionalPhone.transform((v) => v || null),
+  tanggalMasuk: date.optional(),
+  tanggalSelesai: date.optional(),
+  divisionId: id.optional(),
+  workshopId: id.nullable().optional(),
+  alasan: z.string().trim().max(1000).optional(),
+}).refine((body) => Object.keys(body).some((k) => k !== 'alasan'), { message: 'Tidak ada perubahan yang dikirim.' });
+
+export const verifyDocumentBody = z.object({ status: z.enum(['terverifikasi', 'ditolak']), note: z.string().trim().max(500).optional() });
+
+// Form publik dikirim multipart, jadi semua nilai teks datang sebagai string.
+export const dataFormBody = z.object({
+  tempatLahir: z.string().trim().min(1).max(100),
+  tanggalLahir: date,
+  alamat: z.string().trim().min(5, { message: 'Tulis alamat lengkap.' }).max(500),
+  phone,
+  phoneWali: optionalPhone,
+  bankName: z.string().trim().min(1).max(100),
+  noRekening: z.union([z.literal(''), z.string().trim().regex(/^\d{6,20}$/, { message: 'Nomor rekening berisi 6 sampai 20 angka, tanpa spasi atau tanda.' })]).optional(),
+  namaPemilikRekening: z.string().trim().min(1).max(120),
+  hubunganPemilik: z.enum(['sendiri', 'orang_tua'], { errorMap: () => ({ message: 'Pilih pemilik rekening: sendiri atau orang tua.' }) }),
+});

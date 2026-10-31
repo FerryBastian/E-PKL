@@ -7,7 +7,7 @@ Dokumen acuan ada di `docs/`: ruang lingkup dan fase di `instruksi-alur-pengeerj
 ## Setup
 
 1. Buat database, misalnya `createdb pkl_db`. Pengguna database perlu hak `CREATEDB`, karena `prisma migrate dev` dan test membuat database bantu.
-2. Salin `backend/.env.example` ke `backend/.env`, lalu isi minimal `DATABASE_URL`, `JWT_SECRET` (32 karakter acak atau lebih), dan `SEED_ADMIN_PASSWORD` (12 karakter atau lebih). Isi `SEED_DEV_PASSWORD` jika ingin akun contoh hrd, divisi, dan sekolah.
+2. Salin `backend/.env.example` ke `backend/.env`, lalu isi minimal `DATABASE_URL`, `JWT_SECRET` dan `DATA_ENCRYPTION_KEY` (masing-masing 32 karakter acak atau lebih; kunci enkripsi jangan diganti setelah ada data karena nomor rekening tersimpan terenkripsi), dan `SEED_ADMIN_PASSWORD` (12 karakter atau lebih). Isi `SEED_DEV_PASSWORD` jika ingin akun contoh hrd, divisi, dan sekolah.
 3. Salin `frontend/.env.example` ke `frontend/.env`.
 4. Pasang dependency, jalankan migration, dan isi data awal:
    ```bash

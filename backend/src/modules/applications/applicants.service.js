@@ -6,6 +6,7 @@ import * as audit from '../audit/audit.service.js';
 import * as letters from '../letters/letters.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as participants from '../participants/participants.repository.js';
+import { sendDataLink } from '../participants/participants.service.js';
 import * as references from '../references/references.repository.js';
 import { markFulfilled } from '../requests/requests.service.js';
 import * as repository from './applicants.repository.js';
@@ -208,6 +209,7 @@ export async function accept(id, body, user) {
       }));
     }
     await letters.recordDeliveries(tx, letter.id, outbox);
+    await sendDataLink(tx, participant, user.id);
     return { participant, letter };
   });
   return { ...(await get(id)), accepted: result };

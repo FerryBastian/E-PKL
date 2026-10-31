@@ -1,0 +1,5 @@
+Subjek: Data peserta PKL {{kodePeserta}} sudah lengkap
+
+Halo {{name}},
+
+Data diri dan dokumen Anda sudah diverifikasi HRD. Langkah berikutnya adalah pembekalan; undangan berisi tanggal, waktu, dan lokasi dikirim ke email ini.

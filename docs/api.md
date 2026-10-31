@@ -101,6 +101,21 @@ Akun sekolah yang belum disetujui mendapat `ACCOUNT_PENDING` (403) saat masuk.
 
 Nomor surat mengikuti `settings.letter_number_format` (bawaan `{nomor}/PKL-HRD/{bulan_romawi}/{tahun}`, urutan per jenis per tahun). Kop dan penanda tangan dari `settings.company_profile`. Template isi di tabel `letter_templates`, dengan cadangan `backend/src/config/letter-templates.js`.
 
+## Endpoint Fase 5
+
+| Metode dan path | Akses | Keterangan |
+|---|---|---|
+| `GET /participants` | admin, hrd, divisi (divisinya) | Master Data. Query `page, limit, search, sort, status, divisionId, workshopId, schoolId, majorId, dokumen=menunggu`. Tanpa nomor rekening. Divisi hanya menerima data kerja |
+| `GET /participants/:id` | admin, hrd; divisi (data kerja saja) | HRD/admin menerima data lengkap termasuk rekening terdekripsi dan dokumen |
+| `PATCH /participants/:id` | admin, hrd | `tempatLahir, tanggalLahir, alamat, phone, phoneWali`, dan `tanggalMasuk, tanggalSelesai, divisionId, workshopId` (wajib `alasan`). Tercatat di audit log dengan nilai lama, nilai baru, dan alasan |
+| `POST /participants/:id/documents/:type/verify` | admin, hrd | Body `{ status: terverifikasi|ditolak, note? }`; `note` wajib saat ditolak |
+| `POST /participants/:id/data-complete` | admin, hrd | Menunggu Data → Data Lengkap. Syarat: identitas, kontak (HP wali bila di bawah 18 tahun), rekening, dan semua dokumen wajib terverifikasi; jika belum, `DATA_INCOMPLETE` berisi daftar yang kurang |
+| `POST /participants/:id/data-link` | admin, hrd | Kirim tautan data diri baru (hanya saat Menunggu Data) |
+| `GET /public/participant-form/:token` | token | Isian awal, daftar dokumen wajib/opsional beserta status dan catatan penolakan, daftar bank, rekening tersimpan disamarkan |
+| `POST /public/participant-form/:token` | token, rate limit 10/15 menit | Multipart: `tempatLahir, tanggalLahir, alamat, phone, phoneWali, bankName, noRekening (kosong = tidak diubah), namaPemilikRekening, hubunganPemilik`, file `kartu_pelajar, kk, ktp, bpjs_tk`. Tautan sekali pakai |
+
+Tautan data diri dikirim otomatis saat pelamar diterima (`settings.data_form_ttl_days`). Bank harus dari daftar `backend/src/config/banks.js`; nama e-wallet ditolak dengan pesan khusus. Nomor rekening disimpan terenkripsi AES-256-GCM (`DATA_ENCRYPTION_KEY`). `is_minor` dihitung dari tanggal lahir. Dokumen peserta hanya bisa diunduh HRD dan admin.
+
 ## Job harian
 
 | Jadwal (WIB) | Job |
@@ -125,6 +140,7 @@ Nomor surat mengikuti `settings.letter_number_format` (bawaan `{nomor}/PKL-HRD/{
 | `INVALID_TRANSITION` | 409 | Perpindahan status tidak diizinkan state machine |
 | `CONFLICT` | 409 | Nama atau email sudah dipakai |
 | `MOU_INCOMPLETE` | 400 | Data MOU belum lengkap untuk divalidasi |
+| `DATA_INCOMPLETE` | 409 | Data peserta belum memenuhi syarat Data Lengkap |
 | `INVALID_REFERENCE` | 400 | Data yang dirujuk tidak ada atau nonaktif |
 | `TOKEN_INVALID` | 400 | Tautan token kedaluwarsa atau sudah dipakai |
 | `FILE_REQUIRED`, `BAD_UPLOAD` | 400 | File tidak dikirim atau field salah |

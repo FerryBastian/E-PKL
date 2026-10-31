@@ -153,6 +153,23 @@ enum LetterStatus {
   @@map("letter_status")
 }
 
+enum DocumentType {
+  kartu_pelajar
+  kk
+  ktp
+  bpjs_tk
+
+  @@map("document_type")
+}
+
+enum DocumentStatus {
+  diunggah
+  terverifikasi
+  ditolak
+
+  @@map("document_status")
+}
+
 model User {
   id              Int       @id @default(autoincrement())
   name            String
@@ -299,11 +316,12 @@ model File {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  uploader     User?         @relation(fields: [uploadedBy], references: [id])
+  uploader     User?                 @relation(fields: [uploadedBy], references: [id])
   mous         Mou[]
   mouProposals MouProposal[]
   applications Application[]
   letters      Letter[]
+  documents    ParticipantDocument[]
 
   @@map("files")
 }
@@ -586,6 +604,7 @@ model Participant {
   divisionId           Int               @map("division_id")
   workshopId           Int?              @map("workshop_id")
   bankName             String?           @map("bank_name")
+  // Terenkripsi (utils/crypto.js); jangan dibaca langsung dari kolom ini.
   noRekening           String?           @map("no_rekening")
   namaPemilikRekening  String?           @map("nama_pemilik_rekening")
   hubunganPemilik      AccountOwner?     @map("hubungan_pemilik")
@@ -597,13 +616,14 @@ model Participant {
   createdBy            Int?              @map("created_by")
   deletedAt            DateTime?         @map("deleted_at") @db.Timestamptz(6)
 
-  applicant ApplicationStudent @relation(fields: [applicationStudentId], references: [id])
-  request   PlacementRequest   @relation(fields: [requestId], references: [id])
-  school    School             @relation(fields: [schoolId], references: [id])
-  major     Major              @relation(fields: [majorId], references: [id])
-  division  Division           @relation(fields: [divisionId], references: [id])
-  workshop  Workshop?          @relation(fields: [workshopId], references: [id])
+  applicant ApplicationStudent    @relation(fields: [applicationStudentId], references: [id])
+  request   PlacementRequest      @relation(fields: [requestId], references: [id])
+  school    School                @relation(fields: [schoolId], references: [id])
+  major     Major                 @relation(fields: [majorId], references: [id])
+  division  Division              @relation(fields: [divisionId], references: [id])
+  workshop  Workshop?             @relation(fields: [workshopId], references: [id])
   letters   Letter[]
+  documents ParticipantDocument[]
 
   @@index([tanggalMasuk, tanggalSelesai])
   @@index([divisionId])
@@ -675,4 +695,24 @@ model LetterDelivery {
 
   @@index([letterId])
   @@map("letter_deliveries")
+}
+
+model ParticipantDocument {
+  id            Int            @id @default(autoincrement())
+  participantId Int            @map("participant_id")
+  type          DocumentType
+  fileId        Int            @map("file_id")
+  status        DocumentStatus @default(diunggah)
+  verifiedBy    Int?           @map("verified_by")
+  verifiedAt    DateTime?      @map("verified_at") @db.Timestamptz(6)
+  note          String?
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  participant Participant @relation(fields: [participantId], references: [id])
+  file        File        @relation(fields: [fileId], references: [id])
+
+  @@unique([participantId, type])
+  @@index([status])
+  @@map("participant_documents")
 }

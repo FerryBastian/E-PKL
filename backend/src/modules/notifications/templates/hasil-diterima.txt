@@ -8,4 +8,4 @@ Kode peserta: {{kodePeserta}}
 Periode PKL: {{periode}}
 Nomor surat balasan: {{nomorSurat}}
 
-Surat balasan penerimaan terlampir di email ini. Langkah berikutnya adalah melengkapi data diri, rekening, dan dokumen. Tautan untuk mengisinya dikirim HRD dalam email terpisah.
+Surat balasan penerimaan terlampir di email ini. Langkah berikutnya adalah melengkapi data diri, rekening, dan dokumen. Tautan untuk mengisinya dikirim dalam email terpisah.

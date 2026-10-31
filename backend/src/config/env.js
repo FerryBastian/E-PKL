@@ -6,13 +6,14 @@ const appTimezone = process.env.APP_TIMEZONE || 'Asia/Jakarta';
 process.env.TZ = appTimezone;
 
 const nodeEnv = process.env.NODE_ENV || 'development';
-const required = ['DATABASE_URL', 'FRONTEND_ORIGIN', 'JWT_SECRET', 'APP_BASE_URL'];
+const required = ['DATABASE_URL', 'FRONTEND_ORIGIN', 'JWT_SECRET', 'APP_BASE_URL', 'DATA_ENCRYPTION_KEY'];
 // Without SMTP, non-production environments fall back to a transport that only logs the message.
 if (nodeEnv === 'production') required.push('SMTP_HOST', 'SMTP_FROM');
 for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
 }
 if (process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET must be at least 32 characters long');
+if (process.env.DATA_ENCRYPTION_KEY.length < 32) throw new Error('DATA_ENCRYPTION_KEY must be at least 32 characters long');
 
 export const env = {
   nodeEnv,
@@ -22,6 +23,7 @@ export const env = {
   trustProxy: process.env.TRUST_PROXY || 'loopback',
   appBaseUrl: process.env.APP_BASE_URL.replace(/\/+$/, ''),
   jwtSecret: process.env.JWT_SECRET,
+  dataEncryptionKey: process.env.DATA_ENCRYPTION_KEY,
   accessTokenTtl: process.env.ACCESS_TOKEN_TTL || '15m',
   refreshTokenDays: Number(process.env.REFRESH_TOKEN_DAYS || 7),
   storagePath: path.resolve(process.env.STORAGE_PATH || 'storage'),

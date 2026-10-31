@@ -116,8 +116,11 @@ describe('penerimaan', () => {
     expect(letter.deliveries.map((x) => x.recipient).sort()).toEqual(['guru@smk.test', 'siswa1@uji.test']);
     const file = await prisma.file.findUnique({ where: { id: letter.fileId } });
     expect(readFileSync(resolveStoredPath(file.storedPath)).subarray(0, 5).toString()).toBe('%PDF-');
-    const studentMail = await prisma.notificationOutbox.findFirst({ where: { recipient: 'siswa1@uji.test' }, orderBy: { id: 'desc' } });
+    const studentMail = await prisma.notificationOutbox.findFirst({ where: { recipient: 'siswa1@uji.test', subject: { startsWith: 'Selamat' } } });
     expect(studentMail.subject).toBe(`Selamat, Anda diterima PKL: PKL-${YEAR}-0001`);
+    const dataLink = await prisma.notificationOutbox.findFirst({ where: { recipient: 'siswa1@uji.test', subject: { startsWith: 'Lengkapi data diri' } } });
+    expect(dataLink.payload.sensitive).toBe(true);
+    expect(dataLink.body).toMatch(/\/data-diri\/[\w-]+/);
     expect(studentMail.payload.attachments).toEqual([letter.fileId]);
 
     const actions = (await prisma.auditLog.findMany({ orderBy: { id: 'asc' } })).map((l) => `${l.entity}:${l.action}`);

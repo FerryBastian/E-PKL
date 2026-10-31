@@ -30,6 +30,34 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 5 backend: Master Data PKL, form data diri, verifikasi dokumen
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** Fase 5 instruksi bagian 10: form data diri lewat tautan token, validasi rekening 7.4, verifikasi dokumen oleh HRD, status Data Lengkap, perubahan tanggal/penempatan beralasan, dan `is_minor`.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261031060802_master_data/`: tabel `participant_documents` (unik per peserta dan jenis), enum jenis dan status dokumen.
+- `backend/src/modules/participants/`: Master Data dengan scoping divisi (data kerja saja), detail HRD dengan rekening terdekripsi, perubahan beralasan dengan audit, verifikasi dokumen, Data Lengkap dengan syarat, tautan data diri sekali pakai, form publik (validasi rekening, e-wallet, usia, HP wali, dokumen wajib/opsional dari settings).
+- `backend/src/utils/crypto.js`: enkripsi kolom AES-256-GCM untuk nomor rekening.
+- `backend/src/config/banks.js`: daftar bank (tanpa e-wallet) dan nama e-wallet untuk pesan penolakan.
+- `backend/src/config/env.js`, `.env.example`, `vitest.config.js`: variabel wajib `DATA_ENCRYPTION_KEY`.
+- `backend/src/config/settings-definitions.js`: `data_form_ttl_days`.
+- `backend/src/middleware/upload.js`: `namedFiles` untuk beberapa file dalam satu kiriman.
+- `backend/src/modules/applications/applicants.service.js`: tautan data diri dikirim saat pelamar diterima.
+- `backend/src/modules/notifications/templates/`: `tautan-data-diri`, `data-lengkap`; `hasil-diterima` disesuaikan.
+- `backend/tests/participants.test.js`: 10 test baru; `selection.test.js` memeriksa email tautan data diri.
+- `docs/api.md`, `README.md`: endpoint Fase 5 dan variabel `DATA_ENCRYPTION_KEY`.
+
+**Verifikasi:** `npm test --workspace=backend`: 98 lulus, 0 gagal. `npm run lint --workspace=backend`: bersih. `prisma migrate dev` berhasil.
+
+**Catatan:**
+
+- Test menemukan bug sebelum commit: pencocokan e-wallet berbasis potongan teks menolak "Bank Danamon" karena memuat "dana". Sekarang dicocokkan sebagai kata atau nama utuh, dan kasusnya diuji.
+- `.env` lokal ditambah `DATA_ENCRYPTION_KEY` acak. Kunci ini tidak boleh diganti setelah ada data rekening.
+- Halaman peserta untuk akun Divisi belum dibuat; endpoint sudah membatasi divisi pada data kerja di divisinya.
+
 ## 2026-10-31: Fase 4 frontend: Master List, interview, terima/tolak, surat
 
 **Ruang lingkup:** frontend

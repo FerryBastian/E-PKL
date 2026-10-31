@@ -19,6 +19,7 @@ export default defineConfig({
       SMTP_HOST: '',
       STORAGE_PATH: path.join(os.tmpdir(), `epkl-test-storage-${process.pid}`),
       JWT_SECRET: 'test-secret-yang-panjangnya-lebih-dari-tiga-puluh-dua-karakter',
+      DATA_ENCRYPTION_KEY: 'kunci-enkripsi-uji-yang-panjangnya-lebih-dari-32-karakter',
       APP_BASE_URL: 'http://localhost:5190',
       FRONTEND_ORIGIN: 'http://localhost:5190',
     },

@@ -1,0 +1,32 @@
+import { Router } from 'express';
+import { authenticate, authorize } from '../../middleware/auth.js';
+import { applyLimiter } from '../../middleware/rate-limit.js';
+import { namedFiles } from '../../middleware/upload.js';
+import { validate } from '../../middleware/validate.js';
+import { asyncHandler } from '../../utils/async-handler.js';
+import * as controller from './participants.controller.js';
+import * as schema from './participants.schema.js';
+
+const staff = authorize('admin', 'hrd');
+const byId = { params: schema.idParams };
+
+// Divisi boleh membaca peserta divisinya (data kerja saja); semua perubahan oleh HRD dan admin.
+export const participantsRouter = Router();
+participantsRouter.use(authenticate, authorize('admin', 'hrd', 'divisi'));
+participantsRouter.get('/', validate({ query: schema.listParticipantsQuery }), asyncHandler(controller.list));
+participantsRouter.get('/:id', validate(byId), asyncHandler(controller.get));
+participantsRouter.patch('/:id', staff, validate({ ...byId, body: schema.updateParticipantBody }), asyncHandler(controller.update));
+participantsRouter.post('/:id/documents/:type/verify', staff, validate({ params: schema.documentParams, body: schema.verifyDocumentBody }), asyncHandler(controller.verifyDocument));
+participantsRouter.post('/:id/data-complete', staff, validate(byId), asyncHandler(controller.markDataComplete));
+participantsRouter.post('/:id/data-link', staff, validate(byId), asyncHandler(controller.resendDataLink));
+
+// Form data diri lewat tautan token, tanpa login.
+export const participantFormRouter = Router();
+participantFormRouter.get('/:token', validate({ params: schema.tokenParams }), asyncHandler(controller.getForm));
+participantFormRouter.post(
+  '/:token',
+  applyLimiter,
+  namedFiles(schema.documentType.options),
+  validate({ params: schema.tokenParams, body: schema.dataFormBody }),
+  asyncHandler(controller.submitForm),
+);
