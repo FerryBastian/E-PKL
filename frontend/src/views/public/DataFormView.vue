@@ -18,7 +18,7 @@ const route = useRoute();
 const token = String(route.params.token);
 const page = ref({ state: 'loading', data: null, message: '' });
 const form = reactive({
-  tempatLahir: '', tanggalLahir: '', alamat: '', phone: '', phoneWali: '', bankName: null, noRekening: '', namaPemilikRekening: '', hubunganPemilik: '',
+  tempatLahir: '', tanggalLahir: '', alamat: '', phone: '', phoneWali: '', bankName: null, noRekening: '', namaPemilikRekening: '', hubunganPemilik: '', persetujuanWali: false,
 });
 const documents = reactive({});
 
@@ -45,7 +45,7 @@ const savedAccount = computed(() => page.value.data?.data.noRekeningTersimpan);
 
 const ids = {
   tempatLahir: 'd-tempat', tanggalLahir: 'd-tanggal', alamat: 'd-alamat', phone: 'd-hp', phoneWali: 'd-wali', bankName: 'd-bank', noRekening: 'd-rekening',
-  namaPemilikRekening: 'd-pemilik', hubunganPemilik: 'd-hubungan-sendiri',
+  namaPemilikRekening: 'd-pemilik', hubunganPemilik: 'd-hubungan-sendiri', persetujuanWali: 'd-persetujuan',
 };
 const errors = ref({});
 const formError = ref('');
@@ -340,6 +340,30 @@ async function submit() {
           />
         </div>
       </section>
+
+      <div
+        v-if="isMinor"
+        class="flex flex-col gap-1 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+      >
+        <label class="flex min-h-11 items-start gap-3 text-base text-teks">
+          <input
+            :id="ids.persetujuanWali"
+            v-model="form.persetujuanWali"
+            type="checkbox"
+            class="mt-1 size-4 shrink-0 rounded-sm accent-primer"
+            :aria-invalid="errors.persetujuanWali ? 'true' : undefined"
+            :aria-describedby="errors.persetujuanWali ? 'd-persetujuan-error' : undefined"
+          >
+          Orang tua atau wali saya sudah mengetahui dan menyetujui data diri, rekening, dan dokumen ini dipakai untuk keperluan PKL.
+        </label>
+        <p
+          v-if="errors.persetujuanWali"
+          id="d-persetujuan-error"
+          class="text-sm text-bahaya"
+        >
+          {{ errors.persetujuanWali }}
+        </p>
+      </div>
 
       <BaseButton
         type="submit"

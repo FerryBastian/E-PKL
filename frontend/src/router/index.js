@@ -98,6 +98,18 @@ const routes = [
     meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Master Data PKL', menu: 'peserta' },
   },
   {
+    path: '/monitoring',
+    name: 'monitoring',
+    component: () => import('../views/monitoring/MonitoringView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Monitoring' },
+  },
+  {
+    path: '/audit-log',
+    name: 'audit-log',
+    component: () => import('../views/audit/AuditLogView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Audit log' },
+  },
+  {
     path: '/laporan',
     name: 'laporan',
     component: () => import('../views/laporan/ReportsView.vue'),

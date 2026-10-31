@@ -1,4 +1,6 @@
 import Catalog from '@carbon/icons/es/catalog/20';
+import Dashboard from '@carbon/icons/es/dashboard/20';
+import RecentlyViewed from '@carbon/icons/es/recently-viewed/20';
 import DocumentTasks from '@carbon/icons/es/document--tasks/20';
 import Education from '@carbon/icons/es/education/20';
 import DocumentPdf from '@carbon/icons/es/document--pdf/20';
@@ -17,6 +19,7 @@ import DocumentAdd from '@carbon/icons/es/document--add/20';
 // Menu sidebar per peran. Fitur yang belum dibangun tidak didaftarkan di sini (DESIGN.md bagian 5).
 export const menuItems = [
   { to: { name: 'beranda' }, label: 'Beranda', icon: Home, roles: ['admin', 'hrd', 'divisi', 'sekolah'] },
+  { to: { name: 'monitoring' }, label: 'Monitoring', icon: Dashboard, roles: ['admin', 'hrd'] },
   { to: { name: 'pendaftaran' }, label: 'Pendaftaran PKL', icon: DocumentAdd, roles: ['sekolah'] },
   { to: { name: 'kebutuhan' }, label: 'Kebutuhan PKL', icon: ListChecked, roles: ['admin', 'hrd', 'divisi'] },
   { to: { name: 'seleksi' }, label: 'Seleksi pelamar', icon: TaskApproved, roles: ['admin', 'hrd'] },
@@ -31,6 +34,7 @@ export const menuItems = [
   { to: { name: 'akun-sekolah' }, label: 'Akun sekolah', icon: UserFollow, roles: ['admin', 'hrd'] },
   { to: { name: 'pengguna' }, label: 'Pengguna', icon: UserMultiple, roles: ['admin'] },
   { to: { name: 'notifikasi' }, label: 'Notifikasi', icon: Notification, roles: ['admin', 'hrd'] },
+  { to: { name: 'audit-log' }, label: 'Audit log', icon: RecentlyViewed, roles: ['admin', 'hrd'] },
 ];
 
 export const menuFor = (role) => menuItems.filter((item) => item.roles.includes(role));

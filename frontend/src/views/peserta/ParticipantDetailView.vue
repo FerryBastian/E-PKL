@@ -279,7 +279,12 @@ async function saveEnd() {
         v-if="p.isMinor"
         tone="info"
       >
-        Peserta berusia di bawah 18 tahun. Pastikan ada persetujuan orang tua atau wali untuk rekening dan dokumen.
+        <template v-if="p.persetujuanWaliAt">
+          Peserta berusia di bawah 18 tahun. Persetujuan orang tua atau wali dinyatakan di form data diri pada {{ formatDateTime(p.persetujuanWaliAt) }}.
+        </template>
+        <template v-else>
+          Peserta berusia di bawah 18 tahun dan belum menyatakan persetujuan orang tua atau wali. Gunakan Kirim tautan data diri baru agar peserta mengisinya.
+        </template>
       </InlineAlert>
       <InlineAlert
         v-if="actionError"

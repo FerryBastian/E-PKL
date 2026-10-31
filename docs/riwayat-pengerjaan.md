@@ -30,6 +30,25 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 8 frontend: Monitoring, Audit log, persetujuan wali
+
+**Ruang lingkup:** frontend
+
+**Alasan:** menyelesaikan bagian frontend Fase 8: halaman dashboard monitoring dan audit log untuk admin/HRD, serta tampilan persetujuan wali dari review keamanan.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`, `frontend/src/api/dashboard.js`: halaman Monitoring (`/monitoring`). Beranda tetap berupa antrean pekerjaan (DESIGN.md bagian 5); Monitoring berisi tabel kuota, jumlah per status, peserta yang akan selesai, kelengkapan dokumen, MOU hampir habis, dan notifikasi gagal. Setiap angka menaut ke daftar yang sudah terfilter. Di HP tabel berubah menjadi daftar.
+- `frontend/src/views/audit/AuditLogView.vue`, `frontend/src/api/audit.js`: halaman Audit log (`/audit-log`) dengan filter jenis data, rentang tanggal, dan pencarian. Tindakan dan nama tabel dibahasakan, nilai lama/baru bisa dibuka per catatan, dan tautan menuju data terkait.
+- `frontend/src/router/index.js`, `frontend/src/lib/navigation.js`: route dan menu Monitoring dan Audit log untuk admin/HRD (ikon Carbon `dashboard` dan `recently-viewed`).
+- `frontend/src/views/public/DataFormView.vue`: centang persetujuan orang tua/wali muncul bila tanggal lahir menunjukkan umur di bawah 18 tahun, terhubung ke ringkasan error dan `aria-invalid`.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: info peserta di bawah umur menampilkan waktu persetujuan wali, atau arahan memakai Kirim tautan data diri baru.
+- `frontend/index.html`: `<meta name="referrer" content="same-origin">` supaya URL bertoken tidak terkirim ke situs lain.
+
+**Verifikasi:** `npm test --workspace=frontend`: 13 lulus. `npm run lint` bersih, `npm run build` berhasil. Klik-tembus Playwright 28/28 lulus: form data diri menolak kiriman tanpa persetujuan wali lalu menerimanya; angka Monitoring cocok dengan data uji; tautan status menuju daftar terfilter; Audit log menampilkan nilai tercatat dan filter tanggal; Divisi tidak melihat menu dan diarahkan ke halaman tanpa akses; tanpa overflow horizontal di 390 dan 820 px; semua target sentuh minimal 44px; tanpa error JavaScript. Tangkapan layar terang, gelap, HP, dan tablet sudah diperiksa. Data uji dihapus dari `pkl_db` setelahnya.
+
+**Catatan:** halaman Peserta belum punya filter "selesai dalam N hari" di URL, jadi baris "Selesai dalam 30 hari" menaut ke detail peserta dan daftar lengkapnya diarahkan ke Data PKL.
+
 ## 2026-10-31: Fase 8 backend: review keamanan, dashboard, OpenAPI, uji beban
 
 **Ruang lingkup:** backend | docs
