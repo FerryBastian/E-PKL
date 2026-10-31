@@ -1,0 +1,354 @@
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { getDataForm, submitDataForm } from '../../api/public';
+import BaseButton from '../../components/BaseButton.vue';
+import BaseField from '../../components/BaseField.vue';
+import ErrorSummary from '../../components/ErrorSummary.vue';
+import InlineAlert from '../../components/InlineAlert.vue';
+import LocalFileField from '../../components/LocalFileField.vue';
+import SelectInput from '../../components/SelectInput.vue';
+import StateMessage from '../../components/StateMessage.vue';
+import StatusChip from '../../components/StatusChip.vue';
+import TextArea from '../../components/TextArea.vue';
+import TextInput from '../../components/TextInput.vue';
+import { formatPeriod } from '../../lib/format';
+
+const route = useRoute();
+const token = String(route.params.token);
+const page = ref({ state: 'loading', data: null, message: '' });
+const form = reactive({
+  tempatLahir: '', tanggalLahir: '', alamat: '', phone: '', phoneWali: '', bankName: null, noRekening: '', namaPemilikRekening: '', hubunganPemilik: '',
+});
+const documents = reactive({});
+
+onMounted(async () => {
+  try {
+    const data = await getDataForm(token);
+    for (const key of Object.keys(form)) if (data.data[key]) form[key] = data.data[key];
+    page.value = { state: 'ready', data, message: '' };
+  } catch (error) {
+    page.value = { state: 'error', data: null, message: error.status ? error.message : 'Formulir tidak dapat dimuat. Periksa koneksi lalu muat ulang halaman.' };
+  }
+});
+
+// Peserta di bawah 18 tahun wajib mencantumkan HP orang tua atau wali (dicek juga di server).
+const isMinor = computed(() => {
+  if (!form.tanggalLahir) return false;
+  const birth = new Date(`${form.tanggalLahir}T00:00:00Z`);
+  const limit = new Date();
+  limit.setUTCFullYear(limit.getUTCFullYear() - 18);
+  return birth > limit;
+});
+const bankOptions = computed(() => page.value.data?.banks.map((b) => ({ value: b, label: b })) ?? []);
+const savedAccount = computed(() => page.value.data?.data.noRekeningTersimpan);
+
+const ids = {
+  tempatLahir: 'd-tempat', tanggalLahir: 'd-tanggal', alamat: 'd-alamat', phone: 'd-hp', phoneWali: 'd-wali', bankName: 'd-bank', noRekening: 'd-rekening',
+  namaPemilikRekening: 'd-pemilik', hubunganPemilik: 'd-hubungan-sendiri',
+};
+const errors = ref({});
+const formError = ref('');
+const saving = ref(false);
+const done = ref('');
+const summary = computed(() => Object.entries(errors.value).map(([field, message]) => {
+  const doc = field.match(/^dokumen\.(\w+)$/);
+  return { id: doc ? `d-dok-${doc[1]}` : ids[field] ?? 'd-tempat', message };
+}));
+
+async function submit() {
+  errors.value = {};
+  formError.value = '';
+  saving.value = true;
+  try {
+    const { message } = await submitDataForm(token, form, documents);
+    done.value = message;
+    window.scrollTo({ top: 0 });
+  } catch (error) {
+    if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
+    else formError.value = error.message;
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+
+<template>
+  <div class="max-w-xl">
+    <StateMessage
+      v-if="page.state === 'loading'"
+      kind="loading"
+      message="Memuat formulir data diri…"
+    />
+    <InlineAlert
+      v-else-if="page.state === 'error'"
+      tone="bahaya"
+      title="Formulir tidak bisa dibuka"
+    >
+      {{ page.message }}
+    </InlineAlert>
+    <InlineAlert
+      v-else-if="done"
+      tone="sukses"
+      title="Data diri terkirim"
+    >
+      {{ done }} Jika ada dokumen yang perlu diperbaiki, HRD mengirim tautan baru ke email Anda. Halaman ini sudah tidak bisa dipakai lagi.
+    </InlineAlert>
+
+    <form
+      v-else
+      class="flex flex-col gap-6"
+      novalidate
+      @submit.prevent="submit"
+    >
+      <section class="flex flex-col gap-1 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
+        <p class="font-mono text-sm text-teks-lembut">
+          {{ page.data.kodePeserta }}
+        </p>
+        <h2 class="text-lg font-semibold">
+          {{ page.data.nama }}
+        </h2>
+        <p class="text-base text-teks-lembut">
+          {{ page.data.sekolah }}
+        </p>
+        <p class="text-base text-teks">
+          PKL di {{ page.data.penempatan }}, {{ formatPeriod(page.data.tanggalMasuk, page.data.tanggalSelesai) }}
+        </p>
+      </section>
+
+      <p class="max-w-prose text-base text-teks-lembut">
+        Isi semua bagian lalu tekan Kirim data diri di bagian bawah. Formulir hanya bisa dikirim satu kali; siapkan foto atau PDF kartu pelajar dan Kartu Keluarga sebelum mulai.
+      </p>
+
+      <ErrorSummary :errors="summary" />
+      <InlineAlert
+        v-if="formError"
+        tone="bahaya"
+      >
+        {{ formError }}
+      </InlineAlert>
+
+      <section class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
+        <h2 class="text-lg font-semibold">
+          Identitas
+        </h2>
+        <BaseField
+          :id="ids.tempatLahir"
+          v-slot="field"
+          label="Tempat lahir"
+          :error="errors.tempatLahir"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.tempatLahir"
+            autocomplete="off"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <BaseField
+          :id="ids.tanggalLahir"
+          v-slot="field"
+          label="Tanggal lahir"
+          :error="errors.tanggalLahir"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.tanggalLahir"
+            type="date"
+            autocomplete="bday"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <BaseField
+          :id="ids.alamat"
+          v-slot="field"
+          label="Alamat tempat tinggal"
+          hint="Tulis lengkap: jalan, nomor, RT/RW, kelurahan, kota."
+          :error="errors.alamat"
+        >
+          <TextArea
+            :id="field.id"
+            v-model="form.alamat"
+            :rows="3"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+      </section>
+
+      <section class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
+        <h2 class="text-lg font-semibold">
+          Kontak
+        </h2>
+        <p class="text-base text-teks">
+          Email: <span class="break-all">{{ page.data.email }}</span>
+          <span class="block text-sm text-teks-lembut">Email ini dipakai untuk akun DBIS. Hubungi HRD jika perlu diganti.</span>
+        </p>
+        <BaseField
+          :id="ids.phone"
+          v-slot="field"
+          label="Nomor HP atau WhatsApp"
+          :error="errors.phone"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.phone"
+            type="tel"
+            inputmode="tel"
+            autocomplete="tel"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <BaseField
+          :id="ids.phoneWali"
+          v-slot="field"
+          label="Nomor HP orang tua atau wali"
+          :optional="!isMinor"
+          :hint="isMinor ? 'Wajib untuk peserta di bawah 18 tahun.' : ''"
+          :error="errors.phoneWali"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.phoneWali"
+            type="tel"
+            inputmode="tel"
+            autocomplete="off"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+      </section>
+
+      <section class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
+        <h2 class="text-lg font-semibold">
+          Rekening
+        </h2>
+        <p class="text-base text-teks-lembut">
+          Rekening bank atas nama sendiri atau orang tua. E-wallet (GoPay, OVO, DANA, dan sejenisnya) tidak diterima.
+        </p>
+        <BaseField
+          :id="ids.bankName"
+          v-slot="field"
+          label="Bank"
+          :error="errors.bankName"
+        >
+          <SelectInput
+            :id="field.id"
+            v-model="form.bankName"
+            :options="bankOptions"
+            placeholder="Pilih bank"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <BaseField
+          :id="ids.noRekening"
+          v-slot="field"
+          label="Nomor rekening"
+          :optional="Boolean(savedAccount)"
+          :hint="savedAccount ? `Tersimpan ${savedAccount}. Kosongkan jika tidak berubah.` : 'Angka saja, tanpa spasi atau tanda.'"
+          :error="errors.noRekening"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.noRekening"
+            inputmode="numeric"
+            autocomplete="off"
+            class="font-mono"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <BaseField
+          :id="ids.namaPemilikRekening"
+          v-slot="field"
+          label="Nama pemilik rekening"
+          hint="Sesuai buku tabungan."
+          :error="errors.namaPemilikRekening"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.namaPemilikRekening"
+            autocomplete="off"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <fieldset :aria-describedby="errors.hubunganPemilik ? 'd-hubungan-error' : undefined">
+          <legend class="mb-1.5 text-sm font-medium text-teks-lembut">
+            Pemilik rekening
+          </legend>
+          <label class="flex min-h-11 items-center gap-3 text-base text-teks">
+            <input
+              :id="ids.hubunganPemilik"
+              v-model="form.hubunganPemilik"
+              type="radio"
+              value="sendiri"
+              class="size-4 accent-primer"
+            >
+            Rekening saya sendiri
+          </label>
+          <label class="flex min-h-11 items-center gap-3 text-base text-teks">
+            <input
+              v-model="form.hubunganPemilik"
+              type="radio"
+              value="orang_tua"
+              class="size-4 accent-primer"
+            >
+            Rekening orang tua
+          </label>
+          <p
+            v-if="errors.hubunganPemilik"
+            id="d-hubungan-error"
+            class="mt-1 text-sm text-bahaya"
+          >
+            {{ errors.hubunganPemilik }}
+          </p>
+        </fieldset>
+      </section>
+
+      <section class="flex flex-col gap-5 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
+        <h2 class="text-lg font-semibold">
+          Dokumen
+        </h2>
+        <div
+          v-for="doc in page.data.documents"
+          :key="doc.type"
+          class="flex flex-col gap-2 border-t border-garis pt-4 first-of-type:border-0 first-of-type:pt-0"
+        >
+          <div
+            v-if="doc.status"
+            class="flex flex-wrap items-center gap-2 text-sm text-teks-lembut"
+          >
+            <StatusChip :value="doc.status" />
+            <span class="break-all">{{ doc.fileName }}</span>
+          </div>
+          <InlineAlert
+            v-if="doc.status === 'ditolak'"
+            tone="warn"
+          >
+            Catatan HRD: {{ doc.note }}
+          </InlineAlert>
+          <LocalFileField
+            :id="`d-dok-${doc.type}`"
+            v-model="documents[doc.type]"
+            :label="`${doc.label}${doc.required ? '' : ' (opsional)'}${doc.status && doc.status !== 'ditolak' ? ', unggah lagi hanya jika ingin mengganti' : ''}`"
+            :error="errors[`dokumen.${doc.type}`]"
+          />
+        </div>
+      </section>
+
+      <BaseButton
+        type="submit"
+        :loading="saving"
+        loading-text="Mengirim data…"
+        block
+      >
+        Kirim data diri
+      </BaseButton>
+    </form>
+  </div>
+</template>

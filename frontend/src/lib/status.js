@@ -72,4 +72,9 @@ export const requestSteps = ['draft', 'diajukan', 'disetujui', 'dibuka', 'terpen
 // Alur seleksi pelamar (instruksi 6.2). Ditolak tampil sebagai cabang berhenti.
 export const applicantSteps = ['pengajuan_masuk', 'interview', 'diterima'].map((key) => ({ key, label: statuses[key].label }));
 
+// Alur peserta (instruksi 6.3). Mengundurkan Diri dan Dikembalikan tampil sebagai cabang berhenti.
+export const participantSteps = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai'].map((key) => ({ key, label: statuses[key].label }));
+export const documentLabels = { kartu_pelajar: 'Kartu pelajar atau KTM', kk: 'Kartu Keluarga', ktp: 'KTP', bpjs_tk: 'Kartu BPJS Ketenagakerjaan' };
+export const ownerLabels = { sendiri: 'Rekening sendiri', orang_tua: 'Rekening orang tua' };
+
 export const roleLabels = { admin: 'Admin', hrd: 'HRD', divisi: 'Divisi', sekolah: 'Sekolah' };

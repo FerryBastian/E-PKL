@@ -2,6 +2,7 @@
 import { listApplicants } from '../api/applicants';
 import { listApplications } from '../api/applications';
 import { listOutbox } from '../api/notifications';
+import { listParticipants } from '../api/participants';
 import { listRequests } from '../api/requests';
 import { expiringMou } from '../api/schools';
 import { listPendingSchoolAccounts } from '../api/users';
@@ -32,6 +33,10 @@ const applicantsWith = (status) => async () => {
   return { items, total: meta.total };
 };
 const nextInterview = (a) => a.interviews[0]?.status === 'dijadwalkan' ? a.interviews[0].scheduledAt : null;
+const loadDocuments = async () => {
+  const { items, meta } = await listParticipants({ dokumen: 'menunggu', limit: 5, sort: 'updatedAt' });
+  return { items, total: meta.total };
+};
 const loadPendingAccounts = async () => {
   const items = await listPendingSchoolAccounts();
   return { items: items.slice(0, 5), total: items.length };
@@ -84,6 +89,25 @@ const requestTitle = (r) => [r.division.name, r.workshop?.name].filter(Boolean).
           >
             <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.application.school.name }}</span>
             <span class="text-sm tabular-nums text-teks-lembut">{{ nextInterview(item) ? `Interview ${formatDateTime(nextInterview(item))}` : 'Menunggu keputusan' }}</span>
+          </RouterLink>
+        </template>
+      </QueueCard>
+
+      <QueueCard
+        title="Dokumen peserta menunggu verifikasi"
+        :load="loadDocuments"
+        :to="{ name: 'peserta', query: { dokumen: 'menunggu' } }"
+        link-label="Buka di Master Data"
+        loading-message="Memuat dokumen yang menunggu verifikasi…"
+        empty-message="Tidak ada dokumen peserta yang menunggu verifikasi."
+      >
+        <template #item="{ item }">
+          <RouterLink
+            :to="{ name: 'peserta-detail', params: { id: item.id } }"
+            class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+          >
+            <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.school.name }}</span>
+            <span class="text-sm tabular-nums text-teks-lembut">{{ item.documents.filter((x) => x.status === 'diunggah').length }} dokumen baru</span>
           </RouterLink>
         </template>
       </QueueCard>

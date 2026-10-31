@@ -48,6 +48,12 @@ const routes = [
     component: () => import('../views/public/ApplicationStatusView.vue'),
     meta: { layout: 'public', title: 'Status pengajuan PKL' },
   },
+  {
+    path: '/data-diri/:token',
+    name: 'data-diri',
+    component: () => import('../views/public/DataFormView.vue'),
+    meta: { layout: 'public', title: 'Lengkapi data diri peserta PKL' },
+  },
   { path: '/', name: 'beranda', component: HomeView, meta: { layout: 'app', title: 'Beranda' } },
   {
     path: '/pendaftaran',
@@ -78,6 +84,18 @@ const routes = [
     name: 'seleksi-detail',
     component: () => import('../views/seleksi/ApplicantDetailView.vue'),
     meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Seleksi pelamar', menu: 'seleksi' },
+  },
+  {
+    path: '/peserta',
+    name: 'peserta',
+    component: () => import('../views/peserta/ParticipantsView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Master Data PKL' },
+  },
+  {
+    path: '/peserta/:id(\\d+)',
+    name: 'peserta-detail',
+    component: () => import('../views/peserta/ParticipantDetailView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Master Data PKL', menu: 'peserta' },
   },
   {
     path: '/surat',

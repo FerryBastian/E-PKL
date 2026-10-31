@@ -27,7 +27,8 @@ export const updateParticipantBody = z.object({
   tanggalLahir: date.optional(),
   alamat: z.string().trim().min(5).max(500).optional(),
   phone: phone.optional(),
-  phoneWali: optionalPhone.transform((v) => v || null),
+  // .optional() di luar transform: field yang tidak dikirim tetap undefined dan tidak menimpa data lama.
+  phoneWali: z.union([z.literal(''), phone]).transform((v) => v || null).optional(),
   tanggalMasuk: date.optional(),
   tanggalSelesai: date.optional(),
   divisionId: id.optional(),

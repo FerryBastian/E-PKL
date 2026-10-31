@@ -30,6 +30,32 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 5 frontend: form data diri, Master Data, verifikasi dokumen
+
+**Ruang lingkup:** frontend | backend
+
+**Alasan:** menyelesaikan Fase 5 (instruksi bagian 10): form data diri publik yang cocok untuk HP, halaman HRD untuk verifikasi dokumen dan melihat Master Data, filter dan pencarian.
+
+**Perubahan:**
+
+- `frontend/src/views/public/DataFormView.vue`: form `/data-diri/:token` per bagian (identitas, kontak, rekening, dokumen), HP wali wajib otomatis untuk peserta di bawah 18 tahun, daftar bank tanpa e-wallet, rekening tersimpan disamarkan dan boleh dikosongkan, dokumen dengan status dan catatan penolakan, ringkasan error.
+- `frontend/src/views/peserta/ParticipantsView.vue`: Master Data dengan filter status, divisi, sekolah, dokumen menunggu verifikasi, dan pencarian; kolom nama tetap saat tabel digulir.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: Jejak Tahap peserta, penanda di bawah 18 tahun, verifikasi/tolak dokumen dengan catatan, unduh dokumen, tandai Data Lengkap (dengan daftar kekurangan dari server), kirim tautan baru, ubah penempatan/tanggal dengan alasan wajib, data diri dan rekening, riwayat perubahan dari audit log dalam kalimat.
+- `frontend/src/views/HomeView.vue`: antrean "Dokumen peserta menunggu verifikasi".
+- `frontend/src/views/seleksi/ApplicantDetailView.vue`: tautan ke Master Data dari kartu peserta.
+- `frontend/src/api/participants.js`, fungsi form publik; menu "Master Data"; label tahap peserta, dokumen, dan pemilik rekening.
+- `backend/src/modules/participants/participants.schema.js`: perbaikan `phoneWali` pada PATCH (lihat catatan).
+- `backend/tests/participants.test.js`: test regresi untuk perubahan sebagian.
+
+**Verifikasi:** `npm test --workspace=backend`: 99 lulus. `npm test --workspace=frontend`: 12 lulus. `npm run lint`: bersih. `npm run build`: berhasil. Klik-tembus Playwright dengan peserta di HP (390px) dan HRD di desktop: 25/25 lulus, mencakup daftar bank, ringkasan error, HP wali wajib di bawah 18 tahun, tautan sekali pakai, antrean beranda, rekening utuh untuk HRD, Data Lengkap ditolak sebelum verifikasi, unduh dokumen, tolak dokumen dan tautan baru, catatan penolakan di form, rekening tersimpan tidak perlu diketik ulang, Data Lengkap, perubahan tanggal beralasan di riwayat, tanpa overflow, kontrol minimal 44px, tanpa error JavaScript. Data uji dihapus dari `pkl_db`.
+
+**Catatan:**
+
+- Bug kehilangan data ditemukan dari tangkapan layar klik-tembus dan sudah diperbaiki: PATCH peserta yang hanya mengubah tanggal atau penempatan mengosongkan `phone_wali`, karena skema mengubah field yang tidak dikirim menjadi `null`.
+- Kriteria "Selesai bila" Fase 5 terpenuhi: tautan sekali pakai, dokumen hanya untuk HRD/admin, perubahan tanggal/penempatan muncul di audit log.
+- Halaman peserta untuk akun Divisi belum dibuat (endpoint sudah membatasi ke data kerja divisinya).
+- Proses `npm run dev` lama di port 3010 masih menjalankan worker outbox terhadap database yang sama, sehingga email sensitif di dev langsung disamarkan setelah terkirim.
+
 ## 2026-10-31: Fase 5 backend: Master Data PKL, form data diri, verifikasi dokumen
 
 **Ruang lingkup:** backend | docs

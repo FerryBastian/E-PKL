@@ -16,3 +16,11 @@ export function applyAsStudent(fields, surat) {
   if (surat) form.append('surat', surat);
   return apiWithMessage('/public/applications', { method: 'POST', body: form, ...open });
 }
+
+export const getDataForm = (token) => api(`/public/participant-form/${encodeURIComponent(token)}`, open);
+export function submitDataForm(token, fields, documents) {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) form.append(key, value ?? '');
+  for (const [type, file] of Object.entries(documents)) if (file) form.append(type, file);
+  return apiWithMessage(`/public/participant-form/${encodeURIComponent(token)}`, { method: 'POST', body: form, ...open });
+}

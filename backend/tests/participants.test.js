@@ -203,4 +203,17 @@ describe('Master Data dan verifikasi HRD', () => {
     const divisi = await loginAs('divisi', { divisionId: ctx.division.id });
     expect((await api().patch(`/api/v1/participants/${id}`).set(auth(divisi.token)).send({ phone: '0811111111' })).status).toBe(403);
   });
+
+  it('mengubah tanggal tidak menghapus field lain yang tidak dikirim', async () => {
+    const ctx = await setup();
+    await submit(await newLink(ctx.participant), validFields());
+    const id = ctx.participant.id;
+    await api().patch(`/api/v1/participants/${id}`).set(auth(ctx.hrd.token)).send({ tanggalSelesai: addDays(T, 230), alasan: 'Perpanjangan.' });
+    const row = await prisma.participant.findUnique({ where: { id } });
+    expect(row).toMatchObject({ phoneWali: '081298765432', phone: '081234567890', alamat: 'Jl. Melati No. 5, Bekasi' });
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: id, action: 'update_penempatan' } });
+    expect(Object.keys(log.newValue)).toEqual(['tanggalSelesai']);
+    await api().patch(`/api/v1/participants/${id}`).set(auth(ctx.hrd.token)).send({ phoneWali: '' });
+    expect((await prisma.participant.findUnique({ where: { id } })).phoneWali).toBeNull();
+  });
 });

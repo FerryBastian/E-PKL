@@ -278,6 +278,12 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
         >
           Peserta PKL
         </h3>
+        <RouterLink
+          :to="{ name: 'peserta-detail', params: { id: a.participant.id } }"
+          :class="[buttonClasses('secondary'), 'self-start max-sm:w-full']"
+        >
+          Buka di Master Data
+        </RouterLink>
         <dl class="grid gap-x-6 gap-y-2 text-base sm:grid-cols-[10rem_1fr]">
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
             Kode peserta
