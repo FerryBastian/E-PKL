@@ -86,9 +86,7 @@ const nextStep = {
             Penempatan
           </dt>
           <dd class="text-teks">
-            {{ status.penempatan.division }}<template v-if="status.penempatan.workshop">
-              , {{ status.penempatan.workshop }}
-            </template>
+            {{ status.penempatan.division }}{{ status.penempatan.workshop ? `, ${status.penempatan.workshop}` : '' }}
           </dd>
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
             Periode PKL

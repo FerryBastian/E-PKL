@@ -1,4 +1,5 @@
 <script setup>
+import { listApplicants } from '../api/applicants';
 import { listApplications } from '../api/applications';
 import { listOutbox } from '../api/notifications';
 import { listRequests } from '../api/requests';
@@ -26,6 +27,11 @@ const loadFailed = async () => {
   const { items, meta } = await listOutbox({ status: 'failed', limit: 5, sort: '-updatedAt' });
   return { items, total: meta.total };
 };
+const applicantsWith = (status) => async () => {
+  const { items, meta } = await listApplicants({ status, limit: 5, sort: 'submittedAt' });
+  return { items, total: meta.total };
+};
+const nextInterview = (a) => a.interviews[0]?.status === 'dijadwalkan' ? a.interviews[0].scheduledAt : null;
 const loadPendingAccounts = async () => {
   const items = await listPendingSchoolAccounts();
   return { items: items.slice(0, 5), total: items.length };
@@ -44,6 +50,44 @@ const requestTitle = (r) => [r.division.name, r.workshop?.name].filter(Boolean).
     </p>
 
     <template v-if="isStaff">
+      <QueueCard
+        title="Pelamar baru belum diproses"
+        :load="applicantsWith('pengajuan_masuk')"
+        :to="{ name: 'seleksi', query: { status: 'pengajuan_masuk' } }"
+        link-label="Buka di Seleksi pelamar"
+        loading-message="Memuat pelamar baru…"
+        empty-message="Tidak ada pelamar baru yang menunggu dijadwalkan interview."
+      >
+        <template #item="{ item }">
+          <RouterLink
+            :to="{ name: 'seleksi-detail', params: { id: item.id } }"
+            class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+          >
+            <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.application.school.name }}</span>
+            <span class="text-sm tabular-nums text-teks-lembut">Diajukan {{ formatDate(item.application.submittedAt) }}</span>
+          </RouterLink>
+        </template>
+      </QueueCard>
+
+      <QueueCard
+        title="Tahap interview"
+        :load="applicantsWith('interview')"
+        :to="{ name: 'seleksi', query: { status: 'interview' } }"
+        link-label="Buka di Seleksi pelamar"
+        loading-message="Memuat pelamar tahap interview…"
+        empty-message="Tidak ada pelamar di tahap interview."
+      >
+        <template #item="{ item }">
+          <RouterLink
+            :to="{ name: 'seleksi-detail', params: { id: item.id } }"
+            class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+          >
+            <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.application.school.name }}</span>
+            <span class="text-sm tabular-nums text-teks-lembut">{{ nextInterview(item) ? `Interview ${formatDateTime(nextInterview(item))}` : 'Menunggu keputusan' }}</span>
+          </RouterLink>
+        </template>
+      </QueueCard>
+
       <QueueCard
         title="Pengajuan kebutuhan menunggu review"
         :load="requestsWith('diajukan', 'submittedAt')"

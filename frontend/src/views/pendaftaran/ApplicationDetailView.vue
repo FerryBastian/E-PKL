@@ -79,9 +79,7 @@ async function download() {
       <header class="flex flex-col gap-2">
         <DocNumber :value="app.noRegistrasi" />
         <h2 class="text-xl font-semibold md:text-2xl">
-          {{ app.request.division.name }}<template v-if="app.request.workshop">
-            , {{ app.request.workshop.name }}
-          </template>
+          {{ app.request.division.name }}{{ app.request.workshop ? `, ${app.request.workshop.name}` : '' }}
         </h2>
         <p class="text-base tabular-nums text-teks-lembut">
           Periode {{ formatPeriod(app.request.periodeMulai, app.request.periodeSelesai) }}. Diajukan {{ formatDateTime(app.submittedAt) }}.

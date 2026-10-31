@@ -1,7 +1,9 @@
 import Catalog from '@carbon/icons/es/catalog/20';
 import DocumentTasks from '@carbon/icons/es/document--tasks/20';
 import Education from '@carbon/icons/es/education/20';
+import DocumentPdf from '@carbon/icons/es/document--pdf/20';
 import Home from '@carbon/icons/es/home/20';
+import TaskApproved from '@carbon/icons/es/task--approved/20';
 import ListChecked from '@carbon/icons/es/list--checked/20';
 import Notification from '@carbon/icons/es/notification/20';
 import UserMultiple from '@carbon/icons/es/user--multiple/20';
@@ -13,6 +15,8 @@ export const menuItems = [
   { to: { name: 'beranda' }, label: 'Beranda', icon: Home, roles: ['admin', 'hrd', 'divisi', 'sekolah'] },
   { to: { name: 'pendaftaran' }, label: 'Pendaftaran PKL', icon: DocumentAdd, roles: ['sekolah'] },
   { to: { name: 'kebutuhan' }, label: 'Kebutuhan PKL', icon: ListChecked, roles: ['admin', 'hrd', 'divisi'] },
+  { to: { name: 'seleksi' }, label: 'Seleksi pelamar', icon: TaskApproved, roles: ['admin', 'hrd'] },
+  { to: { name: 'surat' }, label: 'Surat', icon: DocumentPdf, roles: ['admin', 'hrd'] },
   { to: { name: 'sekolah' }, label: 'Sekolah dan MOU', icon: Education, roles: ['admin', 'hrd'] },
   { to: { name: 'proposal-mou' }, label: 'Proposal MOU', icon: DocumentTasks, roles: ['admin', 'hrd'] },
   { to: { name: 'referensi' }, label: 'Referensi', icon: Catalog, roles: ['admin', 'hrd'] },

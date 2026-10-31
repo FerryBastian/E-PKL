@@ -68,6 +68,24 @@ const routes = [
     meta: { layout: 'app', roles: ['sekolah', 'admin', 'hrd'], title: 'Pendaftaran PKL', menu: 'pendaftaran' },
   },
   {
+    path: '/seleksi',
+    name: 'seleksi',
+    component: () => import('../views/seleksi/ApplicantsView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Seleksi pelamar' },
+  },
+  {
+    path: '/seleksi/:id(\\d+)',
+    name: 'seleksi-detail',
+    component: () => import('../views/seleksi/ApplicantDetailView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Seleksi pelamar', menu: 'seleksi' },
+  },
+  {
+    path: '/surat',
+    name: 'surat',
+    component: () => import('../views/surat/LettersView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Surat' },
+  },
+  {
     path: '/akun-sekolah',
     name: 'akun-sekolah',
     component: () => import('../views/admin/SchoolAccountsView.vue'),

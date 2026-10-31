@@ -1,0 +1,275 @@
+<script setup>
+import { onMounted, ref } from 'vue';
+import { listApplicants } from '../../api/applicants';
+import { listMajors } from '../../api/references';
+import { listRequests } from '../../api/requests';
+import { listSchools } from '../../api/schools';
+import BaseButton from '../../components/BaseButton.vue';
+import BaseField from '../../components/BaseField.vue';
+import ListPager from '../../components/ListPager.vue';
+import SelectInput from '../../components/SelectInput.vue';
+import StateMessage from '../../components/StateMessage.vue';
+import StatusChip from '../../components/StatusChip.vue';
+import TextInput from '../../components/TextInput.vue';
+import { formatDate, formatDateTime } from '../../lib/format';
+import { statusLabel } from '../../lib/status';
+import { useUrlList } from '../../lib/use-url-list';
+
+const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
+  ({ status, requestId, schoolId, majorId, periode, search, page, limit }) => listApplicants({ status, requestId, schoolId, majorId, periode, search, page, limit, sort: 'submittedAt' }),
+  { params: { status: 'status', requestId: 'kuota', schoolId: 'sekolah', majorId: 'jurusan', periode: 'periode', search: 'cari' } },
+);
+const searchText = ref(filters.value.search);
+
+const statusOptions = [{ value: '', label: 'Semua status' }, ...['pengajuan_masuk', 'interview', 'diterima', 'ditolak'].map((v) => ({ value: v, label: statusLabel(v) }))];
+const options = ref({ quotas: [], schools: [], majors: [] });
+onMounted(async () => {
+  try {
+    const [quotas, schools, majors] = await Promise.all([
+      listRequests({ limit: 100, sort: '-updatedAt' }),
+      listSchools({ limit: 100, sort: 'name' }),
+      listMajors(),
+    ]);
+    options.value = {
+      quotas: quotas.items.filter((q) => ['dibuka', 'terpenuhi'].includes(q.status))
+        .map((q) => ({ value: String(q.id), label: `${q.nomor}, ${q.division.name}${q.workshop ? ` ${q.workshop.name}` : ''}` })),
+      schools: schools.items.map((s) => ({ value: String(s.id), label: s.name })),
+      majors: majors.items.map((m) => ({ value: String(m.id), label: m.name })),
+    };
+  } catch {
+    // Filter tanpa pilihan tetap bisa dipakai lewat pencarian.
+  }
+});
+
+const nextInterview = (a) => (a.status === 'interview' && a.interviews[0]?.status === 'dijadwalkan' ? a.interviews[0].scheduledAt : null);
+const place = (a) => [a.application.request.division.name, a.application.request.workshop?.name].filter(Boolean).join(', ');
+</script>
+
+<template>
+  <div class="flex flex-col gap-4 lg:gap-6">
+    <form
+      class="grid gap-4 rounded-lg border border-garis bg-permukaan p-4 sm:grid-cols-2 lg:grid-cols-3 md:p-6"
+      role="search"
+      @submit.prevent="apply({ search: searchText.trim() })"
+    >
+      <BaseField
+        v-slot="field"
+        label="Status"
+      >
+        <SelectInput
+          :id="field.id"
+          :model-value="filters.status"
+          :options="statusOptions"
+          @update:model-value="apply({ status: $event })"
+        />
+      </BaseField>
+      <BaseField
+        v-slot="field"
+        label="Kuota"
+      >
+        <SelectInput
+          :id="field.id"
+          :model-value="filters.requestId"
+          :options="[{ value: '', label: 'Semua kuota' }, ...options.quotas]"
+          @update:model-value="apply({ requestId: $event })"
+        />
+      </BaseField>
+      <BaseField
+        v-slot="field"
+        label="Sekolah"
+      >
+        <SelectInput
+          :id="field.id"
+          :model-value="filters.schoolId"
+          :options="[{ value: '', label: 'Semua sekolah' }, ...options.schools]"
+          @update:model-value="apply({ schoolId: $event })"
+        />
+      </BaseField>
+      <BaseField
+        v-slot="field"
+        label="Jurusan"
+      >
+        <SelectInput
+          :id="field.id"
+          :model-value="filters.majorId"
+          :options="[{ value: '', label: 'Semua jurusan' }, ...options.majors]"
+          @update:model-value="apply({ majorId: $event })"
+        />
+      </BaseField>
+      <BaseField
+        v-slot="field"
+        label="Bulan mulai PKL"
+      >
+        <TextInput
+          :id="field.id"
+          :model-value="filters.periode"
+          type="month"
+          @update:model-value="apply({ periode: $event })"
+        />
+      </BaseField>
+      <BaseField
+        v-slot="field"
+        label="Cari nama, nomor, atau NISN"
+      >
+        <div class="flex gap-2">
+          <TextInput
+            :id="field.id"
+            v-model="searchText"
+            type="search"
+          />
+          <BaseButton
+            type="submit"
+            variant="secondary"
+          >
+            Cari
+          </BaseButton>
+        </div>
+      </BaseField>
+    </form>
+
+    <section
+      aria-label="Master List Pengajuan"
+      class="rounded-lg border border-garis bg-permukaan"
+    >
+      <StateMessage
+        v-if="list.state === 'loading'"
+        kind="loading"
+        message="Memuat daftar pelamar…"
+      />
+      <StateMessage
+        v-else-if="list.state === 'error'"
+        kind="error"
+        message="Daftar tidak dapat dimuat. Periksa koneksi lalu coba lagi."
+      >
+        <BaseButton
+          variant="secondary"
+          @click="load"
+        >
+          Coba lagi
+        </BaseButton>
+      </StateMessage>
+      <StateMessage
+        v-else-if="!list.items.length"
+        kind="empty"
+        :message="hasFilter ? `Tidak ada pelamar${filters.status ? ` dengan status ${statusLabel(filters.status)}` : ''} yang cocok dengan filter ini.` : 'Belum ada pelamar. Pengajuan dari sekolah dan siswa muncul di sini.'"
+      >
+        <BaseButton
+          v-if="hasFilter"
+          variant="secondary"
+          @click="clear"
+        >
+          Hapus filter
+        </BaseButton>
+      </StateMessage>
+      <template v-else>
+        <ul class="divide-y divide-garis md:hidden">
+          <li
+            v-for="a in list.items"
+            :key="a.id"
+          >
+            <RouterLink
+              :to="{ name: 'seleksi-detail', params: { id: a.id } }"
+              class="flex flex-col gap-1 p-4 hover:bg-permukaan-2"
+            >
+              <span class="flex items-center justify-between gap-3">
+                <StatusChip :value="a.status" />
+                <span class="text-sm tabular-nums text-teks-lembut">{{ formatDate(a.application.submittedAt) }}</span>
+              </span>
+              <span class="font-medium text-primer">{{ a.nama }}</span>
+              <span class="text-sm text-teks-lembut">{{ a.application.school.name }}, {{ a.major.name }}</span>
+              <span class="text-sm text-teks-lembut">{{ place(a) }}</span>
+              <span
+                v-if="nextInterview(a)"
+                class="text-sm tabular-nums text-teks"
+              >Interview {{ formatDateTime(nextInterview(a)) }}</span>
+            </RouterLink>
+          </li>
+        </ul>
+        <div class="hidden overflow-x-auto md:block">
+          <table class="w-full min-w-[56rem] text-left text-sm">
+            <thead class="bg-permukaan-2 text-teks-lembut">
+              <tr>
+                <th
+                  scope="col"
+                  class="px-3 py-2 font-medium"
+                >
+                  Status
+                </th>
+                <th
+                  scope="col"
+                  class="px-3 py-2 font-medium"
+                >
+                  Diajukan
+                </th>
+                <th
+                  scope="col"
+                  class="sticky left-0 bg-permukaan-2 px-3 py-2 font-medium"
+                >
+                  Nama
+                </th>
+                <th
+                  scope="col"
+                  class="px-3 py-2 font-medium"
+                >
+                  Sekolah dan jurusan
+                </th>
+                <th
+                  scope="col"
+                  class="px-3 py-2 font-medium"
+                >
+                  Penempatan
+                </th>
+                <th
+                  scope="col"
+                  class="px-3 py-2 font-medium"
+                >
+                  Interview
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-garis">
+              <tr
+                v-for="a in list.items"
+                :key="a.id"
+                class="align-top hover:bg-permukaan-2"
+              >
+                <td class="px-3 py-2">
+                  <StatusChip :value="a.status" />
+                </td>
+                <td class="whitespace-nowrap px-3 py-2 tabular-nums text-teks">
+                  {{ formatDate(a.application.submittedAt) }}
+                </td>
+                <td class="sticky left-0 bg-permukaan px-3 py-2">
+                  <RouterLink
+                    :to="{ name: 'seleksi-detail', params: { id: a.id } }"
+                    class="font-medium text-primer underline-offset-2 hover:underline"
+                  >
+                    {{ a.nama }}
+                  </RouterLink>
+                  <span class="block font-mono text-xs text-teks-lembut">{{ a.noRegistrasiPeserta }}</span>
+                </td>
+                <td class="px-3 py-2 text-teks">
+                  {{ a.application.school.name }}
+                  <span class="block text-teks-lembut">{{ a.major.name }}</span>
+                </td>
+                <td class="px-3 py-2 text-teks">
+                  {{ place(a) }}
+                </td>
+                <td class="whitespace-nowrap px-3 py-2 tabular-nums text-teks">
+                  {{ nextInterview(a) ? formatDateTime(nextInterview(a)) : '' }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ListPager
+          :page="filters.page"
+          :page-count="pageCount"
+          :total="list.total"
+          noun="pelamar"
+          @go="apply({ page: $event })"
+        />
+      </template>
+    </section>
+  </div>
+</template>

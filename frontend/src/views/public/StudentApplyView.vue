@@ -108,9 +108,7 @@ async function submit() {
     >
       <section class="flex flex-col gap-1 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
         <h2 class="text-lg font-semibold">
-          {{ page.quota.division.name }}<template v-if="page.quota.workshop">
-            , {{ page.quota.workshop.name }}
-          </template>
+          {{ page.quota.division.name }}{{ page.quota.workshop ? `, ${page.quota.workshop.name}` : '' }}
         </h2>
         <p class="text-base tabular-nums text-teks-lembut">
           {{ formatPeriod(page.quota.periodeMulai, page.quota.periodeSelesai) }}

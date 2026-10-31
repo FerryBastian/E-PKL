@@ -84,11 +84,7 @@ async function logout() {
         {{ auth.user.email }}
       </p>
       <p class="mt-1 text-sm text-teks-lembut">
-        {{ roleLabels[auth.user.role] }}<template v-if="auth.user.division">
-          , {{ auth.user.division.name }}
-        </template><template v-if="auth.user.school">
-          , {{ auth.user.school.name }}
-        </template>
+        {{ roleLabels[auth.user.role] }}{{ auth.user.division ? `, ${auth.user.division.name}` : '' }}{{ auth.user.school ? `, ${auth.user.school.name}` : '' }}
       </p>
 
       <div class="mt-4 border-t border-garis pt-4">

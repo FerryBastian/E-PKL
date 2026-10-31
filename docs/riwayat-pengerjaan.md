@@ -30,6 +30,28 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 4 frontend: Master List, interview, terima/tolak, surat
+
+**Ruang lingkup:** frontend
+
+**Alasan:** menyelesaikan Fase 4 (instruksi bagian 10): Master List Pengajuan, detail pelamar, jadwal interview, tombol terima/tolak, pratinjau dan unduh surat.
+
+**Perubahan:**
+
+- `frontend/src/views/seleksi/ApplicantsView.vue`: Master List dengan filter status, kuota, sekolah, jurusan, bulan mulai PKL, dan pencarian; kolom status dan tanggal pengajuan di depan; tabel lebar digulir di dalam wadahnya dengan kolom nama tetap; kartu di HP.
+- `frontend/src/views/seleksi/ApplicantDetailView.vue`: Jejak Tahap seleksi, jadwal dan jadwal ulang interview (tanggal dan jam WIB, tautan Zoom), catat hadir/tidak hadir, terima (penempatan dan tanggal bawaan dari kuota, info kuota terisi), tolak dengan alasan, kartu peserta dengan surat balasan, status pengiriman, dan unduh PDF.
+- `frontend/src/views/surat/LettersView.vue`: daftar surat dengan filter jenis, pencarian, status pengiriman, dan unduh PDF.
+- `frontend/src/views/HomeView.vue`: antrean "Pelamar baru belum diproses" dan "Tahap interview" untuk HRD/admin.
+- `frontend/src/api/applicants.js`, `api/letters.js`; menu "Seleksi pelamar" dan "Surat"; label jenis surat dan sumber pengajuan.
+- `frontend/src/components/UserMenu.vue`, `views/public/StudentApplyView.vue`, `views/public/ApplicationStatusView.vue`, `views/pendaftaran/ApplicationDetailView.vue`: teks gabungan "divisi, workshop" disusun dalam satu interpolasi supaya tidak muncul spasi sebelum koma.
+
+**Verifikasi:** `npm test --workspace=backend`: 88 lulus. `npm test --workspace=frontend`: 12 lulus. `npm run lint`: bersih. `npm run build`: berhasil. Klik-tembus Playwright sebagai HRD (1280px dan 390px): 20/20 lulus, mencakup antrean beranda, filter Master List, validasi jadwal, status Interview, kehadiran, terima dengan kuota terisi, workshop bawaan tersimpan, unduh surat PDF, penerimaan kedua ditolak karena kuota penuh, penolakan dengan alasan di Jejak Tahap, daftar surat, kuota terpenuhi hilang dari portal, tanpa overflow, kontrol minimal 44px, tanpa error JavaScript. Data uji dihapus dari `pkl_db`.
+
+**Catatan:**
+
+- Klik-tembus menemukan tiga bug yang sudah diperbaiki: error JavaScript di detail pelamar saat data belum termuat, workshop bawaan kuota terhapus dari dialog terima sebelum daftar divisi termuat (peserta tersimpan tanpa workshop), dan spasi sebelum koma di teks penempatan (tujuh tempat).
+- Kriteria "Selesai bila" Fase 4 terpenuhi: uji konkurensi meloloskan satu dari dua penerimaan, kuota otomatis `terpenuhi`, surat balasan terbentuk dengan nomor unik.
+
 ## 2026-10-31: Fase 4 backend: seleksi, interview, penerimaan, surat balasan
 
 **Ruang lingkup:** backend | docs
