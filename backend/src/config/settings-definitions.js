@@ -43,6 +43,11 @@ export const settingDefinitions = {
     description: 'Masa berlaku tautan atur ulang kata sandi (menit).',
     schema: z.number().int().min(10).max(1440),
   },
+  account_invite_ttl_hours: {
+    value: 72,
+    description: 'Masa berlaku tautan atur kata sandi untuk akun baru (jam).',
+    schema: z.number().int().min(1).max(336),
+  },
   hrd_contact: {
     value: { email: null, phone: null },
     description: 'Kontak HRD yang ditampilkan saat tautan kedaluwarsa atau pendaftaran ditolak.',

@@ -84,29 +84,33 @@ export async function me(userId) {
   return users.toProfile(profile);
 }
 
+// Dipakai untuk lupa kata sandi dan untuk akun baru yang dibuat admin. Tautan lama yang belum dipakai dibatalkan.
+export async function sendPasswordLink(tx, user, { template, ttlMinutes, createdBy = null }) {
+  const token = generateToken();
+  await repository.expireUnusedSecureTokens('user', user.id, 'reset_password', tx);
+  await repository.createSecureToken({
+    tokenHash: hashToken(token),
+    purpose: 'reset_password',
+    subjectType: 'user',
+    subjectId: user.id,
+    expiresAt: new Date(Date.now() + ttlMinutes * 60 * 1000),
+  }, tx);
+  await notifications.enqueue(tx, {
+    recipient: user.email,
+    template,
+    data: { name: user.name, resetUrl: `${env.appBaseUrl}/atur-ulang-kata-sandi?token=${token}`, ttlMinutes, ttlHours: Math.round(ttlMinutes / 60) },
+    relatedType: 'user',
+    relatedId: user.id,
+    createdBy,
+    sensitive: true,
+  });
+}
+
 export async function forgotPassword(email) {
   const user = await users.findByEmail(email);
   if (!user || !user.isActive) return;
   const ttlMinutes = await settings.get('reset_password_ttl_minutes');
-  const token = generateToken();
-  await prisma.$transaction(async (tx) => {
-    await repository.expireUnusedSecureTokens('user', user.id, 'reset_password', tx);
-    await repository.createSecureToken({
-      tokenHash: hashToken(token),
-      purpose: 'reset_password',
-      subjectType: 'user',
-      subjectId: user.id,
-      expiresAt: new Date(Date.now() + ttlMinutes * 60 * 1000),
-    }, tx);
-    await notifications.enqueue(tx, {
-      recipient: user.email,
-      template: 'atur-ulang-kata-sandi',
-      data: { name: user.name, resetUrl: `${env.appBaseUrl}/atur-ulang-kata-sandi?token=${token}`, ttlMinutes },
-      relatedType: 'user',
-      relatedId: user.id,
-      sensitive: true,
-    });
-  });
+  await prisma.$transaction((tx) => sendPasswordLink(tx, user, { template: 'atur-ulang-kata-sandi', ttlMinutes }));
 }
 
 export async function resetPassword(rawToken, password) {
@@ -117,7 +121,9 @@ export async function resetPassword(rawToken, password) {
   const passwordHash = await hashPassword(password);
   await prisma.$transaction(async (tx) => {
     await repository.markSecureTokenUsed(stored.id, tx);
+    // Tautan dikirim ke email akun, jadi berhasil memakainya membuktikan email itu milik pengguna.
     await users.updatePassword(stored.subjectId, passwordHash, tx);
+    await users.markEmailVerified(stored.subjectId, tx);
     await repository.revokeAllRefreshTokens(stored.subjectId, tx);
     await audit.log(tx, { entity: 'users', entityId: stored.subjectId, action: 'reset_password', userId: stored.subjectId });
   });

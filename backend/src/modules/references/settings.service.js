@@ -39,3 +39,8 @@ export async function update(key, value, user) {
     return { key, value: row.value, description: definition.description, updatedAt: row.updatedAt };
   });
 }
+
+// Aturan unggah yang boleh dibaca semua pengguna yang sudah masuk, untuk keterangan di field unggah.
+export async function uploadRules() {
+  return { maxSizeMb: await get('upload_max_size_mb'), allowedMimes: await get('upload_allowed_mimes') };
+}

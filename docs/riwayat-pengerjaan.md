@@ -30,6 +30,36 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 1 backend: pengguna, referensi, sekolah, MOU, proposal MOU
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** Fase 1 instruksi bagian 10: master referensi dan manajemen MOU, karena pendaftaran (Fase 3) wajib menolak sekolah tanpa MOU aktif.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261031041625_referensi_mou/`: tabel `mou`, `mou_proposals`, `mou_proposal_logs`, `reminder_logs` (UNIQUE `type, entity_id, scheduled_for`), enum status MOU dan status proposal.
+- `backend/src/modules/users/`: CRUD pengguna khusus admin. Akun baru menerima tautan pembuatan kata sandi lewat outbox (template `akun-baru`), penugasan divisi/sekolah divalidasi per peran, nonaktif mencabut sesi, perubahan tercatat di audit log.
+- `backend/src/modules/references/references.*`: divisi (beserta workshop), workshop, jurusan. Baca untuk semua peran yang masuk, kelola oleh admin dan HRD, nama unik tanpa memperhatikan huruf besar kecil, tanpa hapus.
+- `backend/src/modules/schools/`: sekolah (soft delete, ringkasan dan filter status MOU dihitung dari tanggal), MOU (unggah sebagai draft, lengkapi, validasi, arsip, daftar akan berakhir, `hasActiveMou`), proposal MOU (state machine, catatan wajib saat dikembalikan dan saat mencatat respons, MOU final otomatis menjadi MOU draft), pengingat MOU.
+- `backend/src/modules/notifications/reminders.repository.js`: klaim pengingat yang aman dari pengiriman ganda.
+- `backend/src/modules/notifications/templates/`: `akun-baru.txt`, `mou-akan-berakhir.txt`.
+- `backend/src/modules/auth/auth.service.js`: `sendPasswordLink` dipakai bersama lupa kata sandi dan akun baru; atur ulang kata sandi sekaligus menandai email terverifikasi.
+- `backend/src/modules/references/settings.*`: kunci `account_invite_ttl_hours`, endpoint `GET /settings/upload-rules` untuk semua pengguna yang masuk.
+- `backend/src/jobs/index.js`: job 00.05 (MOU kedaluwarsa) dan 07.00 (pengingat MOU).
+- `backend/src/utils/dates.js`: tanggal kalender `YYYY-MM-DD` dan "hari ini" zona Asia/Jakarta.
+- `backend/src/routes.js`: route `/users`, `/divisions`, `/workshops`, `/majors`, `/schools`, `/mou`, `/mou-proposals`. Kategori file `proposal_mou`.
+- `backend/tests/`: `mou.test.js`, `proposals.test.js`, `schools-references.test.js`, `users.test.js`, helper data uji.
+- `docs/api.md`: endpoint Fase 1, job harian, kode error baru.
+
+**Verifikasi:** `npm test --workspace=backend`: 60 lulus, 0 gagal (24 baru, termasuk `hasActiveMou` untuk aktif, belum mulai, kedaluwarsa, draft, arsip, dan batas hari pertama/terakhir; pengingat MOU tidak ganda per ambang). `npm run lint --workspace=backend`: bersih. `prisma migrate dev` berhasil di `pkl_db`.
+
+**Catatan:**
+
+- Proposal MOU punya kolom tambahan `judul` (isi pengajuan) dan `mou_id` (MOU hasil tanda tangan) di luar daftar kolom instruksi 5.2.
+- MOU yang sudah divalidasi tidak bisa diubah; koreksi dilakukan dengan mengarsipkan lalu mengunggah MOU baru.
+- Status ringkasan MOU di daftar sekolah: `aktif`, `akan_berakhir` (dalam ambang pengingat terjauh), `belum_berlaku`, `draft`, `kedaluwarsa`, `tidak_ada`.
+
 ## 2026-10-31: Fase 0 frontend: token, tema, layout, login, komponen dasar
 
 **Ruang lingkup:** frontend | docs

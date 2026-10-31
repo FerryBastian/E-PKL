@@ -28,6 +28,35 @@ Semua endpoint di bawah `/api/v1`. Format respons dan error mengikuti instruksi 
 | `POST /notifications/test-email` | admin | Body `{ recipient }`. Memasukkan email uji coba ke outbox |
 | `GET /audit-logs` | admin, hrd | Query `page, limit, search, sort, entity, entityId, userId` |
 
+## Endpoint Fase 1
+
+| Metode dan path | Akses | Keterangan |
+|---|---|---|
+| `GET /settings/upload-rules` | login | `{ maxSizeMb, allowedMimes }` untuk keterangan di field unggah |
+| `GET /users` | admin | Query `page, limit, search, sort, role, isActive` |
+| `POST /users` | admin | Body `{ name, email, role, divisionId?, schoolId? }`. Peran `divisi` wajib `divisionId`, `sekolah` wajib `schoolId`. Tautan pembuatan kata sandi dikirim lewat outbox (`settings.account_invite_ttl_hours`) |
+| `PATCH /users/:id` | admin | `name, role, divisionId, schoolId, isActive`. Menonaktifkan akun mencabut sesinya. Admin tidak bisa mengubah peran atau menonaktifkan dirinya sendiri |
+| `POST /users/:id/password-link` | admin | Kirim ulang tautan pembuatan kata sandi |
+| `GET /divisions`, `/workshops`, `/majors` | login | Daftar aktif. `includeInactive=true` hanya berlaku untuk admin dan HRD. `/divisions` menyertakan workshop, `/workshops` bisa difilter `divisionId` |
+| `POST`, `PATCH /:id` pada `/divisions`, `/workshops`, `/majors` | admin, hrd | Body `{ name }` (workshop juga `divisionId`), PATCH `{ name?, isActive? }`. Nama unik tanpa memperhatikan huruf besar kecil. Tidak ada hapus |
+| `GET /schools` | admin, hrd | Query `page, limit, search, sort, type, mou` (`aktif`, `akan_berakhir`, `tidak_aktif`). Setiap sekolah membawa `mou: { state, mouId, tanggalBerakhir }` |
+| `POST /schools`, `GET/PATCH/DELETE /schools/:id` | admin, hrd | DELETE berupa soft delete |
+| `GET /schools/:id/mou`, `POST /schools/:id/mou` | admin, hrd | POST membuat MOU `draft`: `{ fileId?, nomor?, tanggalMulai?, tanggalBerakhir? }`, tanggal `YYYY-MM-DD` |
+| `PATCH /mou/:id` | admin, hrd | Hanya saat `draft` |
+| `POST /mou/:id/validate` | admin, hrd | Wajib nomor, kedua tanggal, dan file. Hasil `aktif`, atau `kedaluwarsa` jika tanggal berakhir sudah lewat |
+| `POST /mou/:id/archive` | admin, hrd | Body `{ alasan? }` |
+| `GET /mou/expiring?days=90` | admin, hrd | MOU aktif yang berakhir dalam rentang hari, dengan `sisaHari` |
+| `GET/POST /mou-proposals`, `GET/PATCH /mou-proposals/:id` | admin, hrd | PATCH hanya saat `draft` atau `pembahasan` |
+| `POST /mou-proposals/:id/notes` | admin, hrd | Body `{ catatan }`, masuk riwayat pembahasan |
+| `POST /mou-proposals/:id/transition` | admin, hrd | Body `{ to, catatan?, mou? }`. Alur: draft → review_internal (wajib file) → dikirim atau kembali ke draft (wajib catatan) → direspons (wajib catatan) → pembahasan → final → ditandatangani (wajib `mou.fileId`, membuat MOU draft) |
+
+## Job harian
+
+| Jadwal (WIB) | Job |
+|---|---|
+| 00.05 | MOU `aktif` yang tanggal berakhirnya sudah lewat menjadi `kedaluwarsa`, tercatat di audit log |
+| 07.00 | Pengingat MOU hampir habis ke semua HRD aktif, sekali per ambang `settings.mou_reminder_days` (bawaan 90, 60, 30), dicegah ganda oleh `reminder_logs` |
+
 ## Kode error
 
 | Kode | Status | Arti |
@@ -39,6 +68,10 @@ Semua endpoint di bawah `/api/v1`. Format respons dan error mengikuti instruksi 
 | `FORBIDDEN` | 403 | Peran tidak berhak |
 | `NOT_FOUND` | 404 | Data atau alamat tidak ada |
 | `INVALID_STATE` | 409 | Aksi tidak sesuai status data saat ini |
+| `INVALID_TRANSITION` | 409 | Perpindahan status tidak diizinkan state machine |
+| `CONFLICT` | 409 | Nama atau email sudah dipakai |
+| `MOU_INCOMPLETE` | 400 | Data MOU belum lengkap untuk divalidasi |
+| `INVALID_REFERENCE` | 400 | Data yang dirujuk tidak ada atau nonaktif |
 | `TOKEN_INVALID` | 400 | Tautan token kedaluwarsa atau sudah dipakai |
 | `FILE_REQUIRED`, `BAD_UPLOAD` | 400 | File tidak dikirim atau field salah |
 | `FILE_TOO_LARGE` | 413 | Melebihi batas ukuran |

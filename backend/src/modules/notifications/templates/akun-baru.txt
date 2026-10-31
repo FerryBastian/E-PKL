@@ -1,0 +1,11 @@
+Subjek: Akun E-PKL Anda sudah dibuat
+
+Halo {{name}},
+
+Administrator E-PKL telah membuatkan akun untuk Anda dengan email ini. Buka tautan berikut untuk membuat kata sandi, lalu masuk ke E-PKL:
+
+{{resetUrl}}
+
+Tautan ini berlaku {{ttlHours}} jam dan hanya bisa dipakai sekali. Jika tautan sudah tidak berlaku, minta tautan baru lewat menu "Lupa kata sandi?" di halaman masuk.
+
+Jika Anda merasa tidak membutuhkan akun ini, abaikan email ini.

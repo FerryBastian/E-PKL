@@ -2,6 +2,8 @@ import cron from 'node-cron';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { processOutbox } from '../modules/notifications/notifications.service.js';
+import { sendMouExpiryReminders } from '../modules/schools/mou-reminders.js';
+import { expireOverdue } from '../modules/schools/mou.service.js';
 
 // noOverlap: putaran berikutnya dilewati jika putaran sebelumnya belum selesai.
 const schedule = (name, expression, task) => cron.schedule(expression, async () => {
@@ -15,5 +17,9 @@ const schedule = (name, expression, task) => cron.schedule(expression, async () 
 
 export function startJobs() {
   if (!env.jobsEnabled) return [];
-  return [schedule('notification-outbox', '* * * * *', () => processOutbox())];
+  return [
+    schedule('notification-outbox', '* * * * *', () => processOutbox()),
+    schedule('mou-expire', '5 0 * * *', () => expireOverdue()),
+    schedule('mou-reminder', '0 7 * * *', () => sendMouExpiryReminders()),
+  ];
 }

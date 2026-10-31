@@ -37,3 +37,23 @@ export async function loginAs(role, data) {
   if (res.status !== 200) throw new Error(`login failed: ${res.status} ${JSON.stringify(res.body)}`);
   return { user, token: res.body.data.accessToken, cookie: res.headers['set-cookie'] };
 }
+
+export const auth = (token) => ({ Authorization: `Bearer ${token}` });
+
+export const createFile = (category = 'mou') => prisma.file.create({
+  data: { originalName: 'mou.pdf', storedPath: '2026/01/uji.pdf', mime: 'application/pdf', size: 10, sha256: 'x'.repeat(64), category },
+});
+
+export const createSchool = (data = {}) => prisma.school.create({ data: { name: `SMK Uji ${++counter}`, type: 'smk', ...data } });
+
+// MOU langsung di database; tanggal dalam string "YYYY-MM-DD".
+export async function createMou(schoolId, { status = 'aktif', tanggalMulai, tanggalBerakhir, nomor = 'MOU/UJI/1' } = {}) {
+  const file = await createFile();
+  return prisma.mou.create({
+    data: {
+      schoolId, status, nomor, fileId: file.id,
+      tanggalMulai: tanggalMulai ? new Date(`${tanggalMulai}T00:00:00Z`) : null,
+      tanggalBerakhir: tanggalBerakhir ? new Date(`${tanggalBerakhir}T00:00:00Z`) : null,
+    },
+  });
+}

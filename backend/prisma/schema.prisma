@@ -50,6 +50,27 @@ enum NotificationStatus {
   @@map("notification_status")
 }
 
+enum MouStatus {
+  draft
+  aktif
+  kedaluwarsa
+  arsip
+
+  @@map("mou_status")
+}
+
+enum MouProposalStatus {
+  draft
+  review_internal
+  dikirim
+  direspons
+  pembahasan
+  final
+  ditandatangani
+
+  @@map("mou_proposal_status")
+}
+
 model User {
   id              Int       @id @default(autoincrement())
   name            String
@@ -65,11 +86,13 @@ model User {
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy       Int?      @map("created_by")
 
-  division      Division?      @relation(fields: [divisionId], references: [id])
-  school        School?        @relation(fields: [schoolId], references: [id])
+  division      Division?        @relation(fields: [divisionId], references: [id])
+  school        School?          @relation(fields: [schoolId], references: [id])
   refreshTokens RefreshToken[]
   files         File[]
   auditLogs     AuditLog[]
+  validatedMous Mou[]            @relation("MouValidator")
+  proposalLogs  MouProposalLog[] @relation("MouProposalLogActor")
 
   @@index([role])
   @@map("users")
@@ -144,7 +167,9 @@ model School {
   createdBy    Int?       @map("created_by")
   deletedAt    DateTime?  @map("deleted_at") @db.Timestamptz(6)
 
-  users User[]
+  users        User[]
+  mous         Mou[]
+  mouProposals MouProposal[]
 
   @@map("schools")
 }
@@ -173,7 +198,9 @@ model File {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  uploader User? @relation(fields: [uploadedBy], references: [id])
+  uploader     User?         @relation(fields: [uploadedBy], references: [id])
+  mous         Mou[]
+  mouProposals MouProposal[]
 
   @@map("files")
 }
@@ -232,4 +259,78 @@ model NotificationOutbox {
   @@index([status])
   @@index([status, nextAttemptAt])
   @@map("notification_outbox")
+}
+
+model Mou {
+  id              Int       @id @default(autoincrement())
+  schoolId        Int       @map("school_id")
+  nomor           String?
+  tanggalMulai    DateTime? @map("tanggal_mulai") @db.Date
+  tanggalBerakhir DateTime? @map("tanggal_berakhir") @db.Date
+  fileId          Int?      @map("file_id")
+  status          MouStatus @default(draft)
+  validatedBy     Int?      @map("validated_by")
+  validatedAt     DateTime? @map("validated_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy       Int?      @map("created_by")
+
+  school    School        @relation(fields: [schoolId], references: [id])
+  file      File?         @relation(fields: [fileId], references: [id])
+  validator User?         @relation("MouValidator", fields: [validatedBy], references: [id])
+  proposals MouProposal[]
+
+  @@index([schoolId, status])
+  @@index([status, tanggalBerakhir])
+  @@map("mou")
+}
+
+model MouProposal {
+  id        Int               @id @default(autoincrement())
+  schoolId  Int               @map("school_id")
+  judul     String
+  status    MouProposalStatus @default(draft)
+  fileId    Int?              @map("file_id")
+  catatan   String?
+  // MOU hasil proposal, dibuat saat status menjadi ditandatangani.
+  mouId     Int?              @map("mou_id")
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy Int?              @map("created_by")
+
+  school School           @relation(fields: [schoolId], references: [id])
+  file   File?            @relation(fields: [fileId], references: [id])
+  mou    Mou?             @relation(fields: [mouId], references: [id])
+  logs   MouProposalLog[]
+
+  @@index([status])
+  @@map("mou_proposals")
+}
+
+model MouProposalLog {
+  id         Int      @id @default(autoincrement())
+  proposalId Int      @map("proposal_id")
+  event      String
+  fromStatus String?  @map("from_status")
+  toStatus   String?  @map("to_status")
+  catatan    String?
+  actorId    Int?     @map("actor_id")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  proposal MouProposal @relation(fields: [proposalId], references: [id])
+  actor    User?       @relation("MouProposalLogActor", fields: [actorId], references: [id])
+
+  @@index([proposalId])
+  @@map("mou_proposal_logs")
+}
+
+model ReminderLog {
+  id           Int      @id @default(autoincrement())
+  type         String
+  entityId     Int      @map("entity_id")
+  scheduledFor DateTime @map("scheduled_for") @db.Date
+  sentAt       DateTime @default(now()) @map("sent_at") @db.Timestamptz(6)
+
+  @@unique([type, entityId, scheduledFor])
+  @@map("reminder_logs")
 }

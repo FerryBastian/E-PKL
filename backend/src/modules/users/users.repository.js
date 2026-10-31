@@ -1,11 +1,27 @@
 import { prisma } from '../../config/prisma.js';
 
 const profileInclude = { division: { select: { id: true, name: true } }, school: { select: { id: true, name: true } } };
+const listSelect = {
+  id: true, name: true, email: true, role: true, isActive: true, emailVerifiedAt: true, lastLoginAt: true, createdAt: true,
+  divisionId: true, schoolId: true, ...profileInclude,
+};
 
 export const findByEmail = (email, db = prisma) => db.user.findUnique({ where: { email } });
+export const findById = (id, db = prisma) => db.user.findUnique({ where: { id } });
 export const findProfileById = (id, db = prisma) => db.user.findUnique({ where: { id }, include: profileInclude });
 export const updateLastLogin = (id, db = prisma) => db.user.update({ where: { id }, data: { lastLoginAt: new Date() } });
 export const updatePassword = (id, passwordHash, db = prisma) => db.user.update({ where: { id }, data: { passwordHash } });
+export const markEmailVerified = (id, db = prisma) => db.user.updateMany({ where: { id, emailVerifiedAt: null }, data: { emailVerifiedAt: new Date() } });
+
+export const findActiveByRole = (role, db = prisma) => db.user.findMany({ where: { role, isActive: true }, select: { id: true, name: true, email: true } });
+
+export const findMany = (where, page) => prisma.$transaction([
+  prisma.user.findMany({ where, ...page, select: listSelect }),
+  prisma.user.count({ where }),
+]);
+export const findListItem = (id, db = prisma) => db.user.findUnique({ where: { id }, select: listSelect });
+export const create = (data, db) => db.user.create({ data });
+export const update = (id, data, db) => db.user.update({ where: { id }, data });
 
 export const toProfile = (user) => ({
   id: user.id,
