@@ -1,0 +1,639 @@
+# Instruksi Alur Pengerjaan: Sistem Digitalisasi PKL
+
+> Dokumen ini ditujukan untuk developer. Sumber kebenaran proses bisnis adalah `Workflow_Digitalisasi_PKL.docx`, ditambah keputusan yang tercantum di Bagian 1.
+> Tanda **[ASUMSI]** berarti belum dikonfirmasi client dan boleh diubah. Daftar lengkapnya ada di Bagian 14.
+> Tanda **[DITUNDA]** berarti jangan dikerjakan dulu.
+> Tampilan mengikuti [DESIGN.md](DESIGN.md) (tipografi, jarak, tata letak, komponen) dan [warna.md](warna.md) (token warna dan kontras).
+
+---
+
+## 1. Ruang Lingkup
+
+### 1.1 Keputusan yang sudah ditetapkan
+
+| Topik | Keputusan |
+|---|---|
+| Pemohon PKL | Jalur utama dari **sekolah/kampus** (satu pengajuan memuat banyak siswa). Jalur **siswa mandiri** tetap ada sebagai jalur sekunder. |
+| MOU | **Wajib** ada per sekolah. Tanpa MOU aktif, pendaftaran ditolak. |
+| DBIS | Sistem yang **sudah ada** (eksternal). Dipakai untuk absensi, izin, notifikasi, surat pernyataan, chat HR, lost time, dan penilaian. |
+| Lost time | Diatur di DBIS, tidak dibangun di sistem ini. |
+| Penilaian | Dilakukan di DBIS, di luar sistem ini. |
+| Notifikasi | Hanya lewat **DBIS dan email**. Tanpa WhatsApp. |
+| WS | Singkatan dari **Workshop**. |
+| Periode PKL | Bervariasi per peserta (tanggal masuk dan selesai berbeda-beda). |
+| Kebutuhan rutin | Pengingat ke PIC Divisi **H-14** sebelum tanggal selesai peserta, agar membuat request peserta PKL baru. |
+| Rolling dan perbantuan | Dipisah dari formulir kebutuhan. Menunggu update dari client **[DITUNDA]**. |
+
+### 1.2 Dikerjakan di sistem ini
+
+1. Master referensi (divisi, workshop, jurusan, sekolah, pengguna) dan manajemen MOU
+2. Pengajuan kebutuhan PKL oleh Divisi, review HRD, dan publikasi kuota
+3. Portal publik kuota dan pendaftaran PKL (sekolah/siswa)
+4. Seleksi, jadwal interview (Zoom), dan status penerimaan
+5. Surat balasan otomatis dan fitur surat-menyurat
+6. Master Data PKL (data diri, rekening, dokumen) dan verifikasi HRD
+7. Undangan pembekalan, pencatatan kehadiran, dan status aktivasi DBIS
+8. Data PKL Berjalan dan Data PKL Kunci (tampilan turunan dari Master Data), plus periode cut-off
+9. Pengingat otomatis (kebutuhan rutin H-14, MOU hampir habis)
+10. Dashboard monitoring, audit log, dan monitoring notifikasi
+
+### 1.3 Tidak dikerjakan di sistem ini
+
+| Fitur | Alasan |
+|---|---|
+| Absensi, izin, lost time, rekap worktime | Ada di DBIS |
+| Penilaian akhir | Ada di DBIS |
+| Surat pernyataan digital | Ada di DBIS |
+| Chat HR | Ada di DBIS |
+| Perhitungan dan pembayaran uang saku, pemotongan e-meterai | Belum ada aturan dan tarif **[DITUNDA]** |
+| Penerbitan sertifikat | Bergantung pada alur nilai dari DBIS, belum dikonfirmasi **[DITUNDA]** |
+| Rolling dan perbantuan | Menunggu client **[DITUNDA]** |
+
+---
+
+## 2. Tech Stack dan Struktur Proyek
+
+| Lapisan | Teknologi |
+|---|---|
+| Backend | Node.js + Express 5 (ES modules) |
+| Frontend | Vue 3 (Vite, Vue Router, Pinia) + Tailwind CSS 4 |
+| Database | PostgreSQL (database sudah dibuat) + Prisma ORM |
+
+Satu npm workspace (`backend/`, `frontend/`). `npm run dev` di root menjalankan keduanya.
+
+Library yang dipakai. Baris bertanda *sudah terpasang* sudah ada di `package.json`:
+
+| Kebutuhan | Library |
+|---|---|
+| Migrasi dan query | **Prisma** (*sudah terpasang*). `prisma migrate` untuk migrasi, Prisma Client untuk query, `$queryRaw` untuk SQL yang tidak bisa diungkapkan lewat Prisma Client (mis. `SELECT ... FOR UPDATE`) |
+| Validasi input | **`zod`** (*sudah terpasang*) |
+| Auth | JWT (access token singkat + refresh token di cookie httpOnly), `argon2` atau `bcrypt` |
+| Upload file | `multer` |
+| Email | `nodemailer` |
+| Penjadwalan | `node-cron` |
+| PDF surat | `pdfmake` atau HTML ke PDF dengan `puppeteer` |
+| Keamanan HTTP | `helmet`, `cors` (*sudah terpasang*), `express-rate-limit` |
+| Test | `vitest` + `supertest` |
+| Huruf | `@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-mono` (lihat DESIGN.md bagian 3) |
+
+Struktur proyek disusun **per modul**. Kerangka awal masih per lapisan (`controllers/`, `services/`, `repositories/`, `validators/`), dan dipindahkan ke `modules/` di Fase 0.
+
+```
+backend/
+  prisma/
+    schema.prisma      # seluruh model
+    migrations/        # dibuat oleh `prisma migrate dev`, jangan diedit manual
+    seed.js
+  src/
+    config/            # env.js, prisma.js, mail, konstanta
+    middleware/        # request-id, error-handler, auth, rbac, validate, upload, audit
+    modules/
+      auth/
+      users/
+      references/      # divisi, workshop, jurusan, settings
+      schools/         # sekolah + MOU + proposal MOU
+      requests/        # kebutuhan PKL (Divisi), review, kuota
+      public/          # endpoint publik (kuota, status pengajuan, form data diri)
+      applications/    # pendaftaran, seleksi, interview
+      participants/    # Master Data PKL, dokumen, rekening
+      orientations/    # pembekalan, aktivasi DBIS
+      letters/         # template, nomor surat, generate, perpanjangan
+      reports/         # PKL Berjalan, PKL Kunci, export
+      notifications/   # outbox, channel email + DBIS
+      dbis/            # adapter integrasi DBIS
+      dashboard/
+      audit/
+    jobs/              # cron: reminder, update status peserta
+    utils/             # app-error, api-response, async-handler, cutoff, nomor, tanggal
+    app.js
+    server.js
+  storage/             # file upload (di luar folder publik)
+frontend/
+  src/
+    api/               # client.js (pengganti services/api.js) + satu file per modul
+    assets/main.css    # token warna (warna.md) dan huruf
+    router/
+    stores/            # Pinia
+    layouts/           # layout internal (sidebar) dan layout publik
+    views/
+      public/          # portal kuota, pendaftaran, cek status, form data diri
+      hrd/
+      divisi/
+      sekolah/
+      admin/
+    components/
+```
+
+Isi satu modul backend, contoh `modules/requests/`:
+
+```
+requests.routes.js       # path, authenticate/authorize, validate(schema)
+requests.controller.js   # baca req, panggil service, kirim respons
+requests.service.js      # aturan bisnis, state machine, transaksi
+requests.repository.js   # akses Prisma
+requests.schema.js       # skema zod untuk body/query
+```
+
+Pola per modul backend: `routes -> controller -> service -> repository`. Aturan bisnis hanya boleh ada di `service`.
+
+---
+
+## 3. Konvensi Pengerjaan
+
+1. **Database:** nama tabel dan kolom di database `snake_case`. Di `schema.prisma`, model dan field ditulis camelCase lalu dipetakan dengan `@@map("nama_tabel")` dan `@map("nama_kolom")`. Kolom tanggal PKL bertipe `@db.Date`, waktu kejadian `@db.Timestamptz(6)`. ID memakai `Int @id @default(autoincrement())`, bukan `BigInt`, karena `BigInt` tidak bisa langsung diubah ke JSON. Semua perubahan skema lewat `npm run prisma:migrate --workspace=backend -- --name <nama>`, tidak mengubah tabel manual.
+2. **Zona waktu:** "hari ini" dihitung dengan zona `Asia/Jakarta` (`APP_TIMEZONE`, dipasang ke `process.env.TZ` di `config/env.js`). Prisma membaca kolom `@db.Date` sebagai `Date` pukul 00.00 UTC, jadi ubah ke string `YYYY-MM-DD` di repository dan bandingkan tanggal PKL sebagai string atau dengan fungsi tanggal PostgreSQL, jangan dengan objek `Date` yang bergeser zona.
+3. **API:** prefix `/api/v1`. Respons sukses memakai helper `success()` di `utils/api-response.js`:
+   ```json
+   { "success": true, "message": "OK", "data": {}, "meta": { "page": 1, "limit": 20, "total": 0 } }
+   ```
+   `meta` hanya ada di endpoint daftar. Error dibentuk oleh `middleware/error-handler.js` dari `AppError(message, status, code, details)`:
+   ```json
+   { "success": false, "message": "...", "error": { "code": "VALIDATION_ERROR", "requestId": "...", "details": [{ "field": "email", "message": "..." }] } }
+   ```
+   Error validasi per field diletakkan di `error.details`. Pesan error untuk pengguna ditulis dalam Bahasa Indonesia.
+4. **JSON:** `camelCase`. Untuk query Prisma Client, pemetaan `@map` sudah menangani konversi. Hasil `$queryRaw` masih `snake_case`, jadi beri alias kolom di SQL-nya atau ubah di repository, bukan di controller.
+5. **Daftar data:** semua endpoint daftar wajib mendukung `page`, `limit`, `search`, `sort`, dan filter sesuai kebutuhan.
+6. **Validasi:** semua input divalidasi di backend (skema `zod` di `<modul>.schema.js`). Validasi di frontend hanya untuk kenyamanan.
+7. **Transaksi:** proses yang mengubah lebih dari satu tabel (terima peserta, buka kuota, generate nomor surat) wajib memakai transaksi.
+8. **Audit log:** perubahan pada tanggal PKL, penempatan, status peserta, dan status MOU wajib tercatat (pengubah, waktu, nilai lama, nilai baru, alasan). Alasan wajib diisi untuk perubahan tanggal dan penempatan. Sediakan helper `audit.log(...)` yang dipanggil di dalam transaksi yang sama.
+9. **Soft delete:** data master dan data peserta tidak dihapus permanen. Pakai kolom `deleted_at` atau status nonaktif.
+10. **Penomoran dokumen:** nomor dibuat di backend dengan tabel sequence per jenis per tahun, di dalam transaksi, agar tidak ganda. Contoh: pengajuan `REQ-2026-0001`, registrasi `REG-2026-0001`, peserta `PKL-2026-0001`. Format nomor surat resmi **[ASUMSI]**: bisa diatur lewat `settings` sampai HRD menetapkan.
+11. **Konfigurasi:** nilai yang bisa berubah disimpan di tabel `settings`, bukan hardcode: tanggal cut-off (26 dan 25), hari pengingat (14), dokumen wajib/opsional, ukuran maksimum file, hari pengingat MOU.
+12. **Git:** satu fitur satu branch, pesan commit jelas, folder migrasi di `prisma/migrations/` tidak boleh diedit setelah di-merge (ubah `schema.prisma` lalu buat migrasi baru).
+13. **Environment:** semua rahasia di `.env` (tidak di-commit). `backend/.env.example` sudah berisi `NODE_ENV`, `PORT`, `DATABASE_URL`, `FRONTEND_ORIGIN`, `APP_TIMEZONE=Asia/Jakarta`, `TRUST_PROXY`. Tambahkan sesuai fase: `JWT_SECRET`, `JWT_REFRESH_SECRET`, `SMTP_*`, `APP_BASE_URL`, `STORAGE_PATH`, `DBIS_MODE` (`mock|api|manual`), `DBIS_BASE_URL`, `DBIS_API_KEY`. Variabel baru yang wajib juga ditambahkan ke daftar `required` di `config/env.js`. Frontend: `VITE_API_BASE_URL=/api/v1`.
+14. **Riwayat:** setiap unit pekerjaan yang mengubah repo dicatat di `docs/riwayat-pengerjaan.md` sesuai aturan di `CLAUDE.md`.
+
+---
+
+## 4. Peran dan Hak Akses (RBAC)
+
+| Peran | Autentikasi | Hak utama |
+|---|---|---|
+| `admin` | Akun | Kelola pengguna, peran, template, parameter (settings), lihat audit log |
+| `hrd` | Akun | Review kuota, seleksi, penempatan, master data, pembekalan, MOU, surat, monitoring |
+| `divisi` | Akun | Ajukan kebutuhan, lihat peserta divisinya sendiri, setujui perpanjangan (sesuai divisinya) |
+| `sekolah` | Akun (email terverifikasi) | Lihat kuota, ajukan daftar siswa, pantau status pengajuan miliknya |
+| `siswa` | **Tautan aman (token)** | Isi data diri, cek status pengajuan sendiri |
+
+Aturan:
+
+- Middleware `authorize(...roles)` di setiap route, ditambah **scoping data** di service: Divisi hanya melihat data divisinya, sekolah hanya melihat pengajuannya.
+- Portal publik (daftar kuota) tidak butuh login dan hanya menampilkan field aman: divisi/area penempatan, jurusan, sisa kuota, periode, persyaratan, batas pendaftaran. Jangan tampilkan PIC, alasan kebutuhan, atau data peserta lain.
+- Tautan siswa memakai token acak, disimpan dalam bentuk **hash**, punya masa berlaku, dan terbatas pada satu tujuan (`data_diri` atau `status_pengajuan`).
+- Login internal (admin, hrd, divisi) memakai akun sendiri dulu **[ASUMSI]**. Lapisan auth dibuat terpisah supaya bisa diganti SSO DBIS nanti.
+
+---
+
+## 5. Model Data
+
+Gunakan `id` (`Int @default(autoincrement())`), `created_at`, `updated_at`, dan `created_by` di setiap tabel utama. Nama di bawah adalah nama tabel dan kolom di database. Di `schema.prisma` ditulis camelCase dengan `@map` (lihat Bagian 3). Berikut kolom pokoknya.
+
+### 5.1 Referensi dan akun
+
+| Tabel | Kolom pokok |
+|---|---|
+| `users` | name, email (unik), password_hash, role, division_id?, school_id?, is_active, email_verified_at |
+| `divisions` | name, is_active |
+| `workshops` | division_id, name, is_active |
+| `majors` | name |
+| `schools` | name, type (SMK/SMA/Universitas/dll), address, contact_name, contact_email, contact_phone |
+| `settings` | key (unik), value (jsonb), description |
+| `files` | original_name, stored_path, mime, size, sha256, category, uploaded_by |
+
+### 5.2 MOU
+
+| Tabel | Kolom pokok |
+|---|---|
+| `mou` | school_id, nomor, tanggal_mulai, tanggal_berakhir, file_id, status (`draft`/`aktif`/`kedaluwarsa`/`arsip`), validated_by, validated_at |
+| `mou_proposals` | school_id, status (`draft`/`review_internal`/`dikirim`/`direspons`/`pembahasan`/`final`/`ditandatangani`), file_id, catatan |
+| `mou_proposal_logs` | proposal_id, event, catatan, actor_id, created_at (catat respons sekolah dan riwayat pembahasan) |
+
+Status `aktif` dianggap valid hanya jika hari ini berada di antara `tanggal_mulai` dan `tanggal_berakhir`. Cek berdasarkan tanggal, bukan hanya kolom status.
+
+### 5.3 Kebutuhan dan kuota
+
+| Tabel | Kolom pokok |
+|---|---|
+| `placement_requests` | nomor, division_id, workshop_id?, pic_user_id, jumlah, jenis (`rutin`/`tambahan`), periode_mulai, periode_selesai, alasan, persyaratan, batas_pendaftaran, status, reviewed_by, reviewed_at, review_note |
+| `placement_request_majors` | request_id, major_id |
+
+### 5.4 Pendaftaran dan seleksi
+
+| Tabel | Kolom pokok |
+|---|---|
+| `applications` | no_registrasi, request_id, school_id, source (`sekolah`/`siswa`), submitted_by_user_id?, contact_email, surat_pengajuan_file_id, submitted_at |
+| `application_students` | application_id, no_registrasi_peserta (unik), nama, major_id, nisn_nim, email, phone, status (`pengajuan_masuk`/`interview`/`diterima`/`ditolak`), reject_reason |
+| `interviews` | application_student_id, scheduled_at, zoom_url, interviewer_id, status (`dijadwalkan`/`hadir`/`tidak_hadir`/`dijadwal_ulang`), catatan |
+
+### 5.5 Peserta (Master Data PKL)
+
+| Tabel | Kolom pokok |
+|---|---|
+| `participants` | kode_peserta (unik), application_student_id (unik), request_id, nama, school_id, nisn_nim, tempat_lahir, tanggal_lahir, alamat, phone, phone_wali, email, tanggal_masuk, tanggal_selesai, division_id, workshop_id, bank_name, no_rekening, nama_pemilik_rekening, hubungan_pemilik (`sendiri`/`orang_tua`), status, is_minor, email_verified_at |
+| `participant_documents` | participant_id, type (`kartu_pelajar`/`kk`/`ktp`/`bpjs_tk`), file_id, status (`diunggah`/`terverifikasi`/`ditolak`), verified_by, verified_at, note |
+| `secure_tokens` | token_hash, purpose, subject_type, subject_id, expires_at, used_at |
+| `orientation_sessions` | tanggal, waktu, lokasi, kontak_hrd, catatan |
+| `orientation_attendees` | session_id, participant_id, kehadiran (`diundang`/`hadir`/`tidak_hadir`), dbis_status (`belum`/`aktif`), dbis_activated_at |
+
+Status peserta: `menunggu_data`, `data_lengkap`, `siap_mulai`, `aktif`, `selesai`, serta `mengundurkan_diri` dan `dikembalikan` **[ASUMSI]**. `is_minor` dihitung dari `tanggal_lahir` (umur kurang dari 18 tahun), hanya sebagai penanda (lihat A9 di Bagian 14).
+
+### 5.6 Surat
+
+| Tabel | Kolom pokok |
+|---|---|
+| `letter_templates` | type, name, body_html, variables (jsonb), version, is_active |
+| `letter_sequences` | type, year, last_number |
+| `letters` | type, nomor, tanggal, template_id, school_id?, participant_id?, application_id?, file_id, version, status (`draft`/`diperiksa`/`disetujui`/`terkirim`), created_by, checked_by, approved_by |
+| `letter_deliveries` | letter_id, channel, recipient, sent_at, status |
+| `extension_requests` | participant_id, alasan, tanggal_selesai_baru, status, divisi_approved_by/at, hrd_approved_by/at |
+
+Jenis surat: `permohonan`, `balasan`, `pengembalian`, `keterangan_pkl`, `perpanjangan`.
+
+### 5.7 Sistem
+
+| Tabel | Kolom pokok |
+|---|---|
+| `notification_outbox` | channel (`email`/`dbis`), recipient, subject, body, payload (jsonb), status (`pending`/`sent`/`failed`), attempts, last_error, related_type, related_id, sent_at |
+| `reminder_logs` | type, entity_id, scheduled_for (date), sent_at. Constraint `UNIQUE(type, entity_id, scheduled_for)` untuk mencegah pengingat ganda |
+| `audit_logs` | entity, entity_id, action, old_value (jsonb), new_value (jsonb), reason, user_id, created_at |
+| `dbis_sync_logs` | direction, entity, entity_id, status, request, response, created_at |
+
+Index minimal: `participants(tanggal_masuk, tanggal_selesai)`, `participants(division_id)`, `application_students(status)`, `placement_requests(status)`, `mou(school_id, status)`, `notification_outbox(status)`.
+
+---
+
+## 6. Status dan Aturan Transisi
+
+Terapkan sebagai **state machine** di service: tabel transisi yang diizinkan, ditolak dengan HTTP 409 jika tidak valid.
+
+### 6.1 Pengajuan kebutuhan Divisi (`placement_requests.status`)
+
+Tabel A di dokumen workflow memakai "Menunggu Review". Itu disamakan dengan **Diajukan**.
+
+| Dari | Ke | Oleh | Syarat |
+|---|---|---|---|
+| `draft` | `diajukan` | divisi | Semua field wajib terisi |
+| `diajukan` | `perlu_revisi` | hrd | Catatan wajib |
+| `diajukan` | `disetujui` | hrd | - |
+| `diajukan` | `ditolak` | hrd | Alasan wajib |
+| `perlu_revisi` | `diajukan` | divisi | - |
+| `disetujui` | `dibuka` | hrd | Batas pendaftaran diisi |
+| `dibuka` | `terpenuhi` | sistem | Jumlah peserta diterima sama dengan `jumlah` |
+
+"Periode ditutup" (batas pendaftaran lewat) dihitung dari tanggal, bukan status baru. Pendaftaran ditolak jika status bukan `dibuka` atau batas sudah lewat.
+
+### 6.2 Peserta dalam pengajuan (`application_students.status`)
+
+| Dari | Ke | Catatan |
+|---|---|---|
+| `pengajuan_masuk` | `interview` | Undangan email terkirim |
+| `interview` | `diterima` | Cek kuota (lihat 7.1), buat record `participants`, kirim surat balasan |
+| `interview` | `ditolak` | Alasan wajib, email pemberitahuan |
+| `pengajuan_masuk` | `ditolak` | Boleh ditolak tanpa interview |
+
+### 6.3 Peserta (`participants.status`)
+
+`menunggu_data` -> `data_lengkap` (setelah HRD memverifikasi data dan dokumen) -> `siap_mulai` (pembekalan hadir dan DBIS aktif) -> `aktif` (otomatis pada `tanggal_masuk`) -> `selesai` (otomatis setelah `tanggal_selesai`). Job harian menjalankan dua perubahan otomatis tersebut.
+
+Status yang dilihat pemohon: jika belum `diterima`, tampilkan status pengajuan. Jika sudah `diterima`, tampilkan status peserta.
+
+---
+
+## 7. Aturan Bisnis Penting
+
+### 7.1 Kuota
+
+- Kuota adalah `placement_requests.jumlah`. Terisi = jumlah `participants` dengan `request_id` tersebut **[ASUMSI]**: peserta yang keluar di tengah jalan tetap dihitung dan kuota tidak dibuka lagi otomatis.
+- Jumlah pelamar boleh lebih banyak dari kuota (karena ada seleksi). Yang dibatasi adalah **penerimaan** **[ASUMSI]**.
+- Saat menerima peserta, kunci baris request untuk mencegah balapan. Prisma Client tidak punya `FOR UPDATE`, jadi kuncinya lewat `$queryRaw` di dalam transaksi interaktif:
+  ```js
+  await prisma.$transaction(async (tx) => {
+    const [request] = await tx.$queryRaw`
+      SELECT id, jumlah FROM placement_requests WHERE id = ${requestId} FOR UPDATE`;
+    const terisi = await tx.participant.count({ where: { requestId } });
+    if (terisi >= request.jumlah) throw new AppError('Kuota sudah penuh.', 409, 'QUOTA_FULL');
+    await tx.participant.create({ data: { /* ... */ } });
+    if (terisi + 1 === request.jumlah) {
+      await tx.placementRequest.update({ where: { id: requestId }, data: { status: 'terpenuhi' } });
+    }
+    // audit.log(tx, ...) di transaksi yang sama
+  });
+  ```
+- Satuan kuota belum final (per 6 bulan atau bulanan). Sementara kuota dihitung per pengajuan. Sediakan `settings.monthly_cap` (nullable, default non-aktif) supaya batas bulanan bisa diaktifkan tanpa ubah skema **[ASUMSI]**.
+
+### 7.2 Pengecekan MOU saat pendaftaran
+
+Saat `POST /applications`, backend wajib memastikan sekolah punya MOU dengan `status = 'aktif'` dan hari ini berada dalam masa berlaku. Jika tidak, tolak dengan pesan yang jelas dan arahkan ke kontak HRD. Pengecekan ini juga berlaku untuk jalur siswa mandiri (sekolah yang dipilih harus ber-MOU).
+
+### 7.3 Validasi pendaftaran
+
+- Kuota yang dipilih harus berstatus `dibuka`, belum lewat batas, dan belum `terpenuhi`.
+- Jurusan siswa harus termasuk dalam `placement_request_majors` kuota tersebut.
+- Email wajib valid. Untuk sekolah, email akun diverifikasi saat registrasi akun. Untuk siswa, email dianggap terverifikasi ketika tautan data diri dibuka dan form dikirim (`email_verified_at`) **[ASUMSI]**.
+- Satu siswa (kombinasi NISN/NIM + email) tidak boleh punya dua pengajuan aktif pada kuota yang sama.
+- Setelah pengajuan dibuat: buat nomor registrasi dan kirim bukti penerimaan ke email.
+
+### 7.4 Rekening
+
+Nomor rekening harus milik sendiri atau orang tua. **E-wallet tidak boleh.** Sediakan daftar bank (dropdown) yang hanya berisi bank, bukan penyedia e-wallet. Pertimbangkan enkripsi kolom untuk `no_rekening`.
+
+### 7.5 Periode cut-off 26-25
+
+Periode bernama bulan akhir. Contoh: periode **Februari** = 26 Januari sampai 25 Februari. Ambil 26 dan 25 dari `settings`, jangan hardcode.
+
+```js
+// startDay=26, endDay=25 dari settings
+function getCutoffRange(year, month, startDay = 26, endDay = 25) {
+  const start = new Date(Date.UTC(year, month - 2, startDay)); // bulan sebelumnya
+  const end   = new Date(Date.UTC(year, month - 1, endDay));
+  return { start, end };
+}
+function getCutoffPeriodOf(date, startDay = 26) {
+  let y = date.getFullYear(), m = date.getMonth() + 1;
+  if (date.getDate() >= startDay) { m += 1; if (m === 13) { m = 1; y += 1; } }
+  return { year: y, month: m };
+}
+```
+
+Wajib ada unit test, termasuk: 26 Jan 2026 -> periode Feb 2026; 25 Feb 2026 -> periode Feb 2026; 26 Des 2026 -> periode Jan 2027.
+
+### 7.6 Data PKL Berjalan dan Data PKL Kunci
+
+Keduanya adalah **query/view dari tabel `participants`**, bukan tabel input terpisah (hindari input ganda). SQL di bawah menjelaskan logikanya. Di kode cukup memakai filter Prisma yang setara (`tanggalMasuk: { lte }`, `tanggalSelesai: { gte }`).
+
+```sql
+-- Data PKL Berjalan (tahun $1). Memakai irisan tanggal agar peserta yang
+-- melewati pergantian tahun tetap muncul.
+SELECT * FROM participants
+WHERE tanggal_masuk <= make_date($1, 12, 31)
+  AND tanggal_selesai >= make_date($1, 1, 1);
+
+-- Data PKL Kunci (periode cut-off: $1 = start, $2 = end)
+SELECT * FROM participants
+WHERE tanggal_masuk <= $2 AND tanggal_selesai >= $1;
+```
+
+Kolom tampilan: nama, asal sekolah, tanggal masuk, tanggal selesai, divisi, workshop, status. Sediakan filter (periode, sekolah, divisi, workshop, jurusan, status) dan export CSV/XLSX. Rekap worktime dan lost time tidak ada di sini (data dari DBIS).
+
+### 7.6a Pengingat otomatis (cron harian)
+
+**Kebutuhan rutin H-14.** Job berjalan tiap hari pada jam tetap (mis. 07:00 WIB):
+
+```sql
+SELECT p.id, p.nama, p.tanggal_selesai, r.pic_user_id, r.division_id
+FROM participants p
+JOIN placement_requests r ON r.id = p.request_id
+WHERE r.jenis = 'rutin'
+  AND p.status IN ('siap_mulai','aktif')
+  AND p.tanggal_selesai BETWEEN CURRENT_DATE AND CURRENT_DATE + 14;
+```
+
+Kirim ke PIC Divisi lewat email dan DBIS (via outbox), digabung per PIC dalam satu pesan berisi daftar peserta dan tautan ke formulir kebutuhan baru. Gunakan `BETWEEN` (bukan sama dengan hari ke-14) supaya tidak terlewat jika job sempat mati, dan cegah duplikat lewat `reminder_logs`. Kebutuhan berjenis `tambahan` **tidak** diingatkan. Sistem hanya mengirim notifikasi, tidak membuat draft request otomatis.
+
+**MOU hampir habis.** Kirim ke HRD pada H-90, H-60, H-30 (nilai dari `settings`) **[ASUMSI]**. Peserta yang sedang aktif tetap berjalan sampai selesai meski MOU kedaluwarsa.
+
+**Pengingat penilaian H-14** diasumsikan menjadi tugas DBIS karena penilaian ada di sana **[ASUMSI]**.
+
+---
+
+## 8. Integrasi DBIS
+
+Bentuk integrasi (API atau file) belum diketahui. Karena itu **jangan memanggil DBIS langsung dari modul bisnis**. Bangun satu lapisan adapter di `modules/dbis/`:
+
+```js
+// modules/dbis/dbis.adapter.js  (kontrak yang dipakai modul lain)
+{
+  createOrUpdateAccount(participant),  // email, nama, penempatan, periode
+  sendNotification({ email, title, body }),
+  getAccountStatus(email)              // aktif / belum
+}
+```
+
+Implementasi dipilih lewat `DBIS_MODE`:
+
+| Mode | Perilaku |
+|---|---|
+| `mock` | Mencatat ke `dbis_sync_logs`, selalu sukses. Dipakai saat pengembangan |
+| `manual` | HRD mengekspor/impor CSV (daftar peserta untuk didaftarkan, status aktivasi untuk diperbarui) |
+| `api` | Memanggil API DBIS (diaktifkan setelah dokumentasi tersedia) |
+
+Aturan:
+
+- Aktivasi akun DBIS memakai **email yang sama** dengan email di Master Data. Karena itu validasi dan verifikasi email penting.
+- Mulai dengan `mock`. Semua panggilan DBIS lewat outbox/retry dan dicatat di `dbis_sync_logs`.
+- Status aktivasi bisa diubah HRD secara manual (`orientation_attendees.dbis_status`) selama integrasi API belum ada.
+- Data yang dikirim ke DBIS: akun peserta, penempatan, periode, notifikasi. Data yang diterima kembali (absensi, lost time, nilai) **tidak** disimpan di sistem ini pada fase ini.
+
+---
+
+## 9. Notifikasi
+
+Semua pengiriman lewat tabel `notification_outbox`, bukan dikirim langsung di dalam request:
+
+1. Service menulis baris `pending` ke outbox (dalam transaksi bisnis yang sama).
+2. Worker (cron tiap menit) mengambil baris `pending`, mengirim via channel (`email` lewat nodemailer, `dbis` lewat adapter), lalu menandai `sent` atau `failed` (simpan `last_error`, naikkan `attempts`, retry maksimal 3 kali dengan jeda bertahap).
+3. HRD dapat melihat notifikasi gagal dan menekan "kirim ulang" (`GET /notifications/outbox?status=failed`, `POST /notifications/:id/retry`).
+
+Template email disimpan sebagai file/tabel template terpisah, bukan string di dalam kode. Peristiwa yang wajib mengirim notifikasi:
+
+| Peristiwa | Penerima | Channel |
+|---|---|---|
+| Bukti penerimaan pengajuan | Pemohon | Email |
+| Undangan interview (tanggal, link Zoom) | Siswa | Email |
+| Diterima / ditolak + surat balasan | Pemohon dan siswa | Email |
+| Tautan form data diri | Siswa | Email |
+| Undangan pembekalan | Siswa | Email |
+| Status kuota (revisi/disetujui/ditolak) | PIC Divisi | Email dan DBIS |
+| Pengingat kebutuhan rutin H-14 | PIC Divisi | Email dan DBIS |
+| MOU hampir habis | HRD | Email |
+| Persetujuan perpanjangan | Divisi dan HRD | Email dan DBIS |
+
+---
+
+## 10. Fase Pengerjaan
+
+Kerjakan berurutan. Setiap fase dianggap selesai jika kriteria "Selesai bila" terpenuhi dan test-nya lulus.
+
+### Fase 0: Fondasi
+
+**Backend**
+- Sudah ada di kerangka awal: Express, koneksi Prisma ke PostgreSQL, `.env.example`, handler error global, helper respons, request id, endpoint `/health`.
+- Rapikan ke konvensi: pindahkan ke struktur `modules/` (Bagian 2), ubah prefix `/api` menjadi `/api/v1`, tambahkan `meta` untuk endpoint daftar, siapkan `prisma/seed.js` dan logger.
+- Auth: login, refresh, logout, `me`, reset password. Middleware `authenticate`, `authorize`.
+- Modul `files` (upload ke `storage/`, validasi tipe berdasarkan isi file, batas ukuran, akses lewat endpoint terotorisasi).
+- Modul `audit` dan `notifications` (outbox + worker email).
+- Modul `settings`.
+- Seed: akun admin, beberapa divisi, workshop, jurusan, nilai `settings` awal.
+
+**Frontend**
+- Pindahkan `services/api.js` ke `api/client.js`, ubah `VITE_API_BASE_URL` dan proxy Vite ke `/api/v1`, tambahkan penanganan token (refresh otomatis saat 401).
+- Pasang token warna dari warna.md di `assets/main.css` (`@theme`, mode terang dan gelap), huruf IBM Plex, dan pilihan tema Terang/Gelap/Ikuti sistem (DESIGN.md bagian 9).
+- Layout internal (sidebar, laci di bawah 1024px) dan layout publik sesuai DESIGN.md bagian 5, halaman login, guard rute berdasarkan peran.
+- Komponen dasar dari DESIGN.md bagian 6: tombol, field, chip status, dialog, Jejak Tahap, dan keadaan kosong/memuat/gagal.
+
+**Selesai bila:** login per peran berfungsi, route terproteksi, email uji coba terkirim lewat outbox, dan upload/unduh file hanya bisa oleh pengguna berwenang.
+
+### Fase 1: Master Referensi dan MOU
+
+**Backend:** CRUD pengguna, divisi, workshop, jurusan, sekolah. Modul MOU berjalan (upload, lengkapi data, validasi HRD, arsip, status kedaluwarsa otomatis). Modul proposal MOU baru (status sesuai 5.2, pencatatan respons). Job pengingat MOU.
+
+**Frontend:** halaman kelola referensi, daftar sekolah beserta status MOU, form MOU, daftar proposal.
+
+**Selesai bila:** HRD bisa menambah sekolah, mengunggah MOU, memvalidasi, dan melihat sekolah yang MOU-nya akan habis. Fungsi `hasActiveMou(schoolId)` teruji (aktif, belum mulai, kedaluwarsa).
+
+### Fase 2: Kebutuhan Divisi, Review HRD, dan Kuota
+
+**Backend:** endpoint `placement_requests` dengan state machine 6.1, nomor pengajuan, review HRD (setuju/revisi/tolak), publikasi (`dibuka`), auto `terpenuhi`. Scoping: Divisi hanya melihat miliknya. Endpoint publik daftar kuota (hanya field aman). Notifikasi status ke PIC.
+
+**Frontend:** formulir kebutuhan (Divisi), daftar dan detail pengajuan, layar review HRD, halaman publikasi, portal publik daftar kuota.
+
+**Selesai bila:** alur Draft sampai Dibuka berjalan, transisi tidak sah ditolak, portal publik tidak membocorkan data internal.
+
+### Fase 3: Pendaftaran PKL
+
+**Backend:** registrasi dan verifikasi akun sekolah. `POST /applications` untuk sekolah (banyak siswa dalam satu pengajuan) dan siswa mandiri. Validasi 7.2 dan 7.3, nomor registrasi, bukti penerimaan via email. Endpoint cek status lewat token/akun.
+
+**Frontend:** portal pendaftaran sekolah (pilih kuota, tabel input siswa, unggah surat), jalur siswa mandiri, halaman cek status, daftar pengajuan milik sekolah.
+
+**Selesai bila:** pendaftaran ditolak jika MOU tidak aktif, kuota tidak dibuka/penuh, atau jurusan tidak sesuai. Pengajuan valid menghasilkan nomor registrasi dan email bukti.
+
+### Fase 4: Seleksi, Interview, dan Surat Balasan
+
+**Backend:** Master List Pengajuan dengan filter (periode, institusi, jurusan, kuota/divisi, status). Penjadwalan interview (link Zoom diinput HRD **[ASUMSI]**), undangan email, penandaan hadir/tidak hadir/jadwal ulang. Aksi terima dan tolak dengan aturan 7.1 (transaksi + `FOR UPDATE`). Saat diterima: buat `participants` (`menunggu_data`), isi penempatan divisi/workshop dan tanggal masuk/selesai, buat token form data diri. Modul `letters` dasar: template, nomor surat, generate PDF, riwayat pengiriman. Surat balasan otomatis.
+
+**Frontend:** Master List Pengajuan, detail pelamar, jadwal interview, tombol terima/tolak, pratinjau dan unduh surat.
+
+**Selesai bila:** uji konkurensi (dua penerimaan bersamaan pada sisa kuota 1) hanya meloloskan satu, kuota otomatis `terpenuhi`, surat balasan terbentuk dengan nomor unik.
+
+### Fase 5: Master Data PKL
+
+**Backend:** form data diri via tautan token (tanpa login): identitas, kontak, rekening, dan unggah dokumen (kartu pelajar, KK, KTP opsional, BPJS TK opsional). Daftar dokumen wajib/opsional dari `settings`. Validasi rekening (7.4). HRD memverifikasi per dokumen dan data, lalu status menjadi `data_lengkap`. Penempatan, tanggal masuk/selesai hanya bisa diubah HRD dengan alasan dan tercatat di audit log. Hitung `is_minor`.
+
+**Frontend:** form data diri publik (responsif, cocok untuk HP), halaman HRD untuk verifikasi dokumen dan melihat Master Data, filter dan pencarian.
+
+**Selesai bila:** peserta bisa melengkapi data lewat tautan sekali pakai, dokumen hanya bisa dilihat petugas berwenang, dan setiap perubahan tanggal/penempatan muncul di audit log.
+
+### Fase 6: Pembekalan dan Aktivasi DBIS
+
+**Backend:** modul `orientations` (buat sesi, pilih peserta, kirim undangan email), pencatatan kehadiran, status aktivasi DBIS (manual oleh HRD, atau dari adapter). Adapter DBIS mode `mock` dan `manual` (ekspor CSV peserta untuk didaftarkan di DBIS, impor status aktivasi). Status `siap_mulai` otomatis jika hadir pembekalan **dan** DBIS aktif **[ASUMSI]**.
+
+**Frontend:** halaman sesi pembekalan, daftar kehadiran, tombol aktivasi/impor.
+
+**Selesai bila:** peserta yang hadir dan aktif di DBIS berubah menjadi `siap_mulai`, setiap panggilan DBIS tercatat di `dbis_sync_logs`.
+
+### Fase 7: Monitoring Data, Pengingat, dan Surat Lanjutan
+
+**Backend:** halaman/endpoint Data PKL Berjalan dan Data PKL Kunci (7.5 dan 7.6) beserta export. Job harian: ubah status `aktif`/`selesai`, pengingat H-14 kebutuhan rutin (7.6a). Surat lain: permohonan perusahaan ke sekolah, pengembalian, keterangan pelaksanaan PKL, perpanjangan (`extension_requests` dengan persetujuan Divisi dan HRD, lalu `tanggal_selesai` diperbarui dengan audit).
+
+**Frontend:** tabel PKL Berjalan dan PKL Kunci dengan filter dan export, formulir perpanjangan, daftar surat.
+
+**Selesai bila:** unit test cut-off lulus, pengingat H-14 tidak mengirim ganda, perpanjangan mengubah tanggal selesai dan tercatat di audit log.
+
+### Fase 8: Dashboard dan Hardening
+
+**Backend/Frontend:** dashboard: kuota dibuka/terisi, pengajuan per status, peserta aktif, periode akan selesai (30 hari ke depan), kelengkapan dokumen, MOU hampir habis, notifikasi gagal. Halaman audit log (admin/HRD). Review keamanan (Bagian 12), uji beban ringan, perapihan UI, dokumentasi API (OpenAPI/Swagger atau koleksi Postman).
+
+**Selesai bila:** checklist Bagian 13 terpenuhi.
+
+### Fase 9: [DITUNDA] Menunggu Konfirmasi
+
+Jangan dikerjakan sebelum ada keputusan:
+
+- **Sertifikat:** apakah diterbitkan di sistem ini dan bagaimana nilai dari DBIS masuk (API atau input manual HRD).
+- **Rolling dan perbantuan:** menunggu update client. Saran awal: alur terpisah dari kebutuhan, dengan tabel riwayat penempatan (`placement_history`) dan persetujuan Divisi tujuan dan HRD.
+- **Uang saku dan e-meterai:** menunggu aturan tarif dan rumus.
+- **Rekap worktime/lost time:** hanya jika client menginginkan tampilan baca dari data DBIS.
+
+---
+
+## 11. Ringkasan Endpoint
+
+Semua di bawah `/api/v1`. `(P)` berarti publik tanpa login, `(T)` berarti memakai token tautan.
+
+| Modul | Endpoint |
+|---|---|
+| Auth | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me`, `POST /auth/register-sekolah`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password` |
+| Referensi | CRUD `/users`, `/divisions`, `/workshops`, `/majors`, `/schools`, `/settings` |
+| MOU | `GET/POST /schools/:id/mou`, `PATCH /mou/:id`, `POST /mou/:id/validate`, `GET /mou/expiring`, CRUD `/mou-proposals`, `POST /mou-proposals/:id/transition` |
+| Kebutuhan | `GET/POST /requests`, `GET/PATCH /requests/:id`, `POST /requests/:id/submit`, `/review`, `/publish` |
+| Publik | `GET /public/quotas` (P), `GET /public/quotas/:id` (P), `GET /public/status/:token` (T) |
+| Pendaftaran | `POST /applications`, `GET /applications`, `GET /applications/:id` |
+| Seleksi | `POST /application-students/:id/interviews`, `PATCH /interviews/:id`, `POST /application-students/:id/accept`, `/reject` |
+| Peserta | `GET /participants`, `GET/PATCH /participants/:id`, `GET/POST /public/participant-form/:token` (T), `POST /participants/:id/documents/:type/verify`, `GET /files/:id` |
+| Pembekalan | `POST /orientations`, `POST /orientations/:id/invite`, `PATCH /orientations/:id/attendance`, `PATCH /participants/:id/dbis-activation`, `GET /dbis/export`, `POST /dbis/import` |
+| Laporan | `GET /reports/pkl-berjalan?year=`, `GET /reports/pkl-kunci?period=YYYY-MM`, parameter `format=csv\|xlsx` |
+| Surat | `GET /letter-templates`, `POST /letters/generate`, `GET /letters`, `POST /letters/:id/approve`, `POST /letters/:id/send`, `POST /extension-requests`, `POST /extension-requests/:id/approve` |
+| Sistem | `GET /dashboard/summary`, `GET /notifications/outbox`, `POST /notifications/:id/retry`, `GET /audit-logs` |
+
+---
+
+## 12. Keamanan dan Data Pribadi
+
+Peserta sering berusia di bawah 18 tahun dan datanya mencakup KK, KTP, dan rekening, sehingga termasuk data pribadi yang sensitif (UU PDP).
+
+1. Hash password dengan `argon2`/`bcrypt`. Batasi percobaan login. Pasang rate limit pada endpoint publik dan endpoint token.
+2. Token tautan: acak (minimal 32 byte), disimpan sebagai hash, punya masa berlaku, tidak bisa dipakai ulang untuk tujuan lain.
+3. File pribadi disimpan di luar folder publik, nama file diacak, tipe diperiksa dari isi file, ukuran dibatasi, dan diakses hanya lewat endpoint yang memeriksa peran. Pertimbangkan antivirus scan jika tersedia.
+4. Jangan menampilkan data sensitif di portal publik. Samarkan data pribadi (nomor rekening, NIK) di log dan di tampilan daftar.
+5. Akses dokumen pribadi hanya untuk HRD dan admin. Divisi hanya melihat data kerja peserta di divisinya.
+6. Pasang `helmet`, CORS whitelist, dan gunakan HTTPS di produksi. Query selalu berparameter (tidak ada penggabungan string SQL).
+7. Siapkan kolom/konfigurasi **masa simpan data** di `settings`. Job penghapusan atau anonimisasi dikerjakan setelah HRD menetapkan kebijakannya **[ASUMSI]**.
+8. Rekening dan dokumen peserta di bawah umur: pastikan ada persetujuan orang tua/wali. Kebijakan detailnya perlu dikonfirmasi ke Legal.
+
+---
+
+## 13. Pengujian dan Definition of Done
+
+**Wajib ada test (unit atau integrasi):**
+
+- State machine pengajuan Divisi dan status peserta (transisi sah dan tidak sah)
+- Pengecekan MOU aktif (termasuk tanggal batas)
+- Logika kuota dan konkurensi penerimaan
+- Fungsi cut-off 26-25 (kasus pergantian bulan dan tahun)
+- Query PKL Berjalan lintas tahun dan PKL Kunci
+- Pengingat H-14: tepat sasaran, tidak ganda, tidak mengirim kebutuhan `tambahan`
+- Hak akses per peran dan scoping data (Divisi dan sekolah tidak bisa melihat data pihak lain)
+- Validasi rekening (e-wallet ditolak) dan validasi jurusan
+
+**Sebuah fitur dianggap selesai jika:**
+
+- [ ] Endpoint, validasi, dan hak akses sesuai Bagian 4 dan 11
+- [ ] Migrasi berjalan bersih dari database kosong dan bisa di-seed (`prisma migrate reset` lalu seed)
+- [ ] Perubahan data penting tercatat di audit log
+- [ ] Notifikasi lewat outbox dan kegagalan terlihat di monitoring
+- [ ] Test lulus, tidak ada error lint
+- [ ] Tampilan frontend berfungsi di desktop dan HP (portal publik wajib responsif), di mode terang dan gelap, dan mengikuti DESIGN.md serta warna.md
+- [ ] Dokumentasi API diperbarui
+- [ ] Tidak ada rahasia atau data pribadi nyata di repositori
+
+---
+
+## 14. Asumsi dan Pertanyaan Terbuka
+
+| ID | Topik | Asumsi sementara | Perlu dikonfirmasi ke |
+|---|---|---|---|
+| A1 | Satuan kuota (6 bulan / bulanan / batas bulanan perusahaan) | Kuota per pengajuan, `monthly_cap` opsional non-aktif | Client / HRD |
+| A2 | Bentuk integrasi DBIS (API atau file) dan data yang dipertukarkan | Adapter dengan mode `mock`, `manual`, `api` | Tim DBIS |
+| A3 | Login pengguna internal | Akun sendiri, bisa diganti SSO DBIS | Client / Tim DBIS |
+| A4 | Persetujuan kuota | Satu langkah oleh HRD (dokumen menyebut "pejabat pemberi persetujuan" juga) | HRD |
+| A5 | Zoom | Link diinput manual oleh HRD | HRD |
+| A6 | Sertifikat | Ditunda sampai alur nilai dari DBIS jelas | Client |
+| A7 | Uang saku dan e-meterai | Di luar cakupan sampai ada aturan | Client / Finance |
+| A8 | Status lanjutan (mengundurkan diri, dikembalikan) | Enum disiapkan, diubah HRD dengan alasan, kuota tidak dibuka lagi otomatis | HRD |
+| A9 | Peserta di bawah 18 tahun pada shift 16.00-00.00 | Hanya menyimpan penanda `is_minor`, belum ada pembatasan | Legal / HRD |
+| A10 | Masa simpan data pribadi | Parameter disiapkan, belum ada job penghapusan | Legal / HRD |
+| A11 | MOU kedaluwarsa saat peserta aktif | Peserta lanjut sampai selesai, HRD menerima peringatan H-90/60/30 | HRD |
+| A12 | Verifikasi email siswa | Dianggap terverifikasi saat tautan data diri dipakai | HRD |
+| A13 | Pengingat penilaian H-14 | Tanggung jawab DBIS | Tim DBIS |
+| A14 | Dokumen wajib/opsional | Wajib: kartu pelajar, KK. Opsional: KTP, BPJS TK (diatur di `settings`) | HRD / Legal |
+| A15 | Jumlah pelamar melebihi kuota | Boleh, yang dibatasi adalah penerimaan | HRD |
+| A16 | Rolling dan perbantuan | Ditunda, tidak ada tabel/endpoint pada fase ini | Client |
+| A17 | Format nomor surat resmi | Dapat diatur lewat `settings` | HRD |
+| A18 | Alur pelanggaran dan nurturing (Divisi melaporkan pelanggaran) | Belum dibangun, tidak ada di fase 0-8 | HRD |
+
+### Hal yang belum diatur di workflow (catat untuk pembahasan berikutnya)
+
+- Pembimbing lapangan per peserta (siapa yang menyetujui izin dan memberi nilai di DBIS).
+- Penanganan hari libur nasional dan cuti bersama pada worktime (kemungkinan diurus DBIS).
+- Aturan proporsional untuk peserta yang mulai atau selesai di tengah periode cut-off (kemungkinan diurus DBIS).
+- Skenario interview: peserta tidak hadir, dan siapa pewawancara (HRD saja atau Divisi ikut).

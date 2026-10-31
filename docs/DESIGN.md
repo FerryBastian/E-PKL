@@ -1,0 +1,297 @@
+# DESIGN.md
+
+Arah desain E-PKL: tipografi, jarak, tata letak, komponen, dan kesan visual. Nilai warna ada di [warna.md](warna.md). Proses bisnis ada di `Workflow_Digitalisasi_PKL.docx` dan [instruksi-alur-pengeerjaan.md](instruksi-alur-pengeerjaan.md).
+
+> **Status: usulan, belum disetujui.** Isi dokumen ini diturunkan dari dokumen proyek (peran, alur status, palet), bukan dari brand guide perusahaan. Bagian yang masih kosong ditandai **[BELUM DIPUTUSKAN]**. Ubah bagian mana pun yang tidak sesuai.
+
+---
+
+## 1. Siapa yang memakai dan di mana
+
+| Pengguna | Perangkat utama | Pekerjaan utama di sistem |
+|---|---|---|
+| HRD | Laptop/desktop, berjam-jam | Review kuota, seleksi, verifikasi dokumen, Master Data, surat, monitoring |
+| Divisi/Atasan | Laptop, kadang HP | Mengajukan kebutuhan, melihat peserta divisinya, menyetujui perpanjangan |
+| Sekolah/Kampus | Laptop | Melihat kuota, mendaftarkan banyak siswa sekaligus, memantau status |
+| Siswa/Mahasiswa | **HP**, lewat tautan email | Mengisi data diri, rekening, unggah dokumen, cek status |
+| Admin | Desktop | Pengguna, template, parameter |
+| Publik | HP dan laptop | Melihat kuota yang dibuka |
+
+Akibatnya:
+
+- **Aplikasi internal** (HRD, Divisi, Admin) dirancang untuk kepadatan informasi: tabel, filter, antrean persetujuan.
+- **Halaman publik dan tautan siswa** dirancang dari HP lebih dulu: satu kolom, field besar, langkah jelas. Pengisinya sering berusia di bawah 18 tahun dan baru pertama kali berurusan dengan HRD.
+
+---
+
+## 2. Kesan visual
+
+**Rapi, tenang, dan bisa dipercaya, seperti berkas resmi perusahaan yang disusun dengan teliti.** Sistem ini menyimpan KK, KTP, dan rekening anak sekolah, jadi tampilannya harus terasa serius dan tertib, bukan ramai.
+
+Dial (sesuai antislop):
+
+| Area | ENERGY | RHYTHM | MOTION | Alasan |
+|---|:---:|:---:|:---:|---|
+| Aplikasi internal | 1 | 1 | 1 | Alat kerja harian. Yang penting kecepatan membaca dan konsistensi, bukan kejutan. |
+| Portal publik dan tautan siswa | 2 | 1 | 1 | Wajah perusahaan bagi sekolah. Bagian atas halaman boleh membawa biru navigasi lebih tegas, tapi isinya tetap formulir yang lurus. |
+
+Design Read: *aplikasi administrasi PKL untuk HRD perusahaan dan sekolah mitra, gaya formal-administratif dengan identitas biru navigasi, dial ENERGY 1 / RHYTHM 1 / MOTION 1 (portal publik ENERGY 2).*
+
+### Motif identitas: Jejak Tahap
+
+Seluruh proses PKL adalah rangkaian status (Draft sampai Dibuka, Pengajuan Masuk sampai Diterima, Menunggu Data sampai Selesai). Motif yang diulang di seluruh aplikasi adalah **Jejak Tahap**: deretan tahap yang memperlihatkan posisi sebuah berkas di alurnya.
+
+- Muncul di halaman detail pengajuan kebutuhan, pelamar, peserta, proposal MOU, dan di halaman cek status publik.
+- Tahap selesai: ikon centang dan label `teks-lembut`. Tahap sekarang: label tebal, penanda `primer`. Tahap berikutnya: label `teks-samar`. Cabang berhenti (Ditolak, Kedaluwarsa): penanda `bahaya` dengan alasan tertulis di bawahnya.
+- Mendatar di layar ≥768px, menurun (vertikal) di HP.
+- Tahap diambil dari state machine di instruksi bagian 6, bukan dibuat ulang per halaman.
+
+Motif kedua, lebih kecil: **nomor dokumen** (`REQ-2026-0001`, `REG-2026-0001`, `PKL-2026-0001`, nomor surat) selalu tampil dengan huruf mono dan bisa disalin. Nomor inilah yang dipakai HRD, sekolah, dan siswa saat saling menghubungi.
+
+---
+
+## 3. Tipografi
+
+### Huruf
+
+| Peran | Huruf | Alasan |
+|---|---|---|
+| Semua teks antarmuka | **IBM Plex Sans** (400, 500, 600) | Karakternya teknis-industri, cocok untuk perusahaan dengan workshop dan shift. Bentuk `I`, `l`, `1`, `0`, `O` jelas berbeda, penting untuk NISN/NIM, rekening, dan kode. Punya angka tabular, dan lisensinya terbuka (SIL OFL). |
+| Nomor dokumen dan kode | **IBM Plex Mono** (400, 500) | Hanya untuk pengenal (nomor pengajuan, registrasi, peserta, surat, NISN/NIM). Lebar karakter sama, jadi mudah dibaca dan dibandingkan per digit. Bukan untuk judul atau hiasan. |
+
+- Dipasang dari npm (`@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-mono`), tidak dari CDN. Halaman tetap jalan di jaringan internal dan tidak ada permintaan ke pihak luar dari halaman yang memuat data pribadi.
+- Cadangan: `ui-sans-serif, system-ui, sans-serif` dan `ui-monospace, monospace`.
+
+### Skala
+
+Memakai skala bawaan Tailwind, jadi tidak perlu ukuran khusus.
+
+| Kelas | Ukuran / tinggi baris | Tebal | Dipakai untuk |
+|---|---|---|---|
+| `text-xs` | 12 / 16px | 400–500 | Keterangan kecil: ukuran file, nomor halaman, waktu relatif. Batas terkecil. |
+| `text-sm` | 14 / 20px | 400–500 | Isi tabel, label field, chip status, teks tombol, menu sidebar |
+| `text-base` | 16 / 24px | 400 | Paragraf, **nilai di dalam input** (16px mencegah HP memperbesar layar otomatis saat field disentuh) |
+| `text-lg` | 18 / 28px | 600 | Judul kartu, judul bagian formulir |
+| `text-xl` | 20 / 28px | 600 | Judul halaman di HP |
+| `text-2xl` | 24 / 32px | 600 | Judul halaman di layar ≥768px |
+| `text-3xl` | 30 / 36px | 600 | Judul utama portal publik di layar ≥1024px saja |
+
+Aturan:
+
+- Hanya tiga ketebalan: 400 isi, 500 label dan tombol, 600 judul. Tanpa 700 ke atas.
+- **Huruf kalimat di mana-mana**: judul, tombol, kepala tabel. Tanpa label kapital semua dengan jarak huruf lebar.
+- Kepala kolom tabel: `text-sm`, tebal 500, warna `teks-lembut`.
+- Panjang baris paragraf maksimal `max-w-prose` (sekitar 65 karakter).
+- **Angka tabular** (`tabular-nums`) di tabel, tanggal, jumlah kuota, dan semua kolom angka, supaya digit sejajar.
+
+### Format angka dan tanggal
+
+| Jenis | Format | Contoh |
+|---|---|---|
+| Tanggal di tabel | `D MMM YYYY` | 26 Jan 2026 |
+| Tanggal di detail dan surat | `EEEE, D MMMM YYYY` | Senin, 26 Januari 2026 |
+| Jam | `HH.mm` + zona | 08.00 WIB |
+| Periode cut-off | nama bulan akhir + rentang | Februari 2026 (26 Jan – 25 Feb) |
+| Angka | pemisah ribuan titik | 1.250 |
+| Rekening di daftar | 4 digit terakhir | •••• 1234 |
+
+Semua format memakai locale `id-ID` dan zona `Asia/Jakarta`.
+
+---
+
+## 4. Jarak
+
+Satuan dasar 4px (skala bawaan Tailwind). Jarak dipakai untuk mengelompokkan: makin dekat, makin berhubungan.
+
+| Hubungan | Jarak | Kelas |
+|---|---|---|
+| Label ke field | 6px | `gap-1.5` |
+| Field ke teks bantuan/error di bawahnya | 4px | `mt-1` |
+| Antarfield dalam satu bagian | 16px | `gap-4` |
+| Antarbagian formulir (Identitas, Kontak, Rekening, Dokumen) | 32px | `gap-8` |
+| Isi kartu | 16px di HP, 24px di ≥768px | `p-4 md:p-6` |
+| Antarkartu atau antarblok halaman | 16px di HP, 24px di ≥1024px | `gap-4 lg:gap-6` |
+| Tepi halaman | 16px HP, 24px tablet, 32px desktop | `px-4 md:px-6 lg:px-8` |
+| Sel tabel padat (HRD) | 8px × 12px | `py-2 px-3` |
+| Antarbagian portal publik | 48px HP, 80px desktop | `py-12 lg:py-20` |
+
+Lebar konten:
+
+- Formulir: maksimal 720px (`max-w-3xl`), satu kolom. Field pendek yang berpasangan (tempat dan tanggal lahir, tanggal masuk dan selesai) boleh berdampingan mulai 768px.
+- Tabel daftar: selebar area konten.
+- Teks panjang (persyaratan kuota, isi pemberitahuan): `max-w-prose`.
+
+---
+
+## 5. Tata letak
+
+### Aplikasi internal
+
+- **Sidebar** `nav` lebar 256px, tampil tetap mulai 1024px. Di bawah 1024px menjadi laci yang dibuka dari tombol berlabel **Menu** (bukan ikon garis tiga tanpa teks).
+- **Bilah atas** setinggi 56px: judul halaman, menu pengguna (nama, peran, pilihan tema, keluar).
+- Isi menu sidebar mengikuti peran. Menu untuk fitur yang belum dibangun tidak ditampilkan.
+
+### Tiga keadaan lebar
+
+| Lebar | Keadaan |
+|---|---|
+| < 768px | Satu kolom. Daftar yang dipakai Divisi dan sekolah tampil sebagai kartu per baris. Tombol aksi formulir ada di bawah, selebar layar. |
+| 768–1023px | Sidebar menjadi laci. Tabel tetap tabel, hanya dengan kolom prioritas. Kolom lain bisa dilihat di detail. |
+| ≥ 1024px | Sidebar tetap tampil, tabel lengkap. |
+
+- Tabel HRD yang lebar (Master List Pengajuan, Master Data, PKL Berjalan) boleh digulir ke samping **di dalam wadahnya sendiri**, dengan kolom nama tetap terlihat. Halaman tidak boleh ikut bergeser ke samping.
+- Kolom tabel dipilih dari keputusan yang diambil di tabel itu. Contoh Master List Pengajuan: status dan tanggal masuk diletakkan di awal, karena HRD memilih pelamar mana yang diproses lebih dulu.
+
+### Halaman beranda per peran
+
+Bukan deretan kartu angka. Beranda menjawab satu pertanyaan: **apa yang menunggu saya?**
+
+- HRD: antrean pengajuan Diajukan, pelamar yang perlu dijadwalkan interview, dokumen yang menunggu verifikasi, MOU hampir habis, notifikasi gagal. Setiap baris langsung bisa dibuka.
+- Divisi: pengajuan yang Perlu Revisi, peserta yang akan selesai dalam 14 hari, perpanjangan yang menunggu persetujuan.
+- Sekolah: status pengajuan miliknya.
+
+Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang menjelaskan artinya (lihat bagian 7).
+
+### Portal publik dan tautan siswa
+
+- Bagian atas: nama perusahaan dan judul halaman di atas latar `nav`. Di sinilah ENERGY 2 dipakai, dan hanya di sini.
+- Daftar kuota: kartu per kuota berisi divisi/area, jurusan, sisa kuota, periode, dan batas pendaftaran. Hanya field yang aman untuk publik (instruksi bagian 4).
+- Formulir data diri dibagi per bagian (Identitas, Kontak, Rekening, Dokumen) dalam satu halaman. Tombol kirim ada di akhir. Halaman diberi ruang bawah yang cukup supaya keyboard HP tidak menutupi field yang sedang diisi.
+
+---
+
+## 6. Komponen
+
+### Sudut, garis, bayangan
+
+| Unsur | Nilai | Dipakai untuk |
+|---|---|---|
+| Sudut kecil | 4px (`rounded-sm`) | Chip status, checkbox |
+| Sudut sedang | 6px (`rounded-md`) | Tombol, input, select |
+| Sudut besar | 8px (`rounded-lg`) | Kartu, dialog, panel laci |
+| Bayangan | tidak ada | Kartu dan tabel. Pemisahnya garis `garis` dan beda warna `dasar` dengan `permukaan`. |
+| Bayangan sedang | `shadow-md` | Dropdown, popover |
+| Bayangan besar | `shadow-xl` + lapisan gelap di belakang | Dialog, laci |
+
+Bayangan hanya untuk benda yang mengambang di atas halaman. Tidak ada unsur berbentuk kapsul penuh.
+
+### Tombol
+
+| Jenis | Tampilan | Contoh |
+|---|---|---|
+| Utama | Latar `primer`, teks `di-primer`. **Satu per area kerja.** | Ajukan kebutuhan, Terima peserta, Kirim data |
+| Sekunder | Garis `garis-kuat`, teks `primer`, latar `permukaan` | Simpan draf, Minta revisi, Unduh |
+| Bahaya | Latar `bahaya`, teks `di-primer`. Selalu lewat dialog konfirmasi. | Tolak pengajuan, Tolak pelamar |
+| Teks | Tanpa garis, teks `primer` | Batal, Lihat detail |
+
+- Tinggi tombol dan input **44px** di semua ukuran layar. Tombol aksi di baris tabel boleh 32px hanya di layar ≥1024px.
+- Teks tombol berupa kata kerja dan objeknya. Hindari "OK", "Submit", atau "Proses".
+- Saat menyimpan, tombol menampilkan teks proses ("Menyimpan…") dan tidak bisa diklik dua kali.
+
+### Field formulir
+
+- Label selalu di atas field. Placeholder bukan pengganti label.
+- Field opsional ditandai "(opsional)" di labelnya. Sebagian besar field wajib, jadi tanda yang perlu ditulis adalah yang opsional.
+- Error ditulis sebagai kalimat di bawah field, warna `bahaya` dengan ikon, menyebut masalah dan cara memperbaikinya. Contoh: "Rekening e-wallet tidak diterima. Gunakan rekening bank atas nama sendiri atau orang tua."
+- Formulir panjang menampilkan ringkasan error di atas setelah dikirim, dengan tautan ke setiap field yang bermasalah.
+- Unggah dokumen menampilkan jenis file yang diterima dan ukuran maksimal (dari `settings`), lalu nama dan ukuran file setelah dipilih.
+
+### Chip status
+
+Teks status selalu ditulis, warna hanya pendukung. Sudut 4px, `text-sm`, tebal 500.
+
+| Kelompok | Warna | Status |
+|---|---|---|
+| Netral | `teks-lembut` di `permukaan-2` | Draft, Selesai, Arsip, Belum |
+| Menunggu tindakan | `warn` | Diajukan, Perlu Revisi, Menunggu Data, Dijadwal Ulang, Review Internal |
+| Berjalan | `info` | Disetujui, Dibuka, Interview, Dijadwalkan, Siap Mulai, Aktif, Dikirim |
+| Tuntas positif | `sukses` | Terpenuhi, Diterima, Data Lengkap, Terverifikasi, Hadir, Ditandatangani |
+| Berhenti | `bahaya` | Ditolak, Kedaluwarsa, Tidak Hadir, Mengundurkan Diri, Dikembalikan, Gagal |
+
+Label status ditulis sama persis dengan dokumen workflow. Nilai di database (`perlu_revisi`) diubah menjadi label tampilan (Perlu Revisi) di satu tempat saja di frontend.
+
+### Dialog, laci, notifikasi
+
+- Dialog untuk konfirmasi dan isian singkat (alasan penolakan, catatan revisi). Bisa ditutup dengan Escape, fokus kembali ke tombol pemicunya.
+- Alasan wajib (tolak, revisi, ubah tanggal PKL, ubah penempatan) ditulis di dialog sebelum aksi dijalankan, sesuai aturan audit log.
+- Notifikasi singkat (toast) hanya untuk konfirmasi berhasil. Kesalahan yang perlu ditindaklanjuti ditampilkan di halaman, bukan di toast yang hilang sendiri.
+
+### Ikon
+
+Ikon dipakai seperlunya: menu sidebar, jenis file, centang di Jejak Tahap, dan pendamping teks error. Ikon tidak berdiri sendiri tanpa label, kecuali tombol yang punya `aria-label` dan tooltip.
+
+Pustaka ikon: **[BELUM DIPUTUSKAN]**. Syaratnya: ketebalan garis serasi dengan IBM Plex Sans, lisensi terbuka, dan bisa diimpor per ikon.
+
+---
+
+## 7. Keadaan layar
+
+Setiap daftar dan halaman data punya empat keadaan. Masing-masing menyebut penyebab dan langkah berikutnya.
+
+| Keadaan | Contoh |
+|---|---|
+| Kosong pertama kali | "Belum ada pengajuan kebutuhan. Buat pengajuan pertama untuk divisi Anda." + tombol **Ajukan kebutuhan** |
+| Kosong karena filter | "Tidak ada pelamar dengan status Interview pada periode ini." + tombol **Hapus filter** |
+| Memuat | Teks "Memuat daftar pelamar…" di area tabel, tanpa kerangka palsu |
+| Gagal | "Daftar tidak dapat dimuat. Periksa koneksi lalu coba lagi." + tombol **Coba lagi** |
+| Tanpa akses | "Halaman ini hanya untuk HRD." + tautan ke beranda |
+| Tautan siswa kedaluwarsa | "Tautan ini sudah tidak berlaku. Hubungi HRD untuk meminta tautan baru." + kontak HRD |
+
+---
+
+## 8. Gerak
+
+MOTION 1: hanya umpan balik dari tindakan pengguna.
+
+| Unsur | Gerak |
+|---|---|
+| Hover, fokus, tekan | Perubahan warna 150ms |
+| Dialog, dropdown | Muncul memudar 150ms |
+| Laci sidebar | Bergeser 200ms |
+| Menyimpan | Teks tombol berubah, tanpa animasi berulang |
+
+Tidak ada animasi berulang, animasi saat menggulir, atau gerak dekoratif. Semua gerak dimatikan jika pengguna memilih `prefers-reduced-motion`.
+
+---
+
+## 9. Tema
+
+- Tiga pilihan di menu pengguna: **Terang**, **Gelap**, **Ikuti sistem** (bawaan). HRD memakai aplikasi seharian, dan warna.md sudah menyiapkan kedua mode.
+- Kedua mode wajib lolos kontras (warna.md bagian 5) dan diuji pada setiap layar.
+- Pilihan tema disimpan di perangkat pengguna.
+
+---
+
+## 10. Bahasa antarmuka
+
+- Bahasa Indonesia baku yang ramah, sapaan "Anda".
+- Istilah mengikuti dokumen workflow: kuota, pengajuan, pelamar, peserta, pembekalan, Master Data, cut-off, WS (Workshop).
+- Kalimat pendek. Pesan menyebut apa yang terjadi dan apa yang bisa dilakukan.
+- Tidak memakai emoji dan tanda pisah panjang di teks antarmuka.
+
+---
+
+## 11. Yang belum ada
+
+| Hal | Sikap sementara |
+|---|---|
+| Logo perusahaan | Pakai tulisan "E-PKL" dengan IBM Plex Sans 600 sampai logo resmi diberikan. Tidak membuat logo sendiri. |
+| Nama perusahaan di portal dan surat | Tulis `[NAMA PERUSAHAAN]` sampai dikonfirmasi |
+| Pustaka ikon | [BELUM DIPUTUSKAN], diputuskan di Fase 0 |
+| Foto atau ilustrasi | Tidak dipakai. Portal publik cukup teks dan data kuota. |
+
+---
+
+## 12. Alasan setiap keputusan
+
+| Keputusan | Alasan |
+|---|---|
+| Biru navigasi + satu primer | Identitas ada di sidebar, perhatian pengguna ada di satu tombol utama. |
+| IBM Plex Sans | Karakter industri dan karakter angka yang tidak tertukar, sesuai data yang banyak berupa kode dan nomor. |
+| Mono hanya untuk nomor | Nomor dokumen adalah alat komunikasi antarpihak, jadi harus mudah dibaca per karakter. |
+| Skala jarak 4px bawaan Tailwind | Satu skala yang sudah dikenal developer, jarak dipakai untuk mengelompokkan. |
+| Input dan tombol 44px | Siswa mengisi formulir di HP, dan ukuran yang sama di desktop menjaga konsistensi. |
+| Kartu tanpa bayangan | Halaman padat tabel tetap tenang. Bayangan hanya menandai benda yang mengambang. |
+| Jejak Tahap | Pekerjaan utama di sistem ini adalah memindahkan berkas antarstatus. |
+| Beranda berupa antrean | Keputusan harian HRD dan Divisi adalah "apa yang saya kerjakan berikutnya". |
+| Dial 1/1/1 | Alat administrasi berisi data pribadi. Ketenangan lebih penting dari kesan. |
