@@ -234,6 +234,20 @@ describe('surat lanjutan dan akhiri PKL', () => {
     expect(await prisma.letter.count({ where: { participantId: b.id } })).toBe(0);
   });
 
+  it('nomor surat tidak bentrok antarjenis, dengan atau tanpa {jenis} di format', async () => {
+    const ctx = await base();
+    const done = await ctx.participant({ masuk: addDays(T, -90), selesai: addDays(T, -1), status: 'selesai' });
+    const gen = () => api().post('/api/v1/letters/generate').set(auth(ctx.hrd.token)).send({ type: 'keterangan_pkl', participantId: done.id });
+    const perm = () => api().post('/api/v1/letters/generate').set(auth(ctx.hrd.token)).send({ type: 'permohonan', schoolId: ctx.school.id, requestId: ctx.rutin.id });
+    const withType = [(await gen()).body.data.nomor, (await perm()).body.data.nomor];
+    expect(withType[0]).toMatch(/^001\/KET\/PKL-HRD\//);
+    expect(withType[1]).toMatch(/^001\/PMH\/PKL-HRD\//);
+    await prisma.setting.create({ data: { key: 'letter_number_format', value: '{nomor}/HRD/{tahun}' } });
+    const shared = [(await gen()).body.data.nomor, (await perm()).body.data.nomor];
+    expect(new Set(shared).size).toBe(2);
+    expect(shared).toEqual([`001/HRD/${T.slice(0, 4)}`, `002/HRD/${T.slice(0, 4)}`]);
+  });
+
   it('filter peserta yang akan selesai dalam N hari', async () => {
     const ctx = await base();
     await ctx.participant({ masuk: addDays(T, -30), selesai: addDays(T, 10), nama: 'Segera' });

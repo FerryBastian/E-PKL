@@ -23,7 +23,7 @@ export function useUrlList(fetcher, { params, limit = 20, sort }) {
     list.value = { ...list.value, state: 'loading' };
     try {
       const { items, meta } = await fetcher({ ...filters.value, limit, sort });
-      list.value = { state: 'ready', items, total: meta.total };
+      list.value = { state: 'ready', items, total: meta.total, meta };
     } catch {
       list.value = { state: 'error', items: [], total: 0 };
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDateLong, formatDateTime, formatNumber, formatTime, maskAccount } from './format';
+import { formatCutoffPeriod, formatDate, formatDateLong, formatDateTime, formatNumber, formatTime, maskAccount } from './format';
 
 describe('format', () => {
   it('tanggal kalender tidak bergeser zona', () => {
@@ -17,5 +17,12 @@ describe('format', () => {
     expect(formatNumber(1250)).toBe('1.250');
     expect(maskAccount('1234567890')).toBe('•••• 7890');
     expect(formatDate(null)).toBe('');
+  });
+});
+
+describe('periode cut-off', () => {
+  it('sesuai format DESIGN.md bagian 3', () => {
+    expect(formatCutoffPeriod('2026-02', '2026-01-26', '2026-02-25')).toBe('Februari 2026 (26 Jan – 25 Feb)');
+    expect(formatCutoffPeriod('2027-01', '2026-12-26', '2027-01-25')).toBe('Januari 2027 (26 Des – 25 Jan)');
   });
 });

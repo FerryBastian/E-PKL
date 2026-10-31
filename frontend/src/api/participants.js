@@ -7,3 +7,4 @@ export const verifyDocument = (id, type, body) => api(`/participants/${id}/docum
 export const markDataComplete = (id) => api(`/participants/${id}/data-complete`, { method: 'POST' });
 export const resendDataLink = (id) => apiWithMessage(`/participants/${id}/data-link`, { method: 'POST' });
 export const participantHistory = (id) => apiList(withQuery('/audit-logs', { entity: 'participants', entityId: id, limit: 50, sort: '-createdAt' }));
+export const endParticipation = (id, body) => api(`/participants/${id}/end`, { method: 'POST', body });

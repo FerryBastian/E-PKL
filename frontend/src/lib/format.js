@@ -30,3 +30,11 @@ export const maskAccount = (value) => (value ? `•••• ${String(value).sli
 
 // 26 Jan 2026 sampai 25 Jul 2026; kosong jika salah satu tanggal belum diisi.
 export const formatPeriod = (start, end) => (start && end ? `${formatDate(start)} sampai ${formatDate(end)}` : '');
+
+const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+// Februari 2026 (26 Jan – 25 Feb), format periode cut-off di DESIGN.md bagian 3.
+export function formatCutoffPeriod(period, start, end) {
+  const [year, month] = period.split('-').map(Number);
+  const short = (value) => format(value, { day: 'numeric', month: 'short' });
+  return `${MONTHS[month - 1]} ${year} (${short(start)} – ${short(end)})`;
+}

@@ -18,14 +18,17 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'
 const longDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   .format(new Date(`${value}T00:00:00Z`));
 
-// Nomor surat resmi mengikuti settings.letter_number_format (A17). Urutan dihitung per jenis surat per tahun.
+const TYPE_CODES = { balasan: 'BLS', permohonan: 'PMH', keterangan_pkl: 'KET', pengembalian: 'PGB', perpanjangan: 'PPJ' };
+
+// Nomor surat resmi mengikuti settings.letter_number_format (A17). Jika format memuat {jenis}, urutan dihitung per
+// jenis per tahun; jika tidak, semua jenis memakai satu urutan bersama supaya nomor tidak bentrok antarjenis.
 export async function nextLetterNumber(tx, type, date = today()) {
   const year = Number(date.slice(0, 4));
-  const number = await nextSequence(tx, `SURAT-${type}`, year);
   const format = await settings.get('letter_number_format', tx);
+  const number = await nextSequence(tx, format.includes('{jenis}') ? `SURAT-${type}` : 'SURAT', year);
   return format
     .replaceAll('{nomor}', String(number).padStart(3, '0'))
-    .replaceAll('{jenis}', type.toUpperCase())
+    .replaceAll('{jenis}', TYPE_CODES[type])
     .replaceAll('{bulan_romawi}', ROMAN[Number(date.slice(5, 7)) - 1])
     .replaceAll('{tahun}', String(year));
 }

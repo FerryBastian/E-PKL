@@ -5,6 +5,7 @@ export const statuses = {
   diajukan: { label: 'Diajukan', tone: 'warn' },
   perlu_revisi: { label: 'Perlu Revisi', tone: 'warn' },
   disetujui: { label: 'Disetujui', tone: 'info' },
+  disetujui_divisi: { label: 'Disetujui Divisi', tone: 'warn' },
   ditolak: { label: 'Ditolak', tone: 'bahaya' },
   dibuka: { label: 'Dibuka', tone: 'info' },
   terpenuhi: { label: 'Terpenuhi', tone: 'sukses' },

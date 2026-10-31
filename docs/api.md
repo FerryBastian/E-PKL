@@ -99,7 +99,7 @@ Akun sekolah yang belum disetujui mendapat `ACCOUNT_PENDING` (403) saat masuk.
 | `POST /application-students/:id/reject` | admin, hrd | Body `{ alasan }`. Dari Pengajuan Masuk atau Interview; jadwal interview yang tersisa dibatalkan; email ke siswa dan pemohon |
 | `GET /letters`, `GET /letters/:id` | admin, hrd | Query `page, limit, search, sort, type`. Setiap surat membawa `deliveries` dengan status dari outbox |
 
-Nomor surat mengikuti `settings.letter_number_format` (bawaan `{nomor}/PKL-HRD/{bulan_romawi}/{tahun}`, urutan per jenis per tahun). Kop dan penanda tangan dari `settings.company_profile`. Template isi di tabel `letter_templates`, dengan cadangan `backend/src/config/letter-templates.js`.
+Nomor surat mengikuti `settings.letter_number_format` (bawaan `{nomor}/{jenis}/PKL-HRD/{bulan_romawi}/{tahun}`, kode jenis BLS, PMH, KET, PGB, PPJ; urutan per jenis per tahun bila format memuat `{jenis}`, satu urutan bersama bila tidak). Kop dan penanda tangan dari `settings.company_profile`. Template isi di tabel `letter_templates`, dengan cadangan `backend/src/config/letter-templates.js`.
 
 ## Endpoint Fase 5
 

@@ -30,6 +30,32 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 7 frontend: Data PKL, perpanjangan, surat lanjutan; perbaikan nomor surat
+
+**Ruang lingkup:** frontend | backend | docs
+
+**Alasan:** menyelesaikan Fase 7 (instruksi bagian 10): tabel PKL Berjalan dan PKL Kunci dengan filter dan ekspor, formulir perpanjangan, daftar surat; ditambah perbaikan bug penomoran surat yang ditemukan klik-tembus.
+
+**Perubahan:**
+
+- `frontend/src/views/laporan/ReportsView.vue`: Data PKL Berjalan (per tahun) dan PKL Kunci (per periode cut-off, judul "Februari 2026 (26 Jan – 25 Feb)"), filter, kolom instruksi 7.6, unduh Excel dan CSV; akun Divisi melihat divisinya saja tanpa filter divisi/sekolah.
+- `frontend/src/views/perpanjangan/ExtensionsView.vue`: pengajuan yang menunggu peran pengguna (Divisi atau HRD), setujui dan tolak beralasan.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: bagian "Surat dan tindakan lanjut" (ajukan perpanjangan, buat surat keterangan PKL, akhiri PKL dengan status Dikembalikan/Mengundurkan Diri, daftar surat peserta dengan setujui, kirim, unduh).
+- `frontend/src/views/surat/LettersView.vue`: filter status, buat surat permohonan (sekolah dan kuota), setujui dan kirim per surat.
+- `frontend/src/views/HomeView.vue`: antrean perpanjangan untuk HRD dan Divisi, peserta Divisi yang selesai dalam 14 hari.
+- `frontend/src/api/reports.js`, `extensions.js`, fungsi surat dan akhiri PKL; menu "Data PKL" dan "Perpanjangan"; `formatCutoffPeriod`; `useUrlList` menyimpan `meta`; label Disetujui Divisi.
+- `backend/src/modules/letters/letters.service.js`, `backend/src/config/settings-definitions.js`: format nomor surat bawaan memuat `{jenis}`; format tanpa `{jenis}` memakai satu urutan bersama.
+- `backend/tests/`: test nomor surat antarjenis; ekspektasi nomor balasan disesuaikan.
+- `docs/api.md`: format nomor surat.
+
+**Verifikasi:** `npm test --workspace=backend`: 125 lulus. `npm test --workspace=frontend`: 13 lulus. `npm run lint`: bersih. `npm run build`: berhasil. Klik-tembus Playwright dengan HRD dan Divisi bergantian (1280px dan 390px): 23/23 lulus, mencakup PKL Berjalan, PKL Kunci, unduh CSV dan XLSX, perpanjangan dari HRD ke Divisi ke HRD dengan surat terkirim dan riwayat beralasan, surat keterangan draft-setujui-kirim, akhiri PKL dengan surat pengembalian, surat permohonan, antrean beranda, tanpa overflow, kontrol minimal 44px, tanpa error JavaScript. Data uji dihapus dari `pkl_db`.
+
+**Catatan:**
+
+- Bug penomoran surat (ditemukan klik-tembus): urutan per jenis dengan format tanpa jenis membuat surat berbeda jenis bernomor sama dan gagal disimpan. Di `pkl_db`, nilai `letter_number_format` yang masih bawaan lama diperbarui ke format baru.
+- Nama file unduhan PKL Berjalan sempat memakai periode cut-off; sudah diperbaiki.
+- Kriteria "Selesai bila" Fase 7 terpenuhi: unit test cut-off lulus, pengingat H-14 tidak mengirim ganda, perpanjangan mengubah tanggal selesai dan tercatat di audit log.
+
 ## 2026-10-31: Fase 7 backend: PKL Berjalan/Kunci, job harian, perpanjangan, surat lanjutan
 
 **Ruang lingkup:** backend | docs

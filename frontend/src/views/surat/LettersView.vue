@@ -2,7 +2,11 @@
 import { ref } from 'vue';
 import Download from '@carbon/icons/es/download/16';
 import { downloadFile } from '../../api/files';
-import { listLetters } from '../../api/letters';
+import { approveLetter, generateLetter, listLetters, sendLetter } from '../../api/letters';
+import { listRequests } from '../../api/requests';
+import { listSchools } from '../../api/schools';
+import BaseDialog from '../../components/BaseDialog.vue';
+import { useToastStore } from '../../stores/toast';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
@@ -16,14 +20,69 @@ import { formatDate } from '../../lib/format';
 import { letterTypeLabels } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 
+const toast = useToastStore();
+const statusOptions = [{ value: '', label: 'Semua status' }, { value: 'draft', label: 'Draft' }, { value: 'disetujui', label: 'Disetujui' }, { value: 'terkirim', label: 'Terkirim' }];
 const typeOptions = [{ value: '', label: 'Semua jenis' }, ...Object.entries(letterTypeLabels).map(([value, label]) => ({ value, label }))];
 const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
-  ({ type, search, page, limit }) => listLetters({ type, search, page, limit, sort: '-createdAt' }),
-  { params: { type: 'jenis', search: 'cari' } },
+  ({ type, status, search, page, limit }) => listLetters({ type, status, search, page, limit, sort: '-createdAt' }),
+  { params: { type: 'jenis', status: 'status', search: 'cari' } },
 );
 const searchText = ref(filters.value.search);
 
 const downloadError = ref('');
+const busy = ref('');
+async function act(key, fn, message) {
+  downloadError.value = '';
+  busy.value = key;
+  try {
+    await fn();
+    toast.success(message);
+    await load();
+  } catch (error) {
+    downloadError.value = error.message;
+  } finally {
+    busy.value = '';
+  }
+}
+
+// Surat permohonan peserta ke sekolah: pilih sekolah dan kuota yang sudah disetujui atau dibuka.
+const dialog = ref(false);
+const form = ref({ schoolId: null, requestId: null });
+const choices = ref({ schools: [], quotas: [] });
+const formError = ref('');
+const saving = ref(false);
+async function openPermohonan() {
+  form.value = { schoolId: null, requestId: null };
+  formError.value = '';
+  dialog.value = true;
+  try {
+    const [schools, quotas] = await Promise.all([listSchools({ limit: 100, sort: 'name' }), listRequests({ limit: 100, sort: '-updatedAt' })]);
+    choices.value = {
+      schools: schools.items.map((x) => ({ value: x.id, label: x.name })),
+      quotas: quotas.items.filter((q) => ['disetujui', 'dibuka'].includes(q.status)).map((q) => ({ value: q.id, label: `${q.nomor}, ${q.division.name}${q.workshop ? ` ${q.workshop.name}` : ''}` })),
+    };
+  } catch (error) {
+    formError.value = error.message;
+  }
+}
+async function savePermohonan() {
+  formError.value = '';
+  if (!form.value.schoolId || !form.value.requestId) {
+    formError.value = 'Pilih sekolah dan kuota.';
+    return;
+  }
+  saving.value = true;
+  try {
+    const { message } = await generateLetter({ type: 'permohonan', ...form.value });
+    toast.success(message);
+    dialog.value = false;
+    await load();
+  } catch (error) {
+    formError.value = error.message;
+  } finally {
+    saving.value = false;
+  }
+}
 async function download(letter) {
   downloadError.value = '';
   try {
@@ -55,6 +114,18 @@ async function download(letter) {
       </BaseField>
       <BaseField
         v-slot="field"
+        label="Status"
+      >
+        <SelectInput
+          :id="field.id"
+          :model-value="filters.status"
+          :options="statusOptions"
+          class="sm:w-40"
+          @update:model-value="apply({ status: $event })"
+        />
+      </BaseField>
+      <BaseField
+        v-slot="field"
         label="Cari nomor, peserta, atau sekolah"
       >
         <div class="flex gap-2">
@@ -73,6 +144,12 @@ async function download(letter) {
         </div>
       </BaseField>
     </form>
+    <BaseButton
+      class="self-start max-sm:w-full"
+      @click="openPermohonan"
+    >
+      Buat surat permohonan
+    </BaseButton>
     <InlineAlert
       v-if="downloadError"
       tone="bahaya"
@@ -104,7 +181,7 @@ async function download(letter) {
       <StateMessage
         v-else-if="!list.items.length"
         kind="empty"
-        :message="hasFilter ? 'Tidak ada surat yang cocok dengan filter ini.' : 'Belum ada surat. Surat balasan dibuat otomatis saat pelamar diterima.'"
+        :message="hasFilter ? 'Tidak ada surat yang cocok dengan filter ini.' : 'Belum ada surat. Surat balasan dibuat otomatis saat pelamar diterima; surat lain dibuat dari halaman ini atau detail peserta.'"
       >
         <BaseButton
           v-if="hasFilter"
@@ -134,6 +211,30 @@ async function download(letter) {
                 {{ letter.deliveries.filter((x) => x.status === 'sent').length }} dari {{ letter.deliveries.length }} email terkirim
               </span>
             </div>
+            <div class="flex flex-col gap-2 sm:flex-row">
+              <BaseButton
+                v-if="letter.status === 'draft'"
+                variant="secondary"
+                compact
+                :loading="busy === `a${letter.id}`"
+                loading-text="Menyimpan…"
+                :aria-label="`Setujui surat ${letter.nomor}`"
+                @click="act(`a${letter.id}`, () => approveLetter(letter.id), 'Surat disetujui.')"
+              >
+                Setujui
+              </BaseButton>
+              <BaseButton
+                v-if="letter.status === 'disetujui'"
+                variant="secondary"
+                compact
+                :loading="busy === `s${letter.id}`"
+                loading-text="Mengirim…"
+                :aria-label="`Kirim surat ${letter.nomor}`"
+                @click="act(`s${letter.id}`, () => sendLetter(letter.id), 'Surat dikirim ke penerima.')"
+              >
+                Kirim
+              </BaseButton>
+            </div>
             <BaseButton
               variant="secondary"
               compact
@@ -153,5 +254,62 @@ async function download(letter) {
         />
       </template>
     </section>
+    <BaseDialog
+      v-model:open="dialog"
+      title="Buat surat permohonan peserta PKL"
+    >
+      <form
+        class="flex flex-col gap-4"
+        novalidate
+        @submit.prevent="savePermohonan"
+      >
+        <p class="text-base text-teks">
+          Surat dibuat sebagai draft berisi penempatan, jurusan, jumlah, periode, dan batas pendaftaran dari kuota yang dipilih.
+        </p>
+        <InlineAlert
+          v-if="formError"
+          tone="bahaya"
+        >
+          {{ formError }}
+        </InlineAlert>
+        <BaseField
+          v-slot="field"
+          label="Sekolah tujuan"
+        >
+          <SelectInput
+            :id="field.id"
+            v-model="form.schoolId"
+            :options="choices.schools"
+            placeholder="Pilih sekolah"
+          />
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Kuota"
+        >
+          <SelectInput
+            :id="field.id"
+            v-model="form.requestId"
+            :options="choices.quotas"
+            placeholder="Pilih kuota yang disetujui atau dibuka"
+          />
+        </BaseField>
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="dialog = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            type="submit"
+            :loading="saving"
+            loading-text="Membuat…"
+          >
+            Buat draft surat
+          </BaseButton>
+        </div>
+      </form>
+    </BaseDialog>
   </div>
 </template>

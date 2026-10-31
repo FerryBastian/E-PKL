@@ -5,6 +5,8 @@ import Download from '@carbon/icons/es/download/16';
 import { downloadFile } from '../../api/files';
 import * as participantsApi from '../../api/participants';
 import { setDbisActivation } from '../../api/dbis';
+import { createExtension } from '../../api/extensions';
+import { approveLetter, generateLetter, listLetters, sendLetter } from '../../api/letters';
 import { listDivisions } from '../../api/references';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
@@ -20,7 +22,8 @@ import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatDateTime, formatPeriod } from '../../lib/format';
-import { documentLabels, ownerLabels, participantSteps, statusLabel } from '../../lib/status';
+import { documentLabels, letterTypeLabels, ownerLabels, participantSteps, statusLabel } from '../../lib/status';
+import { today } from '../../lib/today';
 import { useToastStore } from '../../stores/toast';
 
 const route = useRoute();
@@ -148,6 +151,76 @@ function describe(entry) {
 watch(() => page.value.history, async (history) => {
   if (history.some((h) => h.action === 'update_penempatan') && !divisions.value.length) divisions.value = (await listDivisions({ includeInactive: 'true' }).catch(() => ({ items: [] }))).items;
 });
+
+// Surat dan tindakan lanjut (Fase 7).
+const letterList = ref([]);
+async function loadLetters() {
+  letterList.value = (await listLetters({ participantId: id.value, limit: 50, sort: '-createdAt' }).catch(() => ({ items: [] }))).items;
+}
+watch(id, loadLetters, { immediate: true });
+const canExtend = computed(() => ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'].includes(p.value.status) && p.value.tanggalSelesai >= today());
+const canEnd = computed(() => ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'].includes(p.value.status));
+async function letterAction(key, fn, message) {
+  actionError.value = '';
+  busy.value = key;
+  try {
+    await fn();
+    await loadLetters();
+    toast.success(message);
+  } catch (error) {
+    actionError.value = error.message;
+  } finally {
+    busy.value = '';
+  }
+}
+const makeCertificate = () => letterAction('keterangan', () => generateLetter({ type: 'keterangan_pkl', participantId: id.value }), 'Surat keterangan dibuat sebagai draft. Setujui lalu kirim.');
+const approveOne = (letter) => letterAction(`approve-${letter.id}`, () => approveLetter(letter.id), 'Surat disetujui.');
+const sendOne = (letter) => letterAction(`send-${letter.id}`, () => sendLetter(letter.id), 'Surat dikirim ke peserta dan sekolah.');
+
+const extDialog = ref(false);
+const ext = reactive({ tanggalSelesaiBaru: '', alasan: '', saving: false, error: '', errors: {} });
+function openExtension() {
+  Object.assign(ext, { tanggalSelesaiBaru: '', alasan: '', saving: false, error: '', errors: {} });
+  extDialog.value = true;
+}
+async function saveExtension() {
+  ext.saving = true;
+  ext.error = '';
+  ext.errors = {};
+  try {
+    const { message } = await createExtension({ participantId: id.value, tanggalSelesaiBaru: ext.tanggalSelesaiBaru, alasan: ext.alasan });
+    toast.success(`${message} Menunggu persetujuan Divisi.`);
+    extDialog.value = false;
+  } catch (error) {
+    if (error.details) ext.errors = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
+    else ext.error = error.message;
+  } finally {
+    ext.saving = false;
+  }
+}
+
+const endDialog = ref(false);
+const ending = reactive({ status: 'dikembalikan', alasan: '', saving: false, error: '', fieldError: '' });
+function openEnd() {
+  Object.assign(ending, { status: 'dikembalikan', alasan: '', saving: false, error: '', fieldError: '' });
+  endDialog.value = true;
+}
+async function saveEnd() {
+  ending.saving = true;
+  ending.error = '';
+  ending.fieldError = '';
+  try {
+    await refresh(await participantsApi.endParticipation(id.value, { status: ending.status, alasan: ending.alasan }));
+    await loadLetters();
+    toast.success(ending.status === 'dikembalikan' ? 'Peserta dikembalikan. Periksa surat pengembalian lalu kirim.' : 'Peserta dicatat mengundurkan diri.');
+    endDialog.value = false;
+  } catch (error) {
+    if (error.details) ending.fieldError = error.details.find((d) => d.field === 'alasan')?.message ?? error.details[0].message;
+    else ending.error = error.message;
+  } finally {
+    ending.saving = false;
+  }
+}
 </script>
 
 <template>
@@ -428,6 +501,105 @@ watch(() => page.value.history, async (history) => {
       </section>
 
       <section
+        aria-labelledby="judul-surat"
+        class="rounded-lg border border-garis bg-permukaan"
+      >
+        <div class="flex flex-col gap-3 border-b border-garis px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6">
+          <h3
+            id="judul-surat"
+            class="text-lg font-semibold"
+          >
+            Surat dan tindakan lanjut
+          </h3>
+          <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <BaseButton
+              v-if="canExtend"
+              variant="secondary"
+              compact
+              @click="openExtension"
+            >
+              Ajukan perpanjangan
+            </BaseButton>
+            <BaseButton
+              v-if="['aktif', 'selesai'].includes(p.status)"
+              variant="secondary"
+              compact
+              :loading="busy === 'keterangan'"
+              loading-text="Membuat…"
+              @click="makeCertificate"
+            >
+              Buat surat keterangan PKL
+            </BaseButton>
+            <BaseButton
+              v-if="canEnd"
+              variant="text"
+              compact
+              @click="openEnd"
+            >
+              Akhiri PKL
+            </BaseButton>
+          </div>
+        </div>
+        <p
+          v-if="!letterList.length"
+          class="px-4 py-4 text-base text-teks-lembut md:px-6"
+        >
+          Belum ada surat untuk peserta ini.
+        </p>
+        <ul
+          v-else
+          class="divide-y divide-garis"
+        >
+          <li
+            v-for="letter in letterList"
+            :key="letter.id"
+            class="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6"
+          >
+            <div class="flex flex-col gap-1">
+              <span class="flex flex-wrap items-center gap-2">
+                <StatusChip :value="letter.status" />
+                <span class="text-sm font-medium text-teks">{{ letterTypeLabels[letter.type] }}</span>
+                <span class="font-mono text-sm text-teks-lembut">{{ letter.nomor }}</span>
+              </span>
+              <span
+                v-if="letter.deliveries.length"
+                class="text-sm text-teks-lembut"
+              >{{ letter.deliveries.filter((x) => x.status === 'sent').length }} dari {{ letter.deliveries.length }} email terkirim</span>
+            </div>
+            <div class="flex flex-col gap-2 sm:flex-row">
+              <BaseButton
+                variant="text"
+                compact
+                @click="download(letter.file)"
+              >
+                Unduh PDF
+              </BaseButton>
+              <BaseButton
+                v-if="letter.status === 'draft'"
+                variant="secondary"
+                compact
+                :loading="busy === `approve-${letter.id}`"
+                loading-text="Menyimpan…"
+                @click="approveOne(letter)"
+              >
+                Setujui
+              </BaseButton>
+              <BaseButton
+                v-if="letter.status === 'disetujui'"
+                variant="secondary"
+                compact
+                :loading="busy === `send-${letter.id}`"
+                loading-text="Mengirim…"
+                @click="sendOne(letter)"
+              >
+                Kirim
+              </BaseButton>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section
         aria-labelledby="judul-riwayat"
         class="rounded-lg border border-garis bg-permukaan"
       >
@@ -599,6 +771,141 @@ watch(() => page.value.history, async (history) => {
             loading-text="Menyimpan…"
           >
             Simpan perubahan
+          </BaseButton>
+        </div>
+      </form>
+    </BaseDialog>
+    <BaseDialog
+      v-model:open="extDialog"
+      title="Ajukan perpanjangan PKL"
+    >
+      <form
+        class="flex flex-col gap-4"
+        novalidate
+        @submit.prevent="saveExtension"
+      >
+        <p class="text-base text-teks">
+          Perpanjangan perlu disetujui Divisi lalu HRD. Setelah disetujui, tanggal selesai berubah dan surat perpanjangan dikirim ke peserta dan sekolah.
+        </p>
+        <InlineAlert
+          v-if="ext.error"
+          tone="bahaya"
+        >
+          {{ ext.error }}
+        </InlineAlert>
+        <BaseField
+          v-slot="field"
+          label="Tanggal selesai baru"
+          :hint="p ? `Sekarang ${formatDate(p.tanggalSelesai)}.` : ''"
+          :error="ext.errors.tanggalSelesaiBaru"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="ext.tanggalSelesaiBaru"
+            type="date"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Alasan perpanjangan"
+          :error="ext.errors.alasan"
+        >
+          <TextArea
+            :id="field.id"
+            v-model="ext.alasan"
+            :rows="3"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="extDialog = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            type="submit"
+            :loading="ext.saving"
+            loading-text="Mengajukan…"
+          >
+            Ajukan perpanjangan
+          </BaseButton>
+        </div>
+      </form>
+    </BaseDialog>
+
+    <BaseDialog
+      v-model:open="endDialog"
+      title="Akhiri PKL sebelum waktunya"
+    >
+      <form
+        class="flex flex-col gap-4"
+        novalidate
+        @submit.prevent="saveEnd"
+      >
+        <InlineAlert
+          v-if="ending.error"
+          tone="bahaya"
+        >
+          {{ ending.error }}
+        </InlineAlert>
+        <fieldset class="flex flex-col">
+          <legend class="mb-1.5 text-sm font-medium text-teks-lembut">
+            Status akhir
+          </legend>
+          <label class="flex min-h-11 items-start gap-3 py-2 text-base text-teks">
+            <input
+              v-model="ending.status"
+              type="radio"
+              value="dikembalikan"
+              class="mt-1 size-4 accent-primer"
+            >
+            <span>Dikembalikan ke sekolah <span class="block text-sm text-teks-lembut">Surat pengembalian dibuat sebagai draft untuk diperiksa lalu dikirim.</span></span>
+          </label>
+          <label class="flex min-h-11 items-start gap-3 py-2 text-base text-teks">
+            <input
+              v-model="ending.status"
+              type="radio"
+              value="mengundurkan_diri"
+              class="mt-1 size-4 accent-primer"
+            >
+            <span>Mengundurkan diri</span>
+          </label>
+        </fieldset>
+        <BaseField
+          v-slot="field"
+          label="Alasan"
+          :error="ending.fieldError"
+        >
+          <TextArea
+            :id="field.id"
+            v-model="ending.alasan"
+            :rows="3"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <p class="text-sm text-teks-lembut">
+          Kuota tidak dibuka lagi otomatis. Status ini tidak bisa dibatalkan dari aplikasi.
+        </p>
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="endDialog = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            type="submit"
+            variant="danger"
+            :loading="ending.saving"
+            loading-text="Menyimpan…"
+          >
+            Akhiri PKL
           </BaseButton>
         </div>
       </form>

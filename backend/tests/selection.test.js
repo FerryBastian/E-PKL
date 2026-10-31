@@ -112,7 +112,7 @@ describe('penerimaan', () => {
     expect((await prisma.placementRequest.findUnique({ where: { id: ctx.quota.id } })).status).toBe('terpenuhi');
 
     const [letter] = res.body.data.letters;
-    expect(letter).toMatchObject({ type: 'balasan', nomor: `001/PKL-HRD/${ROMAN}/${YEAR}`, status: 'terkirim' });
+    expect(letter).toMatchObject({ type: 'balasan', nomor: `001/BLS/PKL-HRD/${ROMAN}/${YEAR}`, status: 'terkirim' });
     expect(letter.deliveries.map((x) => x.recipient).sort()).toEqual(['guru@smk.test', 'siswa1@uji.test']);
     const file = await prisma.file.findUnique({ where: { id: letter.fileId } });
     expect(readFileSync(resolveStoredPath(file.storedPath)).subarray(0, 5).toString()).toBe('%PDF-');
@@ -147,7 +147,7 @@ describe('penerimaan', () => {
     for (const s of ctx.students) await schedule(ctx, s.id);
     const nomor = [];
     for (const s of ctx.students) nomor.push((await accept(ctx, s.id)).body.data.letters[0].nomor);
-    expect(nomor).toEqual([`001/PKL-HRD/${ROMAN}/${YEAR}`, `002/PKL-HRD/${ROMAN}/${YEAR}`]);
+    expect(nomor).toEqual([`001/BLS/PKL-HRD/${ROMAN}/${YEAR}`, `002/BLS/PKL-HRD/${ROMAN}/${YEAR}`]);
     const quota = (await api().get('/api/v1/public/quotas')).body.data[0];
     expect(quota).toMatchObject({ jumlah: 3, sisa: 1 });
     const letters = await api().get('/api/v1/letters?type=balasan').set(auth(ctx.hrd.token));
@@ -165,7 +165,7 @@ describe('penerimaan', () => {
     const withAttachment = sent.filter((m) => m.attachments.length);
     expect(withAttachment.map((m) => m.to).sort()).toEqual(['guru@smk.test', 'siswa1@uji.test']);
     expect(withAttachment[0].attachments[0]).toMatchObject({ contentType: 'application/pdf' });
-    expect(withAttachment[0].attachments[0].filename).toMatch(/^Surat-balasan-001-PKL-HRD-/);
+    expect(withAttachment[0].attachments[0].filename).toMatch(/^Surat-balasan-001-BLS-PKL-HRD-/);
     expect(existsSync(withAttachment[0].attachments[0].path)).toBe(true);
   });
 });

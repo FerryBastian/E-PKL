@@ -1,6 +1,7 @@
 <script setup>
 import { listApplicants } from '../api/applicants';
 import { listApplications } from '../api/applications';
+import { listExtensions } from '../api/extensions';
 import { listOutbox } from '../api/notifications';
 import { listParticipants } from '../api/participants';
 import { listRequests } from '../api/requests';
@@ -41,6 +42,14 @@ const loadNeedOrientation = async () => {
   const { items, meta } = await listParticipants({ pembekalan: 'belum', limit: 5, sort: 'tanggalMasuk' });
   return { items, total: meta.total };
 };
+const extensionsWith = (status) => async () => {
+  const { items, meta } = await listExtensions({ status, limit: 5, sort: 'createdAt' });
+  return { items, total: meta.total };
+};
+const loadEndingSoon = async () => {
+  const { items, meta } = await listParticipants({ selesaiDalam: 14, limit: 5, sort: 'tanggalMasuk' });
+  return { items, total: meta.total };
+};
 const loadPendingAccounts = async () => {
   const items = await listPendingSchoolAccounts();
   return { items: items.slice(0, 5), total: items.length };
@@ -59,6 +68,25 @@ const requestTitle = (r) => [r.division.name, r.workshop?.name].filter(Boolean).
     </p>
 
     <template v-if="isStaff">
+      <QueueCard
+        title="Perpanjangan menunggu persetujuan HRD"
+        :load="extensionsWith('disetujui_divisi')"
+        :to="{ name: 'perpanjangan' }"
+        link-label="Buka Perpanjangan"
+        loading-message="Memuat pengajuan perpanjangan…"
+        empty-message="Tidak ada perpanjangan yang menunggu persetujuan HRD."
+      >
+        <template #item="{ item }">
+          <RouterLink
+            :to="{ name: 'perpanjangan' }"
+            class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+          >
+            <span class="text-sm font-medium text-primer">{{ item.participant.nama }}, {{ item.participant.division.name }}</span>
+            <span class="text-sm tabular-nums text-teks-lembut">Sampai {{ formatDate(item.tanggalSelesaiBaru) }}</span>
+          </RouterLink>
+        </template>
+      </QueueCard>
+
       <QueueCard
         title="Pelamar baru belum diproses"
         :load="applicantsWith('pengajuan_masuk')"
@@ -229,6 +257,41 @@ const requestTitle = (r) => [r.division.name, r.workshop?.name].filter(Boolean).
 
     <template v-else-if="isDivisi">
       <QueueCard
+        title="Perpanjangan menunggu persetujuan Anda"
+        :load="extensionsWith('diajukan')"
+        :to="{ name: 'perpanjangan' }"
+        link-label="Buka Perpanjangan"
+        loading-message="Memuat pengajuan perpanjangan…"
+        empty-message="Tidak ada perpanjangan yang menunggu persetujuan divisi Anda."
+      >
+        <template #item="{ item }">
+          <RouterLink
+            :to="{ name: 'perpanjangan' }"
+            class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+          >
+            <span class="text-sm font-medium text-primer">{{ item.participant.nama }}, {{ item.participant.division.name }}</span>
+            <span class="text-sm tabular-nums text-teks-lembut">Sampai {{ formatDate(item.tanggalSelesaiBaru) }}</span>
+          </RouterLink>
+        </template>
+      </QueueCard>
+
+      <QueueCard
+        title="Peserta selesai dalam 14 hari"
+        :load="loadEndingSoon"
+        :to="{ name: 'laporan' }"
+        link-label="Buka Data PKL"
+        loading-message="Memuat peserta yang akan selesai…"
+        empty-message="Tidak ada peserta divisi Anda yang selesai dalam 14 hari."
+      >
+        <template #item="{ item }">
+          <div class="flex flex-col gap-0.5 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6">
+            <span class="text-sm font-medium text-teks">{{ item.nama }}, {{ item.school.name }}</span>
+            <span class="text-sm tabular-nums text-teks-lembut">Selesai {{ formatDate(item.tanggalSelesai) }}</span>
+          </div>
+        </template>
+      </QueueCard>
+
+      <QueueCard
         title="Pengajuan perlu revisi"
         :load="requestsWith('perlu_revisi', '-updatedAt')"
         :to="{ name: 'kebutuhan', query: { status: 'perlu_revisi' } }"
@@ -263,9 +326,6 @@ const requestTitle = (r) => [r.division.name, r.workshop?.name].filter(Boolean).
           </RouterLink>
         </template>
       </QueueCard>
-      <p class="max-w-prose text-sm text-teks-lembut">
-        Peserta yang akan selesai dan perpanjangan yang menunggu persetujuan akan muncul di sini setelah fitur penerimaan peserta tersedia.
-      </p>
     </template>
 
     <QueueCard

@@ -59,8 +59,8 @@ export const settingDefinitions = {
     schema: z.number().int().min(7).max(730),
   },
   letter_number_format: {
-    value: '{nomor}/PKL-HRD/{bulan_romawi}/{tahun}',
-    description: 'Format nomor surat. {nomor} urutan 3 digit per jenis per tahun, {jenis}, {bulan_romawi}, {tahun}. Sementara, sampai HRD menetapkan format resmi (A17).',
+    value: '{nomor}/{jenis}/PKL-HRD/{bulan_romawi}/{tahun}',
+    description: 'Format nomor surat. {nomor} urutan 3 digit, {jenis} kode jenis surat (BLS, PMH, KET, PGB, PPJ), {bulan_romawi}, {tahun}. Tanpa {jenis}, semua jenis memakai satu urutan. Sementara, sampai HRD menetapkan format resmi (A17).',
     schema: z.string().trim().min(5).max(80).refine((value) => value.includes('{nomor}'), { message: 'Format wajib memuat {nomor}.' }),
   },
   company_profile: {

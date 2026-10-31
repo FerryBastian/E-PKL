@@ -98,6 +98,18 @@ const routes = [
     meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Master Data PKL', menu: 'peserta' },
   },
   {
+    path: '/laporan',
+    name: 'laporan',
+    component: () => import('../views/laporan/ReportsView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi'], title: 'Data PKL' },
+  },
+  {
+    path: '/perpanjangan',
+    name: 'perpanjangan',
+    component: () => import('../views/perpanjangan/ExtensionsView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi'], title: 'Perpanjangan PKL' },
+  },
+  {
     path: '/pembekalan',
     name: 'pembekalan',
     component: () => import('../views/pembekalan/OrientationsView.vue'),
