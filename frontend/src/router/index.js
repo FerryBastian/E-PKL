@@ -20,6 +20,48 @@ const routes = [
   },
   { path: '/', name: 'beranda', component: HomeView, meta: { layout: 'app', title: 'Beranda' } },
   {
+    path: '/sekolah',
+    name: 'sekolah',
+    component: () => import('../views/admin/SchoolsView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Sekolah dan MOU' },
+  },
+  {
+    path: '/sekolah/baru',
+    name: 'sekolah-baru',
+    component: () => import('../views/admin/SchoolCreateView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Tambah sekolah', menu: 'sekolah' },
+  },
+  {
+    path: '/sekolah/:id(\\d+)',
+    name: 'sekolah-detail',
+    component: () => import('../views/admin/SchoolDetailView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Sekolah dan MOU', menu: 'sekolah' },
+  },
+  {
+    path: '/proposal-mou',
+    name: 'proposal-mou',
+    component: () => import('../views/admin/ProposalsView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Proposal MOU' },
+  },
+  {
+    path: '/proposal-mou/:id(\\d+)',
+    name: 'proposal-mou-detail',
+    component: () => import('../views/admin/ProposalDetailView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Proposal MOU', menu: 'proposal-mou' },
+  },
+  {
+    path: '/referensi',
+    name: 'referensi',
+    component: () => import('../views/admin/ReferencesView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Referensi' },
+  },
+  {
+    path: '/pengguna',
+    name: 'pengguna',
+    component: () => import('../views/admin/UsersView.vue'),
+    meta: { layout: 'app', roles: ['admin'], title: 'Pengguna' },
+  },
+  {
     path: '/notifikasi',
     name: 'notifikasi',
     component: () => import('../views/admin/NotificationsView.vue'),

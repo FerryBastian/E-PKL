@@ -19,7 +19,7 @@ export function withQuery(path, params = {}) {
 // Body objek dikirim sebagai JSON; FormData (unggah file) dikirim multipart dan boundary-nya diatur browser.
 // Error membawa pesan dari API beserta status, code, dan details per field.
 async function request(path, options = {}, canRetry = true) {
-  const { skipRefresh, ...fetchOptions } = options;
+  const { skipRefresh, raw, ...fetchOptions } = options;
   const isForm = fetchOptions.body instanceof FormData;
   const headers = {
     ...(isForm || fetchOptions.body === undefined ? {} : { 'Content-Type': 'application/json' }),
@@ -38,6 +38,7 @@ async function request(path, options = {}, canRetry = true) {
   if (response.status === 401 && canRetry && !skipRefresh && refreshSession && await refreshSession()) {
     return request(path, options, false);
   }
+  if (raw && response.ok) return response;
   if (response.status === 204) return null;
   const json = await response.json().catch(() => null);
   if (!response.ok) {
@@ -63,4 +64,10 @@ export async function apiWithMessage(path, options) {
 export async function apiList(path, options) {
   const json = await request(path, options);
   return { items: json.data, meta: json.meta };
+}
+
+// Unduhan file terproteksi butuh header Authorization, jadi tidak bisa lewat tautan <a href> biasa.
+export async function apiBlob(path) {
+  const response = await request(path, { raw: true });
+  return response.blob();
 }

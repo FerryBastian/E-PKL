@@ -30,6 +30,10 @@ export const statuses = {
   belum: { label: 'Belum', tone: 'netral' },
 
   kedaluwarsa: { label: 'Kedaluwarsa', tone: 'bahaya' },
+  akan_berakhir: { label: 'Akan Berakhir', tone: 'warn' },
+  belum_berlaku: { label: 'Belum Berlaku', tone: 'netral' },
+  tidak_ada: { label: 'Tanpa MOU', tone: 'warn' },
+  nonaktif: { label: 'Nonaktif', tone: 'netral' },
   arsip: { label: 'Arsip', tone: 'netral' },
   review_internal: { label: 'Review Internal', tone: 'warn' },
   dikirim: { label: 'Dikirim', tone: 'info' },
@@ -48,5 +52,11 @@ export const statuses = {
 
 export const statusLabel = (value) => statuses[value]?.label ?? value;
 export const statusTone = (value) => statuses[value]?.tone ?? 'netral';
+
+export const schoolTypeLabels = { smk: 'SMK', sma: 'SMA', universitas: 'Universitas', politeknik: 'Politeknik', lainnya: 'Lainnya' };
+
+// Urutan tahap proposal MOU untuk Jejak Tahap (dokumen workflow bagian 12).
+export const proposalSteps = ['draft', 'review_internal', 'dikirim', 'direspons', 'pembahasan', 'final', 'ditandatangani']
+  .map((key) => ({ key, label: statuses[key].label }));
 
 export const roleLabels = { admin: 'Admin', hrd: 'HRD', divisi: 'Divisi', sekolah: 'Sekolah' };

@@ -30,6 +30,29 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-10-31: Fase 1 frontend: pengguna, referensi, sekolah dan MOU, proposal MOU
+
+**Ruang lingkup:** frontend | backend
+
+**Alasan:** menyelesaikan Fase 1 (instruksi bagian 10): halaman kelola referensi, daftar sekolah beserta status MOU, formulir MOU, dan daftar proposal, sehingga HRD bisa menambah sekolah, mengunggah MOU, memvalidasi, dan melihat MOU yang akan habis.
+
+**Perubahan:**
+
+- `frontend/src/views/admin/`: `SchoolsView` (filter status MOU, pencarian), `SchoolCreateView`, `SchoolDetailView` (unggah, lengkapi, validasi, unduh, arsip MOU; proposal sekolah; ubah dan hapus sekolah), `ProposalsView` (filter, buat proposal, bisa dibuka dari halaman sekolah), `ProposalDetailView` (Jejak Tahap, aksi sesuai status, MOU bertanda tangan, riwayat dan catatan), `ReferencesView` (divisi beserta workshop, jurusan, tampilkan nonaktif), `UsersView` (tambah, ubah, nonaktifkan, kirim ulang tautan; khusus admin).
+- `frontend/src/views/HomeView.vue`: antrean "MOU berakhir dalam 90 hari" untuk HRD dan admin.
+- `frontend/src/components/`: `FileField` (unggah langsung, jenis dan batas ukuran dari settings), `SelectInput`, `TextArea`, `SchoolForm`, `ListPager`. `SidebarNav` menandai menu induk di halaman detail lewat `meta.menu`.
+- `frontend/src/lib/`: `use-url-list.js` (daftar dengan filter di URL), `upload-rules.js`, label status ringkasan MOU dan jenis sekolah, urutan tahap proposal; menu Sekolah dan MOU, Proposal MOU, Referensi, Pengguna.
+- `frontend/src/api/`: `files.js` (unggah, unduh lewat blob karena butuh header token), `users.js`, `references.js`, `schools.js`; `client.js` mendukung respons mentah untuk unduhan.
+- `frontend/vite.config.js`: `API_PROXY_TARGET` untuk mengganti alamat backend (bawaan tetap port 3010).
+- `backend/src/modules/schools/mou-proposals.service.js`: riwayat "diubah" hanya mencatat isian yang benar-benar berubah, dengan nama yang dipahami pengguna (sebelumnya menampilkan nama field `fileId`).
+
+**Verifikasi:** `npm test --workspace=backend`: 61 lulus. `npm test --workspace=frontend`: 12 lulus. `npm run lint`: bersih. `npm run build`: berhasil. Klik-tembus Playwright (1280px dan 390px) sebagai HRD dan admin: 36/36 lulus, mencakup tambah sekolah, unggah MOU, validasi tak lengkap, tanggal tidak valid, validasi menjadi Aktif, unduh file, arsip, proposal dari Draft sampai Ditandatangani, catatan, referensi (duplikat, workshop, nonaktif), buat akun divisi, tanpa overflow horizontal, kontrol minimal 44px, dan tanpa error JavaScript. Data uji dihapus dari `pkl_db` setelahnya.
+
+**Catatan:**
+
+- Dua temuan dari klik-tembus sudah diperbaiki: error "file proposal belum diunggah" tidak tampil di dialog transisi, dan tautan nama sekolah di detail proposal kurang dari 44px di HP.
+- Kriteria "Selesai bila" Fase 1 terpenuhi: HRD bisa menambah sekolah, mengunggah dan memvalidasi MOU, dan melihat sekolah dengan MOU yang akan habis (beranda dan filter daftar sekolah); `hasActiveMou` teruji.
+
 ## 2026-10-31: Fase 1 backend: pengguna, referensi, sekolah, MOU, proposal MOU
 
 **Ruang lingkup:** backend | docs

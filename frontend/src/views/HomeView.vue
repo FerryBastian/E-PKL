@@ -1,12 +1,13 @@
 <script setup>
 import { onMounted, ref } from 'vue';
 import { listOutbox } from '../api/notifications';
+import { expiringMou } from '../api/schools';
 import BaseButton from '../components/BaseButton.vue';
 import StateMessage from '../components/StateMessage.vue';
-import { formatDateTime, formatNumber } from '../lib/format';
+import { formatDate, formatDateTime, formatNumber } from '../lib/format';
 import { useAuthStore } from '../stores/auth';
 
-// Beranda menjawab "apa yang menunggu saya?" (DESIGN.md bagian 5). Di Fase 0 baru antrean notifikasi gagal yang punya data.
+// Beranda menjawab "apa yang menunggu saya?" (DESIGN.md bagian 5). Antrean lain menyusul sesuai fase.
 const auth = useAuthStore();
 const canSeeOutbox = auth.hasRole('admin', 'hrd');
 
@@ -22,8 +23,21 @@ async function loadFailed() {
   }
 }
 
+const expiring = ref({ state: 'loading', items: [] });
+async function loadExpiring() {
+  expiring.value = { ...expiring.value, state: 'loading' };
+  try {
+    expiring.value = { state: 'ready', items: await expiringMou(90) };
+  } catch {
+    expiring.value = { state: 'error', items: [] };
+  }
+}
+
 onMounted(() => {
-  if (canSeeOutbox) loadFailed();
+  if (canSeeOutbox) {
+    loadExpiring();
+    loadFailed();
+  }
 });
 </script>
 
@@ -32,6 +46,71 @@ onMounted(() => {
     <p class="text-base text-teks-lembut">
       Halo, {{ auth.user.name }}.
     </p>
+
+    <section
+      v-if="canSeeOutbox"
+      aria-labelledby="judul-mou-berakhir"
+      class="rounded-lg border border-garis bg-permukaan"
+    >
+      <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-garis px-4 py-3 md:px-6">
+        <h2
+          id="judul-mou-berakhir"
+          class="text-lg font-semibold"
+        >
+          MOU berakhir dalam 90 hari
+          <span
+            v-if="expiring.state === 'ready' && expiring.items.length"
+            class="font-normal tabular-nums text-teks-lembut"
+          >({{ formatNumber(expiring.items.length) }})</span>
+        </h2>
+        <RouterLink
+          v-if="expiring.state === 'ready' && expiring.items.length"
+          :to="{ name: 'sekolah', query: { mou: 'akan_berakhir' } }"
+          class="inline-flex h-11 items-center text-sm text-primer underline-offset-2 hover:underline"
+        >
+          Buka di Sekolah dan MOU
+        </RouterLink>
+      </div>
+      <StateMessage
+        v-if="expiring.state === 'loading'"
+        kind="loading"
+        message="Memuat MOU yang akan berakhir…"
+      />
+      <StateMessage
+        v-else-if="expiring.state === 'error'"
+        kind="error"
+        message="Daftar tidak dapat dimuat. Periksa koneksi lalu coba lagi."
+      >
+        <BaseButton
+          variant="secondary"
+          @click="loadExpiring"
+        >
+          Coba lagi
+        </BaseButton>
+      </StateMessage>
+      <StateMessage
+        v-else-if="!expiring.items.length"
+        kind="empty"
+        message="Tidak ada MOU yang berakhir dalam 90 hari ke depan."
+      />
+      <ul
+        v-else
+        class="divide-y divide-garis"
+      >
+        <li
+          v-for="mou in expiring.items"
+          :key="mou.id"
+        >
+          <RouterLink
+            :to="{ name: 'sekolah-detail', params: { id: mou.school.id } }"
+            class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+          >
+            <span class="text-sm font-medium text-primer">{{ mou.school.name }}</span>
+            <span class="text-sm tabular-nums text-teks-lembut">Berakhir {{ formatDate(mou.tanggalBerakhir) }}, {{ mou.sisaHari }} hari lagi</span>
+          </RouterLink>
+        </li>
+      </ul>
+    </section>
 
     <section
       v-if="canSeeOutbox"

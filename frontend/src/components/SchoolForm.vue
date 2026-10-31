@@ -1,0 +1,160 @@
+<script setup>
+import { reactive, ref, watch } from 'vue';
+import { schoolTypeLabels } from '../lib/status';
+import BaseButton from './BaseButton.vue';
+import BaseField from './BaseField.vue';
+import InlineAlert from './InlineAlert.vue';
+import SelectInput from './SelectInput.vue';
+import TextArea from './TextArea.vue';
+import TextInput from './TextInput.vue';
+
+// Formulir identitas sekolah untuk tambah dan ubah. `submit` menerima isian dan mengembalikan Promise.
+const props = defineProps({
+  school: { type: Object, default: null },
+  submit: { type: Function, required: true },
+  submitLabel: { type: String, required: true },
+  variant: { type: String, default: 'primary' },
+});
+
+const typeOptions = Object.entries(schoolTypeLabels).map(([value, label]) => ({ value, label }));
+const blank = () => ({ name: '', type: 'smk', address: '', contactName: '', contactEmail: '', contactPhone: '' });
+const form = reactive(blank());
+watch(() => props.school, (school) => {
+  Object.assign(form, blank(), school
+    ? Object.fromEntries(Object.keys(blank()).map((key) => [key, school[key] ?? '']))
+    : {});
+}, { immediate: true });
+
+const errors = ref({});
+const formError = ref('');
+const saving = ref(false);
+
+async function save() {
+  errors.value = {};
+  formError.value = '';
+  saving.value = true;
+  try {
+    await props.submit({ ...form });
+  } catch (error) {
+    if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
+    else formError.value = error.message;
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+
+<template>
+  <form
+    class="flex flex-col gap-4"
+    novalidate
+    @submit.prevent="save"
+  >
+    <InlineAlert
+      v-if="formError"
+      tone="bahaya"
+    >
+      {{ formError }}
+    </InlineAlert>
+    <BaseField
+      v-slot="field"
+      label="Nama sekolah atau kampus"
+      :error="errors.name"
+    >
+      <TextInput
+        :id="field.id"
+        v-model="form.name"
+        autocomplete="off"
+        :invalid="field.invalid"
+        :described-by="field.describedBy"
+      />
+    </BaseField>
+    <BaseField
+      v-slot="field"
+      label="Jenis"
+      :error="errors.type"
+    >
+      <SelectInput
+        :id="field.id"
+        v-model="form.type"
+        :options="typeOptions"
+        class="md:w-60"
+        :invalid="field.invalid"
+        :described-by="field.describedBy"
+      />
+    </BaseField>
+    <BaseField
+      v-slot="field"
+      label="Alamat"
+      optional
+      :error="errors.address"
+    >
+      <TextArea
+        :id="field.id"
+        v-model="form.address"
+        :rows="3"
+        :invalid="field.invalid"
+        :described-by="field.describedBy"
+      />
+    </BaseField>
+    <div class="grid gap-4 md:grid-cols-2">
+      <BaseField
+        v-slot="field"
+        label="Nama kontak"
+        optional
+        :error="errors.contactName"
+      >
+        <TextInput
+          :id="field.id"
+          v-model="form.contactName"
+          autocomplete="off"
+          :invalid="field.invalid"
+          :described-by="field.describedBy"
+        />
+      </BaseField>
+      <BaseField
+        v-slot="field"
+        label="Telepon kontak"
+        optional
+        :error="errors.contactPhone"
+      >
+        <TextInput
+          :id="field.id"
+          v-model="form.contactPhone"
+          type="tel"
+          inputmode="tel"
+          autocomplete="off"
+          :invalid="field.invalid"
+          :described-by="field.describedBy"
+        />
+      </BaseField>
+    </div>
+    <BaseField
+      v-slot="field"
+      label="Email kontak"
+      optional
+      :error="errors.contactEmail"
+    >
+      <TextInput
+        :id="field.id"
+        v-model="form.contactEmail"
+        type="email"
+        inputmode="email"
+        autocomplete="off"
+        :invalid="field.invalid"
+        :described-by="field.describedBy"
+      />
+    </BaseField>
+    <div class="mt-2 flex md:justify-end">
+      <BaseButton
+        type="submit"
+        :variant="variant"
+        :loading="saving"
+        loading-text="Menyimpan…"
+        class="max-md:w-full"
+      >
+        {{ submitLabel }}
+      </BaseButton>
+    </div>
+  </form>
+</template>

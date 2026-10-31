@@ -61,10 +61,15 @@ export async function update(id, body, actor) {
     throw new AppError('Proposal hanya bisa diubah saat berstatus Draft atau Pembahasan.', 409, 'INVALID_STATE');
   }
   if (body.fileId) await mouService.assertMouFile(body.fileId);
+  // Riwayat hanya mencatat isian yang benar-benar berubah, dengan nama yang dipahami pengguna.
+  const fieldNames = { judul: 'judul', fileId: 'file proposal', catatan: 'catatan' };
+  const changed = Object.keys(body).filter((key) => (body[key] ?? null) !== (current[key] ?? null));
+  if (!changed.length) return current;
   await prisma.$transaction(async (tx) => {
     await repository.update(id, body, tx);
-    const changed = Object.keys(body).join(', ');
-    await repository.addLog({ proposalId: id, event: 'diubah', catatan: `Diubah: ${changed}.`, actorId: actor.id }, tx);
+    await repository.addLog({
+      proposalId: id, event: 'diubah', catatan: `Yang diubah: ${changed.map((key) => fieldNames[key]).join(', ')}.`, actorId: actor.id,
+    }, tx);
   });
   return getOr404(id);
 }

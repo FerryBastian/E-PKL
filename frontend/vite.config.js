@@ -8,7 +8,8 @@ export default defineConfig({
     // silently moving to another port. FRONTEND_PORT overrides.
     port: Number(process.env.FRONTEND_PORT) || 5190,
     strictPort: true,
-    proxy: { '/api/v1': { target: 'http://localhost:3010', changeOrigin: true, xfwd: true } },
+    // API_PROXY_TARGET overrides the backend address, e.g. when the API runs on another port.
+    proxy: { '/api/v1': { target: process.env.API_PROXY_TARGET || 'http://localhost:3010', changeOrigin: true, xfwd: true } },
   },
   test: { environment: 'jsdom', include: ['src/**/*.test.js'] },
 });

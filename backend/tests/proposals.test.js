@@ -86,3 +86,16 @@ describe('proposal MOU', () => {
     expect(res.body.data[0].school.name).toBe('SMK Merdeka');
   });
 });
+
+describe('riwayat perubahan proposal', () => {
+  it('hanya mencatat isian yang berubah dengan nama yang dipahami pengguna', async () => {
+    const { token } = await loginAs('hrd');
+    const school = await createSchool();
+    const { body } = await api().post('/api/v1/mou-proposals').set(auth(token)).send({ schoolId: school.id, judul: 'Tetap' });
+    const file = await createFile('proposal_mou');
+    const res = await api().patch(`/api/v1/mou-proposals/${body.data.id}`).set(auth(token)).send({ judul: 'Tetap', fileId: file.id });
+    expect(res.body.data.logs.at(-1).catatan).toBe('Yang diubah: file proposal.');
+    const same = await api().patch(`/api/v1/mou-proposals/${body.data.id}`).set(auth(token)).send({ judul: 'Tetap', fileId: file.id });
+    expect(same.body.data.logs).toHaveLength(2);
+  });
+});

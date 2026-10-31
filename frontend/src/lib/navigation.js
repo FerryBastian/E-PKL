@@ -1,9 +1,17 @@
+import Catalog from '@carbon/icons/es/catalog/20';
+import DocumentTasks from '@carbon/icons/es/document--tasks/20';
+import Education from '@carbon/icons/es/education/20';
 import Home from '@carbon/icons/es/home/20';
 import Notification from '@carbon/icons/es/notification/20';
+import UserMultiple from '@carbon/icons/es/user--multiple/20';
 
 // Menu sidebar per peran. Fitur yang belum dibangun tidak didaftarkan di sini (DESIGN.md bagian 5).
 export const menuItems = [
   { to: { name: 'beranda' }, label: 'Beranda', icon: Home, roles: ['admin', 'hrd', 'divisi', 'sekolah'] },
+  { to: { name: 'sekolah' }, label: 'Sekolah dan MOU', icon: Education, roles: ['admin', 'hrd'] },
+  { to: { name: 'proposal-mou' }, label: 'Proposal MOU', icon: DocumentTasks, roles: ['admin', 'hrd'] },
+  { to: { name: 'referensi' }, label: 'Referensi', icon: Catalog, roles: ['admin', 'hrd'] },
+  { to: { name: 'pengguna' }, label: 'Pengguna', icon: UserMultiple, roles: ['admin'] },
   { to: { name: 'notifikasi' }, label: 'Notifikasi', icon: Notification, roles: ['admin', 'hrd'] },
 ];
 
