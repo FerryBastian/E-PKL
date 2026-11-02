@@ -174,6 +174,19 @@ Tautan data diri dikirim otomatis saat pelamar diterima (`settings.data_form_ttl
 | 07.05 | Pengingat kebutuhan rutin ke PIC Divisi untuk peserta Siap Mulai/Aktif yang selesai dalam `settings.reminder_days_before_end` hari (bawaan 14). Satu pesan per PIC lewat email dan DBIS, dicegah ganda oleh `reminder_logs`, kebutuhan tambahan tidak diingatkan |
 | 07.00 | Pengingat MOU hampir habis ke semua HRD aktif, sekali per ambang `settings.mou_reminder_days` (bawaan 90, 60, 30), dicegah ganda oleh `reminder_logs` |
 
+## Akun siswa
+
+Akun siswa (peran `siswa`) dibuat otomatis oleh `POST /applications` dan `POST /public/applications`, satu akun per email (instruksi bagian 4). Akun baru menerima email "Buat kata sandi" (template `akun-siswa`, tautan `reset_password` berlaku `settings.account_invite_ttl_hours`); email yang sudah punya akun siswa langsung ditautkan tanpa email tambahan; email milik akun peran lain tidak ditautkan. Respons `POST /public/applications` memuat `akun`: `baru`, `ada`, atau `null`. Kirim ulang tautan memakai `POST /auth/forgot-password`.
+
+| Metode dan path | Akses | Keterangan |
+|---|---|---|
+| `GET /my/applications` | siswa | Semua pengajuan yang tertaut ke akun, terbaru di atas: nomor, penempatan, periode, status seleksi, alasan ditolak, interview terakhir (`zoomUrl` hanya selama `dijadwalkan`), dan data peserta (kode, status, tanggal, penempatan). Tanpa NISN, catatan interviewer, data diri, atau dokumen |
+| `POST /my/applications/:id/data-link` | siswa (miliknya), rate limit 5/15 menit | Mengirim ulang tautan form data diri ke email peserta. Hanya untuk peserta `menunggu_data` (`INVALID_STATE` bila tidak); pengajuan milik akun lain mendapat 404 |
+
+`GET /users?role=siswa` memfilter akun siswa. `POST /users` menolak peran `siswa`, dan `PATCH /users/:id` menolak mengubah peran akun siswa. Daftar ganti akun superadmin demo hanya memuat siswa yang sudah membuat kata sandi.
+
+Pendaftar yang masuk sebelum migration `akun_siswa` ditautkan dengan `node scripts/backfill-akun-siswa.js` dari folder `backend` (tanpa email; tambahkan `--kirim-undangan` untuk mengirim tautan Buat kata sandi).
+
 ## Kode error
 
 | Kode | Status | Arti |

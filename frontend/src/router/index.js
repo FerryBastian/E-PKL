@@ -40,6 +40,12 @@ const routes = [
     meta: { layout: 'app', title: 'Beranda' },
   },
   {
+    path: '/pengajuan-saya',
+    name: 'pengajuan-saya',
+    component: () => import('../views/siswa/MyApplicationsView.vue'),
+    meta: { layout: 'app', roles: ['siswa'], title: 'Pengajuan saya' },
+  },
+  {
     path: '/daftar-sekolah',
     name: 'daftar-sekolah',
     component: () => import('../views/public/SchoolRegisterView.vue'),
@@ -253,6 +259,8 @@ router.beforeEach(async (to) => {
     return to.meta.guestOnly && auth.isAuthenticated ? { name: 'beranda' } : true;
   }
   if (!auth.isAuthenticated) return { name: 'masuk', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } };
+  // Akun siswa tidak punya antrean kerja; berandanya adalah daftar pengajuan sendiri.
+  if (to.name === 'beranda' && auth.hasRole('siswa')) return { name: 'pengajuan-saya' };
   if (to.meta.roles && !auth.hasRole(...to.meta.roles)) return { name: 'tanpa-akses', query: { peran: to.meta.roles.join(',') } };
   return true;
 });

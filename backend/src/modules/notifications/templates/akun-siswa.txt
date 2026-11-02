@@ -1,0 +1,13 @@
+Subjek: Buat kata sandi akun E-PKL Anda
+
+Halo {{name}},
+
+Pendaftaran PKL Anda sudah kami terima. Kami juga membuatkan akun E-PKL dengan email ini supaya Anda bisa memantau semua pengajuan, jadwal interview, dan hasil seleksi di satu tempat.
+
+Buka tautan berikut untuk membuat kata sandi Anda sendiri:
+
+{{resetUrl}}
+
+Tautan ini berlaku {{ttlHours}} jam dan hanya bisa dipakai sekali. Jika sudah tidak berlaku, buka halaman masuk E-PKL lalu pilih "Lupa kata sandi?" dan isi email ini.
+
+Tanpa membuat kata sandi pun Anda tetap bisa memantau status lewat tautan cek status di email bukti pendaftaran.

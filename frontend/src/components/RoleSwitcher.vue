@@ -59,7 +59,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown);
 });
 
-const groups = computed(() => ['admin', 'hrd', 'divisi', 'sekolah']
+const groups = computed(() => ['admin', 'hrd', 'divisi', 'sekolah', 'siswa']
   .map((role) => ({ role, label: roleLabels[role], items: targets.value.items.filter((u) => u.role === role) }))
   .filter((g) => g.items.length));
 

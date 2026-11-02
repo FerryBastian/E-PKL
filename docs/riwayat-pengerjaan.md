@@ -30,6 +30,35 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-02: Akun siswa opsional dan halaman Pengajuan saya
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna bertanya cara memberi informasi login kepada pendaftar dari publik, lalu memilih gabungan dua opsi: tautan cek status lewat email tetap ada tanpa login, ditambah akun siswa opsional dengan tautan "Buat kata sandi". Kata sandi tidak pernah tampil di modal atau dikirim lewat email. Satu akun per email, dan pendaftaran ulang dengan email yang sama ditautkan ke akun itu.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261102035327_akun_siswa/`: peran `siswa` di enum `role`, kolom `application_students.user_id` (FK ke `users`, `ON DELETE SET NULL`, berindeks).
+- `backend/src/modules/applications/applications.service.js`: `linkStudentAccount` membuat atau menautkan akun siswa per email untuk setiap siswa dalam pengajuan, setelah email bukti dan tautan status. Akun baru memakai hash kata sandi acak dan menerima tautan Buat kata sandi lewat `sendPasswordLink`. Email milik akun peran lain tidak ditautkan. `createByStudent` mengembalikan `akun` (`baru`/`ada`/`null`).
+- `backend/src/modules/applications/applications.repository.js`: `linkStudentUser`.
+- `backend/src/modules/notifications/templates/akun-siswa.txt`: email Buat kata sandi akun siswa.
+- `backend/src/modules/student-portal/` (baru): `GET /my/applications` dan `POST /my/applications/:id/data-link` khusus peran siswa, dibatasi ke pengajuan milik akun. Tidak memuat NISN, catatan interviewer, data diri, atau dokumen; tautan Zoom hanya selama interview berstatus dijadwalkan. Dipasang di `backend/src/routes.js`.
+- `backend/src/modules/users/users.schema.js`, `users.service.js`: filter daftar pengguna menerima `siswa`; peran siswa tidak bisa dibuat dari Kelola pengguna dan peran akun siswa tidak bisa diubah.
+- `backend/src/modules/auth/auth.service.js`: daftar ganti akun superadmin hanya memuat siswa yang sudah membuat kata sandi (email terverifikasi).
+- `backend/scripts/backfill-akun-siswa.js` (baru): menautkan pendaftar lama ke akun siswa, tanpa email kecuali `--kirim-undangan`.
+- `backend/prisma/seed-demo.js`: akun siswa Bima Satria Wicaksono dan Keisha Amelia diberi kata sandi `SEED_DEV_PASSWORD`.
+- `backend/tests/student-portal.test.js` (baru, 8 test); `applications.test.js`, `openapi.test.js`, `role-switch.test.js` disesuaikan.
+- `frontend/src/views/siswa/MyApplicationsView.vue` (baru): halaman Pengajuan saya. Setiap pengajuan tampil sebagai kartu berisi jejak tahap seleksi, jadwal interview dengan tombol Zoom, bagian Peserta PKL dengan jejak tahap peserta, dan tombol kirim ulang tautan form data diri.
+- `frontend/src/router/index.js`, `frontend/src/lib/navigation.js`, `frontend/src/lib/status.js`, `frontend/src/api/my.js`: route `/pengajuan-saya` (Beranda siswa dialihkan ke sini), menu siswa (Pengajuan saya, Lowongan PKL), label peran Siswa.
+- `frontend/src/views/public/StudentApplyView.vue`: layar sukses menjelaskan akun baru atau akun yang sudah ada, dengan tombol Kirim ulang email lewat lupa kata sandi; info akun tidak ikut tercetak. Nama dan email terisi otomatis bila siswa sudah masuk.
+- `frontend/src/views/public/LoginView.vue`, `ApplicationStatusView.vue`: teks masuk menyebut siswa, tautan minta kata sandi, dan ajakan masuk dari halaman status.
+- `frontend/src/components/RoleSwitcher.vue`: grup Siswa.
+- `docs/instruksi-alur-pengeerjaan.md`: bagian 4 (peran siswa dan aturan akun), 5.4 (`user_id`), 9 (email Buat kata sandi), 11 (endpoint akun siswa), A12. `docs/api.md`: bagian Akun siswa. `docs/openapi.json` dibangkitkan ulang.
+
+**Verifikasi:** backend `npm run lint` bersih, `npm test` 152 lulus, 0 gagal; frontend `npm run lint` bersih, `vitest` 16 lulus, `npm run build` berhasil. Uji klik Playwright 17 cek lulus tanpa error halaman: siswa diarahkan ke Pengajuan saya, menu hanya dua item, halaman staf ditolak, bagian Peserta PKL dan kirim ulang tautan bekerja, tanpa gulir horizontal di 390px, layar sukses akun baru dan kirim ulang email, info akun tidak tercetak, grup Siswa di Ganti akun hanya berisi siswa aktif.
+
+**Catatan:** migration `akun_siswa` dan `backfill-akun-siswa.js` sudah dijalankan di `pkl_db` (22 akun dibuat tanpa email). Di server lain, jalankan `prisma migrate deploy` lalu skrip backfill sekali. Siswa yang belum membuat kata sandi tetap bisa memakai tautan cek status di email.
+
 ## 2026-11-02: Foto asli perusahaan dipasang di beranda publik
 
 **Ruang lingkup:** frontend

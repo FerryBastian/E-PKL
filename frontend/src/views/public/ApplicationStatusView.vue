@@ -108,6 +108,16 @@ const nextStep = {
           </dd>
         </dl>
       </section>
+
+      <p class="text-base text-teks-lembut">
+        Punya akun siswa E-PKL? Pengajuan ini juga tampil setelah masuk, bersama jadwal interview dan tautan Zoom.
+        <RouterLink
+          :to="{ name: 'masuk', query: { redirect: '/pengajuan-saya' } }"
+          class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"
+        >
+          Masuk ke E-PKL
+        </RouterLink>
+      </p>
     </div>
   </div>
 </template>

@@ -21,6 +21,8 @@ export const menuItems = [
   { to: { name: 'beranda' }, label: 'Beranda', icon: Home, roles: ['admin', 'hrd', 'divisi', 'sekolah'] },
   { to: { name: 'monitoring' }, label: 'Monitoring', icon: Dashboard, roles: ['admin', 'hrd'] },
   { to: { name: 'pendaftaran' }, label: 'Pendaftaran PKL', icon: DocumentAdd, roles: ['sekolah'] },
+  { to: { name: 'pengajuan-saya' }, label: 'Pengajuan saya', icon: DocumentAdd, roles: ['siswa'] },
+  { to: { name: 'kuota' }, label: 'Lowongan PKL', icon: ListChecked, roles: ['siswa'] },
   { group: 'Rekrutmen', to: { name: 'kebutuhan' }, label: 'Kebutuhan PKL', icon: ListChecked, roles: ['admin', 'hrd', 'divisi'] },
   { group: 'Rekrutmen', to: { name: 'seleksi' }, label: 'Seleksi pelamar', icon: TaskApproved, roles: ['admin', 'hrd'] },
   { group: 'Peserta', to: { name: 'peserta' }, label: 'Master Data', icon: Identification, roles: ['admin', 'hrd'] },

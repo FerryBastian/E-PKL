@@ -20,7 +20,9 @@ async function setup() {
   const nonaktif = await createUser('hrd', { name: 'HRD Nonaktif', isActive: false });
   const belumVerifikasi = await createUser('sekolah', { name: 'Sekolah Belum Verifikasi', schoolId: school.id, emailVerifiedAt: null });
   const superLain = await createUser('admin', { canSwitchRole: true, name: 'Superadmin Lain' });
-  return { division, superadmin, hrd, divisi, sekolah, nonaktif, belumVerifikasi, superLain };
+  await createUser('siswa', { name: 'Siswa Aktif' });
+  const siswaBelumAktif = await createUser('siswa', { name: 'Siswa Belum Buat Sandi', emailVerifiedAt: null });
+  return { division, superadmin, hrd, divisi, sekolah, nonaktif, belumVerifikasi, superLain, siswaBelumAktif };
 }
 const switchTo = (session, userId) => api().post('/api/v1/auth/switch').set(auth(session.token)).set('Cookie', session.cookie).send({ userId });
 const asSession = (res) => ({ token: res.body.data.accessToken, cookie: res.headers['set-cookie'] });
@@ -31,7 +33,7 @@ describe('peralihan akun superadmin demo', () => {
     const me = await api().get('/api/v1/auth/me').set(auth(ctx.superadmin.token));
     expect(me.body.data.roleSwitch).toEqual({ actor: { id: ctx.superadmin.user.id, name: 'Superadmin Demo' }, active: false });
     const targets = await api().get('/api/v1/auth/switch-targets').set(auth(ctx.superadmin.token));
-    expect(targets.body.data.map((u) => u.name).sort()).toEqual(['Divisi Contoh', 'HRD Contoh', 'Sekolah Contoh']);
+    expect(targets.body.data.map((u) => u.name).sort()).toEqual(['Divisi Contoh', 'HRD Contoh', 'Sekolah Contoh', 'Siswa Aktif']);
     expect(targets.body.data.find((u) => u.role === 'divisi').division.name).toBe('Produksi');
   });
 
@@ -69,7 +71,7 @@ describe('peralihan akun superadmin demo', () => {
 
   it('menolak akun tujuan nonaktif, belum verifikasi, dan superadmin lain', async () => {
     const ctx = await setup();
-    for (const target of [ctx.nonaktif, ctx.belumVerifikasi, ctx.superLain]) {
+    for (const target of [ctx.nonaktif, ctx.belumVerifikasi, ctx.superLain, ctx.siswaBelumAktif]) {
       expect((await switchTo(ctx.superadmin, target.id)).status).toBe(404);
     }
   });

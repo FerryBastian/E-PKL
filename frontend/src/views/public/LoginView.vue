@@ -47,7 +47,7 @@ async function submit() {
 <template>
   <div class="max-w-md">
     <p class="mb-6 max-w-prose text-base text-teks-lembut">
-      Untuk HRD, Divisi, Admin, dan sekolah mitra yang sudah punya akun. Siswa tidak perlu masuk: formulir data diri dibuka dari tautan di email.
+      Untuk HRD, Divisi, Admin, sekolah mitra, dan siswa pendaftar PKL. Akun siswa dibuat otomatis saat mendaftar; buat kata sandinya lewat tautan di email pendaftaran.
     </p>
 
     <InlineAlert
@@ -135,6 +135,15 @@ async function submit() {
         class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"
       >
         Lihat lowongan PKL
+      </RouterLink>
+    </p>
+    <p class="text-base text-teks-lembut">
+      Siswa yang belum membuat kata sandi atau tautannya sudah tidak berlaku?
+      <RouterLink
+        :to="{ name: 'lupa-kata-sandi' }"
+        class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"
+      >
+        Minta tautan kata sandi
       </RouterLink>
     </p>
   </div>

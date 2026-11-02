@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { forgotPassword } from '../../api/auth';
 import { applyAsStudent, getQuota, publicSchools } from '../../api/public';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
@@ -13,6 +14,7 @@ import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDateLong, formatDateTime, formatPeriod } from '../../lib/format';
+import { useAuthStore } from '../../stores/auth';
 import { useCompanyStore } from '../../stores/company';
 
 const route = useRoute();
@@ -28,7 +30,10 @@ onMounted(async () => {
 });
 
 const majors = computed(() => page.value.quota?.majors.map((m) => ({ value: m.id, label: m.name })) ?? []);
-const form = reactive({ schoolId: null, nama: '', majorId: null, nisnNim: '', email: '', phone: '', surat: null });
+// Siswa yang sudah masuk tidak perlu mengetik ulang nama dan email; email yang sama menautkan pengajuan ke akunnya.
+const auth = useAuthStore();
+const siswa = auth.hasRole('siswa') ? auth.user : null;
+const form = reactive({ schoolId: null, nama: siswa?.name ?? '', majorId: null, nisnNim: '', email: siswa?.email ?? '', phone: '', surat: null });
 const ids = { schoolId: 'm-sekolah', nama: 'm-nama', majorId: 'm-jurusan', nisnNim: 'm-nisn', email: 'm-email', phone: 'm-hp', surat: 'm-surat', requestId: 'm-sekolah' };
 const errors = ref({});
 const formError = ref('');
@@ -38,6 +43,20 @@ const company = useCompanyStore();
 const submittedAt = ref('');
 const schoolName = computed(() => page.value.schools.find((sc) => String(sc.value) === String(form.schoolId))?.label ?? '');
 const printProof = () => window.print();
+
+// Kirim ulang memakai alur lupa kata sandi; kata sandi tidak pernah ditampilkan atau dikirim.
+const resend = reactive({ sending: false, message: '', error: '' });
+async function resendAccountEmail() {
+  Object.assign(resend, { sending: true, message: '', error: '' });
+  try {
+    await forgotPassword(result.value.email);
+    resend.message = `Email Buat kata sandi dikirim ulang ke ${result.value.email}.`;
+  } catch (error) {
+    resend.error = error.message || 'Email tidak dapat dikirim ulang. Coba lagi beberapa saat lagi.';
+  } finally {
+    resend.sending = false;
+  }
+}
 const summary = computed(() => Object.entries(errors.value).map(([field, message]) => ({ id: ids[field] ?? 'm-nama', message })));
 
 // Pesan "surat belum diunggah" hilang begitu file dipilih, supaya tidak terlihat seperti file ditolak.
@@ -154,6 +173,46 @@ async function submit() {
           Simpan nomor ini dan sebutkan setiap kali menghubungi HRD. Undangan interview dan hasil seleksi dikirim ke email di atas. Jika email belum masuk dalam beberapa menit, periksa folder spam.
         </p>
       </article>
+      <InlineAlert
+        v-if="result.akun === 'baru'"
+        tone="info"
+        :title="`Akun E-PKL dibuat untuk ${result.email}`"
+        class="print:hidden"
+      >
+        <p>Buka email berjudul "Buat kata sandi akun E-PKL Anda", lalu buat kata sandi sendiri. Setelah itu Anda bisa masuk dan memantau semua pengajuan, jadwal interview, dan hasil seleksi di satu tempat. Tautannya hanya bisa dipakai sekali dan berlaku sementara.</p>
+        <div class="mt-3 flex flex-col items-start gap-2">
+          <BaseButton
+            variant="secondary"
+            :loading="resend.sending"
+            loading-text="Mengirim…"
+            @click="resendAccountEmail"
+          >
+            Kirim ulang email
+          </BaseButton>
+          <p
+            v-if="resend.message || resend.error"
+            class="text-sm"
+            :class="resend.error ? 'text-bahaya' : 'text-teks'"
+            :role="resend.error ? 'alert' : 'status'"
+          >
+            {{ resend.error || resend.message }}
+          </p>
+        </div>
+      </InlineAlert>
+      <InlineAlert
+        v-else-if="result.akun === 'ada'"
+        tone="info"
+        title="Pengajuan ditambahkan ke akun E-PKL Anda"
+        class="print:hidden"
+      >
+        <p>
+          Email {{ result.email }} sudah punya akun siswa.
+          <RouterLink
+            :to="siswa ? { name: 'pengajuan-saya' } : { name: 'masuk', query: { redirect: '/pengajuan-saya' } }"
+            class="text-primer underline underline-offset-2"
+          >{{ siswa ? 'Buka Pengajuan saya' : 'Masuk untuk memantaunya' }}</RouterLink>.
+        </p>
+      </InlineAlert>
       <div class="flex flex-col gap-2 sm:flex-row print:hidden">
         <BaseButton @click="printProof">
           Cetak atau simpan PDF

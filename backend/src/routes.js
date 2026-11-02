@@ -17,6 +17,7 @@ import { divisionsRouter, majorsRouter, workshopsRouter } from './modules/refere
 import settingsRoutes from './modules/references/settings.routes.js';
 import { mouRouter, proposalsRouter, schoolsRouter } from './modules/schools/schools.routes.js';
 import requestsRoutes from './modules/requests/requests.routes.js';
+import studentPortalRoutes from './modules/student-portal/student-portal.routes.js';
 import usersRoutes, { schoolAccountsRouter } from './modules/users/users.routes.js';
 
 const router = Router();
@@ -49,6 +50,7 @@ export const mounts = [
   ['/notifications', notificationsRoutes],
   ['/audit-logs', auditRoutes],
   ['/dashboard', dashboardRoutes],
+  ['/my', studentPortalRoutes],
 ];
 for (const [path, mounted] of mounts) router.use(path, mounted);
 export default router;

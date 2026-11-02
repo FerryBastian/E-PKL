@@ -66,6 +66,7 @@ export async function update(id, body, actor) {
   if (!current) throw new AppError('Pengguna tidak ditemukan.', 404, 'NOT_FOUND');
   if (id === actor.id && body.role && body.role !== current.role) throw invalid('role', 'Anda tidak bisa mengubah peran akun sendiri.');
   if (id === actor.id && body.isActive === false) throw invalid('isActive', 'Anda tidak bisa menonaktifkan akun sendiri.');
+  if (current.role === 'siswa' && body.role && body.role !== 'siswa') throw invalid('role', 'Peran akun siswa tidak bisa diubah karena pengajuannya tertaut ke akun ini.');
 
   const role = body.role ?? current.role;
   const assignment = await normalizeAssignment({

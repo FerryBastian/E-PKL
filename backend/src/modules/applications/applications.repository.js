@@ -43,6 +43,8 @@ export const findActiveDuplicates = (requestId, students, db = prisma) => db.app
   select: { nisnNim: true, email: true, noRegistrasiPeserta: true },
 });
 
+export const linkStudentUser = (id, userId, db) => db.applicationStudent.update({ where: { id }, data: { userId } });
+
 export const findStudentForStatus = async (id) => {
   const row = await prisma.applicationStudent.findUnique({
     where: { id },

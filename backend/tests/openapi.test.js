@@ -53,4 +53,9 @@ describe('dokumentasi OpenAPI', () => {
     expect(spec.paths['/api/v1/dashboard/summary'].get['x-roles']).toEqual(['admin', 'hrd']);
     expect(spec.paths['/api/v1/audit-logs'].get['x-roles']).toEqual(['admin', 'hrd']);
   });
+
+  it('portal pengajuan saya hanya untuk akun siswa', () => {
+    expect(spec.paths['/api/v1/my/applications'].get['x-roles']).toEqual(['siswa']);
+    expect(spec.paths['/api/v1/my/applications/{id}/data-link'].post['x-roles']).toEqual(['siswa']);
+  });
 });

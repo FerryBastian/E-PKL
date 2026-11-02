@@ -101,8 +101,10 @@ export async function me(userId, actor = null) {
   return profile;
 }
 
-// Akun demo: daftar akun yang bisa dipakai superadmin, dikelompokkan per peran.
-const canBeUsed = (user) => user.isActive && user.approvedAt && (user.role !== 'sekolah' || user.emailVerifiedAt);
+// Akun demo: daftar akun yang bisa dipakai superadmin, dikelompokkan per peran. Akun siswa baru masuk daftar setelah
+// kata sandinya dibuat (email terverifikasi), supaya pendaftar yang belum aktif tidak memenuhi daftar.
+const needsVerifiedEmail = ['sekolah', 'siswa'];
+const canBeUsed = (user) => user.isActive && user.approvedAt && (!needsVerifiedEmail.includes(user.role) || user.emailVerifiedAt);
 const forbiddenSwitch = () => new AppError('Peralihan akun hanya untuk akun superadmin demo.', 403, 'FORBIDDEN');
 
 export async function switchTargets(actorId) {

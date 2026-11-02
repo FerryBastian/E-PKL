@@ -430,13 +430,16 @@ async function run(password) {
     if (row) await prisma.notificationOutbox.update({ where: { id: row.id }, data: { status: 'failed', attempts: 3, lastError } });
   }
 
+  // Akun siswa terbentuk otomatis dari pendaftaran; dua di antaranya diberi kata sandi dev supaya portal siswa bisa dicoba.
+  const siswaDemo = ['bima.wicaksono@siswa.test', 'keisha.amelia@mhs.test'];
+  await prisma.user.updateMany({ where: { email: { in: siswaDemo }, role: 'siswa' }, data: { passwordHash: await argon2.hash(password), emailVerifiedAt: new Date() } });
   const bimaToken = await formLink(bima.id);
   const statusToken = generateToken();
   await authRepository.createSecureToken({
     tokenHash: hashToken(statusToken), purpose: 'status_pengajuan', subjectType: 'application_student', subjectId: keisha.id, expiresAt: new Date(Date.now() + 365 * 86400000),
   });
   const appUrl = process.env.APP_BASE_URL || 'http://localhost:5190';
-  console.log('Data demo dibuat. Akun Divisi tambahan: maintenance@epkl.test, qc@epkl.test, logistik@epkl.test; akun sekolah: hubin@smkn2sukamaju.test, kerjasama@polmancendana.test (kata sandi SEED_DEV_PASSWORD).');
+  console.log(`Data demo dibuat. Akun Divisi tambahan: maintenance@epkl.test, qc@epkl.test, logistik@epkl.test; akun sekolah: hubin@smkn2sukamaju.test, kerjasama@polmancendana.test; akun siswa: ${siswaDemo.join(', ')} (kata sandi SEED_DEV_PASSWORD).`);
   console.log(`Form data diri (Bima Satria Wicaksono): ${appUrl}/data-diri/${bimaToken}`);
   console.log(`Cek status pengajuan (Keisha Amelia): ${appUrl}/status/${statusToken}`);
 }

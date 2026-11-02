@@ -173,13 +173,16 @@ Pola per modul backend: `routes -> controller -> service -> repository`. Aturan 
 | `hrd` | Akun | Review kuota, seleksi, penempatan, master data, pembekalan, MOU, surat, monitoring |
 | `divisi` | Akun | Ajukan kebutuhan, lihat peserta divisinya sendiri, setujui perpanjangan (sesuai divisinya) |
 | `sekolah` | Akun (email terverifikasi) | Lihat kuota, ajukan daftar siswa, pantau status pengajuan miliknya |
-| `siswa` | **Tautan aman (token)** | Isi data diri, cek status pengajuan sendiri |
+| `siswa` | **Tautan aman (token)**, ditambah akun opsional | Isi data diri dan cek status lewat tautan email tanpa login. Dengan akun: lihat semua pengajuan miliknya (Pengajuan saya), jadwal interview, status peserta, dan minta ulang tautan form data diri |
 
 Aturan:
 
 - Middleware `authorize(...roles)` di setiap route, ditambah **scoping data** di service: Divisi hanya melihat data divisinya, sekolah hanya melihat pengajuannya.
 - Portal publik (daftar kuota) tidak butuh login dan hanya menampilkan field aman: divisi/area penempatan, jurusan, sisa kuota, periode, persyaratan, batas pendaftaran. Jangan tampilkan PIC, alasan kebutuhan, atau data peserta lain.
 - Tautan siswa memakai token acak, disimpan dalam bentuk **hash**, punya masa berlaku, dan terbatas pada satu tujuan (`data_diri` atau `status_pengajuan`).
+- Akun siswa dibuat otomatis saat pendaftaran (jalur sekolah maupun mandiri), satu akun per email. Pendaftaran berikutnya dengan email yang sama ditautkan ke akun itu (`application_students.user_id`). Email yang sudah dipakai akun peran lain tidak ditautkan.
+- Kata sandi siswa **tidak pernah** ditampilkan di layar atau dikirim lewat email. Akun baru menerima tautan "Buat kata sandi" sekali pakai (`reset_password`, berlaku `settings.account_invite_ttl_hours`); membuat kata sandi sekaligus memverifikasi email. Tautan yang kedaluwarsa diganti lewat "Lupa kata sandi?".
+- Akun siswa tidak bisa dibuat atau diubah perannya oleh admin; admin hanya bisa melihat, memfilter, dan menonaktifkannya.
 - Login internal (admin, hrd, divisi) memakai akun sendiri dulu **[ASUMSI]**. Lapisan auth dibuat terpisah supaya bisa diganti SSO DBIS nanti.
 
 ---
@@ -222,7 +225,7 @@ Status `aktif` dianggap valid hanya jika hari ini berada di antara `tanggal_mula
 | Tabel | Kolom pokok |
 |---|---|
 | `applications` | no_registrasi, request_id, school_id, source (`sekolah`/`siswa`), submitted_by_user_id?, contact_email, surat_pengajuan_file_id, submitted_at |
-| `application_students` | application_id, no_registrasi_peserta (unik), nama, major_id, nisn_nim, email, phone, status (`pengajuan_masuk`/`interview`/`diterima`/`ditolak`), reject_reason |
+| `application_students` | application_id, no_registrasi_peserta (unik), nama, major_id, nisn_nim, email, phone, status (`pengajuan_masuk`/`interview`/`diterima`/`ditolak`), reject_reason, user_id? (akun siswa pemilik, dicocokkan lewat email) |
 | `interviews` | application_student_id, scheduled_at, zoom_url, interviewer_id, status (`dijadwalkan`/`hadir`/`tidak_hadir`/`dijadwal_ulang`), catatan |
 
 ### 5.5 Peserta (Master Data PKL)
@@ -439,6 +442,7 @@ Template email disimpan sebagai file/tabel template terpisah, bukan string di da
 | Peristiwa | Penerima | Channel |
 |---|---|---|
 | Bukti penerimaan pengajuan | Pemohon | Email |
+| Tautan Buat kata sandi akun siswa (hanya akun baru) | Siswa | Email |
 | Undangan interview (tanggal, link Zoom) | Siswa | Email |
 | Diterima / ditolak + surat balasan | Pemohon dan siswa | Email |
 | Tautan form data diri | Siswa | Email |
@@ -564,6 +568,7 @@ Semua di bawah `/api/v1`. `(P)` berarti publik tanpa login, `(T)` berarti memaka
 | Laporan | `GET /reports/pkl-berjalan?year=`, `GET /reports/pkl-kunci?period=YYYY-MM`, parameter `format=csv\|xlsx` |
 | Surat | `GET /letter-templates`, `POST /letters/generate`, `GET /letters`, `POST /letters/:id/approve`, `POST /letters/:id/send`, `POST /extension-requests`, `POST /extension-requests/:id/approve` |
 | Sistem | `GET /dashboard/summary`, `GET /notifications/outbox`, `POST /notifications/:id/retry`, `GET /audit-logs` |
+| Akun siswa | `GET /my/applications`, `POST /my/applications/:id/data-link` |
 
 ---
 
@@ -623,7 +628,7 @@ Peserta sering berusia di bawah 18 tahun dan datanya mencakup KK, KTP, dan reken
 | A9 | Peserta di bawah 18 tahun pada shift 16.00-00.00 | Hanya menyimpan penanda `is_minor`, belum ada pembatasan | Legal / HRD |
 | A10 | Masa simpan data pribadi | Parameter disiapkan, belum ada job penghapusan | Legal / HRD |
 | A11 | MOU kedaluwarsa saat peserta aktif | Peserta lanjut sampai selesai, HRD menerima peringatan H-90/60/30 | HRD |
-| A12 | Verifikasi email siswa | Dianggap terverifikasi saat tautan data diri dipakai | HRD |
+| A12 | Verifikasi email siswa | Dianggap terverifikasi saat tautan data diri dipakai, atau saat kata sandi akun siswa dibuat lewat tautan email | HRD |
 | A13 | Pengingat penilaian H-14 | Tanggung jawab DBIS | Tim DBIS |
 | A14 | Dokumen wajib/opsional | Wajib: kartu pelajar, KK. Opsional: KTP, BPJS TK (diatur di `settings`) | HRD / Legal |
 | A15 | Jumlah pelamar melebihi kuota | Boleh, yang dibatasi adalah penerimaan | HRD |

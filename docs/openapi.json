@@ -3459,6 +3459,86 @@
         ]
       }
     },
+    "/api/v1/my/applications": {
+      "get": {
+        "tags": [
+          "my"
+        ],
+        "operationId": "getMyApplications",
+        "description": "Perlu login. Peran: siswa.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "siswa"
+        ]
+      }
+    },
+    "/api/v1/my/applications/{id}/data-link": {
+      "post": {
+        "tags": [
+          "my"
+        ],
+        "operationId": "postMyApplications/IdDataLink",
+        "description": "Perlu login. Peran: siswa.\n\nRate limit: 5 permintaan per 15 menit per alamat IP.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "siswa"
+        ]
+      }
+    },
     "/api/v1/notifications/{id}/retry": {
       "post": {
         "tags": [
@@ -7012,7 +7092,8 @@
                 "admin",
                 "hrd",
                 "divisi",
-                "sekolah"
+                "sekolah",
+                "siswa"
               ]
             }
           },

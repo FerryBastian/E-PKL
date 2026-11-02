@@ -96,7 +96,7 @@ describe('pendaftaran oleh sekolah', () => {
     const receipt = await prisma.notificationOutbox.findFirst({ where: { recipient: 'guru@smk.test' } });
     expect(receipt.subject).toBe(`Pengajuan PKL REG-${YEAR}-0001 diterima`);
     expect(receipt.body).toContain(`Siti (REG-${YEAR}-0001-02)`);
-    const links = await prisma.notificationOutbox.findMany({ where: { recipient: { in: ['budi@uji.test', 'siti@uji.test'] } } });
+    const links = await prisma.notificationOutbox.findMany({ where: { recipient: { in: ['budi@uji.test', 'siti@uji.test'] }, relatedType: 'application_student' } });
     expect(links).toHaveLength(2);
     expect(links.every((l) => l.payload.sensitive && /\/status\/[\w-]+/.test(l.body))).toBe(true);
     expect(await prisma.secureToken.count({ where: { purpose: 'status_pengajuan' } })).toBe(2);
@@ -185,7 +185,7 @@ describe('pendaftaran siswa mandiri dan cek status', () => {
     const ctx = await setup();
     const res = await apply(ctx);
     expect(res.status).toBe(201);
-    expect(res.body.data).toEqual({ noRegistrasi: `REG-${YEAR}-0001`, noRegistrasiPeserta: `REG-${YEAR}-0001-01`, email: 'budi@uji.test' });
+    expect(res.body.data).toEqual({ noRegistrasi: `REG-${YEAR}-0001`, noRegistrasiPeserta: `REG-${YEAR}-0001-01`, email: 'budi@uji.test', akun: 'baru' });
     const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: 'budi@uji.test' } });
     expect(mail.payload.sensitive).toBe(true);
     const token = mail.body.match(/\/status\/([\w-]+)/)[1];

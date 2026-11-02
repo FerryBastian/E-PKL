@@ -7,12 +7,14 @@ import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
 import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
+import { hashPassword, sendPasswordLink } from '../auth/auth.service.js';
 import * as files from '../files/files.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as settings from '../references/settings.service.js';
 import * as requests from '../requests/requests.repository.js';
 import { hasActiveMou } from '../schools/mou.service.js';
 import * as schools from '../schools/schools.repository.js';
+import * as users from '../users/users.repository.js';
 import * as repository from './applications.repository.js';
 
 const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
@@ -64,8 +66,26 @@ async function validateApplication({ requestId, schoolId, students }) {
   return { quota, school };
 }
 
+// Akun siswa per email (instruksi bagian 4): pengajuan ditautkan ke akun siswa dengan email yang sama, akun baru
+// menerima tautan Buat kata sandi. Email milik akun peran lain tidak ditautkan supaya akun sekolah atau staf
+// tidak ikut melihat pengajuan siswa. Kata sandi tidak pernah dikirim; akun baru memakai hash kata sandi acak.
+// `invite: false` dipakai skrip backfill: akun dibuat tanpa email, siswa mengaktifkannya lewat Lupa kata sandi.
+export async function linkStudentAccount(tx, student, { passwordHash, ttlMinutes, invite = true }) {
+  const existing = await users.findByEmail(student.email, tx);
+  if (existing && existing.role !== 'siswa') return null;
+  const account = existing ?? await users.create({
+    name: student.nama, email: student.email, phone: student.phone, role: 'siswa', passwordHash, approvedAt: new Date(),
+  }, tx);
+  await repository.linkStudentUser(student.id, account.id, tx);
+  if (existing) return 'ada';
+  await audit.log(tx, { entity: 'users', entityId: account.id, action: 'create', newValue: { role: 'siswa', applicationStudentId: student.id } });
+  if (invite) await sendPasswordLink(tx, account, { template: 'akun-siswa', ttlMinutes });
+  return 'baru';
+}
+
 async function createInTransaction({ quota, school, source, user, contact, students, suratFileId }) {
   const ttlDays = await settings.get('status_link_ttl_days');
+  const accountOptions = { passwordHash: await hashPassword(generateToken()), ttlMinutes: (await settings.get('account_invite_ttl_hours')) * 60 };
   return prisma.$transaction(async (tx) => {
     const noRegistrasi = await nextDocumentNumber(tx, 'REG');
     const application = await repository.create({
@@ -118,11 +138,13 @@ async function createInTransaction({ quota, school, source, user, contact, stude
         });
       }
     }
+    const accounts = new Map();
+    for (const student of application.students) accounts.set(student.id, await linkStudentAccount(tx, student, accountOptions));
     await audit.log(tx, {
       entity: 'applications', entityId: application.id, action: 'create',
       newValue: { noRegistrasi, requestId: quota.id, schoolId: school.id, source, students: application.students.length }, userId: user?.id ?? null,
     });
-    return application.id;
+    return { id: application.id, accounts };
   });
 }
 
@@ -132,7 +154,7 @@ export async function createBySchool(body, user) {
   const { quota, school } = await validateApplication({ requestId: body.requestId, schoolId: user.schoolId, students: body.students });
   const surat = await files.findActive(body.suratFileId);
   if (!surat || surat.uploadedBy !== user.id) throw invalid([{ field: 'suratFileId', message: 'Unggah surat pengajuan dari sekolah.' }]);
-  const id = await createInTransaction({
+  const { id } = await createInTransaction({
     quota, school, source: 'sekolah', user, contact: { name: body.contactName, email: body.contactEmail, phone: body.contactPhone }, students: body.students, suratFileId: surat.id,
   });
   return repository.findById(id);
@@ -144,11 +166,13 @@ export async function createByStudent(body, suratUpload) {
   const { quota, school } = await validateApplication({ requestId: body.requestId, schoolId: body.schoolId, students: [student] });
   if (!suratUpload?.buffer?.length) throw invalid([{ field: 'surat', message: 'Unggah surat pengajuan dari sekolah atau kampus.' }]);
   const surat = await files.store({ buffer: suratUpload.buffer, originalName: suratUpload.originalname, category: 'surat_pengajuan' });
-  const id = await createInTransaction({
+  const { id, accounts } = await createInTransaction({
     quota, school, source: 'siswa', user: null, contact: { name: body.nama, email: body.email, phone: body.phone }, students: [student], suratFileId: surat.id,
   });
   const application = await repository.findById(id);
-  return { noRegistrasi: application.noRegistrasi, noRegistrasiPeserta: application.students[0].noRegistrasiPeserta, email: body.email };
+  const created = application.students[0];
+  // `akun`: 'baru' (tautan Buat kata sandi dikirim), 'ada' (email sudah punya akun siswa), null (email dipakai akun lain).
+  return { noRegistrasi: application.noRegistrasi, noRegistrasiPeserta: created.noRegistrasiPeserta, email: body.email, akun: accounts.get(created.id) };
 }
 
 const scope = (user) => (user.role === 'sekolah' ? { schoolId: user.schoolId ?? -1 } : {});
