@@ -5,7 +5,7 @@ import AppIcon from './AppIcon';
 import BaseButton from './BaseButton.vue';
 
 // <dialog> bawaan browser: fokus terkunci di dalam dialog dan Escape menutup tanpa kode tambahan.
-// `size="lg"` untuk formulir: lebar 720px, layar penuh di bawah 768px, isi digulir di antara judul dan footer.
+// `size="lg"` untuk formulir: lebar 768px, layar penuh di bawah 768px, isi digulir di antara judul dan footer.
 // `dirty` menahan penutupan (Escape atau tombol tutup) sampai pengguna memastikan isiannya boleh dibuang.
 const props = defineProps({
   title: { type: String, required: true },

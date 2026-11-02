@@ -93,7 +93,7 @@ const itemClass = 'flex min-h-11 w-full items-center justify-between gap-3 round
     <button
       ref="trigger"
       type="button"
-      class="flex h-11 items-center gap-2 rounded-md px-2 text-sm font-medium md:px-3"
+      class="flex h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-sm font-medium md:px-3"
       :class="switched ? 'bg-info-latar text-info hover:bg-info-latar' : 'text-teks hover:bg-permukaan-2'"
       :aria-expanded="open ? 'true' : 'false'"
       :aria-controls="panelId"

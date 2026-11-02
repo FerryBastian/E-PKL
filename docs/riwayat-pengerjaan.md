@@ -30,6 +30,43 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-02: Tombol Ganti akun di bilah atas untuk superadmin
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: strip Mode demo di bawah judul setiap halaman diganti satu tombol di dekat menu pengguna (pojok kanan atas), dengan dropdown yang hanya menampilkan nama akun tanpa email.
+
+**Perubahan:**
+
+- `frontend/src/components/RoleSwitcher.vue`: ditulis ulang menjadi tombol **Ganti akun** (ikon Carbon `user--multiple`; di HP hanya ikon, 44×44px) dengan panel dropdown seperti menu pengguna (tutup dengan klik di luar atau Escape, fokus kembali ke tombol). Isinya nama akun superadmin di atas, lalu akun per peran (Admin, HRD, Divisi, Sekolah) tanpa email; akun yang dipakai ditandai centang dan `aria-current`. Daftar dimuat saat panel pertama kali dibuka dan bisa digulir. Selama memakai akun lain, tombol berlatar `info-latar` sebagai pengganti penanda strip lama.
+- `frontend/src/layouts/AppLayout.vue`: tombol diletakkan di bilah atas sebelum menu pengguna; strip di bawah header dihapus.
+- `README.md`: cara pakai Ganti akun.
+
+**Verifikasi:** `npm run lint` bersih, `npm test --workspace=frontend` 13 lulus, `npm run build` berhasil. Klik-tembus Playwright dengan `superadmin@epkl.test` di `pkl_db`: 15/15 lulus setelah perbaikan. Yang diuji: tombol di bilah atas tepat di kiri menu pengguna, strip lama hilang, dropdown 10 nama tanpa email dikelompokkan per peran, penanda akun aktif, Escape dan fokus, beralih ke akun Divisi (menu berubah, tombol berwarna info, bertahan setelah muat ulang), kembali ke superadmin. Di HP 390px: tombol 44×44, panel di dalam layar, tanpa overflow, mode gelap diperiksa dari tangkapan layar.
+
+**Catatan:** klik-tembus pertama menemukan tombol di HP hanya 36px lebarnya; diperbaiki dengan `min-w-11`.
+
+## 2026-11-02: Formulir tambah/ubah tampil sebagai modal
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: formulir CRUD tidak lagi membuka halaman baru, tetapi tampil sebagai modal. Disepakati: modal lebar di desktop dan layar penuh di HP, DESIGN.md diperbarui, halaman detail tetap halaman, formulir publik (daftar mandiri, data diri) tetap halaman.
+
+**Perubahan:**
+
+- `frontend/src/components/BaseDialog.vue`: `size="lg"` (768px, layar penuh di bawah 768px), judul dan footer tetap dengan isi yang digulir, slot `footer`, dan prop `dirty`: Escape atau tombol tutup pada formulir yang sudah diisi memunculkan baris konfirmasi "Lanjut mengisi / Tutup tanpa menyimpan". `requestClose()` diekspos untuk tombol Batal.
+- `frontend/src/views/kebutuhan/RequestFormDialog.vue` (dari `RequestFormView.vue`): ajukan dan ubah kebutuhan di modal. Draft yang tersimpan tetapi gagal diajukan tetap memicu muat ulang daftar.
+- `frontend/src/views/pendaftaran/ApplicationFormDialog.vue` (dari `ApplicationFormView.vue`): daftarkan siswa di modal, jumlah siswa di footer, kuota bisa dipilihkan dari portal.
+- `frontend/src/views/admin/SchoolCreateDialog.vue` (dari `SchoolCreateView.vue`), `frontend/src/components/SchoolForm.vue`: tambah sekolah di modal; `SchoolForm` mendapat `formId`, `showActions`, dan status `dirty` tanpa mengubah tampilannya di detail sekolah.
+- `frontend/src/views/kebutuhan/RequestsView.vue`, `RequestDetailView.vue`, `admin/SchoolsView.vue`, `pendaftaran/ApplicationsView.vue`, `public/QuotasView.vue`: tombol membuka modal; setelah simpan halaman tetap dan datanya dimuat ulang.
+- `frontend/src/router/index.js`: route `/kebutuhan/baru`, `/kebutuhan/:id/ubah`, `/sekolah/baru`, `/pendaftaran/baru` menjadi pengalihan ke halaman daftar/detail dengan `?baru=1`/`?ubah=1` (tautan di email pengingat H-14 tetap berfungsi).
+- `frontend/src/lib/use-query-dialog.js` (baru): membuka dialog dari query lalu membuang kuncinya dari URL. `frontend/src/lib/use-url-list.js`: daftar hanya dimuat ulang bila filternya berubah, bukan karena query lain.
+- `docs/DESIGN.md` bagian 6: aturan dialog untuk formulir (ukuran, footer, penjaga isian, pengalihan alamat lama). Lebar formulir dikoreksi dari 720px menjadi 768px sesuai `max-w-3xl`.
+
+**Verifikasi:** `npm run lint` bersih, `npm test --workspace=frontend` 13 lulus, `npm run build` berhasil. Klik-tembus Playwright di `pkl_db` dengan akun Divisi, HRD, dan Sekolah: 28/30 lulus; dua yang gagal adalah kesalahan skrip uji (target lebar 720px padahal `max-w-3xl` 768px, dan tombol dihitung sebelum halaman selesai dimuat). Yang diuji: modal terbuka tanpa pindah halaman, Escape dan fokus kembali, konfirmasi isian belum disimpan, simpan draft memuat ulang daftar, ringkasan error di dalam modal, ubah dari detail, alamat lama membuka modal dan muat ulang tidak membukanya lagi, layar penuh 390×844 dengan tombol aksi 44px terlihat, mode terang dan gelap, kuota terpilih dari portal, tanpa overflow dan tanpa error JavaScript. Draft uji (id 43–46) dan catatan audit-nya dihapus dari `pkl_db`.
+
+**Catatan:** setelah menambah sekolah, pengguna tetap di daftar (sebelumnya langsung ke detail untuk unggah MOU); toast mengarahkan membuka sekolahnya. Di Chrome, menahan Escape hanya berlaku bila ada interaksi pengguna sejak penahanan sebelumnya, jadi Escape berulang tanpa interaksi bisa tetap menutup dialog.
+
 ## 2026-11-02: Data demo di seed untuk semua fitur
 
 **Ruang lingkup:** backend | docs

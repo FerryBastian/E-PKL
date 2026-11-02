@@ -117,7 +117,7 @@ Satuan dasar 4px (skala bawaan Tailwind). Jarak dipakai untuk mengelompokkan: ma
 
 Lebar konten:
 
-- Formulir: maksimal 720px (`max-w-3xl`), satu kolom. Field pendek yang berpasangan (tempat dan tanggal lahir, tanggal masuk dan selesai) boleh berdampingan mulai 768px.
+- Formulir: maksimal 768px (`max-w-3xl`), satu kolom. Field pendek yang berpasangan (tempat dan tanggal lahir, tanggal masuk dan selesai) boleh berdampingan mulai 768px.
 - Tabel daftar: selebar area konten.
 - Teks panjang (persyaratan kuota, isi pemberitahuan): `max-w-prose`.
 
@@ -214,7 +214,7 @@ Label status ditulis sama persis dengan dokumen workflow. Nilai di database (`pe
 
 - Dialog untuk konfirmasi, isian singkat (alasan penolakan, catatan revisi), dan **semua formulir tambah/ubah di aplikasi internal**. Formulir tidak membuka halaman baru: dialog muncul di atas halaman daftar atau detail, lalu setelah disimpan dialog tertutup dan data di halaman itu dimuat ulang. Halaman terpisah hanya untuk detail berkas. Formulir publik (daftar mandiri, form data diri siswa) tetap halaman karena dibuka dari tautan.
 - Dialog bisa ditutup dengan Escape, fokus kembali ke tombol pemicunya.
-- Ukuran dialog: kecil (512px) untuk konfirmasi dan isian singkat; lebar (720px, sama dengan lebar formulir) untuk formulir. Di bawah 768px dialog formulir tampil layar penuh. Judul dan footer tetap di tempat, hanya isi yang digulir. Tombol aksi formulir ada di footer: Batal (teks, disembunyikan di HP karena ada tombol tutup di judul), aksi sekunder, lalu satu tombol utama.
+- Ukuran dialog: kecil (512px) untuk konfirmasi dan isian singkat; lebar (768px, `max-w-3xl`, sama dengan lebar formulir) untuk formulir. Di bawah 768px dialog formulir tampil layar penuh. Judul dan footer tetap di tempat, hanya isi yang digulir. Tombol aksi formulir ada di footer: Batal (teks, disembunyikan di HP karena ada tombol tutup di judul), aksi sekunder, lalu satu tombol utama.
 - Di dalam dialog, bagian formulir dipisah dengan judul bagian dan garis `garis`, tanpa kartu bergaris di dalam dialog.
 - Formulir yang sudah diisi tidak langsung tertutup oleh Escape atau tombol tutup. Muncul baris konfirmasi di bawah judul ("Isian belum disimpan. Tutup dan buang isian ini?") dengan pilihan **Lanjut mengisi** dan **Tutup tanpa menyimpan**.
 - Tautan lama ke halaman formulir (mis. `/kebutuhan/baru` di email pengingat) dialihkan ke halaman daftarnya dengan dialog langsung terbuka.
