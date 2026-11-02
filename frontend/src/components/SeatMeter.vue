@@ -1,13 +1,15 @@
 <script setup>
 import { computed } from 'vue';
 
-// Satu kotak per kursi; kotak terisi berarti kursi masih tersedia. Di atas 12 kursi dipakai satu batang supaya tetap terbaca.
+// Satu kotak per kursi; kotak berwarna berarti kursi sudah terisi peserta, kotak kosong berarti masih tersedia (lowongan
+// baru tampil kosong, makin penuh makin berwarna). Di atas 12 kursi dipakai satu batang supaya tetap terbaca.
 const props = defineProps({
   sisa: { type: Number, required: true },
   jumlah: { type: Number, required: true },
   onNav: { type: Boolean, default: false },
 });
 const segmented = computed(() => props.jumlah <= 12);
+const taken = computed(() => Math.max(0, props.jumlah - props.sisa));
 const filled = props.onNav ? 'bg-aksen-nav' : 'bg-primer';
 const empty = props.onNav ? 'ring-1 ring-inset ring-nav-lembut' : 'ring-1 ring-inset ring-garis-kuat';
 </script>
@@ -22,7 +24,7 @@ const empty = props.onNav ? 'ring-1 ring-inset ring-nav-lembut' : 'ring-1 ring-i
         v-for="i in jumlah"
         :key="i"
         class="h-2 flex-1 rounded-sm"
-        :class="i <= sisa ? filled : empty"
+        :class="i <= taken ? filled : empty"
       />
     </template>
     <span
@@ -33,7 +35,7 @@ const empty = props.onNav ? 'ring-1 ring-inset ring-nav-lembut' : 'ring-1 ring-i
       <span
         class="absolute inset-y-0 left-0"
         :class="filled"
-        :style="{ width: `${(sisa / jumlah) * 100}%` }"
+        :style="{ width: `${(taken / jumlah) * 100}%` }"
       />
     </span>
   </div>

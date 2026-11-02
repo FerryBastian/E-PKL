@@ -35,10 +35,14 @@ export async function listQuotas(query) {
       { majors: { some: { major: { name: { contains: query.search, mode: 'insensitive' } } } } },
     ];
   }
-  const page = { skip: (query.page - 1) * query.limit, take: query.limit, orderBy: [{ batasPendaftaran: 'asc' }, { id: 'asc' }] };
-  const [items, total] = await requests.findMany(where, page);
-  const filled = await countFilled(items.map((r) => r.id));
-  return { items: items.map((r) => toPublic(r, filled)), meta: pageMeta(query, total) };
+  // Lowongan yang kursinya sudah habis tidak tampil walau statusnya masih `dibuka` (mis. data diubah manual); normalnya
+  // penerimaan peserta terakhir sudah mengubahnya menjadi `terpenuhi`. Lowongan dibuka hanya sedikit, jadi penyaringan
+  // dan paginasi dilakukan setelah sisa kursi dihitung.
+  const [rows] = await requests.findMany(where, { orderBy: [{ batasPendaftaran: 'asc' }, { id: 'asc' }] });
+  const filled = await countFilled(rows.map((r) => r.id));
+  const available = rows.filter((r) => (filled.get(r.id) ?? 0) < r.jumlah);
+  const start = (query.page - 1) * query.limit;
+  return { items: available.slice(start, start + query.limit).map((r) => toPublic(r, filled)), meta: pageMeta(query, available.length) };
 }
 
 export async function getQuota(id) {
@@ -47,7 +51,9 @@ export async function getQuota(id) {
   if (!request || request.status !== 'dibuka' || !request.batasPendaftaran || request.batasPendaftaran < date) {
     throw new AppError('Kuota tidak ditemukan atau pendaftarannya sudah ditutup.', 404, 'NOT_FOUND');
   }
-  return toPublic(request, await countFilled([id]));
+  const filled = await countFilled([id]);
+  if ((filled.get(id) ?? 0) >= request.jumlah) throw new AppError('Kuota ini sudah terpenuhi.', 404, 'NOT_FOUND');
+  return toPublic(request, filled);
 }
 
 // Pilihan filter portal: hanya divisi dan jurusan yang sedang punya kuota dibuka.

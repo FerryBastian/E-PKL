@@ -77,14 +77,29 @@ describe('pencarian data sekolah dan kampus', () => {
     expect(detail.body.data).toMatchObject({ address: 'Jl. Belitung No. 8', city: 'KOTA BANDUNG', province: 'JAWA BARAT', complete: true });
 
     const campus = await api().get('/api/v1/my/institution/search').query({ jenis: 'kampus', q: 'teknologi bandung' }).set(auth(token));
-    expect(campus.body.data.items[0]).toMatchObject({ kind: 'kampus', kampusId: 'pt_001', type: 'lainnya', address: 'Jl. Ganesha No. 10', complete: true });
+    expect(campus.body.data.items[0]).toMatchObject({ kind: 'kampus', kampusId: 'pt_001', type: 'lainnya', complete: true });
+    expect(String(fetchMock.mock.calls.at(-1)[0])).toContain('/kampus/search?q=teknologi%20bandung');
+  });
+
+  it('saran diurutkan menurut relevansi: nama diawali ketikan, lalu kata diawali ketikan, lalu sisanya', async () => {
+    env.institutionLookup = { apiIndonesiaKey: 'aip_live_uji', freeSchoolLookup: true };
+    const { token } = await loginAs('pemohon');
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({
+      data: [
+        { id: 'a', name: 'Akademi Bina Sarana' }, { id: 'b', name: 'Universitas Kristen Satya Wacana' }, { id: 'c', name: 'Satya Negara University' },
+      ],
+    }));
+    const res = await api().get('/api/v1/my/institution/search').query({ jenis: 'kampus', q: 'sat' }).set(auth(token));
+    expect(res.body.data.items.map((i) => i.id)).toEqual(['c', 'b', 'a']);
   });
 
   it('sumber data gagal atau lambat: 503 supaya pengguna mengisi manual; staf tidak punya akses', async () => {
     const { token } = await loginAs('pemohon');
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('timeout'));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('timeout'));
     const res = await api().get('/api/v1/my/institution/search').query({ jenis: 'sekolah', q: 'smk negeri' }).set(auth(token));
     expect(res.status).toBe(503);
+    // Sambungan yang gagal dicoba ulang sekali, lalu pencarian berhenti dengan 503.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(res.body.error.code).toBe('LOOKUP_UNAVAILABLE');
     const hrd = await loginAs('hrd');
     expect((await mine(hrd.token)).status).toBe(403);

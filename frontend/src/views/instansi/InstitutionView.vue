@@ -1,20 +1,20 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { getInstitution, institutionDetail, saveInstitution, searchInstitutions } from '../../api/my';
+import { getInstitution, saveInstitution, searchInstitutions } from '../../api/my';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ErrorSummary from '../../components/ErrorSummary.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
-import PageIntro from '../../components/PageIntro.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
+import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 
 // Identitas instansi akun pemohon (instruksi bagian 4). Hanya instansi yang mendaftarkan PKL, jadi setiap akun menautkan
-// diri ke satu sekolah atau kampus. Data dicari dari sumber data sekolah/kampus lewat backend; isian manual selalu ada.
+// diri ke satu sekolah atau kampus. Jenis instansi dipilih sekali dan sekaligus menentukan sumber saran nama.
 const auth = useAuthStore();
 const toast = useToastStore();
 const route = useRoute();
@@ -35,82 +35,132 @@ async function load() {
 }
 onMounted(load);
 
-const typeOptions = [
-  { value: 'smk', label: 'SMK' },
-  { value: 'sma', label: 'SMA atau MA' },
-  { value: 'universitas', label: 'Universitas' },
-  { value: 'politeknik', label: 'Politeknik' },
-  { value: 'lainnya', label: 'Lainnya (institut, sekolah tinggi, akademi)' },
+// Dua jenis instansi yang ditanyakan ke pengguna; sekaligus menentukan sumber saran nama (data sekolah atau kampus).
+// Jenis rinci yang disimpan (smk/sma/universitas/politeknik/lainnya, dipakai HRD) disimpulkan dari saran atau nama.
+const groups = [
+  { value: 'sekolah', label: 'SMK sederajat' },
+  { value: 'kampus', label: 'Perguruan tinggi' },
 ];
-const typeLabel = (value) => typeOptions.find((option) => option.value === value)?.label ?? value;
+const typeLabel = (type) => (['smk', 'sma'].includes(type) ? 'SMK sederajat' : 'Perguruan tinggi');
+function detailedType() {
+  const name = form.name.trim();
+  if (form.group === 'sekolah') return /^(sma|man?|madrasah aliyah)\b/i.test(name) ? 'sma' : 'smk';
+  if (form.group !== 'kampus') return '';
+  if (picked.value?.type) return picked.value.type;
+  if (/\buniversitas\b/i.test(name)) return 'universitas';
+  return /\bpoliteknik\b/i.test(name) ? 'politeknik' : 'lainnya';
+}
 
-// Pencarian: jenis sekolah atau kampus, minimal 3 huruf, ditunda sebentar supaya tidak memanggil sumber data setiap ketukan.
-const kind = ref('sekolah');
-const query = ref('');
-const results = ref({ state: 'idle', items: [], message: '' });
-const source = computed(() => page.value.lookup[kind.value]);
+const provinces = [
+  'Aceh', 'Sumatera Utara', 'Sumatera Barat', 'Riau', 'Kepulauan Riau', 'Jambi', 'Sumatera Selatan', 'Kepulauan Bangka Belitung',
+  'Bengkulu', 'Lampung', 'DKI Jakarta', 'Jawa Barat', 'Banten', 'Jawa Tengah', 'DI Yogyakarta', 'Jawa Timur', 'Bali',
+  'Nusa Tenggara Barat', 'Nusa Tenggara Timur', 'Kalimantan Barat', 'Kalimantan Tengah', 'Kalimantan Selatan', 'Kalimantan Timur',
+  'Kalimantan Utara', 'Sulawesi Utara', 'Gorontalo', 'Sulawesi Tengah', 'Sulawesi Barat', 'Sulawesi Selatan', 'Sulawesi Tenggara',
+  'Maluku', 'Maluku Utara', 'Papua', 'Papua Barat', 'Papua Barat Daya', 'Papua Tengah', 'Papua Pegunungan', 'Papua Selatan',
+].map((name) => ({ value: name, label: name }));
+
+const blank = () => ({ npsn: '', name: '', group: null, address: '', city: '', province: null });
+const form = reactive(blank());
+const kind = computed(() => form.group);
+const nameLabel = computed(() => ({ sekolah: 'Nama sekolah', kampus: 'Nama kampus' })[kind.value] ?? 'Nama instansi');
+
+// Saran nama: setelah 3 huruf muncul daftar nama saja dari sumber data. Memilih saran hanya mengisi nama; nama di luar
+// daftar tetap bisa dipakai. Pencarian ditunda sebentar supaya sumber data (berbayar) tidak dipanggil setiap ketukan.
+const source = computed(() => (kind.value ? page.value.lookup[kind.value] : null));
+const suggestions = ref({ state: 'idle', items: [] });
+const listOpen = ref(false);
+const active = ref(-1);
+// Saran yang terakhir dipilih; id kampusnya hanya dikirim selama nama tidak diubah sesudahnya.
+const picked = ref(null);
 let timer = null;
 let latest = 0;
-watch([kind, query], () => {
+
+function searchNames() {
   clearTimeout(timer);
-  const q = query.value.trim();
-  if (!source.value || q.length < 3) {
-    results.value = { state: 'idle', items: [], message: '' };
+  const q = form.name.trim();
+  if (!source.value || q.length < 3 || q === picked.value?.name) {
+    suggestions.value = { state: 'idle', items: [] };
     return;
   }
   timer = setTimeout(async () => {
     const ticket = ++latest;
-    results.value = { state: 'loading', items: [], message: '' };
+    suggestions.value = { state: 'loading', items: [] };
     try {
       const { items } = await searchInstitutions(kind.value, q);
-      if (ticket === latest) results.value = { state: 'ready', items, message: '' };
-    } catch (error) {
-      if (ticket === latest) results.value = { state: 'error', items: [], message: error.message || 'Pencarian sedang tidak tersedia. Isi identitas instansi secara manual.' };
+      if (ticket === latest) suggestions.value = { state: 'ready', items };
+    } catch {
+      if (ticket === latest) suggestions.value = { state: 'error', items: [] };
     }
-  }, 400);
+    active.value = -1;
+  }, 350);
+}
+watch(() => form.name, () => {
+  if (picked.value && form.name !== picked.value.name) picked.value = null;
+  listOpen.value = true;
+  searchNames();
+});
+watch(kind, () => {
+  picked.value = null;
+  suggestions.value = { state: 'idle', items: [] };
 });
 onBeforeUnmount(() => clearTimeout(timer));
 
-const blank = () => ({ npsn: '', kampusId: '', name: '', type: null, address: '', city: '', province: '' });
-const form = reactive(blank());
-const filled = ref(false);
-const picking = ref(null);
-
-async function pick(item) {
-  picking.value = item.id;
-  let chosen = item;
-  try {
-    // Hasil pencarian sekolah dari API Indonesia belum memuat alamat dan wilayah; ambil detailnya.
-    if (!item.complete) chosen = await institutionDetail(item.kind, item.id);
-  } catch {
-    chosen = item;
-  } finally {
-    picking.value = null;
+const showList = computed(() => listOpen.value && suggestions.value.state !== 'idle');
+function choose(item) {
+  picked.value = item;
+  form.name = item.name;
+  listOpen.value = false;
+}
+function onNameKey(event) {
+  const items = suggestions.value.items;
+  if (event.key === 'ArrowDown' && items.length) {
+    event.preventDefault();
+    listOpen.value = true;
+    active.value = (active.value + 1) % items.length;
+  } else if (event.key === 'ArrowUp' && items.length) {
+    event.preventDefault();
+    active.value = active.value <= 0 ? items.length - 1 : active.value - 1;
+  } else if (event.key === 'Enter' && showList.value && active.value >= 0) {
+    event.preventDefault();
+    choose(items[active.value]);
+  } else if (event.key === 'Escape' && showList.value) {
+    event.preventDefault();
+    listOpen.value = false;
   }
-  Object.assign(form, {
-    npsn: chosen.npsn ?? '', kampusId: chosen.kampusId ?? '', name: chosen.name ?? '', type: chosen.type ?? null,
-    address: chosen.address ?? '', city: chosen.city ?? '', province: chosen.province ?? '',
-  });
-  filled.value = true;
 }
-function fillManually() {
-  Object.assign(form, blank(), { name: query.value.trim(), type: kind.value === 'kampus' ? null : form.type });
-  filled.value = true;
-}
-const showForm = computed(() => filled.value || !source.value);
+// Daftar ditutup sedikit terlambat supaya klik pada saran sempat tercatat sebelum input kehilangan fokus.
+const closeLater = () => setTimeout(() => { listOpen.value = false; }, 150);
 
 function startChange() {
   Object.assign(form, blank());
-  filled.value = false;
-  query.value = '';
+  picked.value = null;
   editing.value = true;
 }
 
-const ids = { name: 'i-nama', type: 'i-jenis', npsn: 'i-npsn', address: 'i-alamat', city: 'i-kota', province: 'i-provinsi', kampusId: 'i-nama' };
+const ids = { type: 'i-jenis', group: 'i-jenis', name: 'i-nama', npsn: 'i-npsn', address: 'i-alamat', city: 'i-kota', province: 'i-provinsi', kampusId: 'i-nama' };
 const errors = ref({});
 const formError = ref('');
 const saving = ref(false);
-const summary = computed(() => Object.entries(errors.value).map(([field, message]) => ({ id: ids[field] ?? ids.name, message })));
+// Ringkasan galat menyebut isiannya, karena pesan seperti "Wajib diisi." sama untuk beberapa isian.
+const fieldLabels = { type: 'Jenis instansi', group: 'Jenis instansi', name: 'Nama', npsn: 'NPSN', address: 'Alamat lengkap', city: 'Kabupaten/kota', province: 'Provinsi', kampusId: 'Nama' };
+const fieldOrder = Object.keys(fieldLabels);
+const summary = computed(() => Object.entries(errors.value)
+  .sort(([a], [b]) => fieldOrder.indexOf(a) - fieldOrder.indexOf(b))
+  .map(([field, message]) => ({
+  id: ids[field] ?? ids.name,
+  message: fieldLabels[field] ? `${fieldLabels[field]}: ${message}` : message,
+})));
+
+// Galat sebuah isian hilang begitu isian itu diubah, supaya pesan lama tidak tertinggal setelah diperbaiki.
+let lastValues = { ...form };
+watch(form, () => {
+  // Jenis instansi dikirim sebagai `type`, jadi perubahan `group` menghapus galat `type`.
+  const changed = Object.keys(form).filter((key) => form[key] !== lastValues[key]).flatMap((key) => (key === 'group' ? ['group', 'type'] : [key]));
+  lastValues = { ...form };
+  if (changed.some((key) => errors.value[key])) {
+    errors.value = Object.fromEntries(Object.entries(errors.value).filter(([key]) => !changed.includes(key)));
+  }
+});
 
 const redirectTarget = () => {
   const target = route.query.redirect;
@@ -123,7 +173,14 @@ async function submit() {
   saving.value = true;
   const firstTime = !page.value.school;
   try {
-    const { data } = await saveInstitution({ ...form });
+    const { group, ...fields } = form;
+    const { data } = await saveInstitution({
+      ...fields,
+      type: group ? detailedType() : '',
+      province: form.province ?? '',
+      npsn: kind.value === 'sekolah' ? form.npsn : '',
+      kampusId: kind.value === 'kampus' && picked.value?.kampusId ? picked.value.kampusId : '',
+    });
     await auth.reloadProfile();
     page.value = { state: 'ready', ...data };
     editing.value = false;
@@ -139,8 +196,10 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex max-w-3xl flex-col gap-4 lg:gap-6">
-    <PageIntro description="Pendaftaran PKL dilakukan oleh sekolah atau kampus. Tautkan akun ini ke instansi yang Anda wakili; beberapa guru atau staf dari instansi yang sama bisa memakai akun masing-masing dan melihat pengajuan yang sama." />
+  <div class="mx-auto flex w-full max-w-2xl flex-col gap-4 lg:gap-6">
+    <p class="max-w-prose text-base text-teks-lembut">
+      Pendaftaran PKL dilakukan oleh sekolah atau kampus. Isi identitas instansi yang Anda wakili; rekan dari instansi yang sama bisa memakai akun masing-masing dan melihat pengajuan yang sama.
+    </p>
 
     <StateMessage
       v-if="page.state === 'loading'"
@@ -163,19 +222,19 @@ async function submit() {
     <template v-else>
       <section
         v-if="page.school && !editing"
-        class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+        class="flex flex-col gap-5 rounded-lg border border-garis bg-permukaan p-5 md:p-8"
         aria-labelledby="judul-instansi"
       >
         <div class="flex flex-col gap-1">
+          <p class="text-sm text-teks-lembut">
+            {{ [typeLabel(page.school.type), page.school.npsn && `NPSN ${page.school.npsn}`].filter(Boolean).join(', ') }}
+          </p>
           <h2
             id="judul-instansi"
-            class="text-xl font-semibold"
+            class="text-2xl font-semibold"
           >
             {{ page.school.name }}
           </h2>
-          <p class="text-base text-teks-lembut">
-            {{ [typeLabel(page.school.type), page.school.npsn && `NPSN ${page.school.npsn}`].filter(Boolean).join(', ') }}
-          </p>
         </div>
         <dl class="grid gap-x-6 gap-y-2 text-base sm:grid-cols-[9rem_1fr]">
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
@@ -183,7 +242,7 @@ async function submit() {
           </dt>
           <dd>{{ page.school.address || '-' }}</dd>
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            Kab/Kota
+            Kabupaten/kota
           </dt>
           <dd>{{ page.school.city || '-' }}</dd>
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
@@ -199,7 +258,7 @@ async function submit() {
             ? 'Instansi ini memiliki MOU aktif dengan perusahaan.'
             : 'Anda tetap bisa mendaftarkan siswa. HRD menyelesaikan MOU dengan instansi ini sebelum menerima peserta.' }}
         </InlineAlert>
-        <div class="flex flex-col items-start gap-2">
+        <div class="flex flex-col items-start gap-2 border-t border-garis pt-5">
           <BaseButton
             variant="secondary"
             :disabled="page.locked"
@@ -218,192 +277,163 @@ async function submit() {
 
       <form
         v-else
-        class="flex flex-col gap-6 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+        class="flex flex-col rounded-lg border border-garis bg-permukaan"
         novalidate
         @submit.prevent="submit"
       >
-        <ErrorSummary :errors="summary" />
-        <InlineAlert
-          v-if="formError"
-          tone="bahaya"
-        >
-          {{ formError }}
-        </InlineAlert>
-
-        <fieldset class="flex flex-col gap-2">
-          <legend class="mb-1 text-sm font-medium text-teks">
-            Jenis instansi
-          </legend>
-          <div class="grid grid-cols-2 gap-2 sm:max-w-sm">
-            <label
-              v-for="option in [{ value: 'sekolah', label: 'Sekolah' }, { value: 'kampus', label: 'Kampus' }]"
-              :key="option.value"
-              class="flex h-11 cursor-pointer items-center justify-center rounded-md border text-sm font-medium has-[:checked]:border-primer has-[:checked]:bg-primer-lembut has-[:checked]:text-primer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primer"
-              :class="kind === option.value ? '' : 'border-garis-kuat text-teks'"
-            >
-              <input
-                v-model="kind"
-                type="radio"
-                name="jenis-instansi"
-                :value="option.value"
-                class="sr-only"
-                @change="filled = false"
-              >
-              {{ option.label }}
-            </label>
-          </div>
-        </fieldset>
-
-        <section
-          v-if="source && !filled"
-          class="flex flex-col gap-3"
-        >
-          <BaseField
-            v-slot="field"
-            :label="kind === 'sekolah' ? 'Cari nama sekolah atau NPSN' : 'Cari nama atau singkatan kampus'"
-            hint="Ketik minimal 3 huruf, lalu pilih instansi Anda dari hasilnya."
-          >
-            <TextInput
-              :id="field.id"
-              v-model="query"
-              type="search"
-              autocomplete="off"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
-          <p
-            v-if="results.state === 'loading'"
-            class="text-sm text-teks-lembut"
-            role="status"
-          >
-            Mencari…
-          </p>
+        <div class="flex flex-col gap-5 p-5 md:p-8">
+          <ErrorSummary :errors="summary" />
           <InlineAlert
-            v-else-if="results.state === 'error'"
-            tone="info"
+            v-if="formError"
+            tone="bahaya"
           >
-            {{ results.message }}
+            {{ formError }}
           </InlineAlert>
-          <p
-            v-else-if="results.state === 'ready' && !results.items.length"
-            class="text-sm text-teks-lembut"
-            role="status"
+
+          <h2 class="text-lg font-semibold">
+            Instansi
+          </h2>
+          <fieldset
+            :id="ids.type"
+            tabindex="-1"
+            class="flex flex-col gap-2"
+            :aria-describedby="errors.type ? 'galat-jenis' : undefined"
           >
-            Tidak ada {{ kind === 'sekolah' ? 'sekolah' : 'kampus' }} yang cocok.
-          </p>
-          <ul
-            v-if="results.items.length"
-            class="flex flex-col divide-y divide-garis overflow-hidden rounded-md border border-garis"
-            aria-label="Hasil pencarian instansi"
-          >
-            <li
-              v-for="item in results.items"
-              :key="item.id"
-            >
-              <button
-                type="button"
-                class="flex w-full flex-col items-start gap-0.5 px-4 py-3 text-left hover:bg-permukaan-2 disabled:opacity-60"
-                :disabled="picking !== null"
-                @click="pick(item)"
+            <legend class="mb-2 text-sm font-medium text-teks">
+              Jenis instansi
+            </legend>
+            <div class="grid grid-cols-2 gap-2">
+              <label
+                v-for="option in groups"
+                :key="option.value"
+                class="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-base has-[:checked]:border-primer has-[:checked]:bg-primer-lembut has-[:checked]:font-medium has-[:checked]:text-primer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primer"
+                :class="form.group === option.value ? '' : 'border-garis-kuat text-teks'"
               >
-                <span class="font-medium text-teks">{{ item.name }}</span>
-                <span class="text-sm text-teks-lembut">
-                  {{ [item.jenis, item.status, item.city, item.province, item.npsn && `NPSN ${item.npsn}`].filter(Boolean).join(', ') }}
-                </span>
-                <span
-                  v-if="picking === item.id"
-                  class="text-sm text-teks-lembut"
-                >Mengambil alamat…</span>
-              </button>
-            </li>
-          </ul>
-          <BaseButton
-            variant="text"
-            class="self-start"
-            @click="fillManually"
-          >
-            Instansi tidak ada di daftar? Isi manual
-          </BaseButton>
-        </section>
+                <input
+                  v-model="form.group"
+                  type="radio"
+                  name="jenis-instansi"
+                  :value="option.value"
+                  class="size-4 shrink-0 accent-primer"
+                >
+                {{ option.label }}
+              </label>
+            </div>
+            <p
+              v-if="errors.type"
+              id="galat-jenis"
+              class="text-sm text-bahaya"
+            >
+              {{ errors.type }}
+            </p>
+          </fieldset>
 
-        <p
-          v-if="!source"
-          class="text-sm text-teks-lembut"
-        >
-          Pencarian {{ kind === 'sekolah' ? 'sekolah' : 'kampus' }} belum tersedia. Isi identitas instansi di bawah.
-        </p>
-
-        <section
-          v-if="showForm"
-          class="flex flex-col gap-4"
-        >
           <BaseField
             :id="ids.name"
             v-slot="field"
-            label="Nama instansi"
+            :label="nameLabel"
+            :hint="source ? 'Ketik minimal 3 huruf untuk melihat saran. Nama yang tidak ada di saran tetap bisa dipakai.' : kind ? 'Ketik nama lengkap instansi.' : 'Pilih jenis instansi dulu untuk melihat saran nama.'"
             :error="errors.name"
+          >
+            <div class="relative">
+              <TextInput
+                :id="field.id"
+                v-model="form.name"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                :aria-expanded="showList ? 'true' : 'false'"
+                aria-controls="saran-instansi"
+                :aria-activedescendant="showList && active >= 0 ? `saran-${active}` : undefined"
+                :invalid="field.invalid"
+                :described-by="field.describedBy"
+                @keydown="onNameKey"
+                @focus="listOpen = true"
+                @blur="closeLater"
+              />
+              <ul
+                v-show="showList"
+                id="saran-instansi"
+                role="listbox"
+                aria-label="Saran nama instansi"
+                class="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-md border border-garis bg-permukaan py-1 shadow-lg"
+              >
+                <li
+                  v-if="suggestions.state === 'loading'"
+                  class="px-3 py-2 text-sm text-teks-lembut"
+                  role="presentation"
+                >
+                  Mencari…
+                </li>
+                <li
+                  v-else-if="suggestions.state === 'error' || !suggestions.items.length"
+                  class="px-3 py-2 text-sm text-teks-lembut"
+                  role="presentation"
+                >
+                  {{ suggestions.state === 'error' ? 'Saran sedang tidak tersedia. Lanjutkan mengetik nama lengkapnya.' : 'Tidak ada di daftar. Lanjutkan mengetik nama lengkapnya.' }}
+                </li>
+                <li
+                  v-for="(item, i) in suggestions.items"
+                  :id="`saran-${i}`"
+                  :key="item.id"
+                  role="option"
+                  :aria-selected="i === active ? 'true' : 'false'"
+                  class="cursor-pointer px-3 py-2.5 text-base text-teks"
+                  :class="i === active ? 'bg-primer-lembut' : 'hover:bg-permukaan-2'"
+                  @mousedown.prevent="choose(item)"
+                >
+                  {{ item.name }}
+                </li>
+              </ul>
+            </div>
+          </BaseField>
+
+          <BaseField
+            v-if="kind === 'sekolah'"
+            :id="ids.npsn"
+            v-slot="field"
+            label="NPSN"
+            hint="Opsional. 8 angka."
+            :error="errors.npsn"
           >
             <TextInput
               :id="field.id"
-              v-model="form.name"
-              autocomplete="organization"
+              v-model="form.npsn"
+              inputmode="numeric"
+              autocomplete="off"
+              maxlength="8"
+              class="font-mono sm:max-w-48"
               :invalid="field.invalid"
               :described-by="field.describedBy"
             />
           </BaseField>
-          <div class="grid gap-4 md:grid-cols-2">
-            <BaseField
-              :id="ids.type"
-              v-slot="field"
-              label="Jenis"
-              :error="errors.type"
-            >
-              <SelectInput
-                :id="field.id"
-                v-model="form.type"
-                :options="typeOptions"
-                placeholder="Pilih jenis"
-                :invalid="field.invalid"
-                :described-by="field.describedBy"
-              />
-            </BaseField>
-            <BaseField
-              v-if="kind === 'sekolah'"
-              :id="ids.npsn"
-              v-slot="field"
-              label="NPSN (jika ada)"
-              :error="errors.npsn"
-            >
-              <TextInput
-                :id="field.id"
-                v-model="form.npsn"
-                inputmode="numeric"
-                autocomplete="off"
-                class="font-mono"
-                :invalid="field.invalid"
-                :described-by="field.describedBy"
-              />
-            </BaseField>
-          </div>
+        </div>
+
+        <div class="flex flex-col gap-5 border-t border-garis p-5 md:p-8">
+          <h2 class="text-lg font-semibold">
+            Alamat instansi
+          </h2>
           <BaseField
             :id="ids.address"
             v-slot="field"
-            label="Alamat"
+            label="Alamat lengkap"
+            hint="Nama jalan, nomor, kelurahan, dan kecamatan."
             :error="errors.address"
           >
-            <TextInput
+            <TextArea
               :id="field.id"
               v-model="form.address"
+              :rows="2"
               autocomplete="street-address"
               :invalid="field.invalid"
               :described-by="field.describedBy"
             />
           </BaseField>
-          <div class="grid gap-4 md:grid-cols-2">
+          <div class="grid gap-5 md:grid-cols-2">
             <BaseField
               :id="ids.city"
               v-slot="field"
-              label="Kabupaten atau kota"
+              label="Kabupaten/kota"
               :error="errors.city"
             >
               <TextInput
@@ -420,21 +450,19 @@ async function submit() {
               label="Provinsi"
               :error="errors.province"
             >
-              <TextInput
+              <SelectInput
                 :id="field.id"
                 v-model="form.province"
-                autocomplete="address-level1"
+                :options="provinces"
+                placeholder="Pilih provinsi"
                 :invalid="field.invalid"
                 :described-by="field.describedBy"
               />
             </BaseField>
           </div>
-        </section>
+        </div>
 
-        <div
-          v-if="showForm || page.school"
-          class="flex flex-col-reverse gap-3 border-t border-garis pt-4 md:flex-row md:justify-end"
-        >
+        <div class="flex flex-col-reverse gap-3 border-t border-garis px-5 py-4 md:flex-row md:justify-end md:px-8">
           <BaseButton
             v-if="page.school"
             variant="text"
@@ -443,14 +471,6 @@ async function submit() {
             Batal
           </BaseButton>
           <BaseButton
-            v-if="filled && source"
-            variant="text"
-            @click="filled = false"
-          >
-            Cari ulang
-          </BaseButton>
-          <BaseButton
-            v-if="showForm"
             type="submit"
             :loading="saving"
             loading-text="Menyimpan…"

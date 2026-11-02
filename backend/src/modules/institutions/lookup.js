@@ -32,10 +32,13 @@ const unavailable = () => new AppError('Pencarian data sekolah sedang tidak ters
 
 async function getJson(url, headers = {}) {
   let response;
-  try {
-    response = await fetch(url, { headers: { Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(TIMEOUT_MS) });
-  } catch {
-    throw unavailable();
+  // Sambungan ke sumber data sesekali putus (timeout koneksi); dicoba ulang sekali sebelum menyerah.
+  for (let attempt = 1; !response; attempt += 1) {
+    try {
+      response = await fetch(url, { headers: { Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch {
+      if (attempt === 2) throw unavailable();
+    }
   }
   if (response.status === 404) return null;
   if (!response.ok) throw unavailable();
@@ -57,7 +60,7 @@ const fromApiIndonesiaSchool = (row, complete = false) => ({
   status: row.status ?? null, address: row.address ?? null, city: clean(row.regency_name), province: clean(row.province_name), complete,
 });
 const fromApiIndonesiaCampus = (row) => ({
-  kind: 'kampus', id: row.id, npsn: null, kampusId: row.id, name: row.name, jenis: row.jenis ?? null, type: campusType(row.jenis),
+  kind: 'kampus', id: row.id, npsn: null, kampusId: row.id, name: row.name, shortName: row.short_name ?? null, jenis: row.jenis ?? null, type: campusType(row.jenis),
   status: row.kelompok ?? null, address: row.address ?? null, city: clean(row.regency_name), province: clean(row.province_name), complete: true,
 });
 const fromCommunitySchool = (row) => ({
@@ -82,9 +85,24 @@ async function searchOnce(source, kind, q) {
       const path = /^\d{8}$/.test(q) ? `/sekolah?q=${query}&per_page=20` : `/sekolah/search?q=${query}`;
       return ((await apiIndonesia(path))?.data ?? []).map((row) => fromApiIndonesiaSchool(row));
     }
-    if (source === 'apiindonesia') return ((await apiIndonesia(`/kampus?q=${query}&per_page=20`))?.data ?? []).map(fromApiIndonesiaCampus);
+    // /kampus/search mengembalikan sampai 50 kandidat (nama atau singkatan); cukup untuk saran nama.
+    if (source === 'apiindonesia') return ((await apiIndonesia(`/kampus/search?q=${query}`))?.data ?? []).map(fromApiIndonesiaCampus);
     return ((await getJson(`${COMMUNITY}/sekolah/s?sekolah=${query}&perPage=20`))?.dataSekolah ?? []).map(fromCommunitySchool);
   });
+}
+
+// Sumber mengurutkan hasil secara alfabetis, sehingga untuk ketikan pendek nama yang dicari bisa tenggelam. Urutan
+// relevansi: nama diawali ketikan, ada kata yang diawali ketikan, singkatan cocok, lalu sisanya (urutan asli dipertahankan).
+function rank(items, q) {
+  const needle = q.toLowerCase();
+  const score = (item) => {
+    const name = (item.name ?? '').toLowerCase();
+    if (name.startsWith(needle)) return 0;
+    if (name.split(/[\s().,-]+/).some((word) => word.startsWith(needle))) return 1;
+    if ((item.shortName ?? '').toLowerCase().startsWith(needle)) return 2;
+    return 3;
+  };
+  return items.map((item, i) => ({ item, i, s: score(item) })).sort((a, b) => a.s - b.s || a.i - b.i).map((x) => x.item);
 }
 
 // Hasil: { source, items }. Tanpa sumber untuk jenis itu, items kosong dan frontend menampilkan isian manual.
@@ -96,7 +114,7 @@ export async function search(kind, rawQuery) {
   let items = await searchOnce(source, kind, short);
   // Ketikan asli dicoba bila bentuk singkatnya tidak menemukan apa pun (sebagian data menulis "SMK NEGERI").
   if (!items.length && short !== q) items = await searchOnce(source, kind, q);
-  return { source, items: items.slice(0, 20) };
+  return { source, items: rank(items, q).slice(0, 20) };
 }
 
 // Detail satu sekolah dari API Indonesia (pencarian tidak memuat alamat dan nama wilayah).

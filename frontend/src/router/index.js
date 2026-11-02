@@ -14,18 +14,18 @@ const routes = [
     component: () => import('../views/public/QuotaDetailView.vue'),
     meta: { layout: 'public-home', title: 'Lowongan PKL' },
   },
-  { path: '/masuk', name: 'masuk', component: LoginView, meta: { layout: 'public', guestOnly: true, title: 'Masuk ke E-PKL', width: 'sm' } },
+  { path: '/masuk', name: 'masuk', component: LoginView, meta: { layout: 'auth', guestOnly: true, title: 'Masuk ke E-PKL' } },
   {
     path: '/lupa-kata-sandi',
     name: 'lupa-kata-sandi',
     component: () => import('../views/public/ForgotPasswordView.vue'),
-    meta: { layout: 'public', guestOnly: true, title: 'Lupa kata sandi', width: 'sm' },
+    meta: { layout: 'auth', guestOnly: true, title: 'Lupa kata sandi' },
   },
   {
     path: '/atur-ulang-kata-sandi',
     name: 'atur-ulang-kata-sandi',
     component: () => import('../views/public/ResetPasswordView.vue'),
-    meta: { layout: 'public', title: 'Buat kata sandi baru', width: 'sm' },
+    meta: { layout: 'auth', title: 'Buat kata sandi baru' },
   },
   {
     path: '/kuota',
@@ -260,7 +260,8 @@ router.beforeEach(async (to) => {
   if (auth.hasRole('pemohon') && siswaRoutes[to.name]) return { name: siswaRoutes[to.name], params: to.params, query: to.query, hash: to.hash };
   // Beranda publik untuk pengunjung; pengguna yang sudah masuk langsung ke beranda aplikasi.
   if (to.meta.layout === 'public-home') return to.name === 'beranda-publik' && auth.isAuthenticated ? { name: 'beranda' } : true;
-  if (to.meta.layout === 'public') {
+  // Halaman akun (layout auth) diperlakukan sama dengan halaman publik.
+  if (to.meta.layout === 'public' || to.meta.layout === 'auth') {
     return to.meta.guestOnly && auth.isAuthenticated ? { name: 'beranda' } : true;
   }
   if (!auth.isAuthenticated) return { name: 'masuk', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } };

@@ -6,6 +6,7 @@ import * as applicants from '../src/modules/applications/applicants.service.js';
 import * as applications from '../src/modules/applications/applications.service.js';
 import * as authRepository from '../src/modules/auth/auth.repository.js';
 import * as files from '../src/modules/files/files.service.js';
+import * as institutions from '../src/modules/institutions/institutions.service.js';
 import * as letters from '../src/modules/letters/letters.service.js';
 import { renderLetterPdf } from '../src/modules/letters/letters.pdf.js';
 import * as orientations from '../src/modules/orientations/orientations.service.js';
@@ -74,6 +75,12 @@ async function setupSchools(hrd, password) {
     sentosa: await make('Universitas Teknik Sentosa', 'universitas', 'Jl. Sentosa Raya No. 100, Bandung', 'Prof. Bambang Wijaya', 'kerjasama@uts.test', '022-250-9900'),
     binakarya: await make('SMK Bina Karya', 'smk', 'Jl. Kenanga No. 21, Bogor', 'Asep Suryana', 'admin@smkbinakarya.test', '0251-833-221'),
   };
+  // Kota dan provinsi seperti hasil isian identitas instansi.
+  const wilayah = [
+    [s.contoh, 'Kota Bekasi'], [s.sukamaju, 'Kabupaten Karawang'], [s.nusantara, 'Kabupaten Bekasi'], [s.cendana, 'Kabupaten Purwakarta'],
+    [s.harapan, 'Kota Bekasi'], [s.sentosa, 'Kota Bandung'], [s.binakarya, 'Kota Bogor'],
+  ];
+  for (const [school, city] of wilayah) await prisma.school.update({ where: { id: school.id }, data: { city, province: 'Jawa Barat' } });
 
   async function mou(school, nomor, mulai, berakhir, { validate = true, archive = null } = {}) {
     const file = await upload('mou', `MOU-${school.name.replaceAll(' ', '-')}.pdf`, `MOU ${school.name}`, hrd.id);
@@ -97,6 +104,14 @@ async function setupSchools(hrd, password) {
     cendana: await account('kerjasama@polmancendana.test', 'Lina Marlina', 'pemohon', password, { schoolId: s.cendana.id }),
     nusantara: await account('pkl@smkteknus.test', 'Rudi Hermawan', 'pemohon', password, { schoolId: s.nusantara.id }),
   };
+  // Instansi baru yang mendaftar sendiri lewat form identitas, belum punya MOU (HRD menerima email instansi-baru).
+  const bhakti = await account('bkk@smkbhaktipersada.test', 'Wulan Sari', 'pemohon', password);
+  if (!bhakti.schoolId) {
+    await institutions.setMine(bhakti, {
+      npsn: null, kampusId: null, name: 'SMK Bhakti Persada', type: 'smk', address: 'Jl. Diponegoro No. 17', city: 'Kota Salatiga', province: 'Jawa Tengah',
+    });
+  }
+  users.bhakti = await prisma.user.findUnique({ where: { email: 'bkk@smkbhaktipersada.test' } });
   institutionUsers = Object.values(users);
   return { s, users };
 }
@@ -139,6 +154,15 @@ async function request(pic, hrd, { batas, catatanReview = null, ...body }, flow)
   if (flow === 'disetujui') return r;
   return requests.publish(r.id, { batasPendaftaran: batas }, hrd);
 }
+
+// [PIC divisi, workshop, jumlah, jenis, jurusan, alasan, mulai, selesai, batas pendaftaran] dalam hari dari hari ini.
+export const OPEN_QUOTAS = [
+  ['maintenance', 'WS Mekanik', 2, 'rutin', ['Teknik Mesin'], 'Pendamping teknisi perawatan mesin bubut dan frais.', 25, 205, 5],
+  ['produksi', 'WS Pengecatan', 3, 'tambahan', ['Teknik Kendaraan Ringan'], 'Lonjakan pesanan rangka bercat untuk bulan depan.', 21, 111, 12],
+  ['logistik', 'WS Gudang', 2, 'rutin', ['Teknik Logistik', 'Akuntansi'], 'Pencatatan barang masuk dan keluar serta rekonsiliasi stok bulanan.', 35, 215, 25],
+  ['maintenance', 'WS Elektrik', 2, 'rutin', ['Teknik Elektro', 'Teknik Otomasi Industri'], 'Pemeriksaan panel kontrol dan pemasangan sensor lini perakitan.', 30, 210, 18],
+  ['qc', 'WS Inspeksi', 2, 'rutin', ['Teknik Mesin', 'Teknik Elektro'], 'Pengujian sampel produk dan pencatatan hasil uji harian.', 40, 220, 30],
+];
 
 const student = (nama, majorId, nisnNim, email, phone) => ({ nama, majorId, nisnNim, email, phone });
 
@@ -286,6 +310,11 @@ async function run(password) {
   // Kuota yang sedang menerima pendaftaran dan pengajuan di tiap tahap review.
   const qOpen = await request(produksi, hrd, base('WS Perakitan', 4, 'rutin', [M['Teknik Mesin'], M['Teknik Kendaraan Ringan']], 'Peserta periode berjalan selesai akhir bulan depan; dibutuhkan pengganti.'), 'dibuka');
   const qQc = await request(qc, hrd, base('WS Inspeksi', 3, 'tambahan', [M['Teknik Mesin'], M['Teknik Otomasi Industri'], M['Teknik Elektro']], 'Audit pelanggan bulan depan, butuh tambahan pendamping inspeksi.', day(14), day(104), day(10)), 'dibuka');
+  // Lowongan dibuka tambahan tanpa pelamar, supaya portal publik punya contoh daftar yang lebih panjang
+  // dan batas pendaftaran yang beragam (ada yang segera ditutup).
+  for (const [pic, workshop, jumlah, jenis, majors, alasan, mulai, selesai, batas] of OPEN_QUOTAS) {
+    await request({ maintenance, produksi, qc, logistik }[pic], hrd, base(workshop, jumlah, jenis, majors.map((m) => M[m]), alasan, day(mulai), day(selesai), day(batas)), 'dibuka');
+  }
   await request(maintenance, hrd, { ...base('WS Mekanik', 2, 'rutin', [M['Teknik Mesin']], 'Pemeliharaan preventif mesin press.', day(45), day(225)), catatanReview: 'Kuota disetujui sesuai jumlah pengajuan.' }, 'disetujui');
   await request(produksi, hrd, base('WS Pengecatan', 2, 'rutin', [M['Teknik Kendaraan Ringan']], 'Bantuan persiapan permukaan sebelum pengecatan.', day(40), day(220)), 'diajukan');
   await request(maintenance, hrd, { ...base('WS Mekanik', 5, 'tambahan', [M['Teknik Mesin'], M['Teknik Elektro']], 'Overhaul tahunan.', day(35), day(95)), catatanReview: 'Jumlah 5 orang terlalu banyak untuk satu pembimbing. Kurangi menjadi 3 atau tambahkan pembimbing kedua.' }, 'perlu_revisi');
@@ -365,6 +394,12 @@ async function run(password) {
     student('Arif Setiawan', M['Teknik Mesin'], '0059876012', 'arif.setiawan@siswa.test', '0857-6666-5003'),
   ]);
   const keisha = await applyAsStudent(qOpen, s.cendana.id, student('Keisha Amelia', M['Teknik Mesin'], '2203110101', 'keisha.amelia@mhs.test', '0857-7777-6001'));
+  // Instansi tanpa MOU: pengajuan tetap masuk; HRD harus menyelesaikan MOU sebelum menerima pesertanya.
+  const bApp = await applyBySchool(schoolUsers.bhakti, qOpen, { contactName: 'Wulan Sari', contactEmail: 'bkk@smkbhaktipersada.test', contactPhone: '0298-321-456' }, [
+    student('Galang Pratama', M['Teknik Mesin'], '0091234501', 'galang.pratama@siswa.test', '0857-9999-8001'),
+    student('Sinta Lestari', M['Teknik Kendaraan Ringan'], '0091234502', 'sinta.lestari@siswa.test', '0857-9999-8002'),
+  ]);
+  await applicants.scheduleInterview(bApp['Galang Pratama'].id, { scheduledAt: at(3, '09:00'), zoomUrl: ZOOM }, hrd);
 
   const bima = await accept(oApp['Bima Satria Wicaksono'].id, hrd, place('Produksi', 'WS Perakitan'), day(30), day(210), -6);
   const arif = await accept(sApp['Arif Setiawan'].id, hrd, place('Produksi', 'WS Perakitan'), day(30), day(210), -6);
@@ -439,8 +474,10 @@ async function run(password) {
   await authRepository.createSecureToken({
     tokenHash: hashToken(statusToken), purpose: 'status_pengajuan', subjectType: 'application_student', subjectId: keisha.id, expiresAt: new Date(Date.now() + 365 * 86400000),
   });
+  // Alamat demo (.test) tidak nyata: email yang masih antre ditandai terkirim supaya worker tidak mengirimnya lewat SMTP.
+  await prisma.notificationOutbox.updateMany({ where: { status: 'pending' }, data: { status: 'sent', sentAt: new Date() } });
   const appUrl = process.env.APP_BASE_URL || 'http://localhost:5190';
-  console.log(`Data demo dibuat. Akun Divisi tambahan: maintenance@epkl.test, qc@epkl.test, logistik@epkl.test; akun instansi: hubin@smkn2sukamaju.test, kerjasama@polmancendana.test, pkl@smkteknus.test (kata sandi SEED_DEV_PASSWORD).`);
+  console.log(`Data demo dibuat. Akun Divisi tambahan: maintenance@epkl.test, qc@epkl.test, logistik@epkl.test; akun instansi: hubin@smkn2sukamaju.test, kerjasama@polmancendana.test, pkl@smkteknus.test, bkk@smkbhaktipersada.test (tanpa MOU) (kata sandi SEED_DEV_PASSWORD).`);
   console.log(`Form data diri (Bima Satria Wicaksono): ${appUrl}/data-diri/${bimaToken}`);
   console.log(`Cek status pengajuan (Keisha Amelia): ${appUrl}/status/${statusToken}`);
 }

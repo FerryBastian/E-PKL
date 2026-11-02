@@ -34,7 +34,8 @@ const googleNotices = {
   'google-belum-aktif': { tone: 'info', text: 'Masuk dengan Google belum tersedia. Masuk dengan email dan kata sandi.' },
 };
 
-// Tombol Google hanya tampil bila backend sudah diberi client ID dan secret.
+// Susunan mengikuti contoh pilihan pengguna: email dan kata sandi di atas, lalu pemisah dan tombol Google. Tombol
+// Google hanya tampil bila backend sudah diberi client ID dan secret.
 const googleEnabled = ref(false);
 onMounted(async () => {
   try {
@@ -67,113 +68,62 @@ async function submit() {
 </script>
 
 <template>
-  <div class="max-w-md">
-    <p class="mb-6 max-w-prose text-base text-teks-lembut">
-      Untuk sekolah dan kampus yang mendaftarkan siswanya, serta Admin, HRD, dan Divisi. Perwakilan instansi masuk dengan Google tanpa perlu membuat akun, lalu mengisi identitas instansi sekali. Siswa tidak perlu masuk; status dan form data diri dikirim lewat email.
+  <div class="flex flex-col gap-6">
+    <p class="-mt-3 text-base text-teks-lembut">
+      Masuk untuk mendaftarkan dan memantau PKL.
     </p>
 
     <InlineAlert
       v-if="notice"
       :tone="notice.tone"
-      class="mb-6"
     >
       {{ notice.text }}
     </InlineAlert>
 
-    <form
-      class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
-      novalidate
-      @submit.prevent="submit"
-    >
-      <InlineAlert
-        v-if="formError"
-        tone="bahaya"
+    <div class="flex flex-col gap-6 rounded-lg border border-garis bg-permukaan p-5 md:p-8">
+      <form
+        class="flex flex-col gap-4"
+        novalidate
+        @submit.prevent="submit"
       >
-        {{ formError }}
-      </InlineAlert>
-
-      <template v-if="googleEnabled">
-        <div class="flex flex-col gap-2">
-          <a
-            :href="googleLoginUrl(redirectTarget() === '/' ? '' : redirectTarget())"
-            :class="[buttonClasses('secondary', { block: true }), 'gap-3']"
-          >
-            <svg
-              viewBox="0 0 48 48"
-              class="size-5 shrink-0"
-              aria-hidden="true"
-            >
-              <path
-                fill="#EA4335"
-                d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-              />
-              <path
-                fill="#4285F4"
-                d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-              />
-              <path
-                fill="#34A853"
-                d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-              />
-            </svg>
-            Masuk dengan Google
-          </a>
-          <p class="text-sm text-teks-lembut">
-            Untuk guru, BKK, atau bagian kerja sama sekolah dan kampus. Akun dibuat otomatis saat pertama kali masuk.
-          </p>
-        </div>
-        <p class="flex items-center gap-3 text-sm text-teks-lembut">
-          <span
-            class="h-px flex-1 bg-garis"
-            aria-hidden="true"
+        <InlineAlert
+          v-if="formError"
+          tone="bahaya"
+        >
+          {{ formError }}
+        </InlineAlert>
+        <BaseField
+          v-slot="field"
+          label="Email"
+          :error="fieldErrors.email"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.email"
+            type="email"
+            autocomplete="username"
+            inputmode="email"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
           />
-          atau dengan email dan kata sandi
-          <span
-            class="h-px flex-1 bg-garis"
-            aria-hidden="true"
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Kata sandi"
+          :error="fieldErrors.password"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.password"
+            type="password"
+            autocomplete="current-password"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
           />
-        </p>
-      </template>
-
-      <BaseField
-        v-slot="field"
-        label="Email"
-        :error="fieldErrors.email"
-      >
-        <TextInput
-          :id="field.id"
-          v-model="form.email"
-          type="email"
-          autocomplete="username"
-          inputmode="email"
-          :invalid="field.invalid"
-          :described-by="field.describedBy"
-        />
-      </BaseField>
-
-      <BaseField
-        v-slot="field"
-        label="Kata sandi"
-        :error="fieldErrors.password"
-      >
-        <TextInput
-          :id="field.id"
-          v-model="form.password"
-          type="password"
-          autocomplete="current-password"
-          :invalid="field.invalid"
-          :described-by="field.describedBy"
-        />
-      </BaseField>
-
-      <div class="mt-2 flex flex-col-reverse gap-3 md:flex-row md:items-center md:justify-between">
+        </BaseField>
         <RouterLink
           :to="{ name: 'lupa-kata-sandi' }"
-          class="inline-flex h-11 items-center text-sm text-primer underline-offset-2 hover:underline"
+          class="-mt-1 inline-flex min-h-11 items-center self-end text-sm text-primer underline-offset-2 hover:underline"
         >
           Lupa kata sandi?
         </RouterLink>
@@ -181,30 +131,50 @@ async function submit() {
           type="submit"
           :loading="submitting"
           loading-text="Memeriksa…"
-          class="max-md:w-full"
+          block
         >
           Masuk
         </BaseButton>
-      </div>
-    </form>
+      </form>
 
-    <p class="mt-6 text-base text-teks-lembut">
-      Ingin tahu penempatan PKL yang sedang dibuka?
-      <RouterLink
-        :to="{ name: 'beranda-publik', hash: '#lowongan' }"
-        class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"
-      >
-        Lihat lowongan PKL
-      </RouterLink>
-    </p>
-    <p class="text-base text-teks-lembut">
-      Akun instansi tanpa Google dan belum punya kata sandi?
-      <RouterLink
-        :to="{ name: 'lupa-kata-sandi' }"
-        class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"
-      >
-        Minta tautan kata sandi
-      </RouterLink>
-    </p>
+      <template v-if="googleEnabled">
+        <p
+          class="flex items-center gap-3 text-sm text-teks-lembut"
+          aria-hidden="true"
+        >
+          <span class="h-px flex-1 bg-garis" />
+          atau
+          <span class="h-px flex-1 bg-garis" />
+        </p>
+        <a
+          :href="googleLoginUrl(redirectTarget() === '/' ? '' : redirectTarget())"
+          :class="[buttonClasses('secondary', { block: true }), 'gap-3']"
+        >
+          <svg
+            viewBox="0 0 48 48"
+            class="size-5 shrink-0"
+            aria-hidden="true"
+          >
+            <path
+              fill="#EA4335"
+              d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+            />
+            <path
+              fill="#4285F4"
+              d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+            />
+            <path
+              fill="#34A853"
+              d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+            />
+          </svg>
+          Masuk dengan Google
+        </a>
+      </template>
+    </div>
   </div>
 </template>

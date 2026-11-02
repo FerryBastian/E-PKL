@@ -2,12 +2,14 @@
 import { nextTick, ref, watch } from 'vue';
 
 // Ringkasan error di atas formulir panjang (DESIGN.md bagian 6). `errors` berisi [{ id, message }];
-// `id` adalah id field tujuan tautan. Fokus pindah ke ringkasan setiap kali error baru muncul.
+// `id` adalah id field tujuan tautan. Fokus pindah ke ringkasan hanya bila ada error baru (biasanya setelah kirim).
+// Error yang berkurang karena field sedang diperbaiki tidak memindahkan fokus, supaya ketikan pengguna tidak terputus.
 const props = defineProps({ errors: { type: Array, required: true } });
 const box = ref(null);
 
-watch(() => props.errors, async (errors) => {
-  if (!errors.length) return;
+watch(() => props.errors, async (errors, previous = []) => {
+  const known = new Set(previous.map((e) => `${e.id}|${e.message}`));
+  if (!errors.some((e) => !known.has(`${e.id}|${e.message}`))) return;
   await nextTick();
   box.value?.focus();
 });

@@ -110,6 +110,9 @@ describe('penerimaan', () => {
     expect(res.body.data.participant).toMatchObject({ kodePeserta: `PKL-${YEAR}-0001`, status: 'menunggu_data', tanggalMasuk: addDays(T, 30), workshop: { name: 'WS Perakitan' } });
     expect(res.body.data.kuota).toEqual({ jumlah: 1, terisi: 1 });
     expect((await prisma.placementRequest.findUnique({ where: { id: ctx.quota.id } })).status).toBe('terpenuhi');
+    // Lowongan yang sudah terisi penuh hilang dari portal publik, termasuk halaman detailnya.
+    expect((await api().get('/api/v1/public/quotas')).body.data.map((q) => q.id)).not.toContain(ctx.quota.id);
+    expect((await api().get(`/api/v1/public/quotas/${ctx.quota.id}`)).status).toBe(404);
 
     const [letter] = res.body.data.letters;
     expect(letter).toMatchObject({ type: 'balasan', nomor: `001/BLS/PKL-HRD/${ROMAN}/${YEAR}`, status: 'terkirim' });

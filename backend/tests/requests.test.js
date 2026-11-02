@@ -3,7 +3,7 @@ import { prisma } from '../src/config/prisma.js';
 import { TRANSITIONS, assertTransition, markFulfilled } from '../src/modules/requests/requests.service.js';
 import { addDays, today } from '../src/utils/dates.js';
 import { nextDocumentNumber } from '../src/utils/document-number.js';
-import { api, auth, loginAs, resetDb } from './helpers.js';
+import { api, auth, createFile, createSchool, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 beforeEach(resetDb);
@@ -192,6 +192,35 @@ describe('portal publik kuota', () => {
 
     expect((await api().get(`/api/v1/public/quotas/${open}`)).status).toBe(200);
     expect((await api().get(`/api/v1/public/quotas/${closed}`)).status).toBe(404);
+  });
+
+  it('kuota yang kursinya habis tidak tampil walau statusnya masih dibuka', async () => {
+    const ctx = await setup();
+    const full = await openQuota(ctx, { jumlah: 1 });
+    const open = await openQuota(ctx);
+    // Peserta dibuat langsung tanpa lewat penerimaan, jadi status kuota sengaja tetap `dibuka`.
+    const school = await createSchool();
+    const surat = await createFile('surat_pengajuan');
+    const application = await prisma.application.create({
+      data: {
+        noRegistrasi: 'REG-2099-0001', requestId: full, schoolId: school.id, source: 'sekolah', contactName: 'x', contactEmail: 'x@uji.test',
+        contactPhone: '0811', suratPengajuanFileId: surat.id,
+        students: { create: [{ noRegistrasiPeserta: 'REG-2099-0001-01', nama: 'Penuh', majorId: ctx.major.id, nisnNim: '0011223344', email: 'penuh@uji.test', phone: '0811', status: 'diterima' }] },
+      },
+      include: { students: true },
+    });
+    await prisma.participant.create({
+      data: {
+        kodePeserta: 'PKL-2099-0001', applicationStudentId: application.students[0].id, requestId: full, nama: 'Penuh', schoolId: school.id,
+        majorId: ctx.major.id, nisnNim: '0011223344', email: 'penuh@uji.test', tanggalMasuk: new Date(), tanggalSelesai: new Date(),
+        divisionId: ctx.division.id, status: 'menunggu_data',
+      },
+    });
+    expect((await prisma.placementRequest.findUnique({ where: { id: full } })).status).toBe('dibuka');
+    const res = await api().get('/api/v1/public/quotas');
+    expect(res.body.data.map((q) => q.id)).toEqual([open]);
+    expect(res.body.meta.total).toBe(1);
+    expect((await api().get(`/api/v1/public/quotas/${full}`)).status).toBe(404);
   });
 
   it('daftar divisi publik: hanya yang aktif, kegiatan per baris, jumlah kuota dibuka, tanpa data internal', async () => {

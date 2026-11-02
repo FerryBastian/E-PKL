@@ -6,7 +6,7 @@ import { listPublicDivisions, listQuotas } from '../../api/public';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
-import QuotaCard from '../../components/QuotaCard.vue';
+import QuotaCarousel from '../../components/QuotaCarousel.vue';
 import SeatMeter from '../../components/SeatMeter.vue';
 import SectionPhoto from '../../components/SectionPhoto.vue';
 import SelectInput from '../../components/SelectInput.vue';
@@ -133,7 +133,7 @@ const faqs = [
   { q: 'Bagaimana jika periode PKL perlu diperpanjang?', a: 'Perpanjangan diajukan sebelum tanggal selesai dan perlu persetujuan Divisi serta HRD. Surat perpanjangan dikirim ke sekolah.' },
 ];
 
-const wrap = 'mx-auto max-w-6xl px-4 md:px-6 lg:px-8';
+const wrap = 'mx-auto w-full max-w-6xl px-4 md:px-6 lg:px-8';
 // Mulai 1024px setiap bagian setinggi layar, jadi judul, teks, dan kartunya dibuat satu tingkat lebih besar
 // supaya isi yang sedikit tidak tenggelam di ruang kosong (DESIGN.md bagian 5). Di HP ukurannya tetap.
 const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight lg:text-4xl';
@@ -206,7 +206,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           Segera ditutup
         </h2>
         <p class="mt-1 text-sm text-nav-lembut">
-          Diurutkan dari batas pendaftaran terdekat. Kotak terisi berarti kursi masih tersedia.
+          Diurutkan dari batas pendaftaran terdekat. Kotak berwarna berarti kursi sudah terisi.
         </p>
         <ol
           v-if="nearest.length"
@@ -313,17 +313,12 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         {{ filtered ? `${shown.length} dari ${quotas.items.length} lowongan cocok dengan filter.` : `${quotas.items.length} lowongan dibuka, diurutkan dari batas pendaftaran terdekat.` }}
       </p>
 
-      <div
+      <QuotaCarousel
         v-if="quotas.state === 'ready' && shown.length"
-        class="mt-4 grid gap-4 lg:grid-cols-2 lg:gap-6"
-      >
-        <QuotaCard
-          v-for="q in shown"
-          :key="q.id"
-          :quota="q"
-          :description="divisionDescription(q.division.name)"
-        />
-      </div>
+        class="mt-4"
+        :items="shown"
+        :description="divisionDescription"
+      />
       <div
         v-else
         class="mt-6 flex flex-col items-start gap-4 rounded-lg border border-garis bg-permukaan px-6 py-10 md:items-center md:text-center"

@@ -30,6 +30,248 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-02: Meter kursi menandai kursi yang sudah terisi
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna mengira tiga lowongan di panel "Segera ditutup" sudah penuh tetapi masih tampil. Datanya ternyata belum penuh: Maintenance WS Mekanik 0 dari 2, Produksi WS Pengecatan 0 dari 3, dan Quality Control WS Inspeksi 2 dari 3 peserta diterima. Penyebabnya meter kursi yang mewarnai kursi tersedia, sehingga lowongan kosong terlihat penuh. Aturan itu tercantum di DESIGN.md, jadi dikonfirmasi dulu; pengguna memilih membaliknya.
+
+**Perubahan:**
+
+- `frontend/src/components/SeatMeter.vue`: kotak berwarna kini kursi terisi (`jumlah - sisa`), dan batang (di atas 12 kursi) selebar porsi kursi terisi.
+- `frontend/src/components/SeatMeter.test.js` (baru): lowongan baru 0 kotak berwarna, 1 dari 3 tersisa 2 kotak berwarna, penuh 4 dari 4, dan batang 25% untuk 5 terisi dari 20.
+- `frontend/src/views/public/PublicHomeView.vue`: keterangan panel "Segera ditutup" menjadi "Kotak berwarna berarti kursi sudah terisi."
+- `docs/DESIGN.md` bagian 5: aturan meter kursi.
+
+**Verifikasi:** eslint bersih, `npx vitest run` 19 lulus. Playwright memotret panel "Segera ditutup" dan slider lowongan di 1440px: lowongan tanpa peserta tampil kosong, dan Quality Control WS Inspeksi menampilkan 2 dari 3 kotak berwarna.
+
+## 2026-11-02: Lowongan yang sudah terisi tidak tampil di portal publik
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** pengguna meminta lowongan yang sudah terisi hilang dari portal publik. Jalur utamanya sudah ada: penerimaan peserta terakhir mengubah status kuota menjadi `terpenuhi`, sedangkan portal hanya menampilkan `dibuka`. Celah yang tersisa adalah kuota yang kursinya habis tetapi statusnya masih `dibuka` (misalnya data diubah manual); kuota seperti itu tetap tampil dengan "0 dari N". Belum ada pula tes yang memastikan kuota terisi hilang dari portal.
+
+**Perubahan:**
+
+- `backend/src/modules/public/public.service.js`:
+  - `listQuotas` menyaring kuota dengan sisa 0 setelah jumlah peserta dihitung, lalu memaginasi hasilnya (total ikut menyesuaikan).
+  - `getQuota` mengembalikan 404 "Kuota ini sudah terpenuhi." bila kursinya habis.
+- `backend/tests/selection.test.js`: setelah peserta terakhir diterima, kuota tidak ada di `GET /public/quotas` dan detailnya 404.
+- `backend/tests/requests.test.js`: kuota penuh berstatus `dibuka` tetap tersembunyi, total 1, dan detailnya 404.
+- `docs/api.md`.
+
+**Verifikasi:** backend `npx vitest run`: 157 lulus, 0 gagal, dan eslint bersih. Portal dev tetap menampilkan 7 lowongan, dengan sisa kursi terkecil 1.
+
+## 2026-11-02: Slider lowongan di beranda publik, berpindah otomatis tiap 4 detik
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** dari test case 20 lowongan, bagian lowongan beranda publik setinggi 4,7 layar di desktop dan 11,2 layar di HP. Pengguna meminta slider yang bisa ditekan dan berpindah sendiri tiap 4 detik. Permintaan ini bertentangan dengan MOTION 1 di DESIGN.md, sehingga dikonfirmasi lebih dulu; pengguna memilih otomatis 4 detik dengan pengaman.
+
+**Perubahan:**
+
+- `frontend/src/components/QuotaCarousel.vue` (baru):
+  - Slider kartu `QuotaCard` dengan scroll-snap: 1, 2, atau 3 kartu per tampilan sesuai lebar.
+  - Kontrol: tombol sebelumnya/berikutnya, titik halaman (sampai 7 halaman), dan penanda rentang.
+  - Berpindah sendiri tiap 4 detik dan kembali ke awal setelah halaman terakhir.
+  - Tombol Jeda/Putar; berhenti saat kursor atau fokus keyboard ada di dalamnya; tidak berputar bila kurangi gerak aktif.
+  - Peran ARIA `carousel`/`slide` dan `aria-live` mengikuti status putar.
+- `frontend/src/views/public/PublicHomeView.vue`: grid lowongan diganti `QuotaCarousel`, dan pembungkus bagian diberi `w-full`. Tanpa itu, pembungkus di dalam flex column melebar mengikuti panjang jalur slider dan halaman bergeser ke samping di HP.
+- `docs/DESIGN.md` bagian 5 (pola lowongan) dan bagian 8 (pengecualian gerak).
+
+**Verifikasi:** eslint bersih. Playwright di dev:
+- 7 lowongan di 1440px: "1–3 dari 7" berpindah ke "4–6 dari 7" setelah sekitar 4,6 detik.
+- Tetap diam saat kursor di atas slider dan setelah Jeda; tombol berikutnya dan titik halaman berfungsi.
+- Dengan kurangi gerak, slider tidak berpindah dan tombolnya menjadi Putar.
+- Tinggi bagian 1,01 layar untuk 7 maupun 20 lowongan simulasi di desktop, dan 1,33 layar di HP.
+- Geser jari di HP memperbarui penanda ("3 dari 20").
+- Tidak ada geser samping di 375, 768, 1024, 1280, dan 1440px.
+
+## 2026-11-02: Lima lowongan dibuka tambahan di seed demo
+
+**Ruang lingkup:** backend
+
+**Alasan:** pengguna menyiapkan test case tampilan bagian lowongan di portal publik ketika jumlah lowongan banyak, dan meminta 5 contoh lowongan yang sedang dibuka.
+
+**Perubahan:**
+
+- `backend/prisma/seed-demo.js`: daftar `OPEN_QUOTAS` (diekspor) berisi lima lowongan dibuka tanpa pelamar dengan batas pendaftaran beragam (5 sampai 30 hari), dibuat lewat alur buat, ajukan, setujui, dan buka:
+  - Maintenance WS Mekanik
+  - Produksi WS Pengecatan
+  - Logistik WS Gudang
+  - Maintenance WS Elektrik
+  - Quality Control WS Inspeksi
+
+**Verifikasi:**
+- eslint bersih.
+- Database dev tidak di-reset. Kelima lowongan dibuat langsung lewat service yang sama (REQ-2026-0011 sampai 0015), sehingga total ada 7 lowongan dibuka. 20 notifikasi yang terbentuk ditandai terkirim, dan tidak satu pun sempat dikirim worker (`attempts = 0`).
+- Playwright memotret bagian lowongan beranda publik:
+  - 7 lowongan: tinggi 2,1 layar di 1440×900.
+  - 20 lowongan simulasi (respons API dicegat di browser, database tidak diubah): 4,7 layar di desktop dan 11,2 layar di HP.
+
+## 2026-11-02: Jenis instansi cukup dua: SMK sederajat dan perguruan tinggi
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna meminta pilihan jenis instansi hanya dua, yaitu SMK sederajat dan perguruan tinggi.
+
+**Perubahan:**
+
+- `frontend/src/views/instansi/InstitutionView.vue`:
+  - Lima pilihan jenis diganti dua radio, SMK sederajat dan Perguruan tinggi, yang juga menentukan sumber saran dan label nama.
+  - Jenis rinci yang dikirim ke backend (`type`) tetap ada untuk HRD dan disimpulkan otomatis:
+    - SMK sederajat menjadi `smk`, atau `sma` bila nama diawali SMA, MA, MAN, atau Madrasah Aliyah.
+    - Perguruan tinggi mengikuti jenis dari saran yang dipilih, atau dari nama (Universitas, Politeknik, selain itu `lainnya`).
+  - Ringkasan instansi menampilkan salah satu dari dua label itu.
+- `docs/DESIGN.md` bagian 5.
+
+**Verifikasi:** eslint bersih. Playwright di 1440px dan 375px dengan akun uji coba yang lalu dihapus:
+- Hanya dua pilihan jenis yang tampil.
+- SMK sederajat menampilkan "Nama sekolah" dan NPSN; Perguruan tinggi menampilkan "Nama kampus" tanpa NPSN.
+- Saran Institut Teknologi Del bisa dipilih.
+
+**Catatan:** backend tidak berubah; enum `school_type` tetap lima nilai karena dipakai form sekolah HRD dan laporan.
+
+## 2026-11-02: Form identitas instansi dirapikan; ringkasan galat tidak merebut fokus
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna mengeluhkan dua hal di form identitas instansi. Setelah memilih Kampus, form masih meminta memilih jenis lagi lewat dropdown terpisah. Form juga menempel di kiri halaman. Saat diuji ulang ditemukan bug: setelah tombol Simpan ditekan dengan isian kosong, mengetik nama memutus ketikan dan saran tidak muncul, karena `ErrorSummary` merebut fokus setiap kali daftar galat berubah (galat dihapus saat isian diperbaiki).
+
+**Perubahan:**
+
+- `frontend/src/views/instansi/InstitutionView.vue` (ditulis ulang):
+  - Kolom tunggal di tengah (`max-w-2xl`, `mx-auto`).
+  - Kartu dengan bagian Instansi dan Alamat instansi, plus footer tombol.
+  - Satu pertanyaan **Jenis instansi** (lima radio berbingkai) menggantikan pasangan tombol Sekolah/Kampus dan dropdown Jenis, sekaligus menentukan sumber saran dan label "Nama sekolah"/"Nama kampus"; NPSN hanya untuk SMK/SMA.
+  - Alamat lengkap memakai textarea, dan provinsi berupa pilihan 38 provinsi.
+  - Ringkasan galat menyebut nama isian dan mengikuti urutan form, dan galat isian hilang saat isian diubah.
+- `frontend/src/components/ErrorSummary.vue`: fokus pindah hanya bila ada galat baru. `ErrorSummary.test.js` (baru) menguji perilaku ini. Perbaikan ikut berlaku untuk form lain yang memakai komponen ini.
+- `docs/DESIGN.md` bagian 5 dan 6.
+
+**Verifikasi:** eslint bersih, `npx vitest run` 17 lulus (termasuk tes baru), `npm run build` berhasil. Playwright di dev (1440px dan 375px) dengan akun uji coba yang lalu dihapus:
+- Form tepat di tengah (selisih kiri-kanan 0 px).
+- Simpan kosong menampilkan 5 galat berlabel.
+- Memilih jenis menghapus galat jenis; label berubah menjadi "Nama kampus" dan NPSN tidak tampil untuk kampus.
+- Mengetik "institut teknologi del" setelah galat tampil tidak terputus, dan saran Institut Teknologi Del bisa diklik dan mengisi nama.
+- Tampilan HP rapi tanpa geser samping.
+
+## 2026-11-02: Identitas instansi: saran nama saja, isian lain manual
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna tidak menemukan nama kampusnya di hasil pencarian dan meminta API dipakai hanya untuk saran nama saat mengetik (mulai 3 huruf). Memilih saran hanya mengisi nama; isian lain diisi manual.
+
+**Perubahan:**
+
+- `frontend/src/views/instansi/InstitutionView.vue`:
+  - Langkah cari, pilih, lalu isi diganti satu form dengan semua isian langsung tampil.
+  - Nama instansi menjadi combobox (`role="combobox"`, `aria-activedescendant`, daftar `role="listbox"`) yang menampilkan nama saja. Pilih dengan klik atau panah dan Enter, tutup dengan Escape.
+  - Memilih saran hanya mengisi nama (id kampus ikut dikirim selama nama tidak diubah, untuk mencocokkan instansi). Nama di luar daftar tetap bisa disimpan.
+- `backend/src/modules/institutions/lookup.js`:
+  - Kampus dicari lewat `/kampus/search` (sampai 50 kandidat).
+  - Hasil diurutkan menurut relevansi, karena sumber mengurutkan alfabetis sehingga nama yang dicari bisa tenggelam untuk ketikan pendek.
+  - Sambungan yang gagal dicoba ulang sekali.
+- `backend/tests/institutions.test.js`: tes urutan relevansi, endpoint kampus, dan percobaan ulang.
+- `docs/DESIGN.md` bagian 5, `docs/api.md`: pola dan perilaku baru.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 156 lulus, 0 gagal, dan eslint bersih di backend dan frontend.
+- Playwright di dev (1440px dan 375px) dengan akun uji coba yang lalu dihapus:
+  - Semua isian tampil sejak awal; "sat" memunculkan saran nama kampus.
+  - Panah bawah dan Enter mengisi nama saja, dengan alamat dan kota tetap kosong.
+  - Nama yang diketik manual tersimpan.
+  - Daftar saran di HP bisa digulir tanpa halaman melebar.
+- Uji langsung API Indonesia: "satya" mengembalikan 12 kampus termasuk Universitas Kristen Satya Wacana.
+
+**Catatan:**
+- Singkatan seperti "undip" tidak dikenali sumber data (0 hasil di kedua endpoint), jadi kampus perlu dicari dengan nama lengkapnya.
+- Sambungan ke API Indonesia dari jaringan dev sesekali timeout; percobaan ulang mengurangi pesan "tidak tersedia".
+
+## 2026-11-02: Seed demo diperbarui dan database dev di-reset
+
+**Ruang lingkup:** backend | infra
+
+**Alasan:** pengguna meminta seed di-reset supaya data demo mencerminkan perubahan terbaru (akun instansi, tanpa akun siswa) dan akun uji coba (termasuk akun Google) bersih kembali. Seed demo juga perlu dicegah mengirim email sungguhan ke alamat `.test` karena backend dev kini memakai SMTP Brevo.
+
+**Perubahan:**
+
+- `backend/prisma/seed-demo.js`:
+  - Kota dan provinsi untuk tujuh sekolah demo.
+  - Instansi baru tanpa MOU, SMK Bhakti Persada (Kota Salatiga), dibuat lewat `institutions.setMine` oleh akun `bkk@smkbhaktipersada.test`. Instansi ini punya dua pelamar di lowongan yang dibuka, satu sudah dijadwalkan interview, untuk mencontohkan penerimaan yang tertahan sampai MOU aktif.
+  - Di akhir seed, semua outbox `pending` ditandai `sent` supaya worker tidak mengirimnya lewat SMTP.
+
+**Verifikasi:**
+- Database `pkl_db` di-reset atas persetujuan tertulis pengguna. Backup sebelumnya disimpan di scratchpad sesi (`pkl_db-sebelum-reset.dump`).
+- `SEED_DEMO_DATA=true npx prisma migrate reset --force` berhasil dengan worker dimatikan sementara: 8 sekolah, 2 lowongan dibuka, 13 pengajuan, 24 pelamar, 15 peserta, dan outbox `sent=179`, `failed=3` (contoh gagal yang memang disengaja).
+- Kata sandi 12 akun aktif diseragamkan menjadi `test123`, dan kedua belasnya berhasil login lewat API.
+- eslint bersih.
+
+**Catatan:**
+- `SEED_ADMIN_PASSWORD` tetap minimal 12 karakter sesuai seed, jadi kata sandi admin `test123` dipasang langsung di database setelah seed.
+- Akun Google uji coba lama terhapus oleh reset; login Google berikutnya membuat akun baru dan meminta identitas instansi.
+
+## 2026-11-02: Form masuk mengikuti susunan contoh pengguna
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna meminta bagian lipat dan keterangan "siapa masuk dengan akun apa" dihapus, dan form dibuat mirip contoh login API Indonesia: email dan kata sandi di atas, lalu "atau" dan login pihak ketiga di bawah.
+
+**Perubahan:**
+
+- `frontend/src/views/public/LoginView.vue`:
+  - Bagian "Sekolah dan kampus", tombol lipat "Admin, HRD, dan Divisi", dan penyimpanan localStorage `epkl-masuk-staf` dihapus.
+  - Kartu kini berisi Email, Kata sandi, "Lupa kata sandi?" rata kanan, tombol Masuk selebar kartu, pemisah "atau", dan Masuk dengan Google selebar kartu.
+  - Satu kalimat di bawah judul.
+- `docs/DESIGN.md` bagian 5: pola halaman masuk diperbarui.
+
+**Verifikasi:** eslint bersih. Playwright di 1440px dan 375px: tanpa tombol lipat, form langsung terlihat, halaman tidak melebar, dan login HRD menuju `/beranda`.
+
+## 2026-11-02: Halaman akun dua kolom dengan ringkasan E-PKL
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna menunjukkan halaman login dashboard API Indonesia (dua kolom: ringkasan di kiri, form di kanan) sebagai contoh yang enak dilihat. Struktur dua kolomnya dipakai; warna gelap, aksen oranye, dan label huruf mono kapital tidak ditiru karena E-PKL punya identitas sendiri (DESIGN.md).
+
+**Perubahan:**
+
+- `frontend/src/layouts/AuthLayout.vue` (baru):
+  - Dua kolom mulai 1024px. Kolom kiri berlatar `nav` berisi logo, Kembali, judul, satu kalimat pengguna, jumlah lowongan dibuka dari `GET /public/quotas`, tiga fakta fitur, dan nama perusahaan.
+  - Kolom kanan memuat h1 dan formulir. Di HP kolom kiri menjadi kepala ringkas.
+- `frontend/src/App.vue`, `frontend/src/router/index.js`: layout `auth` untuk `/masuk`, `/lupa-kata-sandi`, `/atur-ulang-kata-sandi`. Penjaga rute memperlakukannya seperti halaman publik.
+- `docs/DESIGN.md` bagian 5: pola halaman akun.
+
+**Verifikasi:** eslint bersih, `npm run build` berhasil. Playwright di 1440px, 1024px, dan 375px:
+- Satu h1 "Masuk ke E-PKL" dan halaman tidak melebar.
+- Angka lowongan (2) tampil di kolom kiri.
+- Halaman lupa kata sandi memakai layout yang sama.
+
+## 2026-11-02: Halaman masuk dirapikan: Google sebagai jalur utama, form staf dilipat
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna meminta halaman masuk diperbarui, teks yang tidak berfungsi dihilangkan, dan dicarikan rujukan halaman login yang baik. Rujukan yang dipakai (Authgear, WorkOS, UXPin, Scalekit) sepakat pada beberapa hal:
+- Satu jalur masuk utama.
+- Cara masuk lain dilipat di balik tautan "cara lain" supaya tidak ramai.
+- Isian dipertahankan saat galat.
+- Dukungan pengelola kata sandi.
+
+**Perubahan:**
+
+- `frontend/src/views/public/LoginView.vue`:
+  - Paragraf pembuka panjang, teks bantuan di bawah tombol Google, pemisah "atau dengan email", dan dua paragraf tautan di bawah form (lowongan dan minta tautan kata sandi) dihapus.
+  - Kartu kini berisi bagian "Sekolah dan kampus" dengan tombol Masuk dengan Google 48px, lalu tombol lipat "Admin, HRD, dan Divisi" yang membuka form email dan kata sandi.
+  - Lipatan terbuka sendiri bila Google belum aktif, `alasan=sesi`, `sandi-baru`, `google-staf`, atau bila browser itu terakhir dipakai staf (localStorage `epkl-masuk-staf`).
+  - Kerangka kosong ditampilkan sampai opsi login termuat supaya tata letak tidak meloncat.
+- `docs/DESIGN.md` bagian 5: pola halaman masuk.
+
+**Verifikasi:** eslint bersih. Playwright di 1440px dan 375px:
+- Form staf tersembunyi di awal dan `aria-expanded` berubah saat dibuka; panah berputar 180 derajat.
+- Kata sandi salah menampilkan galat dengan email tetap terisi.
+- Login HRD menuju `/beranda`, dan kunjungan berikutnya langsung membuka form staf.
+- `?alasan=sesi` menampilkan pesan dengan form terbuka.
+- Halaman tidak melebar ke samping.
+
 ## 2026-11-02: Uji langsung API Indonesia, pencarian NPSN dan "SMK Negeri"
 
 **Ruang lingkup:** backend
