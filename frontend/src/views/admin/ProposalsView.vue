@@ -8,9 +8,11 @@ import BaseField from '../../components/BaseField.vue';
 import FileField from '../../components/FileField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
+import PageIntro from '../../components/PageIntro.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
+import StatusTabs from '../../components/StatusTabs.vue';
 import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { formatDate } from '../../lib/format';
@@ -19,7 +21,7 @@ import { useUrlList } from '../../lib/use-url-list';
 
 const route = useRoute();
 const router = useRouter();
-const statusOptions = [{ value: '', label: 'Semua status' }, ...proposalSteps.map((s) => ({ value: s.key, label: s.label }))];
+const statusOptions = proposalSteps.map((s) => ({ value: s.key, label: s.label }));
 
 const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   ({ status, search, page, limit, sort }) => listProposals({ status, search, page, limit, sort }),
@@ -75,24 +77,33 @@ async function save() {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <PageIntro
+      description="Proposal kerja sama baru dengan sekolah, dari draf sampai MOU ditandatangani."
+    >
+      <BaseButton
+        @click="openCreate()"
+      >
+        Buat proposal
+      </BaseButton>
+    </PageIntro>
+
+    <section
+      aria-label="Daftar proposal MOU"
+      class="rounded-lg border border-garis bg-permukaan"
+    >
+      <StatusTabs
+        :model-value="filters.status"
+        :options="statusOptions"
+        :counts="list.meta?.statusCounts"
+        label="Saring menurut status"
+        class="border-b border-garis"
+        @update:model-value="apply({ status: $event })"
+      />
       <form
-        class="flex flex-col gap-4 sm:flex-row sm:items-end"
+        class="flex flex-col gap-4 border-b border-garis px-4 py-4 sm:flex-row sm:flex-wrap sm:items-end md:px-6"
         role="search"
         @submit.prevent="apply({ search: searchText.trim() })"
       >
-        <BaseField
-          v-slot="field"
-          label="Status"
-        >
-          <SelectInput
-            :id="field.id"
-            :model-value="filters.status"
-            :options="statusOptions"
-            class="sm:w-48"
-            @update:model-value="apply({ status: $event })"
-          />
-        </BaseField>
         <BaseField
           v-slot="field"
           label="Cari judul atau sekolah"
@@ -113,18 +124,6 @@ async function save() {
           </div>
         </BaseField>
       </form>
-      <BaseButton
-        class="max-md:w-full"
-        @click="openCreate()"
-      >
-        Buat proposal
-      </BaseButton>
-    </div>
-
-    <section
-      aria-label="Daftar proposal MOU"
-      class="rounded-lg border border-garis bg-permukaan"
-    >
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"

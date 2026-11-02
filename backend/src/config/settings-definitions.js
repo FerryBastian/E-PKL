@@ -64,12 +64,20 @@ export const settingDefinitions = {
     schema: z.string().trim().min(5).max(80).refine((value) => value.includes('{nomor}'), { message: 'Format wajib memuat {nomor}.' }),
   },
   company_profile: {
-    value: { name: 'DTech Engineering', address: '[ALAMAT PERUSAHAAN]', city: '[KOTA]', signerName: '[NAMA PENANDA TANGAN]', signerTitle: 'HR Department' },
-    description: 'Kop dan penanda tangan surat. Diisi data resmi perusahaan setelah dikonfirmasi.',
+    value: {
+      name: 'PT DTech Inovasi Indonesia',
+      address: 'Jl Nusantara 18 Canden, Salatiga, Indonesia 50742',
+      city: 'Salatiga',
+      mapsUrl: 'https://maps.app.goo.gl/G1YvQDZ9XVbYEYsm6',
+      signerName: '[NAMA PENANDA TANGAN]',
+      signerTitle: 'HR Department',
+    },
+    description: 'Identitas perusahaan untuk kop surat dan portal publik (nama, alamat, tautan peta), serta penanda tangan surat.',
     schema: z.object({
       name: z.string().trim().min(1).max(120),
       address: z.string().trim().min(1).max(300),
       city: z.string().trim().min(1).max(60),
+      mapsUrl: z.string().trim().url().startsWith('https://').max(300).nullable().optional(),
       signerName: z.string().trim().min(1).max(120),
       signerTitle: z.string().trim().min(1).max(120),
     }),

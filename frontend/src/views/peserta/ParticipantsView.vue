@@ -1,14 +1,16 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { listParticipants } from '../../api/participants';
 import { listDivisions } from '../../api/references';
 import { listSchools } from '../../api/schools';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
+import PageIntro from '../../components/PageIntro.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
+import StatusTabs from '../../components/StatusTabs.vue';
 import TextInput from '../../components/TextInput.vue';
 import { formatPeriod } from '../../lib/format';
 import { statusLabel } from '../../lib/status';
@@ -19,10 +21,10 @@ const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   { params: { status: 'status', divisionId: 'divisi', schoolId: 'sekolah', dokumen: 'dokumen', search: 'cari' } },
 );
 const searchText = ref(filters.value.search);
-const statusOptions = [
-  { value: '', label: 'Semua status' },
-  ...['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai', 'mengundurkan_diri', 'dikembalikan'].map((v) => ({ value: v, label: statusLabel(v) })),
-];
+// Di HP filter dilipat supaya daftar langsung terlihat; mulai 768px selalu tampil.
+const filtersOpen = ref(false);
+const activeFilters = computed(() => ['divisionId', 'schoolId', 'dokumen', 'search'].filter((key) => filters.value[key]).length);
+const statusOptions = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai', 'mengundurkan_diri', 'dikembalikan'].map((v) => ({ value: v, label: statusLabel(v) }));
 const options = ref({ divisions: [], schools: [] });
 onMounted(async () => {
   try {
@@ -47,77 +49,90 @@ const docProgress = (p) => {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <form
-      class="grid gap-4 rounded-lg border border-garis bg-permukaan p-4 sm:grid-cols-2 lg:grid-cols-4 md:p-6"
-      role="search"
-      @submit.prevent="apply({ search: searchText.trim() })"
-    >
-      <BaseField
-        v-slot="field"
-        label="Status"
-      >
-        <SelectInput
-          :id="field.id"
-          :model-value="filters.status"
-          :options="statusOptions"
-          @update:model-value="apply({ status: $event })"
-        />
-      </BaseField>
-      <BaseField
-        v-slot="field"
-        label="Divisi"
-      >
-        <SelectInput
-          :id="field.id"
-          :model-value="filters.divisionId"
-          :options="[{ value: '', label: 'Semua divisi' }, ...options.divisions]"
-          @update:model-value="apply({ divisionId: $event })"
-        />
-      </BaseField>
-      <BaseField
-        v-slot="field"
-        label="Sekolah"
-      >
-        <SelectInput
-          :id="field.id"
-          :model-value="filters.schoolId"
-          :options="[{ value: '', label: 'Semua sekolah' }, ...options.schools]"
-          @update:model-value="apply({ schoolId: $event })"
-        />
-      </BaseField>
-      <BaseField
-        v-slot="field"
-        label="Cari nama, kode, atau NISN"
-      >
-        <div class="flex gap-2">
-          <TextInput
-            :id="field.id"
-            v-model="searchText"
-            type="search"
-          />
-          <BaseButton
-            type="submit"
-            variant="secondary"
-          >
-            Cari
-          </BaseButton>
-        </div>
-      </BaseField>
-      <label class="flex min-h-11 items-center gap-3 text-base text-teks sm:col-span-2 lg:col-span-4">
-        <input
-          type="checkbox"
-          class="size-4 rounded-sm accent-primer"
-          :checked="filters.dokumen === 'menunggu'"
-          @change="apply({ dokumen: $event.target.checked ? 'menunggu' : '' })"
-        >
-        Hanya peserta dengan dokumen menunggu verifikasi
-      </label>
-    </form>
+    <PageIntro
+      description="Peserta yang sudah diterima. Verifikasi dokumen dan data diri, tandai Data Lengkap, lalu undang ke pembekalan."
+    />
 
     <section
       aria-label="Master Data PKL"
       class="rounded-lg border border-garis bg-permukaan"
     >
+      <StatusTabs
+        :model-value="filters.status"
+        :options="statusOptions"
+        :counts="list.meta?.statusCounts"
+        label="Saring menurut status"
+        class="border-b border-garis"
+        @update:model-value="apply({ status: $event })"
+      />
+      <div class="flex items-center justify-between gap-3 border-b border-garis px-4 py-3 md:hidden">
+        <span class="text-sm text-teks-lembut">{{ activeFilters ? `${activeFilters} filter aktif` : 'Tanpa filter tambahan' }}</span>
+        <BaseButton
+          variant="secondary"
+          :aria-expanded="filtersOpen ? 'true' : 'false'"
+          aria-controls="filter-daftar"
+          @click="filtersOpen = !filtersOpen"
+        >
+          {{ filtersOpen ? 'Tutup filter' : 'Filter dan cari' }}
+        </BaseButton>
+      </div>
+      <form
+        id="filter-daftar"
+        class="gap-4 border-b border-garis px-4 py-4 md:grid sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.4fr)] md:px-6"
+        :class="filtersOpen ? 'grid' : 'hidden'"
+        role="search"
+        @submit.prevent="apply({ search: searchText.trim() })"
+      >
+        <BaseField
+          v-slot="field"
+          label="Divisi"
+        >
+          <SelectInput
+            :id="field.id"
+            :model-value="filters.divisionId"
+            :options="[{ value: '', label: 'Semua divisi' }, ...options.divisions]"
+            @update:model-value="apply({ divisionId: $event })"
+          />
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Sekolah"
+        >
+          <SelectInput
+            :id="field.id"
+            :model-value="filters.schoolId"
+            :options="[{ value: '', label: 'Semua sekolah' }, ...options.schools]"
+            @update:model-value="apply({ schoolId: $event })"
+          />
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Cari nama, kode, atau NISN"
+        >
+          <div class="flex gap-2">
+            <TextInput
+              :id="field.id"
+              v-model="searchText"
+              type="search"
+            />
+            <BaseButton
+              type="submit"
+              variant="secondary"
+            >
+              Cari
+            </BaseButton>
+          </div>
+        </BaseField>
+        <label class="flex min-h-11 items-center gap-3 text-base text-teks sm:col-span-2 lg:col-span-4">
+          <input
+            type="checkbox"
+            class="size-4 rounded-sm accent-primer"
+            :checked="filters.dokumen === 'menunggu'"
+            @change="apply({ dokumen: $event.target.checked ? 'menunggu' : '' })"
+          >
+          Hanya peserta dengan dokumen menunggu verifikasi
+        </label>
+      </form>
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"

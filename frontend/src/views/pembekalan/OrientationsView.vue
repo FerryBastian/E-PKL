@@ -6,9 +6,10 @@ import { createOrientation, listOrientations } from '../../api/orientations';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
+import PageIntro from '../../components/PageIntro.vue';
+import StatusTabs from '../../components/StatusTabs.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
-import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
@@ -101,32 +102,25 @@ async function onImport(event) {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <BaseField
-        v-slot="field"
-        label="Tampilkan"
-      >
-        <SelectInput
-          :id="field.id"
-          :model-value="filters.waktu || 'mendatang'"
-          :options="[{ value: 'mendatang', label: 'Sesi mendatang' }, { value: 'lewat', label: 'Sesi yang sudah lewat' }]"
-          class="sm:w-56"
-          @update:model-value="apply({ waktu: $event === 'mendatang' ? '' : $event })"
-        />
-      </BaseField>
-      <BaseButton
-        class="max-sm:w-full"
-        @click="openCreate"
-      >
+    <PageIntro description="Sesi pembekalan di kantor HRD. Undang peserta berstatus Data Lengkap, lalu catat kehadirannya; peserta yang hadir dan aktif di DBIS menjadi Siap Mulai.">
+      <BaseButton @click="openCreate">
         Buat sesi pembekalan
       </BaseButton>
-    </div>
+    </PageIntro>
 
     <div class="grid items-start gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
       <section
         aria-label="Sesi pembekalan"
         class="rounded-lg border border-garis bg-permukaan"
       >
+        <StatusTabs
+          :model-value="filters.waktu"
+          :options="[{ value: '', label: 'Sesi mendatang' }, { value: 'lewat', label: 'Sudah lewat' }]"
+          :include-all="false"
+          label="Tampilkan sesi"
+          class="border-b border-garis"
+          @update:model-value="apply({ waktu: $event })"
+        />
         <StateMessage
           v-if="list.state === 'loading'"
           kind="loading"

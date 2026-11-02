@@ -3,6 +3,7 @@ import { fromDateString, today } from '../../utils/dates.js';
 import { pageMeta } from '../../utils/pagination.js';
 import * as participants from '../participants/participants.repository.js';
 import * as references from '../references/references.repository.js';
+import * as settings from '../references/settings.service.js';
 import * as requests from '../requests/requests.repository.js';
 import * as schools from '../schools/schools.repository.js';
 
@@ -75,6 +76,12 @@ export async function listDivisions() {
     kuotaDibuka: d._count.requests,
     workshops: d.workshops.map((w) => ({ id: w.id, name: w.name, kegiatan: lines(w.kegiatan) })),
   }));
+}
+
+// Identitas perusahaan untuk portal publik; penanda tangan surat tidak ikut.
+export async function companyProfile() {
+  const { name, address, city, mapsUrl = null } = await settings.get('company_profile');
+  return { name, address, city, mapsUrl };
 }
 
 // Nama sekolah ber-MOU aktif untuk pilihan asal sekolah di pendaftaran mandiri (disetujui untuk publik).

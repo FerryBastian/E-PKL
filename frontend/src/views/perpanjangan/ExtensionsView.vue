@@ -4,9 +4,10 @@ import { approveExtension, listExtensions, rejectExtension } from '../../api/ext
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
+import PageIntro from '../../components/PageIntro.vue';
+import StatusTabs from '../../components/StatusTabs.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
-import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import TextArea from '../../components/TextArea.vue';
@@ -72,26 +73,7 @@ async function saveReject() {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <BaseField
-        v-slot="field"
-        label="Tampilkan"
-      >
-        <SelectInput
-          :id="field.id"
-          :model-value="filters.status"
-          :options="statusOptions"
-          class="sm:w-72"
-          @update:model-value="apply({ status: $event })"
-        />
-      </BaseField>
-      <p
-        v-if="!isDivisi"
-        class="max-w-prose text-sm text-teks-lembut"
-      >
-        Perpanjangan diajukan dari halaman detail peserta di Master Data.
-      </p>
-    </div>
+    <PageIntro :description="isDivisi ? 'Perpanjangan peserta di divisi Anda. Setujui atau tolak sebelum diteruskan ke HRD.' : 'Perpanjangan PKL yang sudah disetujui Divisi dan menunggu keputusan HRD. Perpanjangan diajukan dari halaman detail peserta di Master Data.'" />
     <InlineAlert
       v-if="actionError"
       tone="bahaya"
@@ -103,6 +85,14 @@ async function saveReject() {
       aria-label="Pengajuan perpanjangan"
       class="rounded-lg border border-garis bg-permukaan"
     >
+      <StatusTabs
+        :model-value="filters.status"
+        :options="statusOptions"
+        :include-all="false"
+        label="Tampilkan perpanjangan"
+        class="border-b border-garis"
+        @update:model-value="apply({ status: $event })"
+      />
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"

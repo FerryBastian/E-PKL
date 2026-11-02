@@ -12,16 +12,18 @@ import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
+import PageIntro from '../../components/PageIntro.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
+import StatusTabs from '../../components/StatusTabs.vue';
 import TextInput from '../../components/TextInput.vue';
 import { formatDate } from '../../lib/format';
 import { letterTypeLabels } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 
 const toast = useToastStore();
-const statusOptions = [{ value: '', label: 'Semua status' }, { value: 'draft', label: 'Draft' }, { value: 'disetujui', label: 'Disetujui' }, { value: 'terkirim', label: 'Terkirim' }];
+const statusOptions = [{ value: 'draft', label: 'Draft' }, { value: 'disetujui', label: 'Disetujui' }, { value: 'terkirim', label: 'Terkirim' }];
 const typeOptions = [{ value: '', label: 'Semua jenis' }, ...Object.entries(letterTypeLabels).map(([value, label]) => ({ value, label }))];
 const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   ({ type, status, search, page, limit }) => listLetters({ type, status, search, page, limit, sort: '-createdAt' }),
@@ -95,61 +97,14 @@ async function download(letter) {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <form
-      class="flex flex-col gap-4 sm:flex-row sm:items-end"
-      role="search"
-      @submit.prevent="apply({ search: searchText.trim() })"
+    <PageIntro
+      description="Surat balasan, keterangan, pengembalian, dan perpanjangan dibuat otomatis dari alur peserta. Surat berstatus Draft perlu disetujui sebelum dikirim."
     >
-      <BaseField
-        v-slot="field"
-        label="Jenis surat"
-      >
-        <SelectInput
-          :id="field.id"
-          :model-value="filters.type"
-          :options="typeOptions"
-          class="sm:w-48"
-          @update:model-value="apply({ type: $event })"
-        />
-      </BaseField>
-      <BaseField
-        v-slot="field"
-        label="Status"
-      >
-        <SelectInput
-          :id="field.id"
-          :model-value="filters.status"
-          :options="statusOptions"
-          class="sm:w-40"
-          @update:model-value="apply({ status: $event })"
-        />
-      </BaseField>
-      <BaseField
-        v-slot="field"
-        label="Cari nomor, peserta, atau sekolah"
-      >
-        <div class="flex gap-2">
-          <TextInput
-            :id="field.id"
-            v-model="searchText"
-            type="search"
-            class="sm:w-72"
-          />
-          <BaseButton
-            type="submit"
-            variant="secondary"
-          >
-            Cari
-          </BaseButton>
-        </div>
-      </BaseField>
-    </form>
-    <BaseButton
-      class="self-start max-sm:w-full"
-      @click="openPermohonan"
-    >
-      Buat surat permohonan
-    </BaseButton>
+      <BaseButton @click="openPermohonan">
+        Buat surat permohonan
+      </BaseButton>
+    </PageIntro>
+
     <InlineAlert
       v-if="downloadError"
       tone="bahaya"
@@ -161,6 +116,51 @@ async function download(letter) {
       aria-label="Daftar surat"
       class="rounded-lg border border-garis bg-permukaan"
     >
+      <StatusTabs
+        :model-value="filters.status"
+        :options="statusOptions"
+        :counts="list.meta?.statusCounts"
+        label="Saring menurut status"
+        class="border-b border-garis"
+        @update:model-value="apply({ status: $event })"
+      />
+      <form
+        class="flex flex-col gap-4 border-b border-garis px-4 py-4 sm:flex-row sm:flex-wrap sm:items-end md:px-6"
+        role="search"
+        @submit.prevent="apply({ search: searchText.trim() })"
+      >
+        <BaseField
+          v-slot="field"
+          label="Jenis surat"
+        >
+          <SelectInput
+            :id="field.id"
+            :model-value="filters.type"
+            :options="typeOptions"
+            class="sm:w-48"
+            @update:model-value="apply({ type: $event })"
+          />
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Cari nomor, peserta, atau sekolah"
+        >
+          <div class="flex gap-2">
+            <TextInput
+              :id="field.id"
+              v-model="searchText"
+              type="search"
+              class="sm:w-72"
+            />
+            <BaseButton
+              type="submit"
+              variant="secondary"
+            >
+              Cari
+            </BaseButton>
+          </div>
+        </BaseField>
+      </form>
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"

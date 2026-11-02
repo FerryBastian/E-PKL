@@ -129,6 +129,21 @@ describe('hak akses dan scoping', () => {
     expect((await api().get(`/api/v1/requests?divisionId=${ctx.other.id}`).set(auth(ctx.divisi.token))).body.meta.total).toBe(1);
   });
 
+  it('jumlah per status untuk tab: mengikuti scoping dan filter lain, mengabaikan filter status', async () => {
+    const ctx = await setup();
+    const draft = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx));
+    const submitted = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx));
+    await api().post(`/api/v1/requests/${submitted.body.data.id}/submit`).set(auth(ctx.divisi.token));
+    const otherDivisi = await loginAs('divisi', { divisionId: ctx.other.id });
+    await api().post('/api/v1/requests').set(auth(otherDivisi.token)).send(complete(ctx, { workshopId: ctx.otherWorkshop.id }));
+
+    const mine = await api().get('/api/v1/requests?status=diajukan').set(auth(ctx.divisi.token));
+    expect(mine.body.meta.total).toBe(1);
+    expect(mine.body.meta.statusCounts).toEqual({ draft: 1, diajukan: 1 });
+    expect((await api().get('/api/v1/requests').set(auth(ctx.hrd.token))).body.meta.statusCounts).toEqual({ draft: 2, diajukan: 1 });
+    expect(draft.status).toBe(201);
+  });
+
   it('HRD tidak membuat pengajuan, Divisi tidak mereview, Sekolah tidak punya akses', async () => {
     const ctx = await setup();
     expect((await api().post('/api/v1/requests').set(auth(ctx.hrd.token)).send(complete(ctx))).status).toBe(403);
@@ -198,6 +213,13 @@ describe('portal publik kuota', () => {
       },
     ]);
     expect(JSON.stringify(res.body)).not.toMatch(/pic|alasan|createdBy/);
+  });
+
+  it('identitas perusahaan publik tanpa data penanda tangan', async () => {
+    const res = await api().get('/api/v1/public/company');
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body.data).sort()).toEqual(['address', 'city', 'mapsUrl', 'name']);
+    expect(res.body.data.name).toBe('PT DTech Inovasi Indonesia');
   });
 
   it('filter jurusan dan divisi, serta pilihan filter dari kuota yang dibuka', async () => {

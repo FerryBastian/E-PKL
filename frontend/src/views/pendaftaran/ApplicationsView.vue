@@ -4,6 +4,7 @@ import { listApplications } from '../../api/applications';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
+import PageIntro from '../../components/PageIntro.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import TextInput from '../../components/TextInput.vue';
@@ -30,9 +31,22 @@ function statusCounts(students) {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <PageIntro
+      description="Pengajuan PKL dari sekolah Anda. Status setiap siswa diperbarui di sini dan dikirim ke email siswa."
+    >
+      <BaseButton
+        @click="formOpen = true"
+      >
+        Daftarkan siswa
+      </BaseButton>
+    </PageIntro>
+
+    <section
+      aria-label="Daftar pengajuan PKL"
+      class="rounded-lg border border-garis bg-permukaan"
+    >
       <form
-        class="flex flex-col gap-4 sm:flex-row sm:items-end"
+        class="flex flex-col gap-4 border-b border-garis px-4 py-4 sm:flex-row sm:flex-wrap sm:items-end md:px-6"
         role="search"
         @submit.prevent="apply({ search: searchText.trim() })"
       >
@@ -56,18 +70,6 @@ function statusCounts(students) {
           </div>
         </BaseField>
       </form>
-      <BaseButton
-        class="max-md:w-full"
-        @click="formOpen = true"
-      >
-        Daftarkan siswa
-      </BaseButton>
-    </div>
-
-    <section
-      aria-label="Daftar pengajuan PKL"
-      class="rounded-lg border border-garis bg-permukaan"
-    >
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"

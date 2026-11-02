@@ -1,5 +1,6 @@
 <script setup>
 import { listApplicants } from '../api/applicants';
+import { dashboardSummary } from '../api/dashboard';
 import { listApplications } from '../api/applications';
 import { listExtensions } from '../api/extensions';
 import { listOutbox } from '../api/notifications';
@@ -8,10 +9,10 @@ import { listQuotas } from '../api/public';
 import { listRequests } from '../api/requests';
 import { expiringMou } from '../api/schools';
 import { listPendingSchoolAccounts } from '../api/users';
-import { computed, reactive } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import StatusChip from '../components/StatusChip.vue';
 import QueueCard from '../components/QueueCard.vue';
-import { formatDate, formatDateTime, formatNumber } from '../lib/format';
+import { formatDate, formatDateLong, formatDateTime, formatNumber } from '../lib/format';
 import { useAuthStore } from '../stores/auth';
 
 // Beranda menjawab "apa yang menunggu saya?" (DESIGN.md bagian 5). Antrean lain menyusul sesuai fase.
@@ -72,6 +73,31 @@ function statusCounts(students) {
   return [...counts.entries()];
 }
 
+// Contoh ENERGY 2 untuk HRD/admin: pita ringkasan berlatar nav dengan empat angka kunci dari /dashboard/summary.
+// Setiap angka menaut ke daftar yang sudah tersaring.
+const overview = ref({ state: 'loading', data: null });
+onMounted(async () => {
+  if (!isStaff) return;
+  try {
+    overview.value = { state: 'ready', data: await dashboardSummary() };
+  } catch {
+    overview.value = { state: 'error', data: null };
+  }
+});
+const countOf = (rows, status) => rows.find((r) => r.status === status)?.total ?? 0;
+const metrics = computed(() => {
+  const d = overview.value.data;
+  if (!d) return [];
+  const masuk = countOf(d.pelamar, 'pengajuan_masuk');
+  const interview = countOf(d.pelamar, 'interview');
+  return [
+    { label: 'Kursi tersisa', value: d.kuota.sisa, hint: `di ${d.kuota.pengajuan} kuota yang dibuka`, to: { name: 'kebutuhan', query: { status: 'dibuka' } } },
+    { label: 'Pelamar perlu diproses', value: masuk + interview, hint: `${masuk} pengajuan masuk, ${interview} interview`, to: { name: 'seleksi', query: { status: 'pengajuan_masuk' } } },
+    { label: 'Peserta aktif', value: countOf(d.peserta, 'aktif'), hint: `${d.akanSelesai.total} selesai dalam ${d.akanSelesai.hari} hari`, to: { name: 'peserta', query: { status: 'aktif' } } },
+    { label: 'Dokumen menunggu verifikasi', value: d.dokumen.menungguVerifikasi, hint: `${d.dokumen.ditolak} ditolak, menunggu unggah ulang`, to: { name: 'peserta', query: { dokumen: 'menunggu' } } },
+  ];
+});
+
 // Kalimat pembuka menjumlahkan isi antrean setelah semuanya selesai dimuat.
 const queueCount = isStaff ? 10 : isDivisi ? 4 : 0;
 const totals = reactive({});
@@ -87,7 +113,68 @@ const summary = computed(() => {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <p class="text-base text-teks-lembut">
+    <section
+      v-if="isStaff"
+      class="on-nav rounded-lg bg-nav p-5 text-nav-teks md:p-7"
+      aria-labelledby="judul-ringkasan"
+    >
+      <div class="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p
+            v-if="overview.data"
+            class="text-sm text-nav-lembut"
+          >
+            {{ formatDateLong(overview.data.tanggal) }}
+          </p>
+          <h2
+            id="judul-ringkasan"
+            class="text-2xl font-semibold text-white"
+          >
+            Halo, {{ auth.user.name }}
+          </h2>
+        </div>
+        <p
+          class="max-w-xl text-sm text-nav-lembut lg:text-right"
+          aria-live="polite"
+        >
+          {{ summary || 'Memuat antrean…' }}
+        </p>
+      </div>
+      <p
+        v-if="overview.state === 'error'"
+        class="mt-5 text-sm text-nav-lembut"
+      >
+        Ringkasan angka tidak dapat dimuat. Antrean di bawah tetap bisa dipakai.
+      </p>
+      <ul
+        v-else
+        class="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4"
+      >
+        <li
+          v-for="m in metrics"
+          :key="m.label"
+        >
+          <RouterLink
+            :to="m.to"
+            class="flex h-full flex-col gap-1 rounded-md bg-nav-panel p-3 transition-colors md:p-4 duration-150 hover:ring-1 hover:ring-nav-lembut"
+          >
+            <span class="text-sm text-nav-lembut">{{ m.label }}</span>
+            <span class="text-2xl font-semibold tabular-nums text-white md:text-3xl">{{ formatNumber(m.value) }}</span>
+            <span class="text-sm text-nav-lembut">{{ m.hint }}</span>
+          </RouterLink>
+        </li>
+        <li
+          v-if="overview.state === 'loading'"
+          class="text-sm text-nav-lembut"
+        >
+          Memuat ringkasan…
+        </li>
+      </ul>
+    </section>
+    <p
+      v-else
+      class="text-base text-teks-lembut"
+    >
       Halo, {{ auth.user.name }}.{{ summary ? ` ${summary}` : '' }}
     </p>
 

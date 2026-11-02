@@ -12,7 +12,8 @@ import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
-import { formatDateLong, formatPeriod } from '../../lib/format';
+import { formatDateLong, formatDateTime, formatPeriod } from '../../lib/format';
+import { useCompanyStore } from '../../stores/company';
 
 const route = useRoute();
 const page = ref({ state: 'loading', quota: null, schools: [], message: '' });
@@ -33,6 +34,10 @@ const errors = ref({});
 const formError = ref('');
 const saving = ref(false);
 const result = ref(null);
+const company = useCompanyStore();
+const submittedAt = ref('');
+const schoolName = computed(() => page.value.schools.find((sc) => String(sc.value) === String(form.schoolId))?.label ?? '');
+const printProof = () => window.print();
 const summary = computed(() => Object.entries(errors.value).map(([field, message]) => ({ id: ids[field] ?? 'm-nama', message })));
 
 // Pesan "surat belum diunggah" hilang begitu file dipilih, supaya tidak terlihat seperti file ditolak.
@@ -50,6 +55,7 @@ async function submit() {
     const { surat, ...fields } = form;
     const { data, message } = await applyAsStudent({ ...fields, requestId: page.value.quota.id }, surat);
     result.value = { ...data, message };
+    submittedAt.value = formatDateTime(new Date().toISOString());
     window.scrollTo({ top: 0 });
   } catch (error) {
     if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
@@ -72,10 +78,10 @@ async function submit() {
         {{ page.state === 'closed' ? 'Kuota ini sudah ditutup atau tidak ditemukan. Pilih kuota lain yang masih dibuka.' : 'Formulir tidak dapat dimuat. Periksa koneksi lalu muat ulang halaman.' }}
       </InlineAlert>
       <RouterLink
-        :to="{ name: 'kuota' }"
+        :to="{ name: 'beranda-publik', hash: '#lowongan' }"
         :class="[buttonClasses('secondary'), 'mt-6']"
       >
-        Lihat kuota yang dibuka
+        Lihat lowongan yang dibuka
       </RouterLink>
     </template>
 
@@ -86,17 +92,78 @@ async function submit() {
       <InlineAlert
         tone="sukses"
         title="Pengajuan terkirim"
+        class="print:hidden"
       >
         {{ result.message }}
       </InlineAlert>
-      <div class="flex flex-col gap-2 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
-        <p class="text-sm text-teks-lembut">
-          Nomor registrasi Anda
+      <!-- Bukti pendaftaran: satu-satunya bagian yang ikut tercetak (DESIGN.md bagian 5). -->
+      <article
+        class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6 print:border-teks"
+        aria-labelledby="judul-bukti"
+      >
+        <header class="flex flex-col gap-1 border-b border-garis pb-3">
+          <p class="text-sm text-teks-lembut">
+            E-PKL {{ company.profile.name }}
+          </p>
+          <h2
+            id="judul-bukti"
+            class="text-lg font-semibold"
+          >
+            Bukti pendaftaran PKL
+          </h2>
+        </header>
+        <div>
+          <p class="text-sm text-teks-lembut">
+            Nomor registrasi
+          </p>
+          <DocNumber :value="result.noRegistrasiPeserta" />
+        </div>
+        <dl class="grid gap-x-6 gap-y-2 text-base sm:grid-cols-[9rem_1fr]">
+          <dt class="text-teks-lembut">
+            Nama
+          </dt>
+          <dd>{{ form.nama }}</dd>
+          <dt class="text-teks-lembut">
+            Asal sekolah
+          </dt>
+          <dd>{{ schoolName }}</dd>
+          <dt class="text-teks-lembut">
+            Penempatan
+          </dt>
+          <dd>{{ page.quota.division.name }}{{ page.quota.workshop ? `, ${page.quota.workshop.name}` : '' }}</dd>
+          <dt class="text-teks-lembut">
+            Periode PKL
+          </dt>
+          <dd class="tabular-nums">
+            {{ formatPeriod(page.quota.periodeMulai, page.quota.periodeSelesai) }}
+          </dd>
+          <dt class="text-teks-lembut">
+            Email
+          </dt>
+          <dd class="break-all">
+            {{ result.email }}
+          </dd>
+          <dt class="text-teks-lembut">
+            Didaftarkan
+          </dt>
+          <dd class="tabular-nums">
+            {{ submittedAt }}
+          </dd>
+        </dl>
+        <p class="max-w-prose text-sm text-teks">
+          Simpan nomor ini dan sebutkan setiap kali menghubungi HRD. Undangan interview dan hasil seleksi dikirim ke email di atas. Jika email belum masuk dalam beberapa menit, periksa folder spam.
         </p>
-        <DocNumber :value="result.noRegistrasiPeserta" />
-        <p class="max-w-prose text-base text-teks">
-          Simpan nomor ini dan sebutkan setiap kali menghubungi HRD. Undangan interview dan hasil seleksi dikirim ke email yang Anda isi. Jika email belum masuk dalam beberapa menit, periksa folder spam.
-        </p>
+      </article>
+      <div class="flex flex-col gap-2 sm:flex-row print:hidden">
+        <BaseButton @click="printProof">
+          Cetak atau simpan PDF
+        </BaseButton>
+        <RouterLink
+          :to="{ name: 'beranda-publik', hash: '#lowongan' }"
+          :class="buttonClasses('secondary')"
+        >
+          Kembali ke lowongan
+        </RouterLink>
       </div>
     </section>
 

@@ -4,6 +4,7 @@ import { AppError } from '../../utils/app-error.js';
 import { today } from '../../utils/dates.js';
 import { nextDocumentNumber } from '../../utils/document-number.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
+import { statusCounts } from '../../utils/status-counts.js';
 import * as audit from '../audit/audit.service.js';
 import { status as dbisStatus } from '../dbis/dbis.service.js';
 import * as notifications from '../notifications/notifications.service.js';
@@ -120,9 +121,9 @@ export async function list(query, user) {
       { workshop: { name: { contains: query.search, mode: 'insensitive' } } },
     ];
   }
-  const [items, total] = await repository.findMany(where, toPrismaPage(query));
+  const [[items, total], counts] = await Promise.all([repository.findMany(where, toPrismaPage(query)), statusCounts(prisma.placementRequest, where)]);
   const date = today();
-  return { items: items.map((r) => withComputed(r, date)), meta: pageMeta(query, total) };
+  return { items: items.map((r) => withComputed(r, date)), meta: { ...pageMeta(query, total), statusCounts: counts } };
 }
 
 export const get = async (id, user) => withComputed(await getScoped(id, user));

@@ -71,6 +71,7 @@ Spesifikasi OpenAPI 3.1 ada di `docs/openapi.json`, dibangkitkan dari route dan 
 | `GET /public/quotas` | publik, rate limit | Kuota `dibuka` yang batasnya belum lewat. Query `page, limit, search, divisionId, majorId`. Hanya field aman: divisi, workshop, jurusan, jumlah, sisa, periode, batas, persyaratan |
 | `GET /public/quotas/filters` | publik | Divisi dan jurusan yang sedang punya kuota dibuka |
 | `GET /public/quotas/:id` | publik | 404 jika kuota tidak dibuka atau batasnya lewat |
+| `meta.statusCounts` | - | Daftar `/requests`, `/application-students`, `/participants`, `/letters`, dan `/mou-proposals` menyertakan jumlah per status dengan filter dan pembatasan data yang sama, kecuali filter status, untuk tab status di frontend |
 | `GET /public/divisions` | publik, rate limit | Divisi aktif untuk beranda publik: `id`, `name`, `deskripsi`, `kuotaDibuka` (jumlah kuota yang sedang dibuka), dan workshop aktif dengan `kegiatan` sebagai array (dipecah per baris). Tanpa PIC atau data internal |
 
 `dibuka` → `terpenuhi` dijalankan sistem saat penerimaan peserta (Fase 4) lewat `markFulfilled`.

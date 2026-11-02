@@ -4756,6 +4756,27 @@
         }
       }
     },
+    "/api/v1/public/company": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "operationId": "getPublicCompany",
+        "description": "Publik, tanpa login.\n\nRate limit: 60 permintaan per menit per alamat IP.",
+        "security": [],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        }
+      }
+    },
     "/api/v1/public/divisions": {
       "get": {
         "tags": [

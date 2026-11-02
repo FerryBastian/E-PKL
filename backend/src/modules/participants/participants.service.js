@@ -5,6 +5,7 @@ import { AppError } from '../../utils/app-error.js';
 import { decrypt, encrypt, maskTail } from '../../utils/crypto.js';
 import { addDays, fromDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
+import { statusCounts } from '../../utils/status-counts.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
 import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
@@ -87,8 +88,11 @@ export async function list(query, user) {
       ...(isStaff(user) ? [{ nisnNim: { contains: query.search } }] : []),
     ];
   }
-  const [items, total] = await repository.findMany(where, toPrismaPage(query));
-  return { items: items.map((p) => (isStaff(user) ? p : present(p, user))), meta: pageMeta(query, total) };
+  const [[items, total], counts] = await Promise.all([
+    repository.findMany(where, toPrismaPage(query)),
+    statusCounts(prisma.participant, { deletedAt: null, ...where }),
+  ]);
+  return { items: items.map((p) => (isStaff(user) ? p : present(p, user))), meta: { ...pageMeta(query, total), statusCounts: counts } };
 }
 
 export const get = async (id, user) => present(await getScoped(id, user), user);

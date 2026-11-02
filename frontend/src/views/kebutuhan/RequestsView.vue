@@ -4,9 +4,10 @@ import { listRequests } from '../../api/requests';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
-import SelectInput from '../../components/SelectInput.vue';
+import PageIntro from '../../components/PageIntro.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
+import StatusTabs from '../../components/StatusTabs.vue';
 import TextInput from '../../components/TextInput.vue';
 import { formatDate, formatPeriod } from '../../lib/format';
 import { requestTypeLabels, statusLabel } from '../../lib/status';
@@ -17,10 +18,7 @@ import RequestFormDialog from './RequestFormDialog.vue';
 
 const auth = useAuthStore();
 const isDivisi = auth.hasRole('divisi');
-const statusOptions = [
-  { value: '', label: 'Semua status' },
-  ...['draft', 'diajukan', 'perlu_revisi', 'disetujui', 'ditolak', 'dibuka', 'terpenuhi'].map((value) => ({ value, label: statusLabel(value) })),
-];
+const statusOptions = ['draft', 'diajukan', 'perlu_revisi', 'disetujui', 'ditolak', 'dibuka', 'terpenuhi'].map((value) => ({ value, label: statusLabel(value) }));
 
 const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   ({ status, search, page, limit, sort }) => listRequests({ status, search, page, limit, sort }),
@@ -41,24 +39,32 @@ const emptyMessage = computed(() => {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <PageIntro :description="isDivisi ? 'Pengajuan kebutuhan peserta PKL dari divisi Anda. Kuota dibuka HRD setelah pengajuan disetujui.' : 'Pengajuan kebutuhan PKL dari semua divisi. Tinjau yang Diajukan, lalu buka kuotanya setelah disetujui.'">
+      <BaseButton
+        v-if="isDivisi"
+        @click="formOpen = true"
+      >
+        Ajukan kebutuhan
+      </BaseButton>
+    </PageIntro>
+
+    <section
+      aria-label="Daftar pengajuan kebutuhan"
+      class="rounded-lg border border-garis bg-permukaan"
+    >
+      <StatusTabs
+        :model-value="filters.status"
+        :options="statusOptions"
+        :counts="list.meta?.statusCounts"
+        label="Saring menurut status"
+        class="border-b border-garis"
+        @update:model-value="apply({ status: $event })"
+      />
       <form
-        class="flex flex-col gap-4 sm:flex-row sm:items-end"
+        class="flex flex-col gap-3 border-b border-garis px-4 py-3 sm:flex-row sm:items-end md:px-6"
         role="search"
         @submit.prevent="apply({ search: searchText.trim() })"
       >
-        <BaseField
-          v-slot="field"
-          label="Status"
-        >
-          <SelectInput
-            :id="field.id"
-            :model-value="filters.status"
-            :options="statusOptions"
-            class="sm:w-44"
-            @update:model-value="apply({ status: $event })"
-          />
-        </BaseField>
         <BaseField
           v-slot="field"
           :label="isDivisi ? 'Cari nomor atau workshop' : 'Cari nomor, divisi, atau workshop'"
@@ -68,7 +74,7 @@ const emptyMessage = computed(() => {
               :id="field.id"
               v-model="searchText"
               type="search"
-              class="sm:w-64"
+              class="sm:w-72"
             />
             <BaseButton
               type="submit"
@@ -79,19 +85,6 @@ const emptyMessage = computed(() => {
           </div>
         </BaseField>
       </form>
-      <BaseButton
-        v-if="isDivisi"
-        class="max-md:w-full"
-        @click="formOpen = true"
-      >
-        Ajukan kebutuhan
-      </BaseButton>
-    </div>
-
-    <section
-      aria-label="Daftar pengajuan kebutuhan"
-      class="rounded-lg border border-garis bg-permukaan"
-    >
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
@@ -141,7 +134,10 @@ const emptyMessage = computed(() => {
             >
               <span class="flex items-center justify-between gap-3">
                 <StatusChip :value="r.status" />
-                <span class="font-mono text-sm text-teks-lembut">{{ r.nomor || 'Belum bernomor' }}</span>
+                <span
+                  class="text-sm text-teks-lembut"
+                  :class="{ 'font-mono': r.nomor }"
+                >{{ r.nomor || 'Belum bernomor' }}</span>
               </span>
               <span class="font-medium text-primer">{{ place(r) }}</span>
               <span class="text-sm text-teks-lembut">{{ r.jumlah }} peserta, {{ requestTypeLabels[r.jenis] }}</span>
@@ -211,9 +207,10 @@ const emptyMessage = computed(() => {
                 <td class="whitespace-nowrap px-3 py-2">
                   <RouterLink
                     :to="{ name: 'kebutuhan-detail', params: { id: r.id } }"
-                    class="font-mono text-primer underline-offset-2 hover:underline"
+                    class="text-primer underline-offset-2 hover:underline"
+                    :class="{ 'font-mono': r.nomor }"
                   >
-                    {{ r.nomor || 'Draft' }}
+                    {{ r.nomor || 'Belum bernomor' }}
                   </RouterLink>
                 </td>
                 <td class="px-3 py-2 text-teks">

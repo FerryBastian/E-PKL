@@ -30,6 +30,114 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-02: Foto asli perusahaan dipasang di beranda publik
+
+**Ruang lingkup:** frontend
+
+**Alasan:** pengguna menyimpan foto perusahaan di `/home/ferry/Pictures` dan meminta dipasang langsung sebagai latar section beranda publik. Pengguna menegaskan semua foto adalah aset perusahaan dan aman dipublikasikan.
+
+**Perubahan:**
+
+- `frontend/public/foto/` (baru, 6 berkas, total sekitar 460 KB): salinan foto dari Pictures, diperkecil ke lebar maksimum 1600px, JPEG kualitas 72 progresif, tanpa metadata. `mesin-cnc.jpg` (dari DTECH-MESIN-CNC-EDITED.jpg, 461 KB menjadi 122 KB), `siswa-akademi.jpg`, `demo-mesin.jpg`, `kunjungan-workshop.jpg`, `hangar-pesawat.jpg`, `kunjungan-lab.jpg`. Berkas asli di Pictures tidak diubah.
+- `frontend/src/views/public/PublicHomeView.vue`: hero mesin CNC, lowongan foto siswa, divisi dan tanya jawab peragaan mesin, alur tim berhelm, ketentuan hangar pesawat, dua jalur kunjungan ruang komputer.
+- `frontend/src/components/SectionPhoto.vue`: transparansi foto di section terang dinaikkan menjadi 22% (`dasar`) dan 20% (`permukaan`) supaya foto lebih terlihat.
+
+**Verifikasi:** lint bersih, build berhasil (foto ikut tersalin ke `dist/foto`). Kontras 18 teks di atas latar section: dengan foto asli terendah 5,47:1, dengan gambar uji garis hitam-putih terburuk 5,38:1, di mode terang dan gelap. Tangkapan layar halaman penuh mode terang diperiksa.
+
+**Catatan:** dua foto dari percakapan (siswa di mesin Supermill dan desain CAD) tidak ada di Pictures, jadi tidak dipakai.
+
+## 2026-11-02: Foto perusahaan sebagai latar transparan section beranda publik
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna meminta foto perusahaan (mesin CNC, operator CNC, desain CAD, kunjungan workshop, hangar pesawat) dipakai sebagai latar transparan setiap section beranda publik supaya tidak terlihat kosong dan lebih menarik. Foto dikirim di percakapan dan tidak tersimpan sebagai berkas, jadi pengguna menyimpannya sendiri ke `frontend/public/foto/`.
+
+**Perubahan:**
+
+- `frontend/src/components/SectionPhoto.vue` (baru): lapisan foto `background-image` transparan (16% di latar `dasar`, 14% di `permukaan`; di hero `nav` 40% hitam-putih dibaurkan `mix-blend-luminosity`) dengan gradasi warna latar section dari sudut kiri atas tempat judul. Bila berkas belum ada, tidak tampil apa pun.
+- `frontend/src/views/public/PublicHomeView.vue`: setiap section `relative isolate` dengan `SectionPhoto`: hero `operator-cnc.jpg`, lowongan `mesin-cnc.jpg`, divisi `desain-cad.jpg`, alur `kunjungan-workshop.jpg`, ketentuan `hangar-pesawat.jpg`, jalur `desain-cad.jpg`, tanya jawab `mesin-cnc.jpg`.
+- `frontend/public/foto/.gitkeep`: folder tujuan foto.
+- `docs/DESIGN.md` bagian 11: foto asli perusahaan boleh dipakai sebagai latar transparan beranda publik (menggantikan aturan tanpa foto).
+
+**Verifikasi:** lint bersih, build berhasil. Uji keterbacaan dengan gambar garis hitam-putih sebagai foto terburuk (disisipkan lewat browser uji, tidak masuk repo): 18 teks yang langsung di atas latar section (judul, paragraf, label filter) kontras terendah 5,38:1 di mode terang dan gelap. Tangkapan layar memperlihatkan foto di sisi kanan dan bawah section, memudar ke arah judul.
+
+**Catatan:** foto asli belum diperiksa karena berkasnya belum ada; setelah disimpan perlu dilihat ulang (komposisi dan ukuran berkas). Foto yang memuat orang sebaiknya dipastikan izinnya sebelum dipublikasikan.
+
+## 2026-11-02: Nama PT DTech Inovasi Indonesia, lokasi PKL, dan bukti pendaftaran yang bisa dicetak
+
+**Ruang lingkup:** frontend | backend | docs
+
+**Alasan:** pengguna menetapkan nama perusahaan PT DTech Inovasi Indonesia (bukan DTech Engineering) dan meminta fitur yang berguna dari portal rekrutmen perusahaan (rekrutmen.naladinamika.com). Cek status tetap lewat login (sekolah dan halaman admin), bukan halaman publik.
+
+**Perubahan:**
+
+- `backend/src/config/settings-definitions.js`: `company_profile` bawaan PT DTech Inovasi Indonesia, alamat Jl Nusantara 18 Canden, Salatiga 50742 (dari portal rekrutmen perusahaan), kota Salatiga, field baru `mapsUrl` (opsional, https). Nilai di `pkl_db` yang masih placeholder atau DTech Engineering ikut diperbarui.
+- `backend/src/modules/public/*`: endpoint `GET /public/company` (nama, alamat, kota, tautan peta; tanpa penanda tangan). Test di `tests/requests.test.js`, daftar endpoint publik di `tests/openapi.test.js`, `docs/openapi.json` (109 operasi).
+- `frontend/src/stores/company.js` (baru), `api/public.js`, `App.vue`: identitas perusahaan dimuat sekali dari API dengan nilai awal.
+- `frontend/src/layouts/SiteLayout.vue`, `PublicLayout.vue`, `components/SidebarNav.vue`, `views/public/PublicHomeView.vue`: nama perusahaan dari store; footer menampilkan alamat dengan tautan Google Maps. `components/CompanyLogo.vue` (logo DTech Engineering, belum pernah di-commit) dihapus.
+- `frontend/src/components/QuotaCard.vue`: ringkasan pekerjaan divisi (dua baris) di kartu lowongan.
+- `frontend/src/views/public/QuotaDetailView.vue`: blok Lokasi PKL dengan tombol Buka di Google Maps.
+- `frontend/src/views/public/StudentApplyView.vue`: setelah daftar mandiri, kartu bukti pendaftaran (nomor registrasi, nama, sekolah, penempatan, periode, email, waktu daftar) dengan tombol Cetak atau simpan PDF; saat dicetak header dan tombol disembunyikan (`print:hidden`). Tautan ke lowongan diarahkan ke beranda publik.
+
+**Verifikasi:** lint backend dan frontend bersih. `npx vitest run` untuk requests dan openapi lulus. Playwright 11/11: tanpa sisa DTech Engineering, nama di hero, header, footer, halaman Masuk, dan sidebar, alamat footer bertautan Google Maps, ringkasan divisi di kartu, blok Lokasi PKL di detail, bukti pendaftaran berisi data lengkap (respons pendaftaran disimulasikan di browser supaya tidak membuat data), tampilan cetak tanpa header dan tombol; tanpa error JavaScript.
+
+**Catatan:** penanda tangan surat masih placeholder di `settings.company_profile`.
+
+## 2026-11-02: Beranda publik per layar, header bersembunyi, gulir halus; contoh ENERGY 2 di Beranda HRD
+
+**Ruang lingkup:** frontend
+
+**Alasan:** permintaan pengguna untuk beranda publik: setiap section memakan satu layar (sebelumnya section terpotong dan section lain ikut terlihat), header bersembunyi saat digulir ke bawah dan muncul saat digulir ke atas, serta perpindahan section dari header yang bergulir rapi, bukan melompat seperti pindah halaman. Pengguna juga menyetujui rekomendasi untuk mencoba ENERGY 2 di satu halaman aplikasi internal.
+
+**Perubahan:**
+
+- `frontend/src/views/public/PublicHomeView.vue`: section setinggi layar (`min-h-dvh`, hero dikurangi tinggi header) dengan isi di tengah; kelas `snap-sections` dipasang di `<html>` selama halaman terbuka; tautan jangkar di hero dan jalur menjadi `RouterLink`; tombol lowongan per divisi bergulir halus.
+- `frontend/src/assets/main.css`: `scroll-snap-type: y proximity` untuk `html.snap-sections` mulai 1024px.
+- `frontend/src/router/index.js`: tautan section di halaman yang sama bergulir halus (`behavior: 'smooth'`) ke awal section, langsung bila pengguna memilih kurangi gerak; pindah halaman tetap langsung ke atas.
+- `frontend/src/layouts/SiteLayout.vue`: header bersembunyi saat gulir turun dan muncul saat gulir naik (tetap tampil di dekat puncak, saat menu HP terbuka, atau saat fokus keyboard di header; arah roda mouse dipakai supaya penempelan section tidak menyembunyikannya lagi); menu header menandai section yang sedang dilihat (`IntersectionObserver`, `aria-current="location"`, garis bawah `aksen-nav`).
+- `frontend/src/views/HomeView.vue`: contoh ENERGY 2 untuk HRD dan admin: pita berlatar nav berisi tanggal, sapaan, kalimat ringkasan antrean, dan empat angka dari `/dashboard/summary` (kursi tersisa, pelamar perlu diproses, peserta aktif, dokumen menunggu verifikasi) yang menaut ke daftar tersaring; 2×2 di HP, 4 kolom di layar lebar. Divisi dan Sekolah tidak berubah.
+
+**Verifikasi:** `npm run lint` bersih, `npm test --workspace=frontend` 16 lulus, `npm run build` berhasil. Playwright 11/11: setiap section setinggi layar di 1440 dan 390px, tanpa overflow, header hilang saat gulir turun dan muncul saat gulir naik di kedua lebar, klik Ketentuan bergulir bertahap sampai tepat di awal section, menu menandai section aktif, klik ke section di atas mendarat tepat, mode kurangi gerak melompat langsung, halaman lain tanpa kelas penempelan; tanpa error JavaScript. Tangkapan layar beranda publik dan Beranda HRD (1440 dan 390px) diperiksa.
+
+**Catatan:** ENERGY 2 di Beranda HRD adalah contoh untuk dinilai pengguna; DESIGN.md belum diubah dan halaman lain tetap ENERGY 1 sampai disetujui.
+
+## 2026-11-02: Pola halaman daftar seragam, tab status dengan jumlah, simetri halaman publik
+
+**Ruang lingkup:** frontend | backend | docs
+
+**Alasan:** permintaan pengguna: memeriksa semua halaman karena sebagian terlihat biasa, tidak menarik, dan tidak simetris. Audit tangkapan layar menemukan bilah filter yang berbeda-beda (sebagian di kartu, sebagian tidak), tombol aksi utama yang berpindah posisi, status yang hanya bisa dipilih lewat dropdown tanpa gambaran jumlah, kartu formulir publik yang rata kiri di kolom yang lebih lebar, sidebar HRD 14 menu tanpa pengelompokan, dan filter yang memenuhi layar HP sebelum data terlihat.
+
+**Perubahan:**
+
+- `frontend/src/components/PageIntro.vue`, `StatusTabs.vue` (baru): kalimat pengantar dengan aksi utama di kanan; tab status dengan jumlah (`aria-pressed`, bisa digeser di HP, opsi tanpa tab Semua).
+- Halaman daftar Kebutuhan, Seleksi, Master Data, Surat, Sekolah, Proposal MOU, Pengguna, Notifikasi, Audit log, Pembekalan, Perpanjangan, dan Pendaftaran (sekolah): `PageIntro`, lalu satu kartu berisi tab status, filter, tabel, dan paginasi. Dropdown status diganti tab di Kebutuhan, Seleksi, Master Data, Surat, Proposal, Pembekalan, dan Perpanjangan. Pengajuan tanpa nomor ditulis "Belum bernomor".
+- `frontend/src/views/seleksi/ApplicantsView.vue`, `peserta/ParticipantsView.vue`, `audit/AuditLogView.vue`: di bawah 768px filter dilipat di balik tombol "Filter dan cari" dengan jumlah filter aktif.
+- `frontend/src/lib/navigation.js`, `components/SidebarNav.vue`: menu dikelompokkan (Rekrutmen, Peserta, Mitra sekolah, Pengaturan) bila lebih dari enam.
+- `frontend/src/layouts/PublicLayout.vue`, `router/index.js`: `meta.width` (`sm`, `md`) sehingga kepala dan isi halaman formulir publik sama lebar dan ditengahkan. `views/public/LoginView.vue`: tautan ke lowongan di beranda publik.
+- `frontend/eslint.config.js`: aturan `vue/no-undef-components` (menangkap komponen yang dipakai tanpa diimpor).
+- `backend/src/utils/status-counts.js` (baru) dan service daftar kebutuhan, pelamar, peserta, surat, serta proposal MOU: `meta.statusCounts` dengan filter dan scoping yang sama kecuali status. `backend/tests/requests.test.js`: test scoping Divisi dan pengabaian filter status pada jumlah.
+- `docs/DESIGN.md` bagian 5: pola halaman daftar, pengelompokan sidebar, lebar halaman publik. `docs/api.md`: `meta.statusCounts`.
+
+**Verifikasi:** `npm run lint` bersih (dengan aturan baru), `npm test --workspace=frontend` 16 lulus, `npm test --workspace=backend` 142 lulus, `npm run build` berhasil. Playwright di `pkl_db`: tab status di lima halaman memfilter dengan jumlah lencana sama dengan baris yang tampil dan URL diperbarui; tab Pembekalan dan Perpanjangan; sidebar berkelompok; tujuh halaman daftar tanpa overflow di 390px; lipatan filter di tiga halaman (terlipat di HP, terbuka saat ditekan, selalu tampil di desktop); tanpa error JavaScript. Tangkapan layar semua halaman yang berubah dan halaman publik diperiksa.
+
+**Catatan:** pemeriksaan tangkapan layar pertama menemukan `PageIntro` tidak tampil di Notifikasi karena import tertinggal; diperbaiki dan dicegah lewat aturan lint baru. Warna, huruf, dan dial ENERGY aplikasi internal tidak diubah.
+
+## 2026-11-02: Logo DTech Engineering
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna meminta logo perusahaan DTech Engineering ("Value | Idea | Innovation") dibuat langsung dari gambar yang dikirim di percakapan.
+
+**Perubahan:**
+
+- `frontend/src/components/CompanyLogo.vue` (baru): logo digambar ulang secara geometris (huruf tinggi 100 unit, batang 20, kedua G biru `#009FE3`, rasio lebar 14,3 mendekati gambar sumber), tagline opsional. Gambar sumber kecil (tulisan sekitar 325×22 piksel) dan tidak tersimpan sebagai berkas, jadi bentuk huruf adalah perkiraan.
+- `frontend/src/layouts/SiteLayout.vue`: logo dengan tagline di footer beranda publik.
+- `frontend/src/layouts/PublicLayout.vue`: logo kecil di samping logo E-PKL di header halaman Masuk dan formulir publik.
+
+**Verifikasi:** lint bersih, build berhasil. Tangkapan layar footer (1440px) dan header halaman Masuk (1440px dan 390px) diperiksa; logo terlihat, tanpa overflow di HP, tanpa error JavaScript.
+
+**Catatan:** header situs dan sidebar tetap memakai teks "DTech Engineering" karena pada tinggi 12px logo menjadi lebih lebar dari logo E-PKL di atasnya. Bila berkas SVG asli tersedia, isi `CompanyLogo.vue` cukup diganti.
+
 ## 2026-11-02: Logo E-PKL dan nama perusahaan DTech Engineering
 
 **Ruang lingkup:** frontend | backend | docs

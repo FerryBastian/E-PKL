@@ -1,9 +1,10 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { listAuditLogs } from '../../api/audit';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
+import PageIntro from '../../components/PageIntro.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
@@ -17,6 +18,9 @@ const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   { params: { entity: 'data', from: 'dari', to: 'sampai', search: 'cari' }, limit: LIMIT },
 );
 const searchText = ref(filters.value.search);
+// Di HP filter dilipat supaya daftar langsung terlihat; mulai 768px selalu tampil.
+const filtersOpen = ref(false);
+const activeFilters = computed(() => ['entity', 'from', 'to', 'search'].filter((key) => filters.value[key]).length);
 
 // Nama tabel di audit log dibahasakan; `link` membuka halaman data bila ada.
 const entities = {
@@ -64,70 +68,86 @@ const actor = (entry) => (entry.user ? `${entry.user.name} (${roleLabels[entry.u
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <form
-      class="grid gap-4 rounded-lg border border-garis bg-permukaan p-4 sm:grid-cols-2 lg:grid-cols-4 md:p-6"
-      role="search"
-      @submit.prevent="apply({ search: searchText.trim() })"
-    >
-      <BaseField
-        v-slot="field"
-        label="Jenis data"
-      >
-        <SelectInput
-          :id="field.id"
-          :model-value="filters.entity"
-          :options="entityOptions"
-          @update:model-value="apply({ entity: $event })"
-        />
-      </BaseField>
-      <BaseField
-        v-slot="field"
-        label="Dari tanggal"
-      >
-        <TextInput
-          :id="field.id"
-          :model-value="filters.from"
-          type="date"
-          :max="filters.to || undefined"
-          @update:model-value="apply({ from: $event })"
-        />
-      </BaseField>
-      <BaseField
-        v-slot="field"
-        label="Sampai tanggal"
-      >
-        <TextInput
-          :id="field.id"
-          :model-value="filters.to"
-          type="date"
-          :min="filters.from || undefined"
-          @update:model-value="apply({ to: $event })"
-        />
-      </BaseField>
-      <BaseField
-        v-slot="field"
-        label="Cari tindakan atau alasan"
-      >
-        <div class="flex gap-2">
-          <TextInput
-            :id="field.id"
-            v-model="searchText"
-            type="search"
-          />
-          <BaseButton
-            type="submit"
-            variant="secondary"
-          >
-            Cari
-          </BaseButton>
-        </div>
-      </BaseField>
-    </form>
+    <PageIntro
+      description="Catatan setiap perubahan data penting: siapa, kapan, nilai lama dan baru, serta alasannya."
+    />
 
     <section
       aria-label="Audit log"
       class="rounded-lg border border-garis bg-permukaan"
     >
+      <div class="flex items-center justify-between gap-3 border-b border-garis px-4 py-3 md:hidden">
+        <span class="text-sm text-teks-lembut">{{ activeFilters ? `${activeFilters} filter aktif` : 'Tanpa filter tambahan' }}</span>
+        <BaseButton
+          variant="secondary"
+          :aria-expanded="filtersOpen ? 'true' : 'false'"
+          aria-controls="filter-daftar"
+          @click="filtersOpen = !filtersOpen"
+        >
+          {{ filtersOpen ? 'Tutup filter' : 'Filter dan cari' }}
+        </BaseButton>
+      </div>
+      <form
+        id="filter-daftar"
+        class="gap-4 border-b border-garis px-4 py-4 md:grid sm:grid-cols-2 lg:grid-cols-4 md:px-6"
+        :class="filtersOpen ? 'grid' : 'hidden'"
+        role="search"
+        @submit.prevent="apply({ search: searchText.trim() })"
+      >
+        <BaseField
+          v-slot="field"
+          label="Jenis data"
+        >
+          <SelectInput
+            :id="field.id"
+            :model-value="filters.entity"
+            :options="entityOptions"
+            @update:model-value="apply({ entity: $event })"
+          />
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Dari tanggal"
+        >
+          <TextInput
+            :id="field.id"
+            :model-value="filters.from"
+            type="date"
+            :max="filters.to || undefined"
+            @update:model-value="apply({ from: $event })"
+          />
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Sampai tanggal"
+        >
+          <TextInput
+            :id="field.id"
+            :model-value="filters.to"
+            type="date"
+            :min="filters.from || undefined"
+            @update:model-value="apply({ to: $event })"
+          />
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Cari tindakan atau alasan"
+        >
+          <div class="flex gap-2">
+            <TextInput
+              :id="field.id"
+              v-model="searchText"
+              type="search"
+            />
+            <BaseButton
+              type="submit"
+              variant="secondary"
+            >
+              Cari
+            </BaseButton>
+          </div>
+        </BaseField>
+      </form>
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"

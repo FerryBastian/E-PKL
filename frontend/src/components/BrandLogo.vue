@@ -1,5 +1,5 @@
 <script setup>
-// Logo E-PKL dari desain pemilik (DTech Engineering), digambar ulang sebagai SVG dengan tinggi huruf 192 unit.
+// Logo E-PKL dari desain pemilik, digambar ulang sebagai SVG dengan tinggi huruf 192 unit.
 // Dipakai di atas latar nav, jadi huruf putih dan P memakai biru logo #009FE3. `tagline` menambah baris "Praktik | Kerja | Lapangan".
 defineProps({
   tagline: { type: Boolean, default: false },

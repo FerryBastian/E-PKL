@@ -1,6 +1,7 @@
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
+import { statusCounts } from '../../utils/status-counts.js';
 import * as mouService from './mou.service.js';
 import * as repository from './mou-proposals.repository.js';
 import * as schools from './schools.repository.js';
@@ -38,8 +39,8 @@ export async function list(query) {
   if (query.search) {
     where.OR = [{ judul: { contains: query.search, mode: 'insensitive' } }, { school: { name: { contains: query.search, mode: 'insensitive' } } }];
   }
-  const [items, total] = await repository.findMany(where, toPrismaPage(query));
-  return { items, meta: pageMeta(query, total) };
+  const [[items, total], counts] = await Promise.all([repository.findMany(where, toPrismaPage(query)), statusCounts(prisma.mouProposal, where)]);
+  return { items, meta: { ...pageMeta(query, total), statusCounts: counts } };
 }
 
 export const get = (id) => getOr404(id);

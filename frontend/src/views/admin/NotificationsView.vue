@@ -6,6 +6,7 @@ import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
+import PageIntro from '../../components/PageIntro.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import TextInput from '../../components/TextInput.vue';
@@ -111,9 +112,30 @@ const emptyMessage = computed(() => {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <InlineAlert
+      v-if="actionError"
+      tone="bahaya"
+    >
+      {{ actionError }}
+    </InlineAlert>
+
+    <PageIntro
+      description="Antrean email dan notifikasi DBIS. Notifikasi yang gagal setelah tiga percobaan bisa dikirim ulang dari sini."
+    >
+      <BaseButton
+        v-if="auth.user.role === 'admin'"
+        @click="openTestDialog"
+      >
+        Kirim email uji coba
+      </BaseButton>
+    </PageIntro>
+
+    <section
+      aria-label="Daftar notifikasi"
+      class="rounded-lg border border-garis bg-permukaan"
+    >
       <form
-        class="flex flex-col gap-4 sm:flex-row sm:items-end"
+        class="flex flex-col gap-4 border-b border-garis px-4 py-4 sm:flex-row sm:flex-wrap sm:items-end md:px-6"
         role="search"
         @submit.prevent="applyFilters({ search: searchText.trim(), page: 1 })"
       >
@@ -159,26 +181,6 @@ const emptyMessage = computed(() => {
           </div>
         </BaseField>
       </form>
-      <BaseButton
-        v-if="auth.user.role === 'admin'"
-        class="max-md:w-full"
-        @click="openTestDialog"
-      >
-        Kirim email uji coba
-      </BaseButton>
-    </div>
-
-    <InlineAlert
-      v-if="actionError"
-      tone="bahaya"
-    >
-      {{ actionError }}
-    </InlineAlert>
-
-    <section
-      aria-label="Daftar notifikasi"
-      class="rounded-lg border border-garis bg-permukaan"
-    >
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"

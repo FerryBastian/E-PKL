@@ -2,6 +2,7 @@ import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { nextDocumentNumber } from '../../utils/document-number.js';
 import { pageMeta } from '../../utils/pagination.js';
+import { statusCounts } from '../../utils/status-counts.js';
 import * as audit from '../audit/audit.service.js';
 import * as letters from '../letters/letters.service.js';
 import * as notifications from '../notifications/notifications.service.js';
@@ -64,8 +65,11 @@ export async function list(query) {
   const field = query.sort.replace(/^-/, '');
   const direction = query.sort.startsWith('-') ? 'desc' : 'asc';
   const orderBy = field === 'submittedAt' ? [{ application: { submittedAt: direction } }, { id: direction }] : [{ [field]: direction }, { id: direction }];
-  const [items, total] = await repository.findMany(where, { skip: (query.page - 1) * query.limit, take: query.limit, orderBy });
-  return { items, meta: pageMeta(query, total) };
+  const [[items, total], counts] = await Promise.all([
+    repository.findMany(where, { skip: (query.page - 1) * query.limit, take: query.limit, orderBy }),
+    statusCounts(prisma.applicationStudent, where),
+  ]);
+  return { items, meta: { ...pageMeta(query, total), statusCounts: counts } };
 }
 
 export async function get(id) {

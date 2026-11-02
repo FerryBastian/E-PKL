@@ -21,20 +21,33 @@ export const menuItems = [
   { to: { name: 'beranda' }, label: 'Beranda', icon: Home, roles: ['admin', 'hrd', 'divisi', 'sekolah'] },
   { to: { name: 'monitoring' }, label: 'Monitoring', icon: Dashboard, roles: ['admin', 'hrd'] },
   { to: { name: 'pendaftaran' }, label: 'Pendaftaran PKL', icon: DocumentAdd, roles: ['sekolah'] },
-  { to: { name: 'kebutuhan' }, label: 'Kebutuhan PKL', icon: ListChecked, roles: ['admin', 'hrd', 'divisi'] },
-  { to: { name: 'seleksi' }, label: 'Seleksi pelamar', icon: TaskApproved, roles: ['admin', 'hrd'] },
-  { to: { name: 'peserta' }, label: 'Master Data', icon: Identification, roles: ['admin', 'hrd'] },
-  { to: { name: 'laporan' }, label: 'Data PKL', icon: Report, roles: ['admin', 'hrd', 'divisi'] },
-  { to: { name: 'perpanjangan' }, label: 'Perpanjangan', icon: Calendar, roles: ['admin', 'hrd', 'divisi'] },
-  { to: { name: 'pembekalan' }, label: 'Pembekalan', icon: Events, roles: ['admin', 'hrd'] },
-  { to: { name: 'surat' }, label: 'Surat', icon: DocumentPdf, roles: ['admin', 'hrd'] },
-  { to: { name: 'sekolah' }, label: 'Sekolah dan MOU', icon: Education, roles: ['admin', 'hrd'] },
-  { to: { name: 'proposal-mou' }, label: 'Proposal MOU', icon: DocumentTasks, roles: ['admin', 'hrd'] },
-  { to: { name: 'referensi' }, label: 'Referensi', icon: Catalog, roles: ['admin', 'hrd'] },
-  { to: { name: 'akun-sekolah' }, label: 'Akun sekolah', icon: UserFollow, roles: ['admin', 'hrd'] },
-  { to: { name: 'pengguna' }, label: 'Pengguna', icon: UserMultiple, roles: ['admin'] },
-  { to: { name: 'notifikasi' }, label: 'Notifikasi', icon: Notification, roles: ['admin', 'hrd'] },
-  { to: { name: 'audit-log' }, label: 'Audit log', icon: RecentlyViewed, roles: ['admin', 'hrd'] },
+  { group: 'Rekrutmen', to: { name: 'kebutuhan' }, label: 'Kebutuhan PKL', icon: ListChecked, roles: ['admin', 'hrd', 'divisi'] },
+  { group: 'Rekrutmen', to: { name: 'seleksi' }, label: 'Seleksi pelamar', icon: TaskApproved, roles: ['admin', 'hrd'] },
+  { group: 'Peserta', to: { name: 'peserta' }, label: 'Master Data', icon: Identification, roles: ['admin', 'hrd'] },
+  { group: 'Peserta', to: { name: 'pembekalan' }, label: 'Pembekalan', icon: Events, roles: ['admin', 'hrd'] },
+  { group: 'Peserta', to: { name: 'laporan' }, label: 'Data PKL', icon: Report, roles: ['admin', 'hrd', 'divisi'] },
+  { group: 'Peserta', to: { name: 'perpanjangan' }, label: 'Perpanjangan', icon: Calendar, roles: ['admin', 'hrd', 'divisi'] },
+  { group: 'Peserta', to: { name: 'surat' }, label: 'Surat', icon: DocumentPdf, roles: ['admin', 'hrd'] },
+  { group: 'Mitra sekolah', to: { name: 'sekolah' }, label: 'Sekolah dan MOU', icon: Education, roles: ['admin', 'hrd'] },
+  { group: 'Mitra sekolah', to: { name: 'proposal-mou' }, label: 'Proposal MOU', icon: DocumentTasks, roles: ['admin', 'hrd'] },
+  { group: 'Mitra sekolah', to: { name: 'akun-sekolah' }, label: 'Akun sekolah', icon: UserFollow, roles: ['admin', 'hrd'] },
+  { group: 'Pengaturan', to: { name: 'referensi' }, label: 'Referensi', icon: Catalog, roles: ['admin', 'hrd'] },
+  { group: 'Pengaturan', to: { name: 'pengguna' }, label: 'Pengguna', icon: UserMultiple, roles: ['admin'] },
+  { group: 'Pengaturan', to: { name: 'notifikasi' }, label: 'Notifikasi', icon: Notification, roles: ['admin', 'hrd'] },
+  { group: 'Pengaturan', to: { name: 'audit-log' }, label: 'Audit log', icon: RecentlyViewed, roles: ['admin', 'hrd'] },
 ];
 
 export const menuFor = (role) => menuItems.filter((item) => item.roles.includes(role));
+
+// Menu dikelompokkan per alur kerja; judul kelompok hanya dipakai bila menunya cukup banyak (HRD dan admin).
+export function menuGroupsFor(role) {
+  const items = menuFor(role);
+  if (items.length <= 6) return [{ label: null, items }];
+  const groups = [];
+  for (const item of items) {
+    const label = item.group ?? null;
+    if (groups.at(-1)?.label !== label) groups.push({ label, items: [] });
+    groups.at(-1).items.push(item);
+  }
+  return groups;
+}

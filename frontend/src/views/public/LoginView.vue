@@ -131,10 +131,10 @@ async function submit() {
     <p class="text-base text-teks-lembut">
       Ingin tahu penempatan PKL yang sedang dibuka?
       <RouterLink
-        :to="{ name: 'kuota' }"
+        :to="{ name: 'beranda-publik', hash: '#lowongan' }"
         class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"
       >
-        Lihat kuota PKL
+        Lihat lowongan PKL
       </RouterLink>
     </p>
   </div>

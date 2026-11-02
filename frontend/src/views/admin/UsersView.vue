@@ -8,6 +8,7 @@ import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
+import PageIntro from '../../components/PageIntro.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
@@ -109,9 +110,29 @@ const placement = (user) => user.division?.name ?? user.school?.name ?? '';
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <InlineAlert
+      v-if="actionError"
+      tone="bahaya"
+    >
+      {{ actionError }}
+    </InlineAlert>
+
+    <PageIntro
+      description="Akun HRD, Divisi, Admin, dan Sekolah. Akun baru menerima tautan untuk membuat kata sandi sendiri."
+    >
+      <BaseButton
+        @click="openCreate"
+      >
+        Tambah pengguna
+      </BaseButton>
+    </PageIntro>
+
+    <section
+      aria-label="Daftar pengguna"
+      class="rounded-lg border border-garis bg-permukaan"
+    >
       <form
-        class="flex flex-col gap-4 sm:flex-row sm:items-end"
+        class="flex flex-col gap-4 border-b border-garis px-4 py-4 sm:flex-row sm:flex-wrap sm:items-end md:px-6"
         role="search"
         @submit.prevent="apply({ search: searchText.trim() })"
       >
@@ -147,25 +168,6 @@ const placement = (user) => user.division?.name ?? user.school?.name ?? '';
           </div>
         </BaseField>
       </form>
-      <BaseButton
-        class="max-md:w-full"
-        @click="openCreate"
-      >
-        Tambah pengguna
-      </BaseButton>
-    </div>
-
-    <InlineAlert
-      v-if="actionError"
-      tone="bahaya"
-    >
-      {{ actionError }}
-    </InlineAlert>
-
-    <section
-      aria-label="Daftar pengguna"
-      class="rounded-lg border border-garis bg-permukaan"
-    >
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"

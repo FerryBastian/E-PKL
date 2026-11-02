@@ -7,6 +7,7 @@ export const listQuotas = (params) => apiList(withQuery('/public/quotas', params
 export const quotaFilters = () => api('/public/quotas/filters', open);
 export const getQuota = (id) => api(`/public/quotas/${id}`, open);
 export const listPublicDivisions = () => api('/public/divisions', open);
+export const getCompany = () => api('/public/company', open);
 export const publicSchools = () => api('/public/schools', open);
 export const publicUploadRules = () => api('/public/upload-rules', open);
 export const statusByToken = (token) => api(`/public/status/${encodeURIComponent(token)}`, open);

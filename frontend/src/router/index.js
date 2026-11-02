@@ -4,7 +4,7 @@ import HomeView from '../views/HomeView.vue';
 import PublicHomeView from '../views/public/PublicHomeView.vue';
 import LoginView from '../views/public/LoginView.vue';
 
-// meta.layout: 'public' (halaman formulir tanpa login), 'public-home' (situs publik: beranda dan detail lowongan), atau 'app' (sidebar).
+// meta.layout: 'public' (halaman formulir tanpa login; meta.width sm/md menyamakan lebar kepala dan isi), 'public-home' (situs publik: beranda dan detail lowongan), atau 'app' (sidebar).
 // meta.roles kosong berarti semua peran yang sudah masuk.
 const routes = [
   { path: '/', name: 'beranda-publik', component: PublicHomeView, meta: { layout: 'public-home', title: 'Lowongan PKL' } },
@@ -14,18 +14,18 @@ const routes = [
     component: () => import('../views/public/QuotaDetailView.vue'),
     meta: { layout: 'public-home', title: 'Lowongan PKL' },
   },
-  { path: '/masuk', name: 'masuk', component: LoginView, meta: { layout: 'public', guestOnly: true, title: 'Masuk ke E-PKL' } },
+  { path: '/masuk', name: 'masuk', component: LoginView, meta: { layout: 'public', guestOnly: true, title: 'Masuk ke E-PKL', width: 'sm' } },
   {
     path: '/lupa-kata-sandi',
     name: 'lupa-kata-sandi',
     component: () => import('../views/public/ForgotPasswordView.vue'),
-    meta: { layout: 'public', guestOnly: true, title: 'Lupa kata sandi' },
+    meta: { layout: 'public', guestOnly: true, title: 'Lupa kata sandi', width: 'sm' },
   },
   {
     path: '/atur-ulang-kata-sandi',
     name: 'atur-ulang-kata-sandi',
     component: () => import('../views/public/ResetPasswordView.vue'),
-    meta: { layout: 'public', title: 'Buat kata sandi baru' },
+    meta: { layout: 'public', title: 'Buat kata sandi baru', width: 'sm' },
   },
   {
     path: '/kuota',
@@ -43,31 +43,31 @@ const routes = [
     path: '/daftar-sekolah',
     name: 'daftar-sekolah',
     component: () => import('../views/public/SchoolRegisterView.vue'),
-    meta: { layout: 'public', guestOnly: true, title: 'Daftarkan akun sekolah' },
+    meta: { layout: 'public', guestOnly: true, title: 'Daftarkan akun sekolah', width: 'md' },
   },
   {
     path: '/verifikasi-email',
     name: 'verifikasi-email',
     component: () => import('../views/public/VerifyEmailView.vue'),
-    meta: { layout: 'public', title: 'Verifikasi email' },
+    meta: { layout: 'public', title: 'Verifikasi email', width: 'md' },
   },
   {
     path: '/daftar/:id(\\d+)',
     name: 'daftar-mandiri',
     component: () => import('../views/public/StudentApplyView.vue'),
-    meta: { layout: 'public', title: 'Daftar PKL sebagai siswa' },
+    meta: { layout: 'public', title: 'Daftar PKL sebagai siswa', width: 'md' },
   },
   {
     path: '/status/:token',
     name: 'status-pengajuan',
     component: () => import('../views/public/ApplicationStatusView.vue'),
-    meta: { layout: 'public', title: 'Status pengajuan PKL' },
+    meta: { layout: 'public', title: 'Status pengajuan PKL', width: 'md' },
   },
   {
     path: '/data-diri/:token',
     name: 'data-diri',
     component: () => import('../views/public/DataFormView.vue'),
-    meta: { layout: 'public', title: 'Lengkapi data diri peserta PKL' },
+    meta: { layout: 'public', title: 'Lengkapi data diri peserta PKL', width: 'md' },
   },
   {
     path: '/pendaftaran',
@@ -228,13 +228,17 @@ const routes = [
   { path: '/:pathMatch(.*)*', name: 'tidak-ditemukan', component: () => import('../views/NotFoundView.vue'), meta: { layout: 'app', title: 'Halaman tidak ditemukan' } },
 ];
 
-// Tautan bagian (#lowongan) dari halaman lain ikut menggulir; offset untuk header situs yang menempel.
+// Tautan bagian (#lowongan) menggulir ke awal section; di halaman yang sama bergulir halus kecuali pengguna
+// memilih kurangi gerak. Pindah halaman tetap langsung ke atas.
 const router = createRouter({
   history: createWebHistory(),
   routes,
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) return savedPosition;
-    if (to.hash) return { el: to.hash, top: 72 };
+    if (to.hash) {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      return { el: to.hash, top: 0, behavior: to.path === from.path && !reduce ? 'smooth' : 'auto' };
+    }
     if (to.path !== from.path) return { top: 0 };
     return false;
   },

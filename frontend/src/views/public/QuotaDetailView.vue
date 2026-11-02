@@ -7,11 +7,13 @@ import SeatMeter from '../../components/SeatMeter.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDateLong, formatPeriod } from '../../lib/format';
 import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
+import { useCompanyStore } from '../../stores/company';
 import { useToastStore } from '../../stores/toast';
 
 // Detail satu lowongan untuk dibagikan ke sekolah. Kegiatan workshop diambil dari data divisi publik bila ada.
 const route = useRoute();
 const toast = useToastStore();
+const company = useCompanyStore();
 const id = computed(() => Number(route.params.id));
 
 const page = ref({ state: 'loading', quota: null, division: null });
@@ -254,6 +256,27 @@ async function copyLink() {
           >
             Lihat alur pendaftaran
           </RouterLink>
+          <div
+            v-if="company.profile.address"
+            class="border-t border-primer/30 pt-4"
+          >
+            <h3 class="text-sm font-semibold">
+              Lokasi PKL
+            </h3>
+            <p class="mt-1 text-sm text-teks">
+              {{ company.profile.name }}
+            </p>
+            <p class="text-sm text-teks-lembut">
+              {{ company.profile.address }}
+            </p>
+            <a
+              v-if="company.profile.mapsUrl"
+              :href="company.profile.mapsUrl"
+              target="_blank"
+              rel="noopener"
+              class="inline-flex min-h-11 items-center text-sm text-primer underline underline-offset-2"
+            >Buka di Google Maps</a>
+          </div>
         </aside>
       </div>
     </template>

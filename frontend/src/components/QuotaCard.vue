@@ -6,7 +6,10 @@ import { buttonClasses } from './button-classes';
 import SeatMeter from './SeatMeter.vue';
 
 // Satu lowongan di beranda publik. Hanya field aman dari GET /public/quotas.
-const props = defineProps({ quota: { type: Object, required: true } });
+const props = defineProps({
+  quota: { type: Object, required: true },
+  description: { type: String, default: null },
+});
 const soon = computed(() => closingSoon(props.quota.batasPendaftaran));
 </script>
 
@@ -29,6 +32,12 @@ const soon = computed(() => closingSoon(props.quota.batasPendaftaran));
         </RouterLink>
         <span class="block text-base font-normal text-teks-lembut">{{ quota.workshop?.name ?? 'Workshop ditentukan saat penempatan' }}</span>
       </h3>
+      <p
+        v-if="description"
+        class="-mt-2 line-clamp-2 text-sm text-teks-lembut"
+      >
+        {{ description }}
+      </p>
       <div class="flex flex-col gap-2">
         <p class="flex justify-between text-sm text-teks-lembut">
           <span>Kursi tersedia</span>

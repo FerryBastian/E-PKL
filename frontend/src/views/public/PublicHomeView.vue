@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import ChevronDown from '@carbon/icons/es/chevron--down/16';
 import { listPublicDivisions, listQuotas } from '../../api/public';
@@ -8,14 +8,17 @@ import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import QuotaCard from '../../components/QuotaCard.vue';
 import SeatMeter from '../../components/SeatMeter.vue';
+import SectionPhoto from '../../components/SectionPhoto.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatNumber } from '../../lib/format';
 import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
+import { useCompanyStore } from '../../stores/company';
 
 // Beranda publik (DESIGN.md bagian 5): lowongan yang dibuka, divisi dan kegiatannya, alur, dan ketentuan PKL.
 // Semua isi berasal dari API publik atau dokumen workflow; tidak ada angka atau kegiatan karangan.
+const company = useCompanyStore();
 const quotas = ref({ state: 'loading', items: [] });
 const activeTab = ref(0);
 const divisions = ref({ state: 'loading', items: [] });
@@ -43,10 +46,12 @@ async function loadDivisions() {
 // Isi di atas bagian tujuan baru ada setelah data dimuat; gulir ulang supaya #alur dan lainnya tidak terdorong ke bawah.
 const route = useRoute();
 onMounted(async () => {
+  document.documentElement.classList.add('snap-sections');
   await Promise.all([loadQuotas(), loadDivisions()]);
   await nextTick();
   if (route.hash) document.querySelector(route.hash)?.scrollIntoView({ block: 'start' });
 });
+onBeforeUnmount(() => document.documentElement.classList.remove('snap-sections'));
 
 const seatsLeft = computed(() => quotas.value.items.reduce((sum, q) => sum + q.sisa, 0));
 const nearest = computed(() => quotas.value.items.slice(0, 3));
@@ -68,6 +73,8 @@ const shown = computed(() => {
     && (!filters.value.major || q.majors.some((m) => String(m.id) === filters.value.major))
     && (!text || [placeLabel(q), ...q.majors.map((m) => m.name)].join(' ').toLowerCase().includes(text)));
 });
+const divisionDescription = (name) => divisions.value.items.find((d) => d.name === name)?.deskripsi ?? null;
+
 function clearFilters() {
   filters.value = { division: '', major: '', search: '' };
 }
@@ -92,7 +99,8 @@ function onTabKey(event) {
 }
 function showDivisionQuotas(name) {
   filters.value = { division: name, major: '', search: '' };
-  document.getElementById('lowongan')?.scrollIntoView({ block: 'start' });
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.getElementById('lowongan')?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
 }
 
 // Dari dokumen workflow PKL: urutan tahap, waktu kerja, dan dokumen peserta.
@@ -131,16 +139,20 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
 
 <template>
   <section
-    class="on-nav bg-nav text-nav-teks"
+    class="relative isolate on-nav flex min-h-[calc(100dvh-4rem)] flex-col justify-center bg-nav text-nav-teks"
     aria-labelledby="judul-hero"
   >
+    <SectionPhoto
+      src="/foto/mesin-cnc.jpg"
+      tone="nav"
+    />
     <div :class="[wrap, 'grid gap-8 py-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-14 lg:py-20']">
       <div>
         <h1
           id="judul-hero"
           class="text-3xl font-semibold leading-tight text-white lg:text-[2.5rem]"
         >
-          Praktik Kerja Lapangan di DTech Engineering
+          Praktik Kerja Lapangan di {{ company.profile.name }}
         </h1>
         <p class="mt-4 max-w-xl text-lg text-nav-lembut">
           Untuk siswa SMK dan mahasiswa dari sekolah atau kampus yang sudah bekerja sama dengan kami. Lihat divisi dan workshop yang sedang menerima peserta, periode PKL, dan batas pendaftarannya.
@@ -165,14 +177,18 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
           </template>
         </p>
         <div class="mt-7 flex flex-wrap gap-3">
-          <a
-            href="#lowongan"
+          <RouterLink
+            :to="{ name: 'beranda-publik', hash: '#lowongan' }"
             class="inline-flex h-11 items-center rounded-md bg-nav-teks px-4 text-sm font-medium text-nav transition-colors duration-150 hover:bg-white"
-          >Lihat lowongan</a>
-          <a
-            href="#alur"
+          >
+            Lihat lowongan
+          </RouterLink>
+          <RouterLink
+            :to="{ name: 'beranda-publik', hash: '#alur' }"
             class="inline-flex h-11 items-center rounded-md border border-nav-lembut px-4 text-sm font-medium transition-colors duration-150 hover:bg-white/10"
-          >Cara mendaftar</a>
+          >
+            Cara mendaftar
+          </RouterLink>
         </div>
       </div>
 
@@ -229,9 +245,13 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
 
   <section
     id="lowongan"
-    class="scroll-mt-16 py-12 lg:py-20"
+    class="relative isolate flex min-h-dvh snap-start flex-col justify-center py-16 lg:py-20"
     aria-labelledby="judul-lowongan"
   >
+    <SectionPhoto
+      src="/foto/siswa-akademi.jpg"
+      tone="dasar"
+    />
     <div :class="wrap">
       <h2
         id="judul-lowongan"
@@ -298,6 +318,7 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
           v-for="q in shown"
           :key="q.id"
           :quota="q"
+          :description="divisionDescription(q.division.name)"
         />
       </div>
       <div
@@ -342,9 +363,13 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
 
   <section
     id="divisi"
-    class="scroll-mt-16 border-y border-garis bg-permukaan py-12 lg:py-20"
+    class="relative isolate flex min-h-dvh snap-start flex-col justify-center border-y border-garis bg-permukaan py-16 lg:py-20"
     aria-labelledby="judul-divisi"
   >
+    <SectionPhoto
+      src="/foto/demo-mesin.jpg"
+      tone="permukaan"
+    />
     <div :class="wrap">
       <h2
         id="judul-divisi"
@@ -488,9 +513,13 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
 
   <section
     id="alur"
-    class="scroll-mt-16 py-12 lg:py-20"
+    class="relative isolate flex min-h-dvh snap-start flex-col justify-center py-16 lg:py-20"
     aria-labelledby="judul-alur"
   >
+    <SectionPhoto
+      src="/foto/kunjungan-workshop.jpg"
+      tone="dasar"
+    />
     <div :class="wrap">
       <h2
         id="judul-alur"
@@ -530,9 +559,13 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
 
   <section
     id="ketentuan"
-    class="scroll-mt-16 border-y border-garis bg-permukaan py-12 lg:py-20"
+    class="relative isolate flex min-h-dvh snap-start flex-col justify-center border-y border-garis bg-permukaan py-16 lg:py-20"
     aria-labelledby="judul-ketentuan"
   >
+    <SectionPhoto
+      src="/foto/hangar-pesawat.jpg"
+      tone="permukaan"
+    />
     <div :class="wrap">
       <h2
         id="judul-ketentuan"
@@ -634,9 +667,13 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
 
   <section
     id="jalur"
-    class="scroll-mt-16 py-12 lg:py-20"
+    class="relative isolate flex min-h-dvh snap-start flex-col justify-center py-16 lg:py-20"
     aria-labelledby="judul-jalur"
   >
+    <SectionPhoto
+      src="/foto/kunjungan-lab.jpg"
+      tone="dasar"
+    />
     <div :class="wrap">
       <h2
         id="judul-jalur"
@@ -688,10 +725,12 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
             <li>Status dipantau lewat tautan yang dikirim ke email.</li>
           </ul>
           <div class="mt-auto pt-2">
-            <a
-              href="#lowongan"
+            <RouterLink
+              :to="{ name: 'beranda-publik', hash: '#lowongan' }"
               :class="buttonClasses('secondary')"
-            >Pilih lowongan dulu</a>
+            >
+              Pilih lowongan dulu
+            </RouterLink>
           </div>
         </div>
       </div>
@@ -700,9 +739,13 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
 
   <section
     id="tanya"
-    class="scroll-mt-16 border-t border-garis bg-permukaan py-12 lg:py-20"
+    class="relative isolate flex min-h-dvh snap-start flex-col justify-center border-t border-garis bg-permukaan py-16 lg:py-20"
     aria-labelledby="judul-tanya"
   >
+    <SectionPhoto
+      src="/foto/demo-mesin.jpg"
+      tone="permukaan"
+    />
     <div :class="wrap">
       <h2
         id="judul-tanya"

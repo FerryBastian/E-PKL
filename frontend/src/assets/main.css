@@ -63,6 +63,13 @@
   --color-bahaya-latar: #451F2A;
 }
 
+/* Beranda publik: di layar lebar guliran menempel ke awal section terdekat (kelas dipasang PublicHomeView). */
+@media (min-width: 1024px) {
+  html.snap-sections {
+    scroll-snap-type: y proximity;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     color-scheme: dark;

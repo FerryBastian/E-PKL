@@ -131,7 +131,15 @@ Lebar konten:
 
 - **Sidebar** `nav` lebar 256px, tampil tetap mulai 1024px. Di bawah 1024px menjadi laci yang dibuka dari tombol berlabel **Menu** (bukan ikon garis tiga tanpa teks).
 - **Bilah atas** setinggi 56px: judul halaman, menu pengguna (nama, peran, pilihan tema, keluar).
-- Isi menu sidebar mengikuti peran. Menu untuk fitur yang belum dibangun tidak ditampilkan.
+- Isi menu sidebar mengikuti peran. Menu untuk fitur yang belum dibangun tidak ditampilkan. Bila menunya lebih dari enam (HRD, admin), menu dikelompokkan per alur kerja dengan judul kecil: Rekrutmen, Peserta, Mitra sekolah, Pengaturan.
+
+### Pola halaman daftar
+
+Semua halaman daftar memakai susunan yang sama supaya kiri dan kanannya sejajar:
+
+1. `PageIntro`: satu kalimat tentang isi halaman dan langkah berikutnya di kiri, aksi utama di kanan.
+2. Satu kartu berisi, berurutan: `StatusTabs` (tab status beserta jumlahnya dari `meta.statusCounts`, menggantikan dropdown status), baris filter dan pencarian, tabel atau daftar, lalu paginasi.
+3. Di bawah 768px, halaman dengan banyak filter melipat filternya di balik tombol "Filter dan cari" yang menyebut jumlah filter aktif, supaya daftar langsung terlihat.
 
 ### Tiga keadaan lebar
 
@@ -171,6 +179,7 @@ Meter kursi: satu kotak per kursi (terisi = masih tersedia), satu batang bila le
 
 
 - Bagian atas: nama perusahaan dan judul halaman di atas latar `nav`. Di sinilah ENERGY 2 dipakai, dan hanya di sini.
+- Halaman formulir publik menentukan lebarnya lewat `meta.width` (`sm` 448px untuk masuk dan kata sandi, `md` 576px untuk pendaftaran, status, dan data diri). Kepala dan isi memakai lebar yang sama dan ditengahkan, jadi judul selalu sejajar dengan kartu formulir.
 - Daftar kuota: kartu per kuota berisi divisi/area, jurusan, sisa kuota, periode, dan batas pendaftaran. Hanya field yang aman untuk publik (instruksi bagian 4).
 - Formulir data diri dibagi per bagian (Identitas, Kontak, Rekening, Dokumen) dalam satu halaman. Tombol kirim ada di akhir. Halaman diberi ruang bawah yang cukup supaya keyboard HP tidak menutupi field yang sedang diisi.
 
@@ -299,7 +308,7 @@ Tidak ada animasi berulang, animasi saat menggulir, atau gerak dekoratif. Semua 
 | Logo | Sudah diberikan pemilik: logo E-PKL (huruf putih, P biru `#009FE3` dengan lengan bawah terpisah, tagline "Praktik \| Kerja \| Lapangan"). Digambar ulang sebagai SVG di `BrandLogo.vue`, dipakai di atas latar `nav` (header situs, footer, layout publik, sidebar). Ikon tab browser memakai huruf P-nya (`public/favicon.svg`). Biru logo hanya untuk logo, bukan warna antarmuka. |
 | Nama perusahaan di portal dan surat | DTech Engineering (dikonfirmasi pemilik). Alamat, kota, dan penanda tangan surat masih placeholder di `settings.company_profile`. |
 | Pustaka ikon | Sudah diputuskan: Carbon (bagian 6) |
-| Foto atau ilustrasi | Tidak dipakai. Portal publik cukup teks dan data kuota. |
+| Foto atau ilustrasi | Foto asli perusahaan dari pemilik (workshop, mesin CNC, desain CAD, kegiatan) dipakai sebagai latar transparan section beranda publik lewat `SectionPhoto` (berkas di `frontend/public/foto/`). Foto ditutup gradasi warna latar dari sudut judul; kontras teks diuji dengan gambar garis hitam-putih terburuk (terendah 5,38:1). Tidak memakai foto stok atau ilustrasi buatan. |
 
 ---
 

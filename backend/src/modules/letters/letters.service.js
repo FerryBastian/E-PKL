@@ -3,6 +3,7 @@ import { AppError } from '../../utils/app-error.js';
 import { today } from '../../utils/dates.js';
 import { nextSequence } from '../../utils/document-number.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
+import { statusCounts } from '../../utils/status-counts.js';
 import { prisma } from '../../config/prisma.js';
 import * as audit from '../audit/audit.service.js';
 import * as notifications from '../notifications/notifications.service.js';
@@ -88,8 +89,8 @@ export async function list(query) {
       { school: { name: { contains: query.search, mode: 'insensitive' } } },
     ];
   }
-  const [items, total] = await repository.findMany(where, toPrismaPage(query));
-  return { items: await Promise.all(items.map(withDeliveryStatus)), meta: pageMeta(query, total) };
+  const [[items, total], counts] = await Promise.all([repository.findMany(where, toPrismaPage(query)), statusCounts(prisma.letter, where)]);
+  return { items: await Promise.all(items.map(withDeliveryStatus)), meta: { ...pageMeta(query, total), statusCounts: counts } };
 }
 
 export async function get(id) {
