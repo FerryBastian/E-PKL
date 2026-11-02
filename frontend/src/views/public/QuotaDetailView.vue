@@ -7,6 +7,7 @@ import SeatMeter from '../../components/SeatMeter.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDateLong, formatPeriod } from '../../lib/format';
 import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
+import { useAuthStore } from '../../stores/auth';
 import { useCompanyStore } from '../../stores/company';
 import { useToastStore } from '../../stores/toast';
 
@@ -14,6 +15,7 @@ import { useToastStore } from '../../stores/toast';
 const route = useRoute();
 const toast = useToastStore();
 const company = useCompanyStore();
+const auth = useAuthStore();
 const id = computed(() => Number(route.params.id));
 
 const page = ref({ state: 'loading', quota: null, division: null });
@@ -227,7 +229,29 @@ async function copyLink() {
           <p class="text-base text-teks-lembut">
             Sekolah atau kampus asal harus punya MOU aktif dengan perusahaan.
           </p>
-          <div class="flex flex-col gap-2">
+          <!-- Siswa yang sudah masuk cukup satu tombol; datanya terisi otomatis dari pengajuan terakhir. -->
+          <template v-if="auth.hasRole('siswa')">
+            <RouterLink
+              :to="{ name: 'daftar-mandiri', params: { id: quota.id } }"
+              :class="buttonClasses('primary', { block: true })"
+            >
+              Daftar PKL ini
+            </RouterLink>
+            <p class="text-sm text-teks-lembut">
+              Data dari pengajuan terakhir Anda terisi otomatis. Siapkan surat pengajuan dari sekolah atau kampus.
+            </p>
+          </template>
+          <RouterLink
+            v-else-if="auth.hasRole('sekolah')"
+            :to="{ name: 'pendaftaran', query: { baru: '1', kuota: quota.id } }"
+            :class="buttonClasses('primary', { block: true })"
+          >
+            Daftarkan siswa
+          </RouterLink>
+          <div
+            v-else
+            class="flex flex-col gap-2"
+          >
             <RouterLink
               :to="{ name: 'pendaftaran', query: { baru: '1', kuota: quota.id } }"
               :class="buttonClasses('primary', { block: true })"
@@ -241,7 +265,10 @@ async function copyLink() {
               Daftar mandiri sebagai siswa
             </RouterLink>
           </div>
-          <p class="text-sm text-teks-lembut">
+          <p
+            v-if="!auth.isAuthenticated"
+            class="text-sm text-teks-lembut"
+          >
             Belum punya akun sekolah?
             <RouterLink
               :to="{ name: 'daftar-sekolah' }"

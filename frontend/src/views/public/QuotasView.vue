@@ -1,27 +1,29 @@
 <script setup>
 import { onMounted, ref } from 'vue';
-import { listQuotas, quotaFilters } from '../../api/public';
+import { listPublicDivisions, listQuotas, quotaFilters } from '../../api/public';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
+import QuotaCard from '../../components/QuotaCard.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
-import { formatDateLong, formatNumber, formatPeriod } from '../../lib/format';
+import { formatNumber } from '../../lib/format';
 import { useUrlList } from '../../lib/use-url-list';
-import { buttonClasses } from '../../components/button-classes';
 import { useAuthStore } from '../../stores/auth';
 
 const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   ({ majorId, divisionId, search, page, limit }) => listQuotas({ majorId, divisionId, search, page, limit }),
-  { params: { majorId: 'jurusan', divisionId: 'divisi', search: 'cari' }, limit: 10 },
+  { params: { majorId: 'jurusan', divisionId: 'divisi', search: 'cari' }, limit: 12 },
 );
 const searchText = ref(filters.value.search);
 const auth = useAuthStore();
-const isSchool = auth.hasRole('sekolah');
 
 const options = ref({ divisions: [], majors: [] });
+const descriptions = ref([]);
+const divisionDescription = (name) => descriptions.value.find((d) => d.name === name)?.deskripsi ?? null;
 onMounted(async () => {
+  listPublicDivisions().then((items) => { descriptions.value = items; }).catch(() => {});
   try {
     const data = await quotaFilters();
     options.value = {
@@ -40,12 +42,12 @@ onMounted(async () => {
       Daftar penempatan PKL yang sedang menerima pendaftaran. Hanya siswa dari sekolah atau kampus yang memiliki MOU aktif dengan perusahaan yang bisa mendaftar.
     </p>
     <p
-      v-if="!isSchool"
+      v-if="!auth.isAuthenticated"
       class="max-w-prose text-base text-teks-lembut"
     >
       Mendaftarkan beberapa siswa sekaligus dari sekolah?
       <RouterLink
-        :to="{ name: auth.isAuthenticated ? 'beranda' : 'masuk' }"
+        :to="{ name: 'masuk' }"
         class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"
       >
         Masuk dengan akun sekolah
@@ -57,7 +59,7 @@ onMounted(async () => {
       role="search"
       @submit.prevent="apply({ search: searchText.trim() })"
     >
-      <div class="grid gap-4 md:grid-cols-2">
+      <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.5fr]">
         <BaseField
           v-slot="field"
           label="Jurusan"
@@ -80,25 +82,26 @@ onMounted(async () => {
             @update:model-value="apply({ divisionId: $event })"
           />
         </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Cari divisi, workshop, atau jurusan"
+          class="md:col-span-2 lg:col-span-1"
+        >
+          <div class="flex gap-2">
+            <TextInput
+              :id="field.id"
+              v-model="searchText"
+              type="search"
+            />
+            <BaseButton
+              type="submit"
+              variant="secondary"
+            >
+              Cari
+            </BaseButton>
+          </div>
+        </BaseField>
       </div>
-      <BaseField
-        v-slot="field"
-        label="Cari divisi, workshop, atau jurusan"
-      >
-        <div class="flex gap-2">
-          <TextInput
-            :id="field.id"
-            v-model="searchText"
-            type="search"
-          />
-          <BaseButton
-            type="submit"
-            variant="secondary"
-          >
-            Cari
-          </BaseButton>
-        </div>
-      </BaseField>
     </form>
 
     <section aria-label="Kuota PKL yang dibuka">
@@ -140,68 +143,14 @@ onMounted(async () => {
         <p class="mb-3 text-sm text-teks-lembut">
           {{ formatNumber(list.total) }} kuota dibuka
         </p>
-        <ul class="flex flex-col gap-4">
-          <li
+        <div class="grid gap-4 md:grid-cols-2 lg:gap-6 xl:grid-cols-3">
+          <QuotaCard
             v-for="quota in list.items"
             :key="quota.id"
-          >
-            <article class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
-              <header class="flex flex-col gap-1 md:flex-row md:items-start md:justify-between md:gap-6">
-                <div>
-                  <h2 class="text-lg font-semibold text-teks">
-                    {{ quota.division.name }}
-                  </h2>
-                  <p class="text-base text-teks-lembut">
-                    {{ quota.workshop ? quota.workshop.name : 'Workshop ditentukan saat penempatan' }}
-                  </p>
-                </div>
-                <p class="shrink-0 text-base tabular-nums text-teks md:text-right">
-                  <span class="text-2xl font-semibold">{{ quota.sisa }}</span>
-                  <span class="text-teks-lembut"> dari {{ quota.jumlah }} kuota tersisa</span>
-                </p>
-              </header>
-              <dl class="grid gap-x-6 gap-y-2 border-t border-garis pt-4 text-base sm:grid-cols-[10rem_1fr]">
-                <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                  Jurusan
-                </dt>
-                <dd class="text-teks">
-                  {{ quota.majors.map((m) => m.name).join(', ') }}
-                </dd>
-                <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                  Periode PKL
-                </dt>
-                <dd class="tabular-nums text-teks">
-                  {{ formatPeriod(quota.periodeMulai, quota.periodeSelesai) }}
-                </dd>
-                <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                  Daftar sampai
-                </dt>
-                <dd class="font-medium tabular-nums text-teks">
-                  {{ formatDateLong(quota.batasPendaftaran) }}
-                </dd>
-              </dl>
-              <details
-                v-if="quota.persyaratan"
-                class="group border-t border-garis pt-2"
-              >
-                <summary class="flex min-h-11 cursor-pointer items-center text-base font-medium text-primer">
-                  Persyaratan peserta
-                </summary>
-                <p class="max-w-prose whitespace-pre-line pb-2 text-base text-teks">
-                  {{ quota.persyaratan }}
-                </p>
-              </details>
-              <div class="border-t border-garis pt-4">
-                <RouterLink
-                  :to="isSchool ? { name: 'pendaftaran', query: { baru: '1', kuota: quota.id } } : { name: 'daftar-mandiri', params: { id: quota.id } }"
-                  :class="[buttonClasses('primary'), 'max-sm:w-full']"
-                >
-                  {{ isSchool ? 'Daftarkan siswa' : 'Daftar sebagai siswa' }}
-                </RouterLink>
-              </div>
-            </article>
-          </li>
-        </ul>
+            :quota="quota"
+            :description="divisionDescription(quota.division.name)"
+          />
+        </div>
         <div class="mt-4 overflow-hidden rounded-lg border border-garis bg-permukaan empty:hidden">
           <ListPager
             :page="filters.page"

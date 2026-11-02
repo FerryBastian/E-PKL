@@ -30,6 +30,65 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-02: Lowongan sebagai grid kartu dan daftar ulang tanpa isi ulang data
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna meminta halaman Kuota PKL tampil sebagai kartu, dua atau tiga per baris, dengan tombol Lihat detail ke halaman detail lowongan. Selain itu, siswa yang sudah masuk tetap disodori formulir pendaftaran kosong saat mendaftar ke lowongan lain.
+
+**Perubahan:**
+
+- `backend/src/modules/student-portal/` (repository, service, routes): `GET /my/profile` mengembalikan data pendaftar dari pengajuan terbaru (nama, telepon, NISN/NIM, sekolah, jurusan) dengan email akun.
+- `backend/tests/student-portal.test.js`: tes profil dari pengajuan terbaru, akun tanpa pengajuan, dan penolakan untuk peran lain.
+- `docs/openapi.json`: dibuat ulang (112 operasi).
+- `frontend/src/views/public/QuotasView.vue`: daftar kuota memakai `QuotaCard` dalam grid 1/2/3 kolom, 12 kuota per halaman, filter satu baris di layar lebar, deskripsi divisi dari data publik. Ajakan "Masuk dengan akun sekolah" hanya untuk pengunjung yang belum masuk.
+- `frontend/src/layouts/PublicLayout.vue`, `frontend/src/router/index.js`: lebar `lg` (`max-w-6xl`) untuk `/kuota`.
+- `frontend/src/components/QuotaCard.vue`: tombol daftar mengikuti peran (Daftar mandiri, Daftar, Daftarkan siswa).
+- `frontend/src/views/public/QuotaDetailView.vue`: kartu Cara mendaftar mengikuti peran. Siswa yang sudah masuk cukup tombol "Daftar PKL ini", sekolah "Daftarkan siswa".
+- `frontend/src/views/public/StudentApplyView.vue`, `frontend/src/api/my.js`: untuk siswa yang sudah masuk, formulir diisi dari `GET /my/profile` dan ditampilkan sebagai ringkasan dengan tombol Ubah data. Yang diisi tinggal jurusan (otomatis bila jurusan terakhir ada di kuota) dan surat pengajuan. Email terkunci ke email akun. Galat pada data yang diringkas membuka kembali field-nya. Sekolah yang tidak lagi ber-MOU aktif harus dipilih ulang.
+- `docs/api.md`, `docs/DESIGN.md` bagian 5, `docs/instruksi-alur-pengeerjaan.md` bagian 4: endpoint dan pola baru.
+
+**Verifikasi:** backend `npx vitest run`: 154 lulus, 0 gagal. Frontend: eslint bersih, `npx vitest run` 16 lulus, `npm run build` berhasil. Playwright di dev sebagai siswa hendra.gunawan@mhs.test pada 1440px, 900px, dan 375px: `/kuota` 3, 2, dan 1 kolom tanpa geser samping. Lihat detail dan daftar lalu Daftar PKL ini membuka formulir berisi ringkasan data, Ubah data menampilkan field terisi, dan email terkunci. Pengajuan tidak dikirim supaya tidak ada email sungguhan lewat Brevo.
+
+**Catatan:** surat pengajuan tetap wajib diunggah setiap pendaftaran karena berlaku per pengajuan.
+
+## 2026-11-02: Tombol Kembali di setiap halaman
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna meminta tombol kembali ke halaman sebelumnya di setiap halaman. Sebelumnya hanya halaman detail yang punya tautan "Kembali ke …", dan halaman publik tidak punya sama sekali.
+
+**Perubahan:**
+
+- `frontend/src/components/BackButton.vue` (baru): tombol teks berikon panah. Mundur lewat riwayat vue-router bila halaman sebelumnya masih di area yang sama (aplikasi atau publik); bila tidak ada riwayat yang cocok, halaman detail ke daftar induknya (`meta.menu`, hanya bila peran boleh membukanya), lainnya ke Beranda atau beranda publik. Varian `tone="nav"` untuk kepala biru dan `compact` (ikon saja di bawah 768px).
+- `frontend/src/layouts/AppLayout.vue`: tombol Kembali di kiri judul bilah atas, kecuali di Beranda dan Pengajuan saya.
+- `frontend/src/layouts/PublicLayout.vue`: tombol Kembali di antara logo dan judul halaman publik.
+- Tujuh halaman detail (`OrientationDetailView`, `ProposalDetailView`, `SchoolDetailView`, `ParticipantDetailView`, `ApplicationDetailView`, `RequestDetailView`, `ApplicantDetailView`): tautan "Kembali ke …" di atas isi dihapus karena sudah digantikan tombol di bilah atas. Tombol di keadaan data tidak ditemukan tetap ada.
+- `docs/DESIGN.md` bagian 5: aturan tombol Kembali di bilah atas dan kepala publik.
+
+**Verifikasi:** frontend eslint bersih, `npx vitest run` 16 lulus, `npm run build` berhasil. Playwright pada dev di 1280px dan 375px: Lupa kata sandi lalu Kembali ke `/masuk`; dibuka langsung lalu Kembali ke `/`; Beranda HRD tanpa tombol; detail seleksi lalu Kembali ke `/seleksi`; `/peserta/1` dibuka langsung lalu Kembali ke `/peserta`; `/pendaftaran/1` oleh HRD lalu Kembali ke `/beranda` (bukan Tanpa akses); halaman tidak melebar ke samping.
+
+**Catatan:** beranda publik dan detail lowongan (layout situs) tidak diberi tombol ini karena sudah punya navigasi header dan tautan "Semua lowongan". Di HP judul bilah atas lebih cepat terpotong karena berbagi tempat dengan tombol.
+
+## 2026-11-02: Langsung masuk setelah membuat kata sandi
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna mencoba alur akun siswa: setelah membuat kata sandi lewat tautan email, halaman berpindah ke form masuk kosong dan email serta kata sandi harus diketik ulang. Pengguna minta langsung diarahkan masuk.
+
+**Perubahan:**
+
+- `backend/src/modules/auth/auth.service.js`: `resetPassword` menerima `meta` dan, bila akun aktif dan sudah disetujui, mencatat waktu login lalu membuka sesi baru dalam transaksi yang sama. Akun nonaktif atau akun sekolah yang menunggu persetujuan tetap tanpa sesi (hasil `null`).
+- `backend/src/modules/auth/auth.controller.js`: `POST /auth/reset-password` mengirim sesi seperti login (access token, profil, cookie refresh) bila tersedia; bila tidak, respons lama.
+- `backend/tests/auth.test.js`: reset yang berhasil memberi access token dan cookie refresh yang bisa dipakai; tes baru untuk akun sekolah yang menunggu persetujuan (tanpa sesi).
+- `frontend/src/stores/auth.js`: aksi `resetPassword` yang memasang sesi bila backend mengirimkannya.
+- `frontend/src/views/public/ResetPasswordView.vue`: setelah simpan, pengguna masuk dan diarahkan ke beranda aplikasi (siswa ke Pengajuan saya) dengan toast "Kata sandi tersimpan. Anda sudah masuk."; tanpa sesi tetap ke halaman masuk.
+- `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md` bagian 4: respons dan alur baru.
+
+**Verifikasi:** backend `npx vitest run`: 153 lulus, 0 gagal. Frontend: eslint bersih, `npx vitest run` 16 lulus, `npm run build` berhasil. Playwright pada dev (pkl_db): token reset untuk akun siswa demo hendra.gunawan@mhs.test, simpan kata sandi, langsung di `/pengajuan-saya` dengan toast, dan tetap masuk setelah halaman dimuat ulang.
+
+**Catatan:** berlaku juga untuk HRD, Divisi, Admin, dan sekolah yang memakai "Lupa kata sandi?". Kata sandi akun demo hendra.gunawan@mhs.test di pkl_db sekarang `sandi-uji-alur-1`.
+
 ## 2026-11-02: Akun siswa opsional dan halaman Pengajuan saya
 
 **Ruang lingkup:** backend | frontend | docs

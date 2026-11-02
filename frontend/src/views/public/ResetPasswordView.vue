@@ -1,12 +1,15 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { resetPassword } from '../../api/auth';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import TextInput from '../../components/TextInput.vue';
+import { useAuthStore } from '../../stores/auth';
+import { useToastStore } from '../../stores/toast';
 
+const auth = useAuthStore();
+const toast = useToastStore();
 const route = useRoute();
 const router = useRouter();
 const token = computed(() => (typeof route.query.token === 'string' ? route.query.token : ''));
@@ -26,8 +29,12 @@ async function submit() {
 
   submitting.value = true;
   try {
-    await resetPassword(token.value, form.password);
-    router.replace({ name: 'masuk', query: { alasan: 'sandi-baru' } });
+    if (await auth.resetPassword(token.value, form.password)) {
+      toast.success('Kata sandi tersimpan. Anda sudah masuk.');
+      router.replace('/');
+    } else {
+      router.replace({ name: 'masuk', query: { alasan: 'sandi-baru' } });
+    }
   } catch (error) {
     if (error.code === 'TOKEN_INVALID' || error.details?.some((d) => d.field === 'token')) tokenInvalid.value = true;
     else if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));

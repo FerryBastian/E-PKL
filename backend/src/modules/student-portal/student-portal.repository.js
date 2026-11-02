@@ -27,3 +27,10 @@ export const findOwnedEntry = (id, userId) => prisma.applicationStudent.findFirs
   where: { id, userId },
   select: { participant: { select: { id: true, deletedAt: true } } },
 });
+
+// Data pendaftar dari pengajuan terbaru, untuk mengisi otomatis formulir daftar mandiri berikutnya.
+export const findLatestApplicant = (userId) => prisma.applicationStudent.findFirst({
+  where: { userId },
+  orderBy: { createdAt: 'desc' },
+  select: { nama: true, phone: true, nisnNim: true, majorId: true, application: { select: { schoolId: true } } },
+});

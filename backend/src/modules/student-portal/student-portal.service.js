@@ -44,6 +44,19 @@ export async function listMine(user) {
   return (await repository.findByUser(user.id)).map(present);
 }
 
+// Email selalu email akun, supaya pengajuan berikutnya tetap tertaut ke akun yang sama.
+export async function applicantProfile(user) {
+  const latest = await repository.findLatestApplicant(user.id);
+  return {
+    nama: latest?.nama ?? user.name,
+    email: user.email,
+    phone: latest?.phone ?? null,
+    nisnNim: latest?.nisnNim ?? null,
+    schoolId: latest?.application.schoolId ?? null,
+    majorId: latest?.majorId ?? null,
+  };
+}
+
 // Siswa meminta ulang tautan form data diri untuk pengajuannya yang sudah diterima.
 export async function requestDataLink(id, user) {
   const entry = await repository.findOwnedEntry(id, user.id);

@@ -214,18 +214,24 @@ export async function verifyEmail(rawToken) {
   });
 }
 
-export async function resetPassword(rawToken, password) {
+// Setelah kata sandi tersimpan pengguna langsung masuk, kecuali akunnya nonaktif atau masih menunggu persetujuan HRD;
+// untuk akun seperti itu hasilnya null dan pengguna diarahkan ke halaman masuk.
+export async function resetPassword(rawToken, password, meta) {
   const stored = await repository.findSecureToken(hashToken(rawToken), 'reset_password');
   if (!stored || stored.usedAt || stored.expiresAt <= new Date()) {
     throw new AppError('Tautan atur ulang kata sandi sudah tidak berlaku. Minta tautan baru dari halaman masuk.', 400, 'TOKEN_INVALID');
   }
   const passwordHash = await hashPassword(password);
-  await prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) => {
     await repository.markSecureTokenUsed(stored.id, tx);
     // Tautan dikirim ke email akun, jadi berhasil memakainya membuktikan email itu milik pengguna.
     await users.updatePassword(stored.subjectId, passwordHash, tx);
     await users.markEmailVerified(stored.subjectId, tx);
     await repository.revokeAllRefreshTokens(stored.subjectId, tx);
     await audit.log(tx, { entity: 'users', entityId: stored.subjectId, action: 'reset_password', userId: stored.subjectId });
+    const user = await users.findById(stored.subjectId, tx);
+    if (!user.isActive || !user.approvedAt) return null;
+    await users.updateLastLogin(user.id, tx);
+    return issueSession(user, meta, tx);
   });
 }

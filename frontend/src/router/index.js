@@ -31,7 +31,7 @@ const routes = [
     path: '/kuota',
     name: 'kuota',
     component: () => import('../views/public/QuotasView.vue'),
-    meta: { layout: 'public', title: 'Kuota PKL yang dibuka' },
+    meta: { layout: 'public', title: 'Kuota PKL yang dibuka', width: 'lg' },
   },
   {
     path: '/beranda',

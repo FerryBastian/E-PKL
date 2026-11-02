@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import Close from '@carbon/icons/es/close/20';
 import Menu from '@carbon/icons/es/menu/20';
 import AppIcon from '../components/AppIcon';
+import BackButton from '../components/BackButton.vue';
 import RoleSwitcher from '../components/RoleSwitcher.vue';
 import SidebarNav from '../components/SidebarNav.vue';
 import UserMenu from '../components/UserMenu.vue';
@@ -12,6 +13,8 @@ import { useAuthStore } from '../stores/auth';
 const route = useRoute();
 const auth = useAuthStore();
 const title = computed(() => route.meta.title || 'E-PKL');
+// Beranda tiap peran adalah titik awal, jadi tidak diberi tombol Kembali.
+const showBack = computed(() => !['beranda', 'pengajuan-saya'].includes(route.name));
 
 // Laci memakai <dialog> supaya fokus terkunci, Escape menutup, dan fokus kembali ke tombol Menu.
 const drawer = ref(null);
@@ -58,6 +61,10 @@ watch(() => route.fullPath, closeDrawer);
           <AppIcon :icon="Menu" />
           Menu
         </button>
+        <BackButton
+          v-if="showBack"
+          compact
+        />
         <h1 class="min-w-0 flex-1 truncate text-xl font-semibold md:text-2xl">
           {{ title }}
         </h1>

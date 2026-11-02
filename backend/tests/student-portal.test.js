@@ -110,6 +110,26 @@ describe('akun siswa dari pendaftaran', () => {
 });
 
 describe('portal pengajuan saya', () => {
+  it('profil pendaftar diambil dari pengajuan terbaru untuk mengisi formulir berikutnya', async () => {
+    const ctx = await setup();
+    await apply(ctx, ctx.first);
+    await apply(ctx, ctx.second, { phone: '089999999999' });
+    const token = await activate('budi@uji.test');
+    const res = await api().get('/api/v1/my/profile').set(auth(token));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      nama: 'Budi', email: 'budi@uji.test', phone: '089999999999', nisnNim: '0012345678', schoolId: ctx.school.id, majorId: ctx.major.id,
+    });
+
+    // Akun siswa tanpa pengajuan hanya mendapat nama dan email akun.
+    const { token: kosong, user } = await loginAs('siswa');
+    expect((await api().get('/api/v1/my/profile').set(auth(kosong))).body.data).toEqual({
+      nama: user.name, email: user.email, phone: null, nisnNim: null, schoolId: null, majorId: null,
+    });
+    const { token: hrd } = await loginAs('hrd');
+    expect((await api().get('/api/v1/my/profile').set(auth(hrd))).status).toBe(403);
+  });
+
   it('siswa hanya melihat pengajuannya sendiri dan tidak bisa membuka halaman staf', async () => {
     const ctx = await setup();
     await apply(ctx, ctx.first);

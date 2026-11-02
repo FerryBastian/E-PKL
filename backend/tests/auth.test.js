@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/config/prisma.js';
 import { hashToken } from '../src/utils/tokens.js';
-import { PASSWORD, api, createUser, loginAs, resetDb } from './helpers.js';
+import { PASSWORD, api, auth as authHeader, createUser, loginAs, resetDb } from './helpers.js';
 
 const refreshCookieValue = (cookies) => cookies.find((c) => c.startsWith('epkl_refresh=')).split(';')[0].split('=')[1];
 
@@ -143,6 +143,10 @@ describe('lupa dan atur ulang kata sandi', () => {
 
     const reset = await api().post('/api/v1/auth/reset-password').send({ token, password: 'kata-sandi-baru-99' });
     expect(reset.status).toBe(200);
+    // Kata sandi tersimpan langsung membuka sesi baru, jadi pengguna tidak perlu masuk ulang.
+    expect(reset.body.data.user.email).toBe(user.email);
+    expect((await api().get('/api/v1/auth/me').set(authHeader(reset.body.data.accessToken))).status).toBe(200);
+    expect((await api().post('/api/v1/auth/refresh').set('Cookie', reset.headers['set-cookie'])).status).toBe(200);
     const again = await api().post('/api/v1/auth/reset-password').send({ token, password: 'kata-sandi-lain-99' });
     expect(again.status).toBe(400);
     expect(again.body.error.code).toBe('TOKEN_INVALID');
@@ -152,6 +156,16 @@ describe('lupa dan atur ulang kata sandi', () => {
     expect(await prisma.auditLog.count({ where: { entity: 'users', entityId: user.id, action: 'reset_password' } })).toBe(1);
     // Sesi pengguna lain tidak ikut tercabut.
     expect((await api().post('/api/v1/auth/refresh').set('Cookie', cookie)).status).toBe(200);
+  });
+
+  it('tidak membuka sesi untuk akun yang masih menunggu persetujuan HRD', async () => {
+    const user = await createUser('sekolah', { approvedAt: null });
+    await api().post('/api/v1/auth/forgot-password').send({ email: user.email });
+    const { token } = await tokenFromOutbox(user.email);
+    const reset = await api().post('/api/v1/auth/reset-password').send({ token, password: 'kata-sandi-baru-99' });
+    expect(reset.status).toBe(200);
+    expect(reset.body.data).toBeNull();
+    expect(reset.headers['set-cookie']).toBeUndefined();
   });
 
   it('permintaan baru membatalkan tautan sebelumnya', async () => {

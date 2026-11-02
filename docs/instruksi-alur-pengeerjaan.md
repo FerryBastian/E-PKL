@@ -173,7 +173,7 @@ Pola per modul backend: `routes -> controller -> service -> repository`. Aturan 
 | `hrd` | Akun | Review kuota, seleksi, penempatan, master data, pembekalan, MOU, surat, monitoring |
 | `divisi` | Akun | Ajukan kebutuhan, lihat peserta divisinya sendiri, setujui perpanjangan (sesuai divisinya) |
 | `sekolah` | Akun (email terverifikasi) | Lihat kuota, ajukan daftar siswa, pantau status pengajuan miliknya |
-| `siswa` | **Tautan aman (token)**, ditambah akun opsional | Isi data diri dan cek status lewat tautan email tanpa login. Dengan akun: lihat semua pengajuan miliknya (Pengajuan saya), jadwal interview, status peserta, dan minta ulang tautan form data diri |
+| `siswa` | **Tautan aman (token)**, ditambah akun opsional | Isi data diri dan cek status lewat tautan email tanpa login. Dengan akun: lihat semua pengajuan miliknya (Pengajuan saya), jadwal interview, status peserta, minta ulang tautan form data diri, dan daftar mandiri ke lowongan lain dengan data dari pengajuan terakhir (tinggal pilih jurusan dan unggah surat pengajuan) |
 
 Aturan:
 
@@ -181,7 +181,7 @@ Aturan:
 - Portal publik (daftar kuota) tidak butuh login dan hanya menampilkan field aman: divisi/area penempatan, jurusan, sisa kuota, periode, persyaratan, batas pendaftaran. Jangan tampilkan PIC, alasan kebutuhan, atau data peserta lain.
 - Tautan siswa memakai token acak, disimpan dalam bentuk **hash**, punya masa berlaku, dan terbatas pada satu tujuan (`data_diri` atau `status_pengajuan`).
 - Akun siswa dibuat otomatis saat pendaftaran (jalur sekolah maupun mandiri), satu akun per email. Pendaftaran berikutnya dengan email yang sama ditautkan ke akun itu (`application_students.user_id`). Email yang sudah dipakai akun peran lain tidak ditautkan.
-- Kata sandi siswa **tidak pernah** ditampilkan di layar atau dikirim lewat email. Akun baru menerima tautan "Buat kata sandi" sekali pakai (`reset_password`, berlaku `settings.account_invite_ttl_hours`); membuat kata sandi sekaligus memverifikasi email. Tautan yang kedaluwarsa diganti lewat "Lupa kata sandi?".
+- Kata sandi siswa **tidak pernah** ditampilkan di layar atau dikirim lewat email. Akun baru menerima tautan "Buat kata sandi" sekali pakai (`reset_password`, berlaku `settings.account_invite_ttl_hours`); membuat kata sandi sekaligus memverifikasi email dan langsung membuka sesi, sehingga siswa masuk ke halaman Pengajuan saya tanpa login ulang. Tautan yang kedaluwarsa diganti lewat "Lupa kata sandi?".
 - Akun siswa tidak bisa dibuat atau diubah perannya oleh admin; admin hanya bisa melihat, memfilter, dan menonaktifkannya.
 - Login internal (admin, hrd, divisi) memakai akun sendiri dulu **[ASUMSI]**. Lapisan auth dibuat terpisah supaya bisa diganti SSO DBIS nanti.
 

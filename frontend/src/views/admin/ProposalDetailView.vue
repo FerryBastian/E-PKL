@@ -195,13 +195,6 @@ function describe(log) {
     </section>
 
     <template v-else>
-      <RouterLink
-        :to="{ name: 'proposal-mou' }"
-        class="inline-flex h-11 items-center self-start text-sm text-primer underline-offset-2 hover:underline"
-      >
-        Kembali ke daftar proposal
-      </RouterLink>
-
       <header class="flex flex-col gap-1">
         <h2 class="text-xl font-semibold md:text-2xl">
           {{ proposal.judul }}

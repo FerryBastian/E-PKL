@@ -3539,6 +3539,37 @@
         ]
       }
     },
+    "/api/v1/my/profile": {
+      "get": {
+        "tags": [
+          "my"
+        ],
+        "operationId": "getMyProfile",
+        "description": "Perlu login. Peran: siswa.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "siswa"
+        ]
+      }
+    },
     "/api/v1/notifications/{id}/retry": {
       "post": {
         "tags": [

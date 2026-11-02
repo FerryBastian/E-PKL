@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { formatDate, formatPeriod } from '../lib/format';
 import { closingSoon, dueLabel } from '../lib/public-quota';
+import { useAuthStore } from '../stores/auth';
 import { buttonClasses } from './button-classes';
 import SeatMeter from './SeatMeter.vue';
 
@@ -11,6 +12,12 @@ const props = defineProps({
   description: { type: String, default: null },
 });
 const soon = computed(() => closingSoon(props.quota.batasPendaftaran));
+// Sekolah mendaftarkan siswa lewat akunnya; siswa yang sudah masuk langsung ke formulir yang terisi otomatis.
+const auth = useAuthStore();
+const apply = computed(() => {
+  if (auth.hasRole('sekolah')) return { to: { name: 'pendaftaran', query: { baru: '1', kuota: props.quota.id } }, label: 'Daftarkan siswa' };
+  return { to: { name: 'daftar-mandiri', params: { id: props.quota.id } }, label: auth.hasRole('siswa') ? 'Daftar' : 'Daftar mandiri' };
+});
 </script>
 
 <template>
@@ -85,10 +92,10 @@ const soon = computed(() => closingSoon(props.quota.batasPendaftaran));
         Lihat detail dan daftar
       </RouterLink>
       <RouterLink
-        :to="{ name: 'daftar-mandiri', params: { id: quota.id } }"
+        :to="apply.to"
         :class="buttonClasses('secondary')"
       >
-        Daftar mandiri
+        {{ apply.label }}
       </RouterLink>
     </div>
   </article>

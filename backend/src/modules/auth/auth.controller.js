@@ -42,8 +42,9 @@ export const forgotPassword = async (req, res) => {
 };
 
 export const resetPassword = async (req, res) => {
-  await service.resetPassword(req.body.token, req.body.password);
-  success(res, null, 'Kata sandi berhasil diubah. Silakan masuk dengan kata sandi baru.');
+  const session = await service.resetPassword(req.body.token, req.body.password, meta(req));
+  if (session) sendSession(res, session, 'Kata sandi tersimpan. Anda sudah masuk.');
+  else success(res, null, 'Kata sandi berhasil diubah. Silakan masuk dengan kata sandi baru.');
 };
 
 export const registerSchool = async (req, res) => {

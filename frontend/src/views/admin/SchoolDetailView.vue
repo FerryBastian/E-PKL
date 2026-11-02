@@ -203,13 +203,6 @@ async function confirmDelete() {
     </section>
 
     <template v-else>
-      <RouterLink
-        :to="{ name: 'sekolah' }"
-        class="inline-flex h-11 items-center self-start text-sm text-primer underline-offset-2 hover:underline"
-      >
-        Kembali ke daftar sekolah
-      </RouterLink>
-
       <header class="flex flex-col gap-2">
         <h2 class="text-xl font-semibold md:text-2xl">
           {{ page.school.name }}

@@ -152,13 +152,6 @@ async function confirmPublish() {
     </section>
 
     <template v-else>
-      <RouterLink
-        :to="{ name: 'kebutuhan' }"
-        class="inline-flex h-11 items-center self-start text-sm text-primer underline-offset-2 hover:underline"
-      >
-        Kembali ke daftar pengajuan
-      </RouterLink>
-
       <header class="flex flex-col gap-2">
         <div class="flex flex-wrap items-center gap-3">
           <StatusChip :value="request.status" />

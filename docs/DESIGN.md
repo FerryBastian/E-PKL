@@ -131,6 +131,7 @@ Lebar konten:
 
 - **Sidebar** `nav` lebar 256px, tampil tetap mulai 1024px. Di bawah 1024px menjadi laci yang dibuka dari tombol berlabel **Menu** (bukan ikon garis tiga tanpa teks).
 - **Bilah atas** setinggi 56px: judul halaman, menu pengguna (nama, peran, pilihan tema, keluar).
+- **Tombol Kembali** (`BackButton`) di kiri judul pada semua halaman kecuali beranda peran (Beranda, Pengajuan saya). Di bawah 768px hanya ikon panah dengan `aria-label`. Tombol mundur ke halaman sebelumnya bila masih di dalam aplikasi; bila halaman dibuka langsung (tautan email, muat ulang), halaman detail ke daftar induknya (`meta.menu`, bila peran boleh membukanya) dan lainnya ke Beranda. Tautan "Kembali ke …" di dalam isi halaman detail tidak dipakai lagi; yang tersisa hanya di keadaan data tidak ditemukan.
 - Isi menu sidebar mengikuti peran. Menu untuk fitur yang belum dibangun tidak ditampilkan. Bila menunya lebih dari enam (HRD, admin), menu dikelompokkan per alur kerja dengan judul kecil: Rekrutmen, Peserta, Mitra sekolah, Pengaturan.
 
 ### Pola halaman daftar
@@ -178,9 +179,10 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
 Meter kursi: satu kotak per kursi (terisi = masih tersedia), satu batang bila lebih dari 12 kursi.
 
 
-- Bagian atas: nama perusahaan dan judul halaman di atas latar `nav`. Di sinilah ENERGY 2 dipakai, dan hanya di sini.
+- Bagian atas: nama perusahaan, tombol Kembali, dan judul halaman di atas latar `nav`. Di sinilah ENERGY 2 dipakai, dan hanya di sini. Tombol Kembali mundur ke halaman publik sebelumnya, atau ke beranda publik bila halaman dibuka langsung dari tautan email.
 - Halaman formulir publik menentukan lebarnya lewat `meta.width` (`sm` 448px untuk masuk dan kata sandi, `md` 576px untuk pendaftaran, status, dan data diri). Kepala dan isi memakai lebar yang sama dan ditengahkan, jadi judul selalu sejajar dengan kartu formulir.
-- Daftar kuota: kartu per kuota berisi divisi/area, jurusan, sisa kuota, periode, dan batas pendaftaran. Hanya field yang aman untuk publik (instruksi bagian 4).
+- Daftar kuota (`/kuota`, `meta.width` `lg` 1152px): grid `QuotaCard` yang sama dengan beranda publik, satu kolom di HP, dua mulai 768px, tiga mulai 1280px. Filter jurusan, divisi, dan pencarian satu baris mulai 1024px. Kartu berisi divisi/area, jurusan, kursi tersedia, periode, dan batas pendaftaran; Lihat detail dan daftar membuka `/lowongan/:id`. Tombol daftar mengikuti peran: Daftar mandiri (pengunjung), Daftar (siswa yang sudah masuk), Daftarkan siswa (sekolah). Hanya field yang aman untuk publik (instruksi bagian 4).
+- Daftar mandiri oleh siswa yang sudah masuk: data dari pengajuan terakhir tampil sebagai ringkasan dengan tombol Ubah data, sehingga yang diisi tinggal jurusan dan surat pengajuan. Email dikunci ke email akun.
 - Formulir data diri dibagi per bagian (Identitas, Kontak, Rekening, Dokumen) dalam satu halaman. Tombol kirim ada di akhir. Halaman diberi ruang bawah yang cukup supaya keyboard HP tidak menutupi field yang sedang diisi.
 
 ---

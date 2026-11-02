@@ -25,7 +25,7 @@ Spesifikasi OpenAPI 3.1 ada di `docs/openapi.json`, dibangkitkan dari route dan 
 | `POST /auth/logout` | cookie refresh | Mencabut refresh token, 204 |
 | `GET /auth/me` | login | Profil: `id, name, email, role, division, school` |
 | `POST /auth/forgot-password` | publik, rate limit 5/15 menit | Body `{ email }`. Jawaban selalu sama, terdaftar atau tidak. Tautan dikirim lewat outbox, berlaku sesuai `settings.reset_password_ttl_minutes` |
-| `POST /auth/reset-password` | publik, rate limit 5/15 menit | Body `{ token, password }` (minimal 8 karakter). Token sekali pakai, semua sesi pengguna dicabut |
+| `POST /auth/reset-password` | publik, rate limit 5/15 menit | Body `{ token, password }` (minimal 8 karakter). Token sekali pakai, semua sesi lama pengguna dicabut. Bila akun aktif dan sudah disetujui, respons sama seperti login (`{ accessToken, user }` + cookie refresh) sehingga pengguna langsung masuk; bila belum, `data: null` |
 | `POST /files` | login | Multipart: `file`, `category` (`surat_pengajuan`, `mou`, `dokumen_peserta`, `surat`, `lainnya`). Tipe diperiksa dari isi file terhadap `settings.upload_allowed_mimes`, ukuran terhadap `settings.upload_max_size_mb` |
 | `GET /files/:id` | login | Unduh. Fase 0: admin dan HRD semua file, pengguna lain hanya file unggahannya sendiri |
 | `GET /settings` | admin, hrd | Semua parameter beserta nilai bawaan |
@@ -180,6 +180,7 @@ Akun siswa (peran `siswa`) dibuat otomatis oleh `POST /applications` dan `POST /
 
 | Metode dan path | Akses | Keterangan |
 |---|---|---|
+| `GET /my/profile` | siswa | Data pendaftar dari pengajuan terbaru untuk mengisi otomatis daftar mandiri berikutnya: `{ nama, email, phone, nisnNim, schoolId, majorId }`. `email` selalu email akun; tanpa pengajuan, field selain nama dan email bernilai `null` |
 | `GET /my/applications` | siswa | Semua pengajuan yang tertaut ke akun, terbaru di atas: nomor, penempatan, periode, status seleksi, alasan ditolak, interview terakhir (`zoomUrl` hanya selama `dijadwalkan`), dan data peserta (kode, status, tanggal, penempatan). Tanpa NISN, catatan interviewer, data diri, atau dokumen |
 | `POST /my/applications/:id/data-link` | siswa (miliknya), rate limit 5/15 menit | Mengirim ulang tautan form data diri ke email peserta. Hanya untuk peserta `menunggu_data` (`INVALID_STATE` bila tidak); pengajuan milik akun lain mendapat 404 |
 

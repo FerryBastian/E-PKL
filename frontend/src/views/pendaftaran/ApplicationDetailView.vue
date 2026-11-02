@@ -70,12 +70,6 @@ async function download() {
     </section>
 
     <template v-else>
-      <RouterLink
-        :to="{ name: 'pendaftaran' }"
-        class="inline-flex h-11 items-center self-start text-sm text-primer underline-offset-2 hover:underline"
-      >
-        Kembali ke daftar pengajuan
-      </RouterLink>
       <header class="flex flex-col gap-2">
         <DocNumber :value="app.noRegistrasi" />
         <h2 class="text-xl font-semibold md:text-2xl">

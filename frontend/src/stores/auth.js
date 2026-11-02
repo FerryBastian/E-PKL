@@ -53,6 +53,14 @@ export const useAuthStore = defineStore('auth', () => {
     applySession(await authApi.login(email, password));
   }
 
+  // Atur ulang kata sandi langsung membuka sesi bila akunnya boleh masuk; hasil false berarti harus masuk manual.
+  async function resetPassword(token, password) {
+    const { data } = await authApi.resetPassword(token, password);
+    if (!data) return false;
+    applySession(data);
+    return true;
+  }
+
   // Superadmin demo: sesi diganti menjadi milik akun lain (atau kembali ke akun sendiri).
   async function switchAccount(userId) {
     applySession(await authApi.switchAccount(userId));
@@ -68,5 +76,5 @@ export const useAuthStore = defineStore('auth', () => {
 
   const hasRole = (...roles) => Boolean(user.value && roles.includes(user.value.role));
 
-  return { user, ready, isAuthenticated, init, login, logout, switchAccount, refreshSession, hasRole };
+  return { user, ready, isAuthenticated, init, login, resetPassword, logout, switchAccount, refreshSession, hasRole };
 });
