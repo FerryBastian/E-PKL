@@ -3666,6 +3666,150 @@
         ]
       }
     },
+    "/api/v1/my/students": {
+      "get": {
+        "tags": [
+          "my/students"
+        ],
+        "operationId": "getMyStudents",
+        "description": "Perlu login. Peran: pemohon.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "nama",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "aktif",
+              "type": "string",
+              "enum": [
+                "aktif",
+                "selesai"
+              ]
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "pemohon"
+        ]
+      }
+    },
+    "/api/v1/my/students/{id}/activity": {
+      "get": {
+        "tags": [
+          "my/students"
+        ],
+        "operationId": "getMyStudents/IdActivity",
+        "description": "Perlu login. Peran: pemohon.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "bulan",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "pemohon"
+        ]
+      }
+    },
     "/api/v1/notifications/{id}/retry": {
       "post": {
         "tags": [
@@ -5786,6 +5930,15 @@
                       "exclusiveMinimum": 0,
                       "maximum": 9007199254740991
                     }
+                  },
+                  "majorNames": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 120
+                    }
                   }
                 },
                 "required": [
@@ -5967,6 +6120,15 @@
                       "type": "integer",
                       "exclusiveMinimum": 0,
                       "maximum": 9007199254740991
+                    }
+                  },
+                  "majorNames": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 120
                     }
                   }
                 }
@@ -7051,6 +7213,18 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "workshopId": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -7129,6 +7303,18 @@
                     ]
                   },
                   "divisionId": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "workshopId": {
                     "anyOf": [
                       {
                         "type": "integer",

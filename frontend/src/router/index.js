@@ -44,6 +44,15 @@ const routes = [
     name: 'pengajuan-saya',
     component: () => import('../views/instansi/InstitutionApplicationsView.vue'),
     meta: { layout: 'app', roles: ['pemohon'], title: 'Pengajuan PKL' },
+    // Detail dibuka sebagai modal di atas daftar ini (DetailOutlet); alamatnya tetap seperti halaman detail lama.
+    children: [
+      {
+        path: '/pendaftaran/:id(\\d+)',
+        name: 'pendaftaran-detail',
+        component: () => import('../views/pendaftaran/ApplicationDetailView.vue'),
+        meta: { roles: ['pemohon'], modalTitle: 'Detail pengajuan PKL', menu: 'pengajuan-saya' },
+      },
+    ],
   },
   // Setiap akun pemohon menautkan instansinya dulu (instruksi bagian 4); sebelum itu semua halaman aplikasi
   // mengarah ke sini (beforeEach).
@@ -52,6 +61,22 @@ const routes = [
     name: 'identitas-instansi',
     component: () => import('../views/instansi/InstitutionView.vue'),
     meta: { layout: 'app', roles: ['pemohon'], title: 'Identitas instansi' },
+  },
+  // Monitoring siswa instansi: absensi, izin, lost time, dan penilaian dari DBIS (dibaca saat dibuka, tidak disimpan).
+  {
+    path: '/monitoring-siswa',
+    name: 'monitoring-siswa',
+    component: () => import('../views/instansi/StudentsMonitoringView.vue'),
+    meta: { layout: 'app', roles: ['pemohon'], title: 'Monitoring siswa' },
+    // Detail dibuka sebagai modal di atas daftar ini (DetailOutlet); alamatnya tetap seperti halaman detail lama.
+    children: [
+      {
+        path: '/monitoring-siswa/:id(\\d+)',
+        name: 'monitoring-siswa-detail',
+        component: () => import('../views/instansi/StudentActivityView.vue'),
+        meta: { roles: ['pemohon'], modalTitle: 'Aktivitas siswa', menu: 'monitoring-siswa' },
+      },
+    ],
   },
   // Lowongan untuk pemohon yang sudah masuk: tampilan yang sama dengan portal publik, tetapi di dalam layout aplikasi
   // supaya sidebar tetap ada. Halaman publik /kuota dan /lowongan/:id dialihkan ke sini untuk pemohon (beforeEach).
@@ -93,34 +118,41 @@ const routes = [
     redirect: (to) => (to.query.kuota ? { name: 'lowongan-detail', params: { id: to.query.kuota }, query: { daftar: '1' } } : { name: 'kuota' }),
   },
   {
-    path: '/pendaftaran/:id(\\d+)',
-    name: 'pendaftaran-detail',
-    component: () => import('../views/pendaftaran/ApplicationDetailView.vue'),
-    meta: { layout: 'app', roles: ['pemohon', 'admin', 'hrd'], title: 'Pengajuan PKL', menu: 'pengajuan-saya' },
-  },
-  {
     path: '/seleksi',
     name: 'seleksi',
     component: () => import('../views/seleksi/ApplicantsView.vue'),
     meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Seleksi pelamar' },
-  },
-  {
-    path: '/seleksi/:id(\\d+)',
-    name: 'seleksi-detail',
-    component: () => import('../views/seleksi/ApplicantDetailView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Seleksi pelamar', menu: 'seleksi' },
+    // Detail dibuka sebagai modal di atas daftar ini (DetailOutlet); alamatnya tetap seperti halaman detail lama.
+    children: [
+      {
+        path: '/seleksi/:id(\\d+)',
+        name: 'seleksi-detail',
+        component: () => import('../views/seleksi/ApplicantDetailView.vue'),
+        meta: { roles: ['admin', 'hrd'], modalTitle: 'Detail pelamar', menu: 'seleksi' },
+      },
+      // Pendaftaran yang dibuka staf (mis. dari Audit log); pemohon membuka /pendaftaran/:id di atas Pengajuan PKL.
+      {
+        path: '/seleksi/pendaftaran/:id(\\d+)',
+        name: 'seleksi-pendaftaran',
+        component: () => import('../views/pendaftaran/ApplicationDetailView.vue'),
+        meta: { roles: ['admin', 'hrd'], modalTitle: 'Detail pengajuan PKL', menu: 'seleksi' },
+      },
+    ],
   },
   {
     path: '/peserta',
     name: 'peserta',
     component: () => import('../views/peserta/ParticipantsView.vue'),
     meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Master Data PKL' },
-  },
-  {
-    path: '/peserta/:id(\\d+)',
-    name: 'peserta-detail',
-    component: () => import('../views/peserta/ParticipantDetailView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Master Data PKL', menu: 'peserta' },
+    // Detail dibuka sebagai modal di atas daftar ini (DetailOutlet); alamatnya tetap seperti halaman detail lama.
+    children: [
+      {
+        path: '/peserta/:id(\\d+)',
+        name: 'peserta-detail',
+        component: () => import('../views/peserta/ParticipantDetailView.vue'),
+        meta: { roles: ['admin', 'hrd'], modalTitle: 'Detail peserta', menu: 'peserta' },
+      },
+    ],
   },
   {
     path: '/monitoring',
@@ -151,12 +183,15 @@ const routes = [
     name: 'pembekalan',
     component: () => import('../views/pembekalan/OrientationsView.vue'),
     meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Pembekalan' },
-  },
-  {
-    path: '/pembekalan/:id(\\d+)',
-    name: 'pembekalan-detail',
-    component: () => import('../views/pembekalan/OrientationDetailView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Pembekalan', menu: 'pembekalan' },
+    // Detail dibuka sebagai modal di atas daftar ini (DetailOutlet); alamatnya tetap seperti halaman detail lama.
+    children: [
+      {
+        path: '/pembekalan/:id(\\d+)',
+        name: 'pembekalan-detail',
+        component: () => import('../views/pembekalan/OrientationDetailView.vue'),
+        meta: { roles: ['admin', 'hrd'], modalTitle: 'Detail sesi pembekalan', menu: 'pembekalan' },
+      },
+    ],
   },
   {
     path: '/surat',
@@ -170,16 +205,19 @@ const routes = [
     name: 'kebutuhan',
     component: () => import('../views/kebutuhan/RequestsView.vue'),
     meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi'], title: 'Kebutuhan PKL' },
+    // Detail dibuka sebagai modal di atas daftar ini (DetailOutlet); alamatnya tetap seperti halaman detail lama.
+    children: [
+      {
+        path: '/kebutuhan/:id(\\d+)',
+        name: 'kebutuhan-detail',
+        component: () => import('../views/kebutuhan/RequestDetailView.vue'),
+        meta: { roles: ['admin', 'hrd', 'divisi'], modalTitle: 'Detail pengajuan kebutuhan', menu: 'kebutuhan' },
+      },
+    ],
   },
   {
     path: '/kebutuhan/baru',
     redirect: { name: 'kebutuhan', query: { baru: '1' } },
-  },
-  {
-    path: '/kebutuhan/:id(\\d+)',
-    name: 'kebutuhan-detail',
-    component: () => import('../views/kebutuhan/RequestDetailView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi'], title: 'Kebutuhan PKL', menu: 'kebutuhan' },
   },
   {
     path: '/kebutuhan/:id(\\d+)/ubah',
@@ -190,28 +228,34 @@ const routes = [
     name: 'sekolah',
     component: () => import('../views/admin/SchoolsView.vue'),
     meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Sekolah dan MOU' },
+    // Detail dibuka sebagai modal di atas daftar ini (DetailOutlet); alamatnya tetap seperti halaman detail lama.
+    children: [
+      {
+        path: '/sekolah/:id(\\d+)',
+        name: 'sekolah-detail',
+        component: () => import('../views/admin/SchoolDetailView.vue'),
+        meta: { roles: ['admin', 'hrd'], modalTitle: 'Detail sekolah dan MOU', menu: 'sekolah' },
+      },
+    ],
   },
   {
     path: '/sekolah/baru',
     redirect: { name: 'sekolah', query: { baru: '1' } },
   },
   {
-    path: '/sekolah/:id(\\d+)',
-    name: 'sekolah-detail',
-    component: () => import('../views/admin/SchoolDetailView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Sekolah dan MOU', menu: 'sekolah' },
-  },
-  {
     path: '/proposal-mou',
     name: 'proposal-mou',
     component: () => import('../views/admin/ProposalsView.vue'),
     meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Proposal MOU' },
-  },
-  {
-    path: '/proposal-mou/:id(\\d+)',
-    name: 'proposal-mou-detail',
-    component: () => import('../views/admin/ProposalDetailView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Proposal MOU', menu: 'proposal-mou' },
+    // Detail dibuka sebagai modal di atas daftar ini (DetailOutlet); alamatnya tetap seperti halaman detail lama.
+    children: [
+      {
+        path: '/proposal-mou/:id(\\d+)',
+        name: 'proposal-mou-detail',
+        component: () => import('../views/admin/ProposalDetailView.vue'),
+        meta: { roles: ['admin', 'hrd'], modalTitle: 'Detail proposal MOU', menu: 'proposal-mou' },
+      },
+    ],
   },
   {
     path: '/referensi',
@@ -226,11 +270,13 @@ const routes = [
     meta: { layout: 'app', roles: ['admin'], title: 'Pengguna' },
   },
   {
-    path: '/notifikasi',
-    name: 'notifikasi',
+    path: '/pesan-keluar',
+    name: 'pesan-keluar',
     component: () => import('../views/admin/NotificationsView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Notifikasi' },
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Pesan keluar' },
   },
+  // Nama lama halaman Pesan keluar; tautan dan markah yang sudah tersimpan tetap sampai.
+  { path: '/notifikasi', redirect: (to) => ({ name: 'pesan-keluar', query: to.query }) },
   { path: '/tanpa-akses', name: 'tanpa-akses', component: () => import('../views/ForbiddenView.vue'), meta: { layout: 'app', title: 'Tanpa akses' } },
   { path: '/:pathMatch(.*)*', name: 'tidak-ditemukan', component: () => import('../views/NotFoundView.vue'), meta: { layout: 'app', title: 'Halaman tidak ditemukan' } },
 ];
@@ -246,6 +292,8 @@ const router = createRouter({
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       return { el: to.hash, top: 0, behavior: to.path === from.path && !reduce ? 'smooth' : 'auto' };
     }
+    // Membuka atau menutup modal detail tidak menggulir daftar di belakangnya.
+    if (to.matched[0] && to.matched[0] === from.matched[0]) return false;
     if (to.path !== from.path) return { top: 0 };
     return false;
   },
@@ -271,6 +319,8 @@ router.beforeEach(async (to) => {
   }
   // Akun pemohon tidak punya antrean kerja; berandanya adalah daftar pengajuan instansinya.
   if (to.name === 'beranda' && auth.hasRole('pemohon')) return { name: 'pengajuan-saya' };
+  // Staf membuka pendaftaran di atas Seleksi pelamar; alamat /pendaftaran/:id (tautan email) milik pemohon.
+  if (to.name === 'pendaftaran-detail' && auth.hasRole('admin', 'hrd')) return { name: 'seleksi-pendaftaran', params: to.params };
   if (to.meta.roles && !auth.hasRole(...to.meta.roles)) return { name: 'tanpa-akses', query: { peran: to.meta.roles.join(',') } };
   return true;
 });

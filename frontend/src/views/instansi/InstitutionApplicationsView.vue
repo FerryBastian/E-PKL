@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { listApplications } from '../../api/applications';
+import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
@@ -147,5 +148,9 @@ function statusCounts(students) {
         />
       </template>
     </section>
+    <DetailOutlet
+      list="pengajuan-saya"
+      @closed="load"
+    />
   </div>
 </template>

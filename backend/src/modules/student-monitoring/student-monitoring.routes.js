@@ -1,0 +1,18 @@
+import { Router } from 'express';
+import { authenticate, authorize } from '../../middleware/auth.js';
+import { validate } from '../../middleware/validate.js';
+import { success, successList } from '../../utils/api-response.js';
+import { asyncHandler } from '../../utils/async-handler.js';
+import * as schema from './student-monitoring.schema.js';
+import * as service from './student-monitoring.service.js';
+
+// Akun pemohon: siswa instansinya yang sedang atau sudah PKL, dan aktivitasnya dari DBIS.
+const router = Router();
+router.use(authenticate, authorize('pemohon'));
+router.get('/', validate({ query: schema.listStudentsQuery }), asyncHandler(async (req, res) => {
+  const { items, meta } = await service.list(req.validatedQuery, req.user);
+  return successList(res, items, meta);
+}));
+router.get('/:id/activity', validate({ params: schema.idParams, query: schema.activityQuery }),
+  asyncHandler(async (req, res) => success(res, await service.activity(req.params.id, req.validatedQuery, req.user))));
+export default router;

@@ -13,6 +13,7 @@ import TextInput from '../../components/TextInput.vue';
 import { formatDateTime, formatNumber } from '../../lib/format';
 import { statusLabel } from '../../lib/status';
 import { useAuthStore } from '../../stores/auth';
+import { useOutboxStore } from '../../stores/outbox';
 import { useToastStore } from '../../stores/toast';
 
 const LIMIT = 20;
@@ -20,6 +21,7 @@ const statusOptions = ['pending', 'sent', 'failed'];
 
 const auth = useAuthStore();
 const toast = useToastStore();
+const outbox = useOutboxStore();
 const route = useRoute();
 const router = useRouter();
 
@@ -66,8 +68,8 @@ async function retry(item) {
   retrying.value = item.id;
   try {
     await retryNotification(item.id);
-    toast.success(`Notifikasi ke ${item.recipient} dijadwalkan untuk dikirim ulang.`);
-    await load();
+    toast.success(`Pesan ke ${item.recipient} dijadwalkan untuk dikirim ulang.`);
+    await Promise.all([load(), outbox.refresh()]);
   } catch (error) {
     actionError.value = error.message;
   } finally {
@@ -102,11 +104,11 @@ async function submitTest() {
 }
 
 const emptyMessage = computed(() => {
-  if (!hasFilter.value) return 'Belum ada notifikasi. Setiap email yang dikirim sistem tercatat di sini beserta status pengirimannya.';
+  if (!hasFilter.value) return 'Belum ada pesan keluar. Setiap email dan pesan DBIS yang dikirim sistem tercatat di sini beserta status pengirimannya.';
   const parts = [];
   if (filters.value.status) parts.push(`berstatus ${statusLabel(filters.value.status)}`);
   if (filters.value.search) parts.push(`yang cocok dengan "${filters.value.search}"`);
-  return `Tidak ada notifikasi ${parts.join(' ')}.`;
+  return `Tidak ada pesan keluar ${parts.join(' ')}.`;
 });
 </script>
 
@@ -120,7 +122,7 @@ const emptyMessage = computed(() => {
     </InlineAlert>
 
     <PageIntro
-      description="Antrean email dan notifikasi DBIS. Notifikasi yang gagal setelah tiga percobaan bisa dikirim ulang dari sini."
+      description="Semua email dan pesan DBIS yang dikirim sistem beserta status pengirimannya. Pesan yang gagal setelah tiga percobaan bisa dikirim ulang dari sini."
     >
       <BaseButton
         v-if="auth.user.role === 'admin'"
@@ -131,7 +133,7 @@ const emptyMessage = computed(() => {
     </PageIntro>
 
     <section
-      aria-label="Daftar notifikasi"
+      aria-label="Daftar pesan keluar"
       class="rounded-lg border border-garis bg-permukaan"
     >
       <form
@@ -184,7 +186,7 @@ const emptyMessage = computed(() => {
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
-        message="Memuat daftar notifikasi…"
+        message="Memuat daftar pesan keluar…"
       />
       <StateMessage
         v-else-if="list.state === 'error'"
@@ -216,10 +218,14 @@ const emptyMessage = computed(() => {
         <!-- HP: kartu per baris. -->
         <ul class="divide-y divide-garis md:hidden">
           <li
-            v-for="item in list.items"
+            v-for="(item, i) in list.items"
             :key="item.id"
-            class="flex flex-col gap-2 p-4"
+            class="relative flex flex-col gap-2 py-4 pr-4 pl-12"
           >
+            <span
+              class="absolute left-4 top-4 text-sm tabular-nums text-teks-samar"
+              aria-hidden="true"
+            >{{ (filters.page - 1) * LIMIT + i + 1 }}</span>
             <div class="flex items-start justify-between gap-3">
               <StatusChip :value="item.status" />
               <span class="text-xs tabular-nums text-teks-samar">{{ formatDateTime(item.updatedAt) }}</span>
@@ -253,6 +259,12 @@ const emptyMessage = computed(() => {
           <table class="w-full text-left text-sm">
             <thead class="bg-permukaan-2 text-teks-lembut">
               <tr>
+                <th
+                  scope="col"
+                  class="w-12 px-3 py-2 text-right font-medium"
+                >
+                  No
+                </th>
                 <th
                   scope="col"
                   class="px-3 py-2 font-medium"
@@ -293,10 +305,13 @@ const emptyMessage = computed(() => {
             </thead>
             <tbody class="divide-y divide-garis">
               <tr
-                v-for="item in list.items"
+                v-for="(item, i) in list.items"
                 :key="item.id"
                 class="align-top hover:bg-permukaan-2"
               >
+                <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
+                  {{ (filters.page - 1) * LIMIT + i + 1 }}
+                </td>
                 <td class="px-3 py-2">
                   <StatusChip :value="item.status" />
                 </td>
@@ -341,7 +356,7 @@ const emptyMessage = computed(() => {
           class="flex flex-wrap items-center justify-between gap-3 border-t border-garis px-4 py-3"
         >
           <p class="text-sm tabular-nums text-teks-lembut">
-            Halaman {{ filters.page }} dari {{ pageCount }}, total {{ formatNumber(list.total) }} notifikasi
+            Halaman {{ filters.page }} dari {{ pageCount }}, total {{ formatNumber(list.total) }} pesan
           </p>
           <div class="flex gap-2">
             <BaseButton

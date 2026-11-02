@@ -137,10 +137,14 @@ async function save() {
           class="divide-y divide-garis"
         >
           <li
-            v-for="division in divisions.items"
+            v-for="(division, i) in divisions.items"
             :key="division.id"
-            class="px-4 py-4 md:px-6"
+            class="relative pr-4 pl-12 py-4 md:pr-6 md:pl-16"
           >
+            <span
+              class="absolute left-4 top-4 text-sm tabular-nums text-teks-samar md:left-6"
+              aria-hidden="true"
+            >{{ i + 1 }}</span>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex min-w-0 flex-col">
                 <span class="flex items-center gap-2">
@@ -255,10 +259,14 @@ async function save() {
           class="divide-y divide-garis"
         >
           <li
-            v-for="major in majors.items"
+            v-for="(major, i) in majors.items"
             :key="major.id"
-            class="flex items-center justify-between gap-2 px-4 py-2 md:px-6"
+            class="relative flex items-center justify-between gap-2 pr-4 pl-12 py-2 md:pr-6 md:pl-16"
           >
+            <span
+              class="absolute left-4 top-2 text-sm tabular-nums text-teks-samar md:left-6"
+              aria-hidden="true"
+            >{{ i + 1 }}</span>
             <span class="flex items-center gap-2 text-teks">
               {{ major.name }}
               <StatusChip

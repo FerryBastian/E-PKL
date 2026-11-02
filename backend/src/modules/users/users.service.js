@@ -11,18 +11,24 @@ import * as repository from './users.repository.js';
 
 const invalid = (field, message) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', [{ field, message }]);
 
-// Akun divisi wajib terikat ke satu divisi aktif; admin, HRD, dan pemohon tidak terikat.
-async function normalizeAssignment({ role, divisionId }) {
-  if (role === 'divisi') {
-    if (!divisionId) throw invalid('divisionId', 'Pilih divisi untuk akun Divisi.');
-    const division = await references.findDivisionById(divisionId);
-    if (!division?.isActive) throw invalid('divisionId', 'Divisi tidak ditemukan atau sudah nonaktif.');
-    return { divisionId, schoolId: null };
-  }
-  return { divisionId: null, schoolId: null };
+// Akun divisi wajib terikat ke satu divisi aktif dan boleh terikat ke satu workshop di divisi itu; admin, HRD, dan
+// pemohon tidak terikat. Workshop lama yang tidak lagi cocok (divisi diganti tanpa memilih workshop) dilepas diam-diam;
+// workshop yang dipilih di form tetapi tidak cocok ditolak.
+async function normalizeAssignment({ role, divisionId, workshopId, workshopFromBody = true }) {
+  if (role !== 'divisi') return { divisionId: null, workshopId: null, schoolId: null };
+  if (!divisionId) throw invalid('divisionId', 'Pilih divisi untuk akun Divisi.');
+  const division = await references.findDivisionById(divisionId);
+  if (!division?.isActive) throw invalid('divisionId', 'Divisi tidak ditemukan atau sudah nonaktif.');
+  if (!workshopId) return { divisionId, workshopId: null, schoolId: null };
+  const workshop = await references.findWorkshopById(workshopId);
+  if (workshop?.isActive && workshop.divisionId === divisionId) return { divisionId, workshopId, schoolId: null };
+  if (!workshopFromBody) return { divisionId, workshopId: null, schoolId: null };
+  throw invalid('workshopId', 'Pilih workshop aktif di divisi akun ini.');
 }
 
-const auditFields = (user) => ({ role: user.role, divisionId: user.divisionId, schoolId: user.schoolId, isActive: user.isActive, name: user.name });
+const auditFields = (user) => ({
+  role: user.role, divisionId: user.divisionId, workshopId: user.workshopId, schoolId: user.schoolId, isActive: user.isActive, name: user.name,
+});
 
 export async function list(query) {
   const where = {};
@@ -63,6 +69,8 @@ export async function update(id, body, actor) {
   const assignment = await normalizeAssignment({
     role,
     divisionId: body.divisionId !== undefined ? body.divisionId : current.divisionId,
+    workshopId: body.workshopId !== undefined ? body.workshopId : current.workshopId,
+    workshopFromBody: body.workshopId !== undefined,
   });
   const data = { ...assignment, role };
   if (body.name !== undefined) data.name = body.name;

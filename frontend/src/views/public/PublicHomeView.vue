@@ -49,9 +49,15 @@ onMounted(async () => {
   document.documentElement.classList.add('snap-sections');
   await Promise.all([loadQuotas(), loadDivisions()]);
   await nextTick();
+  revealTab(activeTab.value);
+  updateEdges();
+  window.addEventListener('resize', updateEdges);
   if (route.hash) document.querySelector(route.hash)?.scrollIntoView({ block: 'start' });
 });
-onBeforeUnmount(() => document.documentElement.classList.remove('snap-sections'));
+onBeforeUnmount(() => {
+  document.documentElement.classList.remove('snap-sections');
+  window.removeEventListener('resize', updateEdges);
+});
 
 const seatsLeft = computed(() => quotas.value.items.reduce((sum, q) => sum + q.sisa, 0));
 const nearest = computed(() => quotas.value.items.slice(0, 3));
@@ -81,10 +87,45 @@ function clearFilters() {
 
 const tabRefs = ref([]);
 const activeDivision = computed(() => divisions.value.items[activeTab.value] ?? null);
+// Penanda tepi gulir: 'atas'/'bawah' (vertikal, layar lebar) atau 'kiri'/'kanan' (mendatar, HP) menyebut sisi yang
+// masih menyimpan isi; CSS `.fade-tepi` memudarkan sisi itu.
+const tabScroller = ref(null);
+const panelScroller = ref(null);
+const tabEdges = ref('');
+const panelEdges = ref('');
+function edgesOf(el) {
+  if (!el) return '';
+  const sides = [];
+  if (el.scrollTop > 2) sides.push('atas');
+  if (el.scrollTop + el.clientHeight < el.scrollHeight - 2) sides.push('bawah');
+  if (el.scrollLeft > 2) sides.push('kiri');
+  if (el.scrollLeft + el.clientWidth < el.scrollWidth - 2) sides.push('kanan');
+  return sides.join(' ');
+}
+function updateEdges() {
+  tabEdges.value = edgesOf(tabScroller.value);
+  panelEdges.value = edgesOf(panelScroller.value);
+}
+
+// Menggeser daftar divisi (bukan halaman) supaya tab terpilih terlihat, ke arah mana pun daftar itu menggulir.
+function revealTab(index) {
+  const list = tabScroller.value;
+  const tab = tabRefs.value[index];
+  if (!list || !tab) return;
+  if (tab.offsetTop < list.scrollTop) list.scrollTop = tab.offsetTop;
+  else if (tab.offsetTop + tab.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = tab.offsetTop + tab.offsetHeight - list.clientHeight;
+  if (tab.offsetLeft < list.scrollLeft) list.scrollLeft = tab.offsetLeft;
+  else if (tab.offsetLeft + tab.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollLeft = tab.offsetLeft + tab.offsetWidth - list.clientWidth;
+}
+
 async function selectTab(index) {
   activeTab.value = index;
   await nextTick();
-  tabRefs.value[index]?.focus();
+  tabRefs.value[index]?.focus({ preventScroll: true });
+  revealTab(index);
+  // Isi divisi baru selalu dimulai dari atas.
+  if (panelScroller.value) panelScroller.value.scrollTop = 0;
+  updateEdges();
 }
 function onTabKey(event) {
   const last = divisions.value.items.length - 1;
@@ -407,16 +448,20 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
       >
         Informasi divisi belum tersedia.
       </p>
+      <!-- Ukuran tetap: daftar divisi dan kartu panel setinggi sama berapa pun isinya, supaya tidak meloncat saat
+           berpindah divisi. Isi yang lebih panjang digulir di dalam wadahnya; tepi memudar menandai isi yang tersembunyi. -->
       <div
         v-else
-        class="mt-6 grid gap-4 lg:mt-10 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8"
+        class="mt-6 grid gap-4 lg:mt-10 lg:h-[30rem] lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-6"
       >
         <div
+          ref="tabScroller"
           role="tablist"
           aria-label="Pilih divisi"
-          aria-orientation="vertical"
-          class="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-3 lg:overflow-visible lg:pb-0"
+          class="fade-tepi relative flex gap-2 overflow-x-auto pb-1 lg:h-full lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:pb-0 lg:pr-1"
+          :data-tepi="tabEdges"
           @keydown="onTabKey"
+          @scroll.passive="updateEdges"
         >
           <button
             v-for="(d, i) in divisions.items"
@@ -428,7 +473,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
             aria-controls="panel-divisi"
             :aria-selected="i === activeTab ? 'true' : 'false'"
             :tabindex="i === activeTab ? 0 : -1"
-            class="grid min-h-11 shrink-0 gap-0.5 rounded-lg border px-3.5 py-3 text-left transition-colors duration-150 lg:gap-1 lg:px-5 lg:py-4"
+            class="grid min-h-11 shrink-0 gap-0.5 rounded-lg border px-3.5 py-3 text-left transition-colors duration-150 lg:px-5"
             :class="i === activeTab ? 'border-primer bg-primer-lembut' : 'border-garis bg-dasar hover:bg-permukaan-2'"
             @click="selectTab(i)"
           >
@@ -437,7 +482,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
               :class="i === activeTab ? 'text-primer' : 'text-teks'"
             >{{ d.name }}</span>
             <span
-              class="text-sm lg:text-base"
+              class="text-sm"
               :class="d.kuotaDibuka ? 'font-medium text-sukses' : 'text-teks-samar'"
             >{{ d.kuotaDibuka ? `${d.kuotaDibuka} lowongan dibuka` : 'Belum ada lowongan' }}</span>
           </button>
@@ -449,52 +494,70 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           role="tabpanel"
           :aria-labelledby="`tab-divisi-${activeDivision.id}`"
           tabindex="0"
-          class="rounded-lg border border-garis bg-dasar p-5 md:p-7 lg:p-10"
+          class="flex h-[30rem] min-h-0 flex-col overflow-hidden rounded-lg border border-garis bg-dasar lg:h-full"
         >
-          <h3 class="text-xl font-semibold lg:text-2xl">
-            {{ activeDivision.name }}
-          </h3>
-          <p
-            v-if="activeDivision.deskripsi"
-            class="mt-1 max-w-prose text-base text-teks-lembut lg:mt-2 lg:text-lg"
-          >
-            {{ activeDivision.deskripsi }}
-          </p>
-          <div class="mt-5 grid gap-3 md:grid-cols-2 lg:mt-8 lg:gap-5">
-            <div
-              v-for="w in activeDivision.workshops"
-              :key="w.id"
-              class="rounded-lg border border-garis bg-permukaan p-4 lg:p-6"
-            >
-              <h4 class="font-semibold lg:text-xl">
-                {{ w.name }}
-              </h4>
-              <ul
-                v-if="w.kegiatan.length"
-                class="mt-2 grid list-disc gap-1 pl-5 text-[0.9375rem] lg:mt-3 lg:gap-2 lg:text-lg"
-              >
-                <li
-                  v-for="k in w.kegiatan"
-                  :key="k"
-                >
-                  {{ k }}
-                </li>
-              </ul>
-              <p
-                v-else
-                class="mt-2 text-sm text-teks-samar"
-              >
-                Rincian kegiatan belum diisi.
-              </p>
+          <header class="shrink-0 px-5 pb-4 pt-5 md:px-7 md:pt-6">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 class="text-xl font-semibold lg:text-2xl">
+                {{ activeDivision.name }}
+              </h3>
+              <span class="text-sm tabular-nums text-teks-lembut">{{ activeDivision.workshops.length }} workshop</span>
             </div>
             <p
-              v-if="!activeDivision.workshops.length"
-              class="text-sm text-teks-samar"
+              v-if="activeDivision.deskripsi"
+              class="mt-1 line-clamp-2 max-w-prose text-base text-teks-lembut"
+              :title="activeDivision.deskripsi"
+            >
+              {{ activeDivision.deskripsi }}
+            </p>
+          </header>
+
+          <div
+            ref="panelScroller"
+            class="fade-tepi min-h-0 flex-1 overflow-y-auto px-5 pb-4 md:px-7"
+            :data-tepi="panelEdges"
+            @scroll.passive="updateEdges"
+          >
+            <div
+              v-if="activeDivision.workshops.length"
+              class="grid gap-3 md:grid-cols-2 lg:gap-4"
+            >
+              <div
+                v-for="w in activeDivision.workshops"
+                :key="w.id"
+                class="rounded-lg border border-garis bg-permukaan p-4 lg:p-5"
+              >
+                <h4 class="font-semibold lg:text-lg">
+                  {{ w.name }}
+                </h4>
+                <ul
+                  v-if="w.kegiatan.length"
+                  class="mt-2 grid list-disc gap-1 pl-5 text-[0.9375rem] lg:gap-1.5 lg:text-base"
+                >
+                  <li
+                    v-for="k in w.kegiatan"
+                    :key="k"
+                  >
+                    {{ k }}
+                  </li>
+                </ul>
+                <p
+                  v-else
+                  class="mt-2 text-sm text-teks-samar"
+                >
+                  Rincian kegiatan belum diisi.
+                </p>
+              </div>
+            </div>
+            <p
+              v-else
+              class="flex h-full items-center justify-center text-center text-base text-teks-samar"
             >
               Belum ada workshop yang dicatat untuk divisi ini.
             </p>
           </div>
-          <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-garis pt-4 text-[0.9375rem] text-teks-lembut lg:mt-8 lg:pt-6 lg:text-lg">
+
+          <footer class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-garis px-5 py-4 text-[0.9375rem] text-teks-lembut md:px-7">
             <span>{{ activeDivision.kuotaDibuka ? `${activeDivision.kuotaDibuka} lowongan sedang dibuka di divisi ini.` : 'Belum ada lowongan dibuka di divisi ini.' }}</span>
             <BaseButton
               v-if="activeDivision.kuotaDibuka"
@@ -503,7 +566,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
             >
               Lihat lowongan {{ activeDivision.name }}
             </BaseButton>
-          </div>
+          </footer>
         </div>
       </div>
     </div>

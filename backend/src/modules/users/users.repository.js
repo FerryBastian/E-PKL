@@ -1,9 +1,13 @@
 import { prisma } from '../../config/prisma.js';
 
-const profileInclude = { division: { select: { id: true, name: true } }, school: { select: { id: true, name: true } } };
+const profileInclude = {
+  division: { select: { id: true, name: true } },
+  workshop: { select: { id: true, name: true } },
+  school: { select: { id: true, name: true } },
+};
 const listSelect = {
   id: true, name: true, email: true, phone: true, role: true, isActive: true, emailVerifiedAt: true, approvedAt: true, lastLoginAt: true, createdAt: true,
-  divisionId: true, schoolId: true, ...profileInclude,
+  divisionId: true, workshopId: true, schoolId: true, ...profileInclude,
 };
 
 export const findByEmail = (email, db = prisma) => db.user.findUnique({ where: { email } });
@@ -34,5 +38,6 @@ export const toProfile = (user) => ({
   email: user.email,
   role: user.role,
   division: user.division ?? null,
+  workshop: user.workshop ?? null,
   school: user.school ?? null,
 });

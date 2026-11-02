@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { listRequests } from '../../api/requests';
+import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
@@ -20,7 +21,7 @@ const auth = useAuthStore();
 const isDivisi = auth.hasRole('divisi');
 const statusOptions = ['draft', 'diajukan', 'perlu_revisi', 'disetujui', 'ditolak', 'dibuka', 'terpenuhi'].map((value) => ({ value, label: statusLabel(value) }));
 
-const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
+const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ status, search, page, limit, sort }) => listRequests({ status, search, page, limit, sort }),
   { params: { status: 'status', search: 'cari' }, sort: '-updatedAt' },
 );
@@ -125,13 +126,17 @@ const emptyMessage = computed(() => {
       <template v-else>
         <ul class="divide-y divide-garis md:hidden">
           <li
-            v-for="r in list.items"
+            v-for="(r, i) in list.items"
             :key="r.id"
           >
             <RouterLink
               :to="{ name: 'kebutuhan-detail', params: { id: r.id } }"
-              class="flex flex-col gap-1 p-4 hover:bg-permukaan-2"
+              class="relative flex flex-col gap-1 py-4 pr-4 pl-12 hover:bg-permukaan-2"
             >
+              <span
+                class="absolute left-4 top-4 text-sm tabular-nums text-teks-samar"
+                aria-hidden="true"
+              >{{ offset + i + 1 }}</span>
               <span class="flex items-center justify-between gap-3">
                 <StatusChip :value="r.status" />
                 <span
@@ -153,6 +158,12 @@ const emptyMessage = computed(() => {
           <table class="w-full text-left text-sm">
             <thead class="bg-permukaan-2 text-teks-lembut">
               <tr>
+                <th
+                  scope="col"
+                  class="w-12 px-3 py-2 text-right font-medium"
+                >
+                  No
+                </th>
                 <th
                   scope="col"
                   class="px-3 py-2 font-medium"
@@ -193,10 +204,13 @@ const emptyMessage = computed(() => {
             </thead>
             <tbody class="divide-y divide-garis">
               <tr
-                v-for="r in list.items"
+                v-for="(r, i) in list.items"
                 :key="r.id"
                 class="align-top hover:bg-permukaan-2"
               >
+                <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
+                  {{ offset + i + 1 }}
+                </td>
                 <td class="px-3 py-2">
                   <StatusChip :value="r.status" />
                   <span
@@ -242,6 +256,10 @@ const emptyMessage = computed(() => {
       v-if="isDivisi"
       v-model:open="formOpen"
       @saved="load"
+    />
+    <DetailOutlet
+      list="kebutuhan"
+      @closed="load"
     />
   </div>
 </template>

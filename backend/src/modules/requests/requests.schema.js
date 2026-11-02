@@ -25,6 +25,8 @@ const fields = {
   persyaratan: optionalText(4000),
   batasPendaftaran: date.nullable().optional(),
   majorIds: z.array(id).max(30).transform((ids) => [...new Set(ids)]),
+  // Jurusan yang belum ada di daftar, diketik PIC di form. Spasi berlebih dirapikan; huruf besar/kecil dicocokkan di service.
+  majorNames: z.array(z.string().trim().min(2).max(120).transform((name) => name.replace(/\s+/g, ' '))).max(10).optional(),
 };
 export const createRequestBody = z.object(fields);
 export const updateRequestBody = z.object(fields).partial()

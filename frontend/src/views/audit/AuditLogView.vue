@@ -13,7 +13,7 @@ import { roleLabels } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 
 const LIMIT = 30;
-const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
+const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ entity, from, to, search, page, limit }) => listAuditLogs({ entity, from, to, search, page, limit, sort: '-createdAt' }),
   { params: { entity: 'data', from: 'dari', to: 'sampai', search: 'cari' }, limit: LIMIT },
 );
@@ -36,8 +36,9 @@ const entities = {
   orientation_attendees: { label: 'Kehadiran pembekalan' },
   mou: { label: 'MOU' },
   users: { label: 'Pengguna' },
+  majors: { label: 'Jurusan' },
   settings: { label: 'Pengaturan' },
-  notification_outbox: { label: 'Notifikasi' },
+  notification_outbox: { label: 'Pesan keluar' },
 };
 const entityOptions = [{ value: '', label: 'Semua data' }, ...Object.entries(entities).map(([value, e]) => ({ value, label: e.label }))];
 const actionLabels = {
@@ -181,10 +182,14 @@ const actor = (entry) => (entry.user ? `${entry.user.name} (${roleLabels[entry.u
       <template v-else>
         <ul class="divide-y divide-garis">
           <li
-            v-for="entry in list.items"
+            v-for="(entry, i) in list.items"
             :key="entry.id"
-            class="flex flex-col gap-2 px-4 py-3 md:grid md:grid-cols-[11rem_1fr] md:gap-x-6 md:px-6"
+            class="relative flex flex-col gap-2 pr-4 pl-12 py-3 md:grid md:grid-cols-[11rem_1fr] md:gap-x-6 md:pr-6 md:pl-16"
           >
+            <span
+              class="absolute left-4 top-3 text-sm tabular-nums text-teks-samar md:left-6"
+              aria-hidden="true"
+            >{{ offset + i + 1 }}</span>
             <span class="text-sm tabular-nums text-teks-lembut">{{ formatDateTime(entry.createdAt) }}</span>
             <div class="flex min-w-0 flex-col gap-1">
               <p class="text-sm text-teks">

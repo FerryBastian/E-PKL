@@ -6,10 +6,11 @@ import BaseButton from './BaseButton.vue';
 
 // <dialog> bawaan browser: fokus terkunci di dalam dialog dan Escape menutup tanpa kode tambahan.
 // `size="lg"` untuk formulir: lebar 768px, layar penuh di bawah 768px, isi digulir di antara judul dan footer.
+// `size="xl"` untuk detail data (DetailOutlet): lebar 1152px setinggi layar, latar isi `dasar` seperti halaman.
 // `dirty` menahan penutupan (Escape atau tombol tutup) sampai pengguna memastikan isiannya boleh dibuang.
 const props = defineProps({
   title: { type: String, required: true },
-  size: { type: String, default: 'md', validator: (v) => ['md', 'lg'].includes(v) },
+  size: { type: String, default: 'md', validator: (v) => ['md', 'lg', 'xl'].includes(v) },
   dirty: { type: Boolean, default: false },
 });
 const open = defineModel('open', { type: Boolean, default: false });
@@ -61,6 +62,7 @@ function onClose() {
 const sizeClasses = {
   md: 'max-w-lg',
   lg: 'max-w-3xl max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none',
+  xl: 'max-w-6xl md:h-[calc(100dvh-4rem)] max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none',
 };
 </script>
 
@@ -114,7 +116,10 @@ const sizeClasses = {
         </BaseButton>
       </div>
     </div>
-    <div class="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+    <div
+      class="min-h-0 flex-1 overflow-y-auto p-4 md:p-6"
+      :class="{ 'bg-dasar': size === 'xl' }"
+    >
       <slot />
     </div>
     <div

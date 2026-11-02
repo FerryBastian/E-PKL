@@ -41,8 +41,8 @@
 
 | Fitur | Alasan |
 |---|---|
-| Absensi, izin, lost time, rekap worktime | Ada di DBIS |
-| Penilaian akhir | Ada di DBIS |
+| Pencatatan absensi, izin, lost time, rekap worktime | Ada di DBIS. E-PKL hanya **menampilkannya** ke instansi (Monitoring siswa, bagian 8) |
+| Pengisian penilaian | Ada di DBIS. E-PKL hanya **menampilkannya** ke instansi |
 | Surat pernyataan digital | Ada di DBIS |
 | Chat HR | Ada di DBIS |
 | Perhitungan dan pembayaran uang saku, pemotongan e-meterai | Belum ada aturan dan tarif **[DITUNDA]** |
@@ -172,11 +172,11 @@ Pola per modul backend: `routes -> controller -> service -> repository`. Aturan 
 | `admin` | Akun | Kelola pengguna, peran, template, parameter (settings), lihat audit log |
 | `hrd` | Akun | Review kuota, seleksi, penempatan, master data, pembekalan, MOU, surat, monitoring |
 | `divisi` | Akun | Ajukan kebutuhan, lihat peserta divisinya sendiri, setujui perpanjangan (sesuai divisinya) |
-| `pemohon` | Akun perwakilan instansi lewat **Masuk dengan Google** (atau email dan kata sandi), tanpa persetujuan HRD, lalu mengisi **identitas instansi** sekali | Guru, BKK, atau bagian kerja sama. Sebelum memakai aplikasi wajib menautkan akun ke satu sekolah/kampus (dicari dari sumber data sekolah/kampus atau diisi manual). Mendaftarkan siswa dari instansinya ke lowongan (banyak siswa, satu surat resmi). Semua akun dari instansi yang sama melihat seluruh pengajuan instansi itu di menu Pengajuan PKL |
+| `pemohon` | Akun perwakilan instansi lewat **Masuk dengan Google** (atau email dan kata sandi), tanpa persetujuan HRD, lalu mengisi **identitas instansi** sekali | Guru, BKK, atau bagian kerja sama. Sebelum memakai aplikasi wajib menautkan akun ke satu sekolah/kampus (dicari dari sumber data sekolah/kampus atau diisi manual). Mendaftarkan siswa dari instansinya ke lowongan (banyak siswa, satu surat resmi). Semua akun dari instansi yang sama melihat seluruh pengajuan instansi itu di menu Pengajuan PKL, dan memantau siswanya yang sedang atau sudah PKL di menu **Monitoring siswa** (absensi, izin, lost time, dan penilaian dari DBIS) |
 
 Aturan:
 
-- Middleware `authorize(...roles)` di setiap route, ditambah **scoping data** di service: Divisi hanya melihat data divisinya, pemohon hanya melihat pengajuan instansinya (`applications.school_id = users.school_id`).
+- Middleware `authorize(...roles)` di setiap route, ditambah **scoping data** di service: Divisi hanya melihat data divisinya, pemohon hanya melihat pengajuan instansinya (`applications.school_id = users.school_id`) dan siswanya yang berstatus Aktif atau Selesai (`participants.school_id = users.school_id`).
 - Portal publik (daftar kuota) tidak butuh login dan hanya menampilkan field aman: divisi/area penempatan, jurusan, sisa kuota, periode, persyaratan, batas pendaftaran. Jangan tampilkan PIC, alasan kebutuhan, atau data peserta lain.
 - Tautan siswa memakai token acak, disimpan dalam bentuk **hash**, punya masa berlaku, dan terbatas pada satu tujuan (`data_diri` atau `status_pengajuan`).
 - **Peran `sekolah` dan `siswa` digabung menjadi `pemohon`** (keputusan pengguna, 2026-11-02; migration `akun_pemohon`). Workflow resmi tidak mewajibkan akun sekolah dibuat atau disetujui HRD; keabsahan pengajuan jalur sekolah dinilai HRD dari surat resmi yang diunggah. Registrasi akun sekolah, verifikasi email sekolah, dan halaman persetujuan Akun sekolah dihapus. Akun sekolah lama dipindah menjadi pemohon; pengajuan yang pernah dikirimnya tetap tertaut lewat `submitted_by_user_id`.
@@ -197,7 +197,7 @@ Gunakan `id` (`Int @default(autoincrement())`), `created_at`, `updated_at`, dan 
 
 | Tabel | Kolom pokok |
 |---|---|
-| `users` | name, email (unik), password_hash, role, division_id?, school_id?, is_active, email_verified_at |
+| `users` | name, email (unik), password_hash, role, division_id?, workshop_id? (workshop tempat PIC Divisi bekerja, harus di divisinya), school_id?, is_active, email_verified_at |
 | `divisions` | name, is_active |
 | `workshops` | division_id, name, is_active |
 | `majors` | name |
@@ -428,6 +428,13 @@ Aturan:
 - Mulai dengan `mock`. Semua panggilan DBIS lewat outbox/retry dan dicatat di `dbis_sync_logs`.
 - Status aktivasi bisa diubah HRD secara manual (`orientation_attendees.dbis_status`) selama integrasi API belum ada.
 - Data yang dikirim ke DBIS: akun peserta, penempatan, periode, notifikasi. Data yang diterima kembali (absensi, lost time, nilai) **tidak** disimpan di sistem ini pada fase ini.
+- **Monitoring siswa untuk instansi (keputusan pengguna, 2026-11-02):** akun instansi melihat absensi harian (status, jam masuk/pulang), izin/sakit/cuti, lost time, dan penilaian (berkala dan nilai akhir) setiap siswanya.
+  - Data **dibaca langsung dari DBIS saat halaman dibuka** lewat adapter `getActivity(participant, { from, to, today })`, per bulan dalam periode PKL, dan tidak disimpan.
+  - Setiap pembacaan dicatat di `dbis_sync_logs` (arah `masuk`) hanya dengan rentang tanggal dan jumlah baris, bukan isinya.
+  - Mode `mock` mengembalikan data contoh yang tetap sama per peserta dan tanggal, untuk pengembangan dan demo.
+  - Mode `manual` menyatakan data belum tersambung (`supportsActivity: false`).
+  - Mode `api` diisi setelah dokumentasi API DBIS tersedia; bila DBIS gagal dihubungi, endpoint menjawab 503 `DBIS_UNAVAILABLE`.
+- **Rencana (keputusan pengguna, 2026-11-02):** DBIS memiliki data karyawan beserta divisi dan workshopnya. Setelah tersambung, divisi dan workshop akun PIC Divisi diisi dari data karyawan itu, sehingga form kebutuhan PKL terisi otomatis. Sampai saat itu admin mengisi `users.division_id` dan `users.workshop_id` di menu Pengguna. Form kebutuhan sudah memakai kedua kolom ini, jadi sinkronisasi DBIS nanti cukup mengisi kolomnya.
 
 ---
 

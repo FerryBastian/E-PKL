@@ -5,6 +5,7 @@ import Close from '@carbon/icons/es/close/20';
 import Menu from '@carbon/icons/es/menu/20';
 import AppIcon from '../components/AppIcon';
 import BackButton from '../components/BackButton.vue';
+import OutboxAlert from '../components/OutboxAlert.vue';
 import RoleSwitcher from '../components/RoleSwitcher.vue';
 import SidebarNav from '../components/SidebarNav.vue';
 import UserMenu from '../components/UserMenu.vue';
@@ -65,9 +66,11 @@ watch(() => route.fullPath, closeDrawer);
           v-if="showBack"
           compact
         />
-        <h1 class="min-w-0 flex-1 truncate text-xl font-semibold md:text-2xl">
+        <!-- Di HP bilah atas memuat Menu, Kembali, dan beberapa ikon, jadi judul boleh dua baris alih-alih terpotong. -->
+        <h1 class="min-w-0 flex-1 text-lg font-semibold leading-tight max-md:line-clamp-2 md:truncate md:text-2xl">
           {{ title }}
         </h1>
+        <OutboxAlert v-if="auth.hasRole('admin', 'hrd')" />
         <RoleSwitcher
           v-if="auth.user?.roleSwitch"
           :key="auth.user.roleSwitch.actor.id"

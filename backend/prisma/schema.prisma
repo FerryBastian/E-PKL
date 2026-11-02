@@ -203,6 +203,8 @@ model User {
   passwordHash    String    @map("password_hash")
   role            Role
   divisionId      Int?      @map("division_id")
+  // Workshop tempat PIC Divisi bekerja; mengisi otomatis form kebutuhan. Diisi admin, kelak dari data karyawan DBIS.
+  workshopId      Int?      @map("workshop_id")
   schoolId        Int?      @map("school_id")
   isActive        Boolean   @default(true) @map("is_active")
   emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
@@ -218,6 +220,7 @@ model User {
   createdBy       Int?      @map("created_by")
 
   division         Division?          @relation(fields: [divisionId], references: [id])
+  workshop         Workshop?          @relation(fields: [workshopId], references: [id])
   school           School?            @relation(fields: [schoolId], references: [id])
   refreshTokens    RefreshToken[]
   files            File[]
@@ -283,6 +286,7 @@ model Workshop {
   division     Division           @relation(fields: [divisionId], references: [id])
   requests     PlacementRequest[]
   participants Participant[]
+  users        User[]
 
   @@unique([divisionId, name])
   @@map("workshops")

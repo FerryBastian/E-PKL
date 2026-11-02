@@ -27,7 +27,7 @@ const currentPeriod = (() => {
   return `${next[0]}-${String(next[1]).padStart(2, '0')}`;
 })();
 
-const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
+const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   (f) => listReport(f.jenis || 'berjalan', {
     year: f.tahun || thisYear, period: f.periode || currentPeriod, divisionId: f.divisionId, schoolId: f.schoolId, status: f.status, search: f.search, page: f.page, limit: f.limit,
   }),
@@ -245,10 +245,14 @@ async function download(format) {
       <template v-else>
         <ul class="divide-y divide-garis md:hidden">
           <li
-            v-for="p in list.items"
+            v-for="(p, i) in list.items"
             :key="p.id"
-            class="flex flex-col gap-1 p-4"
+            class="relative flex flex-col gap-1 py-4 pr-4 pl-12"
           >
+            <span
+              class="absolute left-4 top-4 text-sm tabular-nums text-teks-samar"
+              aria-hidden="true"
+            >{{ offset + i + 1 }}</span>
             <span class="flex items-center justify-between gap-3">
               <span class="font-medium text-teks">{{ p.nama }}</span>
               <StatusChip :value="p.status" />
@@ -262,6 +266,12 @@ async function download(format) {
           <table class="w-full min-w-[60rem] text-left text-sm">
             <thead class="bg-permukaan-2 text-teks-lembut">
               <tr>
+                <th
+                  scope="col"
+                  class="w-12 px-3 py-2 text-right font-medium"
+                >
+                  No
+                </th>
                 <th
                   scope="col"
                   class="sticky left-0 bg-permukaan-2 px-3 py-2 font-medium"
@@ -308,10 +318,13 @@ async function download(format) {
             </thead>
             <tbody class="divide-y divide-garis">
               <tr
-                v-for="p in list.items"
+                v-for="(p, i) in list.items"
                 :key="p.id"
                 class="hover:bg-permukaan-2"
               >
+                <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
+                  {{ offset + i + 1 }}
+                </td>
                 <td class="sticky left-0 bg-permukaan px-3 py-2">
                   <RouterLink
                     v-if="isStaff"

@@ -39,6 +39,29 @@ describe('state machine pengajuan (instruksi 6.1)', () => {
   });
 });
 
+describe('jurusan baru dari form kebutuhan', () => {
+  it('langsung masuk daftar jurusan; nama yang sama memakai jurusan yang ada, yang nonaktif diaktifkan lagi', async () => {
+    const ctx = await setup();
+    const created = await api().post('/api/v1/requests').set(auth(ctx.divisi.token))
+      .send(complete(ctx, { majorNames: ['  teknik   mesin ', 'Desain Komunikasi  Visual'] }));
+    expect(created.status).toBe(201);
+    expect(created.body.data.majors.map((m) => m.name)).toEqual(['Desain Komunikasi Visual', 'Teknik Mesin']);
+    expect(await prisma.major.count()).toBe(3);
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'majors', action: 'create' } });
+    expect(log).toMatchObject({ userId: ctx.divisi.user.id, newValue: { name: 'Desain Komunikasi Visual' } });
+
+    await prisma.major.update({ where: { id: ctx.major2.id }, data: { isActive: false } });
+    const updated = await api().patch(`/api/v1/requests/${created.body.data.id}`).set(auth(ctx.divisi.token)).send({ majorNames: ['TEKNIK ELEKTRO'] });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.majors.map((m) => m.name)).toEqual(['Desain Komunikasi Visual', 'Teknik Elektro', 'Teknik Mesin']);
+    expect((await prisma.major.findUnique({ where: { id: ctx.major2.id } })).isActive).toBe(true);
+
+    const tooShort = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx, { majorNames: [' x '] }));
+    expect(tooShort.status).toBe(400);
+    expect(await prisma.major.count()).toBe(3);
+  });
+});
+
 describe('alur pengajuan sampai kuota dibuka', () => {
   it('Draft, Diajukan, Perlu Revisi, Diajukan, Disetujui, Dibuka, Terpenuhi', async () => {
     const ctx = await setup();

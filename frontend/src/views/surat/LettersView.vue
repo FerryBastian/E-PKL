@@ -25,7 +25,7 @@ import { useUrlList } from '../../lib/use-url-list';
 const toast = useToastStore();
 const statusOptions = [{ value: 'draft', label: 'Draft' }, { value: 'disetujui', label: 'Disetujui' }, { value: 'terkirim', label: 'Terkirim' }];
 const typeOptions = [{ value: '', label: 'Semua jenis' }, ...Object.entries(letterTypeLabels).map(([value, label]) => ({ value, label }))];
-const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
+const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ type, status, search, page, limit }) => listLetters({ type, status, search, page, limit, sort: '-createdAt' }),
   { params: { type: 'jenis', status: 'status', search: 'cari' } },
 );
@@ -194,10 +194,14 @@ async function download(letter) {
       <template v-else>
         <ul class="divide-y divide-garis">
           <li
-            v-for="letter in list.items"
+            v-for="(letter, i) in list.items"
             :key="letter.id"
-            class="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:gap-4 md:px-6"
+            class="relative flex flex-col gap-2 pr-4 pl-12 py-3 md:flex-row md:items-center md:gap-4 md:pr-6 md:pl-16"
           >
+            <span
+              class="absolute left-4 top-3 text-sm tabular-nums text-teks-samar md:left-6"
+              aria-hidden="true"
+            >{{ offset + i + 1 }}</span>
             <div class="flex flex-1 flex-col gap-0.5">
               <span class="font-mono text-sm text-teks">{{ letter.nomor }}</span>
               <span class="text-sm text-teks">

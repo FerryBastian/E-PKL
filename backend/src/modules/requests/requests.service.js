@@ -82,6 +82,29 @@ function checkDates({ periodeMulai, periodeSelesai, batasPendaftaran }, { requir
   if (details.length) throw invalid(details);
 }
 
+// Jurusan baru yang diketik PIC langsung masuk daftar jurusan (keputusan pengguna 2026-11-02); HRD tetap bisa mengganti
+// nama atau menonaktifkannya di Referensi. Nama yang sama tanpa memandang huruf besar/kecil memakai jurusan yang sudah
+// ada, dan jurusan nonaktif dengan nama itu diaktifkan lagi. Mengembalikan id jurusan sesuai urutan nama.
+async function resolveMajorNames(tx, names, user) {
+  const ids = [];
+  for (const name of names ?? []) {
+    const existing = await repository.findMajorByName(name, tx);
+    if (existing && !existing.isActive) {
+      await repository.activateMajor(existing.id, tx);
+      await audit.log(tx, { entity: 'majors', entityId: existing.id, action: 'update', oldValue: { isActive: false }, newValue: { isActive: true }, userId: user.id });
+    }
+    if (existing) {
+      ids.push(existing.id);
+      continue;
+    }
+    const created = await repository.createMajor({ name, createdBy: user.id }, tx);
+    await audit.log(tx, { entity: 'majors', entityId: created.id, action: 'create', newValue: { name: created.name }, userId: user.id });
+    ids.push(created.id);
+  }
+  return ids;
+}
+const mergeIds = (...lists) => [...new Set(lists.flat())];
+
 const auditFields = (r) => ({ status: r.status, jumlah: r.jumlah, batasPendaftaran: r.batasPendaftaran, reviewNote: r.reviewNote });
 
 // Email selalu; DBIS bila mode adapter mendukung notifikasi (instruksi bagian 9).
@@ -130,11 +153,13 @@ export const get = async (id, user) => withComputed(await getScoped(id, user));
 
 export async function create(body, user) {
   if (!user.divisionId) throw new AppError('Akun Anda belum terhubung ke divisi. Hubungi admin.', 409, 'INVALID_STATE');
-  const data = { ...body, divisionId: user.divisionId };
+  const { majorNames, ...rest } = body;
+  const data = { ...rest, divisionId: user.divisionId };
   await checkReferences(data);
   checkDates(data);
   const request = await prisma.$transaction(async (tx) => {
-    const created = await repository.create({ ...data, picUserId: user.id, status: 'draft', createdBy: user.id }, tx);
+    const majorIds = mergeIds(data.majorIds, await resolveMajorNames(tx, majorNames, user));
+    const created = await repository.create({ ...data, majorIds, picUserId: user.id, status: 'draft', createdBy: user.id }, tx);
     await audit.log(tx, { entity: 'placement_requests', entityId: created.id, action: 'create', newValue: auditFields(created), userId: user.id });
     return created;
   });
@@ -146,9 +171,15 @@ export async function update(id, body, user) {
   if (!EDITABLE.includes(current.status)) {
     throw new AppError('Pengajuan hanya bisa diubah saat berstatus Draft atau Perlu Revisi.', 409, 'INVALID_STATE');
   }
-  await checkReferences({ divisionId: current.divisionId, workshopId: body.workshopId, majorIds: body.majorIds });
-  checkDates({ ...current, ...body });
-  return withComputed(await prisma.$transaction((tx) => repository.update(id, body, tx)));
+  const { majorNames, ...data } = body;
+  await checkReferences({ divisionId: current.divisionId, workshopId: data.workshopId, majorIds: data.majorIds });
+  checkDates({ ...current, ...data });
+  return withComputed(await prisma.$transaction(async (tx) => {
+    if (majorNames?.length) {
+      data.majorIds = mergeIds(data.majorIds ?? current.majors.map((m) => m.id), await resolveMajorNames(tx, majorNames, user));
+    }
+    return repository.update(id, data, tx);
+  }));
 }
 
 export async function submit(id, user) {

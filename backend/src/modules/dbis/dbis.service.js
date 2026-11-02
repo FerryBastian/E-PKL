@@ -30,6 +30,25 @@ export const sendNotification = (db, { email, title, body, outboxId }) => call(d
   direction: 'keluar', entity: 'notification_outbox', entityId: outboxId, request: { mode: dbisMode(), action: 'sendNotification', email, title },
 }, () => dbisAdapter().sendNotification({ email, title, body }));
 
+export const supportsActivity = () => dbisAdapter().supportsActivity;
+
+// Absensi, izin, lost time, dan penilaian peserta dibaca langsung dari DBIS dan tidak disimpan. Log hanya mencatat
+// rentang yang diminta dan jumlah baris yang diterima, bukan isinya.
+export const fetchActivity = async (participant, range) => {
+  const request = { mode: dbisMode(), action: 'getActivity', kodePeserta: participant.kodePeserta, from: range.from, to: range.to };
+  try {
+    const activity = await dbisAdapter().getActivity(participant, range);
+    await repository.log({
+      direction: 'masuk', entity: 'participants', entityId: participant.id, status: 'sukses', request,
+      response: { absensi: activity.attendance.length, izin: activity.leaves.length, penilaian: activity.scores.evaluations.length },
+    });
+    return activity;
+  } catch (error) {
+    await repository.log({ direction: 'masuk', entity: 'participants', entityId: participant.id, status: 'gagal', request, response: { error: error.message } });
+    throw error;
+  }
+};
+
 // Peserta yang perlu didaftarkan di DBIS secara manual: Data Lengkap atau Siap Mulai yang belum aktif.
 export async function exportCsv(user) {
   const rows = await participants.findForDbisExport();

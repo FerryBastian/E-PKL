@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { listSchools } from '../../api/schools';
+import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
@@ -22,7 +23,7 @@ const mouOptions = [
   { value: 'tidak_aktif', label: 'Tanpa MOU aktif' },
 ];
 
-const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
+const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ mou, search, page, limit, sort }) => listSchools({ mou, search, page, limit, sort }),
   { params: { mou: 'mou', search: 'cari' }, sort: 'name' },
 );
@@ -126,13 +127,17 @@ const emptyMessage = () => {
       <template v-else>
         <ul class="divide-y divide-garis">
           <li
-            v-for="school in list.items"
+            v-for="(school, i) in list.items"
             :key="school.id"
           >
             <RouterLink
               :to="{ name: 'sekolah-detail', params: { id: school.id } }"
-              class="flex flex-col gap-1 px-4 py-3 transition-colors duration-150 hover:bg-permukaan-2 md:flex-row md:items-center md:gap-4 md:px-6"
+              class="relative flex flex-col gap-1 pr-4 pl-12 py-3 transition-colors duration-150 hover:bg-permukaan-2 md:flex-row md:items-center md:gap-4 md:pr-6 md:pl-16"
             >
+              <span
+                class="absolute left-4 top-3 text-sm tabular-nums text-teks-samar md:left-6"
+                aria-hidden="true"
+              >{{ offset + i + 1 }}</span>
               <span class="flex-1">
                 <span class="block font-medium text-primer">{{ school.name }}</span>
                 <span class="block text-sm text-teks-lembut">{{ schoolTypeLabels[school.type] }}<template v-if="school.city">, {{ school.city }}</template><template v-if="school.contactName">, kontak {{ school.contactName }}</template><template v-if="school.selfRegistered">. Didaftarkan instansi</template></span>
@@ -156,6 +161,10 @@ const emptyMessage = () => {
     <SchoolCreateDialog
       v-model:open="formOpen"
       @saved="load"
+    />
+    <DetailOutlet
+      list="sekolah"
+      @closed="load"
     />
   </div>
 </template>

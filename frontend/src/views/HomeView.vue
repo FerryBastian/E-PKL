@@ -7,6 +7,14 @@ import { listParticipants } from '../api/participants';
 import { listRequests } from '../api/requests';
 import { expiringMou } from '../api/schools';
 import { computed, onMounted, reactive, ref } from 'vue';
+import Calendar from '@carbon/icons/es/calendar/20';
+import Education from '@carbon/icons/es/education/20';
+import Events from '@carbon/icons/es/events/20';
+import Identification from '@carbon/icons/es/identification/20';
+import ListChecked from '@carbon/icons/es/list--checked/20';
+import Email from '@carbon/icons/es/email/20';
+import Report from '@carbon/icons/es/report/20';
+import TaskApproved from '@carbon/icons/es/task--approved/20';
 import QueueCard from '../components/QueueCard.vue';
 import { formatDate, formatDateLong, formatDateTime, formatNumber } from '../lib/format';
 import { useAuthStore } from '../stores/auth';
@@ -76,8 +84,9 @@ const metrics = computed(() => {
   ];
 });
 
-// Kalimat pembuka menjumlahkan isi antrean setelah semuanya selesai dimuat.
-const queueCount = isStaff ? 10 : isDivisi ? 4 : 0;
+// Kalimat pembuka menjumlahkan isi antrean setelah semuanya selesai dimuat. Angkanya harus sama dengan jumlah QueueCard
+// per peran di template; bila lebih, kalimat tertahan di "Memuat antrean…".
+const queueCount = isStaff ? 9 : isDivisi ? 4 : 0;
 const totals = reactive({});
 const onLoaded = (key, total) => { totals[key] = total; };
 const summary = computed(() => {
@@ -156,10 +165,13 @@ const summary = computed(() => {
       Halo, {{ auth.user.name }}.{{ summary ? ` ${summary}` : '' }}
     </p>
 
-    <div class="grid items-start gap-4 lg:gap-6 xl:grid-cols-2">
+    <!-- Kartu sebaris sama tinggi (grid meregangkan isinya); antrean kosong pindah ke akhir lewat order-last. -->
+    <div class="grid gap-4 lg:gap-6 xl:grid-cols-2">
       <template v-if="isStaff">
         <QueueCard
           title="Perpanjangan menunggu persetujuan HRD"
+          tone="warn"
+          :icon="Calendar"
           :load="extensionsWith('disetujui_divisi')"
           :to="{ name: 'perpanjangan' }"
           link-label="Buka Perpanjangan"
@@ -180,6 +192,8 @@ const summary = computed(() => {
 
         <QueueCard
           title="Pelamar baru belum diproses"
+          tone="warn"
+          :icon="TaskApproved"
           :load="applicantsWith('pengajuan_masuk')"
           :to="{ name: 'seleksi', query: { status: 'pengajuan_masuk' } }"
           link-label="Buka di Seleksi pelamar"
@@ -200,6 +214,8 @@ const summary = computed(() => {
 
         <QueueCard
           title="Tahap interview"
+          tone="info"
+          :icon="TaskApproved"
           :load="applicantsWith('interview')"
           :to="{ name: 'seleksi', query: { status: 'interview' } }"
           link-label="Buka di Seleksi pelamar"
@@ -220,6 +236,8 @@ const summary = computed(() => {
 
         <QueueCard
           title="Dokumen peserta menunggu verifikasi"
+          tone="warn"
+          :icon="Identification"
           :load="loadDocuments"
           :to="{ name: 'peserta', query: { dokumen: 'menunggu' } }"
           link-label="Buka di Master Data"
@@ -240,6 +258,8 @@ const summary = computed(() => {
 
         <QueueCard
           title="Data lengkap, belum diundang pembekalan"
+          tone="warn"
+          :icon="Events"
           :load="loadNeedOrientation"
           :to="{ name: 'pembekalan' }"
           link-label="Buka Pembekalan"
@@ -260,6 +280,8 @@ const summary = computed(() => {
 
         <QueueCard
           title="Pengajuan kebutuhan menunggu review"
+          tone="warn"
+          :icon="ListChecked"
           :load="requestsWith('diajukan', 'submittedAt')"
           :to="{ name: 'kebutuhan', query: { status: 'diajukan' } }"
           loading-message="Memuat pengajuan yang menunggu review…"
@@ -279,6 +301,8 @@ const summary = computed(() => {
 
         <QueueCard
           title="Disetujui, kuota belum dibuka"
+          tone="info"
+          :icon="ListChecked"
           :load="requestsWith('disetujui', 'updatedAt')"
           :to="{ name: 'kebutuhan', query: { status: 'disetujui' } }"
           loading-message="Memuat pengajuan yang sudah disetujui…"
@@ -298,6 +322,8 @@ const summary = computed(() => {
 
         <QueueCard
           title="MOU berakhir dalam 90 hari"
+          tone="warn"
+          :icon="Education"
           :load="loadExpiring"
           :to="{ name: 'sekolah', query: { mou: 'akan_berakhir' } }"
           link-label="Buka di Sekolah dan MOU"
@@ -317,13 +343,15 @@ const summary = computed(() => {
         </QueueCard>
 
         <QueueCard
-          title="Notifikasi gagal"
+          title="Pesan keluar gagal"
+          tone="bahaya"
+          :icon="Email"
           :load="loadFailed"
-          :to="{ name: 'notifikasi', query: { status: 'failed' } }"
-          link-label="Buka di Notifikasi"
-          loading-message="Memuat notifikasi gagal…"
-          empty-message="Tidak ada notifikasi gagal. Email yang sudah masuk antrean terkirim atau masih menunggu giliran."
-          @loaded="onLoaded('Notifikasi gagal', $event)"
+          :to="{ name: 'pesan-keluar', query: { status: 'failed' } }"
+          link-label="Buka di Pesan keluar"
+          loading-message="Memuat pesan keluar yang gagal…"
+          empty-message="Tidak ada pesan keluar yang gagal. Email yang sudah masuk antrean terkirim atau masih menunggu giliran."
+          @loaded="onLoaded('Pesan keluar gagal', $event)"
         >
           <template #item="{ item }">
             <div class="flex flex-col gap-0.5 px-4 py-3 md:px-6">
@@ -338,6 +366,8 @@ const summary = computed(() => {
       <template v-else-if="isDivisi">
         <QueueCard
           title="Perpanjangan menunggu persetujuan Anda"
+          tone="warn"
+          :icon="Calendar"
           :load="extensionsWith('diajukan')"
           :to="{ name: 'perpanjangan' }"
           link-label="Buka Perpanjangan"
@@ -358,6 +388,8 @@ const summary = computed(() => {
 
         <QueueCard
           title="Peserta selesai dalam 14 hari"
+          tone="info"
+          :icon="Report"
           :load="loadEndingSoon"
           :to="{ name: 'laporan' }"
           link-label="Buka Data PKL"
@@ -375,6 +407,8 @@ const summary = computed(() => {
 
         <QueueCard
           title="Pengajuan perlu revisi"
+          tone="warn"
+          :icon="ListChecked"
           :load="requestsWith('perlu_revisi', '-updatedAt')"
           :to="{ name: 'kebutuhan', query: { status: 'perlu_revisi' } }"
           loading-message="Memuat pengajuan yang perlu direvisi…"
@@ -394,6 +428,8 @@ const summary = computed(() => {
 
         <QueueCard
           title="Draft belum diajukan"
+          tone="netral"
+          :icon="ListChecked"
           :load="requestsWith('draft', '-updatedAt')"
           :to="{ name: 'kebutuhan', query: { status: 'draft' } }"
           loading-message="Memuat draft pengajuan…"

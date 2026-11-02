@@ -288,6 +288,11 @@ async function run(password) {
   const maintenance = await account('maintenance@epkl.test', 'Bagus Wirawan', 'divisi', password, { divisionId: D.Maintenance.id });
   const qc = await account('qc@epkl.test', 'Ratna Sari Dewi', 'divisi', password, { divisionId: D['Quality Control'].id });
   const logistik = await account('logistik@epkl.test', 'Yudi Hartono', 'divisi', password, { divisionId: D.Logistik.id });
+  // Workshop tempat PIC bekerja (kelak dari data karyawan DBIS); hanya mengisi akun yang belum punya workshop.
+  const picWorkshops = { 'maintenance@epkl.test': 'WS Mekanik', 'qc@epkl.test': 'WS Inspeksi', 'logistik@epkl.test': 'WS Gudang' };
+  for (const [email, workshop] of Object.entries(picWorkshops)) {
+    await prisma.user.updateMany({ where: { email, workshopId: null }, data: { workshopId: W[workshop].id } });
+  }
 
   const contact = await prisma.setting.findUnique({ where: { key: 'hrd_contact' } });
   if (!contact?.value?.email) await prisma.setting.update({ where: { key: 'hrd_contact' }, data: { value: { email: 'hrd@epkl.test', phone: '021-5550-1234' } } });

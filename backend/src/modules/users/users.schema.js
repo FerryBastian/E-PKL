@@ -17,10 +17,12 @@ export const createUserBody = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
   role,
   divisionId: optionalId,
+  workshopId: optionalId,
 });
 export const updateUserBody = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   role: role.optional(),
   divisionId: optionalId,
+  workshopId: optionalId,
   isActive: z.boolean().optional(),
 }).refine((body) => Object.keys(body).length > 0, { message: 'Tidak ada perubahan yang dikirim.' });

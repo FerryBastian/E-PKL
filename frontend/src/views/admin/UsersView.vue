@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
-import { listDivisions } from '../../api/references';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { listDivisions, listWorkshops } from '../../api/references';
 import { createUser, listUsers, resendPasswordLink, updateUser } from '../../api/users';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
@@ -24,16 +24,19 @@ const roleOptions = Object.entries(roleLabels).map(([value, label]) => ({ value,
 // Akun pemohon dibuat lewat login Google atau pendaftaran, jadi admin hanya membuat akun staf (instruksi bagian 4).
 const staffRoleOptions = roleOptions.filter((option) => option.value !== 'pemohon');
 
-const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
+const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ role, search, page, limit, sort }) => listUsers({ role, search, page, limit, sort }),
   { params: { role: 'peran', search: 'cari' }, sort: 'name' },
 );
 const searchText = ref(filters.value.search);
 
 const divisions = ref([]);
+const workshops = ref([]);
 onMounted(async () => {
   try {
-    divisions.value = (await listDivisions()).items.map((d) => ({ value: d.id, label: d.name }));
+    const [d, w] = await Promise.all([listDivisions(), listWorkshops()]);
+    divisions.value = d.items.map((x) => ({ value: x.id, label: x.name }));
+    workshops.value = w.items.map((x) => ({ value: x.id, label: x.name, divisionId: x.divisionId }));
   } catch {
     // Dropdown kosong; error simpan akan menjelaskan jika pilihan wajib tidak tersedia.
   }
@@ -41,7 +44,13 @@ onMounted(async () => {
 
 const dialog = ref(false);
 const editing = ref(null);
-const form = reactive({ name: '', email: '', role: 'hrd', divisionId: null, isActive: true });
+const form = reactive({ name: '', email: '', role: 'hrd', divisionId: null, workshopId: null, isActive: true });
+// Workshop tempat PIC bekerja mengisi otomatis form kebutuhan (kelak dari data karyawan DBIS). Pilihannya hanya
+// workshop di divisi terpilih; mengganti divisi melepas workshop yang tidak lagi cocok.
+const divisionWorkshops = computed(() => workshops.value.filter((w) => w.divisionId === form.divisionId));
+watch(() => form.divisionId, () => {
+  if (form.workshopId && !divisionWorkshops.value.some((w) => w.value === form.workshopId)) form.workshopId = null;
+});
 const errors = ref({});
 const formError = ref('');
 const saving = ref(false);
@@ -50,7 +59,7 @@ const isApplicant = computed(() => editing.value?.role === 'pemohon');
 
 function openCreate() {
   editing.value = null;
-  Object.assign(form, { name: '', email: '', role: 'hrd', divisionId: null, isActive: true });
+  Object.assign(form, { name: '', email: '', role: 'hrd', divisionId: null, workshopId: null, isActive: true });
   errors.value = {};
   formError.value = '';
   dialog.value = true;
@@ -58,7 +67,7 @@ function openCreate() {
 
 function openEdit(user) {
   editing.value = user;
-  Object.assign(form, { name: user.name, email: user.email, role: user.role, divisionId: user.divisionId, isActive: user.isActive });
+  Object.assign(form, { name: user.name, email: user.email, role: user.role, divisionId: user.divisionId, workshopId: user.workshopId, isActive: user.isActive });
   errors.value = {};
   formError.value = '';
   dialog.value = true;
@@ -70,6 +79,7 @@ async function save() {
   saving.value = true;
   const assignment = {
     divisionId: form.role === 'divisi' ? form.divisionId : null,
+    workshopId: form.role === 'divisi' ? form.workshopId : null,
   };
   try {
     if (editing.value) {
@@ -106,7 +116,7 @@ async function resend(user) {
   }
 }
 
-const placement = (user) => user.division?.name ?? user.school?.name ?? '';
+const placement = (user) => (user.division ? [user.division.name, user.workshop?.name].filter(Boolean).join(', ') : user.school?.name ?? '');
 </script>
 
 <template>
@@ -203,10 +213,14 @@ const placement = (user) => user.division?.name ?? user.school?.name ?? '';
       <template v-else>
         <ul class="divide-y divide-garis md:hidden">
           <li
-            v-for="user in list.items"
+            v-for="(user, i) in list.items"
             :key="user.id"
-            class="flex flex-col gap-1 p-4"
+            class="relative flex flex-col gap-1 py-4 pr-4 pl-12"
           >
+            <span
+              class="absolute left-4 top-4 text-sm tabular-nums text-teks-samar"
+              aria-hidden="true"
+            >{{ offset + i + 1 }}</span>
             <div class="flex items-start justify-between gap-3">
               <span class="font-medium text-teks">{{ user.name }}</span>
               <StatusChip
@@ -244,6 +258,12 @@ const placement = (user) => user.division?.name ?? user.school?.name ?? '';
               <tr>
                 <th
                   scope="col"
+                  class="w-12 px-3 py-2 text-right font-medium"
+                >
+                  No
+                </th>
+                <th
+                  scope="col"
                   class="px-3 py-2 font-medium"
                 >
                   Nama
@@ -270,10 +290,13 @@ const placement = (user) => user.division?.name ?? user.school?.name ?? '';
             </thead>
             <tbody class="divide-y divide-garis">
               <tr
-                v-for="user in list.items"
+                v-for="(user, i) in list.items"
                 :key="user.id"
                 class="align-top hover:bg-permukaan-2"
               >
+                <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
+                  {{ offset + i + 1 }}
+                </td>
                 <td class="px-3 py-2">
                   <span class="font-medium text-teks">{{ user.name }}</span>
                   <StatusChip
@@ -398,6 +421,22 @@ const placement = (user) => user.division?.name ?? user.school?.name ?? '';
             v-model="form.divisionId"
             :options="divisions"
             placeholder="Pilih divisi"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <BaseField
+          v-if="form.role === 'divisi' && form.divisionId"
+          v-slot="field"
+          label="Workshop"
+          optional
+          hint="Workshop tempat PIC bekerja. Form kebutuhan PKL terisi otomatis dengan workshop ini."
+          :error="errors.workshopId"
+        >
+          <SelectInput
+            :id="field.id"
+            v-model="form.workshopId"
+            :options="[{ value: null, label: 'Tidak terikat workshop' }, ...divisionWorkshops]"
             :invalid="field.invalid"
             :described-by="field.describedBy"
           />

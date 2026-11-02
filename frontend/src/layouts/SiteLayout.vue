@@ -1,6 +1,10 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import Laptop from '@carbon/icons/es/laptop/20';
+import Moon from '@carbon/icons/es/moon/20';
+import Sun from '@carbon/icons/es/sun/20';
+import AppIcon from '../components/AppIcon';
 import BrandLogo from '../components/BrandLogo.vue';
 import { useAuthStore } from '../stores/auth';
 import { useCompanyStore } from '../stores/company';
@@ -21,11 +25,13 @@ const sections = [
 ];
 const sectionLink = (hash) => ({ name: 'beranda-publik', hash });
 
-const themeLabel = computed(() => themeOptions.find((o) => o.value === theme.preference)?.label ?? 'Ikuti sistem');
-function cycleTheme() {
-  const order = themeOptions.map((o) => o.value);
-  theme.set(order[(order.indexOf(theme.preference) + 1) % order.length]);
-}
+// Tombol tema berupa ikon (matahari, bulan, laptop untuk ikuti sistem); labelnya ada di aria-label dan tooltip.
+const themeIcons = { light: Sun, dark: Moon, system: Laptop };
+const themeOrder = themeOptions.map((o) => o.value);
+const nextTheme = computed(() => themeOrder[(themeOrder.indexOf(theme.preference) + 1) % themeOrder.length]);
+const labelOf = (value) => themeOptions.find((o) => o.value === value)?.label ?? 'Ikuti sistem';
+const themeTitle = computed(() => `Tema: ${labelOf(theme.preference)}. Ganti ke ${labelOf(nextTheme.value)}`);
+const cycleTheme = () => theme.set(nextTheme.value);
 
 const menuOpen = ref(false);
 const menuButton = ref(null);
@@ -101,6 +107,7 @@ onBeforeUnmount(() => {
 const navButton = 'inline-flex h-11 items-center justify-center rounded-md px-4 text-sm font-medium transition-colors duration-150';
 const ghost = `${navButton} border border-nav-lembut text-nav-teks hover:bg-white/10`;
 const light = `${navButton} bg-nav-teks text-nav hover:bg-white`;
+const themeButton = 'inline-flex size-11 shrink-0 items-center justify-center rounded-md text-nav-teks hover:bg-white/10';
 </script>
 
 <template>
@@ -140,14 +147,16 @@ const light = `${navButton} bg-nav-teks text-nav hover:bg-white`;
             {{ s.label }}
           </RouterLink>
         </nav>
+        <button
+          type="button"
+          :class="themeButton"
+          :aria-label="themeTitle"
+          :title="themeTitle"
+          @click="cycleTheme"
+        >
+          <AppIcon :icon="themeIcons[theme.preference] ?? Laptop" />
+        </button>
         <div class="hidden items-center gap-2 lg:flex">
-          <button
-            type="button"
-            :class="ghost"
-            @click="cycleTheme"
-          >
-            Tema: {{ themeLabel }}
-          </button>
           <RouterLink
             v-if="auth.isAuthenticated"
             :to="{ name: 'beranda' }"
@@ -203,13 +212,6 @@ const light = `${navButton} bg-nav-teks text-nav hover:bg-white`;
           >
             Masuk
           </RouterLink>
-          <button
-            type="button"
-            :class="[ghost, 'col-span-2']"
-            @click="cycleTheme"
-          >
-            Tema: {{ themeLabel }}
-          </button>
         </div>
       </div>
     </header>

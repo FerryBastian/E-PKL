@@ -55,6 +55,9 @@ export const updateStatusIf = (id, fromStatus, data, db) => db.placementRequest.
 });
 
 export const countActiveMajors = (ids, db = prisma) => db.major.count({ where: { id: { in: ids }, isActive: true } });
+export const findMajorByName = (name, db) => db.major.findFirst({ where: { name: { equals: name, mode: 'insensitive' } } });
+export const createMajor = (data, db) => db.major.create({ data });
+export const activateMajor = (id, db) => db.major.update({ where: { id }, data: { isActive: true } });
 
 export const findFilterRows = (where) => prisma.placementRequest.findMany({
   where,

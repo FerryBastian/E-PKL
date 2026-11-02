@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { createProposal, listProposals, listSchools } from '../../api/schools';
+import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
@@ -23,7 +24,7 @@ const route = useRoute();
 const router = useRouter();
 const statusOptions = proposalSteps.map((s) => ({ value: s.key, label: s.label }));
 
-const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
+const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ status, search, page, limit, sort }) => listProposals({ status, search, page, limit, sort }),
   { params: { status: 'status', search: 'cari' }, sort: '-updatedAt' },
 );
@@ -157,13 +158,17 @@ async function save() {
       <template v-else>
         <ul class="divide-y divide-garis">
           <li
-            v-for="proposal in list.items"
+            v-for="(proposal, i) in list.items"
             :key="proposal.id"
           >
             <RouterLink
               :to="{ name: 'proposal-mou-detail', params: { id: proposal.id } }"
-              class="flex flex-col gap-1 px-4 py-3 transition-colors duration-150 hover:bg-permukaan-2 md:flex-row md:items-center md:gap-4 md:px-6"
+              class="relative flex flex-col gap-1 pr-4 pl-12 py-3 transition-colors duration-150 hover:bg-permukaan-2 md:flex-row md:items-center md:gap-4 md:pr-6 md:pl-16"
             >
+              <span
+                class="absolute left-4 top-3 text-sm tabular-nums text-teks-samar md:left-6"
+                aria-hidden="true"
+              >{{ offset + i + 1 }}</span>
               <span class="flex-1">
                 <span class="block font-medium text-primer">{{ proposal.judul }}</span>
                 <span class="block text-sm text-teks-lembut">{{ proposal.school.name }}</span>
@@ -265,5 +270,9 @@ async function save() {
         </div>
       </form>
     </BaseDialog>
+    <DetailOutlet
+      list="proposal-mou"
+      @closed="load"
+    />
   </div>
 </template>

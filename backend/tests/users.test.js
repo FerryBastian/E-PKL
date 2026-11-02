@@ -45,6 +45,33 @@ describe('kelola pengguna (admin)', () => {
     expect(dup.body.error.details[0].field).toBe('email');
   });
 
+  it('akun divisi bisa terikat workshop di divisinya, dan profilnya membawa workshop itu', async () => {
+    const { token } = await loginAs('admin');
+    const division = await prisma.division.create({ data: { name: 'Produksi' } });
+    const other = await prisma.division.create({ data: { name: 'Maintenance' } });
+    const workshop = await prisma.workshop.create({ data: { divisionId: division.id, name: 'WS Perakitan' } });
+    const foreign = await prisma.workshop.create({ data: { divisionId: other.id, name: 'WS Mekanik' } });
+
+    const wrong = await api().post('/api/v1/users').set(auth(token))
+      .send({ name: 'Pak Budi', email: 'budi@uji.test', role: 'divisi', divisionId: division.id, workshopId: foreign.id });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.error.details[0]).toEqual({ field: 'workshopId', message: 'Pilih workshop aktif di divisi akun ini.' });
+
+    const ok = await api().post('/api/v1/users').set(auth(token))
+      .send({ name: 'Pak Budi', email: 'budi@uji.test', role: 'divisi', divisionId: division.id, workshopId: workshop.id });
+    expect(ok.status).toBe(201);
+    expect(ok.body.data.workshop).toEqual({ id: workshop.id, name: 'WS Perakitan' });
+
+    // Pindah divisi tanpa memilih workshop: workshop lama dilepas, bukan ditolak.
+    const moved = await api().patch(`/api/v1/users/${ok.body.data.id}`).set(auth(token)).send({ divisionId: other.id });
+    expect(moved.status).toBe(200);
+    expect(moved.body.data).toMatchObject({ divisionId: other.id, workshopId: null, workshop: null });
+
+    const pic = await loginAs('divisi', { divisionId: division.id, workshopId: workshop.id });
+    const me = await api().get('/api/v1/auth/me').set(auth(pic.token));
+    expect(me.body.data).toMatchObject({ division: { id: division.id }, workshop: { id: workshop.id, name: 'WS Perakitan' } });
+  });
+
   it('menonaktifkan akun mencabut sesinya dan tercatat di audit log', async () => {
     const admin = await loginAs('admin');
     const target = await loginAs('hrd');

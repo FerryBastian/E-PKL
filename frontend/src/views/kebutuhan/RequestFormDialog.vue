@@ -7,6 +7,7 @@ import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
 import ErrorSummary from '../../components/ErrorSummary.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
+import MultiCombobox from '../../components/MultiCombobox.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextArea from '../../components/TextArea.vue';
@@ -16,6 +17,8 @@ import { useToastStore } from '../../stores/toast';
 
 // Formulir ajukan/ubah kebutuhan Divisi. `saved` dipancarkan setiap kali pengajuan tersimpan, juga saat draft
 // tersimpan tetapi pengajuan ke HRD ditolak karena belum lengkap, supaya halaman pemanggil memuat ulang datanya.
+// Divisi dan workshop terisi dari akun PIC (kelak dari data karyawan DBIS). Jurusan dipilih dari daftar atau diketik
+// baru; jurusan baru dikirim sebagai `majorNames` dan langsung masuk daftar jurusan di server.
 const props = defineProps({ requestId: { type: Number, default: null } });
 const open = defineModel('open', { type: Boolean, default: false });
 const emit = defineEmits(['saved']);
@@ -32,7 +35,7 @@ const majors = ref([]);
 const reviewNote = ref('');
 
 const blank = () => ({
-  workshopId: null, jenis: 'rutin', jumlah: '1', periodeMulai: '', periodeSelesai: '', majorIds: [], alasan: '', persyaratan: '', batasPendaftaran: '',
+  workshopId: null, jenis: 'rutin', jumlah: '1', periodeMulai: '', periodeSelesai: '', majors: [], alasan: '', persyaratan: '', batasPendaftaran: '',
 });
 const form = reactive(blank());
 const snapshot = ref('');
@@ -55,7 +58,10 @@ async function load() {
       listMajors(),
     ]);
     workshops.value = ws.items.map((w) => ({ value: w.id, label: w.name }));
-    majors.value = mj.items;
+    majors.value = mj.items.map((m) => ({ id: m.id, name: m.name }));
+    // Pengajuan baru langsung memakai workshop PIC bila workshop itu masih aktif di divisinya.
+    const ownWorkshop = auth.user.workshop?.id;
+    if (!currentId.value && workshops.value.some((w) => w.value === ownWorkshop)) form.workshopId = ownWorkshop;
     if (currentId.value) {
       const request = await getRequest(currentId.value);
       if (!['draft', 'perlu_revisi'].includes(request.status)) {
@@ -66,7 +72,7 @@ async function load() {
       Object.assign(form, {
         workshopId: request.workshopId, jenis: request.jenis, jumlah: String(request.jumlah),
         periodeMulai: request.periodeMulai ?? '', periodeSelesai: request.periodeSelesai ?? '',
-        majorIds: request.majors.map((m) => m.id), alasan: request.alasan ?? '', persyaratan: request.persyaratan ?? '',
+        majors: request.majors.map((m) => ({ id: m.id, name: m.name })), alasan: request.alasan ?? '', persyaratan: request.persyaratan ?? '',
         batasPendaftaran: request.batasPendaftaran ?? '',
       });
     }
@@ -80,7 +86,7 @@ watch(open, (value) => { if (value) load(); }, { immediate: true });
 
 const fieldIds = {
   workshopId: 'f-workshop', jenis: 'f-jenis-rutin', jumlah: 'f-jumlah', periodeMulai: 'f-mulai', periodeSelesai: 'f-selesai',
-  majorIds: 'f-jurusan', alasan: 'f-alasan', persyaratan: 'f-persyaratan', batasPendaftaran: 'f-batas',
+  majorIds: 'f-jurusan', majorNames: 'f-jurusan', alasan: 'f-alasan', persyaratan: 'f-persyaratan', batasPendaftaran: 'f-batas',
 };
 const summary = computed(() => Object.entries(errors.value).map(([field, message]) => ({ id: fieldIds[field] ?? 'f-jumlah', message })));
 
@@ -90,7 +96,8 @@ const payload = () => ({
   jumlah: Number(form.jumlah),
   periodeMulai: form.periodeMulai || null,
   periodeSelesai: form.periodeSelesai || null,
-  majorIds: form.majorIds,
+  majorIds: form.majors.filter((m) => m.id).map((m) => m.id),
+  majorNames: form.majors.filter((m) => !m.id).map((m) => m.name),
   alasan: form.alasan,
   persyaratan: form.persyaratan,
   batasPendaftaran: form.batasPendaftaran || null,
@@ -115,7 +122,8 @@ async function save(andSubmit) {
     }
     open.value = false;
   } catch (error) {
-    if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
+    // Galat per nama jurusan baru (majorNames.0, …) ditampilkan di isian jurusan.
+    if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field.startsWith('majorNames') ? 'majorNames' : d.field, d.message]));
     else formError.value = error.message;
   } finally {
     saving.value = null;
@@ -181,7 +189,7 @@ async function save(andSubmit) {
             Penempatan
           </h3>
           <p class="text-base text-teks-lembut">
-            Divisi {{ auth.user.division?.name }}
+            Divisi <span class="font-medium text-teks">{{ auth.user.division?.name }}</span>, sesuai akun Anda.
           </p>
         </div>
         <BaseField
@@ -189,7 +197,9 @@ async function save(andSubmit) {
           v-slot="field"
           label="Workshop"
           optional
-          hint="Kosongkan jika peserta bisa ditempatkan di workshop mana pun di divisi ini."
+          :hint="auth.user.workshop && !requestId
+            ? `Terisi ${auth.user.workshop.name} sesuai akun Anda. Ganti bila kebutuhan ini untuk workshop lain, atau pilih Semua workshop.`
+            : 'Pilih Semua workshop jika peserta bisa ditempatkan di workshop mana pun di divisi ini.'"
           :error="errors.workshopId"
         >
           <SelectInput
@@ -277,43 +287,22 @@ async function save(andSubmit) {
         <h3 class="text-lg font-semibold">
           Jurusan dan persyaratan
         </h3>
-        <fieldset
+        <BaseField
           id="f-jurusan"
-          tabindex="-1"
-          :aria-describedby="errors.majorIds ? 'f-jurusan-error' : undefined"
+          v-slot="field"
+          label="Jurusan yang dibutuhkan"
+          hint="Pilih dari daftar atau ketik nama jurusan. Jurusan yang belum ada langsung ditambahkan ke daftar jurusan."
+          :error="errors.majorIds || errors.majorNames"
         >
-          <legend class="mb-1.5 text-sm font-medium text-teks-lembut">
-            Jurusan yang dibutuhkan
-          </legend>
-          <p
-            v-if="!majors.length"
-            class="text-base text-teks-lembut"
-          >
-            Belum ada data jurusan. Minta HRD menambahkannya di menu Referensi.
-          </p>
-          <div class="grid gap-x-6 sm:grid-cols-2">
-            <label
-              v-for="major in majors"
-              :key="major.id"
-              class="flex min-h-11 items-center gap-3 text-base text-teks"
-            >
-              <input
-                v-model="form.majorIds"
-                type="checkbox"
-                :value="major.id"
-                class="size-4 rounded-sm accent-primer"
-              >
-              {{ major.name }}
-            </label>
-          </div>
-          <p
-            v-if="errors.majorIds"
-            id="f-jurusan-error"
-            class="mt-1 text-sm text-bahaya"
-          >
-            {{ errors.majorIds }}
-          </p>
-        </fieldset>
+          <MultiCombobox
+            :id="field.id"
+            v-model="form.majors"
+            :options="majors"
+            noun="jurusan"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
         <BaseField
           id="f-alasan"
           v-slot="field"

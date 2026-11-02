@@ -1,3 +1,4 @@
+import Activity from '@carbon/icons/es/activity/20';
 import Catalog from '@carbon/icons/es/catalog/20';
 import Dashboard from '@carbon/icons/es/dashboard/20';
 import RecentlyViewed from '@carbon/icons/es/recently-viewed/20';
@@ -11,7 +12,7 @@ import Report from '@carbon/icons/es/report/20';
 import Identification from '@carbon/icons/es/identification/20';
 import TaskApproved from '@carbon/icons/es/task--approved/20';
 import ListChecked from '@carbon/icons/es/list--checked/20';
-import Notification from '@carbon/icons/es/notification/20';
+import Email from '@carbon/icons/es/email/20';
 import UserMultiple from '@carbon/icons/es/user--multiple/20';
 import DocumentAdd from '@carbon/icons/es/document--add/20';
 
@@ -20,6 +21,7 @@ export const menuItems = [
   { to: { name: 'beranda' }, label: 'Beranda', icon: Home, roles: ['admin', 'hrd', 'divisi'] },
   { to: { name: 'monitoring' }, label: 'Monitoring', icon: Dashboard, roles: ['admin', 'hrd'] },
   { to: { name: 'pengajuan-saya' }, label: 'Pengajuan PKL', icon: DocumentAdd, roles: ['pemohon'] },
+  { to: { name: 'monitoring-siswa' }, label: 'Monitoring siswa', icon: Activity, roles: ['pemohon'] },
   { to: { name: 'lowongan-siswa' }, label: 'Lowongan PKL', icon: ListChecked, roles: ['pemohon'] },
   { to: { name: 'identitas-instansi' }, label: 'Identitas instansi', icon: Education, roles: ['pemohon'] },
   { group: 'Rekrutmen', to: { name: 'kebutuhan' }, label: 'Kebutuhan PKL', icon: ListChecked, roles: ['admin', 'hrd', 'divisi'] },
@@ -33,7 +35,7 @@ export const menuItems = [
   { group: 'Mitra sekolah', to: { name: 'proposal-mou' }, label: 'Proposal MOU', icon: DocumentTasks, roles: ['admin', 'hrd'] },
   { group: 'Pengaturan', to: { name: 'referensi' }, label: 'Referensi', icon: Catalog, roles: ['admin', 'hrd'] },
   { group: 'Pengaturan', to: { name: 'pengguna' }, label: 'Pengguna', icon: UserMultiple, roles: ['admin'] },
-  { group: 'Pengaturan', to: { name: 'notifikasi' }, label: 'Notifikasi', icon: Notification, roles: ['admin', 'hrd'] },
+  { group: 'Pengaturan', to: { name: 'pesan-keluar' }, label: 'Pesan keluar', icon: Email, roles: ['admin', 'hrd'] },
   { group: 'Pengaturan', to: { name: 'audit-log' }, label: 'Audit log', icon: RecentlyViewed, roles: ['admin', 'hrd'] },
 ];
 

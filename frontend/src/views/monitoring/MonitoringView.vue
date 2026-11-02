@@ -98,13 +98,17 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
         <template v-else>
           <ul class="divide-y divide-garis md:hidden">
             <li
-              v-for="r in s.kuota.items"
+              v-for="(r, i) in s.kuota.items"
               :key="r.id"
             >
               <RouterLink
                 :to="{ name: 'kebutuhan-detail', params: { id: r.id } }"
-                class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2"
+                class="relative flex flex-col gap-0.5 pr-4 pl-12 py-3 hover:bg-permukaan-2"
               >
+                <span
+                  class="absolute left-4 top-3 text-sm tabular-nums text-teks-samar"
+                  aria-hidden="true"
+                >{{ i + 1 }}</span>
                 <span class="text-sm font-medium text-primer">{{ placement(r) }}</span>
                 <span class="text-sm tabular-nums text-teks">{{ r.terisi }} dari {{ r.jumlah }} terisi</span>
                 <span class="text-sm tabular-nums text-teks-lembut">Batas daftar {{ formatDate(r.batasPendaftaran) }}</span>
@@ -115,6 +119,12 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
             <table class="w-full text-left text-sm">
               <thead class="bg-permukaan-2 text-teks-lembut">
                 <tr>
+                  <th
+                    scope="col"
+                    class="w-12 px-3 py-2 text-right font-medium"
+                  >
+                    No
+                  </th>
                   <th
                     scope="col"
                     class="px-3 py-2 font-medium md:pl-6"
@@ -149,10 +159,13 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
               </thead>
               <tbody class="divide-y divide-garis">
                 <tr
-                  v-for="r in s.kuota.items"
+                  v-for="(r, i) in s.kuota.items"
                   :key="r.id"
                   class="hover:bg-permukaan-2"
                 >
+                  <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
+                    {{ i + 1 }}
+                  </td>
                   <td class="px-3 py-1 md:pl-6">
                     <RouterLink
                       :to="{ name: 'kebutuhan-detail', params: { id: r.id } }"
@@ -366,7 +379,7 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
                 id="m-notif"
                 class="text-lg font-semibold"
               >
-                Notifikasi
+                Pesan keluar
               </h2>
               <p class="text-sm tabular-nums text-teks-lembut">
                 <strong :class="s.notifikasi.gagal ? 'font-semibold text-bahaya' : 'font-normal'">{{ formatNumber(s.notifikasi.gagal) }} gagal terkirim</strong>,
@@ -376,7 +389,7 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
             <StateMessage
               v-if="!s.notifikasi.items.length"
               kind="empty"
-              message="Tidak ada notifikasi yang gagal. Email yang gagal setelah tiga kali percobaan akan muncul di sini."
+              message="Tidak ada pesan keluar yang gagal. Email yang gagal setelah tiga kali percobaan akan muncul di sini."
             />
             <template v-else>
               <ul class="divide-y divide-garis">
@@ -395,10 +408,10 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
               </ul>
               <p class="border-t border-garis px-4 py-3 md:px-6">
                 <RouterLink
-                  :to="{ name: 'notifikasi', query: { status: 'failed' } }"
+                  :to="{ name: 'pesan-keluar', query: { status: 'failed' } }"
                   class="inline-flex min-h-11 items-center text-sm text-primer underline underline-offset-2"
                 >
-                  Buka Notifikasi untuk mengirim ulang
+                  Buka Pesan keluar untuk mengirim ulang
                 </RouterLink>
               </p>
             </template>

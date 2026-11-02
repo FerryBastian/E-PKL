@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import { listParticipants } from '../../api/participants';
 import { listDivisions } from '../../api/references';
 import { listSchools } from '../../api/schools';
+import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
@@ -16,7 +17,7 @@ import { formatPeriod } from '../../lib/format';
 import { statusLabel } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 
-const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
+const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ status, divisionId, schoolId, dokumen, search, page, limit }) => listParticipants({ status, divisionId, schoolId, dokumen, search, page, limit, sort: '-createdAt' }),
   { params: { status: 'status', divisionId: 'divisi', schoolId: 'sekolah', dokumen: 'dokumen', search: 'cari' } },
 );
@@ -166,13 +167,17 @@ const docProgress = (p) => {
       <template v-else>
         <ul class="divide-y divide-garis md:hidden">
           <li
-            v-for="p in list.items"
+            v-for="(p, i) in list.items"
             :key="p.id"
           >
             <RouterLink
               :to="{ name: 'peserta-detail', params: { id: p.id } }"
-              class="flex flex-col gap-1 p-4 hover:bg-permukaan-2"
+              class="relative flex flex-col gap-1 py-4 pr-4 pl-12 hover:bg-permukaan-2"
             >
+              <span
+                class="absolute left-4 top-4 text-sm tabular-nums text-teks-samar"
+                aria-hidden="true"
+              >{{ offset + i + 1 }}</span>
               <span class="flex items-center justify-between gap-3">
                 <StatusChip :value="p.status" />
                 <span class="font-mono text-sm text-teks-lembut">{{ p.kodePeserta }}</span>
@@ -188,6 +193,12 @@ const docProgress = (p) => {
           <table class="w-full min-w-[56rem] text-left text-sm">
             <thead class="bg-permukaan-2 text-teks-lembut">
               <tr>
+                <th
+                  scope="col"
+                  class="w-12 px-3 py-2 text-right font-medium"
+                >
+                  No
+                </th>
                 <th
                   scope="col"
                   class="px-3 py-2 font-medium"
@@ -222,10 +233,13 @@ const docProgress = (p) => {
             </thead>
             <tbody class="divide-y divide-garis">
               <tr
-                v-for="p in list.items"
+                v-for="(p, i) in list.items"
                 :key="p.id"
                 class="align-top hover:bg-permukaan-2"
               >
+                <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
+                  {{ offset + i + 1 }}
+                </td>
                 <td class="px-3 py-2">
                   <StatusChip :value="p.status" />
                 </td>
@@ -262,5 +276,9 @@ const docProgress = (p) => {
         />
       </template>
     </section>
+    <DetailOutlet
+      list="peserta"
+      @closed="load"
+    />
   </div>
 </template>

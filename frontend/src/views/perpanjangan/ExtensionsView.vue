@@ -23,7 +23,7 @@ const isDivisi = auth.hasRole('divisi');
 // Tahap yang menunggu peran ini: Divisi menyetujui yang Diajukan, HRD menyetujui yang sudah Disetujui Divisi.
 const waitingFor = isDivisi ? 'diajukan' : 'disetujui_divisi';
 
-const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
+const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ status, page, limit }) => listExtensions({ status: status === 'semua' ? undefined : status || waitingFor, page, limit, sort: '-createdAt' }),
   { params: { status: 'status' } },
 );
@@ -126,10 +126,14 @@ async function saveReject() {
       <template v-else>
         <ul class="divide-y divide-garis">
           <li
-            v-for="ext in list.items"
+            v-for="(ext, i) in list.items"
             :key="ext.id"
-            class="flex flex-col gap-3 px-4 py-4 md:px-6"
+            class="relative flex flex-col gap-3 pr-4 pl-12 py-4 md:pr-6 md:pl-16"
           >
+            <span
+              class="absolute left-4 top-4 text-sm tabular-nums text-teks-samar md:left-6"
+              aria-hidden="true"
+            >{{ offset + i + 1 }}</span>
             <div class="flex flex-wrap items-center gap-3">
               <StatusChip :value="ext.status" />
               <span class="font-medium text-teks">{{ ext.participant.nama }}</span>

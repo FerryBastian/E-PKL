@@ -58,6 +58,12 @@ async function seedUser({ email, name, role, password, divisionId = null, school
   });
 }
 
+// Workshop PIC contoh (kelak dari data karyawan DBIS). Hanya mengisi akun yang belum punya workshop.
+async function seedWorkshop(email, divisionId, name) {
+  const workshop = await prisma.workshop.findUnique({ where: { divisionId_name: { divisionId, name } } });
+  if (workshop) await prisma.user.updateMany({ where: { email, workshopId: null }, data: { workshopId: workshop.id } });
+}
+
 async function seedSampleReferences() {
   const divisions = [];
   for (const { name, deskripsi, workshops } of sampleDivisions) {
@@ -96,6 +102,7 @@ async function main() {
   }
   await seedUser({ email: 'hrd@epkl.test', name: 'Akun HRD Contoh', role: 'hrd', password: devPassword });
   await seedUser({ email: 'divisi@epkl.test', name: 'Akun Divisi Contoh', role: 'divisi', password: devPassword, divisionId: divisions[0].id });
+  await seedWorkshop('divisi@epkl.test', divisions[0].id, 'WS Perakitan');
   // Pemohon contoh: perwakilan instansi SMK Contoh (hanya instansi yang mendaftarkan PKL).
   await seedUser({ email: 'sekolah@epkl.test', name: 'Akun Sekolah Contoh', role: 'pemohon', password: devPassword, schoolId: school.id });
   // Superadmin demo: berperan admin dan bisa beralih ke akun lain lewat strip Mode demo (perlu ROLE_SWITCH_ENABLED=true).

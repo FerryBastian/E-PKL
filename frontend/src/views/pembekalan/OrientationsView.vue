@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { dbisStatus, downloadDbisExport, importDbisCsv } from '../../api/dbis';
 import { createOrientation, listOrientations } from '../../api/orientations';
+import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
@@ -19,7 +20,7 @@ import { useToastStore } from '../../stores/toast';
 
 const router = useRouter();
 const toast = useToastStore();
-const { filters, list, pageCount, load, apply } = useUrlList(
+const { filters, list, pageCount, offset, load, apply } = useUrlList(
   ({ waktu, page, limit }) => listOrientations({ waktu: waktu || 'mendatang', page, limit }),
   { params: { waktu: 'waktu' } },
 );
@@ -146,13 +147,17 @@ async function onImport(event) {
         <template v-else>
           <ul class="divide-y divide-garis">
             <li
-              v-for="s in list.items"
+              v-for="(s, i) in list.items"
               :key="s.id"
             >
               <RouterLink
                 :to="{ name: 'pembekalan-detail', params: { id: s.id } }"
-                class="flex flex-col gap-1 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:gap-4 md:px-6"
+                class="relative flex flex-col gap-1 pr-4 pl-12 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:gap-4 md:pr-6 md:pl-16"
               >
+                <span
+                  class="absolute left-4 top-3 text-sm tabular-nums text-teks-samar md:left-6"
+                  aria-hidden="true"
+                >{{ offset + i + 1 }}</span>
                 <span class="flex-1">
                   <span class="block font-medium text-primer">{{ formatDateLong(s.tanggal) }}, {{ s.waktu }} WIB</span>
                   <span class="block text-sm text-teks-lembut">{{ s.lokasi }}</span>
@@ -347,5 +352,9 @@ async function onImport(event) {
         </div>
       </form>
     </BaseDialog>
+    <DetailOutlet
+      list="pembekalan"
+      @closed="load"
+    />
   </div>
 </template>

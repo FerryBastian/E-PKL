@@ -63,6 +63,20 @@
   --color-bahaya-latar: #451F2A;
 }
 
+/* Wadah gulir yang tepinya memudar ke arah isi yang masih tersembunyi. `data-tepi` berisi atas, bawah, kiri, dan/atau
+   kanan, diisi dari posisi gulir (mis. daftar divisi dan panel divisi di beranda publik). */
+.fade-tepi { --fade: 1.75rem; }
+.fade-tepi[data-tepi~='bawah'] { mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent); }
+.fade-tepi[data-tepi~='atas'] { mask-image: linear-gradient(to top, #000 calc(100% - var(--fade)), transparent); }
+.fade-tepi[data-tepi~='atas'][data-tepi~='bawah'] {
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+}
+.fade-tepi[data-tepi~='kanan'] { mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent); }
+.fade-tepi[data-tepi~='kiri'] { mask-image: linear-gradient(to left, #000 calc(100% - var(--fade)), transparent); }
+.fade-tepi[data-tepi~='kiri'][data-tepi~='kanan'] {
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+}
+
 /* Beranda publik: di layar lebar guliran menempel ke awal section terdekat (kelas dipasang PublicHomeView). */
 @media (min-width: 1024px) {
   html.snap-sections {

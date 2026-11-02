@@ -4,6 +4,7 @@ import { listApplicants } from '../../api/applicants';
 import { listMajors } from '../../api/references';
 import { listRequests } from '../../api/requests';
 import { listSchools } from '../../api/schools';
+import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
@@ -17,7 +18,7 @@ import { formatDate, formatDateTime } from '../../lib/format';
 import { statusLabel } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 
-const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
+const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ status, requestId, schoolId, majorId, periode, search, page, limit }) => listApplicants({ status, requestId, schoolId, majorId, periode, search, page, limit, sort: 'submittedAt' }),
   { params: { status: 'status', requestId: 'kuota', schoolId: 'sekolah', majorId: 'jurusan', periode: 'periode', search: 'cari' } },
 );
@@ -182,13 +183,17 @@ const place = (a) => [a.application.request.division.name, a.application.request
       <template v-else>
         <ul class="divide-y divide-garis md:hidden">
           <li
-            v-for="a in list.items"
+            v-for="(a, i) in list.items"
             :key="a.id"
           >
             <RouterLink
               :to="{ name: 'seleksi-detail', params: { id: a.id } }"
-              class="flex flex-col gap-1 p-4 hover:bg-permukaan-2"
+              class="relative flex flex-col gap-1 py-4 pr-4 pl-12 hover:bg-permukaan-2"
             >
+              <span
+                class="absolute left-4 top-4 text-sm tabular-nums text-teks-samar"
+                aria-hidden="true"
+              >{{ offset + i + 1 }}</span>
               <span class="flex items-center justify-between gap-3">
                 <StatusChip :value="a.status" />
                 <span class="text-sm tabular-nums text-teks-lembut">{{ formatDate(a.application.submittedAt) }}</span>
@@ -207,6 +212,12 @@ const place = (a) => [a.application.request.division.name, a.application.request
           <table class="w-full min-w-[56rem] text-left text-sm">
             <thead class="bg-permukaan-2 text-teks-lembut">
               <tr>
+                <th
+                  scope="col"
+                  class="w-12 px-3 py-2 text-right font-medium"
+                >
+                  No
+                </th>
                 <th
                   scope="col"
                   class="px-3 py-2 font-medium"
@@ -247,10 +258,13 @@ const place = (a) => [a.application.request.division.name, a.application.request
             </thead>
             <tbody class="divide-y divide-garis">
               <tr
-                v-for="a in list.items"
+                v-for="(a, i) in list.items"
                 :key="a.id"
                 class="align-top hover:bg-permukaan-2"
               >
+                <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
+                  {{ offset + i + 1 }}
+                </td>
                 <td class="px-3 py-2">
                   <StatusChip :value="a.status" />
                 </td>
@@ -289,5 +303,9 @@ const place = (a) => [a.application.request.division.name, a.application.request
         />
       </template>
     </section>
+    <DetailOutlet
+      list="seleksi"
+      @closed="load"
+    />
   </div>
 </template>

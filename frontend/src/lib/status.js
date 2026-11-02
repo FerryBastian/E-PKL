@@ -16,6 +16,11 @@ export const statuses = {
   dijadwalkan: { label: 'Dijadwalkan', tone: 'info' },
   hadir: { label: 'Hadir', tone: 'sukses' },
   tidak_hadir: { label: 'Tidak Hadir', tone: 'bahaya' },
+  // Absensi dan izin dari DBIS (monitoring siswa instansi).
+  terlambat: { label: 'Terlambat', tone: 'warn' },
+  izin: { label: 'Izin', tone: 'info' },
+  sakit: { label: 'Sakit', tone: 'info' },
+  cuti: { label: 'Cuti', tone: 'info' },
   dijadwal_ulang: { label: 'Dijadwal Ulang', tone: 'warn' },
 
   menunggu_data: { label: 'Menunggu Data', tone: 'warn' },

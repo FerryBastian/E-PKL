@@ -30,6 +30,253 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-02: Nomor baris di semua daftar dan detail data sebagai modal
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna meminta setiap tabel di halaman admin diberi nomor, dan detail data yang dibuka dari daftar ditampilkan sebagai modal. Keputusan pengguna:
+- Modal lebar dengan alamat detail lama tetap berlaku. Ini mengganti pola halaman detail di DESIGN.md.
+- Nomor dipasang di semua daftar, tabel maupun daftar baris.
+
+**Perubahan:**
+
+- `frontend/src/components/DetailOutlet.vue` (baru):
+  - `RouterView` anak di dalam `BaseDialog` ukuran baru `xl` (1152px, setinggi layar, latar isi `dasar`).
+  - Menutup modal kembali ke halaman sebelum modal dibuka, atau ke daftar bila dibuka langsung, lalu memancarkan `closed` supaya daftar dimuat ulang.
+- `frontend/src/router/index.js`:
+  - Tujuh rute detail menjadi rute anak dari daftarnya, dengan alamat lama yang tetap absolut: kebutuhan, pelamar, peserta, pembekalan, sekolah, proposal MOU, dan pendaftaran (pemohon, di atas Pengajuan PKL). Ditambah aktivitas siswa di atas Monitoring siswa. Masing-masing dengan `meta.modalTitle`.
+  - Rute baru `seleksi-pendaftaran` (`/seleksi/pendaftaran/:id`) untuk staf; `/pendaftaran/:id` dialihkan ke sana bila dibuka staf.
+  - `scrollBehavior` tidak menggulir saat modal dibuka atau ditutup.
+- `frontend/src/lib/use-url-list.js`:
+  - Filter dibekukan pada query terakhir halaman daftar selama modal terbuka.
+  - Daftar dimuat juga saat halaman dibuka langsung di alamat detail.
+  - `offset` baru untuk nomor baris.
+- Delapan halaman daftar memasang `DetailOutlet`.
+- Nomor baris di 14 halaman: Kebutuhan, Seleksi pelamar, Master Data, Data PKL, Monitoring, Pengguna, Pesan keluar, Sekolah dan MOU, Proposal MOU, Pembekalan, Perpanjangan, Surat, Audit log, dan Referensi (divisi dan jurusan).
+  - Tabel mendapat kolom "No"; daftar baris dan kartu HP mendapat nomor di kiri baris.
+  - Nomor berlanjut antarhalaman.
+- `frontend/src/layouts/AppLayout.vue`: di HP judul bilah atas `text-lg` boleh dua baris. Sebelumnya terpotong menjadi "Ke…" sejak ikon pesan gagal ditambahkan.
+- `docs/DESIGN.md`: modal detail, nomor baris, dan bilah atas di HP.
+
+**Verifikasi:**
+
+- eslint bersih, vitest frontend lulus (22), build berhasil.
+- Playwright sebagai superadmin:
+  - Membuka detail dari daftar `/kebutuhan?status=dibuka` lalu Escape kembali ke daftar dengan filternya.
+  - `/seleksi/1` dibuka langsung tampil sebagai modal di atas 20 baris daftar, dan tombol tutup kembali ke `/seleksi`.
+  - Dari Beranda ke detail pelamar, lalu back browser, kembali ke Beranda.
+  - `/peserta/1`, `/pembekalan/1`, `/sekolah/1`, dan `/proposal-mou/1` tampil sebagai modal; `/pendaftaran/1` dialihkan ke `/seleksi/pendaftaran/1`.
+  - Ke-14 halaman bernomor di 1440px dan 390px, tanpa geser samping dan tanpa error.
+- Playwright sebagai instansi: detail pengajuan dan aktivitas siswa tampil sebagai modal; ganti bulan di dalam modal tidak memuat ulang daftar di belakangnya.
+- Akun HRD di 390px: judul "Kebutuhan PKL", "Seleksi pelamar", dan "Master Data PKL" tampil utuh dalam dua baris.
+
+## 2026-11-02: Monitoring siswa untuk akun instansi (absensi, izin, lost time, penilaian dari DBIS)
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** absensi, izin, dan aktivitas lain peserta dicatat di DBIS. Pengguna meminta instansi bisa memantau setiap siswanya yang sedang PKL lewat E-PKL. Keputusan pengguna:
+- Data DBIS dibaca saat halaman dibuka dan tidak disimpan.
+- Selama API DBIS belum ada, mode mock memakai data contoh.
+- Yang ditampilkan: absensi harian, izin dan sakit, lost time, dan penilaian.
+
+Instruksi bagian 1.3 dan 8 disesuaikan: pencatatannya tetap di DBIS, E-PKL hanya menampilkan.
+
+**Perubahan:**
+
+- Adapter DBIS:
+  - Kontrak baru `getActivity` dan `supportsActivity`.
+  - `dbis.mock-activity.js` membuat data contoh berbenih kode peserta dan tanggal: hari kerja Senin–Jumat, jam kerja 08.00–16.00, lost time = menit terlambat atau 480 menit untuk tidak hadir, penilaian tiap 30 hari, nilai akhir setelah periode selesai, dan satu izin yang menunggu persetujuan.
+  - Mode manual: belum tersambung. Mode api: belum tersedia.
+- `dbis.service.fetchActivity` mencatat setiap pembacaan di `dbis_sync_logs` (arah `masuk`, hanya rentang dan jumlah baris).
+- Modul baru `student-monitoring`:
+  - `GET /my/students`: siswa instansi berstatus Aktif/Selesai, dengan `statusCounts`.
+  - `GET /my/students/:id/activity?bulan=`: rekap, absensi, izin, dan penilaian.
+  - Siswa instansi lain → 404. DBIS gagal → 503 `DBIS_UNAVAILABLE`.
+- Frontend:
+  - Menu pemohon **Monitoring siswa**.
+  - `StudentsMonitoringView.vue`: tab, pencarian, kartu siswa dengan kemajuan periode.
+  - `StudentActivityView.vue`: pemilih bulan, enam kotak rekap, kalender kehadiran, absensi harian, penilaian, serta izin dan sakit.
+  - Status baru di `lib/status.js`: terlambat, izin, sakit, cuti.
+- Dokumen: `docs/instruksi-alur-pengeerjaan.md` (bagian 1.3, peran pemohon, scoping, aturan DBIS), `docs/api.md`, `docs/openapi.json` (dibuat ulang), `docs/DESIGN.md`.
+
+**Verifikasi:**
+
+- Backend: 162 tes lulus. Tes baru `student-monitoring.test.js`:
+  - Hanya siswa instansi sendiri yang Aktif/Selesai, dan HRD ditolak.
+  - Rekap sama dengan baris absensi, tidak melewati hari ini, dan hasil sama saat dibuka ulang.
+  - Log hanya berisi jumlah. Bulan di luar periode → 400.
+  - Siswa instansi lain → 404, mode manual → `available: false`, mode api → 503.
+- Frontend: eslint bersih, 22 tes lulus, build berhasil.
+- Playwright dengan akun instansi SMK Negeri 2 Sukamaju (3 siswa aktif):
+  - Diuji di desktop mode terang dan HP mode gelap: daftar, detail, dan pindah ke bulan sebelumnya.
+  - Tidak ada geser samping dan tidak ada error di konsol.
+- Kontras tanggal akhir pekan (`teks-samar` di atas `permukaan-2` 60%): 5,08:1 (terang) dan 6,37:1 (gelap). Sel status memakai pasangan warna status yang sudah lolos uji di warna.md.
+
+## 2026-11-02: Workshop di akun PIC dan isian jurusan yang bisa ditambah
+
+**Ruang lingkup:** backend | frontend | database | docs
+
+**Alasan:** nantinya E-PKL akan tersambung ke DBIS, yang menyimpan data karyawan beserta divisi dan workshopnya. Pengguna ingin form kebutuhan PKL terisi otomatis dengan divisi dan workshop PIC. Isian jurusan juga diminta berupa dropdown yang bisa diketik dan bisa menambah jurusan baru. Keputusan pengguna:
+- Workshop disimpan di akun dan mengisi form secara otomatis, tetapi masih bisa diganti.
+- Jurusan baru langsung masuk daftar jurusan.
+
+**Perubahan:**
+
+- Database: migration `20261102120000_workshop_pengguna` menambah `users.workshop_id` (nullable, FK ke `workshops`, `ON DELETE SET NULL`).
+- Backend pengguna:
+  - `POST/PATCH /users` menerima `workshopId`, yang harus workshop aktif di divisi akun.
+  - Mengganti divisi tanpa `workshopId` melepas workshop lama.
+  - Profil (`/auth/me`, daftar akun Ganti akun) dan daftar pengguna membawa `workshop`.
+  - Audit log pengguna mencatat `workshopId`.
+- Backend kebutuhan:
+  - `POST/PATCH /requests` menerima `majorNames`.
+  - Nama yang sama (tanpa memandang huruf besar/kecil dan spasi) memakai jurusan yang ada, dan yang nonaktif diaktifkan lagi. Nama lain dibuat sebagai jurusan baru.
+  - Semuanya tercatat di audit log entitas `majors`.
+- Seeder:
+  - `seed.js` mengisi workshop `divisi@epkl.test` (WS Perakitan).
+  - `seed-demo.js` mengisi maintenance (WS Mekanik), qc (WS Inspeksi), dan logistik (WS Gudang).
+  - Keduanya hanya mengisi akun yang workshopnya masih kosong.
+  - Database dev diisi dengan pembaruan yang sama tanpa reset.
+- `frontend/src/components/MultiCombobox.vue` (baru), dengan tes `MultiCombobox.test.js`:
+  - Pilih-banyak berbentuk chip dan bisa diketik untuk menyaring.
+  - Opsi "Tambah X sebagai jurusan baru"; keyboard sesuai pola combobox.
+  - Pengumuman `aria-live`, dan daftar digeser ke dalam pandangan saat dibuka di dialog.
+- `RequestFormDialog.vue`:
+  - Jurusan memakai `MultiCombobox` (sebelumnya daftar centang).
+  - Workshop terisi dari akun PIC pada pengajuan baru, dan divisi ditulis "sesuai akun Anda".
+- `UsersView.vue`: isian Workshop (opsional) untuk peran Divisi, dan kolom penempatan "Divisi, Workshop".
+- Audit log: label entitas `majors` (Jurusan).
+- Dokumen:
+  - `docs/api.md`, `docs/openapi.json` (dibuat ulang).
+  - `docs/instruksi-alur-pengeerjaan.md`: kolom `users.workshop_id` dan rencana sinkronisasi data karyawan DBIS.
+  - `docs/DESIGN.md`.
+
+**Verifikasi:**
+
+- Backend: 159 tes lulus. Tes baru: workshop akun Divisi (tolak workshop divisi lain, lepas saat pindah divisi, `/auth/me` membawa workshop) dan jurusan baru (gabung nama sama, aktifkan yang nonaktif, tolak nama 1 huruf, tercatat di audit).
+- Frontend: eslint bersih, 22 tes lulus, build berhasil.
+- Playwright dengan PIC Produksi (desktop mode terang, HP mode gelap):
+  - Workshop terisi WS Perakitan.
+  - Memilih jurusan, menambah "Desain Komunikasi Visual" sebagai baru, dan opsi Tambah muncul untuk nama yang belum ada.
+  - Tidak ada geser samping.
+- Daftar pengguna menampilkan "Produksi, WS Perakitan" dan workshop keempat PIC demo.
+- Form tidak disimpan dari browser supaya data demo tidak bertambah.
+
+## 2026-11-02: Menu Notifikasi menjadi Pesan keluar, plus penanda pesan gagal di header
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna mengira menu Notifikasi adalah notifikasi untuk dirinya, yang lazimnya ada di header. Isinya sebenarnya pemantauan email dan DBIS yang dikirim sistem. Pengguna memilih mengganti namanya dan menambah penanda di header. Kotak masuk notifikasi tidak dibuat karena instruksi bagian 1 membatasi notifikasi hanya lewat DBIS dan email.
+
+**Perubahan:**
+
+- Menu, judul halaman, dan teks di halaman berganti dari "Notifikasi" menjadi "Pesan keluar", dengan ikon amplop.
+  - Rute pindah ke `/pesan-keluar` (nama rute `pesan-keluar`); `/notifikasi` dialihkan beserta query-nya.
+  - Ikut diganti di antrean beranda ("Pesan keluar gagal"), kartu Monitoring, dan label tabel `notification_outbox` di Audit log.
+- `frontend/src/components/OutboxAlert.vue` (baru):
+  - Ikon amplop dengan jumlah pesan gagal di bilah atas, untuk admin dan HRD.
+  - Hanya tampil bila ada yang gagal, dan menaut ke Pesan keluar tersaring Gagal.
+- `frontend/src/stores/outbox.js` (baru):
+  - Jumlah pesan gagal, dimuat ulang setiap berpindah halaman.
+  - Setelah kirim ulang di halaman Pesan keluar, jumlahnya juga dimuat ulang.
+- Dipasang di `frontend/src/layouts/AppLayout.vue`.
+- `docs/DESIGN.md` bagian 5.
+
+**Verifikasi:**
+
+- eslint bersih, vitest frontend lulus (19), build berhasil.
+- Playwright dengan akun HRD:
+  - Penanda tampil dengan `aria-label` "3 pesan keluar gagal terkirim. Buka Pesan keluar." di 1440px dan 390px.
+  - `/notifikasi?status=failed` dialihkan ke `/pesan-keluar?status=failed` dengan judul Pesan keluar.
+  - Menu Notifikasi sudah tidak ada. Tidak ada geser samping.
+- Akun divisi tidak melihat penanda.
+- Kirim ulang tidak dicoba di uji ini supaya tidak mengirim email sungguhan.
+
+## 2026-11-02: Kartu antrean beranda berwarna dan sama tinggi
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna menilai kartu antrean di Beranda HRD/admin kurang menarik. Kartu sebaris berbeda tinggi sehingga grid berlubang, dan semua kartu putih polos. Kalimat ringkasan di pita atas juga tertahan di "Memuat antrean…" karena beranda menunggu 10 antrean, padahal HRD/admin hanya punya 9.
+
+**Perubahan:**
+
+- `frontend/src/components/QueueCard.vue`:
+  - Properti baru `tone` (warn, info, bahaya, netral) dan `icon`.
+  - Kepala berlatar warna status, dengan ikon menu tujuan dan jumlah besar.
+  - Kaki menempel di dasar kartu, berisi "N dari M ditampilkan" dan tautan.
+  - Antrean kosong menjadi kartu hijau ringkas yang pindah ke akhir grid.
+- `frontend/src/views/HomeView.vue`:
+  - Setiap antrean diberi warna dan ikon.
+  - Grid tidak lagi `items-start`, sehingga kartu sebaris sama tinggi.
+  - `queueCount` HRD/admin dibetulkan dari 10 menjadi 9.
+- `docs/DESIGN.md` bagian 5 (halaman beranda per peran).
+
+**Verifikasi:**
+
+- eslint bersih, vitest frontend lulus, build berhasil.
+- Tangkapan layar Playwright di 1920px dan 390px:
+  - Superadmin: ringkasan tampil "Ada 17 hal yang perlu Anda tangani di 9 antrean di bawah.".
+  - Divisi, mode terang dan gelap: tiga antrean kosong tampil hijau di bawah.
+  - Tidak ada geser samping.
+- Kontras: `teks-lembut` di atas `sukses-latar` 6,58:1 (terang) dan 8,16:1 (gelap). `teks-samar` di atas `permukaan` 5,47:1. Ikon `warn` dan `sukses` di atas `permukaan` 6,1:1 dan 6,52:1.
+
+## 2026-11-02: Kolom kiri halaman akun disederhanakan
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna meminta kolom kiri halaman masuk lebih sederhana. Jumlah lowongan sudah terlihat di beranda publik, jadi informasi tambahan di halaman masuk tidak diperlukan.
+
+**Perubahan:**
+
+- `frontend/src/layouts/AuthLayout.vue`:
+  - Kolom kiri tinggal logo, Kembali, judul, dan satu kalimat penggunanya.
+  - Angka lowongan dibuka, tiga fakta fitur, dan nama perusahaan di dasar kolom dihapus.
+  - Halaman akun tidak lagi memanggil `GET /public/quotas`.
+- `docs/DESIGN.md` bagian 5 (halaman akun).
+
+**Verifikasi:** eslint bersih, build berhasil, tangkapan layar `/masuk` di 1440px dan 375px.
+
+## 2026-11-02: Bagian divisi di beranda publik berukuran tetap
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna bertanya bagaimana bagian Divisi dan kegiatan PKL terlihat bila datanya banyak, dan meminta ukuran yang tetap supaya tampilan tidak berubah-ubah saat berpindah divisi. Uji dengan data simulasi (10 divisi, satu divisi berisi 6 workshop × 5 kegiatan, satu divisi tanpa workshop) menunjukkan panel meloncat dari 2.409 px ke 287 px di desktop (2.851 px di HP) dan daftar divisi setinggi 1.008 px.
+
+**Perubahan:**
+
+- `frontend/src/views/public/PublicHomeView.vue`:
+  - Daftar divisi dan kartu panel setinggi 30rem.
+  - Panel dibagi menjadi kepala tetap (nama, jumlah workshop, deskripsi `line-clamp-2`), isi workshop yang digulir, dan kaki tetap (lowongan dan tombol).
+  - Daftar divisi menggulir vertikal di layar lebar dan mendatar di HP.
+  - Tab terpilih digeser ke dalam pandangan tanpa menggulir halaman (`revealTab`), dan isi panel kembali ke atas saat berpindah divisi.
+  - Penanda tepi gulir diperbarui saat menggulir, saat dimuat, dan saat ukuran layar berubah.
+- `frontend/src/assets/main.css`: utilitas `.fade-tepi` (mask memudar sesuai `data-tepi`).
+- `docs/DESIGN.md` bagian 5.
+
+**Verifikasi:** eslint bersih. Playwright dengan data simulasi berat (respons API dicegat; database tidak diubah):
+- Panel Produksi, Quality Control, dan Logistik sama-sama 480 px di 1440px maupun 375px.
+- Bagian divisi 1,00 layar di desktop dan 1,05 layar di HP.
+- Daftar divisi 480 px dengan tepi bawah memudar; panel Produksi bertepi bawah memudar.
+- Memilih tab terakhir (K3 dan Lingkungan) menggeser daftar sehingga tab itu terlihat.
+- Tidak ada geser samping.
+- Dengan data asli (4 divisi) tampilan tetap rapi.
+
+## 2026-11-02: Tombol tema di header publik menjadi ikon
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna meminta tombol tema berupa ikon, bukan tombol teks "Tema: Ikuti sistem".
+
+**Perubahan:**
+
+- `frontend/src/layouts/SiteLayout.vue`:
+  - Tombol teks tema di header desktop dan di menu HP diganti satu tombol ikon 44px: matahari untuk Terang, bulan untuk Gelap, laptop untuk Ikuti sistem.
+  - Sekali tekan berganti ke tema berikutnya. `aria-label` dan tooltip menyebut tema sekarang dan tema berikutnya.
+  - Di HP ikonnya tampil di baris header di samping tombol Menu, bukan di dalam menu.
+- `docs/DESIGN.md` bagian 5.
+
+**Verifikasi:** eslint bersih. Playwright di 1440px dan 375px: tiga kali tekan berurutan mengganti `data-theme` dari system ke light ke dark dengan label yang sesuai, tombol teks "Tema:" tidak ada lagi, dan header tidak melebar.
+
 ## 2026-11-02: Meter kursi menandai kursi yang sudah terisi
 
 **Ruang lingkup:** frontend | docs

@@ -130,7 +130,13 @@ Lebar konten:
 ### Aplikasi internal
 
 - **Sidebar** `nav` lebar 256px, tampil tetap mulai 1024px. Di bawah 1024px menjadi laci yang dibuka dari tombol berlabel **Menu** (bukan ikon garis tiga tanpa teks).
-- **Bilah atas** setinggi 56px: judul halaman, menu pengguna (nama, peran, pilihan tema, keluar).
+- **Bilah atas** setinggi 56px: judul halaman, menu pengguna (nama, peran, pilihan tema, keluar). Di bawah 768px judul `text-lg` boleh dua baris (`line-clamp-2`) karena bilah juga memuat Menu, Kembali, dan ikon; mulai 768px satu baris `text-2xl`.
+- **Penanda pesan gagal** (`OutboxAlert`, admin dan HRD) di bilah atas sebelum Ganti akun dan menu pengguna:
+  - Berupa ikon amplop dengan angka berlatar `bahaya` (teks `di-primer`; lebih dari 99 ditulis "99+").
+  - Hanya tampil bila ada pesan keluar yang gagal terkirim, dan menaut ke Pesan keluar tersaring Gagal. Jumlah dan ajakannya ada di `aria-label` dan tooltip.
+  - Jumlahnya dimuat ulang setiap berpindah halaman dan setelah kirim ulang.
+  - Ini bukan kotak masuk: pemberitahuan untuk staf tetap lewat email dan DBIS (instruksi bagian 1), jadi tidak ada daftar tarik-turun atau tanda sudah dibaca.
+- Menu **Pesan keluar** (`/pesan-keluar`, dulu Notifikasi; `/notifikasi` dialihkan ke sana) adalah pemantauan antrean email dan DBIS dari `notification_outbox`: status, alasan gagal, kirim ulang, dan email uji coba. Namanya sengaja bukan "Notifikasi" supaya tidak dikira kotak masuk pengguna.
 - **Tombol Kembali** (`BackButton`) di kiri judul pada semua halaman kecuali beranda peran (Beranda, Pengajuan saya). Di bawah 768px hanya ikon panah dengan `aria-label`. Tombol mundur ke halaman sebelumnya bila masih di dalam aplikasi; bila halaman dibuka langsung (tautan email, muat ulang), halaman detail ke daftar induknya (`meta.menu`, bila peran boleh membukanya) dan lainnya ke Beranda. Tautan "Kembali ke …" di dalam isi halaman detail tidak dipakai lagi; yang tersisa hanya di keadaan data tidak ditemukan.
 - Isi menu sidebar mengikuti peran. Menu untuk fitur yang belum dibangun tidak ditampilkan. Bila menunya lebih dari enam (HRD, admin), menu dikelompokkan per alur kerja dengan judul kecil: Rekrutmen, Peserta, Mitra sekolah, Pengaturan.
 
@@ -150,6 +156,10 @@ Semua halaman daftar memakai susunan yang sama supaya kiri dan kanannya sejajar:
 | 768–1023px | Sidebar menjadi laci. Tabel tetap tabel, hanya dengan kolom prioritas. Kolom lain bisa dilihat di detail. |
 | ≥ 1024px | Sidebar tetap tampil, tabel lengkap. |
 
+- **Nomor baris** di semua daftar, baik tabel maupun daftar baris (Kebutuhan, Seleksi pelamar, Master Data, Data PKL, Monitoring, Pengguna, Pesan keluar, Sekolah dan MOU, Proposal MOU, Pembekalan, Perpanjangan, Surat, Audit log, Referensi).
+  - Nomor berlanjut antarhalaman (baris pertama halaman 2 bernomor 21) dan dihitung dari `offset` di `useUrlList`.
+  - Di tabel, nomor menjadi kolom pertama "No" selebar 48px, rata kanan, angka tabular berwarna `teks-lembut`.
+  - Di daftar baris dan kartu HP, nomor `text-sm teks-samar` diletakkan di kiri baris (posisi absolut, isi baris bergeser 48px, 64px mulai 768px), sehingga tata letak isinya tidak berubah. Untuk pembaca layar nomor ini disembunyikan, karena urutan daftar sudah dibacakan.
 - Tabel HRD yang lebar (Master List Pengajuan, Master Data, PKL Berjalan) boleh digulir ke samping **di dalam wadahnya sendiri**, dengan kolom nama tetap terlihat. Halaman tidak boleh ikut bergeser ke samping.
 - Kolom tabel dipilih dari keputusan yang diambil di tabel itu. Contoh Master List Pengajuan: status dan tanggal masuk diletakkan di awal, karena HRD memilih pelamar mana yang diproses lebih dulu.
 
@@ -162,17 +172,41 @@ Bukan deretan kartu angka. Beranda menjawab satu pertanyaan: **apa yang menunggu
 - Pemohon (instansi): tidak punya beranda antrean; berandanya halaman Pengajuan PKL berisi semua pengajuan instansinya. Akun yang belum menautkan instansi selalu diarahkan ke halaman Identitas instansi.
 
 Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang menjelaskan artinya (lihat bagian 7).
-- Antrean beranda tersusun dua kolom mulai 1280px. Kalimat pembuka menjumlahkan isi antrean ("Ada 16 hal yang perlu Anda tangani di 10 antrean di bawah."), dan antrean kosong cukup satu baris kalimat di dalam kartunya.
+- Form kebutuhan PKL (Divisi): bagian Penempatan menulis divisi dari akun ("Divisi **Produksi**, sesuai akun Anda."). Workshop terisi dari akun PIC bila ada, dengan petunjuk "Terisi WS Perakitan sesuai akun Anda. Ganti bila …"; PIC masih bisa memilih workshop lain atau Semua workshop. Kelak keduanya diisi dari data karyawan DBIS.
+- Form pengguna (admin): untuk peran Divisi, setelah divisi dipilih muncul **Workshop (opsional)** berisi workshop divisi itu dan "Tidak terikat workshop". Mengganti divisi melepas workshop yang tidak cocok. Kolom penempatan di daftar pengguna menulis "Produksi, WS Perakitan".
+- Antrean beranda tersusun dua kolom mulai 1280px. Kalimat pembuka menjumlahkan isi antrean ("Ada 17 hal yang perlu Anda tangani di 9 antrean di bawah.").
+- Kartu antrean (`QueueCard`):
+  - Kepala berwarna menurut makna antreannya, memakai pasangan warna status (warna.md bagian 3): `warn` untuk yang menunggu tindakan, `info` untuk yang sedang berjalan (Tahap interview, Disetujui kuota belum dibuka, Peserta selesai dalam 14 hari), `bahaya` untuk Pesan keluar gagal, dan netral `permukaan-2` untuk Draft. Selama memuat atau gagal, kepala netral.
+  - Kepala berisi ikon menu tujuan antrean (sama dengan sidebar) di kotak `permukaan`, judul, dan jumlah besar `text-3xl` berwarna status. Jumlah dibacakan pembaca layar lewat judul.
+  - Isi berupa baris yang bisa dibuka; kaki menempel di dasar kartu berisi "5 dari 12 ditampilkan" (bila ada sisa) dan tautan ke daftar lengkap.
+  - Kartu sebaris sama tinggi, sehingga tautan di kaki sejajar.
+  - Antrean kosong menjadi kartu ringkas berlatar `sukses-latar` dengan ikon centang dan satu kalimat, lalu pindah ke akhir grid (`order-last`). Yang menunggu tindakan selalu di atas, yang sudah beres di bawah.
 - Pengajuan PKL untuk pemohon: daftar pengajuan instansi (nomor, penempatan, jumlah siswa per status, tanggal, dan nama pengaju), dibagi oleh semua akun dari instansi yang sama. Tombol Daftarkan siswa membuka Lowongan PKL.
+- **Monitoring siswa (instansi)**, `/monitoring-siswa`, menu kedua akun pemohon:
+  - Daftar: tab Sedang PKL / Selesai dengan jumlah, pencarian nama atau kode, lalu grid kartu (satu kolom di HP, dua mulai 768px, tiga mulai 1280px). Kartu berisi nama, kode peserta, penempatan, periode, dan batang kemajuan "Hari ke-76 dari 86" (`primer`; `sukses` bila selesai). Seluruh kartu adalah tautan ke detail.
+  - Detail (`/monitoring-siswa/:id?bulan=YYYY-MM`):
+    - Kepala: nama, chip status, kode, penempatan, periode, dan batang kemajuan.
+    - Pemilih bulan: tombol sebelum/sesudah 44px dan select bulan dalam periode, dengan baris sumber "Sumber: DBIS, diambil … Data ini tidak disimpan di E-PKL."
+    - Enam kotak rekap: Kehadiran %, Hadir tepat waktu, Terlambat, Tidak hadir, Izin/sakit/cuti, dan Lost time. Angka berwarna teks status, tanpa latar.
+    - Di bawahnya dua kolom mulai 1280px (3:2). Kiri: Kalender kehadiran dan Absensi harian. Kanan: Penilaian dan Izin dan sakit.
+  - Kalender kehadiran:
+    - Tabel bulan dengan minggu mulai Senin. Sel hari berlatar pasangan warna status (hadir `sukses`, terlambat `warn`, tidak hadir `bahaya`, izin/sakit/cuti `info`) dan selalu memuat singkatan teks (Hadir, Telat, Absen, Izin, Sakit, Cuti), jadi warna bukan satu-satunya penanda.
+    - Akhir pekan `permukaan-2`; hari ini diberi cincin `primer`.
+    - Setiap sel punya teks pembaca layar lengkap ("Senin, 3 November: Terlambat, masuk 08.25, pulang 16.10").
+    - Keterangan warna di bawah tabel.
+  - Absensi harian: tabel terbaru di atas, digulir di dalam kartu (maks. 448px), kepala tabel menempel. Di HP kolom Masuk/Pulang dilipat ke bawah tanggal.
+  - Penilaian: nilai akhir di kotak `permukaan-2` ("Keluar setelah PKL selesai" bila belum ada), aspek penilaian terakhir dengan batang nilai, lalu rata-rata tiap penilaian sebelumnya.
+  - Izin dan sakit: daftar tanggal, alasan, status persetujuan, dan chip jenis.
+  - Keadaan: memuat ("Mengambil data siswa dari DBIS…"), DBIS gagal (pesan dan Coba lagi; data bulan sebelumnya tetap terlihat), belum tersambung di mode manual (InlineAlert info), dan siswa tidak ditemukan.
 - Identitas instansi: kolom tunggal 672px yang ditengahkan. Kartu form dibagi dua bagian berjudul (Instansi, Alamat instansi) dengan garis pemisah dan footer tombol. **Jenis instansi** ditanyakan sekali sebagai dua pilihan radio berbingkai, **SMK sederajat** dan **Perguruan tinggi**. Pilihan ini menentukan sumber saran nama (sekolah atau kampus), label isian nama ("Nama sekolah" atau "Nama kampus"), dan NPSN yang hanya tampil untuk SMK sederajat. Jenis rinci yang disimpan untuk HRD (smk, sma, universitas, politeknik, lainnya) disimpulkan dari saran yang dipilih atau dari nama. Isian nama adalah combobox: setelah 3 huruf (ditunda 350 ms) muncul daftar **nama saja**, diurutkan menurut relevansi, bisa dipilih dengan klik atau panah dan Enter, ditutup dengan Escape. Memilih saran hanya mengisi nama, dan nama di luar daftar tetap bisa diketik. Alamat lengkap memakai textarea dua baris, kab/kota diketik, dan provinsi dipilih dari 38 provinsi. Ringkasan galat menyebut nama isiannya sesuai urutan form, dan galat sebuah isian hilang begitu isian itu diubah. Setelah tersimpan, halaman menampilkan ringkasan instansi dengan status MOU dan tombol Ganti instansi yang nonaktif setelah akun mengirim pengajuan.
 
 ### Portal publik dan tautan siswa
 
-**Beranda publik (`/`)** untuk pengunjung yang belum masuk; pengguna yang sudah masuk diarahkan ke `/beranda`. Header menempel berisi merek, tautan ke bagian halaman, pilihan tema, dan Masuk (tidak ada lagi Daftar akun sekolah; semua pemohon masuk dengan Google). Urutan bagian:
+**Beranda publik (`/`)** untuk pengunjung yang belum masuk; pengguna yang sudah masuk diarahkan ke `/beranda`. Header menempel berisi merek, tautan ke bagian halaman, tombol ikon tema (matahari = Terang, bulan = Gelap, laptop = Ikuti sistem; sekali tekan berganti ke tema berikutnya, label tema sekarang dan berikutnya ada di `aria-label` dan tooltip; di HP tampil di samping tombol Menu), dan Masuk (tidak ada lagi Daftar akun sekolah; semua pemohon masuk dengan Google). Urutan bagian:
 
 1. Hero berlatar `nav`: judul, kalimat ringkasan yang dihitung dari lowongan yang dibuka, dan panel "Segera ditutup" (tiga lowongan dengan batas terdekat, sisa hari, meter kursi). Daya tarik datang dari data, bukan gambar.
 2. Lowongan yang dibuka: filter divisi, jurusan, dan pencarian; kartu dengan meter kursi, jurusan, periode, batas dan sisa hari (`warn` bila tujuh hari atau kurang), lalu Lihat detail dan daftar (ditambah Daftar untuk akun instansi yang sudah masuk). Kartu tampil sebagai **slider** (`QuotaCarousel`): 1 kartu per tampilan di HP, 2 mulai 768px, 3 mulai 1280px, sehingga bagian ini tetap sekitar satu layar berapa pun jumlah lowongannya. Ada tombol sebelumnya/berikutnya, titik halaman (hanya bila paling banyak 7 halaman), penanda "1–3 dari 20", dan geser jari lewat scroll-snap.
-3. Divisi dan kegiatan PKL: tab per divisi dari `GET /public/divisions`, deskripsi divisi dan kegiatan per workshop yang diisi HRD di Referensi.
+3. Divisi dan kegiatan PKL: tab per divisi dari `GET /public/divisions`, deskripsi divisi dan kegiatan per workshop yang diisi HRD di Referensi. **Ukuran tetap**: daftar divisi dan kartu panel setinggi 30rem (480px) berapa pun isinya, supaya tidak meloncat saat berpindah divisi. Kepala panel (nama, jumlah workshop, deskripsi maksimal 2 baris) dan kaki panel (jumlah lowongan dan tombolnya) selalu terlihat; daftar workshop di tengah digulir di dalam kartu. Daftar divisi menggulir vertikal di layar lebar dan mendatar di HP, dan tab terpilih digeser ke dalam pandangan tanpa menggulir halaman. Tepi wadah gulir memudar ke arah isi yang tersembunyi (`.fade-tepi`, atribut `data-tepi`).
 4. Alur pendaftaran memakai Jejak Tahap; ketentuan PKL (waktu kerja dan shift, dokumen, rekening); dua jalur pendaftaran; tanya jawab.
 
 **Detail lowongan (`/lowongan/:id`)** bisa dibagikan ke sekolah (tombol Salin tautan): ringkasan kursi dan periode, persyaratan, tentang penempatan, dan kartu Cara mendaftar.
@@ -183,7 +217,7 @@ Mulai 1024px setiap bagian beranda publik setinggi layar, sehingga isi yang sedi
 
 
 - Bagian atas: nama perusahaan, tombol Kembali, dan judul halaman di atas latar `nav`. Di sinilah ENERGY 2 dipakai, dan hanya di sini. Tombol Kembali mundur ke halaman publik sebelumnya, atau ke beranda publik bila halaman dibuka langsung dari tautan email.
-- Halaman akun (`/masuk`, `/lupa-kata-sandi`, `/atur-ulang-kata-sandi`, `meta.layout: 'auth'`, `AuthLayout`): dua kolom mulai 1024px (5:6). Kolom kiri berlatar `nav`: logo, Kembali, judul "Pendaftaran PKL dalam satu tempat.", satu kalimat siapa penggunanya, jumlah lowongan yang sedang dibuka dari portal (satu-satunya pemakaian `nav-sorot`, disembunyikan bila gagal dimuat atau nol), tiga fakta fitur, dan nama perusahaan di dasar kolom. Kolom kanan: judul halaman (h1) dan formulir selebar 448px, ditengahkan. Di bawah 1024px kolom kiri menyusut menjadi kepala berisi logo dan Kembali, lalu judul dan formulir. Struktur dua kolom ini meniru pola halaman login yang disukai pengguna (contoh dari dashboard API Indonesia), tetapi warna, huruf, dan nada tetap milik E-PKL.
+- Halaman akun (`/masuk`, `/lupa-kata-sandi`, `/atur-ulang-kata-sandi`, `meta.layout: 'auth'`, `AuthLayout`): dua kolom mulai 1024px (5:6). Kolom kiri berlatar `nav`: logo, Kembali, judul "Pendaftaran PKL dalam satu tempat.", dan satu kalimat siapa penggunanya, di tengah kolom. Tidak ada angka lowongan atau daftar fitur: pengunjung halaman ini sudah datang untuk masuk, jadi kolom kiri cukup menegaskan tempatnya. Kolom kanan: judul halaman (h1) dan formulir selebar 448px, ditengahkan. Di bawah 1024px kolom kiri menyusut menjadi kepala berisi logo dan Kembali, lalu judul dan formulir. Struktur dua kolom ini meniru pola halaman login yang disukai pengguna (contoh dari dashboard API Indonesia), tetapi warna, huruf, dan nada tetap milik E-PKL.
 - Halaman masuk (`/masuk`): di bawah judul satu kalimat "Masuk untuk mendaftarkan dan memantau PKL.", lalu satu kartu berurutan: Email, Kata sandi, "Lupa kata sandi?" rata kanan, tombol Masuk selebar kartu, pemisah "atau", dan tombol Masuk dengan Google selebar kartu (hanya bila Google aktif). Tanpa bagian lipat dan tanpa judul per peran; pesan alasan (sesi berakhir, Google gagal, akun staf mencoba Google) tampil di atas kartu.
 - Halaman formulir publik menentukan lebarnya lewat `meta.width` (`sm` 448px untuk masuk dan kata sandi, `md` 576px untuk pendaftaran, status, dan data diri). Kepala dan isi memakai lebar yang sama dan ditengahkan, jadi judul selalu sejajar dengan kartu formulir.
 - Daftar kuota (`/kuota`, `meta.width` `lg` 1152px): grid `QuotaCard` yang sama dengan beranda publik, satu kolom di HP, dua mulai 768px, tiga mulai 1280px. Filter jurusan, divisi, dan pencarian satu baris mulai 1024px. Kartu berisi divisi/area, jurusan, kursi tersedia, periode, dan batas pendaftaran; Lihat detail dan daftar membuka `/lowongan/:id`. Pengunjung hanya melihat Lihat detail dan daftar; akun instansi juga mendapat tombol Daftar yang membuka dialog. Hanya field yang aman untuk publik (instruksi bagian 4).
@@ -228,6 +262,12 @@ Bayangan hanya untuk benda yang mengambang di atas halaman. Tidak ada unsur berb
 - Error ditulis sebagai kalimat di bawah field, warna `bahaya` dengan ikon, menyebut masalah dan cara memperbaikinya. Contoh: "Rekening e-wallet tidak diterima. Gunakan rekening bank atas nama sendiri atau orang tua."
 - Formulir panjang menampilkan ringkasan error di atas setelah dikirim, dengan tautan ke setiap field yang bermasalah.
 - Unggah dokumen menampilkan jenis file yang diterima dan ukuran maksimal (dari `settings`), lalu nama dan ukuran file setelah dipilih.
+- **Pilih-banyak yang bisa ditambah** (`MultiCombobox`, dipakai untuk jurusan di form kebutuhan):
+  - Tampil seperti isian biasa (setinggi 44px, garis `garis-kuat`). Pilihan tampil sebagai chip `primer-lembut` dengan garis tipis `primer` 30% dan tombol hapus 32px; nilai baru diberi keterangan "(baru)".
+  - Mengetik menyaring daftar (cocok di bagian mana pun nama, tanpa memandang huruf besar/kecil). Nilai yang sudah dipilih tidak ditawarkan lagi.
+  - Bila ketikan (minimal 2 huruf) belum ada di daftar, baris terakhir menawarkan "Tambah **X** sebagai jurusan baru" berwarna `primer` dengan ikon tambah.
+  - Keyboard: panah atas/bawah dan Enter memilih; Enter tanpa sorotan memilih nilai yang persis sama dengan ketikan atau menambahkannya; Escape menutup; Backspace di isian kosong menghapus chip terakhir.
+  - Setiap pilihan, tambahan, dan hapus dibacakan lewat wilayah `aria-live`. Di dalam dialog, daftar yang dibuka digeser ke dalam pandangan supaya tidak tertutup footer.
 
 ### Chip status
 
@@ -245,7 +285,15 @@ Label status ditulis sama persis dengan dokumen workflow. Nilai di database (`pe
 
 ### Dialog, laci, notifikasi
 
-- Dialog untuk konfirmasi, isian singkat (alasan penolakan, catatan revisi), dan **semua formulir tambah/ubah di aplikasi internal**. Formulir tidak membuka halaman baru: dialog muncul di atas halaman daftar atau detail, lalu setelah disimpan dialog tertutup dan data di halaman itu dimuat ulang. Halaman terpisah hanya untuk detail berkas. Formulir publik (form data diri siswa) tetap halaman karena dibuka dari tautan. Akun instansi mendaftarkan siswa lewat dialog (`SchoolApplicationDialog`) dari Lowongan PKL atau detail lowongan; tautan lama `/daftar/:id` diarahkan ke detail lowongan.
+- Dialog untuk konfirmasi, isian singkat (alasan penolakan, catatan revisi), dan **semua formulir tambah/ubah di aplikasi internal**. Formulir tidak membuka halaman baru: dialog muncul di atas halaman daftar atau detail, lalu setelah disimpan dialog tertutup dan data di halaman itu dimuat ulang. Detail data juga tidak membuka halaman baru (lihat **Modal detail** di bawah). Formulir publik (form data diri siswa) tetap halaman karena dibuka dari tautan. Akun instansi mendaftarkan siswa lewat dialog (`SchoolApplicationDialog`) dari Lowongan PKL atau detail lowongan; tautan lama `/daftar/:id` diarahkan ke detail lowongan.
+- **Modal detail** (`DetailOutlet`, keputusan pengguna 2026-11-02): detail pengajuan kebutuhan, pelamar, pendaftaran, peserta, sesi pembekalan, sekolah dan MOU, proposal MOU, dan aktivitas siswa (instansi) dibuka sebagai dialog `xl` di atas daftarnya.
+  - Ukuran: lebar 1152px setinggi layar dikurangi 64px, layar penuh di bawah 768px. Isi berlatar `dasar` supaya kartu detail tetap terbaca seperti di halaman, dan judul dialog menyebut jenis datanya ("Detail peserta").
+  - Alamat: tetap alamat detail lama (`/peserta/12`, `/pendaftaran/5`) sebagai rute anak dari daftarnya. Tautan email, muat ulang, dan tombol back browser membuka daftar dengan modal terbuka.
+  - Staf yang membuka `/pendaftaran/:id` dialihkan ke `/seleksi/pendaftaran/:id`, di atas Seleksi pelamar.
+  - Daftar di belakang modal tidak dimuat ulang dan posisi gulirnya tetap; filternya dibekukan selama modal terbuka.
+  - Menutup modal (tombol tutup, Escape, atau back) kembali ke halaman sebelum modal dibuka: daftar beserta filternya, Beranda, atau Audit log. Bila detail dibuka langsung dari tautan, modal kembali ke daftarnya. Setelah tertutup, daftar dimuat ulang supaya perubahan dari detail terlihat.
+  - Aksi di dalam detail (Setujui, Tolak, Ubah) tetap memakai dialog biasa, yang muncul di atas modal detail.
+  - Tautan ke detail data lain dari dalam modal membuka daftar milik data itu dengan modalnya; menutupnya kembali ke detail sebelumnya.
 - Dialog bisa ditutup dengan Escape, fokus kembali ke tombol pemicunya.
 - `ErrorSummary` memindahkan fokus ke dirinya hanya bila muncul galat baru (biasanya setelah kirim). Galat yang berkurang karena isian sedang diperbaiki tidak memindahkan fokus, supaya ketikan tidak terputus.
 - Ukuran dialog: kecil (512px) untuk konfirmasi dan isian singkat; lebar (768px, `max-w-3xl`, sama dengan lebar formulir) untuk formulir. Di bawah 768px dialog formulir tampil layar penuh. Judul dan footer tetap di tempat, hanya isi yang digulir. Tombol aksi formulir ada di footer: Batal (teks, disembunyikan di HP karena ada tombol tutup di judul), aksi sekunder, lalu satu tombol utama.
