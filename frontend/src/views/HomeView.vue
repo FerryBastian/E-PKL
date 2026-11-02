@@ -5,7 +5,7 @@ import { listExtensions } from '../api/extensions';
 import { listOutbox } from '../api/notifications';
 import { listParticipants } from '../api/participants';
 import { listRequests } from '../api/requests';
-import { expiringMou } from '../api/schools';
+import { expiringMou, pendingMou } from '../api/schools';
 import { computed, onMounted, reactive, ref } from 'vue';
 import Calendar from '@carbon/icons/es/calendar/20';
 import Education from '@carbon/icons/es/education/20';
@@ -31,6 +31,10 @@ const requestsWith = (status, sort) => async () => {
 const loadExpiring = async () => {
   const items = await expiringMou(90);
   return { items, total: items.length };
+};
+const loadPendingMou = async () => {
+  const { items, meta } = await pendingMou({ limit: 5 });
+  return { items, total: meta.total };
 };
 const loadFailed = async () => {
   const { items, meta } = await listOutbox({ status: 'failed', limit: 5, sort: '-updatedAt' });
@@ -86,7 +90,7 @@ const metrics = computed(() => {
 
 // Kalimat pembuka menjumlahkan isi antrean setelah semuanya selesai dimuat. Angkanya harus sama dengan jumlah QueueCard
 // per peran di template; bila lebih, kalimat tertahan di "Memuat antrean…".
-const queueCount = isStaff ? 9 : isDivisi ? 4 : 0;
+const queueCount = isStaff ? 10 : isDivisi ? 4 : 0;
 const totals = reactive({});
 const onLoaded = (key, total) => { totals[key] = total; };
 const summary = computed(() => {
@@ -316,6 +320,28 @@ const summary = computed(() => {
             >
               <span class="text-sm font-medium text-primer">{{ requestTitle(item) }}, {{ item.jumlah }} peserta</span>
               <span class="text-sm tabular-nums text-teks-lembut">Mulai {{ formatDate(item.periodeMulai) }}</span>
+            </RouterLink>
+          </template>
+        </QueueCard>
+
+        <QueueCard
+          title="MOU dari instansi menunggu validasi"
+          tone="warn"
+          :icon="Education"
+          :load="loadPendingMou"
+          :to="{ name: 'sekolah', query: { mou: 'tidak_aktif' } }"
+          link-label="Buka Sekolah dan MOU"
+          loading-message="Memuat MOU yang menunggu validasi…"
+          empty-message="Tidak ada MOU dari instansi yang menunggu validasi."
+          @loaded="onLoaded('MOU dari instansi menunggu validasi', $event)"
+        >
+          <template #item="{ item }">
+            <RouterLink
+              :to="{ name: 'sekolah-detail', params: { id: item.school.id } }"
+              class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+            >
+              <span class="text-sm font-medium text-primer">{{ item.school.name }}</span>
+              <span class="text-sm tabular-nums text-teks-lembut">Diunggah {{ formatDate(item.createdAt) }}</span>
             </RouterLink>
           </template>
         </QueueCard>

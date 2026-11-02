@@ -7,6 +7,7 @@ import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import * as settings from '../references/settings.service.js';
 import * as repository from './files.repository.js';
+import { isSchoolMouFile } from '../schools/mou.repository.js';
 
 const mimeLabels = { 'application/pdf': 'PDF', 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WEBP' };
 
@@ -74,6 +75,8 @@ export const findActive = (id) => repository.findActiveById(id);
 export async function getForDownload(id, user) {
   const file = await repository.findActiveById(id);
   if (!file) throw new AppError('File tidak ditemukan.', 404, 'NOT_FOUND');
-  if (!canAccess(user, file)) throw new AppError('Anda tidak memiliki akses ke file ini.', 403, 'FORBIDDEN');
+  // File MOU instansi boleh diunduh semua akun instansi itu, siapa pun yang mengunggahnya.
+  const ownMou = user.role === 'pemohon' && file.category === 'mou' && user.schoolId && await isSchoolMouFile(file.id, user.schoolId);
+  if (!ownMou && !canAccess(user, file)) throw new AppError('Anda tidak memiliki akses ke file ini.', 403, 'FORBIDDEN');
   return { file, absolutePath: resolveStoredPath(file.storedPath) };
 }

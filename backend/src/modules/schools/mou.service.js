@@ -1,14 +1,32 @@
+import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { addDays, daysBetween, today } from '../../utils/dates.js';
+import { pageMeta } from '../../utils/pagination.js';
 import * as audit from '../audit/audit.service.js';
+import * as notifications from '../notifications/notifications.service.js';
+import * as users from '../users/users.repository.js';
 import * as repository from './mou.repository.js';
 import * as schools from './schools.repository.js';
 
 const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
 const auditFields = (mou) => ({
   status: mou.status, nomor: mou.nomor, tanggalMulai: mou.tanggalMulai, tanggalBerakhir: mou.tanggalBerakhir, fileId: mou.fileId,
+  ...(mou.reviewNote ? { reviewNote: mou.reviewNote } : {}),
 });
+const masaBerlaku = (mou) => `${mou.tanggalMulai} sampai ${mou.tanggalBerakhir}`;
+
+// Hasil pemeriksaan HRD dikirim ke akun instansi yang mengunggah MOU.
+function notifyUploader(tx, mou, template, extra = {}) {
+  if (!mou.fromInstitution || !mou.creator) return null;
+  return notifications.enqueue(tx, {
+    recipient: mou.creator.email,
+    template,
+    data: { name: mou.creator.name, instansi: mou.school.name, nomor: mou.nomor ?? '-', masa: masaBerlaku(mou), url: `${env.appBaseUrl}/identitas-instansi`, ...extra },
+    relatedType: 'mou',
+    relatedId: mou.id,
+  });
+}
 
 // Aktif berarti status `aktif` DAN hari ini di dalam masa berlaku; status saja tidak cukup (instruksi 5.2).
 export async function hasActiveMou(schoolId, date = today(), db = prisma) {
@@ -35,6 +53,53 @@ function checkDates({ tanggalMulai, tanggalBerakhir }) {
 export async function listBySchool(schoolId) {
   if (!await schools.findActiveById(schoolId)) throw new AppError('Sekolah tidak ditemukan.', 404, 'NOT_FOUND');
   return repository.findBySchool(schoolId);
+}
+
+// MOU diunggah akun instansi (keputusan pengguna 2026-11-02): file, nomor, dan masa berlaku wajib. Tersimpan sebagai
+// draft unggahan instansi sampai HRD memvalidasi atau menolaknya; hanya satu yang boleh menunggu dalam satu waktu.
+export async function submitByInstitution(user, body) {
+  if (!user.schoolId) throw new AppError('Akun Anda belum terhubung ke instansi. Isi identitas instansi dulu.', 409, 'INVALID_STATE');
+  checkDates(body);
+  return prisma.$transaction(async (tx) => {
+    const file = await repository.findFile(body.fileId, tx);
+    if (!file || file.uploadedBy !== user.id || file.category !== 'mou') {
+      throw invalid([{ field: 'fileId', message: 'File tidak ditemukan. Unggah ulang file MOU.' }]);
+    }
+    if (await repository.countPendingFromInstitution(user.schoolId, tx)) {
+      throw new AppError('Masih ada MOU yang menunggu pemeriksaan HRD. Tunggu hasilnya sebelum mengunggah lagi.', 409, 'INVALID_STATE');
+    }
+    const mou = await repository.create({ ...body, schoolId: user.schoolId, status: 'draft', fromInstitution: true, createdBy: user.id }, tx);
+    await audit.log(tx, { entity: 'mou', entityId: mou.id, action: 'create', newValue: { ...auditFields(mou), fromInstitution: true }, userId: user.id });
+    for (const hrd of await users.findActiveByRole('hrd', tx)) {
+      await notifications.enqueue(tx, {
+        recipient: hrd.email,
+        template: 'mou-diunggah',
+        data: {
+          name: hrd.name, instansi: mou.school.name, pengunggah: user.name, email: user.email, nomor: mou.nomor, masa: masaBerlaku(mou),
+          url: `${env.appBaseUrl}/sekolah/${mou.schoolId}`,
+        },
+        relatedType: 'mou',
+        relatedId: mou.id,
+      });
+    }
+    return mou;
+  });
+}
+
+// Halaman Identitas instansi: semua MOU instansi akun ini, terbaru di atas, beserta apakah sedang menunggu HRD.
+export async function listForInstitution(user) {
+  if (!user.schoolId) return { items: [], mouAktif: false, menunggu: false };
+  const items = await repository.findBySchool(user.schoolId);
+  return {
+    items: items.map(({ creator, validator, ...m }) => ({ ...m, pengunggah: creator?.name ?? null, pemeriksa: validator?.name ?? null })),
+    mouAktif: await hasActiveMou(user.schoolId),
+    menunggu: items.some((m) => m.status === 'draft' && m.fromInstitution),
+  };
+}
+
+export async function listPending(query) {
+  const [items, total] = await repository.findPendingFromInstitution({ skip: (query.page - 1) * query.limit, take: query.limit });
+  return { items, meta: pageMeta(query, total) };
 }
 
 // Langkah "Upload MOU": MOU tersimpan sebagai draft, data boleh belum lengkap.
@@ -80,6 +145,19 @@ export async function validate(id, actor) {
     const status = current.tanggalBerakhir < today() ? 'kedaluwarsa' : 'aktif';
     const mou = await repository.update(id, { status, validatedBy: actor.id, validatedAt: new Date() }, tx);
     await audit.log(tx, { entity: 'mou', entityId: id, action: 'validate', oldValue: auditFields(current), newValue: auditFields(mou), userId: actor.id });
+    await notifyUploader(tx, mou, 'mou-divalidasi');
+    return mou;
+  });
+}
+
+// Penolakan hanya untuk draft; alasan wajib dan dikirim ke instansi yang mengunggah supaya bisa mengunggah ulang.
+export async function reject(id, alasan, actor) {
+  return prisma.$transaction(async (tx) => {
+    const current = await getOr404(id, tx);
+    if (current.status !== 'draft') throw new AppError('Hanya MOU berstatus Draft yang bisa ditolak.', 409, 'INVALID_STATE');
+    const mou = await repository.update(id, { status: 'ditolak', reviewNote: alasan, validatedBy: actor.id, validatedAt: new Date() }, tx);
+    await audit.log(tx, { entity: 'mou', entityId: id, action: 'reject', oldValue: auditFields(current), newValue: auditFields(mou), reason: alasan, userId: actor.id });
+    await notifyUploader(tx, mou, 'mou-ditolak', { alasan });
     return mou;
   });
 }

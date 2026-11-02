@@ -5,6 +5,7 @@ const include = {
   school: { select: { id: true, name: true } },
   file: { select: { id: true, originalName: true, mime: true, size: true } },
   validator: { select: { id: true, name: true } },
+  creator: { select: { id: true, name: true, email: true, role: true } },
 };
 
 // Kolom @db.Date dikembalikan sebagai string "YYYY-MM-DD" (instruksi bagian 3 butir 2).
@@ -48,3 +49,16 @@ export const findActiveEndedBefore = (date, db = prisma) => db.mou.findMany({
 export const markExpired = (id, db) => db.mou.updateMany({ where: { id, status: 'aktif' }, data: { status: 'kedaluwarsa' } });
 
 export const findFile = (id, db = prisma) => db.file.findFirst({ where: { id, deletedAt: null } });
+
+// MOU unggahan instansi yang belum diperiksa HRD, terlama di atas.
+export const findPendingFromInstitution = async (page, db = prisma) => {
+  const where = { status: 'draft', fromInstitution: true, school: { deletedAt: null } };
+  const [rows, total] = await db.$transaction([
+    db.mou.findMany({ where, include, orderBy: { createdAt: 'asc' }, ...page }),
+    db.mou.count({ where }),
+  ]);
+  return [rows.map(toMou), total];
+};
+export const countPendingFromInstitution = (schoolId, db = prisma) => db.mou.count({ where: { schoolId, status: 'draft', fromInstitution: true } });
+// File MOU boleh diunduh semua akun instansi pemiliknya, bukan hanya akun yang mengunggah.
+export const isSchoolMouFile = async (fileId, schoolId, db = prisma) => (await db.mou.count({ where: { fileId, schoolId } })) > 0;

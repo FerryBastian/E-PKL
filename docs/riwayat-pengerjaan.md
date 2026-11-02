@@ -30,6 +30,47 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-02: MOU diunggah instansi, diperiksa dan dikonfirmasi HRD
+
+**Ruang lingkup:** backend | frontend | database | docs
+
+**Alasan:** pengguna meminta MOU diunggah oleh instansi, lalu HRD memeriksa dan mengonfirmasi. Dokumen workflow bagian 12 menyebut HRD yang mengunggah, jadi perubahan ini dikonfirmasi dulu ke pengguna. Keputusan pengguna:
+- Instansi mengunggah, dan HRD tetap bisa mengunggah sendiri.
+- Instansi mengisi file, nomor, dan masa berlaku.
+- HRD menolak dengan alasan, lalu instansi bisa mengunggah ulang.
+
+**Perubahan:**
+
+- Database: migration `20261102140000_mou_instansi`.
+  - Status MOU `ditolak`.
+  - Kolom `mou.from_institution` dan `mou.review_note`.
+  - FK `mou.created_by` ke `users`.
+- Backend:
+  - `GET/POST /my/mou` untuk instansi: satu unggahan menunggu dalam satu waktu, file harus milik pengunggah, isian wajib, dan email `mou-diunggah` ke semua HRD.
+  - `POST /mou/:id/reject` dengan alasan wajib, email `mou-ditolak`, dan audit `reject`.
+  - Validasi MOU unggahan instansi mengirim email `mou-divalidasi`.
+  - `GET /mou/pending` untuk antrean HRD.
+  - Ringkasan MOU sekolah punya status `menunggu_validasi`.
+  - File MOU bisa diunduh semua akun instansi pemiliknya.
+  - Tiga template email baru.
+- Frontend:
+  - `InstitutionMouSection.vue` di Identitas instansi: status, form unggah atau unggah ulang, unggah perpanjangan saat MOU aktif, dan riwayat beserta alasan dan unduhan.
+  - Detail sekolah (HRD): keterangan pengunggah, chip Menunggu Validasi, tombol Tolak dengan dialog alasan, dan alasan pada MOU yang ditolak.
+  - Antrean beranda HRD "MOU dari instansi menunggu validasi" (`queueCount` HRD/admin menjadi 10).
+  - Status `menunggu_validasi` di `lib/status.js`.
+- Dokumen: `docs/instruksi-alur-pengeerjaan.md` (bagian 5.2, peran pemohon, tabel notifikasi), `docs/api.md`, `docs/openapi.json` (dibuat ulang), dan `docs/DESIGN.md`. `Workflow_Digitalisasi_PKL.docx` tidak diubah; perbedaannya dicatat di instruksi bagian 5.2.
+
+**Verifikasi:**
+
+- Backend: 165 tes lulus. Tes baru `mou-institution.test.js`:
+  - Unggah, email ke HRD, unggahan dobel ditolak, dan status `menunggu_validasi` di daftar sekolah.
+  - Isian wajib, dan file milik akun lain ditolak.
+  - Tolak dengan alasan dan email ke pengunggah, unggah ulang oleh rekan seinstansi, validasi dan email, lalu unduhan file oleh rekan diizinkan dan oleh instansi lain ditolak.
+- Frontend: eslint bersih, vitest lulus (22), build berhasil.
+- Playwright dengan respons MOU disimulasikan (database dan antrean email tidak diubah):
+  - Instansi SMK Bhakti Persada di 1440px mode terang dan 390px mode gelap: keadaan belum ada MOU, ditolak dengan alasan, galat isian kosong, unggah file dan kirim, lalu menunggu pemeriksaan. Tidak ada geser samping.
+  - HRD: antrean di beranda, tombol Tolak dan dialog alasannya di atas modal detail sekolah, dan MOU ditolak menampilkan alasan.
+
 ## 2026-11-02: Nomor baris di semua daftar dan detail data sebagai modal
 
 **Ruang lingkup:** frontend | docs

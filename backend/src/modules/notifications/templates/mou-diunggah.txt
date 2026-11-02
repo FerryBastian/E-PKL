@@ -1,0 +1,11 @@
+Subjek: MOU baru dari {{instansi}} menunggu validasi
+
+Halo {{name}},
+
+{{pengunggah}} ({{email}}) mengunggah MOU {{instansi}} di E-PKL:
+
+Nomor: {{nomor}}
+Masa berlaku: {{masa}}
+
+Periksa dokumennya, cocokkan nomor dan masa berlakunya, lalu validasi atau tolak dengan alasan:
+{{url}}

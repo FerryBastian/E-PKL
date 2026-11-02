@@ -24,6 +24,11 @@ export const validateMou = async (req, res) => {
   const result = await mou.validate(req.params.id, req.user);
   success(res, result, result.status === 'aktif' ? 'MOU divalidasi dan aktif.' : 'MOU divalidasi. Masa berlakunya sudah lewat, jadi tercatat Kedaluwarsa.');
 };
+export const rejectMou = async (req, res) => success(res, await mou.reject(req.params.id, req.body.alasan, req.user), 'MOU ditolak. Instansi diberi tahu alasannya.');
+export const pendingMou = async (req, res) => {
+  const { items, meta } = await mou.listPending(req.validatedQuery);
+  return successList(res, items, meta);
+};
 export const archiveMou = async (req, res) => success(res, await mou.archive(req.params.id, req.body.alasan, req.user), 'MOU diarsipkan.');
 export const expiringMou = async (req, res) => success(res, await mou.expiring(req.validatedQuery.days));
 

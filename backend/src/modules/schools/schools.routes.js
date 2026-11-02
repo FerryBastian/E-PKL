@@ -21,8 +21,10 @@ schoolsRouter.post('/:id/mou', validate({ ...byId, body: schema.createMouBody })
 export const mouRouter = Router();
 mouRouter.use(...staff);
 mouRouter.get('/expiring', validate({ query: schema.expiringQuery }), asyncHandler(controller.expiringMou));
+mouRouter.get('/pending', validate({ query: schema.pendingMouQuery }), asyncHandler(controller.pendingMou));
 mouRouter.patch('/:id', validate({ ...byId, body: schema.updateMouBody }), asyncHandler(controller.updateMou));
 mouRouter.post('/:id/validate', validate(byId), asyncHandler(controller.validateMou));
+mouRouter.post('/:id/reject', validate({ ...byId, body: schema.rejectMouBody }), asyncHandler(controller.rejectMou));
 mouRouter.post('/:id/archive', validate({ ...byId, body: schema.archiveMouBody }), asyncHandler(controller.archiveMou));
 
 export const proposalsRouter = Router();

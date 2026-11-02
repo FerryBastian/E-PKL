@@ -57,6 +57,7 @@ enum MouStatus {
   aktif
   kedaluwarsa
   arsip
+  ditolak
 
   @@map("mou_status")
 }
@@ -223,6 +224,7 @@ model User {
   workshop         Workshop?          @relation(fields: [workshopId], references: [id])
   school           School?            @relation(fields: [schoolId], references: [id])
   refreshTokens    RefreshToken[]
+  createdMous      Mou[]              @relation("MouCreator")
   files            File[]
   auditLogs        AuditLog[]
   validatedMous    Mou[]              @relation("MouValidator")
@@ -437,11 +439,16 @@ model Mou {
   status          MouStatus @default(draft)
   validatedBy     Int?      @map("validated_by")
   validatedAt     DateTime? @map("validated_at") @db.Timestamptz(6)
+  // MOU yang diunggah akun instansi (keputusan pengguna 2026-11-02); HRD memeriksa lalu memvalidasi atau menolak.
+  fromInstitution Boolean   @default(false) @map("from_institution")
+  // Alasan penolakan HRD, ditampilkan ke instansi supaya bisa mengunggah ulang.
+  reviewNote      String?   @map("review_note")
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy       Int?      @map("created_by")
 
   school    School        @relation(fields: [schoolId], references: [id])
+  creator   User?         @relation("MouCreator", fields: [createdBy], references: [id])
   file      File?         @relation(fields: [fileId], references: [id])
   validator User?         @relation("MouValidator", fields: [validatedBy], references: [id])
   proposals MouProposal[]

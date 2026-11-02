@@ -1,0 +1,11 @@
+Subjek: MOU {{instansi}} sudah divalidasi
+
+Halo {{name}},
+
+MOU {{instansi}} yang Anda unggah sudah diperiksa dan divalidasi HRD.
+
+Nomor: {{nomor}}
+Masa berlaku: {{masa}}
+
+Selama MOU ini berlaku, siswa yang lolos seleksi bisa langsung diterima sebagai peserta PKL. Status MOU dapat dilihat di halaman Identitas instansi:
+{{url}}

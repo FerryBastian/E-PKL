@@ -6,6 +6,7 @@ import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ErrorSummary from '../../components/ErrorSummary.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
+import InstitutionMouSection from '../../components/InstitutionMouSection.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextArea from '../../components/TextArea.vue';
@@ -250,14 +251,6 @@ async function submit() {
           </dt>
           <dd>{{ page.school.province || '-' }}</dd>
         </dl>
-        <InlineAlert
-          :tone="page.school.mouAktif ? 'sukses' : 'info'"
-          :title="page.school.mouAktif ? 'MOU aktif' : 'Belum ada MOU aktif'"
-        >
-          {{ page.school.mouAktif
-            ? 'Instansi ini memiliki MOU aktif dengan perusahaan.'
-            : 'Anda tetap bisa mendaftarkan siswa. HRD menyelesaikan MOU dengan instansi ini sebelum menerima peserta.' }}
-        </InlineAlert>
         <div class="flex flex-col items-start gap-2 border-t border-garis pt-5">
           <BaseButton
             variant="secondary"
@@ -274,6 +267,8 @@ async function submit() {
           </p>
         </div>
       </section>
+      <!-- Status, unggah, dan riwayat MOU instansi; tampil setelah instansi tersimpan. -->
+      <InstitutionMouSection v-if="page.school && !editing" />
 
       <form
         v-else

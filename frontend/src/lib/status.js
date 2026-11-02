@@ -40,6 +40,7 @@ export const statuses = {
   akan_berakhir: { label: 'Akan Berakhir', tone: 'warn' },
   belum_berlaku: { label: 'Belum Berlaku', tone: 'netral' },
   tidak_ada: { label: 'Tanpa MOU', tone: 'warn' },
+  menunggu_validasi: { label: 'Menunggu Validasi', tone: 'warn' },
   nonaktif: { label: 'Nonaktif', tone: 'netral' },
   arsip: { label: 'Arsip', tone: 'netral' },
   review_internal: { label: 'Review Internal', tone: 'warn' },

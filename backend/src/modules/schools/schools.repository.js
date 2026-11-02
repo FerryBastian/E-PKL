@@ -3,7 +3,7 @@ import { prisma } from '../../config/prisma.js';
 // MOU yang relevan untuk ringkasan status di daftar sekolah (draft tidak menentukan status, tapi ditampilkan).
 const mouSummarySelect = {
   where: { status: { in: ['draft', 'aktif', 'kedaluwarsa'] } },
-  select: { id: true, status: true, tanggalMulai: true, tanggalBerakhir: true },
+  select: { id: true, status: true, tanggalMulai: true, tanggalBerakhir: true, fromInstitution: true },
   orderBy: [{ tanggalBerakhir: 'desc' }, { id: 'desc' }],
 };
 

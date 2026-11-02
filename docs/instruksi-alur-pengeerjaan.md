@@ -172,7 +172,7 @@ Pola per modul backend: `routes -> controller -> service -> repository`. Aturan 
 | `admin` | Akun | Kelola pengguna, peran, template, parameter (settings), lihat audit log |
 | `hrd` | Akun | Review kuota, seleksi, penempatan, master data, pembekalan, MOU, surat, monitoring |
 | `divisi` | Akun | Ajukan kebutuhan, lihat peserta divisinya sendiri, setujui perpanjangan (sesuai divisinya) |
-| `pemohon` | Akun perwakilan instansi lewat **Masuk dengan Google** (atau email dan kata sandi), tanpa persetujuan HRD, lalu mengisi **identitas instansi** sekali | Guru, BKK, atau bagian kerja sama. Sebelum memakai aplikasi wajib menautkan akun ke satu sekolah/kampus (dicari dari sumber data sekolah/kampus atau diisi manual). Mendaftarkan siswa dari instansinya ke lowongan (banyak siswa, satu surat resmi). Semua akun dari instansi yang sama melihat seluruh pengajuan instansi itu di menu Pengajuan PKL, dan memantau siswanya yang sedang atau sudah PKL di menu **Monitoring siswa** (absensi, izin, lost time, dan penilaian dari DBIS) |
+| `pemohon` | Akun perwakilan instansi lewat **Masuk dengan Google** (atau email dan kata sandi), tanpa persetujuan HRD, lalu mengisi **identitas instansi** sekali | Guru, BKK, atau bagian kerja sama. Sebelum memakai aplikasi wajib menautkan akun ke satu sekolah/kampus (dicari dari sumber data sekolah/kampus atau diisi manual). Mendaftarkan siswa dari instansinya ke lowongan (banyak siswa, satu surat resmi). Mengunggah MOU instansinya untuk divalidasi HRD (halaman Identitas instansi). Semua akun dari instansi yang sama melihat seluruh pengajuan instansi itu di menu Pengajuan PKL, dan memantau siswanya yang sedang atau sudah PKL di menu **Monitoring siswa** (absensi, izin, lost time, dan penilaian dari DBIS) |
 
 Aturan:
 
@@ -209,11 +209,21 @@ Gunakan `id` (`Int @default(autoincrement())`), `created_at`, `updated_at`, dan 
 
 | Tabel | Kolom pokok |
 |---|---|
-| `mou` | school_id, nomor, tanggal_mulai, tanggal_berakhir, file_id, status (`draft`/`aktif`/`kedaluwarsa`/`arsip`), validated_by, validated_at |
+| `mou` | school_id, nomor, tanggal_mulai, tanggal_berakhir, file_id, status (`draft`/`aktif`/`kedaluwarsa`/`arsip`/`ditolak`), validated_by, validated_at, from_institution, review_note, created_by |
 | `mou_proposals` | school_id, status (`draft`/`review_internal`/`dikirim`/`direspons`/`pembahasan`/`final`/`ditandatangani`), file_id, catatan |
 | `mou_proposal_logs` | proposal_id, event, catatan, actor_id, created_at (catat respons sekolah dan riwayat pembahasan) |
 
 Status `aktif` dianggap valid hanya jika hari ini berada di antara `tanggal_mulai` dan `tanggal_berakhir`. Cek berdasarkan tanggal, bukan hanya kolom status.
+
+**MOU diunggah instansi (keputusan pengguna 2026-11-02, mengubah langkah "HRD → Upload MOU" di dokumen workflow bagian 12).** Alurnya: instansi unggah → HRD periksa → validasi atau tolak.
+- Unggah: akun instansi mengunggah MOU yang sudah ditandatangani beserta nomor dan masa berlakunya (semuanya wajib) dari halaman Identitas instansi. MOU tersimpan sebagai `draft` dengan `from_institution = true`, dan semua HRD aktif menerima email `mou-diunggah`.
+- Batas: hanya satu unggahan instansi yang boleh menunggu dalam satu waktu.
+- Pemeriksaan HRD: mencocokkan dokumen dengan isian, boleh membetulkan data draft, lalu:
+  - **memvalidasi**: aturan lama berlaku, dan pengunggah menerima email `mou-divalidasi`;
+  - **menolak** dengan alasan wajib: status `ditolak`, alasan di `review_note`, dan pengunggah menerima email `mou-ditolak`.
+- Setelah ditolak, instansi bisa mengunggah ulang sebagai MOU baru; MOU yang ditolak tetap tercatat sebagai riwayat.
+- HRD tetap bisa mengunggah MOU sendiri seperti sebelumnya, misalnya MOU final dari Proposal MOU.
+- File MOU boleh diunduh semua akun instansi pemiliknya.
 
 ### 5.3 Kebutuhan dan kuota
 
@@ -459,6 +469,8 @@ Template email disimpan sebagai file/tabel template terpisah, bukan string di da
 | Status kuota (revisi/disetujui/ditolak) | PIC Divisi | Email dan DBIS |
 | Pengingat kebutuhan rutin H-14 | PIC Divisi | Email dan DBIS |
 | MOU hampir habis | HRD | Email |
+| MOU diunggah instansi | HRD | Email |
+| MOU divalidasi atau ditolak (dengan alasan) | Akun instansi yang mengunggah | Email |
 | Persetujuan perpanjangan | Divisi dan HRD | Email dan DBIS |
 
 ---

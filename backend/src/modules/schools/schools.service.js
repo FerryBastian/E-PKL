@@ -19,7 +19,8 @@ export function summarizeMou(mous, date, warnDays) {
   if (upcoming) return { state: 'belum_berlaku', mouId: upcoming.id, tanggalMulai: upcoming.tanggalMulai, tanggalBerakhir: upcoming.tanggalBerakhir };
   const ended = rows.find((m) => m.status === 'kedaluwarsa' || (m.status === 'aktif' && m.tanggalBerakhir < date));
   const draft = rows.find((m) => m.status === 'draft');
-  if (draft) return { state: 'draft', mouId: draft.id, tanggalBerakhir: ended?.tanggalBerakhir ?? null };
+  // Draft unggahan instansi menunggu pemeriksaan HRD; draft buatan HRD masih dilengkapi.
+  if (draft) return { state: draft.fromInstitution ? 'menunggu_validasi' : 'draft', mouId: draft.id, tanggalBerakhir: ended?.tanggalBerakhir ?? null };
   if (ended) return { state: 'kedaluwarsa', mouId: ended.id, tanggalBerakhir: ended.tanggalBerakhir };
   return { state: 'tidak_ada', mouId: null, tanggalBerakhir: null };
 }

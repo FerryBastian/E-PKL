@@ -1,0 +1,11 @@
+Subjek: MOU {{instansi}} perlu diunggah ulang
+
+Halo {{name}},
+
+HRD sudah memeriksa MOU {{instansi}} yang Anda unggah (nomor {{nomor}}), tetapi belum bisa memvalidasinya.
+
+Alasan dari HRD:
+{{alasan}}
+
+Perbaiki dokumen atau isiannya, lalu unggah ulang MOU di halaman Identitas instansi:
+{{url}}

@@ -35,6 +35,15 @@ const mouFields = {
 export const createMouBody = z.object(mouFields);
 export const updateMouBody = z.object(mouFields).refine((body) => Object.keys(body).length > 0, { message: 'Tidak ada perubahan yang dikirim.' });
 export const archiveMouBody = z.object({ alasan: optionalText(500) });
+export const rejectMouBody = z.object({ alasan: z.string().trim().min(5, { error: 'Tulis alasan penolakan minimal 5 karakter.' }).max(1000) });
+export const pendingMouQuery = z.object({ page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(100).default(20) });
+// Unggahan instansi: file, nomor, dan masa berlaku wajib, supaya HRD tinggal mencocokkan dengan dokumennya.
+export const institutionMouBody = z.object({
+  fileId: id,
+  nomor: z.string().trim().min(1, { error: 'Isi nomor MOU.' }).max(100),
+  tanggalMulai: date,
+  tanggalBerakhir: date,
+});
 export const expiringQuery = z.object({ days: z.coerce.number().int().min(1).max(365).default(90) });
 
 const proposalStatus = z.enum(['draft', 'review_internal', 'dikirim', 'direspons', 'pembahasan', 'final', 'ditandatangani']);

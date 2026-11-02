@@ -49,6 +49,7 @@ const summaryNote = computed(() => {
   if (mou.state === 'aktif' || mou.state === 'akan_berakhir') return `Berlaku sampai ${formatDate(mou.tanggalBerakhir)}. Pendaftaran dari sekolah ini diterima.`;
   if (mou.state === 'belum_berlaku') return `MOU berlaku mulai ${formatDate(mou.tanggalMulai)}. Sampai tanggal itu pendaftaran dari sekolah ini ditolak.`;
   if (mou.state === 'draft') return 'Ada MOU yang belum divalidasi. Pendaftaran dari sekolah ini ditolak sampai MOU divalidasi.';
+  if (mou.state === 'menunggu_validasi') return 'Instansi mengunggah MOU yang menunggu pemeriksaan Anda. Cocokkan dokumen dengan nomor dan masa berlakunya, lalu validasi atau tolak.';
   if (mou.state === 'kedaluwarsa') return `MOU terakhir berakhir ${formatDate(mou.tanggalBerakhir)}. Pendaftaran dari sekolah ini ditolak.`;
   return 'Belum ada MOU. Pendaftaran dari sekolah ini ditolak sampai MOU diunggah dan divalidasi.';
 });
@@ -103,6 +104,28 @@ async function validate(mou) {
     actionError.value = error.details ? `${error.message} ${error.details.map((d) => d.message).join(' ')}` : error.message;
   } finally {
     validating.value = null;
+  }
+}
+
+// MOU unggahan instansi yang tidak sesuai ditolak dengan alasan; instansi menerima alasannya lewat email dan akunnya.
+const rejectDialog = ref(false);
+const rejecting = reactive({ mou: null, alasan: '', saving: false, error: '' });
+function openReject(mou) {
+  Object.assign(rejecting, { mou, alasan: '', saving: false, error: '' });
+  rejectDialog.value = true;
+}
+async function confirmReject() {
+  rejecting.saving = true;
+  rejecting.error = '';
+  try {
+    await schoolsApi.rejectMou(rejecting.mou.id, rejecting.alasan.trim());
+    toast.success('MOU ditolak. Instansi diberi tahu alasannya.');
+    rejectDialog.value = false;
+    await load();
+  } catch (error) {
+    rejecting.error = error.details?.find((d) => d.field === 'alasan')?.message ?? error.message;
+  } finally {
+    rejecting.saving = false;
   }
 }
 
@@ -270,7 +293,7 @@ async function confirmDelete() {
                 class="flex flex-col gap-3 px-4 py-4 md:px-6"
               >
                 <div class="flex flex-wrap items-center gap-3">
-                  <StatusChip :value="mou.status" />
+                  <StatusChip :value="mou.status === 'draft' && mou.fromInstitution ? 'menunggu_validasi' : mou.status" />
                   <DocNumber
                     v-if="mou.nomor"
                     :value="mou.nomor"
@@ -311,17 +334,33 @@ async function confirmDelete() {
                       class="text-teks"
                     >Belum diunggah</span>
                   </dd>
+                  <template v-if="mou.fromInstitution">
+                    <dt class="text-teks-lembut">
+                      Diunggah
+                    </dt>
+                    <dd class="tabular-nums text-teks">
+                      Instansi, oleh {{ mou.creator?.name ?? 'akun instansi' }}, {{ formatDateTime(mou.createdAt) }}
+                    </dd>
+                  </template>
                   <template v-if="mou.validator">
                     <dt class="text-teks-lembut">
-                      Divalidasi
+                      {{ mou.status === 'ditolak' ? 'Ditolak' : 'Divalidasi' }}
                     </dt>
                     <dd class="tabular-nums text-teks">
                       {{ mou.validator.name }}, {{ formatDateTime(mou.validatedAt) }}
                     </dd>
                   </template>
+                  <template v-if="mou.status === 'ditolak' && mou.reviewNote">
+                    <dt class="text-teks-lembut">
+                      Alasan
+                    </dt>
+                    <dd class="whitespace-pre-line text-teks">
+                      {{ mou.reviewNote }}
+                    </dd>
+                  </template>
                 </dl>
                 <div
-                  v-if="mou.status !== 'arsip'"
+                  v-if="mou.status !== 'arsip' && mou.status !== 'ditolak'"
                   class="flex flex-col gap-2 sm:flex-row"
                 >
                   <template v-if="mou.status === 'draft'">
@@ -336,7 +375,14 @@ async function confirmDelete() {
                       variant="secondary"
                       @click="openMou(mou)"
                     >
-                      Lengkapi data
+                      {{ mou.fromInstitution ? 'Betulkan data' : 'Lengkapi data' }}
+                    </BaseButton>
+                    <BaseButton
+                      v-if="mou.fromInstitution"
+                      variant="secondary"
+                      @click="openReject(mou)"
+                    >
+                      Tolak
                     </BaseButton>
                   </template>
                   <BaseButton
@@ -508,6 +554,52 @@ async function confirmDelete() {
             loading-text="Menyimpan…"
           >
             Simpan sebagai draft
+          </BaseButton>
+        </div>
+      </form>
+    </BaseDialog>
+
+    <BaseDialog
+      v-model:open="rejectDialog"
+      title="Tolak MOU dari instansi"
+      :dirty="Boolean(rejecting.alasan.trim())"
+    >
+      <form
+        class="flex flex-col gap-4"
+        novalidate
+        @submit.prevent="confirmReject"
+      >
+        <p class="text-base text-teks">
+          MOU <span class="font-mono">{{ rejecting.mou?.nomor || 'tanpa nomor' }}</span> dikembalikan ke instansi. Alasan Anda dikirim lewat email dan tampil di akun instansi, lalu instansi bisa mengunggah ulang.
+        </p>
+        <BaseField
+          v-slot="field"
+          label="Alasan penolakan"
+          hint="Sebut yang perlu diperbaiki, misalnya tanda tangan yang belum ada atau masa berlaku yang tidak sesuai dokumen."
+          :error="rejecting.error"
+        >
+          <TextArea
+            :id="field.id"
+            v-model="rejecting.alasan"
+            :rows="3"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="rejectDialog = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            type="submit"
+            variant="danger"
+            :loading="rejecting.saving"
+            loading-text="Menolak…"
+          >
+            Tolak MOU
           </BaseButton>
         </div>
       </form>

@@ -182,6 +182,16 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
   - Kartu sebaris sama tinggi, sehingga tautan di kaki sejajar.
   - Antrean kosong menjadi kartu ringkas berlatar `sukses-latar` dengan ikon centang dan satu kalimat, lalu pindah ke akhir grid (`order-last`). Yang menunggu tindakan selalu di atas, yang sudah beres di bawah.
 - Pengajuan PKL untuk pemohon: daftar pengajuan instansi (nomor, penempatan, jumlah siswa per status, tanggal, dan nama pengaju), dibagi oleh semua akun dari instansi yang sama. Tombol Daftarkan siswa membuka Lowongan PKL.
+- **MOU di Identitas instansi** (`InstitutionMouSection`), kartu di bawah ringkasan instansi:
+  - Status teratas, satu InlineAlert: Menunggu pemeriksaan HRD (`warn`, dengan nomor dan masa berlaku), MOU ditolak HRD (`bahaya`, dengan alasan dan ajakan unggah ulang), MOU aktif (`sukses`, berlaku sampai), atau Belum ada MOU (`info`).
+  - Form unggah: file MOU yang sudah ditandatangani, nomor (huruf mono, "tulis persis seperti di dokumen"), berlaku mulai dan sampai (berdampingan mulai 640px), dan tombol Kirim ke HRD.
+  - Form disembunyikan selama MOU menunggu pemeriksaan. Bila MOU aktif, form ada di balik tombol "Unggah MOU perpanjangan".
+  - Riwayat MOU: chip status (draft unggahan instansi tampil "Menunggu Validasi"), nomor, masa berlaku, pengunggah dan pemeriksa, alasan penolakan, dan tautan unduh file.
+- **Pemeriksaan MOU oleh HRD** (detail sekolah):
+  - MOU unggahan instansi diberi keterangan "Diunggah: Instansi, oleh …" dan chip Menunggu Validasi, dengan tombol Validasi MOU, Betulkan data, dan Tolak.
+  - Tolak membuka dialog kecil dengan alasan wajib yang dikirim ke instansi. MOU ditolak menampilkan pemeriksa dan alasannya, tanpa tombol aksi.
+  - Daftar sekolah memakai status ringkas `menunggu_validasi`.
+  - Beranda HRD punya antrean "MOU dari instansi menunggu validasi" (`warn`).
 - **Monitoring siswa (instansi)**, `/monitoring-siswa`, menu kedua akun pemohon:
   - Daftar: tab Sedang PKL / Selesai dengan jumlah, pencarian nama atau kode, lalu grid kartu (satu kolom di HP, dua mulai 768px, tiga mulai 1280px). Kartu berisi nama, kode peserta, penempatan, periode, dan batang kemajuan "Hari ke-76 dari 86" (`primer`; `sukses` bila selesai). Seluruh kartu adalah tautan ke detail.
   - Detail (`/monitoring-siswa/:id?bulan=YYYY-MM`):

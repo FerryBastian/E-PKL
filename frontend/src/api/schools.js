@@ -10,6 +10,8 @@ export const listSchoolMou = (schoolId) => api(`/schools/${schoolId}/mou`);
 export const createMou = (schoolId, body) => api(`/schools/${schoolId}/mou`, { method: 'POST', body });
 export const updateMou = (id, body) => api(`/mou/${id}`, { method: 'PATCH', body });
 export const validateMou = (id) => api(`/mou/${id}/validate`, { method: 'POST' });
+export const rejectMou = (id, alasan) => api(`/mou/${id}/reject`, { method: 'POST', body: { alasan } });
+export const pendingMou = (params) => apiList(withQuery('/mou/pending', params));
 export const archiveMou = (id, alasan) => api(`/mou/${id}/archive`, { method: 'POST', body: { alasan } });
 export const expiringMou = (days = 90) => api(withQuery('/mou/expiring', { days }));
 
