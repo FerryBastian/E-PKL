@@ -24,6 +24,9 @@ describe('dokumentasi OpenAPI', () => {
   it('endpoint tanpa login hanya yang memang publik', () => {
     const open = operations.filter(({ op }) => !op.security.length).map(({ method, path }) => `${method.toUpperCase()} ${path.replace('/api/v1', '')}`).sort();
     expect(open).toEqual([
+      'GET /auth/google',
+      'GET /auth/google/callback',
+      'GET /auth/options',
       'GET /health',
       'GET /public/company',
       'GET /public/divisions',

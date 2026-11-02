@@ -5,6 +5,7 @@ import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
 import QuotaCard from '../../components/QuotaCard.vue';
+import StudentApplyDialog from '../../components/StudentApplyDialog.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
@@ -21,6 +22,7 @@ const auth = useAuthStore();
 
 const options = ref({ divisions: [], majors: [] });
 const descriptions = ref([]);
+const applying = ref({ open: false, quota: null });
 const divisionDescription = (name) => descriptions.value.find((d) => d.name === name)?.deskripsi ?? null;
 onMounted(async () => {
   listPublicDivisions().then((items) => { descriptions.value = items; }).catch(() => {});
@@ -149,6 +151,7 @@ onMounted(async () => {
             :key="quota.id"
             :quota="quota"
             :description="divisionDescription(quota.division.name)"
+            @apply="applying = { open: true, quota: $event }"
           />
         </div>
         <div class="mt-4 overflow-hidden rounded-lg border border-garis bg-permukaan empty:hidden">
@@ -162,5 +165,9 @@ onMounted(async () => {
         </div>
       </template>
     </section>
+    <StudentApplyDialog
+      v-model:open="applying.open"
+      :quota="applying.quota"
+    />
   </div>
 </template>

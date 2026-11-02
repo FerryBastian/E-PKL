@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { getQuota, listPublicDivisions } from '../../api/public';
 import BaseButton from '../../components/BaseButton.vue';
 import SeatMeter from '../../components/SeatMeter.vue';
+import StudentApplyDialog from '../../components/StudentApplyDialog.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDateLong, formatPeriod } from '../../lib/format';
 import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
@@ -16,6 +17,8 @@ const route = useRoute();
 const toast = useToastStore();
 const company = useCompanyStore();
 const auth = useAuthStore();
+const router = useRouter();
+const applyOpen = ref(false);
 const id = computed(() => Number(route.params.id));
 
 const page = ref({ state: 'loading', quota: null, division: null });
@@ -25,6 +28,11 @@ async function load() {
     const [quota, divisions] = await Promise.all([getQuota(id.value), listPublicDivisions().catch(() => [])]);
     page.value = { state: 'ready', quota, division: divisions.find((d) => d.name === quota.division.name) ?? null };
     document.title = `${placeLabel(quota)} | Lowongan PKL | E-PKL`;
+    // Tautan /daftar/:id milik siswa yang sudah masuk dialihkan ke sini dengan ?daftar=1 (router).
+    if (route.query.daftar === '1') {
+      router.replace({ query: {} });
+      if (auth.hasRole('siswa')) applyOpen.value = true;
+    }
   } catch (error) {
     page.value = { state: error.status === 404 ? 'missing' : 'error', quota: null, division: null };
   }
@@ -231,12 +239,12 @@ async function copyLink() {
           </p>
           <!-- Siswa yang sudah masuk cukup satu tombol; datanya terisi otomatis dari pengajuan terakhir. -->
           <template v-if="auth.hasRole('siswa')">
-            <RouterLink
-              :to="{ name: 'daftar-mandiri', params: { id: quota.id } }"
-              :class="buttonClasses('primary', { block: true })"
+            <BaseButton
+              block
+              @click="applyOpen = true"
             >
               Daftar PKL ini
-            </RouterLink>
+            </BaseButton>
             <p class="text-sm text-teks-lembut">
               Data dari pengajuan terakhir Anda terisi otomatis. Siapkan surat pengajuan dari sekolah atau kampus.
             </p>
@@ -307,5 +315,10 @@ async function copyLink() {
         </aside>
       </div>
     </template>
+    <StudentApplyDialog
+      v-if="quota"
+      v-model:open="applyOpen"
+      :quota="quota"
+    />
   </div>
 </template>

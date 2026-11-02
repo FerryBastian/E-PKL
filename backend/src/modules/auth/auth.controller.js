@@ -1,6 +1,9 @@
 import { env } from '../../config/env.js';
+import { logger } from '../../config/logger.js';
 import { noContent, success } from '../../utils/api-response.js';
+import { generateToken } from '../../utils/tokens.js';
 import * as service from './auth.service.js';
+import * as google from './google.js';
 
 export const REFRESH_COOKIE = 'epkl_refresh';
 const cookieOptions = {
@@ -55,4 +58,47 @@ export const registerSchool = async (req, res) => {
 export const verifyEmail = async (req, res) => {
   await service.verifyEmail(req.body.token);
   success(res, null, 'Email terverifikasi. Akun Anda menunggu persetujuan HRD; kami mengirim email setelah disetujui.');
+};
+
+export const options = async (req, res) => success(res, { google: google.googleEnabled() });
+
+// State dan nonce disimpan di cookie singkat. SameSite lax karena Google mengembalikan pengguna lewat navigasi
+// lintas situs; cookie strict tidak akan ikut terkirim ke callback.
+const GOOGLE_COOKIE = 'epkl_google';
+const googleCookie = { httpOnly: true, sameSite: 'lax', secure: env.nodeEnv === 'production', path: '/api/v1/auth/google' };
+const toLogin = (alasan) => `${env.appBaseUrl}/masuk?alasan=${alasan}`;
+// Hanya path internal aplikasi, supaya parameter redirect tidak bisa mengarah ke situs lain.
+const safePath = (value) => (typeof value === 'string' && /^\/(?!\/)/.test(value) && !value.startsWith('/api/') ? value : null);
+
+export const googleStart = async (req, res) => {
+  if (!google.googleEnabled()) return res.redirect(toLogin('google-belum-aktif'));
+  const state = generateToken();
+  const nonce = generateToken();
+  res.cookie(GOOGLE_COOKIE, JSON.stringify({ state, nonce, redirect: safePath(req.query.redirect) }), { ...googleCookie, maxAge: 10 * 60 * 1000 });
+  return res.redirect(google.authorizationUrl(state, nonce));
+};
+
+const googleReasons = { GOOGLE_NOT_ALLOWED: 'google-staf', ACCOUNT_INACTIVE: 'google-nonaktif' };
+
+export const googleCallback = async (req, res) => {
+  let saved = null;
+  try {
+    saved = JSON.parse(req.cookies?.[GOOGLE_COOKIE] ?? 'null');
+  } catch {
+    saved = null;
+  }
+  res.clearCookie(GOOGLE_COOKIE, googleCookie);
+  if (req.query.error) return res.redirect(toLogin('google-batal'));
+  if (!saved?.state || req.query.state !== saved.state || typeof req.query.code !== 'string') return res.redirect(toLogin('google-gagal'));
+  try {
+    const identity = await google.fetchIdentity(req.query.code, saved.nonce);
+    const session = await service.loginWithGoogle(identity, meta(req));
+    if (!session) return res.redirect(toLogin('google-menunggu'));
+    res.cookie(REFRESH_COOKIE, session.refreshToken, { ...cookieOptions, maxAge: env.refreshTokenDays * 24 * 60 * 60 * 1000 });
+    // Aplikasi memulihkan sesi dari cookie refresh saat dimuat, jadi cukup diarahkan ke halamannya.
+    return res.redirect(`${env.appBaseUrl}${safePath(saved.redirect) ?? '/beranda'}`);
+  } catch (error) {
+    if (!error.code) logger.error('masuk dengan Google gagal', { error: error.message });
+    return res.redirect(toLogin(googleReasons[error.code] ?? 'google-gagal'));
+  }
 };

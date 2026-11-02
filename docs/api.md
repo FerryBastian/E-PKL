@@ -21,6 +21,9 @@ Spesifikasi OpenAPI 3.1 ada di `docs/openapi.json`, dibangkitkan dari route dan 
 |---|---|---|
 | `GET /health` | publik | Cek API dan koneksi database |
 | `POST /auth/login` | publik, rate limit 10/15 menit | Body `{ email, password }`. Mengembalikan `{ accessToken, user }` dan memasang cookie refresh. Akun `sekolah` wajib sudah verifikasi email |
+| `GET /auth/options` | publik, rate limit 60/menit | `{ google }`: apakah tombol Masuk dengan Google ditampilkan (`GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` terisi) |
+| `GET /auth/google` | publik, rate limit 10/15 menit | Navigasi browser, bukan fetch. Query opsional `redirect` (path internal). Menyimpan state, nonce, dan redirect di cookie `epkl_google` (httpOnly, SameSite lax, 10 menit) lalu mengalihkan ke Google dengan scope `openid email profile` |
+| `GET /auth/google/callback` | publik, rate limit 10/15 menit | Redirect URI yang didaftarkan di Google: `<APP_BASE_URL>/api/v1/auth/google/callback`. Menukar kode di server, memeriksa klaim ID token (penerbit, audiens, masa berlaku, nonce, `email_verified`), lalu memasang cookie refresh dan mengalihkan ke `redirect` atau `/beranda`. Hanya `siswa` dan `sekolah`; email baru dibuatkan akun siswa. Gagal dialihkan ke `/masuk?alasan=`: `google-staf`, `google-menunggu`, `google-nonaktif`, `google-batal`, `google-gagal`, `google-belum-aktif` |
 | `POST /auth/refresh` | cookie refresh | Mengembalikan `{ accessToken, user }` dan cookie baru |
 | `POST /auth/logout` | cookie refresh | Mencabut refresh token, 204 |
 | `GET /auth/me` | login | Profil: `id, name, email, role, division, school` |

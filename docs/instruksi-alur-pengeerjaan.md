@@ -172,8 +172,8 @@ Pola per modul backend: `routes -> controller -> service -> repository`. Aturan 
 | `admin` | Akun | Kelola pengguna, peran, template, parameter (settings), lihat audit log |
 | `hrd` | Akun | Review kuota, seleksi, penempatan, master data, pembekalan, MOU, surat, monitoring |
 | `divisi` | Akun | Ajukan kebutuhan, lihat peserta divisinya sendiri, setujui perpanjangan (sesuai divisinya) |
-| `sekolah` | Akun (email terverifikasi) | Lihat kuota, ajukan daftar siswa, pantau status pengajuan miliknya |
-| `siswa` | **Tautan aman (token)**, ditambah akun opsional | Isi data diri dan cek status lewat tautan email tanpa login. Dengan akun: lihat semua pengajuan miliknya (Pengajuan saya), jadwal interview, status peserta, minta ulang tautan form data diri, dan daftar mandiri ke lowongan lain dengan data dari pengajuan terakhir (tinggal pilih jurusan dan unggah surat pengajuan) |
+| `sekolah` | Akun (email terverifikasi), kata sandi atau Google | Lihat kuota, ajukan daftar siswa, pantau status pengajuan miliknya |
+| `siswa` | **Tautan aman (token)**, ditambah akun opsional (kata sandi atau Google) | Isi data diri dan cek status lewat tautan email tanpa login. Dengan akun: lihat semua pengajuan miliknya (Pengajuan saya), jadwal interview, status peserta, minta ulang tautan form data diri, dan daftar mandiri ke lowongan lain dengan data dari pengajuan terakhir (tinggal pilih jurusan dan unggah surat pengajuan) |
 
 Aturan:
 
@@ -184,6 +184,7 @@ Aturan:
 - Kata sandi siswa **tidak pernah** ditampilkan di layar atau dikirim lewat email. Akun baru menerima tautan "Buat kata sandi" sekali pakai (`reset_password`, berlaku `settings.account_invite_ttl_hours`); membuat kata sandi sekaligus memverifikasi email dan langsung membuka sesi, sehingga siswa masuk ke halaman Pengajuan saya tanpa login ulang. Tautan yang kedaluwarsa diganti lewat "Lupa kata sandi?".
 - Akun siswa tidak bisa dibuat atau diubah perannya oleh admin; admin hanya bisa melihat, memfilter, dan menonaktifkannya.
 - Login internal (admin, hrd, divisi) memakai akun sendiri dulu **[ASUMSI]**. Lapisan auth dibuat terpisah supaya bisa diganti SSO DBIS nanti.
+- **Masuk dengan Google** (disepakati dengan klien, 2026-11-02) hanya untuk `siswa` dan `sekolah`, di samping email dan kata sandi yang tetap berlaku. Akun dicocokkan lewat email Google yang sudah diverifikasi Google. Email yang belum terdaftar otomatis dibuatkan akun `siswa` tanpa pengajuan; pengajuan berikutnya dengan email itu tertaut ke akun tersebut. Akun `sekolah` tetap wajib disetujui HRD; login Google pertama menandai emailnya terverifikasi dan memberi tahu HRD. Akun staf yang mencoba Google ditolak dan diarahkan ke kata sandi. Fitur aktif bila `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` diisi.
 
 ---
 

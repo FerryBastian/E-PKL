@@ -42,5 +42,7 @@ export const env = {
   },
   jobsEnabled: process.env.JOBS_ENABLED !== 'false',
   roleSwitchEnabled,
+  // Kosong berarti tombol Masuk dengan Google tidak ditampilkan.
+  google: { clientId: process.env.GOOGLE_CLIENT_ID || '', clientSecret: process.env.GOOGLE_CLIENT_SECRET || '' },
   dbis: { mode: dbisMode, baseUrl: process.env.DBIS_BASE_URL, apiKey: process.env.DBIS_API_KEY },
 };

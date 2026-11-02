@@ -30,6 +30,80 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-02: Masuk dengan Google untuk siswa dan sekolah
+
+**Ruang lingkup:** backend | frontend | docs | infra
+
+**Alasan:** setelah diskusi dengan klien, disepakati login memakai Google OAuth. Keputusan pengguna:
+- Berlaku hanya untuk siswa dan sekolah.
+- Email dan kata sandi tetap ada.
+- Email Google yang belum terdaftar otomatis dibuatkan akun siswa.
+
+OAuth client didaftarkan sendiri oleh pengguna di Google Cloud Console karena butuh login dan persetujuan akun Google pemiliknya.
+
+**Perubahan:**
+
+- `backend/src/modules/auth/google.js` (baru): URL otorisasi (scope `openid email profile`, state, nonce, `prompt=select_account`), penukaran kode di server dengan client secret, dan pemeriksaan klaim ID token. Tanpa dependency baru (memakai `fetch` bawaan Node).
+- `backend/src/modules/auth/auth.service.js`:
+  - `loginWithGoogle`: menolak staf dan akun nonaktif, lalu membuat akun siswa untuk email baru.
+  - Akun yang belum terverifikasi ditandai terverifikasi. Untuk sekolah, HRD diberi tahu lewat `notifyPendingSchool`, yang dipisah dari `verifyEmail`.
+  - Akun yang belum disetujui tidak mendapat sesi.
+- `backend/src/modules/auth/auth.controller.js`, `auth.routes.js`: `GET /auth/options`, `GET /auth/google`, `GET /auth/google/callback`. Callback memakai cookie `epkl_google` (SameSite lax) dan redirect yang hanya ke path internal; kegagalan diarahkan ke `/masuk?alasan=google-…`.
+- `backend/src/config/env.js`, `backend/.env.example`: `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` (opsional; kosong berarti fitur mati).
+- `backend/tests/google-auth.test.js` (baru, 7 tes, `fetch` ke Google dipalsukan). `tests/openapi.test.js`: tiga endpoint publik baru. `docs/openapi.json` dibuat ulang (115 operasi).
+- `frontend/src/api/auth.js`, `frontend/src/views/public/LoginView.vue`: tombol "Masuk dengan Google" berlogo Google di atas form, hanya bila backend aktif. Pemisah "atau dengan email dan kata sandi", parameter `redirect` ikut diteruskan, dan pesan untuk setiap alasan kegagalan.
+- `docs/instruksi-alur-pengeerjaan.md` bagian 4, `docs/api.md`: aturan dan endpoint baru.
+
+**Verifikasi:** backend `npx vitest run`: 161 lulus, 0 gagal. Frontend: eslint bersih, 16 tes lulus, build berhasil. Playwright di 1280px dan 375px dengan jawaban `/auth/options` dipalsukan: tombol tampil dengan href `/api/v1/auth/google?redirect=%2Fpengajuan-saya`, dan pesan `google-staf` tampil. Tanpa konfigurasi, tombol tidak tampil dan `/api/v1/auth/google` kembali ke `/masuk?alasan=google-belum-aktif`. Login ke Google sungguhan belum diuji karena client ID belum diisi.
+
+**Catatan:** `backend/.env` lokal diberi baris kosong `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`; isi lalu restart backend. Selama OAuth consent berstatus Testing, hanya akun di daftar Test users yang bisa login. Untuk produksi, tambahkan origin dan redirect URI domain produksi di Google Cloud Console.
+
+## 2026-11-02: Isi bagian beranda publik diperbesar di layar lebar
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna menilai beberapa bagian beranda publik terlihat kosong karena isinya sedikit, sementara tiap bagian setinggi layar. Pengguna meminta isinya tetap sama tetapi ukurannya diperbesar.
+
+**Perubahan:**
+
+- `frontend/src/views/public/PublicHomeView.vue`: mulai 1024px, judul bagian menjadi `text-4xl` dan kalimat pembuka `text-lg` (konstanta `sectionHead` dan `sectionIntro` baru). Ukuran yang diperbesar per bagian:
+  - Divisi: tab, panel, dan kartu workshop.
+  - Alur: lingkaran 48px dan teks tahap.
+  - Ketentuan: kartu dan tabel. Sel tabel tidak dipotong di tengah, khusus layar lebar.
+  - Dua jalur: kartu dan daftar.
+  - Tanya jawab: lebar dan teks pertanyaan.
+  Jarak judul ke isi juga ditambah. Ukuran di bawah 1024px tidak berubah.
+- `docs/DESIGN.md` bagian 5: aturan ukuran beranda publik di layar lebar.
+
+**Verifikasi:** eslint bersih. Playwright memotret tiap bagian di 1440×900 sebelum dan sesudah. Semua bagian tetap muat satu layar; Ketentuan sempat 907px lalu jarak antarkartunya dirapatkan. Tinggi bagian di 375px sama dengan sebelumnya. Halaman tidak melebar ke samping di 375, 768, 1024, dan 1440px.
+
+## 2026-11-02: Daftar lowongan lewat dialog untuk siswa yang sudah masuk
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna merasa repot harus pindah halaman setiap kali mendaftar ke lowongan. Diputuskan bersama pengguna: dialog hanya untuk siswa yang sudah masuk. Pengunjung tanpa akun tetap memakai halaman `/daftar/:id` karena formulirnya panjang, sesuai DESIGN.md.
+
+**Perubahan:**
+
+- `frontend/src/components/StudentApplyDialog.vue` (baru): dialog daftar mandiri (ukuran `lg`, layar penuh di HP). Data dari `GET /my/profile` tampil sebagai ringkasan dengan tombol Ubah data; jurusan dan surat pengajuan diisi di dialog; email terkunci ke email akun. Isian yang sudah diubah atau surat yang sudah dipilih menahan penutupan dengan konfirmasi. Setelah terkirim dialog tertutup dan toast menyebut nomor registrasi.
+- `frontend/src/components/QuotaCard.vue`: untuk siswa, tombol Daftar memancarkan `apply` alih-alih berpindah halaman.
+- `frontend/src/views/public/QuotasView.vue`: membuka dialog dari kartu.
+- `frontend/src/views/public/QuotaDetailView.vue`: Daftar PKL ini membuka dialog; `?daftar=1` membuka dialog langsung.
+- `frontend/src/router/index.js`: `/daftar/:id` untuk siswa yang sudah masuk dialihkan ke `/lowongan/:id?daftar=1`.
+- `frontend/src/views/public/StudentApplyView.vue`: kembali menjadi formulir pengunjung saja (logika isi otomatis siswa pindah ke dialog).
+- `docs/DESIGN.md` bagian 5 dan 6: pengecualian dialog untuk siswa yang sudah masuk.
+
+**Verifikasi:** frontend eslint bersih, `npx vitest run` 16 lulus, `npm run build` berhasil. Playwright di dev pada 1440px dan 375px: pengunjung `/daftar/37` tetap halaman. Sebagai siswa hendra.gunawan@mhs.test:
+- Daftar di `/kuota` membuka dialog tanpa mengubah URL.
+- Escape menutup dialog yang belum diisi. Setelah Ubah data, Escape memunculkan konfirmasi.
+- Kirim tanpa surat menampilkan galat di dialog dan ringkasan tetap.
+- `/daftar/37` dialihkan ke `/lowongan/37` dengan dialog terbuka.
+- Daftar PKL ini di detail membuka dialog.
+
+Pengajuan tidak dikirim sungguhan supaya tidak ada email lewat Brevo.
+
+**Catatan:** uji beruntun bisa terkena `publicLimiter` (60 permintaan per menit per IP) dan dialog lalu menampilkan pesan gagal memuat dengan tombol Coba lagi. Pengguna biasa tidak akan mencapai batas ini.
+
 ## 2026-11-02: Lowongan sebagai grid kartu dan daftar ulang tanpa isi ulang data
 
 **Ruang lingkup:** backend | frontend | docs

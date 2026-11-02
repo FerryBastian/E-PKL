@@ -2,7 +2,6 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { forgotPassword } from '../../api/auth';
-import { myProfile } from '../../api/my';
 import { applyAsStudent, getQuota, publicSchools } from '../../api/public';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
@@ -15,48 +14,23 @@ import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDateLong, formatDateTime, formatPeriod } from '../../lib/format';
-import { useAuthStore } from '../../stores/auth';
 import { useCompanyStore } from '../../stores/company';
 
 const route = useRoute();
 const page = ref({ state: 'loading', quota: null, schools: [], message: '' });
 
-// Siswa yang sudah masuk tidak perlu mengetik ulang datanya: formulir diisi dari pengajuan terakhir (GET /my/profile),
-// dan email dikunci ke email akun supaya pengajuan baru tertaut ke akun yang sama.
-const auth = useAuthStore();
-const siswa = auth.hasRole('siswa') ? auth.user : null;
-const form = reactive({ schoolId: null, nama: siswa?.name ?? '', majorId: null, nisnNim: '', email: siswa?.email ?? '', phone: '', surat: null });
-const editing = ref(true);
-
-function prefill(profile) {
-  const has = (options, value) => options.some((o) => o.value === value);
-  Object.assign(form, {
-    nama: profile.nama ?? form.nama,
-    email: profile.email,
-    phone: profile.phone ?? '',
-    nisnNim: profile.nisnNim ?? '',
-    schoolId: has(page.value.schools, profile.schoolId) ? profile.schoolId : null,
-    majorId: has(majors.value, profile.majorId) ? profile.majorId : null,
-  });
-  // Ringkasan hanya bila semua data selain jurusan sudah lengkap; sekolah yang MOU-nya habis harus dipilih ulang.
-  editing.value = !(form.nama && form.phone && form.nisnNim && form.schoolId);
-}
-
 onMounted(async () => {
   try {
-    const [quota, schools, profile] = await Promise.all([
-      getQuota(Number(route.params.id)),
-      publicSchools(),
-      siswa ? myProfile().catch(() => null) : null,
-    ]);
+    const [quota, schools] = await Promise.all([getQuota(Number(route.params.id)), publicSchools()]);
     page.value = { state: 'ready', quota, schools: schools.map((s) => ({ value: s.id, label: s.name })), message: '' };
-    if (profile) prefill(profile);
   } catch (error) {
     page.value = { state: error.status === 404 ? 'closed' : 'error', quota: null, schools: [], message: error.message };
   }
 });
 
 const majors = computed(() => page.value.quota?.majors.map((m) => ({ value: m.id, label: m.name })) ?? []);
+// Halaman ini untuk pengunjung tanpa akun; siswa yang sudah masuk dialihkan ke dialog daftar di detail lowongan (router).
+const form = reactive({ schoolId: null, nama: '', majorId: null, nisnNim: '', email: '', phone: '', surat: null });
 const ids = { schoolId: 'm-sekolah', nama: 'm-nama', majorId: 'm-jurusan', nisnNim: 'm-nisn', email: 'm-email', phone: 'm-hp', surat: 'm-surat', requestId: 'm-sekolah' };
 const errors = ref({});
 const formError = ref('');
@@ -100,13 +74,8 @@ async function submit() {
     submittedAt.value = formatDateTime(new Date().toISOString());
     window.scrollTo({ top: 0 });
   } catch (error) {
-    if (error.details) {
-      errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
-      // Galat pada data yang sedang diringkas: buka kembali field-nya supaya bisa diperbaiki.
-      if (Object.keys(errors.value).some((field) => !['majorId', 'surat'].includes(field))) editing.value = true;
-    } else {
-      formError.value = error.message;
-    }
+    if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
+    else formError.value = error.message;
   } finally {
     saving.value = false;
   }
@@ -236,9 +205,9 @@ async function submit() {
         <p>
           Email {{ result.email }} sudah punya akun siswa.
           <RouterLink
-            :to="siswa ? { name: 'pengajuan-saya' } : { name: 'masuk', query: { redirect: '/pengajuan-saya' } }"
+            :to="{ name: 'masuk', query: { redirect: '/pengajuan-saya' } }"
             class="text-primer underline underline-offset-2"
-          >{{ siswa ? 'Buka Pengajuan saya' : 'Masuk untuk memantaunya' }}</RouterLink>.
+          >Masuk untuk memantaunya</RouterLink>.
         </p>
       </InlineAlert>
       <div class="flex flex-col gap-2 sm:flex-row print:hidden">
@@ -246,7 +215,7 @@ async function submit() {
           Cetak atau simpan PDF
         </BaseButton>
         <RouterLink
-          :to="siswa ? { name: 'kuota' } : { name: 'beranda-publik', hash: '#lowongan' }"
+          :to="{ name: 'beranda-publik', hash: '#lowongan' }"
           :class="buttonClasses('secondary')"
         >
           Kembali ke lowongan
@@ -281,53 +250,10 @@ async function submit() {
       </InlineAlert>
 
       <section class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="text-lg font-semibold">
-            Data diri
-          </h2>
-          <BaseButton
-            v-if="!editing"
-            variant="text"
-            @click="editing = true"
-          >
-            Ubah data
-          </BaseButton>
-        </div>
-        <template v-if="!editing">
-          <p class="text-sm text-teks-lembut">
-            Diisi dari pengajuan terakhir Anda. Periksa lagi sebelum mengirim.
-          </p>
-          <dl class="grid gap-x-6 gap-y-2 text-base sm:grid-cols-[9rem_1fr]">
-            <dt class="text-sm text-teks-lembut sm:pt-0.5">
-              Nama
-            </dt>
-            <dd>{{ form.nama }}</dd>
-            <dt class="text-sm text-teks-lembut sm:pt-0.5">
-              Asal sekolah
-            </dt>
-            <dd>{{ schoolName }}</dd>
-            <dt class="text-sm text-teks-lembut sm:pt-0.5">
-              NISN atau NIM
-            </dt>
-            <dd class="font-mono">
-              {{ form.nisnNim }}
-            </dd>
-            <dt class="text-sm text-teks-lembut sm:pt-0.5">
-              Email
-            </dt>
-            <dd class="break-all">
-              {{ form.email }}
-            </dd>
-            <dt class="text-sm text-teks-lembut sm:pt-0.5">
-              Nomor HP
-            </dt>
-            <dd class="tabular-nums">
-              {{ form.phone }}
-            </dd>
-          </dl>
-        </template>
+        <h2 class="text-lg font-semibold">
+          Data diri
+        </h2>
         <BaseField
-          v-if="editing"
           :id="ids.nama"
           v-slot="field"
           label="Nama lengkap"
@@ -343,7 +269,6 @@ async function submit() {
           />
         </BaseField>
         <BaseField
-          v-if="editing"
           :id="ids.schoolId"
           v-slot="field"
           label="Asal sekolah atau kampus"
@@ -375,7 +300,6 @@ async function submit() {
           />
         </BaseField>
         <BaseField
-          v-if="editing"
           :id="ids.nisnNim"
           v-slot="field"
           label="NISN atau NIM"
@@ -395,14 +319,13 @@ async function submit() {
 
       <section class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
         <h2 class="text-lg font-semibold">
-          {{ editing ? 'Kontak dan surat' : 'Surat pengajuan' }}
+          Kontak dan surat
         </h2>
         <BaseField
-          v-if="editing"
           :id="ids.email"
           v-slot="field"
           label="Email aktif"
-          :hint="siswa ? 'Email akun E-PKL Anda. Pengajuan ini tampil di Pengajuan saya.' : 'Undangan interview, status seleksi, dan surat balasan dikirim ke email ini.'"
+          hint="Undangan interview, status seleksi, dan surat balasan dikirim ke email ini."
           :error="errors.email"
         >
           <TextInput
@@ -411,14 +334,11 @@ async function submit() {
             type="email"
             inputmode="email"
             autocomplete="email"
-            :readonly="Boolean(siswa)"
-            class="read-only:bg-permukaan-2 read-only:text-teks-lembut"
             :invalid="field.invalid"
             :described-by="field.describedBy"
           />
         </BaseField>
         <BaseField
-          v-if="editing"
           :id="ids.phone"
           v-slot="field"
           label="Nomor HP atau WhatsApp"

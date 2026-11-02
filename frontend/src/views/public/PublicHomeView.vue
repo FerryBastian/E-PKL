@@ -134,7 +134,10 @@ const faqs = [
 ];
 
 const wrap = 'mx-auto max-w-6xl px-4 md:px-6 lg:px-8';
-const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
+// Mulai 1024px setiap bagian setinggi layar, jadi judul, teks, dan kartunya dibuat satu tingkat lebih besar
+// supaya isi yang sedikit tidak tenggelam di ruang kosong (DESIGN.md bagian 5). Di HP ukurannya tetap.
+const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight lg:text-4xl';
+const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w-3xl lg:text-lg';
 </script>
 
 <template>
@@ -259,7 +262,7 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
       >
         Lowongan PKL yang dibuka
       </h2>
-      <p class="mt-2 max-w-2xl text-base text-teks-lembut">
+      <p :class="sectionIntro">
         Jumlah pelamar boleh lebih banyak dari kursi karena HRD melakukan seleksi dan interview.
       </p>
 
@@ -377,7 +380,7 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
       >
         Divisi dan kegiatan PKL
       </h2>
-      <p class="mt-2 max-w-2xl text-base text-teks-lembut">
+      <p :class="sectionIntro">
         Penempatan ditulis di surat balasan. Kegiatan di bawah menggambarkan pekerjaan harian peserta di tiap workshop.
       </p>
 
@@ -411,13 +414,13 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
       </p>
       <div
         v-else
-        class="mt-6 grid gap-4 lg:grid-cols-[17.5rem_minmax(0,1fr)] lg:items-start lg:gap-6"
+        class="mt-6 grid gap-4 lg:mt-10 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-8"
       >
         <div
           role="tablist"
           aria-label="Pilih divisi"
           aria-orientation="vertical"
-          class="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0"
+          class="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:gap-3 lg:overflow-visible lg:pb-0"
           @keydown="onTabKey"
         >
           <button
@@ -430,16 +433,16 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
             aria-controls="panel-divisi"
             :aria-selected="i === activeTab ? 'true' : 'false'"
             :tabindex="i === activeTab ? 0 : -1"
-            class="grid min-h-11 shrink-0 gap-0.5 rounded-lg border px-3.5 py-3 text-left transition-colors duration-150"
+            class="grid min-h-11 shrink-0 gap-0.5 rounded-lg border px-3.5 py-3 text-left transition-colors duration-150 lg:gap-1 lg:px-5 lg:py-4"
             :class="i === activeTab ? 'border-primer bg-primer-lembut' : 'border-garis bg-dasar hover:bg-permukaan-2'"
             @click="selectTab(i)"
           >
             <span
-              class="font-semibold"
+              class="font-semibold lg:text-lg"
               :class="i === activeTab ? 'text-primer' : 'text-teks'"
             >{{ d.name }}</span>
             <span
-              class="text-sm"
+              class="text-sm lg:text-base"
               :class="d.kuotaDibuka ? 'font-medium text-sukses' : 'text-teks-samar'"
             >{{ d.kuotaDibuka ? `${d.kuotaDibuka} lowongan dibuka` : 'Belum ada lowongan' }}</span>
           </button>
@@ -451,29 +454,29 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
           role="tabpanel"
           :aria-labelledby="`tab-divisi-${activeDivision.id}`"
           tabindex="0"
-          class="rounded-lg border border-garis bg-dasar p-5 md:p-7"
+          class="rounded-lg border border-garis bg-dasar p-5 md:p-7 lg:p-10"
         >
-          <h3 class="text-xl font-semibold">
+          <h3 class="text-xl font-semibold lg:text-2xl">
             {{ activeDivision.name }}
           </h3>
           <p
             v-if="activeDivision.deskripsi"
-            class="mt-1 max-w-prose text-base text-teks-lembut"
+            class="mt-1 max-w-prose text-base text-teks-lembut lg:mt-2 lg:text-lg"
           >
             {{ activeDivision.deskripsi }}
           </p>
-          <div class="mt-5 grid gap-3 md:grid-cols-2">
+          <div class="mt-5 grid gap-3 md:grid-cols-2 lg:mt-8 lg:gap-5">
             <div
               v-for="w in activeDivision.workshops"
               :key="w.id"
-              class="rounded-lg border border-garis bg-permukaan p-4"
+              class="rounded-lg border border-garis bg-permukaan p-4 lg:p-6"
             >
-              <h4 class="font-semibold">
+              <h4 class="font-semibold lg:text-xl">
                 {{ w.name }}
               </h4>
               <ul
                 v-if="w.kegiatan.length"
-                class="mt-2 grid list-disc gap-1 pl-5 text-[0.9375rem]"
+                class="mt-2 grid list-disc gap-1 pl-5 text-[0.9375rem] lg:mt-3 lg:gap-2 lg:text-lg"
               >
                 <li
                   v-for="k in w.kegiatan"
@@ -496,7 +499,7 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
               Belum ada workshop yang dicatat untuk divisi ini.
             </p>
           </div>
-          <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-garis pt-4 text-[0.9375rem] text-teks-lembut">
+          <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-garis pt-4 text-[0.9375rem] text-teks-lembut lg:mt-8 lg:pt-6 lg:text-lg">
             <span>{{ activeDivision.kuotaDibuka ? `${activeDivision.kuotaDibuka} lowongan sedang dibuka di divisi ini.` : 'Belum ada lowongan dibuka di divisi ini.' }}</span>
             <BaseButton
               v-if="activeDivision.kuotaDibuka"
@@ -527,28 +530,28 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
       >
         Alur pendaftaran
       </h2>
-      <p class="mt-2 max-w-2xl text-base text-teks-lembut">
+      <p :class="sectionIntro">
         Setiap tahap diberitahukan lewat email. Simpan email dari E-PKL karena berisi tautan cek status dan tautan data diri.
       </p>
       <!-- Jejak Tahap (DESIGN.md bagian 2): menurun di HP, mendatar mulai 1024px. -->
-      <ol class="mt-8 grid lg:grid-cols-7 lg:gap-4">
+      <ol class="mt-8 grid lg:mt-14 lg:grid-cols-7 lg:gap-5">
         <li
           v-for="(s, i) in steps"
           :key="s.title"
-          class="relative grid grid-cols-[2rem_1fr] gap-4 pb-6 last:pb-0 lg:grid-cols-1 lg:gap-3 lg:pb-0"
+          class="relative grid grid-cols-[2rem_1fr] gap-4 pb-6 last:pb-0 lg:grid-cols-1 lg:gap-4 lg:pb-0"
         >
           <span
             v-if="i < steps.length - 1"
-            class="absolute left-[15px] top-8 bottom-0 w-0.5 bg-garis-kuat lg:left-8 lg:-right-4 lg:top-[15px] lg:bottom-auto lg:h-0.5 lg:w-auto"
+            class="absolute left-[15px] top-8 bottom-0 w-0.5 bg-garis-kuat lg:left-12 lg:-right-5 lg:top-[23px] lg:bottom-auto lg:h-0.5 lg:w-auto"
             aria-hidden="true"
           />
-          <span class="relative z-10 grid size-8 place-items-center rounded-full border-2 border-primer bg-dasar text-sm font-semibold text-primer">{{ i + 1 }}</span>
+          <span class="relative z-10 grid size-8 place-items-center rounded-full border-2 border-primer bg-dasar text-sm font-semibold text-primer lg:size-12 lg:text-lg">{{ i + 1 }}</span>
           <div>
-            <span class="text-xs font-medium text-teks-samar">{{ s.who }}</span>
-            <h3 class="font-semibold">
+            <span class="text-xs font-medium text-teks-samar lg:text-sm">{{ s.who }}</span>
+            <h3 class="font-semibold lg:mt-0.5 lg:text-lg lg:leading-snug">
               {{ s.title }}
             </h3>
-            <p class="mt-1 text-[0.9375rem] text-teks-lembut">
+            <p class="mt-1 text-[0.9375rem] text-teks-lembut lg:mt-2 lg:text-base">
               {{ s.text }}
             </p>
           </div>
@@ -573,36 +576,36 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
       >
         Ketentuan selama PKL
       </h2>
-      <p class="mt-2 max-w-2xl text-base text-teks-lembut">
+      <p :class="sectionIntro">
         Ringkasan aturan yang berlaku untuk semua peserta.
       </p>
-      <div class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
-        <div class="rounded-lg border border-garis bg-dasar p-5 md:p-6">
-          <h3 class="text-lg font-semibold">
+      <div class="mt-6 grid gap-4 lg:mt-10 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <div class="rounded-lg border border-garis bg-dasar p-5 md:p-6 lg:p-8">
+          <h3 class="text-lg font-semibold lg:text-2xl">
             Waktu kerja dan shift
           </h3>
-          <p class="mt-1 text-base text-teks-lembut">
+          <p class="mt-1 text-base text-teks-lembut lg:mt-2 lg:text-lg">
             Peserta mengikuti shift yang ditetapkan di workshop penempatannya.
           </p>
-          <div class="mt-4 overflow-x-auto rounded-md border border-garis bg-permukaan">
-            <table class="w-full text-left text-[0.9375rem]">
-              <thead class="bg-permukaan-2 text-sm text-teks-lembut">
+          <div class="mt-4 overflow-x-auto rounded-md border border-garis bg-permukaan lg:mt-6">
+            <table class="w-full text-left text-[0.9375rem] lg:text-base">
+              <thead class="bg-permukaan-2 text-sm text-teks-lembut lg:text-base">
                 <tr>
                   <th
                     scope="col"
-                    class="px-3 py-2.5 font-medium"
+                    class="px-3 py-2.5 font-medium lg:whitespace-nowrap lg:px-4 lg:py-3"
                   >
                     Hari
                   </th>
                   <th
                     scope="col"
-                    class="px-3 py-2.5 font-medium"
+                    class="px-3 py-2.5 font-medium lg:whitespace-nowrap lg:px-4 lg:py-3"
                   >
                     Jam kerja
                   </th>
                   <th
                     scope="col"
-                    class="px-3 py-2.5 font-medium"
+                    class="px-3 py-2.5 font-medium lg:whitespace-nowrap lg:px-4 lg:py-3"
                   >
                     Shift
                   </th>
@@ -613,50 +616,50 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
                   v-for="row in workHours"
                   :key="row.day"
                 >
-                  <td class="px-3 py-2.5">
+                  <td class="px-3 py-2.5 lg:whitespace-nowrap lg:px-4 lg:py-3">
                     {{ row.day }}
                   </td>
-                  <td class="px-3 py-2.5 tabular-nums">
+                  <td class="px-3 py-2.5 tabular-nums lg:whitespace-nowrap lg:px-4 lg:py-3">
                     {{ row.hours }}
                   </td>
-                  <td class="px-3 py-2.5 tabular-nums">
+                  <td class="px-3 py-2.5 tabular-nums lg:whitespace-nowrap lg:px-4 lg:py-3">
                     {{ row.shift }}
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <p class="mt-4 text-base text-teks-lembut">
+          <p class="mt-4 text-base text-teks-lembut lg:mt-6 lg:text-lg">
             Absensi, izin sakit, izin kegiatan sekolah, terlambat, dan pulang lebih awal diajukan lewat aplikasi DBIS beserta buktinya.
           </p>
         </div>
-        <div class="grid gap-4">
-          <div class="rounded-lg border border-garis bg-dasar p-5 md:p-6">
-            <h3 class="text-lg font-semibold">
+        <div class="grid gap-4 lg:gap-6">
+          <div class="rounded-lg border border-garis bg-dasar p-5 md:p-6 lg:p-8">
+            <h3 class="text-lg font-semibold lg:text-2xl">
               Dokumen yang disiapkan
             </h3>
-            <ul class="mt-3 grid gap-2">
+            <ul class="mt-3 grid gap-2 lg:mt-5 lg:gap-3 lg:text-lg">
               <li
                 v-for="d in documents"
                 :key="d.name"
                 class="flex items-baseline gap-2.5"
               >
                 <span
-                  class="rounded-sm px-1.5 py-px text-xs font-medium"
+                  class="rounded-sm px-1.5 py-px text-xs font-medium lg:text-sm"
                   :class="d.required ? 'bg-info-latar text-info' : 'bg-permukaan-2 text-teks-lembut'"
                 >{{ d.required ? 'Wajib' : 'Jika ada' }}</span>
                 {{ d.name }}
               </li>
             </ul>
-            <p class="mt-3 text-base text-teks-lembut">
+            <p class="mt-3 text-base text-teks-lembut lg:mt-5 lg:text-lg">
               Diunggah setelah diterima, lewat tautan data diri di email.
             </p>
           </div>
-          <div class="rounded-lg border border-garis bg-dasar p-5 md:p-6">
-            <h3 class="text-lg font-semibold">
+          <div class="rounded-lg border border-garis bg-dasar p-5 md:p-6 lg:p-8">
+            <h3 class="text-lg font-semibold lg:text-2xl">
               Rekening
             </h3>
-            <p class="mt-1 text-base text-teks-lembut">
+            <p class="mt-1 text-base text-teks-lembut lg:mt-2 lg:text-lg">
               Rekening bank atas nama sendiri atau orang tua. Dompet digital (e-wallet) tidak diterima. Peserta di bawah 18 tahun menyertakan nomor HP dan persetujuan orang tua atau wali.
             </p>
           </div>
@@ -681,23 +684,23 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
       >
         Dua jalur pendaftaran
       </h2>
-      <p class="mt-2 max-w-2xl text-base text-teks-lembut">
+      <p :class="sectionIntro">
         Keduanya mensyaratkan sekolah atau kampus asal punya MOU aktif dengan perusahaan.
       </p>
-      <div class="mt-6 grid gap-4 lg:grid-cols-2 lg:gap-6">
-        <div class="flex flex-col gap-3 rounded-lg border border-primer bg-primer-lembut p-6">
-          <h3 class="text-xl font-semibold">
+      <div class="mt-6 grid gap-4 lg:mt-10 lg:grid-cols-2 lg:gap-8">
+        <div class="flex flex-col gap-3 rounded-lg border border-primer bg-primer-lembut p-6 lg:gap-5 lg:p-10">
+          <h3 class="text-xl font-semibold lg:text-2xl">
             Lewat sekolah atau kampus
           </h3>
-          <p class="text-sm text-teks-lembut">
+          <p class="text-sm text-teks-lembut lg:text-base">
             Untuk guru hubin, BKK, atau bagian kerja sama kampus.
           </p>
-          <ul class="grid list-disc gap-1.5 pl-5">
+          <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
             <li>Satu pengajuan bisa memuat banyak siswa.</li>
             <li>Akun sekolah diverifikasi lewat email lalu disetujui HRD.</li>
             <li>Status setiap siswa dipantau dari akun sekolah.</li>
           </ul>
-          <div class="mt-auto flex flex-wrap gap-2 pt-2">
+          <div class="mt-auto flex flex-wrap gap-2 pt-2 lg:pt-4">
             <RouterLink
               :to="{ name: 'daftar-sekolah' }"
               :class="buttonClasses('primary')"
@@ -712,19 +715,19 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
             </RouterLink>
           </div>
         </div>
-        <div class="flex flex-col gap-3 rounded-lg border border-garis bg-permukaan p-6">
-          <h3 class="text-xl font-semibold">
+        <div class="flex flex-col gap-3 rounded-lg border border-garis bg-permukaan p-6 lg:gap-5 lg:p-10">
+          <h3 class="text-xl font-semibold lg:text-2xl">
             Siswa mendaftar sendiri
           </h3>
-          <p class="text-sm text-teks-lembut">
+          <p class="text-sm text-teks-lembut lg:text-base">
             Untuk siswa atau mahasiswa yang sekolahnya sudah ber-MOU.
           </p>
-          <ul class="grid list-disc gap-1.5 pl-5">
+          <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
             <li>Tanpa akun: isi data diri dan unggah surat pengantar dari sekolah.</li>
             <li>Satu pendaftaran untuk satu siswa.</li>
             <li>Status dipantau lewat tautan yang dikirim ke email.</li>
           </ul>
-          <div class="mt-auto pt-2">
+          <div class="mt-auto pt-2 lg:pt-4">
             <RouterLink
               :to="{ name: 'beranda-publik', hash: '#lowongan' }"
               :class="buttonClasses('secondary')"
@@ -753,20 +756,20 @@ const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
       >
         Tanya jawab
       </h2>
-      <div class="mt-6 grid max-w-3xl gap-2">
+      <div class="mt-6 grid max-w-3xl gap-2 lg:mt-10 lg:max-w-4xl lg:gap-3">
         <details
           v-for="f in faqs"
           :key="f.q"
           class="group rounded-lg border border-garis bg-dasar"
         >
-          <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 font-medium [&::-webkit-details-marker]:hidden">
+          <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 font-medium lg:px-7 lg:py-5 lg:text-lg [&::-webkit-details-marker]:hidden">
             {{ f.q }}
             <AppIcon
               :icon="ChevronDown"
               class="shrink-0 text-teks-lembut transition-transform duration-150 group-open:rotate-180"
             />
           </summary>
-          <p class="max-w-prose px-5 pb-4 text-base text-teks-lembut">
+          <p class="max-w-prose px-5 pb-4 text-base text-teks-lembut lg:px-7 lg:pb-6 lg:text-lg">
             {{ f.a }}
           </p>
         </details>

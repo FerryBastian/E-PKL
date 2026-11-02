@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { formatDate, formatPeriod } from '../lib/format';
 import { closingSoon, dueLabel } from '../lib/public-quota';
 import { useAuthStore } from '../stores/auth';
+import BaseButton from './BaseButton.vue';
 import { buttonClasses } from './button-classes';
 import SeatMeter from './SeatMeter.vue';
 
@@ -11,13 +12,15 @@ const props = defineProps({
   quota: { type: Object, required: true },
   description: { type: String, default: null },
 });
+// Siswa yang sudah masuk mendaftar lewat dialog di halaman pemakai kartu ini, tanpa pindah halaman.
+defineEmits(['apply']);
 const soon = computed(() => closingSoon(props.quota.batasPendaftaran));
-// Sekolah mendaftarkan siswa lewat akunnya; siswa yang sudah masuk langsung ke formulir yang terisi otomatis.
+// Sekolah mendaftarkan siswa lewat akunnya; pengunjung tanpa akun memakai halaman daftar mandiri.
 const auth = useAuthStore();
-const apply = computed(() => {
-  if (auth.hasRole('sekolah')) return { to: { name: 'pendaftaran', query: { baru: '1', kuota: props.quota.id } }, label: 'Daftarkan siswa' };
-  return { to: { name: 'daftar-mandiri', params: { id: props.quota.id } }, label: auth.hasRole('siswa') ? 'Daftar' : 'Daftar mandiri' };
-});
+const isSiswa = computed(() => auth.hasRole('siswa'));
+const apply = computed(() => (auth.hasRole('sekolah')
+  ? { to: { name: 'pendaftaran', query: { baru: '1', kuota: props.quota.id } }, label: 'Daftarkan siswa' }
+  : { to: { name: 'daftar-mandiri', params: { id: props.quota.id } }, label: 'Daftar mandiri' }));
 </script>
 
 <template>
@@ -91,7 +94,15 @@ const apply = computed(() => {
       >
         Lihat detail dan daftar
       </RouterLink>
+      <BaseButton
+        v-if="isSiswa"
+        variant="secondary"
+        @click="$emit('apply', quota)"
+      >
+        Daftar
+      </BaseButton>
       <RouterLink
+        v-else
         :to="apply.to"
         :class="buttonClasses('secondary')"
       >

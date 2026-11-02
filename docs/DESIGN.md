@@ -178,11 +178,13 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
 
 Meter kursi: satu kotak per kursi (terisi = masih tersedia), satu batang bila lebih dari 12 kursi.
 
+Mulai 1024px setiap bagian beranda publik setinggi layar, sehingga isi yang sedikit tampak tenggelam. Di lebar itu isinya dibuat satu tingkat lebih besar tanpa mengubah isi: judul bagian `text-4xl` (tetap di bawah judul hero 40px), kalimat pembuka dan isi kartu `text-lg`, judul kartu `text-2xl`, padding kartu 32–40px, dan jarak judul ke isi 40px. Jejak Tahap memakai lingkaran 48px. Di bawah 1024px ukurannya tetap seperti skala di bagian 3.
+
 
 - Bagian atas: nama perusahaan, tombol Kembali, dan judul halaman di atas latar `nav`. Di sinilah ENERGY 2 dipakai, dan hanya di sini. Tombol Kembali mundur ke halaman publik sebelumnya, atau ke beranda publik bila halaman dibuka langsung dari tautan email.
 - Halaman formulir publik menentukan lebarnya lewat `meta.width` (`sm` 448px untuk masuk dan kata sandi, `md` 576px untuk pendaftaran, status, dan data diri). Kepala dan isi memakai lebar yang sama dan ditengahkan, jadi judul selalu sejajar dengan kartu formulir.
-- Daftar kuota (`/kuota`, `meta.width` `lg` 1152px): grid `QuotaCard` yang sama dengan beranda publik, satu kolom di HP, dua mulai 768px, tiga mulai 1280px. Filter jurusan, divisi, dan pencarian satu baris mulai 1024px. Kartu berisi divisi/area, jurusan, kursi tersedia, periode, dan batas pendaftaran; Lihat detail dan daftar membuka `/lowongan/:id`. Tombol daftar mengikuti peran: Daftar mandiri (pengunjung), Daftar (siswa yang sudah masuk), Daftarkan siswa (sekolah). Hanya field yang aman untuk publik (instruksi bagian 4).
-- Daftar mandiri oleh siswa yang sudah masuk: data dari pengajuan terakhir tampil sebagai ringkasan dengan tombol Ubah data, sehingga yang diisi tinggal jurusan dan surat pengajuan. Email dikunci ke email akun.
+- Daftar kuota (`/kuota`, `meta.width` `lg` 1152px): grid `QuotaCard` yang sama dengan beranda publik, satu kolom di HP, dua mulai 768px, tiga mulai 1280px. Filter jurusan, divisi, dan pencarian satu baris mulai 1024px. Kartu berisi divisi/area, jurusan, kursi tersedia, periode, dan batas pendaftaran; Lihat detail dan daftar membuka `/lowongan/:id`. Tombol daftar mengikuti peran: Daftar mandiri (pengunjung, ke halaman), Daftar (siswa yang sudah masuk, membuka dialog), Daftarkan siswa (sekolah). Hanya field yang aman untuk publik (instruksi bagian 4).
+- Daftar mandiri oleh siswa yang sudah masuk memakai dialog, bukan halaman. Data dari pengajuan terakhir tampil sebagai ringkasan dengan tombol Ubah data, sehingga yang diisi tinggal jurusan dan surat pengajuan. Email dikunci ke email akun. Setelah terkirim dialog tertutup dan toast menyebut nomor registrasinya.
 - Formulir data diri dibagi per bagian (Identitas, Kontak, Rekening, Dokumen) dalam satu halaman. Tombol kirim ada di akhir. Halaman diberi ruang bawah yang cukup supaya keyboard HP tidak menutupi field yang sedang diisi.
 
 ---
@@ -239,7 +241,7 @@ Label status ditulis sama persis dengan dokumen workflow. Nilai di database (`pe
 
 ### Dialog, laci, notifikasi
 
-- Dialog untuk konfirmasi, isian singkat (alasan penolakan, catatan revisi), dan **semua formulir tambah/ubah di aplikasi internal**. Formulir tidak membuka halaman baru: dialog muncul di atas halaman daftar atau detail, lalu setelah disimpan dialog tertutup dan data di halaman itu dimuat ulang. Halaman terpisah hanya untuk detail berkas. Formulir publik (daftar mandiri, form data diri siswa) tetap halaman karena dibuka dari tautan.
+- Dialog untuk konfirmasi, isian singkat (alasan penolakan, catatan revisi), dan **semua formulir tambah/ubah di aplikasi internal**. Formulir tidak membuka halaman baru: dialog muncul di atas halaman daftar atau detail, lalu setelah disimpan dialog tertutup dan data di halaman itu dimuat ulang. Halaman terpisah hanya untuk detail berkas. Formulir publik (daftar mandiri, form data diri siswa) tetap halaman karena dibuka dari tautan. Pengecualian: siswa yang sudah masuk mendaftar ke lowongan lewat dialog (`StudentApplyDialog`) dari `/kuota` atau detail lowongan, dan tautan `/daftar/:id` miliknya dialihkan ke detail lowongan dengan dialog langsung terbuka.
 - Dialog bisa ditutup dengan Escape, fokus kembali ke tombol pemicunya.
 - Ukuran dialog: kecil (512px) untuk konfirmasi dan isian singkat; lebar (768px, `max-w-3xl`, sama dengan lebar formulir) untuk formulir. Di bawah 768px dialog formulir tampil layar penuh. Judul dan footer tetap di tempat, hanya isi yang digulir. Tombol aksi formulir ada di footer: Batal (teks, disembunyikan di HP karena ada tombol tutup di judul), aksi sekunder, lalu satu tombol utama.
 - Di dalam dialog, bagian formulir dipisah dengan judul bagian dan garis `garis`, tanpa kartu bergaris di dalam dialog.

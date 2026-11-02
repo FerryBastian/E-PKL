@@ -856,6 +856,48 @@
         }
       }
     },
+    "/api/v1/auth/google": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "getAuthGoogle",
+        "description": "Publik, tanpa login.\n\nRate limit: 10 percobaan per 15 menit per alamat IP.",
+        "security": [],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/google/callback": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "getAuthGoogleCallback",
+        "description": "Publik, tanpa login.\n\nRate limit: 10 percobaan per 15 menit per alamat IP.",
+        "security": [],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -943,6 +985,27 @@
           },
           "401": {
             "$ref": "#/components/responses/BelumLogin"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/options": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "getAuthOptions",
+        "description": "Publik, tanpa login.\n\nRate limit: 60 permintaan per menit per alamat IP.",
+        "security": [],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
           },
           "default": {
             "$ref": "#/components/responses/Galat"

@@ -61,6 +61,8 @@ const routes = [
     path: '/daftar/:id(\\d+)',
     name: 'daftar-mandiri',
     component: () => import('../views/public/StudentApplyView.vue'),
+    // Siswa yang sudah masuk mendaftar lewat dialog di detail lowongan, bukan halaman formulir.
+    beforeEnter: (to) => (useAuthStore().hasRole('siswa') ? { name: 'lowongan-detail', params: { id: to.params.id }, query: { daftar: '1' } } : true),
     meta: { layout: 'public', title: 'Daftar PKL sebagai siswa', width: 'md' },
   },
   {

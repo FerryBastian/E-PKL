@@ -200,17 +200,47 @@ export async function verifyEmail(rawToken) {
   await prisma.$transaction(async (tx) => {
     await repository.markSecureTokenUsed(stored.id, tx);
     await users.markEmailVerified(stored.subjectId, tx);
-    const user = await users.findProfileById(stored.subjectId, tx);
-    // HRD diberi tahu ada akun sekolah yang menunggu persetujuan.
-    for (const hrd of await users.findActiveByRole('hrd', tx)) {
-      await notifications.enqueue(tx, {
-        recipient: hrd.email,
-        template: 'akun-sekolah-menunggu',
-        data: { name: hrd.name, pendaftar: user.name, email: user.email, sekolah: user.school?.name ?? '-', url: `${env.appBaseUrl}/akun-sekolah` },
-        relatedType: 'user',
-        relatedId: user.id,
-      });
+    await notifyPendingSchool(tx, stored.subjectId);
+  });
+}
+
+// HRD diberi tahu ada akun sekolah yang menunggu persetujuan.
+async function notifyPendingSchool(tx, userId) {
+  const user = await users.findProfileById(userId, tx);
+  for (const hrd of await users.findActiveByRole('hrd', tx)) {
+    await notifications.enqueue(tx, {
+      recipient: hrd.email,
+      template: 'akun-sekolah-menunggu',
+      data: { name: hrd.name, pendaftar: user.name, email: user.email, sekolah: user.school?.name ?? '-', url: `${env.appBaseUrl}/akun-sekolah` },
+      relatedType: 'user',
+      relatedId: user.id,
+    });
+  }
+}
+
+// Masuk dengan Google hanya untuk siswa dan sekolah; staf tetap memakai email dan kata sandi (instruksi bagian 4).
+// Email Google yang belum terdaftar dibuatkan akun siswa. Google sudah memverifikasi email, jadi akun ditandai terverifikasi.
+// Hasil null: akun sekolah masih menunggu persetujuan HRD.
+export async function loginWithGoogle({ email, name }, meta) {
+  const existing = await users.findByEmail(email);
+  if (existing && !['siswa', 'sekolah'].includes(existing.role)) {
+    throw new AppError('Akun staf masuk dengan email dan kata sandi.', 403, 'GOOGLE_NOT_ALLOWED');
+  }
+  if (existing && !existing.isActive) throw new AppError('Akun ini nonaktif. Hubungi HRD.', 403, 'ACCOUNT_INACTIVE');
+  const passwordHash = existing ? null : await hashPassword(generateToken());
+  return prisma.$transaction(async (tx) => {
+    let user = existing;
+    if (!user) {
+      const now = new Date();
+      user = await users.create({ name, email, role: 'siswa', passwordHash, emailVerifiedAt: now, approvedAt: now }, tx);
+      await audit.log(tx, { entity: 'users', entityId: user.id, action: 'create', newValue: { role: 'siswa', via: 'google' }, userId: user.id });
+    } else if (!user.emailVerifiedAt) {
+      await users.markEmailVerified(user.id, tx);
+      if (user.role === 'sekolah') await notifyPendingSchool(tx, user.id);
     }
+    if (!user.approvedAt) return null;
+    await users.updateLastLogin(user.id, tx);
+    return issueSession(user, meta, tx);
   });
 }
 
