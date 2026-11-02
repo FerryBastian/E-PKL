@@ -8,10 +8,11 @@ import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import TextInput from '../../components/TextInput.vue';
-import { buttonClasses } from '../../components/button-classes';
 import { formatDate } from '../../lib/format';
 import { schoolTypeLabels } from '../../lib/status';
+import { useQueryDialog } from '../../lib/use-query-dialog';
 import { useUrlList } from '../../lib/use-url-list';
+import SchoolCreateDialog from './SchoolCreateDialog.vue';
 
 const mouOptions = [
   { value: '', label: 'Semua status MOU' },
@@ -25,6 +26,7 @@ const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   { params: { mou: 'mou', search: 'cari' }, sort: 'name' },
 );
 const searchText = ref(filters.value.search);
+const { open: formOpen } = useQueryDialog('baru');
 
 function mouNote(mou) {
   if (mou.state === 'belum_berlaku') return `Berlaku mulai ${formatDate(mou.tanggalMulai)}`;
@@ -77,12 +79,12 @@ const emptyMessage = () => {
           </div>
         </BaseField>
       </form>
-      <RouterLink
-        :to="{ name: 'sekolah-baru' }"
-        :class="[buttonClasses('primary'), 'max-md:w-full']"
+      <BaseButton
+        class="max-md:w-full"
+        @click="formOpen = true"
       >
         Tambah sekolah
-      </RouterLink>
+      </BaseButton>
     </div>
 
     <section
@@ -149,5 +151,9 @@ const emptyMessage = () => {
         />
       </template>
     </section>
+    <SchoolCreateDialog
+      v-model:open="formOpen"
+      @saved="load"
+    />
   </div>
 </template>

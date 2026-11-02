@@ -193,7 +193,7 @@ onMounted(async () => {
               </details>
               <div class="border-t border-garis pt-4">
                 <RouterLink
-                  :to="isSchool ? { name: 'pendaftaran-baru', query: { kuota: quota.id } } : { name: 'daftar-mandiri', params: { id: quota.id } }"
+                  :to="isSchool ? { name: 'pendaftaran', query: { baru: '1', kuota: quota.id } } : { name: 'daftar-mandiri', params: { id: quota.id } }"
                   :class="[buttonClasses('primary'), 'max-sm:w-full']"
                 >
                   {{ isSchool ? 'Daftarkan siswa' : 'Daftar sebagai siswa' }}

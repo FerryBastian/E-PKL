@@ -1,9 +1,9 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { computed, reactive, ref, useId, watch } from 'vue';
 import { createApplication } from '../../api/applications';
 import { listQuotas } from '../../api/public';
 import BaseButton from '../../components/BaseButton.vue';
+import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
 import ErrorSummary from '../../components/ErrorSummary.vue';
 import FileField from '../../components/FileField.vue';
@@ -11,38 +11,57 @@ import InlineAlert from '../../components/InlineAlert.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
-import { buttonClasses } from '../../components/button-classes';
 import { formatDateLong, formatPeriod } from '../../lib/format';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 
-const route = useRoute();
-const router = useRouter();
+// Pengajuan sekolah: satu kuota, banyak siswa, satu surat pengajuan. Formulir dikosongkan setiap kali dibuka;
+// `presetQuota` memilihkan kuota dari tombol Daftarkan siswa di portal kuota.
+const props = defineProps({ presetQuota: { type: Number, default: null } });
+const open = defineModel('open', { type: Boolean, default: false });
+const emit = defineEmits(['saved']);
+
 const auth = useAuthStore();
 const toast = useToastStore();
+const formId = useId();
+const dialog = ref(null);
 
 const quotas = ref({ state: 'loading', items: [] });
-onMounted(async () => {
-  try {
-    quotas.value = { state: 'ready', items: (await listQuotas({ limit: 50 })).items };
-    const preset = Number(route.query.kuota);
-    if (quotas.value.items.some((q) => q.id === preset)) form.requestId = preset;
-  } catch {
-    quotas.value = { state: 'error', items: [] };
-  }
-});
-
 const quotaLabel = (q) => `${q.division.name}${q.workshop ? `, ${q.workshop.name}` : ''} (${q.majors.map((m) => m.name).join(', ')})`;
 const quotaOptions = computed(() => quotas.value.items.map((q) => ({ value: q.id, label: quotaLabel(q) })));
-const selected = computed(() => quotas.value.items.find((q) => q.id === form.requestId) ?? null);
-const majorOptions = computed(() => selected.value?.majors.map((m) => ({ value: m.id, label: m.name })) ?? []);
 
 // `key` hanya untuk v-for; tidak dikirim ke API.
 let nextKey = 1;
 const blankStudent = () => ({ key: nextKey++, nama: '', majorId: null, nisnNim: '', email: '', phone: '' });
-const form = reactive({
+const blank = () => ({
   requestId: null, contactName: auth.user.name, contactEmail: auth.user.email, contactPhone: '', suratFileId: null, students: [blankStudent()],
 });
+const form = reactive(blank());
+const snapshot = ref('');
+const dirty = computed(() => quotas.value.state === 'ready' && JSON.stringify(form) !== snapshot.value);
+
+const selected = computed(() => quotas.value.items.find((q) => q.id === form.requestId) ?? null);
+const majorOptions = computed(() => selected.value?.majors.map((m) => ({ value: m.id, label: m.name })) ?? []);
+
+const errors = ref({});
+const formError = ref('');
+const saving = ref(false);
+
+async function load() {
+  Object.assign(form, blank());
+  errors.value = {};
+  formError.value = '';
+  quotas.value = { state: 'loading', items: [] };
+  try {
+    const items = (await listQuotas({ limit: 50 })).items;
+    if (items.some((q) => q.id === props.presetQuota)) form.requestId = props.presetQuota;
+    snapshot.value = JSON.stringify(form);
+    quotas.value = { state: 'ready', items };
+  } catch {
+    quotas.value = { state: 'error', items: [] };
+  }
+}
+watch(open, (value) => { if (value) load(); }, { immediate: true });
 
 function addStudent() {
   form.students.push(blankStudent());
@@ -51,9 +70,6 @@ function removeStudent(index) {
   form.students.splice(index, 1);
 }
 
-const errors = ref({});
-const formError = ref('');
-const saving = ref(false);
 const fieldId = (field) => {
   const match = field.match(/^students\.(\d+)\.(\w+)$/);
   if (match) return `s-${match[1]}-${match[2]}`;
@@ -78,7 +94,8 @@ async function submit() {
       students: form.students.map(({ nama, majorId, nisnNim, email, phone }) => ({ nama, majorId, nisnNim, email, phone })),
     });
     toast.success(message);
-    router.push({ name: 'pendaftaran-detail', params: { id: data.id } });
+    emit('saved', data.id);
+    open.value = false;
   } catch (error) {
     if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
     else formError.value = error.message;
@@ -89,7 +106,13 @@ async function submit() {
 </script>
 
 <template>
-  <div class="max-w-3xl">
+  <BaseDialog
+    ref="dialog"
+    v-model:open="open"
+    size="lg"
+    :dirty="dirty"
+    title="Daftarkan siswa"
+  >
     <StateMessage
       v-if="quotas.state === 'loading'"
       kind="loading"
@@ -98,27 +121,24 @@ async function submit() {
     <StateMessage
       v-else-if="quotas.state === 'error'"
       kind="error"
-      message="Daftar kuota tidak dapat dimuat. Periksa koneksi lalu muat ulang halaman."
-    />
-    <section
-      v-else-if="!quotas.items.length"
-      class="rounded-lg border border-garis bg-permukaan"
+      message="Daftar kuota tidak dapat dimuat. Periksa koneksi lalu coba lagi."
     >
-      <StateMessage
-        kind="empty"
-        message="Belum ada kuota PKL yang dibuka. Halaman kuota diperbarui saat HRD membuka kuota baru."
+      <BaseButton
+        variant="secondary"
+        @click="load"
       >
-        <RouterLink
-          :to="{ name: 'pendaftaran' }"
-          :class="buttonClasses('secondary')"
-        >
-          Kembali ke daftar pengajuan
-        </RouterLink>
-      </StateMessage>
-    </section>
+        Coba lagi
+      </BaseButton>
+    </StateMessage>
+    <StateMessage
+      v-else-if="!quotas.items.length"
+      kind="empty"
+      message="Belum ada kuota PKL yang dibuka. Halaman kuota diperbarui saat HRD membuka kuota baru."
+    />
 
     <form
       v-else
+      :id="formId"
       class="flex flex-col gap-8"
       novalidate
       @submit.prevent="submit"
@@ -131,10 +151,10 @@ async function submit() {
         {{ formError }}
       </InlineAlert>
 
-      <section class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
-        <h2 class="text-lg font-semibold">
+      <section class="flex flex-col gap-4">
+        <h3 class="text-lg font-semibold">
           Kuota
-        </h2>
+        </h3>
         <BaseField
           id="a-kuota"
           v-slot="field"
@@ -178,14 +198,11 @@ async function submit() {
       <section
         id="a-siswa"
         tabindex="-1"
-        class="flex flex-col gap-4"
+        class="flex flex-col gap-4 border-t border-garis pt-8"
       >
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="text-lg font-semibold">
-            Siswa yang diajukan
-          </h2>
-          <span class="text-sm tabular-nums text-teks-lembut">{{ form.students.length }} siswa</span>
-        </div>
+        <h3 class="text-lg font-semibold">
+          Siswa yang diajukan
+        </h3>
         <p
           v-if="!selected"
           class="text-base text-teks-lembut"
@@ -195,7 +212,7 @@ async function submit() {
         <fieldset
           v-for="(student, i) in form.students"
           :key="student.key"
-          class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+          class="flex flex-col gap-4 rounded-lg border border-garis p-4"
         >
           <legend class="sr-only">
             Siswa {{ i + 1 }}
@@ -301,10 +318,10 @@ async function submit() {
         </BaseButton>
       </section>
 
-      <section class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
-        <h2 class="text-lg font-semibold">
+      <section class="flex flex-col gap-4 border-t border-garis pt-8">
+        <h3 class="text-lg font-semibold">
           Pemohon dan surat pengajuan
-        </h2>
+        </h3>
         <div class="grid gap-4 md:grid-cols-2">
           <BaseField
             id="a-nama"
@@ -363,22 +380,30 @@ async function submit() {
           />
         </div>
       </section>
+    </form>
 
-      <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
-        <RouterLink
-          :to="{ name: 'pendaftaran' }"
-          :class="buttonClasses('text')"
+    <template
+      v-if="quotas.state === 'ready' && quotas.items.length"
+      #footer
+    >
+      <div class="flex items-center justify-end gap-3">
+        <span class="mr-auto text-sm tabular-nums text-teks-lembut">{{ form.students.length }} siswa</span>
+        <BaseButton
+          variant="text"
+          class="max-md:hidden"
+          @click="dialog.requestClose()"
         >
           Batal
-        </RouterLink>
+        </BaseButton>
         <BaseButton
           type="submit"
+          :form="formId"
           :loading="saving"
           loading-text="Mengirim pengajuan…"
         >
           Kirim pengajuan
         </BaseButton>
       </div>
-    </form>
-  </div>
+    </template>
+  </BaseDialog>
 </template>

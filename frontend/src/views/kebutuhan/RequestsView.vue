@@ -8,11 +8,12 @@ import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import TextInput from '../../components/TextInput.vue';
-import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatPeriod } from '../../lib/format';
 import { requestTypeLabels, statusLabel } from '../../lib/status';
+import { useQueryDialog } from '../../lib/use-query-dialog';
 import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
+import RequestFormDialog from './RequestFormDialog.vue';
 
 const auth = useAuthStore();
 const isDivisi = auth.hasRole('divisi');
@@ -26,6 +27,8 @@ const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   { params: { status: 'status', search: 'cari' }, sort: '-updatedAt' },
 );
 const searchText = ref(filters.value.search);
+const { open: formOpen } = useQueryDialog('baru');
+if (!isDivisi) formOpen.value = false;
 const place = (r) => [isDivisi ? null : r.division.name, r.workshop?.name].filter(Boolean).join(', ') || 'Semua workshop';
 
 const emptyMessage = computed(() => {
@@ -76,13 +79,13 @@ const emptyMessage = computed(() => {
           </div>
         </BaseField>
       </form>
-      <RouterLink
+      <BaseButton
         v-if="isDivisi"
-        :to="{ name: 'kebutuhan-baru' }"
-        :class="[buttonClasses('primary'), 'max-md:w-full']"
+        class="max-md:w-full"
+        @click="formOpen = true"
       >
         Ajukan kebutuhan
-      </RouterLink>
+      </BaseButton>
     </div>
 
     <section
@@ -118,13 +121,12 @@ const emptyMessage = computed(() => {
         >
           Hapus filter
         </BaseButton>
-        <RouterLink
+        <BaseButton
           v-else-if="isDivisi"
-          :to="{ name: 'kebutuhan-baru' }"
-          :class="buttonClasses('primary')"
+          @click="formOpen = true"
         >
           Ajukan kebutuhan
-        </RouterLink>
+        </BaseButton>
       </StateMessage>
 
       <template v-else>
@@ -239,5 +241,10 @@ const emptyMessage = computed(() => {
         />
       </template>
     </section>
+    <RequestFormDialog
+      v-if="isDivisi"
+      v-model:open="formOpen"
+      @saved="load"
+    />
   </div>
 </template>

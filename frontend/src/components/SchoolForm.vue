@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { schoolTypeLabels } from '../lib/status';
 import BaseButton from './BaseButton.vue';
 import BaseField from './BaseField.vue';
@@ -9,21 +9,27 @@ import TextArea from './TextArea.vue';
 import TextInput from './TextInput.vue';
 
 // Formulir identitas sekolah untuk tambah dan ubah. `submit` menerima isian dan mengembalikan Promise.
+// Di dialog, tombol simpan dipindah ke footer: `showActions` dimatikan dan tombol footer memakai `formId`.
 const props = defineProps({
   school: { type: Object, default: null },
   submit: { type: Function, required: true },
-  submitLabel: { type: String, required: true },
+  submitLabel: { type: String, default: '' },
   variant: { type: String, default: 'primary' },
+  formId: { type: String, default: undefined },
+  showActions: { type: Boolean, default: true },
 });
 
 const typeOptions = Object.entries(schoolTypeLabels).map(([value, label]) => ({ value, label }));
 const blank = () => ({ name: '', type: 'smk', address: '', contactName: '', contactEmail: '', contactPhone: '' });
 const form = reactive(blank());
+const snapshot = ref('');
 watch(() => props.school, (school) => {
   Object.assign(form, blank(), school
     ? Object.fromEntries(Object.keys(blank()).map((key) => [key, school[key] ?? '']))
     : {});
+  snapshot.value = JSON.stringify(form);
 }, { immediate: true });
+const dirty = computed(() => JSON.stringify(form) !== snapshot.value);
 
 const errors = ref({});
 const formError = ref('');
@@ -35,6 +41,7 @@ async function save() {
   saving.value = true;
   try {
     await props.submit({ ...form });
+    snapshot.value = JSON.stringify(form);
   } catch (error) {
     if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
     else formError.value = error.message;
@@ -42,10 +49,12 @@ async function save() {
     saving.value = false;
   }
 }
+defineExpose({ saving, dirty });
 </script>
 
 <template>
   <form
+    :id="formId"
     class="flex flex-col gap-4"
     novalidate
     @submit.prevent="save"
@@ -145,7 +154,10 @@ async function save() {
         :described-by="field.describedBy"
       />
     </BaseField>
-    <div class="mt-2 flex md:justify-end">
+    <div
+      v-if="showActions"
+      class="mt-2 flex md:justify-end"
+    >
       <BaseButton
         type="submit"
         :variant="variant"

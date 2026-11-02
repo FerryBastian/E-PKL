@@ -7,15 +7,18 @@ import ListPager from '../../components/ListPager.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import TextInput from '../../components/TextInput.vue';
-import { buttonClasses } from '../../components/button-classes';
 import { formatDate } from '../../lib/format';
+import { useQueryDialog } from '../../lib/use-query-dialog';
 import { useUrlList } from '../../lib/use-url-list';
+import ApplicationFormDialog from './ApplicationFormDialog.vue';
 
 const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   ({ search, page, limit, sort }) => listApplications({ search, page, limit, sort }),
   { params: { search: 'cari' }, sort: '-submittedAt' },
 );
 const searchText = ref(filters.value.search);
+const { open: formOpen, values: fromLink } = useQueryDialog('baru', ['kuota']);
+const presetQuota = Number(fromLink.kuota) || null;
 
 // Ringkasan status siswa dalam satu pengajuan, mis. "2 Pengajuan Masuk, 1 Interview".
 function statusCounts(students) {
@@ -53,12 +56,12 @@ function statusCounts(students) {
           </div>
         </BaseField>
       </form>
-      <RouterLink
-        :to="{ name: 'pendaftaran-baru' }"
-        :class="[buttonClasses('primary'), 'max-md:w-full']"
+      <BaseButton
+        class="max-md:w-full"
+        @click="formOpen = true"
       >
         Daftarkan siswa
-      </RouterLink>
+      </BaseButton>
     </div>
 
     <section
@@ -94,13 +97,12 @@ function statusCounts(students) {
         >
           Hapus pencarian
         </BaseButton>
-        <RouterLink
+        <BaseButton
           v-else
-          :to="{ name: 'pendaftaran-baru' }"
-          :class="buttonClasses('primary')"
+          @click="formOpen = true"
         >
           Daftarkan siswa
-        </RouterLink>
+        </BaseButton>
       </StateMessage>
       <template v-else>
         <ul class="divide-y divide-garis">
@@ -138,5 +140,10 @@ function statusCounts(students) {
         />
       </template>
     </section>
+    <ApplicationFormDialog
+      v-model:open="formOpen"
+      :preset-quota="presetQuota"
+      @saved="load"
+    />
   </div>
 </template>

@@ -28,9 +28,9 @@ export function useUrlList(fetcher, { params, limit = 20, sort }) {
       list.value = { state: 'error', items: [], total: 0 };
     }
   }
-  // Hanya bereaksi pada perubahan query halaman ini, bukan saat berpindah ke halaman lain.
+  // Hanya bereaksi pada perubahan filter halaman ini; query lain (mis. `baru` pembuka formulir) dan perpindahan halaman diabaikan.
   const routeName = route.name;
-  watch(filters, () => { if (route.name === routeName) load(); }, { immediate: true });
+  watch(() => JSON.stringify(filters.value), () => { if (route.name === routeName) load(); }, { immediate: true });
 
   function apply(next) {
     const merged = { ...filters.value, page: 1, ...next };

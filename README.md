@@ -29,6 +29,24 @@ Akun hasil seed: `admin@epkl.test` (kata sandi dari `SEED_ADMIN_PASSWORD`). Di l
 
 Akun `superadmin@epkl.test` untuk demo dan uji manual. Dengan `ROLE_SWITCH_ENABLED=true` di `backend/.env`, setelah masuk muncul strip **Mode demo** di bawah judul halaman. Dropdown di strip itu memindahkan sesi ke akun Admin, HRD, Divisi, atau Sekolah mana pun yang aktif, tanpa keluar dan masuk lagi. Pilihan pertama di dropdown mengembalikan ke akun superadmin. Data yang tampil mengikuti akun yang dipakai, termasuk divisi atau sekolahnya, dan tindakan selama memakai akun lain tercatat atas nama akun tersebut. Setiap peralihan tercatat di audit log. Server menolak menyala bila flag ini aktif di production.
 
+### Data demo
+
+Untuk melihat setiap halaman dalam keadaan berisi, jalankan seed dengan `SEED_DEMO_DATA=true` (di `backend/.env` atau langsung di perintah) pada database yang belum punya pengajuan kebutuhan:
+
+```bash
+SEED_DEMO_DATA=true npm run prisma:seed --workspace=backend
+```
+
+Isinya dibuat lewat service aplikasi, jadi nomor dokumen, PDF surat, audit log, dan antrean email terbentuk seperti pemakaian biasa. Semua tanggal dihitung dari hari seed dijalankan:
+
+- 7 sekolah dengan MOU aktif, hampir habis, kedaluwarsa, arsip, dan draft; 4 proposal MOU di tahap berbeda; satu akun sekolah menunggu persetujuan HRD.
+- 11 pengajuan kebutuhan di semua status (draft sampai terpenuhi), termasuk penolakan "melebihi kuota bulanan".
+- 22 pelamar dari jalur sekolah dan siswa mandiri: pengajuan masuk, interview terjadwal, tidak hadir lalu ditolak, ditolak tanpa interview, dan diterima.
+- 15 peserta di semua status: Menunggu Data (satu dengan KK ditolak), Data Lengkap, Siap Mulai, Aktif (termasuk peserta di bawah umur dan yang selesai 10 hari lagi), Selesai, Mengundurkan Diri, dan Dikembalikan.
+- 6 sesi pembekalan (lewat dan mendatang), 4 perpanjangan (menunggu Divisi, menunggu HRD, disetujui, ditolak), surat semua jenis, pengingat H-14 dan MOU, serta 3 notifikasi gagal.
+
+Akun tambahan (kata sandi `SEED_DEV_PASSWORD`): Divisi `maintenance@epkl.test`, `qc@epkl.test`, `logistik@epkl.test`; Sekolah `hubin@smkn2sukamaju.test`, `kerjasama@polmancendana.test`. Di akhir, seed mencetak tautan form data diri dan tautan cek status untuk dicoba tanpa login. Seed yang dijalankan ulang melewati data demo bila pengajuan kebutuhan sudah ada.
+
 `DBIS_MODE` bawaan `mock`: semua panggilan DBIS hanya dicatat di `dbis_sync_logs` dan akun dianggap langsung aktif.
 
 Tanpa `SMTP_HOST`, email tidak dikirim ke mana pun: worker outbox mencetaknya di log backend. Di mode development isi email ikut dicetak, termasuk tautan atur ulang kata sandi.
@@ -53,7 +71,7 @@ npm run docs:openapi --workspace=backend    # menulis docs/openapi.json
 
 ```
 backend/
-  prisma/              schema.prisma, migrations/, seed.js
+  prisma/              schema.prisma, migrations/, seed.js, seed-demo.js
   src/
     app.js, server.js, routes.js
     config/            env, prisma, logger, mail, zod, definisi settings

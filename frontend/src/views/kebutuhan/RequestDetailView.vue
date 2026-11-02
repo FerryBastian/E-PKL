@@ -15,8 +15,10 @@ import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatDateTime, formatPeriod } from '../../lib/format';
 import { requestSteps, requestTypeLabels } from '../../lib/status';
+import { useQueryDialog } from '../../lib/use-query-dialog';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
+import RequestFormDialog from './RequestFormDialog.vue';
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -35,6 +37,8 @@ async function load() {
 }
 watch(id, load, { immediate: true });
 const request = computed(() => page.value.request);
+const { open: editOpen } = useQueryDialog('ubah');
+if (!isDivisi) editOpen.value = false;
 
 // Perlu Revisi tampil sebagai tahap Diajukan dengan label sendiri; Ditolak menghentikan alur di tahap Diajukan.
 const trail = computed(() => {
@@ -217,12 +221,12 @@ async function confirmPublish() {
             >
               Ajukan ke HRD
             </BaseButton>
-            <RouterLink
-              :to="{ name: 'kebutuhan-ubah', params: { id: request.id } }"
-              :class="buttonClasses('secondary')"
+            <BaseButton
+              variant="secondary"
+              @click="editOpen = true"
             >
               Ubah pengajuan
-            </RouterLink>
+            </BaseButton>
           </template>
           <template v-if="isStaff && request.status === 'diajukan'">
             <BaseButton @click="openReview('disetujui')">
@@ -479,5 +483,11 @@ async function confirmPublish() {
         </div>
       </form>
     </BaseDialog>
+    <RequestFormDialog
+      v-if="isDivisi"
+      v-model:open="editOpen"
+      :request-id="id"
+      @saved="load"
+    />
   </div>
 </template>

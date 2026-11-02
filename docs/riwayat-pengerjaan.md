@@ -30,6 +30,23 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-02: Data demo di seed untuk semua fitur
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** permintaan pengguna: database dev hanya berisi akun dan referensi, sehingga tampilan setiap halaman saat berisi data belum bisa dinilai.
+
+**Perubahan:**
+
+- `backend/prisma/seed-demo.js` (baru): data demo fiktif yang dibuat lewat service aplikasi (kebutuhan, pendaftaran, seleksi, form data diri, verifikasi, pembekalan, job harian, perpanjangan, surat, pengingat), sehingga nomor dokumen, PDF surat, audit log, outbox, dan `dbis_sync_logs` terbentuk seperti pemakaian biasa. Tanggal relatif terhadap hari seed; tanggal yang harus sudah lewat (periode kuota lama, interview, sesi pembekalan) digeser langsung di database setelah alurnya dijalankan. Isinya: 7 sekolah (MOU aktif, hampir habis, kedaluwarsa, arsip, draft), 4 proposal MOU, 11 kebutuhan di semua status, 22 pelamar, 15 peserta di semua status, 6 sesi pembekalan, 4 perpanjangan, 21 surat, 3 notifikasi gagal, akun Divisi Maintenance/QC/Logistik, dan akun sekolah yang disetujui serta yang menunggu. Dilewati bila sudah ada pengajuan kebutuhan.
+- `backend/prisma/seed.js`: memanggil data demo bila `SEED_DEMO_DATA=true` (di luar production, setelah akun contoh dibuat).
+- `backend/.env.example`: variabel `SEED_DEMO_DATA=false`.
+- `README.md`: bagian Data demo (cara menjalankan, isi, akun tambahan).
+
+**Verifikasi:** seed dijalankan di database baru (`migrate deploy` lalu `prisma db seed`): berhasil, hitungan per status sesuai rencana, dan seed kedua melewati data demo. Pemanggilan API dengan akun HRD, Divisi Maintenance, dan Sekolah: semua endpoint daftar utama (dashboard, kebutuhan, pelamar, peserta, pembekalan, surat, perpanjangan, sekolah, MOU, proposal, outbox gagal, audit log, PKL Berjalan, PKL Kunci termasuk XLSX, log DBIS) menjawab 200 dengan data, dan scoping Divisi hanya menampilkan 3 peserta divisinya. `npx eslint prisma/seed-demo.js prisma/seed.js` bersih. `npm test --workspace=backend`: 139 lulus (18 berkas). Database uji sementara dihapus. Data demo lalu diisikan ke `pkl_db`.
+
+**Catatan:** surat buatan seed bertanggal hari seed dijalankan (PDF dibuat saat itu), termasuk surat balasan untuk peserta yang periodenya sudah lewat. Audit log juga tercatat pada hari seed. Antrean email berstatus pending akan diproses worker saat backend menyala (tanpa `SMTP_HOST` hanya dicetak di log). Tampilan frontend dengan data ini belum diperiksa lewat klik-tembus.
+
 ## 2026-10-31: Akun superadmin demo yang bisa beralih akun
 
 **Ruang lingkup:** backend | frontend | docs

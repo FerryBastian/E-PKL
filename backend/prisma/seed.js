@@ -78,6 +78,12 @@ async function main() {
   await seedUser({ email: 'sekolah@epkl.test', name: 'Akun Sekolah Contoh', role: 'sekolah', password: devPassword, schoolId: school.id });
   // Superadmin demo: berperan admin dan bisa beralih ke akun lain lewat strip Mode demo (perlu ROLE_SWITCH_ENABLED=true).
   await seedUser({ email: 'superadmin@epkl.test', name: 'Superadmin Demo', role: 'admin', password: devPassword, canSwitchRole: true });
+
+  // Diimpor hanya bila diminta: modulnya memuat service aplikasi beserta validasi env-nya.
+  if (process.env.SEED_DEMO_DATA === 'true') {
+    const { seedDemoData } = await import('./seed-demo.js');
+    await seedDemoData(devPassword);
+  }
 }
 
 main()

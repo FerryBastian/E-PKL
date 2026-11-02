@@ -61,11 +61,10 @@ const routes = [
     component: () => import('../views/pendaftaran/ApplicationsView.vue'),
     meta: { layout: 'app', roles: ['sekolah'], title: 'Pendaftaran PKL' },
   },
+  // Formulir tambah/ubah tampil sebagai dialog di halaman daftar atau detail; alamat lama dialihkan ke sana.
   {
     path: '/pendaftaran/baru',
-    name: 'pendaftaran-baru',
-    component: () => import('../views/pendaftaran/ApplicationFormView.vue'),
-    meta: { layout: 'app', roles: ['sekolah'], title: 'Daftarkan siswa', menu: 'pendaftaran' },
+    redirect: (to) => ({ name: 'pendaftaran', query: { baru: '1', ...(to.query.kuota ? { kuota: to.query.kuota } : {}) } }),
   },
   {
     path: '/pendaftaran/:id(\\d+)',
@@ -153,9 +152,7 @@ const routes = [
   },
   {
     path: '/kebutuhan/baru',
-    name: 'kebutuhan-baru',
-    component: () => import('../views/kebutuhan/RequestFormView.vue'),
-    meta: { layout: 'app', roles: ['divisi'], title: 'Ajukan kebutuhan PKL', menu: 'kebutuhan' },
+    redirect: { name: 'kebutuhan', query: { baru: '1' } },
   },
   {
     path: '/kebutuhan/:id(\\d+)',
@@ -165,9 +162,7 @@ const routes = [
   },
   {
     path: '/kebutuhan/:id(\\d+)/ubah',
-    name: 'kebutuhan-ubah',
-    component: () => import('../views/kebutuhan/RequestFormView.vue'),
-    meta: { layout: 'app', roles: ['divisi'], title: 'Ubah pengajuan kebutuhan', menu: 'kebutuhan' },
+    redirect: (to) => ({ name: 'kebutuhan-detail', params: { id: to.params.id }, query: { ubah: '1' } }),
   },
   {
     path: '/sekolah',
@@ -177,9 +172,7 @@ const routes = [
   },
   {
     path: '/sekolah/baru',
-    name: 'sekolah-baru',
-    component: () => import('../views/admin/SchoolCreateView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Tambah sekolah', menu: 'sekolah' },
+    redirect: { name: 'sekolah', query: { baru: '1' } },
   },
   {
     path: '/sekolah/:id(\\d+)',
