@@ -61,12 +61,12 @@ watch(() => route.fullPath, closeDrawer);
         <h1 class="min-w-0 flex-1 truncate text-xl font-semibold md:text-2xl">
           {{ title }}
         </h1>
+        <RoleSwitcher
+          v-if="auth.user?.roleSwitch"
+          :key="auth.user.roleSwitch.actor.id"
+        />
         <UserMenu />
       </header>
-      <RoleSwitcher
-        v-if="auth.user?.roleSwitch"
-        :key="auth.user.roleSwitch.actor.id"
-      />
       <main class="px-4 py-6 md:px-6 lg:px-8">
         <slot />
       </main>
