@@ -11,9 +11,9 @@ enum Role {
   admin
   hrd
   divisi
-  sekolah
-  // Akun pelamar; dibuat otomatis saat pendaftaran, kata sandi dibuat sendiri lewat tautan email.
-  siswa
+  // Akun pemohon PKL: siswa yang mendaftar sendiri maupun guru/BKK yang mendaftarkan siswanya. Dibuat lewat login
+  // Google, otomatis saat pendaftaran, tanpa persetujuan HRD. Jalur (mandiri atau sekolah) dipilih per pengajuan.
+  pemohon
 
   @@map("role")
 }
@@ -217,18 +217,17 @@ model User {
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy       Int?      @map("created_by")
 
-  division         Division?            @relation(fields: [divisionId], references: [id])
-  school           School?              @relation(fields: [schoolId], references: [id])
+  division         Division?          @relation(fields: [divisionId], references: [id])
+  school           School?            @relation(fields: [schoolId], references: [id])
   refreshTokens    RefreshToken[]
   files            File[]
   auditLogs        AuditLog[]
-  validatedMous    Mou[]                @relation("MouValidator")
-  picRequests      PlacementRequest[]   @relation("RequestPic")
+  validatedMous    Mou[]              @relation("MouValidator")
+  picRequests      PlacementRequest[] @relation("RequestPic")
   applications     Application[]
   interviews       Interview[]
-  reviewedRequests PlacementRequest[]   @relation("RequestReviewer")
-  proposalLogs     MouProposalLog[]     @relation("MouProposalLogActor")
-  studentEntries   ApplicationStudent[]
+  reviewedRequests PlacementRequest[] @relation("RequestReviewer")
+  proposalLogs     MouProposalLog[]   @relation("MouProposalLogActor")
 
   @@index([role])
   @@map("users")
@@ -305,17 +304,24 @@ model Major {
 }
 
 model School {
-  id           Int        @id @default(autoincrement())
-  name         String
-  type         SchoolType
-  address      String?
-  contactName  String?    @map("contact_name")
-  contactEmail String?    @map("contact_email")
-  contactPhone String?    @map("contact_phone")
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy    Int?       @map("created_by")
-  deletedAt    DateTime?  @map("deleted_at") @db.Timestamptz(6)
+  id             Int        @id @default(autoincrement())
+  name           String
+  type           SchoolType
+  address        String?
+  // Identitas dari sumber data sekolah (NPSN) atau kampus (id API Indonesia); diisi saat instansi mendaftar sendiri.
+  npsn           String?    @unique
+  kampusId       String?    @unique @map("kampus_id")
+  city           String?
+  province       String?
+  // true bila dibuat oleh perwakilan instansi lewat form identitas, bukan oleh HRD.
+  selfRegistered Boolean    @default(false) @map("self_registered")
+  contactName    String?    @map("contact_name")
+  contactEmail   String?    @map("contact_email")
+  contactPhone   String?    @map("contact_phone")
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy      Int?       @map("created_by")
+  deletedAt      DateTime?  @map("deleted_at") @db.Timestamptz(6)
 
   users        User[]
   mous         Mou[]
@@ -586,20 +592,16 @@ model ApplicationStudent {
   phone               String
   status              ApplicantStatus @default(pengajuan_masuk)
   rejectReason        String?         @map("reject_reason")
-  // Akun siswa pemilik pengajuan ini (dicocokkan lewat email saat pendaftaran).
-  userId              Int?            @map("user_id")
   createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   application Application  @relation(fields: [applicationId], references: [id])
   major       Major        @relation(fields: [majorId], references: [id])
-  user        User?        @relation(fields: [userId], references: [id])
   interviews  Interview[]
   participant Participant?
 
   @@index([status])
   @@index([nisnNim])
-  @@index([userId])
   @@map("application_students")
 }
 

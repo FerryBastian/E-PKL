@@ -213,6 +213,21 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
         </p>
       </header>
 
+      <!-- Instansi boleh mendaftar tanpa MOU; penerimaan peserta baru bisa setelah MOU aktif (instruksi 7.2). -->
+      <InlineAlert
+        v-if="a.mouAktif === false"
+        tone="warn"
+        title="Instansi belum memiliki MOU aktif"
+      >
+        Peserta dari {{ a.application.school.name }} baru bisa diterima setelah MOU aktif.
+        <RouterLink
+          :to="{ name: 'sekolah-detail', params: { id: a.application.school.id } }"
+          class="text-primer underline underline-offset-2"
+        >
+          Buka data instansi dan MOU
+        </RouterLink>.
+      </InlineAlert>
+
       <InlineAlert
         v-if="actionError"
         tone="bahaya"

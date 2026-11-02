@@ -42,6 +42,12 @@ export const env = {
   },
   jobsEnabled: process.env.JOBS_ENABLED !== 'false',
   roleSwitchEnabled,
+  // Sumber data sekolah dan kampus untuk form identitas instansi. Tanpa key API Indonesia, sekolah dicari di API
+  // komunitas gratis (bisa dimatikan dengan INSTITUTION_FREE_LOOKUP=false) dan kampus diisi manual.
+  institutionLookup: {
+    apiIndonesiaKey: process.env.APIINDONESIA_API_KEY || '',
+    freeSchoolLookup: process.env.INSTITUTION_FREE_LOOKUP !== 'false',
+  },
   // Kosong berarti tombol Masuk dengan Google tidak ditampilkan.
   google: { clientId: process.env.GOOGLE_CLIENT_ID || '', clientSecret: process.env.GOOGLE_CLIENT_SECRET || '' },
   dbis: { mode: dbisMode, baseUrl: process.env.DBIS_BASE_URL, apiKey: process.env.DBIS_API_KEY },

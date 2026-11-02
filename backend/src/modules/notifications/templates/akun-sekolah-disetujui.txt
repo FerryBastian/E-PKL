@@ -1,7 +1,0 @@
-Subjek: Akun sekolah E-PKL Anda sudah disetujui
-
-Halo {{name}},
-
-Akun sekolah Anda sudah disetujui HRD. Anda sekarang bisa masuk ke E-PKL untuk mendaftarkan siswa pada kuota PKL yang dibuka dan memantau status pengajuan.
-
-{{url}}

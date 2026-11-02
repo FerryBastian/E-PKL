@@ -61,10 +61,10 @@ async function download() {
         </BaseButton>
         <RouterLink
           v-else
-          :to="{ name: 'pendaftaran' }"
+          :to="{ name: 'beranda' }"
           :class="buttonClasses('secondary')"
         >
-          Kembali ke daftar pengajuan
+          Kembali ke beranda
         </RouterLink>
       </StateMessage>
     </section>

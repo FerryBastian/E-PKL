@@ -30,6 +30,179 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-02: Uji langsung API Indonesia, pencarian NPSN dan "SMK Negeri"
+
+**Ruang lingkup:** backend
+
+**Alasan:** pengguna mengisi `APIINDONESIA_API_KEY` dan meminta API dicek. Uji langsung menemukan dua celah:
+- Pencarian dengan NPSN tidak memberi hasil, karena `/sekolah/search` hanya mencari nama.
+- "smk negeri 1 salatiga" tidak menemukan apa pun, karena data sumber menulis "SMKN 1 SALATIGA".
+
+**Perubahan:**
+
+- `backend/src/modules/institutions/lookup.js`:
+  - Kueri 8 angka dicari lewat `/sekolah?q=` (daftar yang menerima NPSN persis).
+  - "SMK/SMA/SMP/SD/MAN/MTs Negeri" disingkat menjadi "SMKN" dan seterusnya sebelum dicari; bila kosong, ketikan asli dicoba lagi.
+- `backend/tests/institutions.test.js`: tes jalur NPSN dan singkatan negeri.
+
+**Verifikasi:** backend `npx vitest run`: 155 lulus, 0 gagal, dan eslint bersih. Uji langsung lewat backend dev dengan key asli (sekitar 20 kredit terpakai):
+- Sumber aktif `apiindonesia` untuk sekolah dan kampus.
+- "smkn 2 salatiga" mengembalikan SMKN 2 SALATIGA (NPSN 20328460); detail mengembalikan Kota Salatiga dan Jawa Tengah.
+- NPSN 20328460 menemukan sekolah yang sama, dan "smk negeri 1 salatiga" menemukan SMKN 1 SALATIGA.
+- Kampus "politeknik negeri semarang" dan "universitas diponegoro" ditemukan lengkap dengan alamat.
+
+**Catatan:**
+- Respons asli API Indonesia memuat `success: true` dan `address` sudah ada di hasil pencarian sekolah (berisi kecamatan, kota, provinsi), sesuai pemetaan yang ada.
+- Data wilayah kampus dari sumber kadang kurang tepat (Universitas Diponegoro tercatat "Kabupaten Semarang"); pengguna tetap bisa mengoreksi isian sebelum menyimpan.
+
+## 2026-11-02: Hanya instansi yang mendaftar; identitas instansi dari sumber data sekolah dan kampus
+
+**Ruang lingkup:** backend | frontend | docs | infra
+
+**Alasan:** setelah diskusi dengan klien, yang boleh mendaftar PKL hanya instansi (sekolah/kampus), bukan siswa langsung. Setelah masuk dengan Google, akun mengisi identitas instansi (nama, alamat, dan seterusnya), dan instansi tanpa MOU tetap boleh masuk. Data sekolah dan kampus dicari dari API. Keputusan pengguna:
+- Siswa hanya memakai halaman publik.
+- Beberapa akun per instansi berbagi data.
+- Instansi tanpa MOU boleh mendaftar; MOU diselesaikan sebelum peserta diterima.
+- Sumber data: API Indonesia dengan cadangan API komunitas dan isian manual.
+
+PDDikti tidak dipakai karena endpoint-nya menolak akses otomatis (403).
+
+**Perubahan:**
+
+- Migration `20261102100000_instansi_pemohon`:
+  - Kolom `schools.npsn` (unik), `kampus_id` (unik), `city`, `province`, `self_registered`.
+  - Akun pemohon yang dulu dibuat otomatis untuk siswa dinonaktifkan dan sesinya dicabut.
+  - Kolom `application_students.user_id` dihapus.
+- `backend/src/modules/institutions/` (baru):
+  - `lookup.js`: API Indonesia (`x-api-key`, sekolah lewat `/sekolah/search` dan detail, kampus lewat `/kampus`) atau api-sekolah-indonesia untuk sekolah. Hasil dirapikan ke satu bentuk, cache memori 24 jam, batas waktu 8 detik, dan galat `LOOKUP_UNAVAILABLE`.
+  - `institutions.service.js`: `GET/PUT /my/institution` mencocokkan instansi lewat NPSN, id kampus, lalu nama; membuat instansi baru dan memberi tahu HRD (template `instansi-baru`); mengunci instansi setelah akun mengirim pengajuan.
+  - `/my/institution/search`, `/my/institution/detail`.
+- `backend/src/modules/applications/`:
+  - `POST /applications` memakai instansi dari akun (`INSTITUTION_REQUIRED` bila belum), tanpa cek MOU, dan respons memuat `mouAktif`.
+  - Daftar dan detail dibatasi ke instansi akun.
+  - Siswa tidak dibuatkan akun lagi, dan bukti pendaftaran selalu versi instansi.
+  - `applicants.accept` menolak `MOU_INACTIVE` bila instansi belum punya MOU aktif; detail pelamar memuat `mouAktif`.
+- Dihapus: modul `student-portal` (`/my/profile`, `/my/applications`, `data-link`), `POST /public/applications`, `GET /public/schools`, `createByStudent`, akun siswa otomatis, `scripts/backfill-akun-siswa.js`, template `akun-siswa`, `tests/student-portal.test.js`.
+- `backend/src/config/env.js`, `backend/.env.example`: `APIINDONESIA_API_KEY`, `INSTITUTION_FREE_LOOKUP`. Template `mou-akan-berakhir` menyesuaikan aturan MOU baru.
+- Seed: akun instansi contoh ditautkan ke sekolahnya (tambah pkl@smkteknus.test); pengajuan "mandiri" demo dikirim lewat akun instansi.
+- Tes:
+  - `tests/institutions.test.js` baru (6 tes, `fetch` dipalsukan).
+  - `applications.test.js` ditulis ulang untuk aturan instansi.
+  - `selection.test.js`: penerimaan ditolak tanpa MOU.
+  - `openapi.test.js`: endpoint publik dan `/my`.
+  - `docs/openapi.json` dibuat ulang (109 operasi).
+- Frontend:
+  - `views/instansi/InstitutionView.vue` (baru, halaman Identitas instansi: cari sekolah/kampus, isian manual, status MOU, ganti instansi).
+  - `views/instansi/InstitutionApplicationsView.vue` (baru, Pengajuan PKL milik instansi), `api/my.js`, `stores/auth.js` (`reloadProfile`).
+  - Router mengarahkan akun tanpa instansi ke `/identitas-instansi` dan mengalihkan `/daftar/:id` ke detail lowongan.
+  - `lib/navigation.js`: menu Pengajuan PKL, Lowongan PKL, Identitas instansi. `lib/status.js`: label peran "Instansi".
+  - `SchoolApplicationDialog.vue`: instansi dari akun dan catatan belum ber-MOU.
+  - Dihapus: `StudentApplyDialog.vue`, `StudentApplyView.vue`, `views/siswa/MyApplicationsView.vue`.
+  - `QuotaCard`, `QuotaDetailView` (Masuk sebagai instansi), `QuotasView`, `PublicHomeView` (bagian Siapa yang mendaftar, alur, tanya jawab), `LoginView`, `ApplicationStatusView`, `ApplicantsView`: teks tanpa jalur mandiri.
+  - `ApplicantDetailView`: peringatan instansi belum ber-MOU. `SchoolsView`/`SchoolDetailView`: kota, provinsi, NPSN, tanda didaftarkan instansi. `UsersView`: nama instansi akun.
+- `docs/instruksi-alur-pengeerjaan.md` (1.1, bagian 4, 7.2, 7.3, tabel notifikasi, daftar endpoint), `docs/api.md`, `docs/DESIGN.md` bagian 5 dan 6.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 155 lulus, 0 gagal, dan eslint bersih. Frontend: eslint bersih, 16 tes lulus, build berhasil.
+- Migration diterapkan ke `pkl_db`: 23 akun siswa lama nonaktif, 4 akun instansi aktif dan tertaut.
+- API komunitas dicoba langsung: "smkn 2 salatiga" mengembalikan SMKN 2 SALATIGA (NPSN 20328460, Kota Salatiga, Jawa Tengah). API Indonesia diuji lewat tes dengan bentuk respons dari OpenAPI resminya; belum diuji langsung karena belum ada API key.
+- Playwright di dev dengan akun uji coba yang lalu dihapus:
+  - Pengunjung `/daftar/37` dialihkan ke `/lowongan/37` dengan tombol Masuk sebagai instansi; kartu kuota tanpa Daftar mandiri.
+  - Akun tanpa instansi diarahkan ke `/identitas-instansi?redirect=/cari-lowongan`. Pencarian sekolah menampilkan hasil dari API komunitas, dan jenis kampus tanpa key langsung ke isian manual.
+  - Simpan manual tertaut ke SMK Contoh; menu Pengajuan PKL, Lowongan PKL, dan Identitas instansi tampil.
+  - Dialog daftar menampilkan instansi tanpa pilihan sekolah, Pengajuan PKL menampilkan 4 pengajuan SMK Contoh yang dibagi, dan Identitas menampilkan MOU aktif.
+  - Akun siswa lama tidak bisa masuk. Halaman tidak melebar di 375px.
+
+**Catatan:**
+- API key API Indonesia diisi pengguna sendiri di `backend/.env`. Biaya Rp2 per permintaan dengan bonus awal 3.000 kredit; cache memori mengurangi pemakaian.
+- API komunitas tidak resmi dan bisa berhenti kapan saja; isian manual tetap tersedia.
+- Akun siswa lama (termasuk akun uji sgnferry@gmail.com) sekarang nonaktif.
+- Fase 3 di instruksi tetap mencatat rencana awal sebagai riwayat.
+
+## 2026-11-02: Satu akun pemohon, jalur sekolah atau mandiri dipilih saat mendaftar
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** setelah diskusi dengan klien, pengguna meminta siapa pun, baik pihak sekolah maupun siswa, bisa langsung masuk dengan Google tanpa akun dibuatkan atau disetujui HRD. Pilihan "dari instansi sekolah atau mandiri" baru muncul saat mendaftar PKL. `Workflow_Digitalisasi_PKL.docx` tidak mewajibkan persetujuan akun sekolah; tahap 4 hanya "Sekolah/kampus/siswa mendaftar" dan bagian F hanya mewajibkan email terverifikasi. Keputusan pengguna:
+- Jalur dipilih setiap kali mendaftar.
+- Persetujuan HRD dihapus; keabsahan dinilai dari surat resmi.
+- Peran `siswa` diganti nama menjadi `pemohon`.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, migration `20261102080000_akun_pemohon`: enum `role` menjadi `admin, hrd, divisi, pemohon`. Nilai `siswa` diganti nama; akun `sekolah` dipindah menjadi `pemohon` dengan `approved_at` diisi bila kosong.
+- `backend/src/modules/auth/`:
+  - `registerSchool`, `verifyEmail`, dan pemberitahuan HRD akun sekolah dihapus, beserta route `register-sekolah` dan `verify-email` dan skemanya.
+  - Login tidak lagi memeriksa verifikasi email sekolah.
+  - `loginWithGoogle` hanya untuk pemohon.
+- `backend/src/modules/users/`: persetujuan akun sekolah (`/school-accounts`) dihapus; admin hanya membuat akun `admin`, `hrd`, `divisi`; filter dan penjaga peran memakai `pemohon`.
+- `backend/src/modules/applications/`:
+  - `POST /applications` untuk pemohon dengan `schoolId` di body (sekolah ber-MOU dipilih per pengajuan).
+  - Daftar dan detail dibatasi ke `submittedByUserId` milik pemohon.
+  - Akun siswa yang dibuat dari pendaftaran berperan `pemohon`.
+  - Pilihan kosong diberi pesan jelas ("Pilih kuota.", "Pilih sekolah atau kampus.", "Pilih jurusan.", "Unggah surat pengajuan resmi dari sekolah.") menggantikan "Nilai minimal 0.".
+- `backend/src/modules/student-portal/student-portal.routes.js`: `authorize('pemohon')`.
+- `backend/src/config/settings-definitions.js`: `verify_email_ttl_hours` dihapus. Template `akun-sekolah-*` dan `verifikasi-email` dihapus. `akun-siswa` menyebut Masuk dengan Google.
+- `backend/prisma/seed.js`, `seed-demo.js`: akun sekolah contoh menjadi pemohon; pengajuan jalur sekolah demo memakai sekolah yang dipilih.
+- Tes backend disesuaikan:
+  - Tes registrasi dan persetujuan sekolah dihapus.
+  - Tes jalur sekolah oleh pemohon, pembatasan per pengirim, pesan pilihan kosong, dan login Google pemohon ditambahkan atau diubah.
+  - `docs/openapi.json` dibuat ulang (110 operasi).
+- `frontend/src/components/StudentApplyDialog.vue`: dialog Daftar dimulai dengan "Untuk siapa pendaftaran ini?". Diri sendiri membuka form mandiri; siswa dari sekolah membuka `SchoolApplicationDialog`. Ada tombol Ganti jalur.
+- `frontend/src/components/SchoolApplicationDialog.vue` (dipindah dari `views/pendaftaran/ApplicationFormDialog.vue`): pilihan sekolah ber-MOU dan catatan surat resmi; aman dipasang di halaman publik tanpa pengguna.
+- `frontend/src/views/siswa/MyApplicationsView.vue`: bagian "Yang saya kirim untuk siswa" (pengajuan jalur sekolah beserta jumlah siswa per status).
+- `frontend/src/router/index.js`, `lib/navigation.js`, `lib/status.js`, `components/RoleSwitcher.vue`:
+  - Peran `pemohon` menggantikan `sekolah` dan `siswa`.
+  - Menu Pendaftaran PKL dan Akun sekolah dihapus.
+  - `/daftar-sekolah`, `/verifikasi-email`, `/akun-sekolah`, `/pendaftaran`, dan `/pendaftaran/baru` dialihkan.
+  - Detail `/pendaftaran/:id` terbuka untuk pemohon pengirimnya.
+- Dihapus: `views/public/SchoolRegisterView.vue`, `views/public/VerifyEmailView.vue`, `views/admin/SchoolAccountsView.vue`, `views/pendaftaran/ApplicationsView.vue`. `HomeView.vue`: antrean akun sekolah dan beranda sekolah dihapus. `UsersView.vue`: tanpa peran sekolah, dan peran pemohon terkunci.
+- Portal publik:
+  - `LoginView.vue`, `QuotaDetailView.vue`, `QuotaCard.vue`, `QuotasView.vue`, `PublicHomeView.vue`, `SiteLayout.vue`: tautan "Daftar akun sekolah" diganti Masuk dengan Google, dan detail lowongan untuk pengunjung menawarkan "Masuk untuk mendaftar" atau "Daftar mandiri tanpa akun".
+  - Teks "akun siswa" di `ApplicationStatusView.vue` dan `StudentApplyView.vue` disesuaikan.
+- `docs/instruksi-alur-pengeerjaan.md` (1.1, bagian 4, daftar endpoint, A12), `docs/api.md`, `docs/DESIGN.md` bagian 5 dan 6: model akun pemohon dan alur baru.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 158 lulus, 0 gagal, dan eslint bersih. Frontend: eslint bersih, 16 tes lulus, build berhasil.
+- Migration diterapkan ke `pkl_db`: 4 akun sekolah + 23 akun siswa menjadi 27 akun pemohon.
+- Playwright di dev (1440px dan 375px):
+  - Header publik tanpa Daftar akun sekolah, dan `/daftar-sekolah` dialihkan ke `/masuk`.
+  - Detail lowongan pengunjung mengarah ke `/masuk?redirect=/lowongan/37?daftar=1`.
+  - Bekas akun sekolah hubin@smkn2sukamaju.test masuk ke Pengajuan saya: menu Pengajuan saya dan Lowongan PKL, dua pengajuan terkirim, detail terbuka dengan menu aktif.
+  - Daftar memunculkan pilihan jalur. Jalur sekolah: kuota terpilih, empat sekolah ber-MOU, nama pemohon terisi, kirim kosong menampilkan ringkasan galat. Jalur mandiri: form tampil dengan Ganti jalur.
+  - HRD tanpa antrean dan menu Akun sekolah. Admin hanya bisa memilih peran Admin, HRD, Divisi.
+  - Halaman tidak melebar di HP.
+- Pengajuan tidak dikirim sungguhan supaya tidak ada email lewat Brevo.
+
+**Catatan:**
+- Enum `token_purpose` masih memuat `verify_email` untuk token lama; nilainya tidak dipakai lagi.
+- Kolom `users.school_id` dibiarkan (selalu null untuk akun baru).
+- Fase 3 di instruksi tetap mencatat rencana awal (registrasi akun sekolah) sebagai riwayat.
+
+## 2026-11-02: Sidebar tetap tampil di halaman lowongan untuk siswa
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna melaporkan sidebar hilang saat siswa berpindah halaman. Menu Lowongan PKL dan tautan detail lowongan mengarah ke halaman publik (`/kuota`, `/lowongan/:id`) yang memakai layout tanpa sidebar.
+
+**Perubahan:**
+
+- `frontend/src/router/index.js`:
+  - Route baru di layout aplikasi khusus siswa: `/cari-lowongan` (`lowongan-siswa`) dan `/cari-lowongan/:id` (`lowongan-siswa-detail`, menu induk `lowongan-siswa`).
+  - `beforeEach` mengalihkan siswa dari `kuota` dan `lowongan-detail` ke route itu, dengan query dan hash tetap dibawa.
+  - `/daftar/:id` milik siswa sekarang ke `lowongan-siswa-detail?daftar=1`.
+- `frontend/src/lib/navigation.js`, `frontend/src/views/siswa/MyApplicationsView.vue`, `frontend/src/components/QuotaCard.vue`: tautan siswa langsung ke route aplikasi.
+- `frontend/src/views/public/QuotaDetailView.vue`: di layout aplikasi tanpa pembungkus halaman publik dan tanpa tautan "Semua lowongan" (sudah ada tombol Kembali), judul memakai h2 karena h1 milik bilah atas. "Lihat lowongan lain" mengikuti layout. Salin tautan selalu menyalin tautan publik `/lowongan/:id`.
+- `docs/DESIGN.md` bagian 5: aturan lowongan untuk siswa.
+
+**Verifikasi:** eslint bersih, `npm run build` berhasil. Playwright di dev sebagai siswa hendra.gunawan@mhs.test (1440px):
+- Menu Lowongan PKL ke `/cari-lowongan` dengan sidebar tampil dan menu aktif.
+- Lihat detail ke `/cari-lowongan/37`: sidebar tetap tampil, menu tetap aktif, satu h1, dialog Daftar PKL ini terbuka.
+- Kembali ke `/cari-lowongan`.
+- `/kuota`, `/lowongan/37`, dan `/daftar/37` dialihkan ke route aplikasi; yang terakhir dengan dialog terbuka.
+- Di 375px tombol Menu tampil dan halaman tidak melebar.
+- Pengunjung `/kuota` tetap di halaman publik.
+
 ## 2026-11-02: Masuk dengan Google untuk siswa dan sekolah
 
 **Ruang lingkup:** backend | frontend | docs | infra

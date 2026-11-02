@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { getQuota, listPublicDivisions } from '../../api/public';
 import BaseButton from '../../components/BaseButton.vue';
 import SeatMeter from '../../components/SeatMeter.vue';
-import StudentApplyDialog from '../../components/StudentApplyDialog.vue';
+import SchoolApplicationDialog from '../../components/SchoolApplicationDialog.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDateLong, formatPeriod } from '../../lib/format';
 import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
@@ -19,6 +19,10 @@ const company = useCompanyStore();
 const auth = useAuthStore();
 const router = useRouter();
 const applyOpen = ref(false);
+// Siswa membuka halaman ini di dalam layout aplikasi: judul halaman sudah ada di bilah atas dan tombol Kembali
+// sudah tersedia, jadi pembungkus dan tautan Semua lowongan versi publik tidak dipakai.
+const inApp = computed(() => route.meta.layout === 'app');
+const listRoute = computed(() => (inApp.value ? { name: 'lowongan-siswa' } : { name: 'beranda-publik', hash: '#lowongan' }));
 const id = computed(() => Number(route.params.id));
 
 const page = ref({ state: 'loading', quota: null, division: null });
@@ -31,7 +35,7 @@ async function load() {
     // Tautan /daftar/:id milik siswa yang sudah masuk dialihkan ke sini dengan ?daftar=1 (router).
     if (route.query.daftar === '1') {
       router.replace({ query: {} });
-      if (auth.hasRole('siswa')) applyOpen.value = true;
+      if (auth.hasRole('pemohon')) applyOpen.value = true;
     }
   } catch (error) {
     page.value = { state: error.status === 404 ? 'missing' : 'error', quota: null, division: null };
@@ -43,21 +47,24 @@ const quota = computed(() => page.value.quota);
 const workshop = computed(() => page.value.division?.workshops.find((w) => w.name === quota.value?.workshop?.name) ?? null);
 
 const copyError = ref('');
+const publicUrl = () => new URL(router.resolve({ name: 'lowongan-detail', params: { id: id.value } }).href, window.location.origin).href;
 async function copyLink() {
   copyError.value = '';
   try {
-    await navigator.clipboard.writeText(window.location.href);
+    // Yang disalin selalu tautan publik, supaya bisa dibuka orang lain tanpa akun.
+    await navigator.clipboard.writeText(publicUrl());
     toast.success('Tautan lowongan disalin.');
   } catch {
-    copyError.value = `Tautan tidak dapat disalin otomatis. Salin dari bilah alamat: ${window.location.href}`;
+    copyError.value = `Tautan tidak dapat disalin otomatis. Salin tautan ini: ${publicUrl()}`;
   }
 }
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 py-8 md:px-6 lg:px-8 lg:py-12">
+  <div :class="inApp ? '' : 'mx-auto max-w-6xl px-4 py-8 md:px-6 lg:px-8 lg:py-12'">
     <RouterLink
-      :to="{ name: 'beranda-publik', hash: '#lowongan' }"
+      v-if="!inApp"
+      :to="listRoute"
       class="inline-flex min-h-11 items-center text-sm text-primer underline-offset-2 hover:underline"
     >
       Semua lowongan
@@ -93,7 +100,7 @@ async function copyLink() {
       </BaseButton>
       <RouterLink
         v-else
-        :to="{ name: 'beranda-publik', hash: '#lowongan' }"
+        :to="listRoute"
         :class="buttonClasses('secondary')"
       >
         Lihat lowongan lain
@@ -101,15 +108,22 @@ async function copyLink() {
     </div>
 
     <template v-else>
-      <header class="mt-4 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+      <header
+        class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between"
+        :class="inApp ? '' : 'mt-4'"
+      >
         <div>
           <span
             class="inline-block rounded-sm px-2 py-0.5 text-xs font-medium"
             :class="closingSoon(quota.batasPendaftaran) ? 'bg-warn-latar text-warn' : 'bg-info-latar text-info'"
           >{{ dueLabel(quota.batasPendaftaran) }}</span>
-          <h1 class="mt-2 text-2xl font-semibold md:text-3xl">
+          <!-- Di layout aplikasi h1 sudah dipakai judul bilah atas. -->
+          <component
+            :is="inApp ? 'h2' : 'h1'"
+            class="mt-2 text-2xl font-semibold md:text-3xl"
+          >
             {{ quota.division.name }}
-          </h1>
+          </component>
           <p class="text-lg text-teks-lembut">
             {{ quota.workshop?.name ?? 'Workshop ditentukan saat penempatan' }}
           </p>
@@ -235,10 +249,10 @@ async function copyLink() {
             Cara mendaftar
           </h2>
           <p class="text-base text-teks-lembut">
-            Sekolah atau kampus asal harus punya MOU aktif dengan perusahaan.
+            Pendaftaran dilakukan oleh sekolah atau kampus, bukan oleh siswa langsung. Instansi tanpa MOU tetap bisa mendaftar; MOU diselesaikan bersama HRD sebelum peserta diterima.
           </p>
-          <!-- Siswa yang sudah masuk cukup satu tombol; datanya terisi otomatis dari pengajuan terakhir. -->
-          <template v-if="auth.hasRole('siswa')">
+          <!-- Akun instansi yang sudah masuk cukup satu tombol; formulirnya dialog di halaman ini. -->
+          <template v-if="auth.hasRole('pemohon')">
             <BaseButton
               block
               @click="applyOpen = true"
@@ -246,45 +260,20 @@ async function copyLink() {
               Daftar PKL ini
             </BaseButton>
             <p class="text-sm text-teks-lembut">
-              Data dari pengajuan terakhir Anda terisi otomatis. Siapkan surat pengajuan dari sekolah atau kampus.
+              Daftarkan satu atau beberapa siswa dari instansi Anda. Siapkan surat pengajuan resmi.
             </p>
           </template>
-          <RouterLink
-            v-else-if="auth.hasRole('sekolah')"
-            :to="{ name: 'pendaftaran', query: { baru: '1', kuota: quota.id } }"
-            :class="buttonClasses('primary', { block: true })"
-          >
-            Daftarkan siswa
-          </RouterLink>
-          <div
-            v-else
-            class="flex flex-col gap-2"
-          >
+          <template v-else>
             <RouterLink
-              :to="{ name: 'pendaftaran', query: { baru: '1', kuota: quota.id } }"
+              :to="{ name: 'masuk', query: { redirect: `/lowongan/${quota.id}?daftar=1` } }"
               :class="buttonClasses('primary', { block: true })"
             >
-              Daftarkan siswa lewat akun sekolah
+              Masuk sebagai instansi
             </RouterLink>
-            <RouterLink
-              :to="{ name: 'daftar-mandiri', params: { id: quota.id } }"
-              :class="buttonClasses('secondary', { block: true })"
-            >
-              Daftar mandiri sebagai siswa
-            </RouterLink>
-          </div>
-          <p
-            v-if="!auth.isAuthenticated"
-            class="text-sm text-teks-lembut"
-          >
-            Belum punya akun sekolah?
-            <RouterLink
-              :to="{ name: 'daftar-sekolah' }"
-              class="text-primer underline underline-offset-2"
-            >
-              Daftar akun sekolah
-            </RouterLink>
-          </p>
+            <p class="text-sm text-teks-lembut">
+              Guru, BKK, atau bagian kerja sama masuk dengan Google, mengisi identitas instansi sekali, lalu mendaftarkan siswanya. Siswa menerima tautan cek status dan form data diri lewat email.
+            </p>
+          </template>
           <RouterLink
             :to="{ name: 'beranda-publik', hash: '#alur' }"
             class="inline-flex min-h-11 items-center text-sm text-primer underline-offset-2 hover:underline"
@@ -315,10 +304,10 @@ async function copyLink() {
         </aside>
       </div>
     </template>
-    <StudentApplyDialog
+    <SchoolApplicationDialog
       v-if="quota"
       v-model:open="applyOpen"
-      :quota="quota"
+      :preset-quota="quota.id"
     />
   </div>
 </template>

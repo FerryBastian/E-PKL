@@ -141,7 +141,7 @@ describe('Master Data dan verifikasi HRD', () => {
     const otherDivisi = await loginAs('divisi', { divisionId: ctx.other.id });
     expect((await api().get(`/api/v1/participants/${ctx.participant.id}`).set(auth(otherDivisi.token))).status).toBe(404);
     expect((await api().get('/api/v1/participants').set(auth(otherDivisi.token))).body.meta.total).toBe(0);
-    const sekolah = await loginAs('sekolah');
+    const sekolah = await loginAs('pemohon');
     expect((await api().get('/api/v1/participants').set(auth(sekolah.token))).status).toBe(403);
   });
 
@@ -150,7 +150,7 @@ describe('Master Data dan verifikasi HRD', () => {
     await filled(ctx);
     const doc = await prisma.participantDocument.findFirst();
     expect((await api().get(`/api/v1/files/${doc.fileId}`).set(auth(ctx.hrd.token))).status).toBe(200);
-    for (const role of ['divisi', 'sekolah']) {
+    for (const role of ['divisi', 'pemohon']) {
       const { token } = await loginAs(role, role === 'divisi' ? { divisionId: ctx.division.id } : {});
       expect((await api().get(`/api/v1/files/${doc.fileId}`).set(auth(token))).status).toBe(403);
     }

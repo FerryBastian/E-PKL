@@ -26,11 +26,6 @@ export const findMany = (where, page) => prisma.$transaction([
 ]);
 export const findListItem = (id, db = prisma) => db.user.findUnique({ where: { id }, select: listSelect });
 export const create = (data, db) => db.user.create({ data });
-export const findPendingSchoolAccounts = () => prisma.user.findMany({
-  where: { role: 'sekolah', isActive: true, approvedAt: null, emailVerifiedAt: { not: null } },
-  select: listSelect,
-  orderBy: { emailVerifiedAt: 'asc' },
-});
 export const update = (id, data, db) => db.user.update({ where: { id }, data });
 
 export const toProfile = (user) => ({

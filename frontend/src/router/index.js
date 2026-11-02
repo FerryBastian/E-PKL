@@ -42,29 +42,37 @@ const routes = [
   {
     path: '/pengajuan-saya',
     name: 'pengajuan-saya',
-    component: () => import('../views/siswa/MyApplicationsView.vue'),
-    meta: { layout: 'app', roles: ['siswa'], title: 'Pengajuan saya' },
+    component: () => import('../views/instansi/InstitutionApplicationsView.vue'),
+    meta: { layout: 'app', roles: ['pemohon'], title: 'Pengajuan PKL' },
+  },
+  // Setiap akun pemohon menautkan instansinya dulu (instruksi bagian 4); sebelum itu semua halaman aplikasi
+  // mengarah ke sini (beforeEach).
+  {
+    path: '/identitas-instansi',
+    name: 'identitas-instansi',
+    component: () => import('../views/instansi/InstitutionView.vue'),
+    meta: { layout: 'app', roles: ['pemohon'], title: 'Identitas instansi' },
+  },
+  // Lowongan untuk pemohon yang sudah masuk: tampilan yang sama dengan portal publik, tetapi di dalam layout aplikasi
+  // supaya sidebar tetap ada. Halaman publik /kuota dan /lowongan/:id dialihkan ke sini untuk pemohon (beforeEach).
+  {
+    path: '/cari-lowongan',
+    name: 'lowongan-siswa',
+    component: () => import('../views/public/QuotasView.vue'),
+    meta: { layout: 'app', roles: ['pemohon'], title: 'Lowongan PKL' },
   },
   {
-    path: '/daftar-sekolah',
-    name: 'daftar-sekolah',
-    component: () => import('../views/public/SchoolRegisterView.vue'),
-    meta: { layout: 'public', guestOnly: true, title: 'Daftarkan akun sekolah', width: 'md' },
+    path: '/cari-lowongan/:id(\\d+)',
+    name: 'lowongan-siswa-detail',
+    component: () => import('../views/public/QuotaDetailView.vue'),
+    meta: { layout: 'app', roles: ['pemohon'], title: 'Lowongan PKL', menu: 'lowongan-siswa' },
   },
-  {
-    path: '/verifikasi-email',
-    name: 'verifikasi-email',
-    component: () => import('../views/public/VerifyEmailView.vue'),
-    meta: { layout: 'public', title: 'Verifikasi email', width: 'md' },
-  },
-  {
-    path: '/daftar/:id(\\d+)',
-    name: 'daftar-mandiri',
-    component: () => import('../views/public/StudentApplyView.vue'),
-    // Siswa yang sudah masuk mendaftar lewat dialog di detail lowongan, bukan halaman formulir.
-    beforeEnter: (to) => (useAuthStore().hasRole('siswa') ? { name: 'lowongan-detail', params: { id: to.params.id }, query: { daftar: '1' } } : true),
-    meta: { layout: 'public', title: 'Daftar PKL sebagai siswa', width: 'md' },
-  },
+  // Registrasi dan verifikasi akun sekolah sudah tidak ada: semua pemohon masuk dengan Google (instruksi bagian 4).
+  // Tautan lama dari email diarahkan ke halaman masuk.
+  { path: '/daftar-sekolah', redirect: { name: 'masuk' } },
+  { path: '/verifikasi-email', redirect: { name: 'masuk' } },
+  // Jalur daftar mandiri siswa sudah tidak ada (hanya instansi yang mendaftar); tautan lama diarahkan ke lowongannya.
+  { path: '/daftar/:id(\\d+)', redirect: (to) => ({ name: 'lowongan-detail', params: { id: to.params.id } }) },
   {
     path: '/status/:token',
     name: 'status-pengajuan',
@@ -77,22 +85,18 @@ const routes = [
     component: () => import('../views/public/DataFormView.vue'),
     meta: { layout: 'public', title: 'Lengkapi data diri peserta PKL', width: 'md' },
   },
-  {
-    path: '/pendaftaran',
-    name: 'pendaftaran',
-    component: () => import('../views/pendaftaran/ApplicationsView.vue'),
-    meta: { layout: 'app', roles: ['sekolah'], title: 'Pendaftaran PKL' },
-  },
-  // Formulir tambah/ubah tampil sebagai dialog di halaman daftar atau detail; alamat lama dialihkan ke sana.
+  // Daftar pengajuan instansi kini di Pengajuan PKL (pengajuan-saya); formulirnya dialog di detail lowongan.
+  // Alamat lama dialihkan: beranda mengarahkan pemohon ke Pengajuan PKL.
+  { path: '/pendaftaran', redirect: { name: 'beranda' } },
   {
     path: '/pendaftaran/baru',
-    redirect: (to) => ({ name: 'pendaftaran', query: { baru: '1', ...(to.query.kuota ? { kuota: to.query.kuota } : {}) } }),
+    redirect: (to) => (to.query.kuota ? { name: 'lowongan-detail', params: { id: to.query.kuota }, query: { daftar: '1' } } : { name: 'kuota' }),
   },
   {
     path: '/pendaftaran/:id(\\d+)',
     name: 'pendaftaran-detail',
     component: () => import('../views/pendaftaran/ApplicationDetailView.vue'),
-    meta: { layout: 'app', roles: ['sekolah', 'admin', 'hrd'], title: 'Pendaftaran PKL', menu: 'pendaftaran' },
+    meta: { layout: 'app', roles: ['pemohon', 'admin', 'hrd'], title: 'Pengajuan PKL', menu: 'pengajuan-saya' },
   },
   {
     path: '/seleksi',
@@ -160,12 +164,7 @@ const routes = [
     component: () => import('../views/surat/LettersView.vue'),
     meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Surat' },
   },
-  {
-    path: '/akun-sekolah',
-    name: 'akun-sekolah',
-    component: () => import('../views/admin/SchoolAccountsView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Akun sekolah' },
-  },
+  { path: '/akun-sekolah', redirect: { name: 'beranda' } },
   {
     path: '/kebutuhan',
     name: 'kebutuhan',
@@ -252,17 +251,25 @@ const router = createRouter({
   },
 });
 
+const siswaRoutes = { kuota: 'lowongan-siswa', 'lowongan-detail': 'lowongan-siswa-detail' };
+
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
   await auth.init();
+  // Pemohon yang sudah masuk melihat lowongan di dalam aplikasi, bukan di halaman publik tanpa sidebar.
+  if (auth.hasRole('pemohon') && siswaRoutes[to.name]) return { name: siswaRoutes[to.name], params: to.params, query: to.query, hash: to.hash };
   // Beranda publik untuk pengunjung; pengguna yang sudah masuk langsung ke beranda aplikasi.
   if (to.meta.layout === 'public-home') return to.name === 'beranda-publik' && auth.isAuthenticated ? { name: 'beranda' } : true;
   if (to.meta.layout === 'public') {
     return to.meta.guestOnly && auth.isAuthenticated ? { name: 'beranda' } : true;
   }
   if (!auth.isAuthenticated) return { name: 'masuk', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } };
-  // Akun siswa tidak punya antrean kerja; berandanya adalah daftar pengajuan sendiri.
-  if (to.name === 'beranda' && auth.hasRole('siswa')) return { name: 'pengajuan-saya' };
+  // Pemohon yang belum menautkan instansi diarahkan ke form identitas dulu, lalu kembali ke tujuan semula.
+  if (auth.hasRole('pemohon') && !auth.user.school && to.name !== 'identitas-instansi') {
+    return { name: 'identitas-instansi', query: to.name === 'beranda' ? {} : { redirect: to.fullPath } };
+  }
+  // Akun pemohon tidak punya antrean kerja; berandanya adalah daftar pengajuan instansinya.
+  if (to.name === 'beranda' && auth.hasRole('pemohon')) return { name: 'pengajuan-saya' };
   if (to.meta.roles && !auth.hasRole(...to.meta.roles)) return { name: 'tanpa-akses', query: { peran: to.meta.roles.join(',') } };
   return true;
 });

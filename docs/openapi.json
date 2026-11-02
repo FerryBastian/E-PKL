@@ -435,7 +435,7 @@
           "applications"
         ],
         "operationId": "getApplications",
-        "description": "Perlu login. Peran: admin, hrd, sekolah.",
+        "description": "Perlu login. Peran: admin, hrd, pemohon.",
         "parameters": [
           {
             "name": "page",
@@ -513,7 +513,7 @@
         "x-roles": [
           "admin",
           "hrd",
-          "sekolah"
+          "pemohon"
         ]
       },
       "post": {
@@ -521,7 +521,7 @@
           "applications"
         ],
         "operationId": "postApplications",
-        "description": "Perlu login. Peran: sekolah.",
+        "description": "Perlu login. Peran: pemohon.",
         "requestBody": {
           "required": true,
           "content": {
@@ -637,7 +637,7 @@
           }
         },
         "x-roles": [
-          "sekolah"
+          "pemohon"
         ]
       }
     },
@@ -647,7 +647,7 @@
           "applications"
         ],
         "operationId": "getApplications/Id",
-        "description": "Perlu login. Peran: admin, hrd, sekolah.",
+        "description": "Perlu login. Peran: admin, hrd, pemohon.",
         "parameters": [
           {
             "name": "id",
@@ -685,7 +685,7 @@
         "x-roles": [
           "admin",
           "hrd",
-          "sekolah"
+          "pemohon"
         ]
       }
     },
@@ -1031,76 +1031,6 @@
         }
       }
     },
-    "/api/v1/auth/register-sekolah": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "operationId": "postAuthRegisterSekolah",
-        "description": "Publik, tanpa login.\n\nRate limit: 5 permintaan per 15 menit per alamat IP.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "schoolId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
-                  },
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 120
-                  },
-                  "email": {
-                    "type": "string",
-                    "maxLength": 254,
-                    "format": "email",
-                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-                  },
-                  "phone": {
-                    "type": "string",
-                    "minLength": 8,
-                    "maxLength": 20,
-                    "pattern": "^[0-9+\\-\\s]+$"
-                  },
-                  "password": {
-                    "type": "string",
-                    "minLength": 8,
-                    "maxLength": 128
-                  }
-                },
-                "required": [
-                  "schoolId",
-                  "name",
-                  "email",
-                  "phone",
-                  "password"
-                ]
-              }
-            }
-          }
-        },
-        "security": [],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/Sukses"
-          },
-          "400": {
-            "$ref": "#/components/responses/ValidasiGagal"
-          },
-          "429": {
-            "$ref": "#/components/responses/TerlaluBanyak"
-          },
-          "default": {
-            "$ref": "#/components/responses/Galat"
-          }
-        }
-      }
-    },
     "/api/v1/auth/reset-password": {
       "post": {
         "tags": [
@@ -1217,50 +1147,6 @@
           },
           "401": {
             "$ref": "#/components/responses/BelumLogin"
-          },
-          "default": {
-            "$ref": "#/components/responses/Galat"
-          }
-        }
-      }
-    },
-    "/api/v1/auth/verify-email": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "operationId": "postAuthVerifyEmail",
-        "description": "Publik, tanpa login.\n\nRate limit: 5 permintaan per 15 menit per alamat IP.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "token": {
-                    "type": "string",
-                    "minLength": 20,
-                    "maxLength": 200
-                  }
-                },
-                "required": [
-                  "token"
-                ]
-              }
-            }
-          }
-        },
-        "security": [],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/Sukses"
-          },
-          "400": {
-            "$ref": "#/components/responses/ValidasiGagal"
-          },
-          "429": {
-            "$ref": "#/components/responses/TerlaluBanyak"
           },
           "default": {
             "$ref": "#/components/responses/Galat"
@@ -3522,13 +3408,13 @@
         ]
       }
     },
-    "/api/v1/my/applications": {
+    "/api/v1/my/institution": {
       "get": {
         "tags": [
           "my"
         ],
-        "operationId": "getMyApplications",
-        "description": "Perlu login. Peran: siswa.",
+        "operationId": "getMyInstitution",
+        "description": "Perlu login. Peran: pemohon.",
         "security": [
           {
             "bearerAuth": []
@@ -3549,26 +3435,143 @@
           }
         },
         "x-roles": [
-          "siswa"
+          "pemohon"
         ]
-      }
-    },
-    "/api/v1/my/applications/{id}/data-link": {
-      "post": {
+      },
+      "put": {
         "tags": [
           "my"
         ],
-        "operationId": "postMyApplications/IdDataLink",
-        "description": "Perlu login. Peran: siswa.\n\nRate limit: 5 permintaan per 15 menit per alamat IP.",
+        "operationId": "putMyInstitution",
+        "description": "Perlu login. Peran: pemohon.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "npsn": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40,
+                        "pattern": "^\\d{8}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "kampusId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40,
+                        "pattern": "^[\\w-]+$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "smk",
+                      "sma",
+                      "universitas",
+                      "politeknik",
+                      "lainnya"
+                    ]
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "city": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "province": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "name",
+                  "type",
+                  "address",
+                  "city",
+                  "province"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "pemohon"
+        ]
+      }
+    },
+    "/api/v1/my/institution/detail": {
+      "get": {
+        "tags": [
+          "my"
+        ],
+        "operationId": "getMyInstitutionDetail",
+        "description": "Perlu login. Peran: pemohon.\n\nRate limit: 60 permintaan per menit per alamat IP.",
         "parameters": [
           {
-            "name": "id",
-            "in": "path",
+            "name": "jenis",
+            "in": "query",
             "required": true,
             "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "type": "string",
+              "enum": [
+                "sekolah",
+                "kampus"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
             }
           }
         ],
@@ -3598,17 +3601,41 @@
           }
         },
         "x-roles": [
-          "siswa"
+          "pemohon"
         ]
       }
     },
-    "/api/v1/my/profile": {
+    "/api/v1/my/institution/search": {
       "get": {
         "tags": [
           "my"
         ],
-        "operationId": "getMyProfile",
-        "description": "Perlu login. Peran: siswa.",
+        "operationId": "getMyInstitutionSearch",
+        "description": "Perlu login. Peran: pemohon.\n\nRate limit: 60 permintaan per menit per alamat IP.",
+        "parameters": [
+          {
+            "name": "jenis",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sekolah",
+                "kampus"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 100
+            }
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -3618,18 +3645,24 @@
           "200": {
             "$ref": "#/components/responses/Sukses"
           },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
           "401": {
             "$ref": "#/components/responses/BelumLogin"
           },
           "403": {
             "$ref": "#/components/responses/TanpaAkses"
           },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
+          },
           "default": {
             "$ref": "#/components/responses/Galat"
           }
         },
         "x-roles": [
-          "siswa"
+          "pemohon"
         ]
       }
     },
@@ -4843,93 +4876,6 @@
         ]
       }
     },
-    "/api/v1/public/applications": {
-      "post": {
-        "tags": [
-          "public"
-        ],
-        "operationId": "postPublicApplications",
-        "description": "Publik, tanpa login.\n\nRate limit: 60 permintaan per menit per alamat IP.\n\nRate limit: 10 pengajuan per 15 menit per alamat IP.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "requestId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
-                  },
-                  "schoolId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
-                  },
-                  "nama": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 120
-                  },
-                  "majorId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
-                  },
-                  "nisnNim": {
-                    "type": "string",
-                    "minLength": 5,
-                    "maxLength": 20,
-                    "pattern": "^[0-9A-Za-z.-]+$"
-                  },
-                  "email": {
-                    "type": "string",
-                    "maxLength": 254,
-                    "format": "email",
-                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-                  },
-                  "phone": {
-                    "type": "string",
-                    "minLength": 8,
-                    "maxLength": 20,
-                    "pattern": "^[0-9+\\-\\s]+$"
-                  },
-                  "surat": {
-                    "type": "string",
-                    "format": "binary"
-                  }
-                },
-                "required": [
-                  "requestId",
-                  "schoolId",
-                  "nama",
-                  "majorId",
-                  "nisnNim",
-                  "email",
-                  "phone"
-                ]
-              }
-            }
-          }
-        },
-        "security": [],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/Sukses"
-          },
-          "400": {
-            "$ref": "#/components/responses/ValidasiGagal"
-          },
-          "429": {
-            "$ref": "#/components/responses/TerlaluBanyak"
-          },
-          "default": {
-            "$ref": "#/components/responses/Galat"
-          }
-        }
-      }
-    },
     "/api/v1/public/company": {
       "get": {
         "tags": [
@@ -5268,27 +5214,6 @@
           "public"
         ],
         "operationId": "getPublicQuotasFilters",
-        "description": "Publik, tanpa login.\n\nRate limit: 60 permintaan per menit per alamat IP.",
-        "security": [],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/Sukses"
-          },
-          "429": {
-            "$ref": "#/components/responses/TerlaluBanyak"
-          },
-          "default": {
-            "$ref": "#/components/responses/Galat"
-          }
-        }
-      }
-    },
-    "/api/v1/public/schools": {
-      "get": {
-        "tags": [
-          "public"
-        ],
-        "operationId": "getPublicSchools",
         "description": "Publik, tanpa login.\n\nRate limit: 60 permintaan per menit per alamat IP.",
         "security": [],
         "responses": {
@@ -6284,152 +6209,6 @@
         ]
       }
     },
-    "/api/v1/school-accounts": {
-      "get": {
-        "tags": [
-          "school-accounts"
-        ],
-        "operationId": "getSchoolAccounts",
-        "description": "Perlu login. Peran: admin, hrd.",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/Sukses"
-          },
-          "401": {
-            "$ref": "#/components/responses/BelumLogin"
-          },
-          "403": {
-            "$ref": "#/components/responses/TanpaAkses"
-          },
-          "default": {
-            "$ref": "#/components/responses/Galat"
-          }
-        },
-        "x-roles": [
-          "admin",
-          "hrd"
-        ]
-      }
-    },
-    "/api/v1/school-accounts/{id}/approve": {
-      "post": {
-        "tags": [
-          "school-accounts"
-        ],
-        "operationId": "postSchoolAccounts/IdApprove",
-        "description": "Perlu login. Peran: admin, hrd.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/Sukses"
-          },
-          "400": {
-            "$ref": "#/components/responses/ValidasiGagal"
-          },
-          "401": {
-            "$ref": "#/components/responses/BelumLogin"
-          },
-          "403": {
-            "$ref": "#/components/responses/TanpaAkses"
-          },
-          "default": {
-            "$ref": "#/components/responses/Galat"
-          }
-        },
-        "x-roles": [
-          "admin",
-          "hrd"
-        ]
-      }
-    },
-    "/api/v1/school-accounts/{id}/reject": {
-      "post": {
-        "tags": [
-          "school-accounts"
-        ],
-        "operationId": "postSchoolAccounts/IdReject",
-        "description": "Perlu login. Peran: admin, hrd.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "alasan": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 1000
-                  }
-                },
-                "required": [
-                  "alasan"
-                ]
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/Sukses"
-          },
-          "400": {
-            "$ref": "#/components/responses/ValidasiGagal"
-          },
-          "401": {
-            "$ref": "#/components/responses/BelumLogin"
-          },
-          "403": {
-            "$ref": "#/components/responses/TanpaAkses"
-          },
-          "default": {
-            "$ref": "#/components/responses/Galat"
-          }
-        },
-        "x-roles": [
-          "admin",
-          "hrd"
-        ]
-      }
-    },
     "/api/v1/schools": {
       "get": {
         "tags": [
@@ -7186,8 +6965,7 @@
                 "admin",
                 "hrd",
                 "divisi",
-                "sekolah",
-                "siswa"
+                "pemohon"
               ]
             }
           },
@@ -7259,23 +7037,10 @@
                     "enum": [
                       "admin",
                       "hrd",
-                      "divisi",
-                      "sekolah"
+                      "divisi"
                     ]
                   },
                   "divisionId": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "schoolId": {
                     "anyOf": [
                       {
                         "type": "integer",
@@ -7360,23 +7125,10 @@
                     "enum": [
                       "admin",
                       "hrd",
-                      "divisi",
-                      "sekolah"
+                      "divisi"
                     ]
                   },
                   "divisionId": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "schoolId": {
                     "anyOf": [
                       {
                         "type": "integer",

@@ -64,7 +64,7 @@ describe('Master List Pengajuan', () => {
     expect(await q('periode=2000-01')).toBe(0);
     expect(await q('search=Siswa 2')).toBe(1);
     expect(await q('status=interview')).toBe(0);
-    for (const role of ['divisi', 'sekolah']) {
+    for (const role of ['divisi', 'pemohon']) {
       const { token } = await loginAs(role);
       expect((await api().get('/api/v1/application-students').set(auth(token))).status).toBe(403);
     }
@@ -129,6 +129,22 @@ describe('penerimaan', () => {
     // Kuota penuh: pelamar lain tidak bisa diterima.
     await schedule(ctx, ctx.students[1].id);
     expect((await accept(ctx, ctx.students[1].id)).body.error.code).toBe('QUOTA_FULL');
+  });
+
+  it('instansi tanpa MOU aktif: detail menandainya dan penerimaan ditolak sampai MOU aktif', async () => {
+    const ctx = await setup();
+    const [{ id }] = ctx.students;
+    expect((await schedule(ctx, id)).status).toBe(201);
+    await prisma.mou.updateMany({ where: { schoolId: ctx.school.id }, data: { status: 'kedaluwarsa' } });
+    expect((await api().get(`/api/v1/application-students/${id}`).set(auth(ctx.hrd.token))).body.data.mouAktif).toBe(false);
+    const res = await accept(ctx, id);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('MOU_INACTIVE');
+    expect(await prisma.participant.count()).toBe(0);
+
+    await prisma.mou.updateMany({ where: { schoolId: ctx.school.id }, data: { status: 'aktif' } });
+    expect((await api().get(`/api/v1/application-students/${id}`).set(auth(ctx.hrd.token))).body.data.mouAktif).toBe(true);
+    expect((await accept(ctx, id)).status).toBe(200);
   });
 
   it('dua penerimaan bersamaan pada sisa kuota 1 hanya meloloskan satu', async () => {

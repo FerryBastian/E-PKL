@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { env } from '../src/config/env.js';
 import { prisma } from '../src/config/prisma.js';
-import { api, auth, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+import { api, auth, createUser, loginAs, resetDb } from './helpers.js';
 
 const original = env.roleSwitchEnabled;
 beforeEach(async () => {
@@ -12,16 +12,15 @@ afterEach(() => { env.roleSwitchEnabled = original; });
 
 async function setup() {
   const division = await prisma.division.create({ data: { name: 'Produksi' } });
-  const school = await createSchool();
   const superadmin = await loginAs('admin', { canSwitchRole: true, name: 'Superadmin Demo' });
   const hrd = await createUser('hrd', { name: 'HRD Contoh' });
   const divisi = await createUser('divisi', { name: 'Divisi Contoh', divisionId: division.id });
-  const sekolah = await createUser('sekolah', { name: 'Sekolah Contoh', schoolId: school.id });
+  const sekolah = await createUser('pemohon', { name: 'Sekolah Contoh' });
   const nonaktif = await createUser('hrd', { name: 'HRD Nonaktif', isActive: false });
-  const belumVerifikasi = await createUser('sekolah', { name: 'Sekolah Belum Verifikasi', schoolId: school.id, emailVerifiedAt: null });
+  const belumVerifikasi = await createUser('pemohon', { name: 'Sekolah Belum Verifikasi', emailVerifiedAt: null });
   const superLain = await createUser('admin', { canSwitchRole: true, name: 'Superadmin Lain' });
-  await createUser('siswa', { name: 'Siswa Aktif' });
-  const siswaBelumAktif = await createUser('siswa', { name: 'Siswa Belum Buat Sandi', emailVerifiedAt: null });
+  await createUser('pemohon', { name: 'Siswa Aktif' });
+  const siswaBelumAktif = await createUser('pemohon', { name: 'Siswa Belum Buat Sandi', emailVerifiedAt: null });
   return { division, superadmin, hrd, divisi, sekolah, nonaktif, belumVerifikasi, superLain, siswaBelumAktif };
 }
 const switchTo = (session, userId) => api().post('/api/v1/auth/switch').set(auth(session.token)).set('Cookie', session.cookie).send({ userId });

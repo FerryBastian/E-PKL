@@ -20,10 +20,10 @@ Spesifikasi OpenAPI 3.1 ada di `docs/openapi.json`, dibangkitkan dari route dan 
 | Metode dan path | Akses | Keterangan |
 |---|---|---|
 | `GET /health` | publik | Cek API dan koneksi database |
-| `POST /auth/login` | publik, rate limit 10/15 menit | Body `{ email, password }`. Mengembalikan `{ accessToken, user }` dan memasang cookie refresh. Akun `sekolah` wajib sudah verifikasi email |
+| `POST /auth/login` | publik, rate limit 10/15 menit | Body `{ email, password }`. Mengembalikan `{ accessToken, user }` dan memasang cookie refresh. Akun yang belum disetujui mendapat `ACCOUNT_PENDING` (pemohon selalu disetujui saat dibuat) |
 | `GET /auth/options` | publik, rate limit 60/menit | `{ google }`: apakah tombol Masuk dengan Google ditampilkan (`GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` terisi) |
 | `GET /auth/google` | publik, rate limit 10/15 menit | Navigasi browser, bukan fetch. Query opsional `redirect` (path internal). Menyimpan state, nonce, dan redirect di cookie `epkl_google` (httpOnly, SameSite lax, 10 menit) lalu mengalihkan ke Google dengan scope `openid email profile` |
-| `GET /auth/google/callback` | publik, rate limit 10/15 menit | Redirect URI yang didaftarkan di Google: `<APP_BASE_URL>/api/v1/auth/google/callback`. Menukar kode di server, memeriksa klaim ID token (penerbit, audiens, masa berlaku, nonce, `email_verified`), lalu memasang cookie refresh dan mengalihkan ke `redirect` atau `/beranda`. Hanya `siswa` dan `sekolah`; email baru dibuatkan akun siswa. Gagal dialihkan ke `/masuk?alasan=`: `google-staf`, `google-menunggu`, `google-nonaktif`, `google-batal`, `google-gagal`, `google-belum-aktif` |
+| `GET /auth/google/callback` | publik, rate limit 10/15 menit | Redirect URI yang didaftarkan di Google: `<APP_BASE_URL>/api/v1/auth/google/callback`. Menukar kode di server, memeriksa klaim ID token (penerbit, audiens, masa berlaku, nonce, `email_verified`), lalu memasang cookie refresh dan mengalihkan ke `redirect` atau `/beranda`. Hanya `pemohon`; email baru dibuatkan akun pemohon tanpa persetujuan. Gagal dialihkan ke `/masuk?alasan=`: `google-staf`, `google-menunggu`, `google-nonaktif`, `google-batal`, `google-gagal`, `google-belum-aktif` |
 | `POST /auth/refresh` | cookie refresh | Mengembalikan `{ accessToken, user }` dan cookie baru |
 | `POST /auth/logout` | cookie refresh | Mencabut refresh token, 204 |
 | `GET /auth/me` | login | Profil: `id, name, email, role, division, school` |
@@ -44,8 +44,8 @@ Spesifikasi OpenAPI 3.1 ada di `docs/openapi.json`, dibangkitkan dari route dan 
 |---|---|---|
 | `GET /settings/upload-rules` | login | `{ maxSizeMb, allowedMimes }` untuk keterangan di field unggah |
 | `GET /users` | admin | Query `page, limit, search, sort, role, isActive` |
-| `POST /users` | admin | Body `{ name, email, role, divisionId?, schoolId? }`. Peran `divisi` wajib `divisionId`, `sekolah` wajib `schoolId`. Tautan pembuatan kata sandi dikirim lewat outbox (`settings.account_invite_ttl_hours`) |
-| `PATCH /users/:id` | admin | `name, role, divisionId, schoolId, isActive`. Menonaktifkan akun mencabut sesinya. Admin tidak bisa mengubah peran atau menonaktifkan dirinya sendiri |
+| `POST /users` | admin | Body `{ name, email, role, divisionId? }`. Peran hanya `admin`, `hrd`, atau `divisi`; `divisi` wajib `divisionId`. Tautan pembuatan kata sandi dikirim lewat outbox (`settings.account_invite_ttl_hours`) |
+| `PATCH /users/:id` | admin | `name, role, divisionId, isActive`. Menonaktifkan akun mencabut sesinya. Admin tidak bisa mengubah peran atau menonaktifkan dirinya sendiri |
 | `POST /users/:id/password-link` | admin | Kirim ulang tautan pembuatan kata sandi |
 | `GET /divisions`, `/workshops`, `/majors` | login | Daftar aktif. `includeInactive=true` hanya berlaku untuk admin dan HRD. `/divisions` menyertakan workshop, `/workshops` bisa difilter `divisionId` |
 | `POST`, `PATCH /:id` pada `/divisions`, `/workshops`, `/majors` | admin, hrd | Body `{ name }` (workshop juga `divisionId`), PATCH `{ name?, isActive? }`. Divisi juga menerima `deskripsi` (maks. 500 karakter) dan workshop `kegiatan` (maks. 1000 karakter, satu kegiatan per baris) untuk beranda publik; string kosong disimpan sebagai null. Nama unik tanpa memperhatikan huruf besar kecil. Tidak ada hapus |
@@ -83,21 +83,14 @@ Spesifikasi OpenAPI 3.1 ada di `docs/openapi.json`, dibangkitkan dari route dan 
 
 | Metode dan path | Akses | Keterangan |
 |---|---|---|
-| `POST /auth/register-sekolah` | publik, rate limit 5/15 menit | Body `{ schoolId, name, email, phone, password }`. Sekolah wajib ber-MOU aktif. Mengirim tautan verifikasi (`settings.verify_email_ttl_hours`) |
-| `POST /auth/verify-email` | publik | Body `{ token }`. Menandai email terverifikasi dan memberi tahu semua HRD aktif |
-| `GET /school-accounts` | admin, hrd | Akun sekolah yang emailnya terverifikasi dan menunggu persetujuan |
-| `POST /school-accounts/:id/approve` | admin, hrd | Akun bisa masuk; email ke pendaftar |
-| `POST /school-accounts/:id/reject` | admin, hrd | Body `{ alasan }`. Akun dinonaktifkan; email berisi alasan |
-| `GET /public/schools` | publik | `{ id, name }` sekolah dengan MOU aktif |
 | `GET /public/upload-rules` | publik | Sama dengan `/settings/upload-rules`, untuk formulir tanpa login |
-| `POST /applications` | sekolah | Body `{ requestId, contactName, contactEmail, contactPhone, suratFileId, students: [{ nama, majorId, nisnNim, email, phone }] }` (1 sampai 50 siswa). Surat diunggah lebih dulu lewat `POST /files` (kategori `surat_pengajuan`) oleh akun yang sama |
-| `POST /public/applications` | publik, rate limit 10/15 menit | Multipart: `requestId, schoolId, nama, majorId, nisnNim, email, phone`, file `surat` |
-| `GET /applications`, `GET /applications/:id` | admin, hrd, sekolah (miliknya) | Query `page, limit, search, sort, requestId` |
+| `POST /applications` | pemohon (sudah menautkan instansi) | Body `{ requestId, contactName, contactEmail, contactPhone, suratFileId, students: [{ nama, majorId, nisnNim, email, phone }] }` (1 sampai 50 siswa). Instansi diambil dari akun (`users.school_id`); akun tanpa instansi mendapat `INSTITUTION_REQUIRED` (409). MOU tidak diperiksa (respons memuat `mouAktif`). Surat diunggah lebih dulu lewat `POST /files` (kategori `surat_pengajuan`) oleh akun yang sama. Pilihan kosong diberi pesan "Pilih kuota.", "Pilih jurusan.", atau "Unggah surat pengajuan resmi dari sekolah." |
+| `GET /applications`, `GET /applications/:id` | admin, hrd, pemohon (semua pengajuan instansinya, termasuk dari akun lain di instansi yang sama) | Query `page, limit, search, sort, requestId` |
 | `GET /public/status/:token` | token | Status pengajuan satu siswa tanpa NISN, email, atau nomor HP |
 
-Validasi pendaftaran: kuota `dibuka` dan batasnya belum lewat (`QUOTA_CLOSED`), bukan `terpenuhi` (`QUOTA_FULL`), sekolah ber-MOU aktif (`MOU_INACTIVE`), jurusan termasuk kuota, NISN/NIM tidak ganda dalam satu pengajuan, dan kombinasi NISN/NIM + email belum punya pengajuan aktif (belum ditolak) pada kuota yang sama. Nomor `REG-YYYY-NNNN` per pengajuan dan `REG-YYYY-NNNN-01` per siswa. Bukti penerimaan dikirim ke email pemohon; setiap siswa mendapat tautan cek status (`settings.status_link_ttl_days`).
+Validasi pendaftaran: kuota `dibuka` dan batasnya belum lewat (`QUOTA_CLOSED`), bukan `terpenuhi` (`QUOTA_FULL`), jurusan termasuk kuota, NISN/NIM tidak ganda dalam satu pengajuan, dan kombinasi NISN/NIM + email belum punya pengajuan aktif (belum ditolak) pada kuota yang sama. Nomor `REG-YYYY-NNNN` per pengajuan dan `REG-YYYY-NNNN-01` per siswa. Bukti penerimaan dikirim ke email pemohon; setiap siswa mendapat tautan cek status (`settings.status_link_ttl_days`).
 
-Akun sekolah yang belum disetujui mendapat `ACCOUNT_PENDING` (403) saat masuk.
+Sejak migration `akun_pemohon` (2026-11-02) endpoint registrasi akun sekolah (`POST /auth/register-sekolah`, `POST /auth/verify-email`) dan persetujuan akun sekolah (`/school-accounts`) dihapus.
 
 ## Endpoint Fase 4
 
@@ -107,7 +100,7 @@ Akun sekolah yang belum disetujui mendapat `ACCOUNT_PENDING` (403) saat masuk.
 | `GET /application-students/:id` | admin, hrd | Detail pelamar, riwayat interview, peserta (jika diterima), `kuota: { jumlah, terisi }`, surat beserta status pengirimannya |
 | `POST /application-students/:id/interviews` | admin, hrd | Body `{ scheduledAt (ISO dengan zona), zoomUrl (https), catatan? }`. Pengajuan Masuk → Interview. Jadwal lama yang belum terlaksana menjadi `dijadwal_ulang`. Undangan dikirim ke email siswa |
 | `PATCH /interviews/:id` | admin, hrd | Body `{ status: hadir|tidak_hadir, catatan? }`, hanya untuk jadwal `dijadwalkan` |
-| `POST /application-students/:id/accept` | admin, hrd | Body `{ divisionId, workshopId?, tanggalMasuk, tanggalSelesai }`. Dari Interview saja. Baris kuota dikunci (`FOR UPDATE`); kuota penuh atau tidak `dibuka` → `QUOTA_FULL`. Membuat peserta `PKL-YYYY-NNNN` (`menunggu_data`), menandai kuota `terpenuhi` bila penuh, membuat surat balasan PDF, dan mengirimnya ke siswa dan pemohon |
+| `POST /application-students/:id/accept` | admin, hrd | Body `{ divisionId, workshopId?, tanggalMasuk, tanggalSelesai }`. Dari Interview saja. Sekolah wajib punya MOU aktif (`MOU_INACTIVE`, 409); detail pelamar memuat `mouAktif`. Baris kuota dikunci (`FOR UPDATE`); kuota penuh atau tidak `dibuka` → `QUOTA_FULL`. Membuat peserta `PKL-YYYY-NNNN` (`menunggu_data`), menandai kuota `terpenuhi` bila penuh, membuat surat balasan PDF, dan mengirimnya ke siswa dan pemohon |
 | `POST /application-students/:id/reject` | admin, hrd | Body `{ alasan }`. Dari Pengajuan Masuk atau Interview; jadwal interview yang tersisa dibatalkan; email ke siswa dan pemohon |
 | `GET /letters`, `GET /letters/:id` | admin, hrd | Query `page, limit, search, sort, type`. Setiap surat membawa `deliveries` dengan status dari outbox |
 
@@ -177,19 +170,20 @@ Tautan data diri dikirim otomatis saat pelamar diterima (`settings.data_form_ttl
 | 07.05 | Pengingat kebutuhan rutin ke PIC Divisi untuk peserta Siap Mulai/Aktif yang selesai dalam `settings.reminder_days_before_end` hari (bawaan 14). Satu pesan per PIC lewat email dan DBIS, dicegah ganda oleh `reminder_logs`, kebutuhan tambahan tidak diingatkan |
 | 07.00 | Pengingat MOU hampir habis ke semua HRD aktif, sekali per ambang `settings.mou_reminder_days` (bawaan 90, 60, 30), dicegah ganda oleh `reminder_logs` |
 
-## Akun siswa
+## Akun pemohon (instansi)
 
-Akun siswa (peran `siswa`) dibuat otomatis oleh `POST /applications` dan `POST /public/applications`, satu akun per email (instruksi bagian 4). Akun baru menerima email "Buat kata sandi" (template `akun-siswa`, tautan `reset_password` berlaku `settings.account_invite_ttl_hours`); email yang sudah punya akun siswa langsung ditautkan tanpa email tambahan; email milik akun peran lain tidak ditautkan. Respons `POST /public/applications` memuat `akun`: `baru`, `ada`, atau `null`. Kirim ulang tautan memakai `POST /auth/forgot-password`.
+Akun pemohon adalah perwakilan sekolah atau kampus (keputusan klien 2026-11-02): dibuat lewat Masuk dengan Google tanpa persetujuan HRD, lalu wajib menautkan instansi sebelum memakai aplikasi. Siswa tidak punya akun; jalur mandiri (`POST /public/applications`, `GET /public/schools`) dan portal siswa (`/my/profile`, `/my/applications`) sudah dihapus. Siswa memakai tautan cek status dan form data diri lewat email.
 
 | Metode dan path | Akses | Keterangan |
 |---|---|---|
-| `GET /my/profile` | siswa | Data pendaftar dari pengajuan terbaru untuk mengisi otomatis daftar mandiri berikutnya: `{ nama, email, phone, nisnNim, schoolId, majorId }`. `email` selalu email akun; tanpa pengajuan, field selain nama dan email bernilai `null` |
-| `GET /my/applications` | siswa | Semua pengajuan yang tertaut ke akun, terbaru di atas: nomor, penempatan, periode, status seleksi, alasan ditolak, interview terakhir (`zoomUrl` hanya selama `dijadwalkan`), dan data peserta (kode, status, tanggal, penempatan). Tanpa NISN, catatan interviewer, data diri, atau dokumen |
-| `POST /my/applications/:id/data-link` | siswa (miliknya), rate limit 5/15 menit | Mengirim ulang tautan form data diri ke email peserta. Hanya untuk peserta `menunggu_data` (`INVALID_STATE` bila tidak); pengajuan milik akun lain mendapat 404 |
+| `GET /my/institution` | pemohon | `{ school: { id, name, type, address, city, province, npsn, kampusId, mouAktif } \| null, locked, lookup: { sekolah, kampus } }`. `lookup` menyebut sumber pencarian yang aktif (`apiindonesia`, `komunitas`, atau `null` untuk isian manual). `locked` true setelah akun mengirim pengajuan |
+| `PUT /my/institution` | pemohon | Body `{ npsn?, kampusId?, name, type, address, city, province }`. Instansi dicocokkan lewat NPSN, id kampus, lalu nama (tanpa beda huruf besar kecil); data HRD tidak ditimpa, hanya field kosong dilengkapi. Bila belum ada, dibuat baru (`selfRegistered`) dan semua HRD aktif menerima email `instansi-baru`. Ditolak `INVALID_STATE` bila `locked` |
+| `GET /my/institution/search` | pemohon, rate limit 60/menit | Query `jenis` (`sekolah`/`kampus`), `q` (minimal 3 huruf). `{ source, items: [{ kind, id, npsn, kampusId, name, jenis, type, status, address, city, province, complete }] }`, maksimal 20. Hasil disimpan di memori 24 jam. Sumber gagal atau lebih dari 8 detik → `LOOKUP_UNAVAILABLE` (503) |
+| `GET /my/institution/detail` | pemohon, rate limit 60/menit | Query `jenis`, `id`. Detail dari API Indonesia untuk hasil `complete: false` (alamat dan wilayah) |
 
-`GET /users?role=siswa` memfilter akun siswa. `POST /users` menolak peran `siswa`, dan `PATCH /users/:id` menolak mengubah peran akun siswa. Daftar ganti akun superadmin demo hanya memuat siswa yang sudah membuat kata sandi.
+Sumber data diatur di `backend/.env`: `APIINDONESIA_API_KEY` (apiindonesia.id, header `x-api-key`, sekolah dan kampus, berbayar per permintaan) dan `INSTITUTION_FREE_LOOKUP` (bawaan `true`: tanpa key, sekolah dicari di api-sekolah-indonesia.vercel.app; kampus diisi manual).
 
-Pendaftar yang masuk sebelum migration `akun_siswa` ditautkan dengan `node scripts/backfill-akun-siswa.js` dari folder `backend` (tanpa email; tambahkan `--kirim-undangan` untuk mengirim tautan Buat kata sandi).
+`GET /users?role=pemohon` memfilter akun pemohon. `POST /users` menolak peran `pemohon`, dan `PATCH /users/:id` menolak mengubah peran akun pemohon.
 
 ## Kode error
 
@@ -198,9 +192,10 @@ Pendaftar yang masuk sebelum migration `akun_siswa` ditautkan dengan `node scrip
 | `VALIDATION_ERROR` | 400 | Isian tidak valid, rincian per field di `error.details` |
 | `UNAUTHORIZED` | 401 | Token tidak ada, tidak valid, atau sesi berakhir |
 | `INVALID_CREDENTIALS` | 401 | Email atau kata sandi salah |
-| `EMAIL_NOT_VERIFIED` | 403 | Akun sekolah belum verifikasi email |
-| `ACCOUNT_PENDING` | 403 | Akun sekolah menunggu persetujuan HRD |
-| `MOU_INACTIVE` | 409 | Sekolah belum memiliki MOU aktif |
+| `ACCOUNT_PENDING` | 403 | Akun belum disetujui |
+| `MOU_INACTIVE` | 409 | Sekolah belum memiliki MOU aktif (saat menerima peserta) |
+| `INSTITUTION_REQUIRED` | 409 | Akun pemohon belum menautkan instansi |
+| `LOOKUP_UNAVAILABLE` | 503 | Sumber data sekolah/kampus tidak bisa dihubungi; isi manual |
 | `QUOTA_CLOSED`, `QUOTA_FULL` | 409 | Kuota tidak menerima pendaftaran |
 | `FORBIDDEN` | 403 | Peran tidak berhak |
 | `NOT_FOUND` | 404 | Data atau alamat tidak ada |

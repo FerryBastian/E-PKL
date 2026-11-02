@@ -40,7 +40,7 @@ async function base() {
 describe('ringkasan dashboard', () => {
   it('hanya admin dan HRD yang bisa membuka', async () => {
     const divisi = await loginAs('divisi');
-    const sekolah = await loginAs('sekolah');
+    const sekolah = await loginAs('pemohon');
     expect((await api().get('/api/v1/dashboard/summary').set(auth(divisi.token))).status).toBe(403);
     expect((await api().get('/api/v1/dashboard/summary').set(auth(sekolah.token))).status).toBe(403);
     expect((await api().get('/api/v1/dashboard/summary')).status).toBe(401);

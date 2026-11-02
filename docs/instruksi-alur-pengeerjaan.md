@@ -13,7 +13,7 @@
 
 | Topik | Keputusan |
 |---|---|
-| Pemohon PKL | Jalur utama dari **sekolah/kampus** (satu pengajuan memuat banyak siswa). Jalur **siswa mandiri** tetap ada sebagai jalur sekunder. |
+| Pemohon PKL | **Hanya instansi (sekolah/kampus)** yang mendaftarkan PKL; satu pengajuan memuat banyak siswa (keputusan klien 2026-11-02). Siswa tidak mendaftar sendiri dan tidak punya akun; mereka memakai halaman publik lewat tautan email (cek status, form data diri). |
 | MOU | **Wajib** ada per sekolah. Tanpa MOU aktif, pendaftaran ditolak. |
 | DBIS | Sistem yang **sudah ada** (eksternal). Dipakai untuk absensi, izin, notifikasi, surat pernyataan, chat HR, lost time, dan penilaian. |
 | Lost time | Diatur di DBIS, tidak dibangun di sistem ini. |
@@ -172,19 +172,20 @@ Pola per modul backend: `routes -> controller -> service -> repository`. Aturan 
 | `admin` | Akun | Kelola pengguna, peran, template, parameter (settings), lihat audit log |
 | `hrd` | Akun | Review kuota, seleksi, penempatan, master data, pembekalan, MOU, surat, monitoring |
 | `divisi` | Akun | Ajukan kebutuhan, lihat peserta divisinya sendiri, setujui perpanjangan (sesuai divisinya) |
-| `sekolah` | Akun (email terverifikasi), kata sandi atau Google | Lihat kuota, ajukan daftar siswa, pantau status pengajuan miliknya |
-| `siswa` | **Tautan aman (token)**, ditambah akun opsional (kata sandi atau Google) | Isi data diri dan cek status lewat tautan email tanpa login. Dengan akun: lihat semua pengajuan miliknya (Pengajuan saya), jadwal interview, status peserta, minta ulang tautan form data diri, dan daftar mandiri ke lowongan lain dengan data dari pengajuan terakhir (tinggal pilih jurusan dan unggah surat pengajuan) |
+| `pemohon` | Akun perwakilan instansi lewat **Masuk dengan Google** (atau email dan kata sandi), tanpa persetujuan HRD, lalu mengisi **identitas instansi** sekali | Guru, BKK, atau bagian kerja sama. Sebelum memakai aplikasi wajib menautkan akun ke satu sekolah/kampus (dicari dari sumber data sekolah/kampus atau diisi manual). Mendaftarkan siswa dari instansinya ke lowongan (banyak siswa, satu surat resmi). Semua akun dari instansi yang sama melihat seluruh pengajuan instansi itu di menu Pengajuan PKL |
 
 Aturan:
 
-- Middleware `authorize(...roles)` di setiap route, ditambah **scoping data** di service: Divisi hanya melihat data divisinya, sekolah hanya melihat pengajuannya.
+- Middleware `authorize(...roles)` di setiap route, ditambah **scoping data** di service: Divisi hanya melihat data divisinya, pemohon hanya melihat pengajuan instansinya (`applications.school_id = users.school_id`).
 - Portal publik (daftar kuota) tidak butuh login dan hanya menampilkan field aman: divisi/area penempatan, jurusan, sisa kuota, periode, persyaratan, batas pendaftaran. Jangan tampilkan PIC, alasan kebutuhan, atau data peserta lain.
 - Tautan siswa memakai token acak, disimpan dalam bentuk **hash**, punya masa berlaku, dan terbatas pada satu tujuan (`data_diri` atau `status_pengajuan`).
-- Akun siswa dibuat otomatis saat pendaftaran (jalur sekolah maupun mandiri), satu akun per email. Pendaftaran berikutnya dengan email yang sama ditautkan ke akun itu (`application_students.user_id`). Email yang sudah dipakai akun peran lain tidak ditautkan.
-- Kata sandi siswa **tidak pernah** ditampilkan di layar atau dikirim lewat email. Akun baru menerima tautan "Buat kata sandi" sekali pakai (`reset_password`, berlaku `settings.account_invite_ttl_hours`); membuat kata sandi sekaligus memverifikasi email dan langsung membuka sesi, sehingga siswa masuk ke halaman Pengajuan saya tanpa login ulang. Tautan yang kedaluwarsa diganti lewat "Lupa kata sandi?".
-- Akun siswa tidak bisa dibuat atau diubah perannya oleh admin; admin hanya bisa melihat, memfilter, dan menonaktifkannya.
+- **Peran `sekolah` dan `siswa` digabung menjadi `pemohon`** (keputusan pengguna, 2026-11-02; migration `akun_pemohon`). Workflow resmi tidak mewajibkan akun sekolah dibuat atau disetujui HRD; keabsahan pengajuan jalur sekolah dinilai HRD dari surat resmi yang diunggah. Registrasi akun sekolah, verifikasi email sekolah, dan halaman persetujuan Akun sekolah dihapus. Akun sekolah lama dipindah menjadi pemohon; pengajuan yang pernah dikirimnya tetap tertaut lewat `submitted_by_user_id`.
+- **Hanya instansi yang mendaftar** (keputusan klien 2026-11-02; migration `instansi_pemohon`). Jalur siswa mandiri dihapus, siswa tidak lagi dibuatkan akun, dan akun yang dulu dibuat otomatis untuk siswa dinonaktifkan. Kolom `application_students.user_id` dihapus. Siswa hanya memakai halaman publik: tautan cek status dan form data diri lewat email.
+- **Identitas instansi**: akun pemohon tanpa `users.school_id` diarahkan ke halaman Identitas instansi. Instansi dicari lewat backend (`/my/institution/search`): API Indonesia (sekolah dan kampus, `APIINDONESIA_API_KEY`), atau API komunitas api-sekolah-indonesia untuk sekolah bila key kosong; isian manual selalu tersedia. Instansi dicocokkan lewat NPSN, id kampus, lalu nama; bila belum ada dibuat baru (`schools.self_registered = true`) dan HRD diberi tahu lewat email `instansi-baru`. Beberapa akun boleh menautkan ke instansi yang sama. Instansi terkunci setelah akun mengirim pengajuan.
+- Kata sandi **tidak pernah** ditampilkan di layar atau dikirim lewat email. Akun yang dibuat admin menerima tautan "Buat kata sandi" sekali pakai (`reset_password`); membuat kata sandi sekaligus memverifikasi email dan langsung membuka sesi. Tautan yang kedaluwarsa diganti lewat "Lupa kata sandi?".
+- Akun pemohon tidak bisa dibuat atau diubah perannya oleh admin; admin hanya bisa melihat, memfilter, dan menonaktifkannya. Admin hanya membuat akun staf (`admin`, `hrd`, `divisi`).
 - Login internal (admin, hrd, divisi) memakai akun sendiri dulu **[ASUMSI]**. Lapisan auth dibuat terpisah supaya bisa diganti SSO DBIS nanti.
-- **Masuk dengan Google** (disepakati dengan klien, 2026-11-02) hanya untuk `siswa` dan `sekolah`, di samping email dan kata sandi yang tetap berlaku. Akun dicocokkan lewat email Google yang sudah diverifikasi Google. Email yang belum terdaftar otomatis dibuatkan akun `siswa` tanpa pengajuan; pengajuan berikutnya dengan email itu tertaut ke akun tersebut. Akun `sekolah` tetap wajib disetujui HRD; login Google pertama menandai emailnya terverifikasi dan memberi tahu HRD. Akun staf yang mencoba Google ditolak dan diarahkan ke kata sandi. Fitur aktif bila `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` diisi.
+- **Masuk dengan Google** (disepakati dengan klien, 2026-11-02) hanya untuk `pemohon`, di samping email dan kata sandi yang tetap berlaku. Akun dicocokkan lewat email Google yang sudah diverifikasi Google. Email yang belum terdaftar otomatis dibuatkan akun `pemohon` tanpa pengajuan dan tanpa persetujuan; pengajuan berikutnya dengan email itu tertaut ke akun tersebut. Login Google menandai email terverifikasi. Akun staf yang mencoba Google ditolak dan diarahkan ke kata sandi. Fitur aktif bila `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` diisi.
 
 ---
 
@@ -327,13 +328,13 @@ Status yang dilihat pemohon: jika belum `diterima`, tampilkan status pengajuan. 
 
 ### 7.2 Pengecekan MOU saat pendaftaran
 
-Saat `POST /applications`, backend wajib memastikan sekolah punya MOU dengan `status = 'aktif'` dan hari ini berada dalam masa berlaku. Jika tidak, tolak dengan pesan yang jelas dan arahkan ke kontak HRD. Pengecekan ini juga berlaku untuk jalur siswa mandiri (sekolah yang dipilih harus ber-MOU).
+**Diubah 2026-11-02 (keputusan klien):** instansi tanpa MOU aktif **tetap boleh mendaftar**. `POST /applications` tidak lagi memeriksa MOU; respons memuat `mouAktif`, dan detail pelamar untuk HRD menandai instansi yang belum ber-MOU. Pengecekan dipindah ke **penerimaan peserta**: `POST /application-students/:id/accept` menolak dengan `MOU_INACTIVE` bila sekolah belum punya MOU dengan `status = 'aktif'` yang berlaku hari ini, sehingga HRD menyelesaikan MOU lebih dulu.
 
 ### 7.3 Validasi pendaftaran
 
 - Kuota yang dipilih harus berstatus `dibuka`, belum lewat batas, dan belum `terpenuhi`.
 - Jurusan siswa harus termasuk dalam `placement_request_majors` kuota tersebut.
-- Email wajib valid. Untuk sekolah, email akun diverifikasi saat registrasi akun. Untuk siswa, email dianggap terverifikasi ketika tautan data diri dibuka dan form dikirim (`email_verified_at`) **[ASUMSI]**.
+- Email wajib valid. Email akun instansi terverifikasi lewat Google atau tautan kata sandi. Untuk siswa, email dianggap terverifikasi ketika tautan data diri dibuka dan form dikirim (`email_verified_at`) **[ASUMSI]**.
 - Satu siswa (kombinasi NISN/NIM + email) tidak boleh punya dua pengajuan aktif pada kuota yang sama.
 - Setelah pengajuan dibuat: buat nomor registrasi dan kirim bukti penerimaan ke email.
 
@@ -443,7 +444,7 @@ Template email disimpan sebagai file/tabel template terpisah, bukan string di da
 | Peristiwa | Penerima | Channel |
 |---|---|---|
 | Bukti penerimaan pengajuan | Pemohon | Email |
-| Tautan Buat kata sandi akun siswa (hanya akun baru) | Siswa | Email |
+| Instansi baru mendaftar lewat form identitas | HRD | Email |
 | Undangan interview (tanggal, link Zoom) | Siswa | Email |
 | Diterima / ditolak + surat balasan | Pemohon dan siswa | Email |
 | Tautan form data diri | Siswa | Email |
@@ -557,19 +558,19 @@ Semua di bawah `/api/v1`. `(P)` berarti publik tanpa login, `(T)` berarti memaka
 
 | Modul | Endpoint |
 |---|---|
-| Auth | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me`, `POST /auth/register-sekolah`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password` |
+| Auth | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `GET /auth/options` (P), `GET /auth/google` (P), `GET /auth/google/callback` (P) |
 | Referensi | CRUD `/users`, `/divisions`, `/workshops`, `/majors`, `/schools`, `/settings` |
 | MOU | `GET/POST /schools/:id/mou`, `PATCH /mou/:id`, `POST /mou/:id/validate`, `GET /mou/expiring`, CRUD `/mou-proposals`, `POST /mou-proposals/:id/transition` |
 | Kebutuhan | `GET/POST /requests`, `GET/PATCH /requests/:id`, `POST /requests/:id/submit`, `/review`, `/publish` |
 | Publik | `GET /public/quotas` (P), `GET /public/quotas/:id` (P), `GET /public/status/:token` (T) |
-| Pendaftaran | `POST /applications`, `GET /applications`, `GET /applications/:id` |
+| Pendaftaran | `POST /applications` (pemohon, instansi dari akun), `GET /applications`, `GET /applications/:id` |
 | Seleksi | `POST /application-students/:id/interviews`, `PATCH /interviews/:id`, `POST /application-students/:id/accept`, `/reject` |
 | Peserta | `GET /participants`, `GET/PATCH /participants/:id`, `GET/POST /public/participant-form/:token` (T), `POST /participants/:id/documents/:type/verify`, `GET /files/:id` |
 | Pembekalan | `POST /orientations`, `POST /orientations/:id/invite`, `PATCH /orientations/:id/attendance`, `PATCH /participants/:id/dbis-activation`, `GET /dbis/export`, `POST /dbis/import` |
 | Laporan | `GET /reports/pkl-berjalan?year=`, `GET /reports/pkl-kunci?period=YYYY-MM`, parameter `format=csv\|xlsx` |
 | Surat | `GET /letter-templates`, `POST /letters/generate`, `GET /letters`, `POST /letters/:id/approve`, `POST /letters/:id/send`, `POST /extension-requests`, `POST /extension-requests/:id/approve` |
 | Sistem | `GET /dashboard/summary`, `GET /notifications/outbox`, `POST /notifications/:id/retry`, `GET /audit-logs` |
-| Akun siswa | `GET /my/applications`, `POST /my/applications/:id/data-link` |
+| Akun pemohon | `GET/PUT /my/institution`, `GET /my/institution/search`, `GET /my/institution/detail` |
 
 ---
 
@@ -629,7 +630,7 @@ Peserta sering berusia di bawah 18 tahun dan datanya mencakup KK, KTP, dan reken
 | A9 | Peserta di bawah 18 tahun pada shift 16.00-00.00 | Hanya menyimpan penanda `is_minor`, belum ada pembatasan | Legal / HRD |
 | A10 | Masa simpan data pribadi | Parameter disiapkan, belum ada job penghapusan | Legal / HRD |
 | A11 | MOU kedaluwarsa saat peserta aktif | Peserta lanjut sampai selesai, HRD menerima peringatan H-90/60/30 | HRD |
-| A12 | Verifikasi email siswa | Dianggap terverifikasi saat tautan data diri dipakai, atau saat kata sandi akun siswa dibuat lewat tautan email | HRD |
+| A12 | Verifikasi email siswa | Dianggap terverifikasi saat tautan data diri dipakai, saat kata sandi akun dibuat lewat tautan email, atau saat masuk dengan Google | HRD |
 | A13 | Pengingat penilaian H-14 | Tanggung jawab DBIS | Tim DBIS |
 | A14 | Dokumen wajib/opsional | Wajib: kartu pelajar, KK. Opsional: KTP, BPJS TK (diatur di `settings`) | HRD / Legal |
 | A15 | Jumlah pelamar melebihi kuota | Boleh, yang dibatasi adalah penerimaan | HRD |

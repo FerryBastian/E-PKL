@@ -1,22 +1,24 @@
 <script setup>
 import { computed, reactive, ref, useId, watch } from 'vue';
-import { createApplication } from '../../api/applications';
-import { listQuotas } from '../../api/public';
-import BaseButton from '../../components/BaseButton.vue';
-import BaseDialog from '../../components/BaseDialog.vue';
-import BaseField from '../../components/BaseField.vue';
-import ErrorSummary from '../../components/ErrorSummary.vue';
-import FileField from '../../components/FileField.vue';
-import InlineAlert from '../../components/InlineAlert.vue';
-import SelectInput from '../../components/SelectInput.vue';
-import StateMessage from '../../components/StateMessage.vue';
-import TextInput from '../../components/TextInput.vue';
-import { formatDateLong, formatPeriod } from '../../lib/format';
-import { useAuthStore } from '../../stores/auth';
-import { useToastStore } from '../../stores/toast';
+import { createApplication } from '../api/applications';
+import { getInstitution } from '../api/my';
+import { listQuotas } from '../api/public';
+import BaseButton from './BaseButton.vue';
+import BaseDialog from './BaseDialog.vue';
+import BaseField from './BaseField.vue';
+import ErrorSummary from './ErrorSummary.vue';
+import FileField from './FileField.vue';
+import InlineAlert from './InlineAlert.vue';
+import SelectInput from './SelectInput.vue';
+import StateMessage from './StateMessage.vue';
+import TextInput from './TextInput.vue';
+import { formatDateLong, formatPeriod } from '../lib/format';
+import { useAuthStore } from '../stores/auth';
+import { useToastStore } from '../stores/toast';
 
-// Pengajuan sekolah: satu kuota, banyak siswa, satu surat pengajuan. Formulir dikosongkan setiap kali dibuka;
-// `presetQuota` memilihkan kuota dari tombol Daftarkan siswa di portal kuota.
+// Pendaftaran PKL oleh instansi (instruksi bagian 4): akun pemohon mendaftarkan banyak siswa dari instansi yang
+// ditautkan ke akunnya, dengan satu surat resmi. Instansi tanpa MOU aktif tetap bisa mendaftar; HRD menyelesaikan MOU
+// sebelum menerima peserta. Formulir dikosongkan setiap kali dibuka; `presetQuota` memilihkan kuota dari lowongan.
 const props = defineProps({ presetQuota: { type: Number, default: null } });
 const open = defineModel('open', { type: Boolean, default: false });
 const emit = defineEmits(['saved']);
@@ -26,7 +28,7 @@ const toast = useToastStore();
 const formId = useId();
 const dialog = ref(null);
 
-const quotas = ref({ state: 'loading', items: [] });
+const quotas = ref({ state: 'loading', items: [], school: null });
 const quotaLabel = (q) => `${q.division.name}${q.workshop ? `, ${q.workshop.name}` : ''} (${q.majors.map((m) => m.name).join(', ')})`;
 const quotaOptions = computed(() => quotas.value.items.map((q) => ({ value: q.id, label: quotaLabel(q) })));
 
@@ -34,7 +36,7 @@ const quotaOptions = computed(() => quotas.value.items.map((q) => ({ value: q.id
 let nextKey = 1;
 const blankStudent = () => ({ key: nextKey++, nama: '', majorId: null, nisnNim: '', email: '', phone: '' });
 const blank = () => ({
-  requestId: null, contactName: auth.user.name, contactEmail: auth.user.email, contactPhone: '', suratFileId: null, students: [blankStudent()],
+  requestId: null, contactName: auth.user?.name ?? '', contactEmail: auth.user?.email ?? '', contactPhone: '', suratFileId: null, students: [blankStudent()],
 });
 const form = reactive(blank());
 const snapshot = ref('');
@@ -51,14 +53,14 @@ async function load() {
   Object.assign(form, blank());
   errors.value = {};
   formError.value = '';
-  quotas.value = { state: 'loading', items: [] };
+  quotas.value = { state: 'loading', items: [], school: null };
   try {
-    const items = (await listQuotas({ limit: 50 })).items;
+    const [{ items }, { school }] = await Promise.all([listQuotas({ limit: 50 }), getInstitution()]);
     if (items.some((q) => q.id === props.presetQuota)) form.requestId = props.presetQuota;
     snapshot.value = JSON.stringify(form);
-    quotas.value = { state: 'ready', items };
+    quotas.value = { state: 'ready', items, school };
   } catch {
-    quotas.value = { state: 'error', items: [] };
+    quotas.value = { state: 'error', items: [], school: null };
   }
 }
 watch(open, (value) => { if (value) load(); }, { immediate: true });
@@ -93,7 +95,7 @@ async function submit() {
       suratFileId: form.suratFileId,
       students: form.students.map(({ nama, majorId, nisnNim, email, phone }) => ({ nama, majorId, nisnNim, email, phone })),
     });
-    toast.success(message);
+    toast.success(data.mouAktif ? message : `${message} HRD akan menyelesaikan MOU dengan instansi Anda sebelum menerima peserta.`);
     emit('saved', data.id);
     open.value = false;
   } catch (error) {
@@ -153,7 +155,7 @@ async function submit() {
 
       <section class="flex flex-col gap-4">
         <h3 class="text-lg font-semibold">
-          Kuota
+          Kuota dan instansi
         </h3>
         <BaseField
           id="a-kuota"
@@ -193,6 +195,23 @@ async function submit() {
             {{ selected.sisa }} dari {{ selected.jumlah }}. Jumlah siswa yang diajukan boleh lebih banyak; HRD menyeleksi.
           </dd>
         </dl>
+        <div
+          v-if="quotas.school"
+          class="flex flex-col gap-2"
+        >
+          <p class="text-sm text-teks-lembut">
+            Instansi pemohon
+          </p>
+          <p class="text-base font-medium text-teks">
+            {{ [quotas.school.name, quotas.school.city].filter(Boolean).join(', ') }}
+          </p>
+          <InlineAlert
+            v-if="!quotas.school.mouAktif"
+            tone="info"
+          >
+            Instansi Anda belum memiliki MOU aktif dengan perusahaan. Pengajuan tetap diterima; HRD menghubungi instansi untuk menyelesaikan MOU sebelum menerima peserta.
+          </InlineAlert>
+        </div>
       </section>
 
       <section
@@ -371,6 +390,9 @@ async function submit() {
             :described-by="field.describedBy"
           />
         </BaseField>
+        <p class="max-w-prose text-sm text-teks-lembut">
+          Unggah surat bertanda tangan pihak sekolah atau kampus. HRD menilai keabsahan pengajuan dari surat ini.
+        </p>
         <div id="a-surat">
           <FileField
             v-model="form.suratFileId"

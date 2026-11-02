@@ -159,18 +159,19 @@ Bukan deretan kartu angka. Beranda menjawab satu pertanyaan: **apa yang menunggu
 
 - HRD: antrean pengajuan Diajukan, pelamar yang perlu dijadwalkan interview, dokumen yang menunggu verifikasi, MOU hampir habis, notifikasi gagal. Setiap baris langsung bisa dibuka.
 - Divisi: pengajuan yang Perlu Revisi, peserta yang akan selesai dalam 14 hari, perpanjangan yang menunggu persetujuan.
-- Sekolah: status pengajuan miliknya.
+- Pemohon (instansi): tidak punya beranda antrean; berandanya halaman Pengajuan PKL berisi semua pengajuan instansinya. Akun yang belum menautkan instansi selalu diarahkan ke halaman Identitas instansi.
 
 Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang menjelaskan artinya (lihat bagian 7).
 - Antrean beranda tersusun dua kolom mulai 1280px. Kalimat pembuka menjumlahkan isi antrean ("Ada 16 hal yang perlu Anda tangani di 10 antrean di bawah."), dan antrean kosong cukup satu baris kalimat di dalam kartunya.
-- Beranda sekolah menampilkan pengajuan terbaru (jumlah siswa per status) dan kuota yang sedang dibuka dengan tautan Daftarkan siswa.
+- Pengajuan PKL untuk pemohon: daftar pengajuan instansi (nomor, penempatan, jumlah siswa per status, tanggal, dan nama pengaju), dibagi oleh semua akun dari instansi yang sama. Tombol Daftarkan siswa membuka Lowongan PKL.
+- Identitas instansi: pilihan Sekolah atau Kampus, kolom cari (minimal 3 huruf, ditunda 400 ms) dengan daftar hasil yang bisa dipilih, tombol "Instansi tidak ada di daftar? Isi manual", lalu isian nama, jenis, NPSN (sekolah), alamat, kab/kota, dan provinsi. Bila sumber pencarian tidak tersedia, isian manual langsung tampil. Setelah tersimpan, halaman menampilkan ringkasan instansi dengan status MOU (sukses bila aktif, info bila belum) dan tombol Ganti instansi yang nonaktif setelah akun mengirim pengajuan.
 
 ### Portal publik dan tautan siswa
 
-**Beranda publik (`/`)** untuk pengunjung yang belum masuk; pengguna yang sudah masuk diarahkan ke `/beranda`. Header menempel berisi merek, tautan ke bagian halaman, pilihan tema, Daftar akun sekolah, dan Masuk. Urutan bagian:
+**Beranda publik (`/`)** untuk pengunjung yang belum masuk; pengguna yang sudah masuk diarahkan ke `/beranda`. Header menempel berisi merek, tautan ke bagian halaman, pilihan tema, dan Masuk (tidak ada lagi Daftar akun sekolah; semua pemohon masuk dengan Google). Urutan bagian:
 
 1. Hero berlatar `nav`: judul, kalimat ringkasan yang dihitung dari lowongan yang dibuka, dan panel "Segera ditutup" (tiga lowongan dengan batas terdekat, sisa hari, meter kursi). Daya tarik datang dari data, bukan gambar.
-2. Lowongan yang dibuka: filter divisi, jurusan, dan pencarian; kartu dengan meter kursi, jurusan, periode, batas dan sisa hari (`warn` bila tujuh hari atau kurang), lalu Lihat detail dan daftar serta Daftar mandiri.
+2. Lowongan yang dibuka: filter divisi, jurusan, dan pencarian; kartu dengan meter kursi, jurusan, periode, batas dan sisa hari (`warn` bila tujuh hari atau kurang), lalu Lihat detail dan daftar (ditambah Daftar untuk akun instansi yang sudah masuk).
 3. Divisi dan kegiatan PKL: tab per divisi dari `GET /public/divisions`, deskripsi divisi dan kegiatan per workshop yang diisi HRD di Referensi.
 4. Alur pendaftaran memakai Jejak Tahap; ketentuan PKL (waktu kerja dan shift, dokumen, rekening); dua jalur pendaftaran; tanya jawab.
 
@@ -183,8 +184,9 @@ Mulai 1024px setiap bagian beranda publik setinggi layar, sehingga isi yang sedi
 
 - Bagian atas: nama perusahaan, tombol Kembali, dan judul halaman di atas latar `nav`. Di sinilah ENERGY 2 dipakai, dan hanya di sini. Tombol Kembali mundur ke halaman publik sebelumnya, atau ke beranda publik bila halaman dibuka langsung dari tautan email.
 - Halaman formulir publik menentukan lebarnya lewat `meta.width` (`sm` 448px untuk masuk dan kata sandi, `md` 576px untuk pendaftaran, status, dan data diri). Kepala dan isi memakai lebar yang sama dan ditengahkan, jadi judul selalu sejajar dengan kartu formulir.
-- Daftar kuota (`/kuota`, `meta.width` `lg` 1152px): grid `QuotaCard` yang sama dengan beranda publik, satu kolom di HP, dua mulai 768px, tiga mulai 1280px. Filter jurusan, divisi, dan pencarian satu baris mulai 1024px. Kartu berisi divisi/area, jurusan, kursi tersedia, periode, dan batas pendaftaran; Lihat detail dan daftar membuka `/lowongan/:id`. Tombol daftar mengikuti peran: Daftar mandiri (pengunjung, ke halaman), Daftar (siswa yang sudah masuk, membuka dialog), Daftarkan siswa (sekolah). Hanya field yang aman untuk publik (instruksi bagian 4).
-- Daftar mandiri oleh siswa yang sudah masuk memakai dialog, bukan halaman. Data dari pengajuan terakhir tampil sebagai ringkasan dengan tombol Ubah data, sehingga yang diisi tinggal jurusan dan surat pengajuan. Email dikunci ke email akun. Setelah terkirim dialog tertutup dan toast menyebut nomor registrasinya.
+- Daftar kuota (`/kuota`, `meta.width` `lg` 1152px): grid `QuotaCard` yang sama dengan beranda publik, satu kolom di HP, dua mulai 768px, tiga mulai 1280px. Filter jurusan, divisi, dan pencarian satu baris mulai 1024px. Kartu berisi divisi/area, jurusan, kursi tersedia, periode, dan batas pendaftaran; Lihat detail dan daftar membuka `/lowongan/:id`. Pengunjung hanya melihat Lihat detail dan daftar; akun instansi juga mendapat tombol Daftar yang membuka dialog. Hanya field yang aman untuk publik (instruksi bagian 4).
+- Pemohon yang sudah masuk melihat lowongan di dalam layout aplikasi (`/cari-lowongan` dan `/cari-lowongan/:id`, menu Lowongan PKL) supaya sidebar tetap ada. Isinya sama dengan `/kuota` dan `/lowongan/:id`; kedua halaman publik itu dialihkan ke sana untuk pemohon. Salin tautan tetap menyalin tautan publik.
+- Dialog Daftarkan siswa (`SchoolApplicationDialog`) untuk akun instansi: kuota terpilih dari lowongan, nama instansi dari akun (tanpa pilihan sekolah), catatan info bila instansi belum ber-MOU, isian banyak siswa, pemohon, dan surat resmi. Detail lowongan untuk pengunjung menampilkan Masuk sebagai instansi (kembali ke dialog setelah masuk); tidak ada lagi daftar mandiri.
 - Formulir data diri dibagi per bagian (Identitas, Kontak, Rekening, Dokumen) dalam satu halaman. Tombol kirim ada di akhir. Halaman diberi ruang bawah yang cukup supaya keyboard HP tidak menutupi field yang sedang diisi.
 
 ---
@@ -241,7 +243,7 @@ Label status ditulis sama persis dengan dokumen workflow. Nilai di database (`pe
 
 ### Dialog, laci, notifikasi
 
-- Dialog untuk konfirmasi, isian singkat (alasan penolakan, catatan revisi), dan **semua formulir tambah/ubah di aplikasi internal**. Formulir tidak membuka halaman baru: dialog muncul di atas halaman daftar atau detail, lalu setelah disimpan dialog tertutup dan data di halaman itu dimuat ulang. Halaman terpisah hanya untuk detail berkas. Formulir publik (daftar mandiri, form data diri siswa) tetap halaman karena dibuka dari tautan. Pengecualian: siswa yang sudah masuk mendaftar ke lowongan lewat dialog (`StudentApplyDialog`) dari `/kuota` atau detail lowongan, dan tautan `/daftar/:id` miliknya dialihkan ke detail lowongan dengan dialog langsung terbuka.
+- Dialog untuk konfirmasi, isian singkat (alasan penolakan, catatan revisi), dan **semua formulir tambah/ubah di aplikasi internal**. Formulir tidak membuka halaman baru: dialog muncul di atas halaman daftar atau detail, lalu setelah disimpan dialog tertutup dan data di halaman itu dimuat ulang. Halaman terpisah hanya untuk detail berkas. Formulir publik (form data diri siswa) tetap halaman karena dibuka dari tautan. Akun instansi mendaftarkan siswa lewat dialog (`SchoolApplicationDialog`) dari Lowongan PKL atau detail lowongan; tautan lama `/daftar/:id` diarahkan ke detail lowongan.
 - Dialog bisa ditutup dengan Escape, fokus kembali ke tombol pemicunya.
 - Ukuran dialog: kecil (512px) untuk konfirmasi dan isian singkat; lebar (768px, `max-w-3xl`, sama dengan lebar formulir) untuk formulir. Di bawah 768px dialog formulir tampil layar penuh. Judul dan footer tetap di tempat, hanya isi yang digulir. Tombol aksi formulir ada di footer: Batal (teks, disembunyikan di HP karena ada tombol tutup di judul), aksi sekunder, lalu satu tombol utama.
 - Di dalam dialog, bagian formulir dipisah dengan judul bagian dan garis `garis`, tanpa kartu bergaris di dalam dialog.

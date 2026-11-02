@@ -1,16 +1,12 @@
 <script setup>
 import { listApplicants } from '../api/applicants';
 import { dashboardSummary } from '../api/dashboard';
-import { listApplications } from '../api/applications';
 import { listExtensions } from '../api/extensions';
 import { listOutbox } from '../api/notifications';
 import { listParticipants } from '../api/participants';
-import { listQuotas } from '../api/public';
 import { listRequests } from '../api/requests';
 import { expiringMou } from '../api/schools';
-import { listPendingSchoolAccounts } from '../api/users';
 import { computed, onMounted, reactive, ref } from 'vue';
-import StatusChip from '../components/StatusChip.vue';
 import QueueCard from '../components/QueueCard.vue';
 import { formatDate, formatDateLong, formatDateTime, formatNumber } from '../lib/format';
 import { useAuthStore } from '../stores/auth';
@@ -53,25 +49,7 @@ const loadEndingSoon = async () => {
   const { items, meta } = await listParticipants({ selesaiDalam: 14, limit: 5, sort: 'tanggalMasuk' });
   return { items, total: meta.total };
 };
-const loadPendingAccounts = async () => {
-  const items = await listPendingSchoolAccounts();
-  return { items: items.slice(0, 5), total: items.length };
-};
-const loadApplications = async () => {
-  const { items, meta } = await listApplications({ limit: 5, sort: '-submittedAt' });
-  return { items, total: meta.total };
-};
 const requestTitle = (r) => [r.division.name, r.workshop?.name].filter(Boolean).join(', ');
-const loadQuotas = async () => {
-  const { items, meta } = await listQuotas({ limit: 5 });
-  return { items, total: meta.total };
-};
-// Ringkasan status siswa dalam satu pengajuan, mis. 2 Diterima dan 1 Interview.
-function statusCounts(students) {
-  const counts = new Map();
-  for (const s of students) counts.set(s.status, (counts.get(s.status) ?? 0) + 1);
-  return [...counts.entries()];
-}
 
 // Contoh ENERGY 2 untuk HRD/admin: pita ringkasan berlatar nav dengan empat angka kunci dari /dashboard/summary.
 // Setiap angka menaut ke daftar yang sudah tersaring.
@@ -319,26 +297,6 @@ const summary = computed(() => {
         </QueueCard>
 
         <QueueCard
-          title="Akun sekolah menunggu persetujuan"
-          :load="loadPendingAccounts"
-          :to="{ name: 'akun-sekolah' }"
-          link-label="Buka di Akun sekolah"
-          loading-message="Memuat akun sekolah yang menunggu persetujuan…"
-          empty-message="Tidak ada akun sekolah yang menunggu persetujuan."
-          @loaded="onLoaded('Akun sekolah menunggu persetujuan', $event)"
-        >
-          <template #item="{ item }">
-            <RouterLink
-              :to="{ name: 'akun-sekolah' }"
-              class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
-            >
-              <span class="text-sm font-medium text-primer">{{ item.school?.name }}</span>
-              <span class="break-all text-sm text-teks-lembut">{{ item.name }}, {{ item.email }}</span>
-            </RouterLink>
-          </template>
-        </QueueCard>
-
-        <QueueCard
           title="MOU berakhir dalam 90 hari"
           :load="loadExpiring"
           :to="{ name: 'sekolah', query: { mou: 'akan_berakhir' } }"
@@ -450,64 +408,6 @@ const summary = computed(() => {
               <span class="text-sm font-medium text-primer">{{ requestTitle(item) }}, {{ item.jumlah }} peserta</span>
               <span class="text-sm tabular-nums text-teks-lembut">Diubah {{ formatDate(item.updatedAt) }}</span>
             </RouterLink>
-          </template>
-        </QueueCard>
-      </template>
-
-      <template v-else>
-        <QueueCard
-          title="Pengajuan PKL terbaru"
-          :load="loadApplications"
-          :to="{ name: 'pendaftaran' }"
-          loading-message="Memuat pengajuan sekolah Anda…"
-          empty-message="Belum ada pengajuan. Daftarkan siswa dari menu Pendaftaran PKL."
-        >
-          <template #item="{ item }">
-            <RouterLink
-              :to="{ name: 'pendaftaran-detail', params: { id: item.id } }"
-              class="flex flex-col gap-2 px-4 py-3 hover:bg-permukaan-2 md:px-6"
-            >
-              <span class="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span class="font-mono text-sm text-primer">{{ item.noRegistrasi }}</span>
-                <span class="text-sm tabular-nums text-teks-lembut">{{ formatDate(item.submittedAt) }}</span>
-              </span>
-              <span class="text-sm text-teks">{{ requestTitle(item.request) }}, {{ item.students.length }} siswa</span>
-              <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span
-                  v-for="[status, count] in statusCounts(item.students)"
-                  :key="status"
-                  class="inline-flex items-center gap-1 text-sm tabular-nums text-teks"
-                >
-                  {{ count }}
-                  <StatusChip :value="status" />
-                </span>
-              </span>
-            </RouterLink>
-          </template>
-        </QueueCard>
-
-        <QueueCard
-          title="Kuota yang sedang dibuka"
-          :load="loadQuotas"
-          :to="{ name: 'kuota' }"
-          link-label="Buka portal kuota"
-          loading-message="Memuat kuota yang dibuka…"
-          empty-message="Belum ada kuota yang dibuka. Kuota baru tampil di sini begitu HRD membukanya."
-        >
-          <template #item="{ item }">
-            <div class="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6">
-              <span class="min-w-0">
-                <span class="block text-sm font-medium text-teks">{{ requestTitle(item) }}</span>
-                <span class="block text-sm text-teks-lembut">{{ item.majors.map((m) => m.name).join(', ') }}</span>
-                <span class="block text-sm tabular-nums text-teks-lembut">Sisa {{ item.sisa }} dari {{ item.jumlah }}, daftar sampai {{ formatDate(item.batasPendaftaran) }}</span>
-              </span>
-              <RouterLink
-                :to="{ name: 'pendaftaran', query: { baru: '1', kuota: item.id } }"
-                class="inline-flex h-11 shrink-0 items-center text-sm font-medium text-primer underline-offset-2 hover:underline"
-              >
-                Daftarkan siswa
-              </RouterLink>
-            </div>
           </template>
         </QueueCard>
       </template>

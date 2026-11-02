@@ -79,4 +79,4 @@ export const participantSteps = ['menunggu_data', 'data_lengkap', 'siap_mulai', 
 export const documentLabels = { kartu_pelajar: 'Kartu pelajar atau KTM', kk: 'Kartu Keluarga', ktp: 'KTP', bpjs_tk: 'Kartu BPJS Ketenagakerjaan' };
 export const ownerLabels = { sendiri: 'Rekening sendiri', orang_tua: 'Rekening orang tua' };
 
-export const roleLabels = { admin: 'Admin', hrd: 'HRD', divisi: 'Divisi', sekolah: 'Sekolah', siswa: 'Siswa' };
+export const roleLabels = { admin: 'Admin', hrd: 'HRD', divisi: 'Divisi', pemohon: 'Instansi' };

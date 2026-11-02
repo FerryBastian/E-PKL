@@ -91,7 +91,7 @@ describe('Data PKL Berjalan dan PKL Kunci', () => {
     expect(sheet.getCell('A1').value).toBe('Data PKL Kunci periode Maret 2027');
     expect(sheet.getRow(4).values.slice(1, 3)).toEqual(['Kode peserta', 'Nama']);
     expect(sheet.rowCount).toBe(6);
-    const sekolah = await loginAs('sekolah');
+    const sekolah = await loginAs('pemohon');
     expect((await api().get('/api/v1/reports/pkl-berjalan?year=2027').set(auth(sekolah.token))).status).toBe(403);
   });
 });

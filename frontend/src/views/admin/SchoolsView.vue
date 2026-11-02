@@ -135,7 +135,7 @@ const emptyMessage = () => {
             >
               <span class="flex-1">
                 <span class="block font-medium text-primer">{{ school.name }}</span>
-                <span class="block text-sm text-teks-lembut">{{ schoolTypeLabels[school.type] }}<template v-if="school.contactName">, kontak {{ school.contactName }}</template></span>
+                <span class="block text-sm text-teks-lembut">{{ schoolTypeLabels[school.type] }}<template v-if="school.city">, {{ school.city }}</template><template v-if="school.contactName">, kontak {{ school.contactName }}</template><template v-if="school.selfRegistered">. Didaftarkan instansi</template></span>
               </span>
               <span class="flex flex-wrap items-center gap-2 md:w-72 md:justify-end">
                 <StatusChip :value="school.mou.state" />

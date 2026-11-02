@@ -7,7 +7,6 @@ import { AppError } from '../../utils/app-error.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
 import * as audit from '../audit/audit.service.js';
 import * as notifications from '../notifications/notifications.service.js';
-import { hasActiveMou } from '../schools/mou.service.js';
 import * as settings from '../references/settings.service.js';
 import * as users from '../users/users.repository.js';
 import * as repository from './auth.repository.js';
@@ -56,9 +55,6 @@ export async function login(email, password, meta) {
   const user = await users.findByEmail(email);
   const valid = await argon2.verify(user?.passwordHash ?? await dummyHash, password);
   if (!user || !valid || !user.isActive) throw invalidLogin();
-  if (user.role === 'sekolah' && !user.emailVerifiedAt) {
-    throw new AppError('Email akun belum diverifikasi. Buka tautan verifikasi yang kami kirim ke email Anda.', 403, 'EMAIL_NOT_VERIFIED');
-  }
   if (!user.approvedAt) {
     throw new AppError('Akun Anda menunggu persetujuan HRD. Kami mengirim email setelah akun disetujui.', 403, 'ACCOUNT_PENDING');
   }
@@ -101,9 +97,9 @@ export async function me(userId, actor = null) {
   return profile;
 }
 
-// Akun demo: daftar akun yang bisa dipakai superadmin, dikelompokkan per peran. Akun siswa baru masuk daftar setelah
-// kata sandinya dibuat (email terverifikasi), supaya pendaftar yang belum aktif tidak memenuhi daftar.
-const needsVerifiedEmail = ['sekolah', 'siswa'];
+// Akun demo: daftar akun yang bisa dipakai superadmin, dikelompokkan per peran. Akun pemohon baru masuk daftar setelah
+// emailnya terverifikasi (kata sandi dibuat atau login Google), supaya pendaftar yang belum aktif tidak memenuhi daftar.
+const needsVerifiedEmail = ['pemohon'];
 const canBeUsed = (user) => user.isActive && user.approvedAt && (!needsVerifiedEmail.includes(user.role) || user.emailVerifiedAt);
 const forbiddenSwitch = () => new AppError('Peralihan akun hanya untuk akun superadmin demo.', 403, 'FORBIDDEN');
 
@@ -163,67 +159,12 @@ export async function forgotPassword(email) {
   await prisma.$transaction((tx) => sendPasswordLink(tx, user, { template: 'atur-ulang-kata-sandi', ttlMinutes }));
 }
 
-// Registrasi akun sekolah: email diverifikasi lewat tautan, lalu akun menunggu persetujuan HRD sebelum bisa masuk.
-export async function registerSchool({ schoolId, name, email, phone, password }) {
-  if (!await hasActiveMou(schoolId)) {
-    throw new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', [{ field: 'schoolId', message: 'Pilih sekolah yang memiliki MOU aktif.' }]);
-  }
-  if (await users.findByEmail(email)) {
-    throw new AppError('Email sudah terdaftar.', 409, 'CONFLICT', [{ field: 'email', message: 'Email sudah terdaftar. Masuk dengan email ini atau gunakan Lupa kata sandi.' }]);
-  }
-  const passwordHash = await hashPassword(password);
-  const ttlHours = await settings.get('verify_email_ttl_hours');
-  const token = generateToken();
-  await prisma.$transaction(async (tx) => {
-    const user = await users.create({ name, email, phone, role: 'sekolah', schoolId, passwordHash }, tx);
-    await repository.createSecureToken({
-      tokenHash: hashToken(token), purpose: 'verify_email', subjectType: 'user', subjectId: user.id,
-      expiresAt: new Date(Date.now() + ttlHours * 60 * 60 * 1000),
-    }, tx);
-    await notifications.enqueue(tx, {
-      recipient: email,
-      template: 'verifikasi-email',
-      data: { name, url: `${env.appBaseUrl}/verifikasi-email?token=${token}`, ttlHours },
-      relatedType: 'user',
-      relatedId: user.id,
-      sensitive: true,
-    });
-    await audit.log(tx, { entity: 'users', entityId: user.id, action: 'register', newValue: { role: 'sekolah', schoolId }, userId: user.id });
-  });
-}
-
-export async function verifyEmail(rawToken) {
-  const stored = await repository.findSecureToken(hashToken(rawToken), 'verify_email');
-  if (!stored || stored.usedAt || stored.expiresAt <= new Date()) {
-    throw new AppError('Tautan verifikasi sudah tidak berlaku. Daftar ulang atau hubungi HRD.', 400, 'TOKEN_INVALID');
-  }
-  await prisma.$transaction(async (tx) => {
-    await repository.markSecureTokenUsed(stored.id, tx);
-    await users.markEmailVerified(stored.subjectId, tx);
-    await notifyPendingSchool(tx, stored.subjectId);
-  });
-}
-
-// HRD diberi tahu ada akun sekolah yang menunggu persetujuan.
-async function notifyPendingSchool(tx, userId) {
-  const user = await users.findProfileById(userId, tx);
-  for (const hrd of await users.findActiveByRole('hrd', tx)) {
-    await notifications.enqueue(tx, {
-      recipient: hrd.email,
-      template: 'akun-sekolah-menunggu',
-      data: { name: hrd.name, pendaftar: user.name, email: user.email, sekolah: user.school?.name ?? '-', url: `${env.appBaseUrl}/akun-sekolah` },
-      relatedType: 'user',
-      relatedId: user.id,
-    });
-  }
-}
-
-// Masuk dengan Google hanya untuk siswa dan sekolah; staf tetap memakai email dan kata sandi (instruksi bagian 4).
-// Email Google yang belum terdaftar dibuatkan akun siswa. Google sudah memverifikasi email, jadi akun ditandai terverifikasi.
-// Hasil null: akun sekolah masih menunggu persetujuan HRD.
+// Masuk dengan Google hanya untuk pemohon; staf tetap memakai email dan kata sandi (instruksi bagian 4).
+// Email Google yang belum terdaftar dibuatkan akun pemohon. Google sudah memverifikasi email, jadi akun ditandai terverifikasi.
+// Hasil null: akun belum disetujui (tidak terjadi pada pemohon, tetapi tetap dijaga).
 export async function loginWithGoogle({ email, name }, meta) {
   const existing = await users.findByEmail(email);
-  if (existing && !['siswa', 'sekolah'].includes(existing.role)) {
+  if (existing && existing.role !== 'pemohon') {
     throw new AppError('Akun staf masuk dengan email dan kata sandi.', 403, 'GOOGLE_NOT_ALLOWED');
   }
   if (existing && !existing.isActive) throw new AppError('Akun ini nonaktif. Hubungi HRD.', 403, 'ACCOUNT_INACTIVE');
@@ -232,11 +173,10 @@ export async function loginWithGoogle({ email, name }, meta) {
     let user = existing;
     if (!user) {
       const now = new Date();
-      user = await users.create({ name, email, role: 'siswa', passwordHash, emailVerifiedAt: now, approvedAt: now }, tx);
-      await audit.log(tx, { entity: 'users', entityId: user.id, action: 'create', newValue: { role: 'siswa', via: 'google' }, userId: user.id });
+      user = await users.create({ name, email, role: 'pemohon', passwordHash, emailVerifiedAt: now, approvedAt: now }, tx);
+      await audit.log(tx, { entity: 'users', entityId: user.id, action: 'create', newValue: { role: 'pemohon', via: 'google' }, userId: user.id });
     } else if (!user.emailVerifiedAt) {
       await users.markEmailVerified(user.id, tx);
-      if (user.role === 'sekolah') await notifyPendingSchool(tx, user.id);
     }
     if (!user.approvedAt) return null;
     await users.updateLastLogin(user.id, tx);

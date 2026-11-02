@@ -91,12 +91,13 @@ async function main() {
   const { divisions, school } = await seedSampleReferences();
   const devPassword = process.env.SEED_DEV_PASSWORD;
   if (!devPassword) {
-    console.log('SEED_DEV_PASSWORD is empty, skipping sample hrd/divisi/sekolah accounts.');
+    console.log('SEED_DEV_PASSWORD is empty, skipping sample hrd/divisi/pemohon accounts.');
     return;
   }
   await seedUser({ email: 'hrd@epkl.test', name: 'Akun HRD Contoh', role: 'hrd', password: devPassword });
   await seedUser({ email: 'divisi@epkl.test', name: 'Akun Divisi Contoh', role: 'divisi', password: devPassword, divisionId: divisions[0].id });
-  await seedUser({ email: 'sekolah@epkl.test', name: 'Akun Sekolah Contoh', role: 'sekolah', password: devPassword, schoolId: school.id });
+  // Pemohon contoh: perwakilan instansi SMK Contoh (hanya instansi yang mendaftarkan PKL).
+  await seedUser({ email: 'sekolah@epkl.test', name: 'Akun Sekolah Contoh', role: 'pemohon', password: devPassword, schoolId: school.id });
   // Superadmin demo: berperan admin dan bisa beralih ke akun lain lewat strip Mode demo (perlu ROLE_SWITCH_ENABLED=true).
   await seedUser({ email: 'superadmin@epkl.test', name: 'Superadmin Demo', role: 'admin', password: devPassword, canSwitchRole: true });
 

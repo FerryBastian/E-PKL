@@ -5,7 +5,7 @@ import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
 import QuotaCard from '../../components/QuotaCard.vue';
-import StudentApplyDialog from '../../components/StudentApplyDialog.vue';
+import SchoolApplicationDialog from '../../components/SchoolApplicationDialog.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
@@ -41,19 +41,19 @@ onMounted(async () => {
 <template>
   <div class="flex flex-col gap-6">
     <p class="max-w-prose text-base text-teks-lembut">
-      Daftar penempatan PKL yang sedang menerima pendaftaran. Hanya siswa dari sekolah atau kampus yang memiliki MOU aktif dengan perusahaan yang bisa mendaftar.
+      Daftar penempatan PKL yang sedang menerima pendaftaran. Sekolah atau kampus mendaftarkan siswanya; instansi yang belum memiliki MOU tetap bisa mendaftar, dan MOU diselesaikan bersama HRD sebelum peserta diterima.
     </p>
     <p
       v-if="!auth.isAuthenticated"
       class="max-w-prose text-base text-teks-lembut"
     >
-      Mendaftarkan beberapa siswa sekaligus dari sekolah?
+      Pendaftaran dilakukan oleh sekolah atau kampus.
       <RouterLink
         :to="{ name: 'masuk' }"
         class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"
       >
-        Masuk dengan akun sekolah
-      </RouterLink>
+        Masuk dengan Google
+      </RouterLink> sebagai perwakilan instansi untuk mendaftarkan siswa.
     </p>
 
     <form
@@ -165,9 +165,9 @@ onMounted(async () => {
         </div>
       </template>
     </section>
-    <StudentApplyDialog
+    <SchoolApplicationDialog
       v-model:open="applying.open"
-      :quota="applying.quota"
+      :preset-quota="applying.quota?.id ?? null"
     />
   </div>
 </template>

@@ -98,7 +98,7 @@ describe('alur MOU berjalan', () => {
 
   it('hanya admin dan HRD yang boleh mengelola MOU', async () => {
     const school = await createSchool();
-    for (const role of ['divisi', 'sekolah']) {
+    for (const role of ['divisi', 'pemohon']) {
       const { token } = await loginAs(role);
       expect((await api().post(`/api/v1/schools/${school.id}/mou`).set(auth(token)).send({})).status).toBe(403);
       expect((await api().get('/api/v1/mou/expiring').set(auth(token))).status).toBe(403);

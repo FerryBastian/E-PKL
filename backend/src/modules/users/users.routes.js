@@ -13,9 +13,3 @@ router.patch('/:id', validate({ params: schema.idParams, body: schema.updateUser
 router.post('/:id/password-link', validate({ params: schema.idParams }), asyncHandler(controller.resendPasswordLink));
 export default router;
 
-// Persetujuan akun sekolah hasil registrasi mandiri (admin dan HRD).
-export const schoolAccountsRouter = Router();
-schoolAccountsRouter.use(authenticate, authorize('admin', 'hrd'));
-schoolAccountsRouter.get('/', asyncHandler(controller.listPendingSchoolAccounts));
-schoolAccountsRouter.post('/:id/approve', validate({ params: schema.idParams }), asyncHandler(controller.approveSchoolAccount));
-schoolAccountsRouter.post('/:id/reject', validate({ params: schema.idParams, body: schema.rejectBody }), asyncHandler(controller.rejectSchoolAccount));

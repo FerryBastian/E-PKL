@@ -110,13 +110,7 @@ const nextStep = {
       </section>
 
       <p class="text-base text-teks-lembut">
-        Punya akun siswa E-PKL? Pengajuan ini juga tampil setelah masuk, bersama jadwal interview dan tautan Zoom.
-        <RouterLink
-          :to="{ name: 'masuk', query: { redirect: '/pengajuan-saya' } }"
-          class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"
-        >
-          Masuk ke E-PKL
-        </RouterLink>
+        Simpan email ini. Jadwal interview dan hasil seleksi dikirim ke email yang sama, dan sekolah atau kampus Anda juga memantau pengajuan ini.
       </p>
     </div>
   </div>

@@ -149,7 +149,7 @@ describe('hak akses dan scoping', () => {
     expect((await api().post('/api/v1/requests').set(auth(ctx.hrd.token)).send(complete(ctx))).status).toBe(403);
     const { body } = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx));
     expect((await api().post(`/api/v1/requests/${body.data.id}/review`).set(auth(ctx.divisi.token)).send({ keputusan: 'disetujui' })).status).toBe(403);
-    const sekolah = await loginAs('sekolah');
+    const sekolah = await loginAs('pemohon');
     expect((await api().get('/api/v1/requests').set(auth(sekolah.token))).status).toBe(403);
   });
 });

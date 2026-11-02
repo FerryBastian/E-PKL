@@ -27,8 +27,8 @@ const notice = computed(() => {
 // Alasan dari backend setelah kembali dari Google (lihat googleCallback).
 const googleNotices = {
   'google-staf': { tone: 'info', text: 'Akun Admin, HRD, dan Divisi masuk dengan email dan kata sandi, bukan Google.' },
-  'google-menunggu': { tone: 'info', text: 'Email akun sekolah Anda sudah terverifikasi. Akun menunggu persetujuan HRD; kami mengirim email setelah disetujui.' },
-  'google-nonaktif': { tone: 'bahaya', text: 'Akun dengan email Google ini nonaktif. Hubungi HRD.' },
+  'google-menunggu': { tone: 'info', text: 'Akun ini belum bisa dipakai. Hubungi HRD.' },
+  'google-nonaktif': { tone: 'bahaya', text: 'Akun dengan email ini nonaktif. Siswa tidak perlu masuk: status dan form data diri dikirim lewat email. Perwakilan instansi silakan hubungi HRD.' },
   'google-batal': { tone: 'info', text: 'Masuk dengan Google dibatalkan.' },
   'google-gagal': { tone: 'bahaya', text: 'Masuk dengan Google gagal. Coba lagi, atau masuk dengan email dan kata sandi.' },
   'google-belum-aktif': { tone: 'info', text: 'Masuk dengan Google belum tersedia. Masuk dengan email dan kata sandi.' },
@@ -69,7 +69,7 @@ async function submit() {
 <template>
   <div class="max-w-md">
     <p class="mb-6 max-w-prose text-base text-teks-lembut">
-      Untuk HRD, Divisi, Admin, sekolah mitra, dan siswa pendaftar PKL. Akun siswa dibuat otomatis saat mendaftar; buat kata sandinya lewat tautan di email pendaftaran.
+      Untuk sekolah dan kampus yang mendaftarkan siswanya, serta Admin, HRD, dan Divisi. Perwakilan instansi masuk dengan Google tanpa perlu membuat akun, lalu mengisi identitas instansi sekali. Siswa tidak perlu masuk; status dan form data diri dikirim lewat email.
     </p>
 
     <InlineAlert
@@ -123,7 +123,7 @@ async function submit() {
             Masuk dengan Google
           </a>
           <p class="text-sm text-teks-lembut">
-            Untuk siswa dan sekolah mitra. Email Google yang belum terdaftar dibuatkan akun siswa.
+            Untuk guru, BKK, atau bagian kerja sama sekolah dan kampus. Akun dibuat otomatis saat pertama kali masuk.
           </p>
         </div>
         <p class="flex items-center gap-3 text-sm text-teks-lembut">
@@ -189,15 +189,6 @@ async function submit() {
     </form>
 
     <p class="mt-6 text-base text-teks-lembut">
-      Sekolah atau kampus mitra yang belum punya akun?
-      <RouterLink
-        :to="{ name: 'daftar-sekolah' }"
-        class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"
-      >
-        Daftarkan akun sekolah
-      </RouterLink>
-    </p>
-    <p class="text-base text-teks-lembut">
       Ingin tahu penempatan PKL yang sedang dibuka?
       <RouterLink
         :to="{ name: 'beranda-publik', hash: '#lowongan' }"
@@ -207,7 +198,7 @@ async function submit() {
       </RouterLink>
     </p>
     <p class="text-base text-teks-lembut">
-      Siswa yang belum membuat kata sandi atau tautannya sudah tidak berlaku?
+      Akun instansi tanpa Google dan belum punya kata sandi?
       <RouterLink
         :to="{ name: 'lupa-kata-sandi' }"
         class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"

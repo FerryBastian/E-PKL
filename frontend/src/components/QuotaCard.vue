@@ -12,15 +12,13 @@ const props = defineProps({
   quota: { type: Object, required: true },
   description: { type: String, default: null },
 });
-// Siswa yang sudah masuk mendaftar lewat dialog di halaman pemakai kartu ini, tanpa pindah halaman.
+// Akun instansi yang sudah masuk mendaftar lewat dialog di halaman pemakai kartu ini.
 defineEmits(['apply']);
 const soon = computed(() => closingSoon(props.quota.batasPendaftaran));
-// Sekolah mendaftarkan siswa lewat akunnya; pengunjung tanpa akun memakai halaman daftar mandiri.
+// Hanya instansi yang mendaftar; pengunjung membuka detail lowongan yang berisi ajakan masuk sebagai instansi.
 const auth = useAuthStore();
-const isSiswa = computed(() => auth.hasRole('siswa'));
-const apply = computed(() => (auth.hasRole('sekolah')
-  ? { to: { name: 'pendaftaran', query: { baru: '1', kuota: props.quota.id } }, label: 'Daftarkan siswa' }
-  : { to: { name: 'daftar-mandiri', params: { id: props.quota.id } }, label: 'Daftar mandiri' }));
+const isInstitution = computed(() => auth.hasRole('pemohon'));
+const detailRoute = computed(() => ({ name: isInstitution.value ? 'lowongan-siswa-detail' : 'lowongan-detail', params: { id: props.quota.id } }));
 </script>
 
 <template>
@@ -35,7 +33,7 @@ const apply = computed(() => (auth.hasRole('sekolah')
         class="text-xl font-semibold leading-snug"
       >
         <RouterLink
-          :to="{ name: 'lowongan-detail', params: { id: quota.id } }"
+          :to="detailRoute"
           class="hover:text-primer hover:underline hover:underline-offset-2"
         >
           {{ quota.division.name }}
@@ -89,25 +87,18 @@ const apply = computed(() => (auth.hasRole('sekolah')
     </div>
     <div class="mt-auto flex flex-wrap gap-2 border-t border-garis px-5 py-4 md:px-6">
       <RouterLink
-        :to="{ name: 'lowongan-detail', params: { id: quota.id } }"
+        :to="detailRoute"
         :class="buttonClasses('primary')"
       >
         Lihat detail dan daftar
       </RouterLink>
       <BaseButton
-        v-if="isSiswa"
+        v-if="isInstitution"
         variant="secondary"
         @click="$emit('apply', quota)"
       >
         Daftar
       </BaseButton>
-      <RouterLink
-        v-else
-        :to="apply.to"
-        :class="buttonClasses('secondary')"
-      >
-        {{ apply.label }}
-      </RouterLink>
     </div>
   </article>
 </template>

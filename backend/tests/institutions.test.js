@@ -1,0 +1,163 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { env } from '../src/config/env.js';
+import { prisma } from '../src/config/prisma.js';
+import { clearLookupCache } from '../src/modules/institutions/lookup.js';
+import { addDays, today } from '../src/utils/dates.js';
+import { api, auth, createFile, createMou, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+
+const original = { ...env.institutionLookup };
+beforeEach(async () => {
+  await resetDb();
+  clearLookupCache();
+  env.institutionLookup = { apiIndonesiaKey: '', freeSchoolLookup: true };
+});
+afterEach(() => {
+  env.institutionLookup = original;
+  vi.restoreAllMocks();
+});
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const mine = (token) => api().get('/api/v1/my/institution').set(auth(token));
+const save = (token, body) => api().put('/api/v1/my/institution').set(auth(token)).send(body);
+const manual = { name: 'SMK Harapan Baru', type: 'smk', address: 'Jl. Melati 5', city: 'Kota Salatiga', province: 'Jawa Tengah' };
+
+describe('pencarian data sekolah dan kampus', () => {
+  it('tanpa key API Indonesia: sekolah dari API komunitas (dirapikan dan disimpan sementara), kampus diisi manual', async () => {
+    const { token } = await loginAs('pemohon');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({
+      dataSekolah: [{
+        npsn: '20328460', sekolah: 'SMKN 2 SALATIGA', bentuk: 'SMK', status: 'N', alamat_jalan: 'JL. PARIKESIT KEL. DUKUH',
+        kecamatan: 'Kec. Sidomukti', kabupaten_kota: 'Kota Salatiga', propinsi: 'Prov. Jawa Tengah',
+      }],
+    }));
+    const res = await api().get('/api/v1/my/institution/search').query({ jenis: 'sekolah', q: 'smkn 2 salatiga' }).set(auth(token));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      source: 'komunitas',
+      items: [{
+        kind: 'sekolah', id: '20328460', npsn: '20328460', kampusId: null, name: 'SMKN 2 SALATIGA', jenis: 'SMK', type: 'smk', status: 'Negeri',
+        address: 'JL. PARIKESIT KEL. DUKUH', city: 'Kota Salatiga', province: 'Jawa Tengah', complete: true,
+      }],
+    });
+    expect(String(fetchMock.mock.calls[0][0])).toContain('api-sekolah-indonesia.vercel.app/sekolah/s?sekolah=smkn%202%20salatiga');
+    await api().get('/api/v1/my/institution/search').query({ jenis: 'sekolah', q: 'SMKN 2  Salatiga' }).set(auth(token));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // "SMK Negeri" dicari sebagai "SMKN"; bila kosong, ketikan asli dicoba.
+    fetchMock.mockResolvedValueOnce(json({ dataSekolah: [] })).mockResolvedValueOnce(json({ dataSekolah: [] }));
+    await api().get('/api/v1/my/institution/search').query({ jenis: 'sekolah', q: 'SMK Negeri 9 Salatiga' }).set(auth(token));
+    expect(String(fetchMock.mock.calls.at(-2)[0])).toContain('sekolah=SMKN%209%20Salatiga');
+    expect(String(fetchMock.mock.calls.at(-1)[0])).toContain('sekolah=SMK%20Negeri%209%20Salatiga');
+
+    const campus = await api().get('/api/v1/my/institution/search').query({ jenis: 'kampus', q: 'politeknik' }).set(auth(token));
+    expect(campus.body.data).toEqual({ source: null, items: [] });
+    expect((await api().get('/api/v1/my/institution/search').query({ jenis: 'sekolah', q: 'sm' }).set(auth(token))).status).toBe(400);
+  });
+
+  it('dengan key: API Indonesia dipanggil dengan x-api-key; detail sekolah melengkapi alamat dan wilayah', async () => {
+    env.institutionLookup = { apiIndonesiaKey: 'aip_live_uji', freeSchoolLookup: true };
+    const { token } = await loginAs('pemohon');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (String(url).includes('/sekolah/search') || String(url).includes('/sekolah?q=')) return json({ data: [{ npsn: '20219557', name: 'SMA NEGERI 3 BANDUNG', jenis: 'SMA', status: 'Negeri' }] });
+      if (String(url).includes('/sekolah/20219557')) {
+        return json({ data: { npsn: '20219557', name: 'SMA NEGERI 3 BANDUNG', jenis: 'SMA', status: 'Negeri', address: 'Jl. Belitung No. 8', province_name: 'JAWA BARAT', regency_name: 'KOTA BANDUNG' } });
+      }
+      return json({ data: [{ id: 'pt_001', name: 'INSTITUT TEKNOLOGI BANDUNG', jenis: 'institut', kelompok: 'PTN', address: 'Jl. Ganesha No. 10', province_name: 'JAWA BARAT', regency_name: 'KOTA BANDUNG' }] });
+    });
+    const school = await api().get('/api/v1/my/institution/search').query({ jenis: 'sekolah', q: 'sma negeri 3' }).set(auth(token));
+    expect(school.body.data.source).toBe('apiindonesia');
+    expect(school.body.data.items[0]).toMatchObject({ npsn: '20219557', type: 'sma', complete: false, city: null });
+    expect(fetchMock.mock.calls[0][1].headers['x-api-key']).toBe('aip_live_uji');
+
+    const byNpsn = await api().get('/api/v1/my/institution/search').query({ jenis: 'sekolah', q: '20219557' }).set(auth(token));
+    expect(byNpsn.status).toBe(200);
+    expect(String(fetchMock.mock.calls.at(-1)[0])).toContain('/sekolah?q=20219557&per_page=20');
+
+    const detail = await api().get('/api/v1/my/institution/detail').query({ jenis: 'sekolah', id: '20219557' }).set(auth(token));
+    expect(detail.body.data).toMatchObject({ address: 'Jl. Belitung No. 8', city: 'KOTA BANDUNG', province: 'JAWA BARAT', complete: true });
+
+    const campus = await api().get('/api/v1/my/institution/search').query({ jenis: 'kampus', q: 'teknologi bandung' }).set(auth(token));
+    expect(campus.body.data.items[0]).toMatchObject({ kind: 'kampus', kampusId: 'pt_001', type: 'lainnya', address: 'Jl. Ganesha No. 10', complete: true });
+  });
+
+  it('sumber data gagal atau lambat: 503 supaya pengguna mengisi manual; staf tidak punya akses', async () => {
+    const { token } = await loginAs('pemohon');
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('timeout'));
+    const res = await api().get('/api/v1/my/institution/search').query({ jenis: 'sekolah', q: 'smk negeri' }).set(auth(token));
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('LOOKUP_UNAVAILABLE');
+    const hrd = await loginAs('hrd');
+    expect((await mine(hrd.token)).status).toBe(403);
+  });
+});
+
+describe('identitas instansi akun pemohon', () => {
+  it('isian manual membuat instansi baru tanpa MOU, menautkan akun, dan memberi tahu HRD', async () => {
+    await createUser('hrd', { email: 'hrd@uji.test' });
+    const { token, user } = await loginAs('pemohon', { name: 'Bu Sari' });
+    expect((await mine(token)).body.data).toMatchObject({ school: null, locked: false, lookup: { sekolah: 'komunitas', kampus: null } });
+
+    const res = await save(token, { ...manual, npsn: '' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.school).toMatchObject({ name: 'SMK Harapan Baru', city: 'Kota Salatiga', npsn: null, mouAktif: false });
+    const school = await prisma.school.findFirst({ where: { name: 'SMK Harapan Baru' } });
+    expect(school).toMatchObject({ selfRegistered: true, createdBy: user.id, contactName: 'Bu Sari', contactEmail: user.email });
+    expect((await prisma.user.findUnique({ where: { id: user.id } })).schoolId).toBe(school.id);
+    const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: 'hrd@uji.test' } });
+    expect(mail.subject).toBe('Instansi baru mendaftar: SMK Harapan Baru');
+    expect(mail.body).toContain(`/sekolah/${school.id}`);
+
+    // Profil sesi ikut memuat instansi, dipakai frontend untuk berhenti mengarahkan ke form identitas.
+    expect((await api().get('/api/v1/auth/me').set(auth(token))).body.data.school).toMatchObject({ id: school.id });
+  });
+
+  it('akun lain dengan NPSN yang sama memakai instansi yang sama; instansi buatan HRD dicocokkan lewat nama', async () => {
+    await createUser('hrd', { email: 'hrd@uji.test' });
+    const first = await loginAs('pemohon');
+    await save(first.token, { ...manual, npsn: '20328460' });
+    const second = await loginAs('pemohon');
+    await save(second.token, { ...manual, name: 'SMKN 2 Salatiga (ditulis lain)', npsn: '20328460' });
+    expect(await prisma.school.count({ where: { npsn: '20328460' } })).toBe(1);
+    expect(await prisma.notificationOutbox.count({ where: { recipient: 'hrd@uji.test' } })).toBe(1);
+
+    const existing = await createSchool({ name: 'SMK Bermou' });
+    await createMou(existing.id, { tanggalMulai: addDays(today(), -10), tanggalBerakhir: addDays(today(), 300) });
+    const third = await loginAs('pemohon');
+    const res = await save(third.token, { ...manual, name: 'smk bermou', npsn: '20111111' });
+    expect(res.body.data.school).toMatchObject({ id: existing.id, name: 'SMK Bermou', npsn: '20111111', mouAktif: true });
+    expect(await prisma.school.count()).toBe(2);
+  });
+
+  it('validasi isian dan instansi terkunci setelah akun mengirim pengajuan', async () => {
+    const { token, user } = await loginAs('pemohon');
+    const invalid = await save(token, { ...manual, npsn: '123', type: '', city: '' });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.error.details).toEqual(expect.arrayContaining([
+      { field: 'npsn', message: 'NPSN terdiri dari 8 angka.' },
+      { field: 'type', message: 'Pilih jenis instansi.' },
+      { field: 'city', message: 'Wajib diisi.' },
+    ]));
+
+    await save(token, manual);
+    const school = await prisma.school.findFirst({ where: { name: manual.name } });
+    const division = await prisma.division.create({ data: { name: 'Produksi' } });
+    const pic = await createUser('divisi', { divisionId: division.id });
+    const quota = await prisma.placementRequest.create({
+      data: {
+        nomor: 'REQ-2099-0001', divisionId: division.id, picUserId: pic.id, jumlah: 1, jenis: 'rutin', status: 'dibuka', alasan: 'x',
+        periodeMulai: new Date(), periodeSelesai: new Date(), batasPendaftaran: new Date(),
+      },
+    });
+    const surat = await createFile('surat_pengajuan');
+    await prisma.application.create({
+      data: {
+        noRegistrasi: 'REG-2099-0001', requestId: quota.id, schoolId: school.id, source: 'sekolah', submittedByUserId: user.id,
+        contactName: 'x', contactEmail: 'x@uji.test', contactPhone: '0811', suratPengajuanFileId: surat.id,
+      },
+    });
+    expect((await mine(token)).body.data.locked).toBe(true);
+    const res = await save(token, { ...manual, name: 'SMK Lain' });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('INVALID_STATE');
+  });
+});

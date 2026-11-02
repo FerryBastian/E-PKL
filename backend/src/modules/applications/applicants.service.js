@@ -10,6 +10,7 @@ import * as participants from '../participants/participants.repository.js';
 import { sendDataLink } from '../participants/participants.service.js';
 import * as references from '../references/references.repository.js';
 import { markFulfilled } from '../requests/requests.service.js';
+import { hasActiveMou } from '../schools/mou.service.js';
 import * as repository from './applicants.repository.js';
 
 // State machine instruksi 6.2: status asal → status tujuan yang sah.
@@ -76,7 +77,9 @@ export async function get(id) {
   const applicant = await getOr404(id);
   const filled = await participants.countByRequest(applicant.application.request.id);
   const letterList = applicant.participant ? await letters.forParticipant(applicant.participant.id) : [];
-  return { ...applicant, kuota: { jumlah: applicant.application.request.jumlah, terisi: filled }, letters: letterList };
+  // Instansi tanpa MOU aktif tetap boleh mendaftar; detail menandainya supaya HRD menyelesaikan MOU sebelum menerima.
+  const mouAktif = await hasActiveMou(applicant.application.school.id);
+  return { ...applicant, mouAktif, kuota: { jumlah: applicant.application.request.jumlah, terisi: filled }, letters: letterList };
 }
 
 // Menjadwalkan interview pertama (Pengajuan Masuk → Interview) atau menjadwal ulang. Jadwal lama yang belum terlaksana
@@ -144,6 +147,10 @@ export async function accept(id, body, user) {
   const result = await prisma.$transaction(async (tx) => {
     const applicant = await getOr404(id, tx);
     assertTransition(applicant.status, 'diterima');
+    // Pendaftaran tidak mensyaratkan MOU, tetapi penerimaan peserta mensyaratkannya (instruksi 7.2).
+    if (!await hasActiveMou(applicant.application.school.id, undefined, tx)) {
+      throw new AppError(`${applicant.application.school.name} belum memiliki MOU aktif. Selesaikan MOU dengan instansi ini sebelum menerima peserta.`, 409, 'MOU_INACTIVE');
+    }
     const request = await repository.lockRequest(applicant.application.request.id, tx);
     if (request.status !== 'dibuka') throw new AppError('Kuota ini sudah terpenuhi atau tidak dibuka.', 409, 'QUOTA_FULL');
     const filled = await participants.countByRequest(request.id, tx);

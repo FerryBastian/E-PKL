@@ -48,11 +48,6 @@ export const settingDefinitions = {
     description: 'Masa berlaku tautan atur kata sandi untuk akun baru (jam).',
     schema: z.number().int().min(1).max(336),
   },
-  verify_email_ttl_hours: {
-    value: 48,
-    description: 'Masa berlaku tautan verifikasi email akun sekolah (jam).',
-    schema: z.number().int().min(1).max(336),
-  },
   status_link_ttl_days: {
     value: 365,
     description: 'Masa berlaku tautan cek status pengajuan untuk siswa (hari).',

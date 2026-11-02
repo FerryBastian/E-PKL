@@ -53,7 +53,7 @@ const place = (a) => [a.application.request.division.name, a.application.request
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
     <PageIntro
-      description="Master List Pengajuan: semua pelamar dari sekolah dan siswa mandiri. Jadwalkan interview untuk Pengajuan Masuk, lalu terima atau tolak setelah interview."
+      description="Master List Pengajuan: semua pelamar yang didaftarkan sekolah dan kampus. Jadwalkan interview untuk Pengajuan Masuk, lalu terima atau tolak setelah interview."
     />
 
     <section

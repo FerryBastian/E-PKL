@@ -17,8 +17,8 @@ import { divisionsRouter, majorsRouter, workshopsRouter } from './modules/refere
 import settingsRoutes from './modules/references/settings.routes.js';
 import { mouRouter, proposalsRouter, schoolsRouter } from './modules/schools/schools.routes.js';
 import requestsRoutes from './modules/requests/requests.routes.js';
-import studentPortalRoutes from './modules/student-portal/student-portal.routes.js';
-import usersRoutes, { schoolAccountsRouter } from './modules/users/users.routes.js';
+import institutionsRoutes from './modules/institutions/institutions.routes.js';
+import usersRoutes from './modules/users/users.routes.js';
 
 const router = Router();
 // Daftar mount juga dibaca scripts/openapi.js untuk menyusun dokumentasi API.
@@ -28,7 +28,6 @@ export const mounts = [
   ['/files', filesRoutes],
   ['/settings', settingsRoutes],
   ['/users', usersRoutes],
-  ['/school-accounts', schoolAccountsRouter],
   ['/divisions', divisionsRouter],
   ['/workshops', workshopsRouter],
   ['/majors', majorsRouter],
@@ -50,7 +49,7 @@ export const mounts = [
   ['/notifications', notificationsRoutes],
   ['/audit-logs', auditRoutes],
   ['/dashboard', dashboardRoutes],
-  ['/my', studentPortalRoutes],
+  ['/my', institutionsRoutes],
 ];
 for (const [path, mounted] of mounts) router.use(path, mounted);
 export default router;

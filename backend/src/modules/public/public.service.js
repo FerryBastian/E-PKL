@@ -5,7 +5,6 @@ import * as participants from '../participants/participants.repository.js';
 import * as references from '../references/references.repository.js';
 import * as settings from '../references/settings.service.js';
 import * as requests from '../requests/requests.repository.js';
-import * as schools from '../schools/schools.repository.js';
 
 const openWhere = () => ({ status: 'dibuka', batasPendaftaran: { gte: fromDateString(today()) } });
 
@@ -83,6 +82,3 @@ export async function companyProfile() {
   const { name, address, city, mapsUrl = null } = await settings.get('company_profile');
   return { name, address, city, mapsUrl };
 }
-
-// Nama sekolah ber-MOU aktif untuk pilihan asal sekolah di pendaftaran mandiri (disetujui untuk publik).
-export const schoolsWithActiveMou = () => schools.findWithActiveMou(fromDateString(today()));

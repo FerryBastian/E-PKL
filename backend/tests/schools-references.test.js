@@ -43,7 +43,7 @@ describe('sekolah', () => {
   });
 
   it('divisi dan sekolah tidak bisa membuka data sekolah', async () => {
-    for (const role of ['divisi', 'sekolah']) {
+    for (const role of ['divisi', 'pemohon']) {
       const { token } = await loginAs(role);
       expect((await api().get('/api/v1/schools').set(auth(token))).status).toBe(403);
     }

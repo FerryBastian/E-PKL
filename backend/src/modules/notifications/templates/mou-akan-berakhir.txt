@@ -2,7 +2,7 @@ Subjek: {{jumlah}} MOU sekolah akan berakhir
 
 Halo {{name}},
 
-MOU berikut akan berakhir dalam waktu dekat. Siapkan perpanjangan atau proposal MOU baru, karena pendaftaran PKL dari sekolah tanpa MOU aktif akan ditolak sistem.
+MOU berikut akan berakhir dalam waktu dekat. Siapkan perpanjangan atau proposal MOU baru, karena peserta dari sekolah tanpa MOU aktif tidak bisa diterima.
 
 {{daftar}}
 

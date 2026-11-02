@@ -15,8 +15,6 @@ router.get('/switch-targets', authenticate, asyncHandler(controller.switchTarget
 router.post('/switch', authenticate, validate({ body: schema.switchBody }), asyncHandler(controller.switchAccount));
 router.post('/forgot-password', passwordResetLimiter, validate({ body: schema.forgotPasswordBody }), asyncHandler(controller.forgotPassword));
 router.post('/reset-password', passwordResetLimiter, validate({ body: schema.resetPasswordBody }), asyncHandler(controller.resetPassword));
-router.post('/register-sekolah', passwordResetLimiter, validate({ body: schema.registerSchoolBody }), asyncHandler(controller.registerSchool));
-router.post('/verify-email', passwordResetLimiter, validate({ body: schema.tokenBody }), asyncHandler(controller.verifyEmail));
 router.get('/options', publicLimiter, asyncHandler(controller.options));
 router.get('/google', loginLimiter, asyncHandler(controller.googleStart));
 router.get('/google/callback', loginLimiter, asyncHandler(controller.googleCallback));

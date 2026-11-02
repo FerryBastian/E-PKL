@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/config/prisma.js';
 import { addDays, today } from '../src/utils/dates.js';
-import { PASSWORD, api, auth, createMou, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+import { api, auth, createMou, createSchool, createUser, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 const YEAR = T.slice(0, 4);
@@ -25,8 +25,9 @@ async function setup() {
   const school = await createSchool({ name: 'SMK Bermou' });
   await createMou(school.id, { tanggalMulai: addDays(T, -10), tanggalBerakhir: addDays(T, 300) });
   const noMou = await createSchool({ name: 'SMK Tanpa Mou' });
-  const sekolah = await loginAs('sekolah', { schoolId: school.id });
-  return { division, mesin, akuntansi, quota, school, noMou, sekolah };
+  // Pemohon: perwakilan instansi yang sudah menautkan akunnya ke sekolah lewat form identitas, tanpa persetujuan HRD.
+  const pemohon = await loginAs('pemohon', { schoolId: school.id });
+  return { division, mesin, akuntansi, quota, school, noMou, pemohon };
 }
 
 async function uploadSurat(token) {
@@ -39,53 +40,11 @@ const schoolBody = (ctx, suratFileId, students) => ({
   requestId: ctx.quota.id, contactName: 'Bu Guru', contactEmail: 'guru@smk.test', contactPhone: '0811111111', suratFileId, students,
 });
 
-describe('registrasi akun sekolah', () => {
-  it('daftar, verifikasi email, menunggu persetujuan HRD, lalu bisa masuk', async () => {
-    const ctx = await setup();
-    const hrd = await loginAs('hrd');
-    const body = { schoolId: ctx.school.id, name: 'Pak Admin Sekolah', email: 'tu@bermou.test', phone: '0812 3456 789', password: 'sandi-sekolah-1' };
-    expect((await api().post('/api/v1/auth/register-sekolah').send({ ...body, schoolId: ctx.noMou.id })).status).toBe(400);
-    expect((await api().post('/api/v1/auth/register-sekolah').send(body)).status).toBe(201);
-    expect((await api().post('/api/v1/auth/register-sekolah').send(body)).status).toBe(409);
-
-    const login = () => api().post('/api/v1/auth/login').send({ email: body.email, password: body.password });
-    expect((await login()).body.error.code).toBe('EMAIL_NOT_VERIFIED');
-
-    const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: body.email } });
-    expect(mail.subject).toBe('Verifikasi email akun sekolah E-PKL');
-    const token = mail.body.match(/token=([\w-]+)/)[1];
-    expect((await api().post('/api/v1/auth/verify-email').send({ token })).status).toBe(200);
-    expect((await api().post('/api/v1/auth/verify-email').send({ token })).status).toBe(400);
-    expect((await login()).body.error.code).toBe('ACCOUNT_PENDING');
-    expect(await prisma.notificationOutbox.count({ where: { recipient: hrd.user.email, subject: { startsWith: 'Akun sekolah menunggu persetujuan' } } })).toBe(1);
-
-    const pending = await api().get('/api/v1/school-accounts').set(auth(hrd.token));
-    expect(pending.body.data).toHaveLength(1);
-    expect(pending.body.data[0]).toMatchObject({ email: body.email, school: { name: 'SMK Bermou' } });
-    expect((await api().post(`/api/v1/school-accounts/${pending.body.data[0].id}/approve`).set(auth(hrd.token))).status).toBe(200);
-    expect((await login()).status).toBe(200);
-    expect((await api().get('/api/v1/school-accounts').set(auth(hrd.token))).body.data).toHaveLength(0);
-  });
-
-  it('akun yang ditolak tidak bisa masuk dan menerima alasan', async () => {
-    const ctx = await setup();
-    const hrd = await loginAs('hrd');
-    const user = await createUser('sekolah', { schoolId: ctx.school.id, approvedAt: null, email: 'palsu@uji.test' });
-    const divisi = await loginAs('divisi');
-    expect((await api().post(`/api/v1/school-accounts/${user.id}/reject`).set(auth(divisi.token)).send({ alasan: 'x' })).status).toBe(403);
-    expect((await api().post(`/api/v1/school-accounts/${user.id}/reject`).set(auth(hrd.token)).send({})).status).toBe(400);
-    expect((await api().post(`/api/v1/school-accounts/${user.id}/reject`).set(auth(hrd.token)).send({ alasan: 'Bukan staf sekolah.' })).status).toBe(200);
-    const res = await api().post('/api/v1/auth/login').send({ email: 'palsu@uji.test', password: PASSWORD });
-    expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
-    expect((await prisma.notificationOutbox.findFirst({ where: { recipient: 'palsu@uji.test' } })).body).toContain('Bukan staf sekolah.');
-  });
-});
-
-describe('pendaftaran oleh sekolah', () => {
+describe('pendaftaran jalur sekolah oleh pemohon', () => {
   it('banyak siswa, nomor registrasi, bukti ke pemohon, tautan status ke setiap siswa', async () => {
     const ctx = await setup();
-    const fileId = await uploadSurat(ctx.sekolah.token);
-    const res = await api().post('/api/v1/applications').set(auth(ctx.sekolah.token))
+    const fileId = await uploadSurat(ctx.pemohon.token);
+    const res = await api().post('/api/v1/applications').set(auth(ctx.pemohon.token))
       .send(schoolBody(ctx, fileId, [student(ctx), student(ctx, { nama: 'Siti', nisnNim: '0098765432', email: 'siti@uji.test' })]));
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ noRegistrasi: `REG-${YEAR}-0001`, source: 'sekolah', schoolId: ctx.school.id });
@@ -103,21 +62,38 @@ describe('pendaftaran oleh sekolah', () => {
     expect(await prisma.auditLog.count({ where: { entity: 'applications', action: 'create' } })).toBe(1);
   });
 
-  it('ditolak jika sekolah tidak punya MOU aktif', async () => {
+  it('pilihan yang belum diisi diberi pesan yang menyebut apa yang perlu dipilih', async () => {
     const ctx = await setup();
-    const other = await loginAs('sekolah', { schoolId: ctx.noMou.id });
-    const fileId = await uploadSurat(other.token);
-    const res = await api().post('/api/v1/applications').set(auth(other.token)).send(schoolBody(ctx, fileId, [student(ctx)]));
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('MOU_INACTIVE');
-    expect(res.body.message).toMatch(/belum memiliki MOU aktif/);
-    expect(await prisma.application.count()).toBe(0);
+    const res = await api().post('/api/v1/applications').set(auth(ctx.pemohon.token)).send({
+      ...schoolBody(ctx, null, [student(ctx, { majorId: null })]), requestId: null,
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toEqual(expect.arrayContaining([
+      { field: 'requestId', message: 'Pilih kuota.' },
+      { field: 'suratFileId', message: 'Unggah surat pengajuan resmi dari sekolah.' },
+      { field: 'students.0.majorId', message: 'Pilih jurusan.' },
+    ]));
+  });
+
+  it('instansi tanpa MOU aktif tetap bisa mendaftar dan ditandai; akun tanpa instansi ditolak', async () => {
+    const ctx = await setup();
+    const noMou = await loginAs('pemohon', { schoolId: ctx.noMou.id });
+    const fileId = await uploadSurat(noMou.token);
+    const res = await api().post('/api/v1/applications').set(auth(noMou.token)).send(schoolBody(ctx, fileId, [student(ctx)]));
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ schoolId: ctx.noMou.id, mouAktif: false });
+
+    const tanpaInstansi = await loginAs('pemohon');
+    const surat = await uploadSurat(tanpaInstansi.token);
+    const rejected = await api().post('/api/v1/applications').set(auth(tanpaInstansi.token)).send(schoolBody(ctx, surat, [student(ctx, { nisnNim: '0099999999', email: 'lain@uji.test' })]));
+    expect(rejected.status).toBe(409);
+    expect(rejected.body.error.code).toBe('INSTITUTION_REQUIRED');
   });
 
   it('ditolak jika kuota belum dibuka, batas lewat, atau sudah terpenuhi', async () => {
     const ctx = await setup();
-    const fileId = await uploadSurat(ctx.sekolah.token);
-    const send = () => api().post('/api/v1/applications').set(auth(ctx.sekolah.token)).send(schoolBody(ctx, fileId, [student(ctx)]));
+    const fileId = await uploadSurat(ctx.pemohon.token);
+    const send = () => api().post('/api/v1/applications').set(auth(ctx.pemohon.token)).send(schoolBody(ctx, fileId, [student(ctx)]));
     await prisma.placementRequest.update({ where: { id: ctx.quota.id }, data: { status: 'disetujui' } });
     expect((await send()).body.error.code).toBe('QUOTA_CLOSED');
     await prisma.placementRequest.update({ where: { id: ctx.quota.id }, data: { status: 'dibuka', batasPendaftaran: d(addDays(T, -1)) } });
@@ -130,8 +106,8 @@ describe('pendaftaran oleh sekolah', () => {
 
   it('ditolak jika jurusan tidak sesuai kuota, NISN ganda, atau sudah punya pengajuan aktif', async () => {
     const ctx = await setup();
-    const fileId = await uploadSurat(ctx.sekolah.token);
-    const wrongMajor = await api().post('/api/v1/applications').set(auth(ctx.sekolah.token))
+    const fileId = await uploadSurat(ctx.pemohon.token);
+    const wrongMajor = await api().post('/api/v1/applications').set(auth(ctx.pemohon.token))
       .send(schoolBody(ctx, fileId, [student(ctx, { majorId: ctx.akuntansi.id }), student(ctx, { email: 'lain@uji.test' })]));
     expect(wrongMajor.status).toBe(400);
     expect(wrongMajor.body.error.details).toEqual([
@@ -139,33 +115,35 @@ describe('pendaftaran oleh sekolah', () => {
       { field: 'students.1.nisnNim', message: 'NISN/NIM sama dengan siswa baris 1.' },
     ]);
 
-    expect((await api().post('/api/v1/applications').set(auth(ctx.sekolah.token)).send(schoolBody(ctx, fileId, [student(ctx)]))).status).toBe(201);
-    const again = await api().post('/api/v1/applications').set(auth(ctx.sekolah.token)).send(schoolBody(ctx, fileId, [student(ctx)]));
+    expect((await api().post('/api/v1/applications').set(auth(ctx.pemohon.token)).send(schoolBody(ctx, fileId, [student(ctx)]))).status).toBe(201);
+    const again = await api().post('/api/v1/applications').set(auth(ctx.pemohon.token)).send(schoolBody(ctx, fileId, [student(ctx)]));
     expect(again.status).toBe(400);
     expect(again.body.error.details[0]).toEqual({ field: 'students.0.nisnNim', message: `Siswa ini sudah punya pengajuan aktif pada kuota yang sama (REG-${YEAR}-0001-01).` });
 
     await prisma.applicationStudent.updateMany({ data: { status: 'ditolak' } });
-    expect((await api().post('/api/v1/applications').set(auth(ctx.sekolah.token)).send(schoolBody(ctx, fileId, [student(ctx)]))).status).toBe(201);
+    expect((await api().post('/api/v1/applications').set(auth(ctx.pemohon.token)).send(schoolBody(ctx, fileId, [student(ctx)]))).status).toBe(201);
   });
 
-  it('surat harus diunggah akun sekolah yang sama', async () => {
+  it('surat harus diunggah akun pemohon yang sama', async () => {
     const ctx = await setup();
     const hrd = await loginAs('hrd');
     const othersFile = await uploadSurat(hrd.token);
-    const res = await api().post('/api/v1/applications').set(auth(ctx.sekolah.token)).send(schoolBody(ctx, othersFile, [student(ctx)]));
+    const res = await api().post('/api/v1/applications').set(auth(ctx.pemohon.token)).send(schoolBody(ctx, othersFile, [student(ctx)]));
     expect(res.status).toBe(400);
     expect(res.body.error.details[0].field).toBe('suratFileId');
   });
 
-  it('sekolah hanya melihat pengajuannya; HRD melihat semua; divisi tidak punya akses', async () => {
+  it('akun instansi yang sama berbagi pengajuan; instansi lain tidak melihat; HRD melihat semua; divisi tidak punya akses', async () => {
     const ctx = await setup();
-    const fileId = await uploadSurat(ctx.sekolah.token);
-    const { body } = await api().post('/api/v1/applications').set(auth(ctx.sekolah.token)).send(schoolBody(ctx, fileId, [student(ctx)]));
-    const otherSchool = await createSchool();
-    const other = await loginAs('sekolah', { schoolId: otherSchool.id });
+    const fileId = await uploadSurat(ctx.pemohon.token);
+    const { body } = await api().post('/api/v1/applications').set(auth(ctx.pemohon.token)).send(schoolBody(ctx, fileId, [student(ctx)]));
+    const colleague = await loginAs('pemohon', { schoolId: ctx.school.id });
+    expect((await api().get('/api/v1/applications').set(auth(colleague.token))).body.meta.total).toBe(1);
+    expect((await api().get(`/api/v1/applications/${body.data.id}`).set(auth(colleague.token))).status).toBe(200);
+    const other = await loginAs('pemohon', { schoolId: ctx.noMou.id });
     expect((await api().get('/api/v1/applications').set(auth(other.token))).body.meta.total).toBe(0);
     expect((await api().get(`/api/v1/applications/${body.data.id}`).set(auth(other.token))).status).toBe(404);
-    expect((await api().get(`/api/v1/applications/${body.data.id}`).set(auth(ctx.sekolah.token))).status).toBe(200);
+    expect((await api().get(`/api/v1/applications/${body.data.id}`).set(auth(ctx.pemohon.token))).status).toBe(200);
     const hrd = await loginAs('hrd');
     expect((await api().get('/api/v1/applications').set(auth(hrd.token))).body.meta.total).toBe(1);
     const divisi = await loginAs('divisi');
@@ -173,19 +151,11 @@ describe('pendaftaran oleh sekolah', () => {
   });
 });
 
-describe('pendaftaran siswa mandiri dan cek status', () => {
-  const apply = (ctx, extra = {}) => {
-    const fields = { requestId: ctx.quota.id, schoolId: ctx.school.id, ...student(ctx), ...extra };
-    let req = api().post('/api/v1/public/applications');
-    for (const [key, value] of Object.entries(fields)) req = req.field(key, String(value));
-    return req.attach('surat', png, 'surat.png');
-  };
-
-  it('tanpa login: nomor registrasi, bukti berisi tautan status, halaman status tanpa data pribadi', async () => {
+describe('siswa hanya lewat halaman publik', () => {
+  it('setiap siswa menerima tautan status; halaman status tanpa data pribadi; tidak ada akun siswa', async () => {
     const ctx = await setup();
-    const res = await apply(ctx);
-    expect(res.status).toBe(201);
-    expect(res.body.data).toEqual({ noRegistrasi: `REG-${YEAR}-0001`, noRegistrasiPeserta: `REG-${YEAR}-0001-01`, email: 'budi@uji.test', akun: 'baru' });
+    const fileId = await uploadSurat(ctx.pemohon.token);
+    expect((await api().post('/api/v1/applications').set(auth(ctx.pemohon.token)).send(schoolBody(ctx, fileId, [student(ctx)]))).status).toBe(201);
     const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: 'budi@uji.test' } });
     expect(mail.payload.sensitive).toBe(true);
     const token = mail.body.match(/\/status\/([\w-]+)/)[1];
@@ -197,26 +167,13 @@ describe('pendaftaran siswa mandiri dan cek status', () => {
     });
     expect(JSON.stringify(status.body)).not.toMatch(/0012345678|budi@uji\.test|0812/);
     expect((await api().get('/api/v1/public/status/token-palsu-token-palsu-token')).status).toBe(404);
+    expect(await prisma.user.count({ where: { email: 'budi@uji.test' } })).toBe(0);
   });
 
-  it('sekolah tanpa MOU ditolak tanpa menyimpan file; file wajib ada', async () => {
-    const ctx = await setup();
-    const filesBefore = await prisma.file.count();
-    const res = await apply(ctx, { schoolId: ctx.noMou.id });
-    expect(res.body.error.code).toBe('MOU_INACTIVE');
-    expect(await prisma.file.count()).toBe(filesBefore);
-    const fields = { requestId: ctx.quota.id, schoolId: ctx.school.id, ...student(ctx) };
-    let req = api().post('/api/v1/public/applications');
-    for (const [key, value] of Object.entries(fields)) req = req.field(key, String(value));
-    const noFile = await req;
-    expect(noFile.body.error.details[0].field).toBe('surat');
-  });
-
-  it('daftar sekolah publik hanya berisi sekolah ber-MOU aktif', async () => {
+  it('jalur mandiri dan daftar sekolah publik sudah tidak ada', async () => {
     await setup();
-    const res = await api().get('/api/v1/public/schools');
-    expect(res.body.data.map((s) => s.name)).toEqual(['SMK Bermou']);
-    expect(Object.keys(res.body.data[0]).sort()).toEqual(['id', 'name']);
+    expect((await api().post('/api/v1/public/applications').send({})).status).toBe(404);
+    expect((await api().get('/api/v1/public/schools')).status).toBe(404);
     expect((await api().get('/api/v1/public/upload-rules')).body.data).toEqual({ maxSizeMb: 5, allowedMimes: ['application/pdf', 'image/jpeg', 'image/png'] });
   });
 });

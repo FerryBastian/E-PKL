@@ -32,13 +32,6 @@ describe('POST /auth/login', () => {
     }
   });
 
-  it('menolak akun sekolah yang emailnya belum diverifikasi', async () => {
-    const user = await createUser('sekolah', { emailVerifiedAt: null });
-    const res = await api().post('/api/v1/auth/login').send({ email: user.email, password: PASSWORD });
-    expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe('EMAIL_NOT_VERIFIED');
-  });
-
   it('mengembalikan error per field untuk isian tidak valid', async () => {
     const res = await api().post('/api/v1/auth/login').send({ email: 'bukan-email' });
     expect(res.status).toBe(400);
@@ -69,7 +62,7 @@ describe('authenticate dan authorize', () => {
   });
 
   it('menolak peran yang tidak berhak dengan 403', async () => {
-    for (const role of ['divisi', 'sekolah']) {
+    for (const role of ['divisi', 'pemohon']) {
       const { token } = await loginAs(role);
       const res = await api().get('/api/v1/settings').set('Authorization', `Bearer ${token}`);
       expect(res.status).toBe(403);
@@ -158,8 +151,8 @@ describe('lupa dan atur ulang kata sandi', () => {
     expect((await api().post('/api/v1/auth/refresh').set('Cookie', cookie)).status).toBe(200);
   });
 
-  it('tidak membuka sesi untuk akun yang masih menunggu persetujuan HRD', async () => {
-    const user = await createUser('sekolah', { approvedAt: null });
+  it('tidak membuka sesi untuk akun yang belum disetujui', async () => {
+    const user = await createUser('pemohon', { approvedAt: null });
     await api().post('/api/v1/auth/forgot-password').send({ email: user.email });
     const { token } = await tokenFromOutbox(user.email);
     const reset = await api().post('/api/v1/auth/reset-password').send({ token, password: 'kata-sandi-baru-99' });

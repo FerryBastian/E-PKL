@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '../src/config/env.js';
 import { prisma } from '../src/config/prisma.js';
-import { api, createSchool, createUser, resetDb } from './helpers.js';
+import { api, createUser, resetDb } from './helpers.js';
 
 const CLIENT = { clientId: 'client-uji.apps.googleusercontent.com', clientSecret: 'rahasia-uji' };
 const original = env.google;
@@ -62,7 +62,7 @@ describe('masuk dengan Google', () => {
     expect(flow.cookie[0]).toMatch(/SameSite=Lax/);
   });
 
-  it('email baru dibuatkan akun siswa terverifikasi lalu langsung masuk', async () => {
+  it('email baru dibuatkan akun pemohon terverifikasi lalu langsung masuk tanpa persetujuan', async () => {
     const flow = await start('/pengajuan-saya');
     const fetchMock = mockGoogle(flow.saved);
     const res = await callback(flow);
@@ -71,7 +71,8 @@ describe('masuk dengan Google', () => {
     expect(String(fetchMock.mock.calls[0][1].body)).toContain('client_secret=rahasia-uji');
 
     const user = await prisma.user.findUnique({ where: { email: 'siswa.baru@gmail.com' } });
-    expect(user).toMatchObject({ role: 'siswa', name: 'Siswa Baru', isActive: true });
+    expect(user).toMatchObject({ role: 'pemohon', name: 'Siswa Baru', isActive: true });
+    expect(user.approvedAt).not.toBeNull();
     expect(user.emailVerifiedAt).not.toBeNull();
     expect(await prisma.auditLog.count({ where: { entity: 'users', entityId: user.id, action: 'create' } })).toBe(1);
 
@@ -80,32 +81,19 @@ describe('masuk dengan Google', () => {
     expect(refresh.body.data.user.email).toBe('siswa.baru@gmail.com');
   });
 
-  it('akun sekolah yang sudah disetujui masuk ke berandanya', async () => {
-    const school = await createSchool();
-    await createUser('sekolah', { email: 'bkk@smk.test', schoolId: school.id });
+  it('akun pemohon yang sudah ada (mis. dibuat saat pendaftaran) masuk dan emailnya ditandai terverifikasi', async () => {
+    const existing = await createUser('pemohon', { email: 'bkk@smk.test', emailVerifiedAt: null });
     const flow = await start();
     mockGoogle(flow.saved, { email: 'bkk@smk.test' });
     const res = await callback(flow);
     expect(res.headers.location).toBe(`${env.appBaseUrl}/beranda`);
-    expect(await prisma.user.count({ where: { role: 'siswa' } })).toBe(0);
-  });
-
-  it('akun sekolah yang belum diverifikasi: email ditandai terverifikasi, HRD diberi tahu, tetap menunggu persetujuan', async () => {
-    const school = await createSchool();
-    await createUser('hrd', { email: 'hrd@uji.test' });
-    const pending = await createUser('sekolah', { email: 'baru@smk.test', schoolId: school.id, emailVerifiedAt: null, approvedAt: null });
-    const flow = await start();
-    mockGoogle(flow.saved, { email: 'baru@smk.test' });
-    const res = await callback(flow);
-    expect(reason(res)).toBe('google-menunggu');
-    expect(res.headers['set-cookie']?.some((c) => c.startsWith('epkl_refresh=') && !c.startsWith('epkl_refresh=;'))).toBeFalsy();
-    expect((await prisma.user.findUnique({ where: { id: pending.id } })).emailVerifiedAt).not.toBeNull();
-    expect(await prisma.notificationOutbox.count({ where: { recipient: 'hrd@uji.test' } })).toBe(1);
+    expect((await prisma.user.findUnique({ where: { id: existing.id } })).emailVerifiedAt).not.toBeNull();
+    expect(await prisma.user.count({ where: { role: 'pemohon' } })).toBe(1);
   });
 
   it('akun staf dan akun nonaktif tidak bisa masuk lewat Google', async () => {
     await createUser('hrd', { email: 'hrd@uji.test' });
-    await createUser('siswa', { email: 'nonaktif@uji.test', isActive: false });
+    await createUser('pemohon', { email: 'nonaktif@uji.test', isActive: false });
     let flow = await start();
     mockGoogle(flow.saved, { email: 'hrd@uji.test' });
     expect(reason(await callback(flow))).toBe('google-staf');

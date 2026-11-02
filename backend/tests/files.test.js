@@ -67,7 +67,7 @@ describe('GET /files/:id', () => {
       const { token } = await loginAs(role);
       expect((await api().get(`/api/v1/files/${fileId}`).set('Authorization', `Bearer ${token}`)).status).toBe(200);
     }
-    for (const role of ['divisi', 'sekolah']) {
+    for (const role of ['divisi', 'pemohon']) {
       const { token } = await loginAs(role);
       expect((await api().get(`/api/v1/files/${fileId}`).set('Authorization', `Bearer ${token}`)).status).toBe(403);
     }

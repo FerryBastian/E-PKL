@@ -105,7 +105,7 @@ function showDivisionQuotas(name) {
 
 // Dari dokumen workflow PKL: urutan tahap, waktu kerja, dan dokumen peserta.
 const steps = [
-  { who: 'Sekolah atau siswa', title: 'Ajukan pendaftaran', text: 'Pilih lowongan, isi data siswa, lalu unggah surat pengajuan resmi.' },
+  { who: 'Sekolah atau kampus', title: 'Ajukan pendaftaran', text: 'Masuk dengan Google, pilih lowongan, isi data siswa, lalu unggah surat pengajuan resmi.' },
   { who: 'Sistem', title: 'Nomor registrasi', text: 'Bukti pendaftaran dan tautan cek status dikirim ke email.' },
   { who: 'HRD dan siswa', title: 'Interview', text: 'Undangan berisi tanggal, jam, dan tautan Zoom.' },
   { who: 'HRD', title: 'Surat balasan', text: 'Siswa yang diterima mendapat surat balasan berisi penempatan dan periode.' },
@@ -125,9 +125,9 @@ const documents = [
   { name: 'Kartu BPJS Ketenagakerjaan', required: false },
 ];
 const faqs = [
-  { q: 'Sekolah saya belum punya MOU. Apakah tetap bisa mendaftar?', a: 'Belum bisa. Pendaftaran dari sekolah tanpa MOU aktif ditolak sistem. Sekolah dapat menghubungi HRD perusahaan untuk membahas kerja sama.' },
+  { q: 'Sekolah saya belum punya MOU. Apakah tetap bisa mendaftar?', a: 'Bisa. Instansi tanpa MOU tetap bisa mendaftarkan siswa. HRD menghubungi instansi untuk menyelesaikan MOU, dan peserta baru diterima setelah MOU aktif.' },
   { q: 'Berapa lama periode PKL?', a: 'Berbeda per lowongan. Tanggal mulai dan selesai tertulis di setiap lowongan, dan periode pasti setiap peserta tertulis di surat balasan.' },
-  { q: 'Bagaimana cara melihat status pendaftaran?', a: 'Setelah mendaftar, setiap siswa menerima email berisi tautan cek status. Sekolah juga bisa memantau semua siswanya dari akun sekolah.' },
+  { q: 'Bagaimana cara melihat status pendaftaran?', a: 'Setiap siswa menerima email berisi tautan cek status. Sekolah atau kampus memantau semua siswanya di menu Pengajuan PKL setelah masuk.' },
   { q: 'Interview dilakukan di mana?', a: 'Lewat Zoom. Tanggal, jam, dan tautannya dikirim ke email siswa.' },
   { q: 'Bolehkah rekening memakai dompet digital?', a: 'Tidak. Gunakan rekening bank atas nama sendiri atau orang tua.' },
   { q: 'Bagaimana jika periode PKL perlu diperpanjang?', a: 'Perpanjangan diajukan sebelum tanggal selesai dan perlu persetujuan Divisi serta HRD. Surat perpanjangan dikirim ke sekolah.' },
@@ -682,50 +682,45 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         id="judul-jalur"
         :class="sectionHead"
       >
-        Dua jalur pendaftaran
+        Siapa yang mendaftar
       </h2>
       <p :class="sectionIntro">
-        Keduanya mensyaratkan sekolah atau kampus asal punya MOU aktif dengan perusahaan.
+        Pendaftaran PKL diajukan oleh sekolah atau kampus, bukan oleh siswa langsung. Siswa memantau prosesnya lewat tautan yang dikirim ke email.
       </p>
       <div class="mt-6 grid gap-4 lg:mt-10 lg:grid-cols-2 lg:gap-8">
         <div class="flex flex-col gap-3 rounded-lg border border-primer bg-primer-lembut p-6 lg:gap-5 lg:p-10">
           <h3 class="text-xl font-semibold lg:text-2xl">
-            Lewat sekolah atau kampus
+            Sekolah atau kampus
           </h3>
           <p class="text-sm text-teks-lembut lg:text-base">
             Untuk guru hubin, BKK, atau bagian kerja sama kampus.
           </p>
           <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
-            <li>Satu pengajuan bisa memuat banyak siswa.</li>
-            <li>Akun sekolah diverifikasi lewat email lalu disetujui HRD.</li>
-            <li>Status setiap siswa dipantau dari akun sekolah.</li>
+            <li>Masuk dengan Google, lalu isi identitas instansi sekali.</li>
+            <li>Satu pengajuan bisa memuat banyak siswa, dengan satu surat resmi dari instansi.</li>
+            <li>Belum punya MOU tetap bisa mendaftar; MOU diselesaikan bersama HRD sebelum peserta diterima.</li>
+            <li>Status setiap siswa dipantau di menu Pengajuan PKL, bersama rekan dari instansi yang sama.</li>
           </ul>
-          <div class="mt-auto flex flex-wrap gap-2 pt-2 lg:pt-4">
-            <RouterLink
-              :to="{ name: 'daftar-sekolah' }"
-              :class="buttonClasses('primary')"
-            >
-              Daftar akun sekolah
-            </RouterLink>
+          <div class="mt-auto pt-2 lg:pt-4">
             <RouterLink
               :to="{ name: 'masuk' }"
-              :class="buttonClasses('secondary')"
+              :class="buttonClasses('primary')"
             >
-              Masuk
+              Masuk sebagai instansi
             </RouterLink>
           </div>
         </div>
         <div class="flex flex-col gap-3 rounded-lg border border-garis bg-permukaan p-6 lg:gap-5 lg:p-10">
           <h3 class="text-xl font-semibold lg:text-2xl">
-            Siswa mendaftar sendiri
+            Siswa atau mahasiswa
           </h3>
           <p class="text-sm text-teks-lembut lg:text-base">
-            Untuk siswa atau mahasiswa yang sekolahnya sudah ber-MOU.
+            Tidak mendaftar sendiri dan tidak perlu akun.
           </p>
           <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
-            <li>Tanpa akun: isi data diri dan unggah surat pengantar dari sekolah.</li>
-            <li>Satu pendaftaran untuk satu siswa.</li>
-            <li>Status dipantau lewat tautan yang dikirim ke email.</li>
+            <li>Minta sekolah atau kampus mendaftarkan Anda ke lowongan yang dipilih.</li>
+            <li>Tautan cek status dikirim ke email Anda setelah didaftarkan.</li>
+            <li>Bila diterima, tautan form data diri juga dikirim lewat email.</li>
           </ul>
           <div class="mt-auto pt-2 lg:pt-4">
             <RouterLink

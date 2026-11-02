@@ -1,6 +1,5 @@
 import { Router } from 'express';
-import { applyLimiter, publicLimiter } from '../../middleware/rate-limit.js';
-import { singleFile } from '../../middleware/upload.js';
+import { publicLimiter } from '../../middleware/rate-limit.js';
 import { validate } from '../../middleware/validate.js';
 import { z } from '../../config/zod.js';
 import { success, successList } from '../../utils/api-response.js';
@@ -31,7 +30,5 @@ router.get('/quotas/:id', validate({ params: idParams }), asyncHandler(async (re
 router.get('/company', asyncHandler(async (req, res) => success(res, await service.companyProfile())));
 router.get('/divisions', asyncHandler(async (req, res) => success(res, await service.listDivisions())));
 router.get('/upload-rules', asyncHandler(async (req, res) => success(res, await settings.uploadRules())));
-router.get('/schools', asyncHandler(async (req, res) => success(res, await service.schoolsWithActiveMou())));
-router.post('/applications', applyLimiter, singleFile('surat'), validate({ body: applicationSchema.studentApplicationBody }), asyncHandler(applications.createByStudent));
 router.get('/status/:token', validate({ params: applicationSchema.tokenParams }), asyncHandler(applications.statusByToken));
 export default router;

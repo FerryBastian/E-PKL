@@ -89,13 +89,15 @@ async function setupSchools(hrd, password) {
   await mou(s.harapan, 'MOU/HRD-PKL/011/2023', day(-750), day(-20));
   await mou(s.sentosa, 'MOU/HRD-PKL/018/2026', null, null, { validate: false });
 
-  // Akun sekolah: dua sudah disetujui, satu menunggu persetujuan HRD (tampil di halaman Akun sekolah).
+  // Akun pemohon mewakili instansinya (guru hubin, bagian kerja sama); hanya instansi yang mendaftarkan PKL.
+  await prisma.user.updateMany({ where: { email: 'sekolah@epkl.test', schoolId: null }, data: { schoolId: s.contoh.id } });
   const users = {
     contoh: await prisma.user.findUnique({ where: { email: 'sekolah@epkl.test' } }),
-    sukamaju: await account('hubin@smkn2sukamaju.test', 'Endang Kurnia', 'sekolah', password, { schoolId: s.sukamaju.id }),
-    cendana: await account('kerjasama@polmancendana.test', 'Lina Marlina', 'sekolah', password, { schoolId: s.cendana.id }),
+    sukamaju: await account('hubin@smkn2sukamaju.test', 'Endang Kurnia', 'pemohon', password, { schoolId: s.sukamaju.id }),
+    cendana: await account('kerjasama@polmancendana.test', 'Lina Marlina', 'pemohon', password, { schoolId: s.cendana.id }),
+    nusantara: await account('pkl@smkteknus.test', 'Rudi Hermawan', 'pemohon', password, { schoolId: s.nusantara.id }),
   };
-  await account('pkl@smkteknus.test', 'Rudi Hermawan', 'sekolah', password, { schoolId: s.nusantara.id, approvedAt: null });
+  institutionUsers = Object.values(users);
   return { s, users };
 }
 
@@ -146,10 +148,12 @@ async function applyBySchool(schoolUser, quota, contact, students) {
   return Object.fromEntries(app.students.map((x) => [x.nama, x]));
 }
 
+// Satu siswa didaftarkan oleh akun instansinya (jalur mandiri sudah tidak ada).
+let institutionUsers = [];
 async function applyAsStudent(quota, schoolId, data) {
-  const buffer = await demoPdf('Surat pengajuan PKL', `Surat pengantar PKL untuk ${data.nama}.`);
-  await applications.createByStudent({ requestId: quota.id, schoolId, ...data }, { buffer, originalname: 'Surat-pengantar.pdf' });
-  return prisma.applicationStudent.findFirst({ where: { email: data.email, application: { requestId: quota.id } } });
+  const user = institutionUsers.find((u) => u.schoolId === schoolId);
+  const contact = { contactName: user.name, contactEmail: user.email, contactPhone: '0812-0000-1234' };
+  return (await applyBySchool(user, quota, contact, [data]))[data.nama];
 }
 
 async function latestInterview(applicantId) {
@@ -430,16 +434,13 @@ async function run(password) {
     if (row) await prisma.notificationOutbox.update({ where: { id: row.id }, data: { status: 'failed', attempts: 3, lastError } });
   }
 
-  // Akun siswa terbentuk otomatis dari pendaftaran; dua di antaranya diberi kata sandi dev supaya portal siswa bisa dicoba.
-  const siswaDemo = ['bima.wicaksono@siswa.test', 'keisha.amelia@mhs.test'];
-  await prisma.user.updateMany({ where: { email: { in: siswaDemo }, role: 'siswa' }, data: { passwordHash: await argon2.hash(password), emailVerifiedAt: new Date() } });
   const bimaToken = await formLink(bima.id);
   const statusToken = generateToken();
   await authRepository.createSecureToken({
     tokenHash: hashToken(statusToken), purpose: 'status_pengajuan', subjectType: 'application_student', subjectId: keisha.id, expiresAt: new Date(Date.now() + 365 * 86400000),
   });
   const appUrl = process.env.APP_BASE_URL || 'http://localhost:5190';
-  console.log(`Data demo dibuat. Akun Divisi tambahan: maintenance@epkl.test, qc@epkl.test, logistik@epkl.test; akun sekolah: hubin@smkn2sukamaju.test, kerjasama@polmancendana.test; akun siswa: ${siswaDemo.join(', ')} (kata sandi SEED_DEV_PASSWORD).`);
+  console.log(`Data demo dibuat. Akun Divisi tambahan: maintenance@epkl.test, qc@epkl.test, logistik@epkl.test; akun instansi: hubin@smkn2sukamaju.test, kerjasama@polmancendana.test, pkl@smkteknus.test (kata sandi SEED_DEV_PASSWORD).`);
   console.log(`Form data diri (Bima Satria Wicaksono): ${appUrl}/data-diri/${bimaToken}`);
   console.log(`Cek status pengajuan (Keisha Amelia): ${appUrl}/status/${statusToken}`);
 }

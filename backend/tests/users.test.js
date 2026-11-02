@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/config/prisma.js';
-import { api, auth, createSchool, loginAs, resetDb } from './helpers.js';
+import { api, auth, loginAs, resetDb } from './helpers.js';
 
 beforeEach(resetDb);
 
@@ -12,11 +12,10 @@ const tokenFromOutbox = async (email) => {
 describe('kelola pengguna (admin)', () => {
   it('akun baru menerima tautan untuk membuat kata sandi, lalu bisa masuk', async () => {
     const { token } = await loginAs('admin');
-    const school = await createSchool();
     const res = await api().post('/api/v1/users').set(auth(token))
-      .send({ name: 'Bu Sri', email: 'Sri@SMKuji.test', role: 'sekolah', schoolId: school.id });
+      .send({ name: 'Bu Sri', email: 'Sri@SMKuji.test', role: 'hrd' });
     expect(res.status).toBe(201);
-    expect(res.body.data).toMatchObject({ email: 'sri@smkuji.test', role: 'sekolah', school: { id: school.id }, emailVerifiedAt: null });
+    expect(res.body.data).toMatchObject({ email: 'sri@smkuji.test', role: 'hrd', emailVerifiedAt: null });
     expect(res.body.data.passwordHash).toBeUndefined();
 
     const { row, token: link } = await tokenFromOutbox('sri@smkuji.test');
@@ -29,8 +28,11 @@ describe('kelola pengguna (admin)', () => {
     expect((await prisma.user.findUnique({ where: { email: 'sri@smkuji.test' } })).emailVerifiedAt).toBeInstanceOf(Date);
   });
 
-  it('peran divisi wajib divisi, peran sekolah wajib sekolah, email unik', async () => {
+  it('peran divisi wajib divisi, peran sekolah dan pemohon tidak dibuat admin, email unik', async () => {
     const { token } = await loginAs('admin');
+    for (const role of ['sekolah', 'pemohon']) {
+      expect((await api().post('/api/v1/users').set(auth(token)).send({ name: 'A', email: 'a@uji.test', role })).status).toBe(400);
+    }
     const noDivision = await api().post('/api/v1/users').set(auth(token)).send({ name: 'A', email: 'a@uji.test', role: 'divisi' });
     expect(noDivision.status).toBe(400);
     expect(noDivision.body.error.details[0]).toEqual({ field: 'divisionId', message: 'Pilih divisi untuk akun Divisi.' });

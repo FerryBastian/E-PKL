@@ -155,20 +155,13 @@ const light = `${navButton} bg-nav-teks text-nav hover:bg-white`;
           >
             Buka E-PKL
           </RouterLink>
-          <template v-else>
-            <RouterLink
-              :to="{ name: 'daftar-sekolah' }"
-              :class="ghost"
-            >
-              Daftar akun sekolah
-            </RouterLink>
-            <RouterLink
-              :to="{ name: 'masuk' }"
-              :class="light"
-            >
-              Masuk
-            </RouterLink>
-          </template>
+          <RouterLink
+            v-else
+            :to="{ name: 'masuk' }"
+            :class="light"
+          >
+            Masuk
+          </RouterLink>
         </div>
         <button
           ref="menuButton"
@@ -203,20 +196,13 @@ const light = `${navButton} bg-nav-teks text-nav hover:bg-white`;
           >
             Buka E-PKL
           </RouterLink>
-          <template v-else>
-            <RouterLink
-              :to="{ name: 'daftar-sekolah' }"
-              :class="ghost"
-            >
-              Daftar akun sekolah
-            </RouterLink>
-            <RouterLink
-              :to="{ name: 'masuk' }"
-              :class="light"
-            >
-              Masuk
-            </RouterLink>
-          </template>
+          <RouterLink
+            v-else
+            :to="{ name: 'masuk' }"
+            :class="[light, 'col-span-2']"
+          >
+            Masuk
+          </RouterLink>
           <button
             type="button"
             :class="[ghost, 'col-span-2']"
@@ -285,14 +271,6 @@ const light = `${navButton} bg-nav-teks text-nav hover:bg-white`;
                 class="inline-flex min-h-11 items-center underline-offset-2 hover:underline md:min-h-8"
               >
                 Masuk
-              </RouterLink>
-            </li>
-            <li>
-              <RouterLink
-                :to="{ name: 'daftar-sekolah' }"
-                class="inline-flex min-h-11 items-center underline-offset-2 hover:underline md:min-h-8"
-              >
-                Daftar akun sekolah
               </RouterLink>
             </li>
             <li>

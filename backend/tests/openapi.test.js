@@ -34,17 +34,13 @@ describe('dokumentasi OpenAPI', () => {
       'GET /public/quotas',
       'GET /public/quotas/filters',
       'GET /public/quotas/{id}',
-      'GET /public/schools',
       'GET /public/status/{token}',
       'GET /public/upload-rules',
       'POST /auth/forgot-password',
       'POST /auth/login',
       'POST /auth/logout',
       'POST /auth/refresh',
-      'POST /auth/register-sekolah',
       'POST /auth/reset-password',
-      'POST /auth/verify-email',
-      'POST /public/applications',
       'POST /public/participant-form/{token}',
     ]);
     // Semua endpoint publik dan token kena rate limit, kecuali health, refresh, dan logout.
@@ -57,8 +53,10 @@ describe('dokumentasi OpenAPI', () => {
     expect(spec.paths['/api/v1/audit-logs'].get['x-roles']).toEqual(['admin', 'hrd']);
   });
 
-  it('portal pengajuan saya hanya untuk akun siswa', () => {
-    expect(spec.paths['/api/v1/my/applications'].get['x-roles']).toEqual(['siswa']);
-    expect(spec.paths['/api/v1/my/applications/{id}/data-link'].post['x-roles']).toEqual(['siswa']);
+  it('identitas instansi hanya untuk akun pemohon', () => {
+    for (const path of ['/api/v1/my/institution', '/api/v1/my/institution/search', '/api/v1/my/institution/detail']) {
+      expect(spec.paths[path].get['x-roles']).toEqual(['pemohon']);
+    }
+    expect(spec.paths['/api/v1/my/institution'].put['x-roles']).toEqual(['pemohon']);
   });
 });

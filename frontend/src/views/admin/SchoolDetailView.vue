@@ -208,7 +208,13 @@ async function confirmDelete() {
           {{ page.school.name }}
         </h2>
         <p class="text-base text-teks-lembut">
-          {{ schoolTypeLabels[page.school.type] }}
+          {{ [schoolTypeLabels[page.school.type], page.school.city, page.school.province, page.school.npsn && `NPSN ${page.school.npsn}`].filter(Boolean).join(', ') }}
+        </p>
+        <p
+          v-if="page.school.selfRegistered"
+          class="text-sm text-teks-lembut"
+        >
+          Didaftarkan sendiri oleh perwakilan instansi lewat akun E-PKL. Periksa datanya sebelum memulai MOU.
         </p>
         <div class="mt-1 flex flex-wrap items-center gap-3">
           <StatusChip :value="page.school.mou.state" />

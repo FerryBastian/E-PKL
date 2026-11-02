@@ -61,6 +61,11 @@ export const useAuthStore = defineStore('auth', () => {
     return true;
   }
 
+  // Memuat ulang profil sesi, mis. setelah pemohon menautkan instansinya.
+  async function reloadProfile() {
+    user.value = await authApi.me();
+  }
+
   // Superadmin demo: sesi diganti menjadi milik akun lain (atau kembali ke akun sendiri).
   async function switchAccount(userId) {
     applySession(await authApi.switchAccount(userId));
@@ -76,5 +81,5 @@ export const useAuthStore = defineStore('auth', () => {
 
   const hasRole = (...roles) => Boolean(user.value && roles.includes(user.value.role));
 
-  return { user, ready, isAuthenticated, init, login, resetPassword, logout, switchAccount, refreshSession, hasRole };
+  return { user, ready, isAuthenticated, init, login, resetPassword, reloadProfile, logout, switchAccount, refreshSession, hasRole };
 });
