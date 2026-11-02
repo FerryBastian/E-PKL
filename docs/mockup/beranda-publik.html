@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lowongan PKL | E-PKL</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource/ibm-plex-sans/400.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/ibm-plex-sans/500.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/ibm-plex-sans/600.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/ibm-plex-mono/400.css">
+<style>
+/* Token dari docs/warna.md. Hero memakai nav (ENERGY 2 portal publik, DESIGN.md bagian 2). */
+:root {
+  --dasar: #F2F6FC; --permukaan: #FFFFFF; --permukaan-2: #EAF1FA;
+  --teks: #172B4D; --teks-lembut: #405675; --teks-samar: #536B8A;
+  --garis: #D3DEEC; --garis-kuat: #7188A8;
+  --primer: #245FC7; --primer-hover: #1D4FA8; --di-primer: #FFFFFF; --primer-lembut: #E8F0FF;
+  --nav: #203B68; --nav-teks: #DCE9FF; --nav-lembut: #B9CCEB; --nav-panel: #2A4A7F; --nav-meter: #8AB4FF; --nav-warn: #F2C66D;
+  --sukses: #176B43; --sukses-latar: #E2F5E9; --warn: #8A5700; --warn-latar: #FFF3D6; --info: #245FC7; --info-latar: #E8F0FF;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --dasar: #14243A; --permukaan: #1C304B; --permukaan-2: #243B59;
+    --teks: #EAF2FF; --teks-lembut: #C4D3E8; --teks-samar: #A9BEDA;
+    --garis: #2C4566; --garis-kuat: #6F8DB8;
+    --primer: #8AB4FF; --primer-hover: #A6C6FF; --di-primer: #14243A; --primer-lembut: #1B3150;
+    --sukses: #65D69A; --sukses-latar: #173B2A; --warn: #F2C66D; --warn-latar: #3A2D16; --info: #8AB4FF; --info-latar: #1B3150;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --dasar: #14243A; --permukaan: #1C304B; --permukaan-2: #243B59;
+  --teks: #EAF2FF; --teks-lembut: #C4D3E8; --teks-samar: #A9BEDA;
+  --garis: #2C4566; --garis-kuat: #6F8DB8;
+  --primer: #8AB4FF; --primer-hover: #A6C6FF; --di-primer: #14243A; --primer-lembut: #1B3150;
+  --sukses: #65D69A; --sukses-latar: #173B2A; --warn: #F2C66D; --warn-latar: #3A2D16; --info: #8AB4FF; --info-latar: #1B3150;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition-duration: 0.01ms !important; } }
+body { margin: 0; background: var(--dasar); color: var(--teks); font: 400 16px/1.5 "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif; }
+a { color: var(--primer); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--primer); outline-offset: 2px; }
+.on-nav :focus-visible, .on-nav:focus-visible { outline-color: var(--nav-meter); }
+.mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.num { font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+@media (min-width: 768px) { .wrap { padding: 0 24px; } }
+@media (min-width: 1024px) { .wrap { padding: 0 32px; } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: 16px; top: -48px; background: var(--permukaan); color: var(--primer); padding: 10px 14px; border-radius: 6px; z-index: 60; }
+.skip:focus { top: 8px; }
+
+.mock-note { background: var(--warn-latar); color: var(--warn); font-size: 14px; border-bottom: 1px solid var(--garis); }
+.mock-note .wrap { padding-top: 8px; padding-bottom: 8px; }
+
+/* Header */
+.top { position: sticky; top: 0; z-index: 40; background: var(--nav); color: var(--nav-teks); border-bottom: 1px solid #2E4C80; }
+.top .wrap { display: flex; align-items: center; gap: 16px; height: 64px; }
+.brand { display: flex; flex-direction: column; line-height: 1.15; color: var(--nav-teks); text-decoration: none; margin-right: auto; }
+.brand b { font-weight: 600; font-size: 18px; }
+.brand span { font-size: 12px; color: var(--nav-lembut); }
+.menu { display: none; gap: 4px; }
+.menu a { color: var(--nav-teks); text-decoration: none; font-size: 14px; font-weight: 500; padding: 0 12px; height: 44px; display: inline-flex; align-items: center; border-radius: 6px; }
+.menu a:hover { background: rgba(255,255,255,.08); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 6px; font: 500 14px/1 inherit; font-family: inherit; text-decoration: none; cursor: pointer; border: 1px solid transparent; transition: background-color 150ms, color 150ms; white-space: nowrap; }
+.btn-primary { background: var(--primer); color: var(--di-primer); }
+.btn-primary:hover { background: var(--primer-hover); }
+.btn-secondary { background: var(--permukaan); color: var(--primer); border-color: var(--garis-kuat); }
+.btn-secondary:hover { background: var(--primer-lembut); }
+.btn-text { background: none; color: var(--primer); padding: 0 8px; }
+.btn-text:hover { text-decoration: underline; }
+.btn-light { background: var(--nav-teks); color: var(--nav); }
+.btn-light:hover { background: #FFFFFF; }
+.btn-ghost-nav { background: none; color: var(--nav-teks); border-color: var(--nav-lembut); }
+.btn-ghost-nav:hover { background: rgba(255,255,255,.08); }
+.top .actions { display: none; gap: 8px; }
+.menu-toggle { display: inline-flex; }
+@media (min-width: 1024px) { .menu, .top .actions { display: flex; } .menu-toggle { display: none; } }
+.theme-btn { background: none; border: 1px solid var(--nav-lembut); color: var(--nav-teks); height: 44px; padding: 0 12px; border-radius: 6px; font: 500 14px "IBM Plex Sans", sans-serif; cursor: pointer; }
+.mobile-panel { background: var(--nav); border-top: 1px solid #2E4C80; padding: 8px 16px 16px; }
+.mobile-panel a { display: flex; align-items: center; height: 44px; color: var(--nav-teks); text-decoration: none; font-weight: 500; }
+.mobile-panel .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.mobile-panel[hidden] { display: none; }
+
+/* Hero */
+.hero { background: var(--nav); color: var(--nav-teks); padding: 40px 0 48px; }
+.hero .wrap { display: grid; gap: 32px; }
+@media (min-width: 1024px) { .hero { padding: 72px 0 80px; } .hero .wrap { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; gap: 56px; } }
+.hero h1 { font-size: 30px; line-height: 1.2; font-weight: 600; margin: 0 0 16px; color: #FFFFFF; }
+@media (min-width: 1024px) { .hero h1 { font-size: 40px; } }
+.hero .lead { font-size: 18px; color: var(--nav-lembut); max-width: 34em; margin: 0 0 20px; }
+.hero .now { font-size: 16px; color: var(--nav-teks); margin: 0 0 28px; max-width: 34em; }
+.hero .now strong { color: #FFFFFF; font-weight: 600; }
+.hero .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+.deadline { background: var(--nav-panel); border-radius: 8px; padding: 20px; }
+.deadline h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; color: #FFFFFF; }
+.deadline > p { margin: 0 0 16px; font-size: 14px; color: var(--nav-lembut); }
+.deadline ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.deadline li a { display: grid; gap: 8px; padding: 14px; border-radius: 6px; background: var(--nav); color: var(--nav-teks); text-decoration: none; }
+.deadline li a:hover { outline: 1px solid var(--nav-lembut); }
+.deadline .d-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.deadline .d-name { font-weight: 600; color: #FFFFFF; }
+.deadline .d-days { font-size: 14px; white-space: nowrap; color: var(--nav-lembut); }
+.deadline .d-days.soon { color: var(--nav-warn); font-weight: 500; }
+.deadline .d-meta { font-size: 14px; color: var(--nav-lembut); }
+.seats { display: flex; gap: 4px; }
+.seats i { flex: 1; height: 8px; border-radius: 2px; background: var(--nav-meter); }
+.seats i.taken { background: transparent; box-shadow: inset 0 0 0 1px var(--nav-lembut); }
+
+/* Bagian halaman */
+section.block { padding: 48px 0; }
+@media (min-width: 1024px) { section.block { padding: 80px 0; } }
+section.alt { background: var(--permukaan); border-top: 1px solid var(--garis); border-bottom: 1px solid var(--garis); }
+.head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.head h2 { font-size: 24px; line-height: 1.25; font-weight: 600; margin: 0; }
+@media (min-width: 768px) { .head h2 { font-size: 28px; } }
+.head p { margin: 6px 0 0; color: var(--teks-lembut); max-width: 40em; }
+
+/* Lowongan */
+.filters { display: grid; gap: 12px; margin-bottom: 20px; }
+@media (min-width: 768px) { .filters { grid-template-columns: 220px 220px minmax(0, 1fr); align-items: end; } }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 14px; font-weight: 500; color: var(--teks-lembut); }
+.field select, .field input { height: 44px; border: 1px solid var(--garis-kuat); border-radius: 6px; background: var(--permukaan); color: var(--teks); font: 400 16px "IBM Plex Sans", sans-serif; padding: 0 12px; width: 100%; }
+.result-line { font-size: 14px; color: var(--teks-lembut); margin: 0 0 12px; }
+.jobs { display: grid; gap: 16px; }
+@media (min-width: 900px) { .jobs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; } }
+.job { background: var(--permukaan); border: 1px solid var(--garis); border-radius: 8px; display: flex; flex-direction: column; }
+.job-main { padding: 20px; display: grid; gap: 16px; }
+@media (min-width: 768px) { .job-main { padding: 24px; } }
+.job h3 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; }
+.job .ws { display: block; font-size: 15px; font-weight: 400; color: var(--teks-lembut); }
+.job .seat-row { display: grid; gap: 8px; }
+.job .seat-text { display: flex; justify-content: space-between; font-size: 14px; color: var(--teks-lembut); }
+.job .seat-text b { color: var(--teks); font-weight: 600; }
+.job .seats i { background: var(--primer); }
+.job .seats i.taken { box-shadow: inset 0 0 0 1px var(--garis-kuat); background: transparent; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 15px; }
+.facts dt { color: var(--teks-lembut); }
+.facts dd { margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 13px; font-weight: 500; padding: 2px 8px; border-radius: 4px; background: var(--permukaan-2); color: var(--teks-lembut); }
+.due { font-size: 13px; font-weight: 500; padding: 2px 8px; border-radius: 4px; background: var(--info-latar); color: var(--info); margin-left: 6px; white-space: nowrap; }
+.due.soon { background: var(--warn-latar); color: var(--warn); }
+.job details { border-top: 1px solid var(--garis); }
+.job summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; padding: 0 20px; font-weight: 500; color: var(--primer); }
+@media (min-width: 768px) { .job summary { padding: 0 24px; } }
+.job details p { margin: 0; padding: 0 24px 16px 24px; color: var(--teks); max-width: 65ch; }
+.job-actions { border-top: 1px solid var(--garis); padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+@media (min-width: 768px) { .job-actions { padding: 16px 24px; } }
+.state { background: var(--permukaan); border: 1px solid var(--garis); border-radius: 8px; padding: 40px 24px; text-align: center; color: var(--teks-lembut); }
+.state[hidden] { display: none; }
+.state .btn { margin-top: 16px; }
+
+/* Divisi */
+.div-grid { display: grid; gap: 16px; }
+@media (min-width: 900px) { .div-grid { grid-template-columns: 280px minmax(0, 1fr); gap: 24px; align-items: start; } }
+.tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+@media (min-width: 900px) { .tabs { flex-direction: column; overflow: visible; } }
+.tab { flex: 0 0 auto; text-align: left; background: var(--dasar); border: 1px solid var(--garis); border-radius: 8px; padding: 12px 14px; min-height: 44px; cursor: pointer; color: var(--teks); font: inherit; display: grid; gap: 2px; }
+.tab small { font-size: 13px; color: var(--teks-samar); }
+.tab small.open { color: var(--sukses); font-weight: 500; }
+.tab[aria-selected="true"] { background: var(--primer-lembut); border-color: var(--primer); }
+.tab[aria-selected="true"] b { color: var(--primer); }
+.panel { background: var(--dasar); border: 1px solid var(--garis); border-radius: 8px; padding: 20px; }
+@media (min-width: 768px) { .panel { padding: 28px; } }
+.panel h3 { margin: 0 0 6px; font-size: 22px; font-weight: 600; }
+.panel > p { margin: 0 0 20px; color: var(--teks-lembut); max-width: 60ch; }
+.example { font-size: 12px; font-weight: 500; color: var(--warn); background: var(--warn-latar); padding: 1px 6px; border-radius: 4px; vertical-align: middle; }
+.ws-list { display: grid; gap: 12px; }
+@media (min-width: 768px) { .ws-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ws-item { background: var(--permukaan); border: 1px solid var(--garis); border-radius: 8px; padding: 16px; }
+.ws-item h4 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+.ws-item ul { margin: 0; padding-left: 18px; color: var(--teks); font-size: 15px; display: grid; gap: 4px; }
+.panel-foot { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--garis); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; color: var(--teks-lembut); }
+
+/* Jejak Tahap: motif identitas DESIGN.md bagian 2 */
+.trail { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: step; }
+.trail li { position: relative; display: grid; grid-template-columns: 32px 1fr; gap: 16px; padding-bottom: 24px; }
+.trail li::before { counter-increment: step; content: counter(step); width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--primer); color: var(--primer); background: var(--permukaan); display: grid; place-items: center; font-weight: 600; font-size: 14px; position: relative; z-index: 1; }
+.trail li::after { content: ""; position: absolute; left: 15px; top: 32px; bottom: 0; width: 2px; background: var(--garis-kuat); }
+.trail li:last-child::after { display: none; }
+.trail h3 { margin: 4px 0 4px; font-size: 16px; font-weight: 600; }
+.trail p { margin: 0; color: var(--teks-lembut); font-size: 15px; }
+.trail .who { display: inline-block; font-size: 12px; font-weight: 500; color: var(--teks-samar); margin-bottom: 2px; }
+@media (min-width: 1024px) {
+  .trail { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 16px; }
+  .trail li { grid-template-columns: 1fr; gap: 12px; padding-bottom: 0; }
+  .trail li::after { left: 32px; right: -16px; top: 15px; bottom: auto; width: auto; height: 2px; }
+}
+
+/* Ketentuan */
+.rules { display: grid; gap: 16px; }
+@media (min-width: 1024px) { .rules { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: start; } }
+.card { background: var(--permukaan); border: 1px solid var(--garis); border-radius: 8px; padding: 20px; }
+@media (min-width: 768px) { .card { padding: 24px; } }
+.card h3 { margin: 0 0 12px; font-size: 18px; font-weight: 600; }
+.card p { margin: 0 0 12px; color: var(--teks-lembut); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--garis); vertical-align: top; }
+th { font-size: 14px; font-weight: 500; color: var(--teks-lembut); background: var(--permukaan-2); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--garis); border-radius: 6px; }
+.stack { display: grid; gap: 16px; }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.checks li { display: flex; gap: 10px; align-items: baseline; }
+.tag { font-size: 12px; font-weight: 500; padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+.tag.req { background: var(--info-latar); color: var(--info); }
+.tag.opt { background: var(--permukaan-2); color: var(--teks-lembut); }
+
+/* Jalur */
+.paths { display: grid; gap: 16px; }
+@media (min-width: 900px) { .paths { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; } }
+.path { border: 1px solid var(--garis); border-radius: 8px; padding: 24px; background: var(--dasar); display: flex; flex-direction: column; gap: 12px; }
+.path.main { background: var(--primer-lembut); border-color: var(--primer); }
+.path h3 { margin: 0; font-size: 20px; font-weight: 600; }
+.path .for { font-size: 14px; color: var(--teks-lembut); margin: 0; }
+.path ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.path .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
+
+/* FAQ */
+.faq { display: grid; gap: 8px; max-width: 860px; }
+.faq details { background: var(--permukaan); border: 1px solid var(--garis); border-radius: 8px; }
+.faq summary { cursor: pointer; padding: 14px 20px; min-height: 44px; font-weight: 500; list-style-position: outside; }
+.faq details p { margin: 0; padding: 0 20px 16px; color: var(--teks-lembut); max-width: 65ch; }
+
+footer { background: var(--nav); color: var(--nav-teks); padding: 40px 0; font-size: 15px; }
+footer .wrap { display: grid; gap: 24px; }
+@media (min-width: 900px) { footer .wrap { grid-template-columns: 1.4fr 1fr 1fr; } }
+footer h2 { font-size: 15px; font-weight: 600; margin: 0 0 8px; color: #FFFFFF; }
+footer p { margin: 0 0 6px; color: var(--nav-lembut); }
+footer a { color: var(--nav-teks); }
+footer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+footer li a { display: inline-flex; min-height: 32px; align-items: center; }
+</style>
+</head>
+<body>
+<a class="skip" href="#lowongan">Langsung ke daftar lowongan</a>
+
+<div class="mock-note" role="note">
+  <div class="wrap">Mockup beranda publik. Teks dalam kurung siku dan deskripsi kegiatan bertanda <b>Contoh isi</b> belum berasal dari data. <span id="data-source">Data kuota: memuat…</span></div>
+</div>
+
+<header class="top on-nav">
+  <div class="wrap">
+    <a class="brand" href="#">
+      <b>E-PKL</b>
+      <span>DTech Engineering</span>
+    </a>
+    <nav class="menu" aria-label="Bagian halaman">
+      <a href="#lowongan">Lowongan</a>
+      <a href="#divisi">Divisi</a>
+      <a href="#alur">Alur pendaftaran</a>
+      <a href="#ketentuan">Ketentuan</a>
+      <a href="#tanya">Tanya jawab</a>
+    </nav>
+    <div class="actions">
+      <button type="button" class="theme-btn" data-theme-toggle>Tema: Sistem</button>
+      <a class="btn btn-ghost-nav" href="/daftar-sekolah">Daftar akun sekolah</a>
+      <a class="btn btn-light" href="/masuk">Masuk</a>
+    </div>
+    <button type="button" class="btn btn-ghost-nav menu-toggle" aria-expanded="false" aria-controls="mobile-panel">Menu</button>
+  </div>
+  <div id="mobile-panel" class="mobile-panel" hidden>
+    <a href="#lowongan">Lowongan</a>
+    <a href="#divisi">Divisi</a>
+    <a href="#alur">Alur pendaftaran</a>
+    <a href="#ketentuan">Ketentuan</a>
+    <a href="#tanya">Tanya jawab</a>
+    <div class="row">
+      <a class="btn btn-ghost-nav" href="/daftar-sekolah">Daftar akun sekolah</a>
+      <a class="btn btn-light" href="/masuk">Masuk</a>
+    </div>
+    <button type="button" class="theme-btn" data-theme-toggle style="margin-top:8px;width:100%">Tema: Sistem</button>
+  </div>
+</header>
+
+<main>
+  <section class="hero on-nav" aria-labelledby="judul-hero">
+    <div class="wrap">
+      <div>
+        <h1 id="judul-hero">Praktik Kerja Lapangan di DTech Engineering</h1>
+        <p class="lead">Untuk siswa SMK dan mahasiswa dari sekolah atau kampus yang sudah bekerja sama dengan kami. Lihat divisi dan workshop yang sedang menerima peserta, periode PKL, dan batas pendaftarannya.</p>
+        <p class="now" id="hero-now">Memuat kuota yang dibuka…</p>
+        <div class="cta">
+          <a class="btn btn-light" href="#lowongan">Lihat lowongan</a>
+          <a class="btn btn-ghost-nav" href="#alur">Cara mendaftar</a>
+        </div>
+      </div>
+      <aside class="deadline" aria-labelledby="judul-tenggat">
+        <h2 id="judul-tenggat">Segera ditutup</h2>
+        <p>Diurutkan dari batas pendaftaran terdekat. Kotak terisi berarti kursi masih tersedia.</p>
+        <ol id="deadline-list"></ol>
+      </aside>
+    </div>
+  </section>
+
+  <section class="block" id="lowongan" aria-labelledby="judul-lowongan">
+    <div class="wrap">
+      <div class="head">
+        <div>
+          <h2 id="judul-lowongan">Lowongan PKL yang dibuka</h2>
+          <p>Jumlah pelamar boleh lebih banyak dari kursi karena HRD melakukan seleksi dan interview.</p>
+        </div>
+      </div>
+      <form class="filters" role="search" onsubmit="return false">
+        <div class="field">
+          <label for="f-divisi">Divisi</label>
+          <select id="f-divisi"><option value="">Semua divisi</option></select>
+        </div>
+        <div class="field">
+          <label for="f-jurusan">Jurusan</label>
+          <select id="f-jurusan"><option value="">Semua jurusan</option></select>
+        </div>
+        <div class="field">
+          <label for="f-cari">Cari divisi, workshop, atau jurusan</label>
+          <input id="f-cari" type="search" autocomplete="off">
+        </div>
+      </form>
+      <p class="result-line" id="result-line" aria-live="polite"></p>
+      <div class="jobs" id="jobs"></div>
+      <div class="state" id="jobs-empty" hidden>
+        <p id="jobs-empty-text">Tidak ada lowongan yang cocok dengan filter ini.</p>
+        <button type="button" class="btn btn-secondary" id="clear-filter">Hapus filter</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="block alt" id="divisi" aria-labelledby="judul-divisi">
+    <div class="wrap">
+      <div class="head">
+        <div>
+          <h2 id="judul-divisi">Divisi dan kegiatan PKL</h2>
+          <p>Penempatan ditulis di surat balasan. Kegiatan di bawah menggambarkan pekerjaan harian peserta di tiap workshop.</p>
+        </div>
+      </div>
+      <div class="div-grid">
+        <div class="tabs" role="tablist" aria-label="Divisi" id="tabs"></div>
+        <div class="panel" role="tabpanel" id="div-panel" tabindex="0"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="alur" aria-labelledby="judul-alur">
+    <div class="wrap">
+      <div class="head">
+        <div>
+          <h2 id="judul-alur">Alur pendaftaran</h2>
+          <p>Setiap tahap diberitahukan lewat email. Simpan email dari E-PKL karena berisi tautan cek status dan tautan data diri.</p>
+        </div>
+      </div>
+      <ol class="trail">
+        <li><div><span class="who">Sekolah atau siswa</span><h3>Ajukan pendaftaran</h3><p>Pilih kuota, isi data siswa, lalu unggah surat pengajuan resmi.</p></div></li>
+        <li><div><span class="who">Sistem</span><h3>Nomor registrasi</h3><p>Bukti pendaftaran dan tautan cek status dikirim ke email.</p></div></li>
+        <li><div><span class="who">HRD dan siswa</span><h3>Interview</h3><p>Undangan berisi tanggal, jam, dan tautan Zoom.</p></div></li>
+        <li><div><span class="who">HRD</span><h3>Surat balasan</h3><p>Siswa yang diterima mendapat surat balasan berisi penempatan dan periode.</p></div></li>
+        <li><div><span class="who">Siswa</span><h3>Lengkapi data diri</h3><p>Isi identitas, rekening, dan unggah dokumen lewat tautan di email.</p></div></li>
+        <li><div><span class="who">Siswa dan HRD</span><h3>Pembekalan</h3><p>Hadir di kantor HRD dan aktifkan akun DBIS dengan email yang terdaftar.</p></div></li>
+        <li><div><span class="who">Siswa</span><h3>PKL berjalan</h3><p>Absensi dan izin dicatat di DBIS mulai tanggal masuk.</p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block alt" id="ketentuan" aria-labelledby="judul-ketentuan">
+    <div class="wrap">
+      <div class="head">
+        <div>
+          <h2 id="judul-ketentuan">Ketentuan selama PKL</h2>
+          <p>Ringkasan aturan yang berlaku untuk semua peserta, dari dokumen alur PKL perusahaan.</p>
+        </div>
+      </div>
+      <div class="rules">
+        <div class="card">
+          <h3>Waktu kerja dan shift</h3>
+          <p>Peserta mengikuti shift yang ditetapkan di workshop penempatannya.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Hari</th><th scope="col">Jam kerja</th><th scope="col">Shift</th></tr></thead>
+              <tbody>
+                <tr><td>Senin sampai Jumat</td><td class="num">7 jam</td><td class="num">08.00-16.00 atau 16.00-00.00</td></tr>
+                <tr><td>Sabtu</td><td class="num">5 jam</td><td class="num">08.00-14.00 atau 14.00-20.00</td></tr>
+                <tr><td>Minggu</td><td>Libur</td><td>-</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p style="margin:12px 0 0">Absensi, izin sakit, izin kegiatan sekolah, terlambat, dan pulang lebih awal diajukan lewat aplikasi DBIS beserta buktinya.</p>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <h3>Dokumen yang disiapkan</h3>
+            <ul class="checks">
+              <li><span class="tag req">Wajib</span> Kartu pelajar atau KTM</li>
+              <li><span class="tag req">Wajib</span> Kartu Keluarga</li>
+              <li><span class="tag opt">Jika ada</span> KTP</li>
+              <li><span class="tag opt">Jika ada</span> Kartu BPJS Ketenagakerjaan</li>
+            </ul>
+            <p style="margin:12px 0 0">File PDF, JPG, atau PNG. Diunggah setelah diterima, lewat tautan data diri.</p>
+          </div>
+          <div class="card">
+            <h3>Rekening</h3>
+            <p style="margin:0">Rekening bank atas nama sendiri atau orang tua. Dompet digital (e-wallet) tidak diterima. Peserta di bawah 18 tahun menyertakan nomor HP dan persetujuan orang tua atau wali.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="jalur" aria-labelledby="judul-jalur">
+    <div class="wrap">
+      <div class="head">
+        <div>
+          <h2 id="judul-jalur">Dua jalur pendaftaran</h2>
+          <p>Keduanya mensyaratkan sekolah atau kampus asal punya MOU aktif dengan perusahaan.</p>
+        </div>
+      </div>
+      <div class="paths">
+        <div class="path main">
+          <h3>Lewat sekolah atau kampus</h3>
+          <p class="for">Untuk guru hubin, BKK, atau bagian kerja sama kampus.</p>
+          <ul>
+            <li>Satu pengajuan bisa memuat banyak siswa.</li>
+            <li>Akun sekolah diverifikasi lewat email lalu disetujui HRD.</li>
+            <li>Status setiap siswa dipantau dari akun sekolah.</li>
+          </ul>
+          <div class="btns">
+            <a class="btn btn-primary" href="/daftar-sekolah">Daftar akun sekolah</a>
+            <a class="btn btn-secondary" href="/masuk">Masuk</a>
+          </div>
+        </div>
+        <div class="path">
+          <h3>Siswa mendaftar sendiri</h3>
+          <p class="for">Untuk siswa atau mahasiswa yang sekolahnya sudah ber-MOU.</p>
+          <ul>
+            <li>Tanpa akun: isi data diri dan unggah surat pengantar dari sekolah.</li>
+            <li>Satu pendaftaran untuk satu siswa.</li>
+            <li>Status dipantau lewat tautan yang dikirim ke email.</li>
+          </ul>
+          <div class="btns">
+            <a class="btn btn-secondary" href="#lowongan">Pilih lowongan dulu</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block alt" id="tanya" aria-labelledby="judul-tanya">
+    <div class="wrap">
+      <div class="head"><div><h2 id="judul-tanya">Tanya jawab</h2></div></div>
+      <div class="faq">
+        <details><summary>Sekolah saya belum punya MOU. Apakah tetap bisa mendaftar?</summary><p>Belum bisa. Pendaftaran dari sekolah tanpa MOU aktif ditolak sistem. Sekolah dapat menghubungi HRD di [KONTAK HRD] untuk membahas kerja sama.</p></details>
+        <details><summary>Berapa lama periode PKL?</summary><p>Berbeda per lowongan. Tanggal mulai dan selesai tertulis di setiap lowongan, dan periode pasti setiap peserta tertulis di surat balasan.</p></details>
+        <details><summary>Bagaimana cara melihat status pendaftaran?</summary><p>Setelah mendaftar, setiap siswa menerima email berisi tautan cek status. Sekolah juga bisa memantau semua siswanya dari akun sekolah.</p></details>
+        <details><summary>Interview dilakukan di mana?</summary><p>Lewat Zoom. Tanggal, jam, dan tautannya dikirim ke email siswa.</p></details>
+        <details><summary>Bolehkah rekening memakai dompet digital?</summary><p>Tidak. Gunakan rekening bank atas nama sendiri atau orang tua.</p></details>
+        <details><summary>Bagaimana jika periode PKL perlu diperpanjang?</summary><p>Perpanjangan diajukan sebelum tanggal selesai dan perlu persetujuan Divisi serta HRD. Surat perpanjangan dikirim ke sekolah.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="on-nav">
+  <div class="wrap">
+    <div>
+      <h2>E-PKL DTech Engineering</h2>
+      <p>[ALAMAT PERUSAHAAN]</p>
+      <p>HRD: [KONTAK HRD]</p>
+    </div>
+    <div>
+      <h2>Halaman ini</h2>
+      <ul>
+        <li><a href="#lowongan">Lowongan</a></li>
+        <li><a href="#divisi">Divisi</a></li>
+        <li><a href="#alur">Alur pendaftaran</a></li>
+        <li><a href="#ketentuan">Ketentuan</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Akun</h2>
+      <ul>
+        <li><a href="/masuk">Masuk</a></li>
+        <li><a href="/daftar-sekolah">Daftar akun sekolah</a></li>
+        <li><a href="/lupa-kata-sandi">Lupa kata sandi</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+
+<script>
+// Kuota dari API publik bila mockup dibuka lewat server dev (mis. http://localhost:5190/@fs/...); jika gagal, data contoh hasil seed demo.
+const SAMPLE_QUOTAS = [
+  { id: 37, division: { name: 'Quality Control' }, workshop: { name: 'WS Inspeksi' }, majors: [{ id: 2, name: 'Teknik Elektro' }, { id: 1, name: 'Teknik Mesin' }, { id: 6, name: 'Teknik Otomasi Industri' }], jumlah: 3, sisa: 1, periodeMulai: '2026-11-16', periodeSelesai: '2027-02-14', batasPendaftaran: '2026-11-12', persyaratan: 'Siswa kelas XI/XII atau mahasiswa semester 5 ke atas. Sehat jasmani, bersedia mengikuti shift pagi atau siang.' },
+  { id: 36, division: { name: 'Produksi' }, workshop: { name: 'WS Perakitan' }, majors: [{ id: 3, name: 'Teknik Kendaraan Ringan' }, { id: 1, name: 'Teknik Mesin' }], jumlah: 4, sisa: 2, periodeMulai: '2026-12-02', periodeSelesai: '2027-05-31', batasPendaftaran: '2026-11-22', persyaratan: 'Siswa kelas XI/XII atau mahasiswa semester 5 ke atas. Sehat jasmani, bersedia mengikuti shift pagi atau siang.' },
+];
+// Contoh isi: belum ada kolom deskripsi divisi dan kegiatan workshop di sistem (lihat saran).
+const DIVISIONS = [
+  { name: 'Produksi', summary: 'Merakit dan menyelesaikan produk di lini produksi.', workshops: [
+    { name: 'WS Perakitan', tasks: ['Membantu operator merakit rangka', 'Memeriksa kelengkapan komponen sebelum perakitan', 'Mencatat hasil produksi per shift'] },
+    { name: 'WS Pengecatan', tasks: ['Menyiapkan permukaan sebelum dicat', 'Membantu proses pengecatan dan pengeringan', 'Menjaga kebersihan area cat'] } ] },
+  { name: 'Maintenance', summary: 'Merawat mesin dan instalasi listrik supaya lini produksi tidak berhenti.', workshops: [
+    { name: 'WS Mekanik', tasks: ['Pemeliharaan preventif mesin press', 'Membantu penggantian komponen aus', 'Mengisi lembar perawatan mesin'] },
+    { name: 'WS Elektrik', tasks: ['Membantu perawatan panel listrik lini produksi', 'Pengecekan kabel dan sensor', 'Mendokumentasikan pekerjaan perbaikan'] } ] },
+  { name: 'Quality Control', summary: 'Memastikan produk sesuai standar sebelum dikirim.', workshops: [
+    { name: 'WS Inspeksi', tasks: ['Pengecekan dimensi dengan alat ukur', 'Mencatat hasil inspeksi', 'Memisahkan produk yang tidak sesuai'] } ] },
+  { name: 'Logistik', summary: 'Mengelola penerimaan, penyimpanan, dan pengeluaran barang.', workshops: [
+    { name: 'WS Gudang', tasks: ['Membantu stock opname', 'Menata ulang gudang suku cadang', 'Mencocokkan barang masuk dengan dokumen'] } ] },
+];
+
+const fmtLong = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const fmtShort = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const d = (s) => new Date(`${s}T00:00:00Z`);
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+const daysLeft = (s) => Math.round((d(s) - d(today)) / 86400000);
+const dueText = (n) => (n === 0 ? 'ditutup hari ini' : `${n} hari lagi`);
+const place = (q) => [q.division.name, q.workshop?.name].filter(Boolean).join(', ');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const seats = (q) => `<div class="seats" aria-hidden="true">${Array.from({ length: q.jumlah }, (_, i) => `<i class="${i < q.sisa ? '' : 'taken'}"></i>`).join('')}</div>`;
+
+let quotas = [];
+
+async function loadQuotas() {
+  const source = document.getElementById('data-source');
+  try {
+    const res = await fetch('/api/v1/public/quotas?limit=50');
+    if (!res.ok) throw new Error(res.status);
+    quotas = (await res.json()).data;
+    source.textContent = 'Data kuota: langsung dari API lokal.';
+  } catch {
+    quotas = SAMPLE_QUOTAS;
+    source.textContent = 'Data kuota: contoh dari seed demo (API tidak terjangkau).';
+  }
+  quotas = quotas.filter((q) => daysLeft(q.batasPendaftaran) >= 0).sort((a, b) => a.batasPendaftaran.localeCompare(b.batasPendaftaran));
+  renderHero();
+  renderFilters();
+  renderJobs();
+  renderDivisions();
+}
+
+function renderHero() {
+  const now = document.getElementById('hero-now');
+  const list = document.getElementById('deadline-list');
+  if (!quotas.length) {
+    now.textContent = 'Saat ini belum ada kuota yang dibuka. Kuota baru tampil di halaman ini begitu HRD membukanya.';
+    list.innerHTML = '<li style="color:var(--nav-lembut);font-size:14px">Belum ada kuota yang dibuka.</li>';
+    return;
+  }
+  const kursi = quotas.reduce((n, q) => n + q.sisa, 0);
+  now.innerHTML = `Saat ini <strong class="num">${quotas.length} lowongan</strong> dibuka dengan <strong class="num">${kursi} kursi</strong> tersisa. Pendaftaran terdekat ditutup <strong>${fmtLong.format(d(quotas[0].batasPendaftaran))}</strong>.`;
+  list.innerHTML = quotas.slice(0, 3).map((q) => {
+    const n = daysLeft(q.batasPendaftaran);
+    return `<li><a href="#lowongan-${q.id}">
+      <span class="d-top"><span class="d-name">${esc(place(q))}</span><span class="d-days num ${n <= 7 ? 'soon' : ''}">${dueText(n)}</span></span>
+      ${seats(q)}
+      <span class="d-meta num">Sisa ${q.sisa} dari ${q.jumlah} kursi, mulai ${fmtShort.format(d(q.periodeMulai))}</span>
+    </a></li>`;
+  }).join('');
+}
+
+function renderFilters() {
+  const divs = [...new Set(quotas.map((q) => q.division.name))].sort();
+  const majors = [...new Map(quotas.flatMap((q) => q.majors).map((m) => [m.id, m.name])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  document.getElementById('f-divisi').insertAdjacentHTML('beforeend', divs.map((n) => `<option>${esc(n)}</option>`).join(''));
+  document.getElementById('f-jurusan').insertAdjacentHTML('beforeend', majors.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join(''));
+}
+
+function renderJobs() {
+  const div = document.getElementById('f-divisi').value;
+  const major = Number(document.getElementById('f-jurusan').value) || null;
+  const text = document.getElementById('f-cari').value.trim().toLowerCase();
+  const shown = quotas.filter((q) => (!div || q.division.name === div)
+    && (!major || q.majors.some((m) => m.id === major))
+    && (!text || [place(q), ...q.majors.map((m) => m.name)].join(' ').toLowerCase().includes(text)));
+  const filtered = Boolean(div || major || text);
+  document.getElementById('result-line').textContent = quotas.length
+    ? (filtered ? `${shown.length} dari ${quotas.length} lowongan cocok dengan filter.` : `${quotas.length} lowongan dibuka, diurutkan dari batas pendaftaran terdekat.`)
+    : '';
+  const empty = document.getElementById('jobs-empty');
+  empty.hidden = shown.length > 0;
+  document.getElementById('clear-filter').hidden = !filtered;
+  document.getElementById('jobs-empty-text').textContent = filtered
+    ? 'Tidak ada lowongan yang cocok dengan filter ini.'
+    : 'Belum ada lowongan yang dibuka. Lowongan baru tampil di sini begitu HRD membuka kuota.';
+  document.getElementById('jobs').innerHTML = shown.map((q) => {
+    const n = daysLeft(q.batasPendaftaran);
+    return `<article class="job" id="lowongan-${q.id}" aria-labelledby="job-${q.id}">
+      <div class="job-main">
+        <h3 id="job-${q.id}">${esc(q.division.name)}<span class="ws">${esc(q.workshop?.name ?? 'Workshop ditentukan saat penempatan')}</span></h3>
+        <div class="seat-row">
+          <div class="seat-text"><span>Kursi tersedia</span><span class="num"><b>${q.sisa}</b> dari ${q.jumlah}</span></div>
+          ${seats(q)}
+        </div>
+        <dl class="facts">
+          <dt>Jurusan</dt><dd><span class="chips">${q.majors.map((m) => `<span class="chip">${esc(m.name)}</span>`).join('')}</span></dd>
+          <dt>Periode</dt><dd class="num">${fmtShort.format(d(q.periodeMulai))} sampai ${fmtShort.format(d(q.periodeSelesai))}</dd>
+          <dt>Daftar sampai</dt><dd class="num">${fmtShort.format(d(q.batasPendaftaran))}<span class="due ${n <= 7 ? 'soon' : ''}">${dueText(n)}</span></dd>
+        </dl>
+      </div>
+      ${q.persyaratan ? `<details><summary>Persyaratan peserta</summary><p>${esc(q.persyaratan)}</p></details>` : ''}
+      <div class="job-actions">
+        <a class="btn btn-primary" href="/pendaftaran?baru=1&kuota=${q.id}">Daftarkan siswa (akun sekolah)</a>
+        <a class="btn btn-secondary" href="/daftar/${q.id}">Daftar mandiri</a>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+let activeDiv = 0;
+function renderDivisions() {
+  const tabs = document.getElementById('tabs');
+  const openCount = (name) => quotas.filter((q) => q.division.name === name).length;
+  tabs.innerHTML = DIVISIONS.map((dv, i) => {
+    const n = openCount(dv.name);
+    return `<button type="button" class="tab" role="tab" id="tab-${i}" aria-controls="div-panel" aria-selected="${i === activeDiv}" tabindex="${i === activeDiv ? 0 : -1}">
+      <b>${esc(dv.name)}</b><small class="${n ? 'open' : ''}">${n ? `${n} lowongan dibuka` : 'Belum ada lowongan'}</small></button>`;
+  }).join('');
+  const dv = DIVISIONS[activeDiv];
+  const n = openCount(dv.name);
+  const panel = document.getElementById('div-panel');
+  panel.setAttribute('aria-labelledby', `tab-${activeDiv}`);
+  panel.innerHTML = `<h3>${esc(dv.name)} <span class="example">Contoh isi</span></h3>
+    <p>${esc(dv.summary)}</p>
+    <div class="ws-list">${dv.workshops.map((w) => `<div class="ws-item"><h4>${esc(w.name)}</h4><ul>${w.tasks.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>`).join('')}</div>
+    <div class="panel-foot"><span>${n ? `${n} lowongan sedang dibuka di divisi ini.` : 'Belum ada lowongan dibuka di divisi ini.'}</span>
+    ${n ? `<a class="btn btn-secondary" href="#lowongan" data-filter-div="${esc(dv.name)}">Lihat lowongan ${esc(dv.name)}</a>` : ''}</div>`;
+}
+
+document.getElementById('tabs').addEventListener('click', (e) => {
+  const tab = e.target.closest('[role="tab"]');
+  if (!tab) return;
+  activeDiv = Number(tab.id.slice(4));
+  renderDivisions();
+  document.getElementById(`tab-${activeDiv}`).focus();
+});
+document.getElementById('tabs').addEventListener('keydown', (e) => {
+  const moves = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+  if (!(e.key in moves) && e.key !== 'Home' && e.key !== 'End') return;
+  e.preventDefault();
+  const last = DIVISIONS.length - 1;
+  activeDiv = e.key === 'Home' ? 0 : e.key === 'End' ? last : (activeDiv + moves[e.key] + DIVISIONS.length) % DIVISIONS.length;
+  renderDivisions();
+  document.getElementById(`tab-${activeDiv}`).focus();
+});
+document.getElementById('div-panel').addEventListener('click', (e) => {
+  const link = e.target.closest('[data-filter-div]');
+  if (!link) return;
+  document.getElementById('f-divisi').value = link.dataset.filterDiv;
+  renderJobs();
+});
+for (const id of ['f-divisi', 'f-jurusan']) document.getElementById(id).addEventListener('change', renderJobs);
+document.getElementById('f-cari').addEventListener('input', renderJobs);
+document.getElementById('clear-filter').addEventListener('click', () => {
+  document.getElementById('f-divisi').value = '';
+  document.getElementById('f-jurusan').value = '';
+  document.getElementById('f-cari').value = '';
+  renderJobs();
+  document.getElementById('f-divisi').focus();
+});
+
+const toggle = document.querySelector('.menu-toggle');
+const panelMobile = document.getElementById('mobile-panel');
+toggle.addEventListener('click', () => {
+  const open = toggle.getAttribute('aria-expanded') !== 'true';
+  toggle.setAttribute('aria-expanded', String(open));
+  panelMobile.hidden = !open;
+});
+panelMobile.addEventListener('click', (e) => {
+  if (e.target.closest('a[href^="#"]')) { toggle.setAttribute('aria-expanded', 'false'); panelMobile.hidden = true; }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !panelMobile.hidden) { panelMobile.hidden = true; toggle.setAttribute('aria-expanded', 'false'); toggle.focus(); }
+});
+
+const themes = [['system', 'Sistem'], ['light', 'Terang'], ['dark', 'Gelap']];
+let theme = 'system';
+try { theme = localStorage.getItem('epkl-mock-theme') || 'system'; } catch { /* penyimpanan tidak tersedia */ }
+function applyTheme() {
+  if (theme === 'system') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', theme);
+  for (const b of document.querySelectorAll('[data-theme-toggle]')) b.textContent = `Tema: ${themes.find(([v]) => v === theme)[1]}`;
+}
+for (const b of document.querySelectorAll('[data-theme-toggle]')) b.addEventListener('click', () => {
+  theme = themes[(themes.findIndex(([v]) => v === theme) + 1) % themes.length][0];
+  try { localStorage.setItem('epkl-mock-theme', theme); } catch { /* penyimpanan tidak tersedia */ }
+  applyTheme();
+});
+applyTheme();
+loadQuotas();
+</script>
+</body>
+</html>

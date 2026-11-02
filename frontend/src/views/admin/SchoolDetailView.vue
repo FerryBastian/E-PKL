@@ -163,7 +163,7 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <div class="flex max-w-4xl flex-col gap-4 lg:gap-6">
+  <div class="flex flex-col gap-4 lg:gap-6">
     <StateMessage
       v-if="page.state === 'loading' && !page.school"
       kind="loading"
@@ -230,198 +230,203 @@ async function confirmDelete() {
         {{ actionError }}
       </InlineAlert>
 
-      <section
-        aria-labelledby="judul-mou"
-        class="rounded-lg border border-garis bg-permukaan"
-      >
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis px-4 py-3 md:px-6">
-          <h3
-            id="judul-mou"
-            class="text-lg font-semibold"
+      <div class="grid items-start gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <div class="@container flex min-w-0 flex-col gap-4 lg:gap-6">
+          <section
+            aria-labelledby="judul-mou"
+            class="rounded-lg border border-garis bg-permukaan"
           >
-            MOU
-          </h3>
-          <BaseButton
-            v-if="page.mous.length"
-            variant="secondary"
-            class="max-sm:w-full"
-            @click="openMou()"
-          >
-            Unggah MOU
-          </BaseButton>
-        </div>
-        <StateMessage
-          v-if="!page.mous.length"
-          kind="empty"
-          message="Belum ada MOU untuk sekolah ini. Unggah file MOU, lengkapi nomor dan masa berlakunya, lalu validasi."
-        >
-          <BaseButton @click="openMou()">
-            Unggah MOU
-          </BaseButton>
-        </StateMessage>
-        <ul
-          v-else
-          class="divide-y divide-garis"
-        >
-          <li
-            v-for="mou in page.mous"
-            :key="mou.id"
-            class="flex flex-col gap-3 px-4 py-4 md:px-6"
-          >
-            <div class="flex flex-wrap items-center gap-3">
-              <StatusChip :value="mou.status" />
-              <DocNumber
-                v-if="mou.nomor"
-                :value="mou.nomor"
-              />
-              <span
-                v-else
-                class="text-sm text-teks-lembut"
-              >Nomor belum diisi</span>
-            </div>
-            <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
-              <dt class="text-teks-lembut">
-                Masa berlaku
-              </dt>
-              <dd class="tabular-nums text-teks">
-                <template v-if="mou.tanggalMulai && mou.tanggalBerakhir">
-                  {{ formatDate(mou.tanggalMulai) }} sampai {{ formatDate(mou.tanggalBerakhir) }}
-                </template>
-                <template v-else>
-                  Belum diisi
-                </template>
-              </dd>
-              <dt class="text-teks-lembut">
-                File
-              </dt>
-              <dd>
-                <button
-                  v-if="mou.file"
-                  type="button"
-                  class="inline-flex min-h-11 items-center gap-1.5 text-left text-primer underline-offset-2 hover:underline md:min-h-0"
-                  :disabled="downloading === mou.file.id"
-                  @click="download(mou.file)"
-                >
-                  <AppIcon :icon="Download" />
-                  {{ downloading === mou.file.id ? 'Mengunduh…' : mou.file.originalName }}
-                </button>
-                <span
-                  v-else
-                  class="text-teks"
-                >Belum diunggah</span>
-              </dd>
-              <template v-if="mou.validator">
-                <dt class="text-teks-lembut">
-                  Divalidasi
-                </dt>
-                <dd class="tabular-nums text-teks">
-                  {{ mou.validator.name }}, {{ formatDateTime(mou.validatedAt) }}
-                </dd>
-              </template>
-            </dl>
-            <div
-              v-if="mou.status !== 'arsip'"
-              class="flex flex-col gap-2 sm:flex-row"
-            >
-              <template v-if="mou.status === 'draft'">
-                <BaseButton
-                  :loading="validating === mou.id"
-                  loading-text="Memvalidasi…"
-                  @click="validate(mou)"
-                >
-                  Validasi MOU
-                </BaseButton>
-                <BaseButton
-                  variant="secondary"
-                  @click="openMou(mou)"
-                >
-                  Lengkapi data
-                </BaseButton>
-              </template>
-              <BaseButton
-                variant="text"
-                @click="openArchive(mou)"
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis px-4 py-3 md:px-6">
+              <h3
+                id="judul-mou"
+                class="text-lg font-semibold"
               >
-                Arsipkan
+                MOU
+              </h3>
+              <BaseButton
+                v-if="page.mous.length"
+                variant="secondary"
+                class="max-sm:w-full"
+                @click="openMou()"
+              >
+                Unggah MOU
               </BaseButton>
             </div>
-          </li>
-        </ul>
-      </section>
-
-      <section
-        aria-labelledby="judul-proposal"
-        class="rounded-lg border border-garis bg-permukaan"
-      >
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis px-4 py-3 md:px-6">
-          <h3
-            id="judul-proposal"
-            class="text-lg font-semibold"
-          >
-            Proposal MOU
-          </h3>
-          <RouterLink
-            :to="{ name: 'proposal-mou', query: { buat: schoolId } }"
-            :class="[buttonClasses('secondary'), 'max-sm:w-full']"
-          >
-            Buat proposal
-          </RouterLink>
-        </div>
-        <p
-          v-if="!page.proposals.length"
-          class="px-4 py-4 text-base text-teks-lembut md:px-6"
-        >
-          Belum ada proposal MOU baru untuk sekolah ini.
-        </p>
-        <ul
-          v-else
-          class="divide-y divide-garis"
-        >
-          <li
-            v-for="proposal in page.proposals"
-            :key="proposal.id"
-          >
-            <RouterLink
-              :to="{ name: 'proposal-mou-detail', params: { id: proposal.id } }"
-              class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-permukaan-2 md:px-6"
+            <StateMessage
+              v-if="!page.mous.length"
+              kind="empty"
+              message="Belum ada MOU untuk sekolah ini. Unggah file MOU, lengkapi nomor dan masa berlakunya, lalu validasi."
             >
-              <span class="font-medium text-primer">{{ proposal.judul }}</span>
-              <StatusChip :value="proposal.status" />
-            </RouterLink>
-          </li>
-        </ul>
-      </section>
+              <BaseButton @click="openMou()">
+                Unggah MOU
+              </BaseButton>
+            </StateMessage>
+            <ul
+              v-else
+              class="divide-y divide-garis"
+            >
+              <li
+                v-for="mou in page.mous"
+                :key="mou.id"
+                class="flex flex-col gap-3 px-4 py-4 md:px-6"
+              >
+                <div class="flex flex-wrap items-center gap-3">
+                  <StatusChip :value="mou.status" />
+                  <DocNumber
+                    v-if="mou.nomor"
+                    :value="mou.nomor"
+                  />
+                  <span
+                    v-else
+                    class="text-sm text-teks-lembut"
+                  >Nomor belum diisi</span>
+                </div>
+                <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
+                  <dt class="text-teks-lembut">
+                    Masa berlaku
+                  </dt>
+                  <dd class="tabular-nums text-teks">
+                    <template v-if="mou.tanggalMulai && mou.tanggalBerakhir">
+                      {{ formatDate(mou.tanggalMulai) }} sampai {{ formatDate(mou.tanggalBerakhir) }}
+                    </template>
+                    <template v-else>
+                      Belum diisi
+                    </template>
+                  </dd>
+                  <dt class="text-teks-lembut">
+                    File
+                  </dt>
+                  <dd>
+                    <button
+                      v-if="mou.file"
+                      type="button"
+                      class="inline-flex min-h-11 items-center gap-1.5 text-left text-primer underline-offset-2 hover:underline md:min-h-0"
+                      :disabled="downloading === mou.file.id"
+                      @click="download(mou.file)"
+                    >
+                      <AppIcon :icon="Download" />
+                      {{ downloading === mou.file.id ? 'Mengunduh…' : mou.file.originalName }}
+                    </button>
+                    <span
+                      v-else
+                      class="text-teks"
+                    >Belum diunggah</span>
+                  </dd>
+                  <template v-if="mou.validator">
+                    <dt class="text-teks-lembut">
+                      Divalidasi
+                    </dt>
+                    <dd class="tabular-nums text-teks">
+                      {{ mou.validator.name }}, {{ formatDateTime(mou.validatedAt) }}
+                    </dd>
+                  </template>
+                </dl>
+                <div
+                  v-if="mou.status !== 'arsip'"
+                  class="flex flex-col gap-2 sm:flex-row"
+                >
+                  <template v-if="mou.status === 'draft'">
+                    <BaseButton
+                      :loading="validating === mou.id"
+                      loading-text="Memvalidasi…"
+                      @click="validate(mou)"
+                    >
+                      Validasi MOU
+                    </BaseButton>
+                    <BaseButton
+                      variant="secondary"
+                      @click="openMou(mou)"
+                    >
+                      Lengkapi data
+                    </BaseButton>
+                  </template>
+                  <BaseButton
+                    variant="text"
+                    @click="openArchive(mou)"
+                  >
+                    Arsipkan
+                  </BaseButton>
+                </div>
+              </li>
+            </ul>
+          </section>
 
-      <section
-        aria-labelledby="judul-data-sekolah"
-        class="rounded-lg border border-garis bg-permukaan p-4 md:p-6"
-      >
-        <h3
-          id="judul-data-sekolah"
-          class="mb-4 text-lg font-semibold"
-        >
-          Data sekolah
-        </h3>
-        <SchoolForm
-          :school="page.school"
-          :submit="saveSchool"
-          submit-label="Simpan data sekolah"
-          variant="secondary"
-        />
-      </section>
+          <section
+            aria-labelledby="judul-proposal"
+            class="rounded-lg border border-garis bg-permukaan"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis px-4 py-3 md:px-6">
+              <h3
+                id="judul-proposal"
+                class="text-lg font-semibold"
+              >
+                Proposal MOU
+              </h3>
+              <RouterLink
+                :to="{ name: 'proposal-mou', query: { buat: schoolId } }"
+                :class="[buttonClasses('secondary'), 'max-sm:w-full']"
+              >
+                Buat proposal
+              </RouterLink>
+            </div>
+            <p
+              v-if="!page.proposals.length"
+              class="px-4 py-4 text-base text-teks-lembut md:px-6"
+            >
+              Belum ada proposal MOU baru untuk sekolah ini.
+            </p>
+            <ul
+              v-else
+              class="divide-y divide-garis"
+            >
+              <li
+                v-for="proposal in page.proposals"
+                :key="proposal.id"
+              >
+                <RouterLink
+                  :to="{ name: 'proposal-mou-detail', params: { id: proposal.id } }"
+                  class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-permukaan-2 md:px-6"
+                >
+                  <span class="font-medium text-primer">{{ proposal.judul }}</span>
+                  <StatusChip :value="proposal.status" />
+                </RouterLink>
+              </li>
+            </ul>
+          </section>
+        </div>
+        <div class="@container flex min-w-0 flex-col gap-4 lg:gap-6">
+          <section
+            aria-labelledby="judul-data-sekolah"
+            class="rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+          >
+            <h3
+              id="judul-data-sekolah"
+              class="mb-4 text-lg font-semibold"
+            >
+              Data sekolah
+            </h3>
+            <SchoolForm
+              :school="page.school"
+              :submit="saveSchool"
+              submit-label="Simpan data sekolah"
+              variant="secondary"
+            />
+          </section>
 
-      <section class="flex flex-col gap-3 rounded-lg border border-garis bg-permukaan p-4 md:flex-row md:items-center md:justify-between md:p-6">
-        <p class="max-w-prose text-base text-teks-lembut">
-          Menghapus sekolah menyembunyikannya dari daftar. MOU dan riwayatnya tetap tersimpan.
-        </p>
-        <BaseButton
-          variant="danger"
-          class="shrink-0"
-          @click="deleteDialog = true"
-        >
-          Hapus sekolah
-        </BaseButton>
-      </section>
+          <section class="flex flex-col gap-3 rounded-lg border border-garis bg-permukaan p-4 md:p-6 @xl:flex-row @xl:items-center @xl:justify-between">
+            <p class="max-w-prose text-base text-teks-lembut">
+              Menghapus sekolah menyembunyikannya dari daftar. MOU dan riwayatnya tetap tersimpan.
+            </p>
+            <BaseButton
+              variant="danger"
+              class="shrink-0"
+              @click="deleteDialog = true"
+            >
+              Hapus sekolah
+            </BaseButton>
+          </section>
+        </div>
+      </div>
     </template>
 
     <BaseDialog

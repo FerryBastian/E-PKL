@@ -76,4 +76,16 @@ describe('referensi divisi, workshop, jurusan', () => {
     expect(staffView.body.data[0]).toMatchObject({ name: 'Maintenance', isActive: false, workshops: [{ name: 'WS Mekanik' }] });
     expect((await api().post('/api/v1/divisions').set(auth(divisi.token)).send({ name: 'X' })).status).toBe(403);
   });
+
+  it('deskripsi divisi dan kegiatan workshop untuk beranda publik bisa diisi dan dikosongkan', async () => {
+    const { token } = await loginAs('hrd');
+    const division = (await api().post('/api/v1/divisions').set(auth(token)).send({ name: 'Logistik', deskripsi: 'Mengelola gudang.' })).body.data;
+    expect(division.deskripsi).toBe('Mengelola gudang.');
+    const ws = (await api().post('/api/v1/workshops').set(auth(token)).send({ divisionId: division.id, name: 'WS Gudang', kegiatan: 'Stock opname\nPenataan rak' })).body.data;
+    expect(ws.kegiatan).toBe('Stock opname\nPenataan rak');
+    const cleared = await api().patch(`/api/v1/divisions/${division.id}`).set(auth(token)).send({ deskripsi: '  ' });
+    expect(cleared.body.data.deskripsi).toBeNull();
+    const long = await api().patch(`/api/v1/workshops/${ws.id}`).set(auth(token)).send({ kegiatan: 'x'.repeat(1001) });
+    expect(long.status).toBe(400);
+  });
 });

@@ -22,6 +22,10 @@
   --color-nav: #203B68;
   --color-nav-teks: #DCE9FF;
   --color-aksen-nav: #76A7FF;
+  /* Kepala dan kaki portal publik: sama di kedua mode, seperti nav. */
+  --color-nav-lembut: #B9CCEB;
+  --color-nav-panel: #2A4A7F;
+  --color-nav-sorot: #F2C66D;
 
   --color-sukses: #176B43;
   --color-sukses-latar: #E2F5E9;

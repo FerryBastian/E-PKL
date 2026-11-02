@@ -1,0 +1,17 @@
+// Hitungan untuk kartu lowongan di halaman publik. Tanggal kuota berupa string "YYYY-MM-DD".
+const DAY = 86400000;
+const todayJakarta = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+
+export const daysLeft = (date, today = todayJakarta()) => Math.round((new Date(`${date}T00:00:00Z`) - new Date(`${today}T00:00:00Z`)) / DAY);
+
+// Tujuh hari terakhir ditandai sebagai segera ditutup.
+export const closingSoon = (date, today) => daysLeft(date, today) <= 7;
+
+export function dueLabel(date, today) {
+  const n = daysLeft(date, today);
+  if (n <= 0) return 'Ditutup hari ini';
+  if (n === 1) return 'Ditutup besok';
+  return `${n} hari lagi`;
+}
+
+export const placeLabel = (quota) => [quota.division.name, quota.workshop?.name].filter(Boolean).join(', ');

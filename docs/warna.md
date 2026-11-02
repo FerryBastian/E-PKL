@@ -56,7 +56,10 @@ Nama token dipakai langsung sebagai kelas Tailwind, misalnya `bg-permukaan`, `te
 | `primer-lembut` | `#E8F0FF` | `#1B3150` | Latar baris terpilih, latar tombol sekunder saat aktif |
 | `nav` | `#203B68` | `#203B68` | Latar sidebar |
 | `nav-teks` | `#DCE9FF` | `#DCE9FF` | Teks menu sidebar |
-| `aksen-nav` | `#76A7FF` | `#8AB4FF` | Penanda menu aktif dan penanda fokus di dalam sidebar |
+| `aksen-nav` | `#76A7FF` | `#8AB4FF` | Penanda menu aktif dan penanda fokus di dalam sidebar; meter kursi di kepala portal publik |
+| `nav-lembut` | `#B9CCEB` | `#B9CCEB` | Teks pendukung dan garis tombol di atas `nav` (kepala dan kaki portal publik) |
+| `nav-panel` | `#2A4A7F` | `#2A4A7F` | Panel di atas `nav` ("Segera ditutup" di beranda publik), garis bawah header situs |
+| `nav-sorot` | `#F2C66D` | `#F2C66D` | Penanda lowongan yang segera ditutup, hanya di atas `nav` |
 
 ---
 
@@ -80,7 +83,7 @@ Pemetaan lengkap per status ada di DESIGN.md bagian 6.
 ## 4. Aturan pemakaian
 
 1. **Satu tombol `primer` per area kerja.** Aksi lain memakai tombol sekunder (garis `garis-kuat`, teks `primer`). Kalau semua tombol biru, pengguna kehilangan petunjuk langkah berikutnya.
-2. **`aksen-nav` hanya di sidebar.** Di atas latar terang rasionya 2.4:1 (gagal), jadi warna ini tidak boleh dipakai di permukaan terang, baik sebagai teks, ikon, maupun garis.
+2. **`aksen-nav` hanya di atas `nav` dan `nav-panel`** (sidebar dan kepala portal publik). Di atas latar terang rasionya 2.4:1 (gagal), jadi warna ini tidak boleh dipakai di permukaan terang, baik sebagai teks, ikon, maupun garis.
 3. **Warna tidak boleh jadi satu-satunya pembawa makna.** Setiap status wajib punya label teks. Pesan error di bawah field wajib berupa kalimat, bukan hanya garis merah.
 4. **Tanpa gradien, glow, dan latar bermotif.** Identitas datang dari biru navigasi dan susunan informasi, bukan dekorasi.
 5. **Penanda fokus:** garis 2px dengan offset 2px, warna `primer` di area konten dan `aksen-nav` di dalam sidebar.
@@ -115,6 +118,11 @@ Dihitung dengan formula WCAG 2.x, bukan diperkirakan dengan mata. Ambang:
 | `di-primer #FFFFFF` / `bahaya #B42332` | 6.51 | PASS |
 | `nav-teks #DCE9FF` / `nav #203B68` | 9.09 | PASS |
 | `aksen-nav #76A7FF` / `nav #203B68` | 4.63 | PASS |
+| `nav-teks #DCE9FF` / `nav-panel #2A4A7F` | 7.19 | PASS |
+| `nav-lembut #B9CCEB` / `nav #203B68` | 6.84 | PASS |
+| `nav-lembut #B9CCEB` / `nav-panel #2A4A7F` | 5.41 | PASS |
+| `nav-sorot #F2C66D` / `nav #203B68` | 6.93 | PASS |
+| `nav-sorot #F2C66D` / `nav-panel #2A4A7F` | 5.48 | PASS |
 | `sukses #176B43` / `sukses-latar #E2F5E9` | 5.74 | PASS |
 | `warn #8A5700` / `warn-latar #FFF3D6` | 5.53 | PASS |
 | `info #245FC7` / `info-latar #E8F0FF` | 5.19 | PASS |
@@ -160,6 +168,7 @@ Dihitung dengan formula WCAG 2.x, bukan diperkirakan dengan mata. Ambang:
 | `garis-kuat` / `permukaan-2` | 3.19 | 3.35 | PASS |
 | `primer` (fokus) / `permukaan` | 5.94 | 6.39 | PASS |
 | `aksen-nav` (fokus di sidebar) / `nav` | 4.63 | 5.33 | PASS |
+| `aksen-nav` (meter kursi) / `nav-panel` | 3.67 | 4.22 | PASS |
 
 ### Pasangan yang gagal (jangan dipakai)
 

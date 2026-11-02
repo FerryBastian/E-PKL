@@ -28,6 +28,7 @@ router.get('/quotas', validate({ query: quotaQuery }), asyncHandler(async (req, 
 }));
 router.get('/quotas/filters', asyncHandler(async (req, res) => success(res, await service.quotaFilters())));
 router.get('/quotas/:id', validate({ params: idParams }), asyncHandler(async (req, res) => success(res, await service.getQuota(req.params.id))));
+router.get('/divisions', asyncHandler(async (req, res) => success(res, await service.listDivisions())));
 router.get('/upload-rules', asyncHandler(async (req, res) => success(res, await settings.uploadRules())));
 router.get('/schools', asyncHandler(async (req, res) => success(res, await service.schoolsWithActiveMou())));
 router.post('/applications', applyLimiter, singleFile('surat'), validate({ body: applicationSchema.studentApplicationBody }), asyncHandler(applications.createByStudent));

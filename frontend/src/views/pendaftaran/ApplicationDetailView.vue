@@ -38,7 +38,7 @@ async function download() {
 </script>
 
 <template>
-  <div class="flex max-w-4xl flex-col gap-4 lg:gap-6">
+  <div class="flex flex-col gap-4 lg:gap-6">
     <StateMessage
       v-if="page.state === 'loading'"
       kind="loading"
@@ -86,74 +86,79 @@ async function download() {
         </p>
       </header>
 
-      <section
-        aria-labelledby="judul-siswa"
-        class="rounded-lg border border-garis bg-permukaan"
-      >
-        <h3
-          id="judul-siswa"
-          class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
-        >
-          Siswa ({{ app.students.length }})
-        </h3>
-        <ul class="divide-y divide-garis">
-          <li
-            v-for="s in app.students"
-            :key="s.id"
-            class="flex flex-col gap-1 px-4 py-3 md:flex-row md:items-center md:gap-4 md:px-6"
+      <div class="grid items-start gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <div class="@container flex min-w-0 flex-col gap-4 lg:gap-6">
+          <section
+            aria-labelledby="judul-siswa"
+            class="rounded-lg border border-garis bg-permukaan"
           >
-            <span class="flex-1">
-              <span class="block font-medium text-teks">{{ s.nama }}</span>
-              <span class="block text-sm text-teks-lembut">{{ s.major.name }}</span>
-            </span>
-            <span class="font-mono text-sm text-teks-lembut">{{ s.noRegistrasiPeserta }}</span>
-            <StatusChip
-              :value="s.status"
-              class="self-start md:self-auto"
-            />
-          </li>
-        </ul>
-        <p class="border-t border-garis px-4 py-3 text-sm text-teks-lembut md:px-6">
-          Setiap siswa menerima tautan cek status di emailnya. Undangan interview dan hasil seleksi dikirim ke email siswa.
-        </p>
-      </section>
-
-      <section class="rounded-lg border border-garis bg-permukaan p-4 md:p-6">
-        <dl class="grid gap-x-6 gap-y-2 text-base sm:grid-cols-[10rem_1fr]">
-          <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            Pemohon
-          </dt>
-          <dd class="text-teks">
-            {{ app.contactName }}, {{ app.contactPhone }}
-          </dd>
-          <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            Email pemohon
-          </dt>
-          <dd class="break-all text-teks">
-            {{ app.contactEmail }}
-          </dd>
-          <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            Surat pengajuan
-          </dt>
-          <dd>
-            <button
-              type="button"
-              class="inline-flex min-h-11 items-center gap-1.5 text-left text-primer underline-offset-2 hover:underline md:min-h-0"
-              @click="download"
+            <h3
+              id="judul-siswa"
+              class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
             >
-              <AppIcon :icon="Download" />
-              {{ app.surat.originalName }}
-            </button>
-          </dd>
-        </dl>
-        <InlineAlert
-          v-if="downloadError"
-          tone="bahaya"
-          class="mt-4"
-        >
-          {{ downloadError }}
-        </InlineAlert>
-      </section>
+              Siswa ({{ app.students.length }})
+            </h3>
+            <ul class="divide-y divide-garis">
+              <li
+                v-for="s in app.students"
+                :key="s.id"
+                class="flex flex-col gap-1 px-4 py-3 md:flex-row md:items-center md:gap-4 md:px-6"
+              >
+                <span class="flex-1">
+                  <span class="block font-medium text-teks">{{ s.nama }}</span>
+                  <span class="block text-sm text-teks-lembut">{{ s.major.name }}</span>
+                </span>
+                <span class="font-mono text-sm text-teks-lembut">{{ s.noRegistrasiPeserta }}</span>
+                <StatusChip
+                  :value="s.status"
+                  class="self-start md:self-auto"
+                />
+              </li>
+            </ul>
+            <p class="border-t border-garis px-4 py-3 text-sm text-teks-lembut md:px-6">
+              Setiap siswa menerima tautan cek status di emailnya. Undangan interview dan hasil seleksi dikirim ke email siswa.
+            </p>
+          </section>
+        </div>
+        <div class="@container flex min-w-0 flex-col gap-4 lg:gap-6">
+          <section class="rounded-lg border border-garis bg-permukaan p-4 md:p-6">
+            <dl class="grid gap-x-6 gap-y-2 text-base @md:grid-cols-[10rem_1fr]">
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Pemohon
+              </dt>
+              <dd class="text-teks">
+                {{ app.contactName }}, {{ app.contactPhone }}
+              </dd>
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Email pemohon
+              </dt>
+              <dd class="break-all text-teks">
+                {{ app.contactEmail }}
+              </dd>
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Surat pengajuan
+              </dt>
+              <dd>
+                <button
+                  type="button"
+                  class="inline-flex min-h-11 items-center gap-1.5 text-left text-primer underline-offset-2 hover:underline md:min-h-0"
+                  @click="download"
+                >
+                  <AppIcon :icon="Download" />
+                  {{ app.surat.originalName }}
+                </button>
+              </dd>
+            </dl>
+            <InlineAlert
+              v-if="downloadError"
+              tone="bahaya"
+              class="mt-4"
+            >
+              {{ downloadError }}
+            </InlineAlert>
+          </section>
+        </div>
+      </div>
     </template>
   </div>
 </template>

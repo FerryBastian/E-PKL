@@ -49,7 +49,7 @@ async function confirm() {
 </script>
 
 <template>
-  <div class="flex max-w-4xl flex-col gap-4 lg:gap-6">
+  <div class="flex flex-col gap-4 lg:gap-6">
     <p class="max-w-prose text-base text-teks-lembut">
       Akun sekolah yang mendaftar sendiri dan emailnya sudah terverifikasi. Pastikan pendaftar benar pihak sekolah tersebut, misalnya dengan menghubungi sekolah lewat kontak di data sekolah, sebelum menyetujui.
     </p>

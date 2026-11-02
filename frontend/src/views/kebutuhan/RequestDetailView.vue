@@ -120,7 +120,7 @@ async function confirmPublish() {
 </script>
 
 <template>
-  <div class="flex max-w-4xl flex-col gap-4 lg:gap-6">
+  <div class="flex flex-col gap-4 lg:gap-6">
     <StateMessage
       v-if="page.state === 'loading'"
       kind="loading"

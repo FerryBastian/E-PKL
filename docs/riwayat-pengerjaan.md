@@ -30,6 +30,115 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-02: Logo E-PKL dan nama perusahaan DTech Engineering
+
+**Ruang lingkup:** frontend | backend | docs
+
+**Alasan:** pengguna memberikan desain logo E-PKL (huruf putih, P biru dengan lengan bawah terpisah, tagline "Praktik | Kerja | Lapangan") dan nama perusahaan DTech Engineering untuk menggantikan placeholder.
+
+**Perubahan:**
+
+- `frontend/src/components/BrandLogo.vue` (baru): logo digambar ulang sebagai SVG dari gambar pemilik (geometri diukur dari piksel: tinggi huruf 192 unit, batang 38, mangkok P berjari-jari 57,5). Untuk latar nav: huruf putih, P `#009FE3`, tagline opsional.
+- `frontend/public/favicon.svg` (baru), `frontend/index.html`: ikon tab dari huruf P logo di atas `#0E1C26`, menggantikan ikon kosong.
+- `frontend/src/layouts/SiteLayout.vue` (header dan footer dengan tagline), `PublicLayout.vue`, `components/SidebarNav.vue` (sidebar dan laci HP): logo dan tulisan DTech Engineering. `views/public/PublicHomeView.vue`: judul hero "Praktik Kerja Lapangan di DTech Engineering".
+- `backend/src/config/settings-definitions.js`: nama bawaan `company_profile` (kop surat PDF) menjadi DTech Engineering; nilai di `pkl_db` yang masih placeholder ikut diperbarui. Alamat, kota, dan penanda tangan tetap placeholder.
+- `docs/DESIGN.md` bagian 11: keputusan logo dan nama perusahaan. `docs/mockup/beranda-publik.html`: placeholder nama diganti.
+
+**Verifikasi:** render SVG dibandingkan dengan gambar asli pada ukuran sama: 1,1% piksel berbeda, semuanya tepi anti-aliasing selebar 1 piksel. Playwright 8/8 lulus: favicon tersedia dan terpasang, logo di header situs, sidebar, dan laci HP, hero memakai nama perusahaan, tanpa placeholder nama di beranda, tanpa overflow di 390px, tanpa error JavaScript. Tangkapan layar header, footer, halaman Masuk, sidebar, dan HP diperiksa. `npm test --workspace=backend` 141 lulus, `npm test --workspace=frontend` 16 lulus, lint bersih, build berhasil.
+
+**Catatan:** logo perusahaan DTech Engineering ("Value | Idea | Innovation") belum dipasang karena berkas aslinya belum ada di repo; tulisan DTech Engineering masih berupa teks.
+
+## 2026-11-02: Beranda publik, detail lowongan, dan isian divisi di Referensi (frontend)
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** melanjutkan mockup beranda publik yang disetujui pengguna menjadi halaman aplikasi: `/` sebagai sistem informasi lowongan PKL tanpa login, detail lowongan yang bisa dibagikan, dan isian deskripsi divisi serta kegiatan workshop untuk HRD.
+
+**Perubahan:**
+
+- `frontend/src/views/public/PublicHomeView.vue`: beranda publik sesuai mockup dengan data asli: hero dengan kalimat ringkasan dan panel "Segera ditutup", lowongan dengan filter divisi/jurusan/pencarian, tab divisi dari `GET /public/divisions` (dibuka lebih dulu divisi yang punya lowongan, tombol panah/Home/End), alur Jejak Tahap, ketentuan, dua jalur pendaftaran, dan tanya jawab. Keadaan memuat, gagal dengan Coba lagi, dan kosong di setiap bagian data. Menggulir ulang ke bagian tujuan (#alur dan lainnya) setelah data dimuat.
+- `frontend/src/views/public/QuotaDetailView.vue` (baru), route `/lowongan/:id`: ringkasan kursi, jurusan, periode, persyaratan, tentang penempatan (deskripsi divisi dan kegiatan workshop), kartu Cara mendaftar, tombol Salin tautan, dan keadaan lowongan tidak ditemukan.
+- `frontend/src/layouts/SiteLayout.vue` (baru): header menempel (merek, tautan bagian, tema, Daftar akun sekolah, Masuk atau Buka E-PKL bila sudah masuk), menu HP dengan Escape, tautan lewati, dan footer.
+- `frontend/src/components/QuotaCard.vue`, `SeatMeter.vue`, `frontend/src/lib/public-quota.js` (+ test): kartu lowongan, meter kursi, dan hitungan sisa hari.
+- `frontend/src/router/index.js`, `frontend/src/App.vue`: route `/` (`beranda-publik`, layout `public-home` memakai `SiteLayout`) dan `/lowongan/:id`; beranda aplikasi di `/beranda`; pengguna yang sudah masuk diarahkan dari `/` ke `/beranda`; `scrollBehavior` untuk tautan bagian dengan offset header.
+- `frontend/src/views/admin/ReferencesView.vue`: isian deskripsi divisi dan kegiatan workshop (satu per baris) di dialog, ringkasannya tampil di daftar.
+- `frontend/src/layouts/PublicLayout.vue`: merek menjadi tautan ke beranda publik.
+- `frontend/src/api/public.js`: `listPublicDivisions`. `frontend/src/assets/main.css`: token `nav-lembut`, `nav-panel`, `nav-sorot`.
+- `docs/warna.md`: token baru dan hasil kontrasnya; `aksen-nav` boleh di atas `nav-panel`. `docs/DESIGN.md` bagian 5: struktur beranda publik dan detail lowongan. `README.md`: route publik.
+
+**Verifikasi:** `npm run lint` bersih, `npm test --workspace=frontend` 16 lulus, `npm run build` berhasil. Klik-tembus Playwright di `pkl_db` 31/31 lulus: beranda tamu dengan data API dan tanpa label contoh, filter dan keadaan kosong, tab divisi dengan klik dan panah, tombol lowongan per divisi, tema, detail lowongan (kegiatan, judul tab, Salin tautan), tamu yang menekan Daftarkan siswa diarahkan ke Masuk, merek di halaman Masuk kembali ke beranda, tautan bagian dari detail mendarat tepat di bawah header, lowongan tidak ada, HP 390px tanpa overflow dengan target sentuh 44px dan menu yang ditutup Escape, akun sekolah diarahkan dari `/` ke `/beranda` dan membuka modal pendaftaran dengan kuota terpilih dari detail, HRD melihat dan mengubah kegiatan di Referensi. Tangkapan layar desktop, gelap, dan HP diperiksa.
+
+**Catatan:** sesi Claude lain (`e-pkl-aa`) sempat mengubah `App.vue` dan `router/index.js` (route `/` publik, `/beranda`) dan membuat `PublicHomeView.vue` dengan data kuota dan divisi karangan. Perubahan routing dipertahankan dan dilanjutkan; isi `PublicHomeView.vue` diganti dengan implementasi yang memakai API. Salinan berkas asli sesi itu disimpan di scratchpad sesi ini, tidak di repo. Nama perusahaan masih `[NAMA PERUSAHAAN]` sampai dikonfirmasi client. `docs/mockup/beranda-publik.html` tetap sebagai rujukan desain.
+
+## 2026-11-02: Data divisi untuk beranda publik (backend)
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** mockup beranda publik (`docs/mockup/beranda-publik.html`) disetujui pengguna. Bagian "Divisi dan kegiatan PKL" butuh data yang belum ada di sistem: deskripsi divisi, kegiatan per workshop, dan endpoint publik daftar divisi.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, migration `20261102022237_profil_divisi_publik`: kolom `divisions.deskripsi` dan `workshops.kegiatan` (teks, nullable; kegiatan satu per baris).
+- `backend/src/modules/references/*`: `POST/PATCH /divisions` menerima `deskripsi` (maks. 500), `POST/PATCH /workshops` menerima `kegiatan` (maks. 1000); string kosong menjadi null. Daftar divisi menyertakan `kegiatan` workshop. `findPublicDivisions` menghitung kuota dibuka per divisi.
+- `backend/src/modules/public/*`: endpoint baru `GET /public/divisions` (rate limit publik): divisi dan workshop aktif, deskripsi, kegiatan sebagai array, dan `kuotaDibuka`, tanpa data internal.
+- `backend/prisma/seed.js`, `seed-demo.js`: deskripsi dan kegiatan contoh untuk divisi sampel dan Logistik, hanya diisi bila kolomnya masih kosong.
+- `backend/tests/requests.test.js`, `schools-references.test.js`, `openapi.test.js`: test endpoint publik divisi (hanya yang aktif, kegiatan per baris, hitungan kuota, tanpa data internal), simpan dan kosongkan deskripsi/kegiatan, batas panjang, dan daftar endpoint publik.
+- `docs/api.md`, `docs/openapi.json` (108 operasi): endpoint dan field baru.
+
+**Verifikasi:** `prisma migrate dev` menerapkan migration ke `pkl_db`. `npm test --workspace=backend`: 141 lulus (18 berkas). `npm run lint` backend bersih. Seed dijalankan ulang di `pkl_db`; `GET /public/divisions` mengembalikan 4 divisi dengan deskripsi dan 3 kegiatan per workshop.
+
+**Catatan:** frontend beranda publik belum dikerjakan di sesi ini karena sesi Claude lain sedang mengubah `App.vue` dan `router/index.js` untuk fitur yang sama (route `/` publik, beranda aplikasi pindah ke `/beranda`, berkas `PublicHomeView.vue` yang diimpor belum ada). Isian deskripsi dan kegiatan di halaman Referensi juga belum dibuat.
+
+## 2026-11-02: Beranda publik lowongan PKL terhubung ke route aplikasi
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** mockup HTML `docs/mockup/beranda-publik.html` belum dipakai dalam route aplikasi; halaman publik ingin muncul di root bersama semua bagian interaktif yang menunjang pendaftaran PKL (kuota, filter, divisi, alur, ketentuan, dan tema).
+
+**Perubahan:**
+
+- `frontend/src/views/public/PublicHomeView.vue` (baru): menambahkan halaman beranda publik lengkap yang mengikuti mockup, termasuk hero, panel `Segera ditutup`, filter kuota, daftar lowongan, tab divisi, alur pendaftaran dengan motif Jejak Tahap, ketentuan PKL, dua jalur pendaftaran, FAQ, dan tombol tema `Sistem/Terang/Gelap`.
+- `frontend/src/router/index.js`: root `/` dipasang ke halaman beranda publik, sedangkan dashboard internal pindah ke `/beranda`; penanganan autentikasi membiarkan halaman publik tanpa shell.
+- `frontend/src/App.vue`: halaman publik tanpa shell dirender langsung tanpa `PublicLayout` agar tata letak sesuai mockup.
+
+**Verifikasi:** `npm run build --workspace=frontend` berhasil, dan CLI secara lokal menampilkan route `/` tanpa error render. `npm run lint --workspace=frontend` juga dijalankan untuk memeriksa konsistensi komponen dan template.
+
+**Catatan:** bagian data divisi masih memakai contoh isi sesuai mockup; endpoint publik daftar divisi belum dibangun, sehingga seluruh label workshop dan rincian divisi mengikuti data lokal yang diterapkan di halaman.
+
+## 2026-11-02: Mockup HTML beranda publik lowongan PKL
+
+**Ruang lingkup:** docs
+
+**Alasan:** permintaan pengguna: rancangan halaman tanpa login yang menjadi sistem informasi lowongan PKL (lowongan terbuka, divisi, kegiatan, dan informasi lain), dibuat dulu sebagai mockup HTML sebelum dibangun di aplikasi.
+
+**Perubahan:**
+
+- `docs/mockup/beranda-publik.html` (baru): mockup satu berkas dengan token warna.md dan huruf IBM Plex dari `node_modules`. Isinya hero berlatar `nav` dengan ringkasan kuota dan panel "Segera ditutup", daftar lowongan dengan filter divisi, jurusan, dan pencarian (meter kursi, periode, sisa hari pendaftaran, persyaratan, tautan Daftarkan siswa dan Daftar mandiri), tab divisi dan kegiatan per workshop, alur pendaftaran memakai motif Jejak Tahap, ketentuan PKL (jam kerja dan shift, dokumen, rekening dari dokumen workflow), dua jalur pendaftaran, tanya jawab, dan pilihan tema Sistem/Terang/Gelap. Data kuota diambil dari `GET /api/v1/public/quotas` bila dibuka lewat server dev, dengan cadangan data contoh. Deskripsi divisi dan kegiatan ditandai "Contoh isi"; nama perusahaan, alamat, dan kontak HRD berupa placeholder dalam kurung siku.
+
+**Verifikasi:** dibuka lewat `http://localhost:5190/@fs/home/ferry/DTECH/E-PKL/docs/mockup/beranda-publik.html`. Klik-tembus Playwright 16/16 lulus: data dari API lokal, ringkasan hero, filter divisi, keadaan kosong dan Hapus filter, tab divisi dengan klik dan tombol panah, tautan divisi ke lowongan, tema gelap, semua tautan jangkar valid, di HP 390px tanpa overflow, menu dibuka dan ditutup dengan Escape, tombol minimal 44px, serta cadangan data contoh saat API mati. Tangkapan layar desktop terang, gelap, dan HP diperiksa. Pasangan warna baru di hero diuji kontras (teks 7,19:1 dan 5,41:1, penanda tenggat 5,48:1, meter 4,22:1 untuk elemen grafis).
+
+**Catatan:** mockup belum terhubung ke route aplikasi. Bagian divisi butuh data yang belum ada di sistem (deskripsi divisi dan kegiatan workshop, serta endpoint publik daftar divisi).
+
+## 2026-11-02: Tata letak memakai lebar penuh, detail dua kolom, beranda grid
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: memeriksa semua halaman karena beranda dan halaman lain menyisakan ruang kosong, lalu merapikan tampilannya. Pemeriksaan 38 tangkapan layar (semua peran, 1440px dan 390px) menemukan 12 halaman dibatasi `max-w-4xl` dan rata kiri, beranda berupa tumpukan panjang kartu, chip status berulang di beranda sekolah, dan label status DBIS yang bercampur di detail pembekalan.
+
+**Perubahan:**
+
+- `frontend/src/views/HomeView.vue`: antrean tersusun dua kolom mulai 1280px; kalimat pembuka menjumlahkan isi antrean HRD/Divisi; beranda sekolah menampilkan jumlah siswa per status (bukan chip berulang), tanggal pengajuan, dan kartu baru "Kuota yang sedang dibuka" dengan tautan Daftarkan siswa.
+- `frontend/src/components/QueueCard.vue`: antrean kosong cukup satu baris kalimat; event `loaded` membawa total untuk ringkasan.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`, `seleksi/ApplicantDetailView.vue`, `admin/SchoolDetailView.vue`, `admin/ProposalDetailView.vue`, `pendaftaran/ApplicationDetailView.vue`: dua kolom mulai 1280px (isi utama dan kolom pendukung 24rem). Tabel label–nilai, header kartu Surat, dan kartu Hapus sekolah memakai container query supaya tidak berdesakan di kolom sempit. Detail peserta memakai `display: contents` di bawah 1280px agar urutan kartu tetap Tahap, Dokumen, Penempatan, Data diri, Surat, Riwayat.
+- `frontend/src/views/kebutuhan/RequestDetailView.vue`, `pembekalan/OrientationDetailView.vue`, `perpanjangan/ExtensionsView.vue`, `admin/SchoolAccountsView.vue`: batas lebar dihapus. `admin/ReferencesView.vue`: Divisi dan Jurusan berdampingan mulai 1280px. `pembekalan/OrientationsView.vue`: daftar sesi dan info DBIS berdampingan.
+- `frontend/src/views/pembekalan/OrientationDetailView.vue`: status per peserta diberi label (Kehadiran, Akun DBIS, Status peserta).
+- `frontend/src/components/SchoolForm.vue`: kolom ganda berdasarkan lebar formulir (`@container`), bukan lebar layar.
+- `docs/DESIGN.md` bagian 4 dan 5: aturan lebar penuh, detail dua kolom, container query, dan beranda grid.
+
+**Verifikasi:** `npm run lint` bersih, `npm test --workspace=frontend` 13 lulus, `npm run build` berhasil. Tangkapan layar ulang semua halaman di `pkl_db` (superadmin beralih ke HRD, Divisi, Sekolah): tanpa overflow horizontal dan tanpa error JavaScript. Detail peserta diperiksa di 1440, 1024, dan 390px (urutan kartu di 1024 dan 390 sama dengan sebelum perubahan), beranda di mode gelap. Kalimat pembuka beranda HRD terbaca "Ada 16 hal yang perlu Anda tangani di 10 antrean di bawah."
+
+**Catatan:** warna, huruf, dan komponen tidak diubah; semuanya tetap mengikuti DESIGN.md dan warna.md. Sidebar yang tampak terpotong di tangkapan layar halaman penuh hanya efek pengambilan gambar; di browser sidebar `fixed`.
+
 ## 2026-11-02: Tombol Ganti akun di bilah atas untuk superadmin
 
 **Ruang lingkup:** frontend | docs

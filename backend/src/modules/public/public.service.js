@@ -2,6 +2,7 @@ import { AppError } from '../../utils/app-error.js';
 import { fromDateString, today } from '../../utils/dates.js';
 import { pageMeta } from '../../utils/pagination.js';
 import * as participants from '../participants/participants.repository.js';
+import * as references from '../references/references.repository.js';
 import * as requests from '../requests/requests.repository.js';
 import * as schools from '../schools/schools.repository.js';
 
@@ -60,6 +61,20 @@ export async function quotaFilters() {
   }
   const byName = (a, b) => a.name.localeCompare(b.name, 'id');
   return { divisions: [...divisions.values()].sort(byName), majors: [...majors.values()].sort(byName) };
+}
+
+// Divisi untuk beranda publik: deskripsi, kegiatan per workshop (satu per baris), dan jumlah kuota yang dibuka.
+// Tanpa PIC atau data internal lain.
+export async function listDivisions() {
+  const rows = await references.findPublicDivisions(openWhere());
+  const lines = (text) => (text ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+  return rows.map((d) => ({
+    id: d.id,
+    name: d.name,
+    deskripsi: d.deskripsi,
+    kuotaDibuka: d._count.requests,
+    workshops: d.workshops.map((w) => ({ id: w.id, name: w.name, kegiatan: lines(w.kegiatan) })),
+  }));
 }
 
 // Nama sekolah ber-MOU aktif untuk pilihan asal sekolah di pendaftaran mandiri (disetujui untuk publik).

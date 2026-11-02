@@ -64,7 +64,7 @@ export const settingDefinitions = {
     schema: z.string().trim().min(5).max(80).refine((value) => value.includes('{nomor}'), { message: 'Format wajib memuat {nomor}.' }),
   },
   company_profile: {
-    value: { name: '[NAMA PERUSAHAAN]', address: '[ALAMAT PERUSAHAAN]', city: '[KOTA]', signerName: '[NAMA PENANDA TANGAN]', signerTitle: 'HR Department' },
+    value: { name: 'DTech Engineering', address: '[ALAMAT PERUSAHAAN]', city: '[KOTA]', signerName: '[NAMA PENANDA TANGAN]', signerTitle: 'HR Department' },
     description: 'Kop dan penanda tangan surat. Diisi data resmi perusahaan setelah dikonfirmasi.',
     schema: z.object({
       name: z.string().trim().min(1).max(120),

@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import { menuFor } from '../lib/navigation';
 import { useAuthStore } from '../stores/auth';
 import AppIcon from './AppIcon';
+import BrandLogo from './BrandLogo.vue';
 
 defineEmits(['navigate']);
 const auth = useAuthStore();
@@ -15,9 +16,9 @@ const isActive = (item) => (route.meta.menu ?? route.name) === item.to.name;
 
 <template>
   <div class="on-nav flex h-full flex-col bg-nav text-nav-teks">
-    <div class="flex h-14 shrink-0 items-center px-6">
-      <!-- Logo resmi belum ada; sementara nama aplikasi sebagai teks (DESIGN.md bagian 11). -->
-      <span class="text-lg font-semibold tracking-normal">E-PKL</span>
+    <div class="flex h-14 shrink-0 flex-col justify-center gap-1 px-6">
+      <BrandLogo height-class="h-5" />
+      <span class="text-xs leading-none text-nav-lembut">DTech Engineering</span>
     </div>
     <nav
       aria-label="Menu utama"

@@ -5,7 +5,7 @@ import BaseButton from './BaseButton.vue';
 import StateMessage from './StateMessage.vue';
 
 // Satu antrean di beranda: judul, jumlah, tautan ke daftar lengkap, dan empat keadaan data.
-// `load` mengembalikan { items, total }; isi tiap baris lewat slot `item`.
+// `load` mengembalikan { items, total }; isi tiap baris lewat slot `item`. `loaded` membawa total untuk ringkasan beranda.
 const props = defineProps({
   title: { type: String, required: true },
   load: { type: Function, required: true },
@@ -14,6 +14,7 @@ const props = defineProps({
   loadingMessage: { type: String, required: true },
   emptyMessage: { type: String, required: true },
 });
+const emit = defineEmits(['loaded']);
 
 const state = ref({ status: 'loading', items: [], total: 0 });
 async function run() {
@@ -21,6 +22,7 @@ async function run() {
   try {
     const { items, total } = await props.load();
     state.value = { status: 'ready', items, total };
+    emit('loaded', total);
   } catch {
     state.value = { status: 'error', items: [], total: 0 };
   }
@@ -31,7 +33,7 @@ onMounted(run);
 <template>
   <section
     :aria-label="title"
-    class="rounded-lg border border-garis bg-permukaan"
+    class="min-w-0 rounded-lg border border-garis bg-permukaan"
   >
     <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-garis px-4 py-3 md:px-6">
       <h2 class="text-lg font-semibold">
@@ -66,11 +68,12 @@ onMounted(run);
         Coba lagi
       </BaseButton>
     </StateMessage>
-    <StateMessage
+    <p
       v-else-if="!state.items.length"
-      kind="empty"
-      :message="emptyMessage"
-    />
+      class="px-4 py-4 text-sm text-teks-lembut md:px-6"
+    >
+      {{ emptyMessage }}
+    </p>
     <ul
       v-else
       class="divide-y divide-garis"

@@ -1,10 +1,19 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import HomeView from '../views/HomeView.vue';
+import PublicHomeView from '../views/public/PublicHomeView.vue';
 import LoginView from '../views/public/LoginView.vue';
 
-// meta.layout: 'public' (tanpa login) atau 'app' (sidebar). meta.roles kosong berarti semua peran yang sudah masuk.
+// meta.layout: 'public' (halaman formulir tanpa login), 'public-home' (situs publik: beranda dan detail lowongan), atau 'app' (sidebar).
+// meta.roles kosong berarti semua peran yang sudah masuk.
 const routes = [
+  { path: '/', name: 'beranda-publik', component: PublicHomeView, meta: { layout: 'public-home', title: 'Lowongan PKL' } },
+  {
+    path: '/lowongan/:id(\\d+)',
+    name: 'lowongan-detail',
+    component: () => import('../views/public/QuotaDetailView.vue'),
+    meta: { layout: 'public-home', title: 'Lowongan PKL' },
+  },
   { path: '/masuk', name: 'masuk', component: LoginView, meta: { layout: 'public', guestOnly: true, title: 'Masuk ke E-PKL' } },
   {
     path: '/lupa-kata-sandi',
@@ -23,6 +32,12 @@ const routes = [
     name: 'kuota',
     component: () => import('../views/public/QuotasView.vue'),
     meta: { layout: 'public', title: 'Kuota PKL yang dibuka' },
+  },
+  {
+    path: '/beranda',
+    name: 'beranda',
+    component: HomeView,
+    meta: { layout: 'app', title: 'Beranda' },
   },
   {
     path: '/daftar-sekolah',
@@ -54,7 +69,6 @@ const routes = [
     component: () => import('../views/public/DataFormView.vue'),
     meta: { layout: 'public', title: 'Lengkapi data diri peserta PKL' },
   },
-  { path: '/', name: 'beranda', component: HomeView, meta: { layout: 'app', title: 'Beranda' } },
   {
     path: '/pendaftaran',
     name: 'pendaftaran',
@@ -214,11 +228,23 @@ const routes = [
   { path: '/:pathMatch(.*)*', name: 'tidak-ditemukan', component: () => import('../views/NotFoundView.vue'), meta: { layout: 'app', title: 'Halaman tidak ditemukan' } },
 ];
 
-const router = createRouter({ history: createWebHistory(), routes });
+// Tautan bagian (#lowongan) dari halaman lain ikut menggulir; offset untuk header situs yang menempel.
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition;
+    if (to.hash) return { el: to.hash, top: 72 };
+    if (to.path !== from.path) return { top: 0 };
+    return false;
+  },
+});
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
   await auth.init();
+  // Beranda publik untuk pengunjung; pengguna yang sudah masuk langsung ke beranda aplikasi.
+  if (to.meta.layout === 'public-home') return to.name === 'beranda-publik' && auth.isAuthenticated ? { name: 'beranda' } : true;
   if (to.meta.layout === 'public') {
     return to.meta.guestOnly && auth.isAuthenticated ? { name: 'beranda' } : true;
   }

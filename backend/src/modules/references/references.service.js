@@ -20,9 +20,9 @@ export async function listDivisions(query, user) {
   return { items, meta: pageMeta(query, total) };
 }
 
-export async function createDivision({ name }, user) {
+export async function createDivision({ name, deskripsi = null }, user) {
   if (await repository.findDivisionByName(name)) throw duplicate('Nama divisi sudah dipakai.');
-  return repository.createDivision({ name, createdBy: user.id });
+  return repository.createDivision({ name, deskripsi, createdBy: user.id });
 }
 
 export async function updateDivision(id, data) {
@@ -42,13 +42,13 @@ export async function listWorkshops(query, user) {
   return { items, meta: pageMeta(query, total) };
 }
 
-export async function createWorkshop({ divisionId, name }, user) {
+export async function createWorkshop({ divisionId, name, kegiatan = null }, user) {
   const division = await repository.findDivisionById(divisionId);
   if (!division || !division.isActive) {
     throw new AppError('Divisi tidak ditemukan atau sudah nonaktif.', 400, 'INVALID_REFERENCE', [{ field: 'divisionId', message: 'Pilih divisi yang aktif.' }]);
   }
   if (await repository.findWorkshopByName(divisionId, name)) throw duplicate('Nama workshop sudah dipakai di divisi ini.');
-  return repository.createWorkshop({ divisionId, name, createdBy: user.id });
+  return repository.createWorkshop({ divisionId, name, kegiatan, createdBy: user.id });
 }
 
 export async function updateWorkshop(id, data) {

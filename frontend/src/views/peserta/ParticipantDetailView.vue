@@ -224,7 +224,7 @@ async function saveEnd() {
 </script>
 
 <template>
-  <div class="flex max-w-4xl flex-col gap-4 lg:gap-6">
+  <div class="flex flex-col gap-4 lg:gap-6">
     <StateMessage
       v-if="page.state === 'loading'"
       kind="loading"
@@ -293,347 +293,352 @@ async function saveEnd() {
         {{ actionError }}
       </InlineAlert>
 
-      <section class="flex flex-col gap-5 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
-        <h3 class="sr-only">
-          Tahap peserta
-        </h3>
-        <StageTrail
-          :steps="participantSteps"
-          :current="stopped ? 'menunggu_data' : p.status"
-          :stopped="stopped"
-          label="Tahap peserta"
-        />
-        <div
-          v-if="p.status === 'menunggu_data'"
-          class="flex flex-col gap-2 border-t border-garis pt-4 sm:flex-row sm:flex-wrap"
-        >
-          <BaseButton
-            :loading="busy === 'complete'"
-            loading-text="Memeriksa…"
-            @click="complete"
-          >
-            Tandai data lengkap
-          </BaseButton>
-          <BaseButton
-            variant="secondary"
-            :loading="busy === 'link'"
-            loading-text="Mengirim…"
-            @click="resendLink"
-          >
-            Kirim tautan data diri baru
-          </BaseButton>
-        </div>
-      </section>
-
-      <section
-        aria-labelledby="judul-dokumen"
-        class="rounded-lg border border-garis bg-permukaan"
-      >
-        <h3
-          id="judul-dokumen"
-          class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
-        >
-          Dokumen
-        </h3>
-        <p
-          v-if="!p.documents.length"
-          class="px-4 py-4 text-base text-teks-lembut md:px-6"
-        >
-          Peserta belum mengirim data diri dan dokumen.
-        </p>
-        <ul
-          v-else
-          class="divide-y divide-garis"
-        >
-          <li
-            v-for="doc in p.documents"
-            :key="doc.id"
-            class="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6"
-          >
-            <div class="flex flex-col gap-1">
-              <span class="flex flex-wrap items-center gap-2">
-                <span class="font-medium text-teks">{{ documentLabels[doc.type] }}</span>
-                <StatusChip :value="doc.status" />
-              </span>
-              <button
-                type="button"
-                class="inline-flex min-h-11 items-center gap-1.5 self-start text-left text-sm text-primer underline-offset-2 hover:underline md:min-h-0"
-                @click="download(doc.file)"
-              >
-                <AppIcon :icon="Download" />
-                {{ doc.file.originalName }}
-              </button>
-              <span
-                v-if="doc.note"
-                class="text-sm text-teks-lembut"
-              >Catatan: {{ doc.note }}</span>
-            </div>
+      <div class="@container grid items-start gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <div class="contents xl:@container xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
+          <section class="flex flex-col gap-5 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
+            <h3 class="sr-only">
+              Tahap peserta
+            </h3>
+            <StageTrail
+              :steps="participantSteps"
+              :current="stopped ? 'menunggu_data' : p.status"
+              :stopped="stopped"
+              label="Tahap peserta"
+            />
             <div
-              v-if="p.status === 'menunggu_data' && doc.status !== 'terverifikasi'"
-              class="flex flex-col gap-2 sm:flex-row"
+              v-if="p.status === 'menunggu_data'"
+              class="flex flex-col gap-2 border-t border-garis pt-4 sm:flex-row sm:flex-wrap"
             >
               <BaseButton
-                v-if="doc.status === 'diunggah'"
+                :loading="busy === 'complete'"
+                loading-text="Memeriksa…"
+                @click="complete"
+              >
+                Tandai data lengkap
+              </BaseButton>
+              <BaseButton
                 variant="secondary"
-                compact
-                :loading="busy === `verify-${doc.type}`"
-                loading-text="Menyimpan…"
-                @click="verify(doc.type)"
-              >
-                Verifikasi
-              </BaseButton>
-              <BaseButton
-                v-if="doc.status === 'diunggah'"
-                variant="text"
-                compact
-                @click="openReject(doc.type)"
-              >
-                Tolak
-              </BaseButton>
-            </div>
-          </li>
-        </ul>
-      </section>
-
-      <section class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h3 class="text-lg font-semibold">
-            Penempatan dan periode
-          </h3>
-          <BaseButton
-            variant="secondary"
-            compact
-            @click="openWork"
-          >
-            Ubah penempatan atau tanggal
-          </BaseButton>
-        </div>
-        <dl class="grid gap-x-6 gap-y-2 text-base sm:grid-cols-[10rem_1fr]">
-          <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            Penempatan
-          </dt>
-          <dd class="text-teks">
-            {{ place }}
-          </dd>
-          <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            Periode PKL
-          </dt>
-          <dd class="tabular-nums text-teks">
-            {{ formatPeriod(p.tanggalMasuk, p.tanggalSelesai) }}
-          </dd>
-        </dl>
-      </section>
-
-      <section class="rounded-lg border border-garis bg-permukaan p-4 md:p-6">
-        <h3 class="mb-4 text-lg font-semibold">
-          Data diri dan rekening
-        </h3>
-        <dl class="grid gap-x-6 gap-y-2 text-base sm:grid-cols-[10rem_1fr]">
-          <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            NISN/NIM
-          </dt>
-          <dd class="font-mono text-teks">
-            {{ p.nisnNim }}
-          </dd>
-          <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            Tempat, tanggal lahir
-          </dt>
-          <dd class="text-teks">
-            {{ p.tempatLahir && p.tanggalLahir ? `${p.tempatLahir}, ${formatDateLong(p.tanggalLahir)}` : 'Belum diisi' }}
-          </dd>
-          <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            Alamat
-          </dt>
-          <dd class="max-w-prose text-teks">
-            {{ p.alamat || 'Belum diisi' }}
-          </dd>
-          <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            Kontak
-          </dt>
-          <dd class="break-all text-teks">
-            {{ [p.email, p.phone].filter(Boolean).join(', ') }}
-            <span
-              v-if="p.phoneWali"
-              class="block text-teks-lembut"
-            >Wali: {{ p.phoneWali }}</span>
-          </dd>
-          <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            Rekening
-          </dt>
-          <dd class="text-teks">
-            <template v-if="p.noRekening">
-              {{ p.bankName }}, <span class="font-mono">{{ p.noRekening }}</span>
-              <span class="block text-teks-lembut">a.n. {{ p.namaPemilikRekening }} ({{ ownerLabels[p.hubunganPemilik] }})</span>
-            </template>
-            <template v-else>
-              Belum diisi
-            </template>
-          </dd>
-          <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            Akun DBIS
-          </dt>
-          <dd class="flex flex-wrap items-center gap-3 text-teks">
-            <StatusChip :value="p.dbisStatus" />
-            <BaseButton
-              v-if="['data_lengkap', 'siap_mulai', 'aktif'].includes(p.status)"
-              variant="text"
-              compact
-              :loading="busy === 'dbis'"
-              loading-text="Menyimpan…"
-              @click="toggleDbis"
-            >
-              {{ p.dbisStatus === 'aktif' ? 'Tandai belum aktif' : 'Tandai aktif' }}
-            </BaseButton>
-          </dd>
-          <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            Email terverifikasi
-          </dt>
-          <dd class="tabular-nums text-teks">
-            {{ p.emailVerifiedAt ? formatDateTime(p.emailVerifiedAt) : 'Belum' }}
-          </dd>
-          <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            Pengajuan
-          </dt>
-          <dd>
-            <RouterLink
-              :to="{ name: 'seleksi-detail', params: { id: p.applicant.id } }"
-              class="inline-flex min-h-11 items-center font-mono text-sm text-primer underline-offset-2 hover:underline md:min-h-0"
-            >
-              {{ p.applicant.noRegistrasiPeserta }}
-            </RouterLink>
-          </dd>
-        </dl>
-      </section>
-
-      <section
-        aria-labelledby="judul-surat"
-        class="rounded-lg border border-garis bg-permukaan"
-      >
-        <div class="flex flex-col gap-3 border-b border-garis px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6">
-          <h3
-            id="judul-surat"
-            class="text-lg font-semibold"
-          >
-            Surat dan tindakan lanjut
-          </h3>
-          <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <BaseButton
-              v-if="canExtend"
-              variant="secondary"
-              compact
-              @click="openExtension"
-            >
-              Ajukan perpanjangan
-            </BaseButton>
-            <BaseButton
-              v-if="['aktif', 'selesai'].includes(p.status)"
-              variant="secondary"
-              compact
-              :loading="busy === 'keterangan'"
-              loading-text="Membuat…"
-              @click="makeCertificate"
-            >
-              Buat surat keterangan PKL
-            </BaseButton>
-            <BaseButton
-              v-if="canEnd"
-              variant="text"
-              compact
-              @click="openEnd"
-            >
-              Akhiri PKL
-            </BaseButton>
-          </div>
-        </div>
-        <p
-          v-if="!letterList.length"
-          class="px-4 py-4 text-base text-teks-lembut md:px-6"
-        >
-          Belum ada surat untuk peserta ini.
-        </p>
-        <ul
-          v-else
-          class="divide-y divide-garis"
-        >
-          <li
-            v-for="letter in letterList"
-            :key="letter.id"
-            class="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6"
-          >
-            <div class="flex flex-col gap-1">
-              <span class="flex flex-wrap items-center gap-2">
-                <StatusChip :value="letter.status" />
-                <span class="text-sm font-medium text-teks">{{ letterTypeLabels[letter.type] }}</span>
-                <span class="font-mono text-sm text-teks-lembut">{{ letter.nomor }}</span>
-              </span>
-              <span
-                v-if="letter.deliveries.length"
-                class="text-sm text-teks-lembut"
-              >{{ letter.deliveries.filter((x) => x.status === 'sent').length }} dari {{ letter.deliveries.length }} email terkirim</span>
-            </div>
-            <div class="flex flex-col gap-2 sm:flex-row">
-              <BaseButton
-                variant="text"
-                compact
-                @click="download(letter.file)"
-              >
-                Unduh PDF
-              </BaseButton>
-              <BaseButton
-                v-if="letter.status === 'draft'"
-                variant="secondary"
-                compact
-                :loading="busy === `approve-${letter.id}`"
-                loading-text="Menyimpan…"
-                @click="approveOne(letter)"
-              >
-                Setujui
-              </BaseButton>
-              <BaseButton
-                v-if="letter.status === 'disetujui'"
-                variant="secondary"
-                compact
-                :loading="busy === `send-${letter.id}`"
+                :loading="busy === 'link'"
                 loading-text="Mengirim…"
-                @click="sendOne(letter)"
+                @click="resendLink"
               >
-                Kirim
+                Kirim tautan data diri baru
               </BaseButton>
             </div>
-          </li>
-        </ul>
-      </section>
+          </section>
 
-      <section
-        aria-labelledby="judul-riwayat"
-        class="rounded-lg border border-garis bg-permukaan"
-      >
-        <h3
-          id="judul-riwayat"
-          class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
-        >
-          Riwayat perubahan
-        </h3>
-        <ol class="divide-y divide-garis">
-          <li
-            v-for="entry in page.history"
-            :key="entry.id"
-            class="flex flex-col gap-1 px-4 py-3 md:px-6"
+          <section
+            aria-labelledby="judul-dokumen"
+            class="rounded-lg border border-garis bg-permukaan"
           >
-            <span class="text-sm font-medium text-teks">{{ describe(entry).title }}</span>
-            <span
-              v-for="line in describe(entry).changes"
-              :key="line"
-              class="text-sm text-teks"
-            >{{ line }}</span>
-            <span
-              v-if="entry.reason"
-              class="text-sm text-teks"
-            >Alasan: {{ entry.reason }}</span>
-            <span class="text-xs tabular-nums text-teks-samar">{{ entry.user?.name ?? 'Peserta atau sistem' }}, {{ formatDateTime(entry.createdAt) }}</span>
-          </li>
-        </ol>
-      </section>
+            <h3
+              id="judul-dokumen"
+              class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
+            >
+              Dokumen
+            </h3>
+            <p
+              v-if="!p.documents.length"
+              class="px-4 py-4 text-base text-teks-lembut md:px-6"
+            >
+              Peserta belum mengirim data diri dan dokumen.
+            </p>
+            <ul
+              v-else
+              class="divide-y divide-garis"
+            >
+              <li
+                v-for="doc in p.documents"
+                :key="doc.id"
+                class="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6"
+              >
+                <div class="flex flex-col gap-1">
+                  <span class="flex flex-wrap items-center gap-2">
+                    <span class="font-medium text-teks">{{ documentLabels[doc.type] }}</span>
+                    <StatusChip :value="doc.status" />
+                  </span>
+                  <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center gap-1.5 self-start text-left text-sm text-primer underline-offset-2 hover:underline md:min-h-0"
+                    @click="download(doc.file)"
+                  >
+                    <AppIcon :icon="Download" />
+                    {{ doc.file.originalName }}
+                  </button>
+                  <span
+                    v-if="doc.note"
+                    class="text-sm text-teks-lembut"
+                  >Catatan: {{ doc.note }}</span>
+                </div>
+                <div
+                  v-if="p.status === 'menunggu_data' && doc.status !== 'terverifikasi'"
+                  class="flex flex-col gap-2 sm:flex-row"
+                >
+                  <BaseButton
+                    v-if="doc.status === 'diunggah'"
+                    variant="secondary"
+                    compact
+                    :loading="busy === `verify-${doc.type}`"
+                    loading-text="Menyimpan…"
+                    @click="verify(doc.type)"
+                  >
+                    Verifikasi
+                  </BaseButton>
+                  <BaseButton
+                    v-if="doc.status === 'diunggah'"
+                    variant="text"
+                    compact
+                    @click="openReject(doc.type)"
+                  >
+                    Tolak
+                  </BaseButton>
+                </div>
+              </li>
+            </ul>
+          </section>
+
+          <section class="max-xl:order-2 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
+            <h3 class="mb-4 text-lg font-semibold">
+              Data diri dan rekening
+            </h3>
+            <dl class="grid gap-x-6 gap-y-2 text-base @md:grid-cols-[10rem_1fr]">
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                NISN/NIM
+              </dt>
+              <dd class="font-mono text-teks">
+                {{ p.nisnNim }}
+              </dd>
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Tempat, tanggal lahir
+              </dt>
+              <dd class="text-teks">
+                {{ p.tempatLahir && p.tanggalLahir ? `${p.tempatLahir}, ${formatDateLong(p.tanggalLahir)}` : 'Belum diisi' }}
+              </dd>
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Alamat
+              </dt>
+              <dd class="max-w-prose text-teks">
+                {{ p.alamat || 'Belum diisi' }}
+              </dd>
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Kontak
+              </dt>
+              <dd class="break-all text-teks">
+                {{ [p.email, p.phone].filter(Boolean).join(', ') }}
+                <span
+                  v-if="p.phoneWali"
+                  class="block text-teks-lembut"
+                >Wali: {{ p.phoneWali }}</span>
+              </dd>
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Rekening
+              </dt>
+              <dd class="text-teks">
+                <template v-if="p.noRekening">
+                  {{ p.bankName }}, <span class="font-mono">{{ p.noRekening }}</span>
+                  <span class="block text-teks-lembut">a.n. {{ p.namaPemilikRekening }} ({{ ownerLabels[p.hubunganPemilik] }})</span>
+                </template>
+                <template v-else>
+                  Belum diisi
+                </template>
+              </dd>
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Akun DBIS
+              </dt>
+              <dd class="flex flex-wrap items-center gap-3 text-teks">
+                <StatusChip :value="p.dbisStatus" />
+                <BaseButton
+                  v-if="['data_lengkap', 'siap_mulai', 'aktif'].includes(p.status)"
+                  variant="text"
+                  compact
+                  :loading="busy === 'dbis'"
+                  loading-text="Menyimpan…"
+                  @click="toggleDbis"
+                >
+                  {{ p.dbisStatus === 'aktif' ? 'Tandai belum aktif' : 'Tandai aktif' }}
+                </BaseButton>
+              </dd>
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Email terverifikasi
+              </dt>
+              <dd class="tabular-nums text-teks">
+                {{ p.emailVerifiedAt ? formatDateTime(p.emailVerifiedAt) : 'Belum' }}
+              </dd>
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Pengajuan
+              </dt>
+              <dd>
+                <RouterLink
+                  :to="{ name: 'seleksi-detail', params: { id: p.applicant.id } }"
+                  class="inline-flex min-h-11 items-center font-mono text-sm text-primer underline-offset-2 hover:underline md:min-h-0"
+                >
+                  {{ p.applicant.noRegistrasiPeserta }}
+                </RouterLink>
+              </dd>
+            </dl>
+          </section>
+
+          <section
+            aria-labelledby="judul-surat"
+            class="max-xl:order-2 rounded-lg border border-garis bg-permukaan"
+          >
+            <div class="flex flex-col gap-3 border-b border-garis px-4 py-3 md:px-6 @3xl:flex-row @3xl:items-center @3xl:justify-between">
+              <h3
+                id="judul-surat"
+                class="text-lg font-semibold"
+              >
+                Surat dan tindakan lanjut
+              </h3>
+              <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                <BaseButton
+                  v-if="canExtend"
+                  variant="secondary"
+                  compact
+                  @click="openExtension"
+                >
+                  Ajukan perpanjangan
+                </BaseButton>
+                <BaseButton
+                  v-if="['aktif', 'selesai'].includes(p.status)"
+                  variant="secondary"
+                  compact
+                  :loading="busy === 'keterangan'"
+                  loading-text="Membuat…"
+                  @click="makeCertificate"
+                >
+                  Buat surat keterangan PKL
+                </BaseButton>
+                <BaseButton
+                  v-if="canEnd"
+                  variant="text"
+                  compact
+                  @click="openEnd"
+                >
+                  Akhiri PKL
+                </BaseButton>
+              </div>
+            </div>
+            <p
+              v-if="!letterList.length"
+              class="px-4 py-4 text-base text-teks-lembut md:px-6"
+            >
+              Belum ada surat untuk peserta ini.
+            </p>
+            <ul
+              v-else
+              class="divide-y divide-garis"
+            >
+              <li
+                v-for="letter in letterList"
+                :key="letter.id"
+                class="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6"
+              >
+                <div class="flex flex-col gap-1">
+                  <span class="flex flex-wrap items-center gap-2">
+                    <StatusChip :value="letter.status" />
+                    <span class="text-sm font-medium text-teks">{{ letterTypeLabels[letter.type] }}</span>
+                    <span class="font-mono text-sm text-teks-lembut">{{ letter.nomor }}</span>
+                  </span>
+                  <span
+                    v-if="letter.deliveries.length"
+                    class="text-sm text-teks-lembut"
+                  >{{ letter.deliveries.filter((x) => x.status === 'sent').length }} dari {{ letter.deliveries.length }} email terkirim</span>
+                </div>
+                <div class="flex flex-col gap-2 sm:flex-row">
+                  <BaseButton
+                    variant="text"
+                    compact
+                    @click="download(letter.file)"
+                  >
+                    Unduh PDF
+                  </BaseButton>
+                  <BaseButton
+                    v-if="letter.status === 'draft'"
+                    variant="secondary"
+                    compact
+                    :loading="busy === `approve-${letter.id}`"
+                    loading-text="Menyimpan…"
+                    @click="approveOne(letter)"
+                  >
+                    Setujui
+                  </BaseButton>
+                  <BaseButton
+                    v-if="letter.status === 'disetujui'"
+                    variant="secondary"
+                    compact
+                    :loading="busy === `send-${letter.id}`"
+                    loading-text="Mengirim…"
+                    @click="sendOne(letter)"
+                  >
+                    Kirim
+                  </BaseButton>
+                </div>
+              </li>
+            </ul>
+          </section>
+        </div>
+        <div class="contents xl:@container xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
+          <section class="max-xl:order-1 flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h3 class="text-lg font-semibold">
+                Penempatan dan periode
+              </h3>
+              <BaseButton
+                variant="secondary"
+                compact
+                @click="openWork"
+              >
+                Ubah penempatan atau tanggal
+              </BaseButton>
+            </div>
+            <dl class="grid gap-x-6 gap-y-2 text-base @md:grid-cols-[10rem_1fr]">
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Penempatan
+              </dt>
+              <dd class="text-teks">
+                {{ place }}
+              </dd>
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Periode PKL
+              </dt>
+              <dd class="tabular-nums text-teks">
+                {{ formatPeriod(p.tanggalMasuk, p.tanggalSelesai) }}
+              </dd>
+            </dl>
+          </section>
+
+          <section
+            aria-labelledby="judul-riwayat"
+            class="max-xl:order-3 rounded-lg border border-garis bg-permukaan"
+          >
+            <h3
+              id="judul-riwayat"
+              class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
+            >
+              Riwayat perubahan
+            </h3>
+            <ol class="divide-y divide-garis">
+              <li
+                v-for="entry in page.history"
+                :key="entry.id"
+                class="flex flex-col gap-1 px-4 py-3 md:px-6"
+              >
+                <span class="text-sm font-medium text-teks">{{ describe(entry).title }}</span>
+                <span
+                  v-for="line in describe(entry).changes"
+                  :key="line"
+                  class="text-sm text-teks"
+                >{{ line }}</span>
+                <span
+                  v-if="entry.reason"
+                  class="text-sm text-teks"
+                >Alasan: {{ entry.reason }}</span>
+                <span class="text-xs tabular-nums text-teks-samar">{{ entry.user?.name ?? 'Peserta atau sistem' }}, {{ formatDateTime(entry.createdAt) }}</span>
+              </li>
+            </ol>
+          </section>
+        </div>
+      </div>
     </template>
 
     <BaseDialog

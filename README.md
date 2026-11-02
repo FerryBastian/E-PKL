@@ -25,6 +25,8 @@ Dokumen acuan ada di `docs/`: ruang lingkup dan fase di `instruksi-alur-pengeerj
 
 Server Vite meneruskan `/api/v1` ke backend, jadi frontend memanggil `/api/v1/...` langsung.
 
+`/` adalah beranda publik (lowongan, divisi, alur, ketentuan) tanpa login, dan `/lowongan/:id` detail satu lowongan. Setelah masuk, beranda aplikasi ada di `/beranda`. Deskripsi divisi dan kegiatan workshop yang tampil di beranda publik diisi HRD di menu Referensi.
+
 Akun hasil seed: `admin@epkl.test` (kata sandi dari `SEED_ADMIN_PASSWORD`). Di luar produksi juga `hrd@epkl.test`, `divisi@epkl.test`, `sekolah@epkl.test`, dan `superadmin@epkl.test` (kata sandi dari `SEED_DEV_PASSWORD`).
 
 Akun `superadmin@epkl.test` untuk demo dan uji manual. Dengan `ROLE_SWITCH_ENABLED=true` di `backend/.env`, setelah masuk muncul tombol **Ganti akun** di bilah atas, di sebelah menu pengguna. Tombol itu membuka daftar nama akun Admin, HRD, Divisi, dan Sekolah yang aktif, dikelompokkan per peran; memilih salah satunya memindahkan sesi tanpa keluar dan masuk lagi. Nama paling atas mengembalikan ke akun superadmin, dan selama memakai akun lain tombolnya berwarna biru info. Data yang tampil mengikuti akun yang dipakai, termasuk divisi atau sekolahnya, dan tindakan selama memakai akun lain tercatat atas nama akun tersebut. Setiap peralihan tercatat di audit log. Server menolak menyala bila flag ini aktif di production.

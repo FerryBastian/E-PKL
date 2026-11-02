@@ -155,7 +155,7 @@ function describe(log) {
 </script>
 
 <template>
-  <div class="flex max-w-4xl flex-col gap-4 lg:gap-6">
+  <div class="flex flex-col gap-4 lg:gap-6">
     <StateMessage
       v-if="page.state === 'loading'"
       kind="loading"
@@ -214,141 +214,146 @@ function describe(log) {
         </RouterLink>
       </header>
 
-      <section
-        aria-labelledby="judul-tahap"
-        class="flex flex-col gap-5 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
-      >
-        <h3
-          id="judul-tahap"
-          class="sr-only"
-        >
-          Tahap proposal
-        </h3>
-        <StageTrail
-          :steps="steps"
-          :current="proposal.status"
-          label="Tahap proposal MOU"
-        />
-        <dl class="grid gap-x-6 gap-y-1 border-t border-garis pt-4 text-sm sm:grid-cols-[auto_1fr]">
-          <dt class="text-teks-lembut">
-            File proposal
-          </dt>
-          <dd>
-            <button
-              v-if="proposal.file"
-              type="button"
-              class="inline-flex min-h-11 items-center gap-1.5 text-left text-primer underline-offset-2 hover:underline md:min-h-0"
-              @click="download(proposal.file)"
+      <div class="grid items-start gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <div class="@container flex min-w-0 flex-col gap-4 lg:gap-6">
+          <section
+            aria-labelledby="judul-tahap"
+            class="flex flex-col gap-5 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+          >
+            <h3
+              id="judul-tahap"
+              class="sr-only"
             >
-              <AppIcon :icon="Download" />
-              {{ proposal.file.originalName }}
-            </button>
-            <span
-              v-else
-              class="text-teks"
-            >Belum diunggah</span>
-          </dd>
-          <template v-if="proposal.mou">
-            <dt class="text-teks-lembut">
-              MOU hasil
-            </dt>
-            <dd class="flex flex-wrap items-center gap-2 text-teks">
-              <span class="font-mono">{{ proposal.mou.nomor || 'tanpa nomor' }}</span>
-              <StatusChip :value="proposal.mou.status" />
-              <RouterLink
-                :to="{ name: 'sekolah-detail', params: { id: proposal.school.id } }"
-                class="text-primer underline-offset-2 hover:underline"
-              >
-                {{ proposal.mou.status === 'draft' ? 'Validasi di halaman sekolah' : 'Lihat di halaman sekolah' }}
-              </RouterLink>
-            </dd>
-          </template>
-        </dl>
-        <InlineAlert
-          v-if="downloadError"
-          tone="bahaya"
-        >
-          {{ downloadError }}
-        </InlineAlert>
-        <div
-          v-if="actions.length || editable"
-          class="flex flex-col gap-2 border-t border-garis pt-4 sm:flex-row sm:flex-wrap"
-        >
-          <BaseButton
-            v-for="action in actions"
-            :key="action.to"
-            :variant="action.primary ? 'primary' : 'secondary'"
-            @click="openMove(action)"
-          >
-            {{ action.label }}
-          </BaseButton>
-          <BaseButton
-            v-if="editable"
-            variant="text"
-            @click="openEdit"
-          >
-            Ubah judul atau file
-          </BaseButton>
-        </div>
-      </section>
-
-      <section
-        aria-labelledby="judul-riwayat"
-        class="rounded-lg border border-garis bg-permukaan"
-      >
-        <h3
-          id="judul-riwayat"
-          class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
-        >
-          Riwayat dan catatan
-        </h3>
-        <ol class="divide-y divide-garis">
-          <li
-            v-for="log in [...proposal.logs].reverse()"
-            :key="log.id"
-            class="flex flex-col gap-1 px-4 py-3 md:px-6"
-          >
-            <span class="text-sm font-medium text-teks">{{ describe(log) }}</span>
-            <p
-              v-if="log.catatan"
-              class="max-w-prose whitespace-pre-line text-base text-teks"
-            >
-              {{ log.catatan }}
-            </p>
-            <span class="text-xs tabular-nums text-teks-samar">{{ log.actor?.name ?? 'Sistem' }}, {{ formatDateTime(log.createdAt) }}</span>
-          </li>
-        </ol>
-        <form
-          class="flex flex-col gap-3 border-t border-garis px-4 py-4 md:px-6"
-          novalidate
-          @submit.prevent="addNote"
-        >
-          <BaseField
-            v-slot="field"
-            label="Tambah catatan pembahasan"
-            :error="note.error"
-          >
-            <TextArea
-              :id="field.id"
-              v-model="note.text"
-              :rows="3"
-              :invalid="field.invalid"
-              :described-by="field.describedBy"
+              Tahap proposal
+            </h3>
+            <StageTrail
+              :steps="steps"
+              :current="proposal.status"
+              label="Tahap proposal MOU"
             />
-          </BaseField>
-          <div class="flex md:justify-end">
-            <BaseButton
-              type="submit"
-              variant="secondary"
-              :loading="note.saving"
-              loading-text="Menyimpan…"
-              class="max-md:w-full"
+            <dl class="grid gap-x-6 gap-y-1 border-t border-garis pt-4 text-sm @md:grid-cols-[auto_1fr]">
+              <dt class="text-teks-lembut">
+                File proposal
+              </dt>
+              <dd>
+                <button
+                  v-if="proposal.file"
+                  type="button"
+                  class="inline-flex min-h-11 items-center gap-1.5 text-left text-primer underline-offset-2 hover:underline md:min-h-0"
+                  @click="download(proposal.file)"
+                >
+                  <AppIcon :icon="Download" />
+                  {{ proposal.file.originalName }}
+                </button>
+                <span
+                  v-else
+                  class="text-teks"
+                >Belum diunggah</span>
+              </dd>
+              <template v-if="proposal.mou">
+                <dt class="text-teks-lembut">
+                  MOU hasil
+                </dt>
+                <dd class="flex flex-wrap items-center gap-2 text-teks">
+                  <span class="font-mono">{{ proposal.mou.nomor || 'tanpa nomor' }}</span>
+                  <StatusChip :value="proposal.mou.status" />
+                  <RouterLink
+                    :to="{ name: 'sekolah-detail', params: { id: proposal.school.id } }"
+                    class="text-primer underline-offset-2 hover:underline"
+                  >
+                    {{ proposal.mou.status === 'draft' ? 'Validasi di halaman sekolah' : 'Lihat di halaman sekolah' }}
+                  </RouterLink>
+                </dd>
+              </template>
+            </dl>
+            <InlineAlert
+              v-if="downloadError"
+              tone="bahaya"
             >
-              Simpan catatan
-            </BaseButton>
-          </div>
-        </form>
-      </section>
+              {{ downloadError }}
+            </InlineAlert>
+            <div
+              v-if="actions.length || editable"
+              class="flex flex-col gap-2 border-t border-garis pt-4 sm:flex-row sm:flex-wrap"
+            >
+              <BaseButton
+                v-for="action in actions"
+                :key="action.to"
+                :variant="action.primary ? 'primary' : 'secondary'"
+                @click="openMove(action)"
+              >
+                {{ action.label }}
+              </BaseButton>
+              <BaseButton
+                v-if="editable"
+                variant="text"
+                @click="openEdit"
+              >
+                Ubah judul atau file
+              </BaseButton>
+            </div>
+          </section>
+        </div>
+        <div class="@container flex min-w-0 flex-col gap-4 lg:gap-6">
+          <section
+            aria-labelledby="judul-riwayat"
+            class="rounded-lg border border-garis bg-permukaan"
+          >
+            <h3
+              id="judul-riwayat"
+              class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
+            >
+              Riwayat dan catatan
+            </h3>
+            <ol class="divide-y divide-garis">
+              <li
+                v-for="log in [...proposal.logs].reverse()"
+                :key="log.id"
+                class="flex flex-col gap-1 px-4 py-3 md:px-6"
+              >
+                <span class="text-sm font-medium text-teks">{{ describe(log) }}</span>
+                <p
+                  v-if="log.catatan"
+                  class="max-w-prose whitespace-pre-line text-base text-teks"
+                >
+                  {{ log.catatan }}
+                </p>
+                <span class="text-xs tabular-nums text-teks-samar">{{ log.actor?.name ?? 'Sistem' }}, {{ formatDateTime(log.createdAt) }}</span>
+              </li>
+            </ol>
+            <form
+              class="flex flex-col gap-3 border-t border-garis px-4 py-4 md:px-6"
+              novalidate
+              @submit.prevent="addNote"
+            >
+              <BaseField
+                v-slot="field"
+                label="Tambah catatan pembahasan"
+                :error="note.error"
+              >
+                <TextArea
+                  :id="field.id"
+                  v-model="note.text"
+                  :rows="3"
+                  :invalid="field.invalid"
+                  :described-by="field.describedBy"
+                />
+              </BaseField>
+              <div class="flex md:justify-end">
+                <BaseButton
+                  type="submit"
+                  variant="secondary"
+                  :loading="note.saving"
+                  loading-text="Menyimpan…"
+                  class="max-md:w-full"
+                >
+                  Simpan catatan
+                </BaseButton>
+              </div>
+            </form>
+          </section>
+        </div>
+      </div>
     </template>
 
     <BaseDialog

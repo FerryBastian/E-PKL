@@ -253,6 +253,8 @@ model Division {
   id        Int      @id @default(autoincrement())
   name      String   @unique
   isActive  Boolean  @default(true) @map("is_active")
+  // Penjelasan singkat divisi untuk beranda publik.
+  deskripsi String?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy Int?     @map("created_by")
@@ -270,6 +272,8 @@ model Workshop {
   divisionId Int      @map("division_id")
   name       String
   isActive   Boolean  @default(true) @map("is_active")
+  // Kegiatan harian peserta di workshop ini, satu per baris; tampil di beranda publik.
+  kegiatan   String?
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy  Int?     @map("created_by")

@@ -6,6 +6,7 @@ const open = { skipRefresh: true };
 export const listQuotas = (params) => apiList(withQuery('/public/quotas', params), open);
 export const quotaFilters = () => api('/public/quotas/filters', open);
 export const getQuota = (id) => api(`/public/quotas/${id}`, open);
+export const listPublicDivisions = () => api('/public/divisions', open);
 export const publicSchools = () => api('/public/schools', open);
 export const publicUploadRules = () => api('/public/upload-rules', open);
 export const statusByToken = (token) => api(`/public/status/${encodeURIComponent(token)}`, open);

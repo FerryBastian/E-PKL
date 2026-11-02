@@ -42,8 +42,14 @@ async function account(email, name, role, password, extra = {}) {
 }
 
 async function references() {
-  const logistik = await prisma.division.upsert({ where: { name: 'Logistik' }, update: {}, create: { name: 'Logistik' } });
-  await prisma.workshop.upsert({ where: { divisionId_name: { divisionId: logistik.id, name: 'WS Gudang' } }, update: {}, create: { divisionId: logistik.id, name: 'WS Gudang' } });
+  const logistik = await prisma.division.upsert({
+    where: { name: 'Logistik' }, update: {}, create: { name: 'Logistik', deskripsi: 'Mengelola penerimaan, penyimpanan, dan pengeluaran barang.' },
+  });
+  await prisma.workshop.upsert({
+    where: { divisionId_name: { divisionId: logistik.id, name: 'WS Gudang' } },
+    update: {},
+    create: { divisionId: logistik.id, name: 'WS Gudang', kegiatan: 'Membantu stock opname\nMenata ulang gudang suku cadang\nMencocokkan barang masuk dengan dokumen' },
+  });
   for (const name of ['Teknik Otomasi Industri', 'Teknik Logistik']) await prisma.major.upsert({ where: { name }, update: {}, create: { name } });
 
   const divisions = Object.fromEntries((await prisma.division.findMany()).map((d) => [d.name, d]));

@@ -25,6 +25,7 @@ describe('dokumentasi OpenAPI', () => {
     const open = operations.filter(({ op }) => !op.security.length).map(({ method, path }) => `${method.toUpperCase()} ${path.replace('/api/v1', '')}`).sort();
     expect(open).toEqual([
       'GET /health',
+      'GET /public/divisions',
       'GET /public/participant-form/{token}',
       'GET /public/quotas',
       'GET /public/quotas/filters',

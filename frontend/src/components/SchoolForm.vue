@@ -55,7 +55,7 @@ defineExpose({ saving, dirty });
 <template>
   <form
     :id="formId"
-    class="flex flex-col gap-4"
+    class="@container flex flex-col gap-4"
     novalidate
     @submit.prevent="save"
   >
@@ -106,7 +106,7 @@ defineExpose({ saving, dirty });
         :described-by="field.describedBy"
       />
     </BaseField>
-    <div class="grid gap-4 md:grid-cols-2">
+    <div class="grid gap-4 @lg:grid-cols-2">
       <BaseField
         v-slot="field"
         label="Nama kontak"

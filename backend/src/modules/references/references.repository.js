@@ -3,7 +3,7 @@ import { prisma } from '../../config/prisma.js';
 const activeWorkshops = (includeInactive) => ({
   where: includeInactive ? {} : { isActive: true },
   orderBy: { name: 'asc' },
-  select: { id: true, divisionId: true, name: true, isActive: true },
+  select: { id: true, divisionId: true, name: true, isActive: true, kegiatan: true },
 });
 
 export const findDivisions = (where, page, includeInactive) => prisma.$transaction([
@@ -28,6 +28,18 @@ export const updateWorkshop = (id, data) => prisma.workshop.update({ where: { id
 
 export const findMajors = (where, page) => prisma.$transaction([prisma.major.findMany({ where, ...page }), prisma.major.count({ where })]);
 export const findMajorById = (id) => prisma.major.findUnique({ where: { id } });
+// Beranda publik: divisi dan workshop aktif beserta jumlah kuota yang sedang dibuka.
+export const findPublicDivisions = (openWhere) => prisma.division.findMany({
+  where: { isActive: true },
+  orderBy: { name: 'asc' },
+  select: {
+    id: true,
+    name: true,
+    deskripsi: true,
+    workshops: { where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, kegiatan: true } },
+    _count: { select: { requests: { where: openWhere } } },
+  },
+});
 export const findMajorByName = (name) => prisma.major.findFirst({ where: { name: { equals: name, mode: 'insensitive' } } });
 export const createMajor = (data) => prisma.major.create({ data });
 export const updateMajor = (id, data) => prisma.major.update({ where: { id }, data });

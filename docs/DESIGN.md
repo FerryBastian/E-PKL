@@ -119,6 +119,8 @@ Lebar konten:
 
 - Formulir: maksimal 768px (`max-w-3xl`), satu kolom. Field pendek yang berpasangan (tempat dan tanggal lahir, tanggal masuk dan selesai) boleh berdampingan mulai 768px.
 - Tabel daftar: selebar area konten.
+- Halaman daftar, detail, dan beranda memakai seluruh lebar area konten, tidak dibatasi lalu dibiarkan kosong di kanan.
+- Halaman detail mulai 1280px dibagi dua kolom: isi utama di kiri dan kolom pendukung 24rem di kanan (penempatan, data pengajuan, riwayat, data sekolah). Di bawah 1280px kartu kembali satu kolom dengan urutan baca semula. Tabel label–nilai di dalam kartu memakai container query: label di samping nilai bila kartunya ≥448px, di atas nilai bila lebih sempit.
 - Teks panjang (persyaratan kuota, isi pemberitahuan): `max-w-prose`.
 
 ---
@@ -151,8 +153,22 @@ Bukan deretan kartu angka. Beranda menjawab satu pertanyaan: **apa yang menunggu
 - Sekolah: status pengajuan miliknya.
 
 Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang menjelaskan artinya (lihat bagian 7).
+- Antrean beranda tersusun dua kolom mulai 1280px. Kalimat pembuka menjumlahkan isi antrean ("Ada 16 hal yang perlu Anda tangani di 10 antrean di bawah."), dan antrean kosong cukup satu baris kalimat di dalam kartunya.
+- Beranda sekolah menampilkan pengajuan terbaru (jumlah siswa per status) dan kuota yang sedang dibuka dengan tautan Daftarkan siswa.
 
 ### Portal publik dan tautan siswa
+
+**Beranda publik (`/`)** untuk pengunjung yang belum masuk; pengguna yang sudah masuk diarahkan ke `/beranda`. Header menempel berisi merek, tautan ke bagian halaman, pilihan tema, Daftar akun sekolah, dan Masuk. Urutan bagian:
+
+1. Hero berlatar `nav`: judul, kalimat ringkasan yang dihitung dari lowongan yang dibuka, dan panel "Segera ditutup" (tiga lowongan dengan batas terdekat, sisa hari, meter kursi). Daya tarik datang dari data, bukan gambar.
+2. Lowongan yang dibuka: filter divisi, jurusan, dan pencarian; kartu dengan meter kursi, jurusan, periode, batas dan sisa hari (`warn` bila tujuh hari atau kurang), lalu Lihat detail dan daftar serta Daftar mandiri.
+3. Divisi dan kegiatan PKL: tab per divisi dari `GET /public/divisions`, deskripsi divisi dan kegiatan per workshop yang diisi HRD di Referensi.
+4. Alur pendaftaran memakai Jejak Tahap; ketentuan PKL (waktu kerja dan shift, dokumen, rekening); dua jalur pendaftaran; tanya jawab.
+
+**Detail lowongan (`/lowongan/:id`)** bisa dibagikan ke sekolah (tombol Salin tautan): ringkasan kursi dan periode, persyaratan, tentang penempatan, dan kartu Cara mendaftar.
+
+Meter kursi: satu kotak per kursi (terisi = masih tersedia), satu batang bila lebih dari 12 kursi.
+
 
 - Bagian atas: nama perusahaan dan judul halaman di atas latar `nav`. Di sinilah ENERGY 2 dipakai, dan hanya di sini.
 - Daftar kuota: kartu per kuota berisi divisi/area, jurusan, sisa kuota, periode, dan batas pendaftaran. Hanya field yang aman untuk publik (instruksi bagian 4).
@@ -280,8 +296,8 @@ Tidak ada animasi berulang, animasi saat menggulir, atau gerak dekoratif. Semua 
 
 | Hal | Sikap sementara |
 |---|---|
-| Logo perusahaan | Pakai tulisan "E-PKL" dengan IBM Plex Sans 600 sampai logo resmi diberikan. Tidak membuat logo sendiri. |
-| Nama perusahaan di portal dan surat | Tulis `[NAMA PERUSAHAAN]` sampai dikonfirmasi |
+| Logo | Sudah diberikan pemilik: logo E-PKL (huruf putih, P biru `#009FE3` dengan lengan bawah terpisah, tagline "Praktik \| Kerja \| Lapangan"). Digambar ulang sebagai SVG di `BrandLogo.vue`, dipakai di atas latar `nav` (header situs, footer, layout publik, sidebar). Ikon tab browser memakai huruf P-nya (`public/favicon.svg`). Biru logo hanya untuk logo, bukan warna antarmuka. |
+| Nama perusahaan di portal dan surat | DTech Engineering (dikonfirmasi pemilik). Alamat, kota, dan penanda tangan surat masih placeholder di `settings.company_profile`. |
 | Pustaka ikon | Sudah diputuskan: Carbon (bagian 6) |
 | Foto atau ilustrasi | Tidak dipakai. Portal publik cukup teks dan data kuota. |
 

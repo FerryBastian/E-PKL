@@ -1,0 +1,733 @@
+<script setup>
+import { computed, nextTick, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import ChevronDown from '@carbon/icons/es/chevron--down/16';
+import { listPublicDivisions, listQuotas } from '../../api/public';
+import AppIcon from '../../components/AppIcon';
+import BaseButton from '../../components/BaseButton.vue';
+import BaseField from '../../components/BaseField.vue';
+import QuotaCard from '../../components/QuotaCard.vue';
+import SeatMeter from '../../components/SeatMeter.vue';
+import SelectInput from '../../components/SelectInput.vue';
+import TextInput from '../../components/TextInput.vue';
+import { buttonClasses } from '../../components/button-classes';
+import { formatDate, formatDateLong, formatNumber } from '../../lib/format';
+import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
+
+// Beranda publik (DESIGN.md bagian 5): lowongan yang dibuka, divisi dan kegiatannya, alur, dan ketentuan PKL.
+// Semua isi berasal dari API publik atau dokumen workflow; tidak ada angka atau kegiatan karangan.
+const quotas = ref({ state: 'loading', items: [] });
+const activeTab = ref(0);
+const divisions = ref({ state: 'loading', items: [] });
+
+async function loadQuotas() {
+  quotas.value = { state: 'loading', items: [] };
+  try {
+    const { items } = await listQuotas({ limit: 50 });
+    quotas.value = { state: 'ready', items };
+  } catch {
+    quotas.value = { state: 'error', items: [] };
+  }
+}
+async function loadDivisions() {
+  divisions.value = { state: 'loading', items: [] };
+  try {
+    const items = await listPublicDivisions();
+    divisions.value = { state: 'ready', items };
+    // Buka lebih dulu divisi yang sedang punya lowongan.
+    activeTab.value = Math.max(0, items.findIndex((d) => d.kuotaDibuka > 0));
+  } catch {
+    divisions.value = { state: 'error', items: [] };
+  }
+}
+// Isi di atas bagian tujuan baru ada setelah data dimuat; gulir ulang supaya #alur dan lainnya tidak terdorong ke bawah.
+const route = useRoute();
+onMounted(async () => {
+  await Promise.all([loadQuotas(), loadDivisions()]);
+  await nextTick();
+  if (route.hash) document.querySelector(route.hash)?.scrollIntoView({ block: 'start' });
+});
+
+const seatsLeft = computed(() => quotas.value.items.reduce((sum, q) => sum + q.sisa, 0));
+const nearest = computed(() => quotas.value.items.slice(0, 3));
+
+const filters = ref({ division: '', major: '', search: '' });
+const divisionOptions = computed(() => [
+  { value: '', label: 'Semua divisi' },
+  ...[...new Set(quotas.value.items.map((q) => q.division.name))].sort().map((name) => ({ value: name, label: name })),
+]);
+const majorOptions = computed(() => [
+  { value: '', label: 'Semua jurusan' },
+  ...[...new Map(quotas.value.items.flatMap((q) => q.majors).map((m) => [String(m.id), m.name])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1], 'id')).map(([value, label]) => ({ value, label })),
+]);
+const filtered = computed(() => Boolean(filters.value.division || filters.value.major || filters.value.search.trim()));
+const shown = computed(() => {
+  const text = filters.value.search.trim().toLowerCase();
+  return quotas.value.items.filter((q) => (!filters.value.division || q.division.name === filters.value.division)
+    && (!filters.value.major || q.majors.some((m) => String(m.id) === filters.value.major))
+    && (!text || [placeLabel(q), ...q.majors.map((m) => m.name)].join(' ').toLowerCase().includes(text)));
+});
+function clearFilters() {
+  filters.value = { division: '', major: '', search: '' };
+}
+
+const tabRefs = ref([]);
+const activeDivision = computed(() => divisions.value.items[activeTab.value] ?? null);
+async function selectTab(index) {
+  activeTab.value = index;
+  await nextTick();
+  tabRefs.value[index]?.focus();
+}
+function onTabKey(event) {
+  const last = divisions.value.items.length - 1;
+  const moves = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+  let next = null;
+  if (event.key in moves) next = (activeTab.value + moves[event.key] + last + 1) % (last + 1);
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = last;
+  if (next === null) return;
+  event.preventDefault();
+  selectTab(next);
+}
+function showDivisionQuotas(name) {
+  filters.value = { division: name, major: '', search: '' };
+  document.getElementById('lowongan')?.scrollIntoView({ block: 'start' });
+}
+
+// Dari dokumen workflow PKL: urutan tahap, waktu kerja, dan dokumen peserta.
+const steps = [
+  { who: 'Sekolah atau siswa', title: 'Ajukan pendaftaran', text: 'Pilih lowongan, isi data siswa, lalu unggah surat pengajuan resmi.' },
+  { who: 'Sistem', title: 'Nomor registrasi', text: 'Bukti pendaftaran dan tautan cek status dikirim ke email.' },
+  { who: 'HRD dan siswa', title: 'Interview', text: 'Undangan berisi tanggal, jam, dan tautan Zoom.' },
+  { who: 'HRD', title: 'Surat balasan', text: 'Siswa yang diterima mendapat surat balasan berisi penempatan dan periode.' },
+  { who: 'Siswa', title: 'Lengkapi data diri', text: 'Isi identitas, rekening, dan unggah dokumen lewat tautan di email.' },
+  { who: 'Siswa dan HRD', title: 'Pembekalan', text: 'Hadir di kantor HRD dan aktifkan akun DBIS dengan email yang terdaftar.' },
+  { who: 'Siswa', title: 'PKL berjalan', text: 'Absensi dan izin dicatat di DBIS mulai tanggal masuk.' },
+];
+const workHours = [
+  { day: 'Senin sampai Jumat', hours: '7 jam', shift: '08.00-16.00 atau 16.00-00.00' },
+  { day: 'Sabtu', hours: '5 jam', shift: '08.00-14.00 atau 14.00-20.00' },
+  { day: 'Minggu', hours: 'Libur', shift: '-' },
+];
+const documents = [
+  { name: 'Kartu pelajar atau KTM', required: true },
+  { name: 'Kartu Keluarga', required: true },
+  { name: 'KTP', required: false },
+  { name: 'Kartu BPJS Ketenagakerjaan', required: false },
+];
+const faqs = [
+  { q: 'Sekolah saya belum punya MOU. Apakah tetap bisa mendaftar?', a: 'Belum bisa. Pendaftaran dari sekolah tanpa MOU aktif ditolak sistem. Sekolah dapat menghubungi HRD perusahaan untuk membahas kerja sama.' },
+  { q: 'Berapa lama periode PKL?', a: 'Berbeda per lowongan. Tanggal mulai dan selesai tertulis di setiap lowongan, dan periode pasti setiap peserta tertulis di surat balasan.' },
+  { q: 'Bagaimana cara melihat status pendaftaran?', a: 'Setelah mendaftar, setiap siswa menerima email berisi tautan cek status. Sekolah juga bisa memantau semua siswanya dari akun sekolah.' },
+  { q: 'Interview dilakukan di mana?', a: 'Lewat Zoom. Tanggal, jam, dan tautannya dikirim ke email siswa.' },
+  { q: 'Bolehkah rekening memakai dompet digital?', a: 'Tidak. Gunakan rekening bank atas nama sendiri atau orang tua.' },
+  { q: 'Bagaimana jika periode PKL perlu diperpanjang?', a: 'Perpanjangan diajukan sebelum tanggal selesai dan perlu persetujuan Divisi serta HRD. Surat perpanjangan dikirim ke sekolah.' },
+];
+
+const wrap = 'mx-auto max-w-6xl px-4 md:px-6 lg:px-8';
+const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight';
+</script>
+
+<template>
+  <section
+    class="on-nav bg-nav text-nav-teks"
+    aria-labelledby="judul-hero"
+  >
+    <div :class="[wrap, 'grid gap-8 py-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-14 lg:py-20']">
+      <div>
+        <h1
+          id="judul-hero"
+          class="text-3xl font-semibold leading-tight text-white lg:text-[2.5rem]"
+        >
+          Praktik Kerja Lapangan di DTech Engineering
+        </h1>
+        <p class="mt-4 max-w-xl text-lg text-nav-lembut">
+          Untuk siswa SMK dan mahasiswa dari sekolah atau kampus yang sudah bekerja sama dengan kami. Lihat divisi dan workshop yang sedang menerima peserta, periode PKL, dan batas pendaftarannya.
+        </p>
+        <p
+          class="mt-5 max-w-xl text-base"
+          aria-live="polite"
+        >
+          <template v-if="quotas.state === 'loading'">
+            Memuat lowongan yang dibuka…
+          </template>
+          <template v-else-if="quotas.state === 'error'">
+            Daftar lowongan tidak dapat dimuat saat ini.
+          </template>
+          <template v-else-if="!quotas.items.length">
+            Saat ini belum ada lowongan yang dibuka. Lowongan baru tampil di halaman ini begitu HRD membukanya.
+          </template>
+          <template v-else>
+            Saat ini <strong class="font-semibold text-white tabular-nums">{{ formatNumber(quotas.items.length) }} lowongan</strong> dibuka dengan
+            <strong class="font-semibold text-white tabular-nums">{{ formatNumber(seatsLeft) }} kursi</strong> tersisa.
+            Pendaftaran terdekat ditutup <strong class="font-semibold text-white">{{ formatDateLong(quotas.items[0].batasPendaftaran) }}</strong>.
+          </template>
+        </p>
+        <div class="mt-7 flex flex-wrap gap-3">
+          <a
+            href="#lowongan"
+            class="inline-flex h-11 items-center rounded-md bg-nav-teks px-4 text-sm font-medium text-nav transition-colors duration-150 hover:bg-white"
+          >Lihat lowongan</a>
+          <a
+            href="#alur"
+            class="inline-flex h-11 items-center rounded-md border border-nav-lembut px-4 text-sm font-medium transition-colors duration-150 hover:bg-white/10"
+          >Cara mendaftar</a>
+        </div>
+      </div>
+
+      <aside
+        class="rounded-lg bg-nav-panel p-5"
+        aria-labelledby="judul-tenggat"
+      >
+        <h2
+          id="judul-tenggat"
+          class="font-semibold text-white"
+        >
+          Segera ditutup
+        </h2>
+        <p class="mt-1 text-sm text-nav-lembut">
+          Diurutkan dari batas pendaftaran terdekat. Kotak terisi berarti kursi masih tersedia.
+        </p>
+        <ol
+          v-if="nearest.length"
+          class="mt-4 grid gap-3"
+        >
+          <li
+            v-for="q in nearest"
+            :key="q.id"
+          >
+            <RouterLink
+              :to="{ name: 'lowongan-detail', params: { id: q.id } }"
+              class="grid gap-2 rounded-md bg-nav p-3.5 hover:ring-1 hover:ring-nav-lembut"
+            >
+              <span class="flex items-baseline justify-between gap-3">
+                <span class="font-semibold text-white">{{ placeLabel(q) }}</span>
+                <span
+                  class="whitespace-nowrap text-sm tabular-nums"
+                  :class="closingSoon(q.batasPendaftaran) ? 'font-medium text-nav-sorot' : 'text-nav-lembut'"
+                >{{ dueLabel(q.batasPendaftaran) }}</span>
+              </span>
+              <SeatMeter
+                :sisa="q.sisa"
+                :jumlah="q.jumlah"
+                on-nav
+              />
+              <span class="text-sm tabular-nums text-nav-lembut">Sisa {{ q.sisa }} dari {{ q.jumlah }} kursi, mulai {{ formatDate(q.periodeMulai) }}</span>
+            </RouterLink>
+          </li>
+        </ol>
+        <p
+          v-else
+          class="mt-4 text-sm text-nav-lembut"
+        >
+          {{ quotas.state === 'loading' ? 'Memuat…' : 'Belum ada lowongan yang dibuka.' }}
+        </p>
+      </aside>
+    </div>
+  </section>
+
+  <section
+    id="lowongan"
+    class="scroll-mt-16 py-12 lg:py-20"
+    aria-labelledby="judul-lowongan"
+  >
+    <div :class="wrap">
+      <h2
+        id="judul-lowongan"
+        :class="sectionHead"
+      >
+        Lowongan PKL yang dibuka
+      </h2>
+      <p class="mt-2 max-w-2xl text-base text-teks-lembut">
+        Jumlah pelamar boleh lebih banyak dari kursi karena HRD melakukan seleksi dan interview.
+      </p>
+
+      <form
+        v-if="quotas.state === 'ready' && quotas.items.length"
+        class="mt-6 grid gap-4 md:grid-cols-[14rem_14rem_minmax(0,1fr)] md:items-end"
+        role="search"
+        @submit.prevent
+      >
+        <BaseField
+          v-slot="field"
+          label="Divisi"
+        >
+          <SelectInput
+            :id="field.id"
+            v-model="filters.division"
+            :options="divisionOptions"
+          />
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Jurusan"
+        >
+          <SelectInput
+            :id="field.id"
+            v-model="filters.major"
+            :options="majorOptions"
+          />
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Cari divisi, workshop, atau jurusan"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="filters.search"
+            type="search"
+            autocomplete="off"
+          />
+        </BaseField>
+      </form>
+
+      <p
+        v-if="quotas.state === 'ready' && quotas.items.length"
+        class="mt-4 text-sm text-teks-lembut"
+        aria-live="polite"
+      >
+        {{ filtered ? `${shown.length} dari ${quotas.items.length} lowongan cocok dengan filter.` : `${quotas.items.length} lowongan dibuka, diurutkan dari batas pendaftaran terdekat.` }}
+      </p>
+
+      <div
+        v-if="quotas.state === 'ready' && shown.length"
+        class="mt-4 grid gap-4 lg:grid-cols-2 lg:gap-6"
+      >
+        <QuotaCard
+          v-for="q in shown"
+          :key="q.id"
+          :quota="q"
+        />
+      </div>
+      <div
+        v-else
+        class="mt-6 flex flex-col items-start gap-4 rounded-lg border border-garis bg-permukaan px-6 py-10 md:items-center md:text-center"
+        :role="quotas.state === 'error' ? 'alert' : 'status'"
+      >
+        <p
+          class="max-w-prose text-base"
+          :class="quotas.state === 'error' ? 'text-bahaya' : 'text-teks-lembut'"
+        >
+          <template v-if="quotas.state === 'loading'">
+            Memuat daftar lowongan…
+          </template>
+          <template v-else-if="quotas.state === 'error'">
+            Daftar lowongan tidak dapat dimuat. Periksa koneksi lalu coba lagi.
+          </template>
+          <template v-else-if="filtered">
+            Tidak ada lowongan yang cocok dengan filter ini.
+          </template>
+          <template v-else>
+            Belum ada lowongan yang dibuka. Lowongan baru tampil di sini begitu HRD membuka kuota.
+          </template>
+        </p>
+        <BaseButton
+          v-if="quotas.state === 'error'"
+          variant="secondary"
+          @click="loadQuotas"
+        >
+          Coba lagi
+        </BaseButton>
+        <BaseButton
+          v-else-if="filtered"
+          variant="secondary"
+          @click="clearFilters"
+        >
+          Hapus filter
+        </BaseButton>
+      </div>
+    </div>
+  </section>
+
+  <section
+    id="divisi"
+    class="scroll-mt-16 border-y border-garis bg-permukaan py-12 lg:py-20"
+    aria-labelledby="judul-divisi"
+  >
+    <div :class="wrap">
+      <h2
+        id="judul-divisi"
+        :class="sectionHead"
+      >
+        Divisi dan kegiatan PKL
+      </h2>
+      <p class="mt-2 max-w-2xl text-base text-teks-lembut">
+        Penempatan ditulis di surat balasan. Kegiatan di bawah menggambarkan pekerjaan harian peserta di tiap workshop.
+      </p>
+
+      <p
+        v-if="divisions.state === 'loading'"
+        class="mt-6 text-base text-teks-lembut"
+        role="status"
+      >
+        Memuat daftar divisi…
+      </p>
+      <div
+        v-else-if="divisions.state === 'error'"
+        class="mt-6 flex flex-wrap items-center gap-4"
+        role="alert"
+      >
+        <p class="text-base text-bahaya">
+          Daftar divisi tidak dapat dimuat.
+        </p>
+        <BaseButton
+          variant="secondary"
+          @click="loadDivisions"
+        >
+          Coba lagi
+        </BaseButton>
+      </div>
+      <p
+        v-else-if="!divisions.items.length"
+        class="mt-6 text-base text-teks-lembut"
+      >
+        Informasi divisi belum tersedia.
+      </p>
+      <div
+        v-else
+        class="mt-6 grid gap-4 lg:grid-cols-[17.5rem_minmax(0,1fr)] lg:items-start lg:gap-6"
+      >
+        <div
+          role="tablist"
+          aria-label="Pilih divisi"
+          aria-orientation="vertical"
+          class="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0"
+          @keydown="onTabKey"
+        >
+          <button
+            v-for="(d, i) in divisions.items"
+            :id="`tab-divisi-${d.id}`"
+            :key="d.id"
+            :ref="(el) => { tabRefs[i] = el; }"
+            type="button"
+            role="tab"
+            aria-controls="panel-divisi"
+            :aria-selected="i === activeTab ? 'true' : 'false'"
+            :tabindex="i === activeTab ? 0 : -1"
+            class="grid min-h-11 shrink-0 gap-0.5 rounded-lg border px-3.5 py-3 text-left transition-colors duration-150"
+            :class="i === activeTab ? 'border-primer bg-primer-lembut' : 'border-garis bg-dasar hover:bg-permukaan-2'"
+            @click="selectTab(i)"
+          >
+            <span
+              class="font-semibold"
+              :class="i === activeTab ? 'text-primer' : 'text-teks'"
+            >{{ d.name }}</span>
+            <span
+              class="text-sm"
+              :class="d.kuotaDibuka ? 'font-medium text-sukses' : 'text-teks-samar'"
+            >{{ d.kuotaDibuka ? `${d.kuotaDibuka} lowongan dibuka` : 'Belum ada lowongan' }}</span>
+          </button>
+        </div>
+
+        <div
+          v-if="activeDivision"
+          id="panel-divisi"
+          role="tabpanel"
+          :aria-labelledby="`tab-divisi-${activeDivision.id}`"
+          tabindex="0"
+          class="rounded-lg border border-garis bg-dasar p-5 md:p-7"
+        >
+          <h3 class="text-xl font-semibold">
+            {{ activeDivision.name }}
+          </h3>
+          <p
+            v-if="activeDivision.deskripsi"
+            class="mt-1 max-w-prose text-base text-teks-lembut"
+          >
+            {{ activeDivision.deskripsi }}
+          </p>
+          <div class="mt-5 grid gap-3 md:grid-cols-2">
+            <div
+              v-for="w in activeDivision.workshops"
+              :key="w.id"
+              class="rounded-lg border border-garis bg-permukaan p-4"
+            >
+              <h4 class="font-semibold">
+                {{ w.name }}
+              </h4>
+              <ul
+                v-if="w.kegiatan.length"
+                class="mt-2 grid list-disc gap-1 pl-5 text-[0.9375rem]"
+              >
+                <li
+                  v-for="k in w.kegiatan"
+                  :key="k"
+                >
+                  {{ k }}
+                </li>
+              </ul>
+              <p
+                v-else
+                class="mt-2 text-sm text-teks-samar"
+              >
+                Rincian kegiatan belum diisi.
+              </p>
+            </div>
+            <p
+              v-if="!activeDivision.workshops.length"
+              class="text-sm text-teks-samar"
+            >
+              Belum ada workshop yang dicatat untuk divisi ini.
+            </p>
+          </div>
+          <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-garis pt-4 text-[0.9375rem] text-teks-lembut">
+            <span>{{ activeDivision.kuotaDibuka ? `${activeDivision.kuotaDibuka} lowongan sedang dibuka di divisi ini.` : 'Belum ada lowongan dibuka di divisi ini.' }}</span>
+            <BaseButton
+              v-if="activeDivision.kuotaDibuka"
+              variant="secondary"
+              @click="showDivisionQuotas(activeDivision.name)"
+            >
+              Lihat lowongan {{ activeDivision.name }}
+            </BaseButton>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section
+    id="alur"
+    class="scroll-mt-16 py-12 lg:py-20"
+    aria-labelledby="judul-alur"
+  >
+    <div :class="wrap">
+      <h2
+        id="judul-alur"
+        :class="sectionHead"
+      >
+        Alur pendaftaran
+      </h2>
+      <p class="mt-2 max-w-2xl text-base text-teks-lembut">
+        Setiap tahap diberitahukan lewat email. Simpan email dari E-PKL karena berisi tautan cek status dan tautan data diri.
+      </p>
+      <!-- Jejak Tahap (DESIGN.md bagian 2): menurun di HP, mendatar mulai 1024px. -->
+      <ol class="mt-8 grid lg:grid-cols-7 lg:gap-4">
+        <li
+          v-for="(s, i) in steps"
+          :key="s.title"
+          class="relative grid grid-cols-[2rem_1fr] gap-4 pb-6 last:pb-0 lg:grid-cols-1 lg:gap-3 lg:pb-0"
+        >
+          <span
+            v-if="i < steps.length - 1"
+            class="absolute left-[15px] top-8 bottom-0 w-0.5 bg-garis-kuat lg:left-8 lg:-right-4 lg:top-[15px] lg:bottom-auto lg:h-0.5 lg:w-auto"
+            aria-hidden="true"
+          />
+          <span class="relative z-10 grid size-8 place-items-center rounded-full border-2 border-primer bg-dasar text-sm font-semibold text-primer">{{ i + 1 }}</span>
+          <div>
+            <span class="text-xs font-medium text-teks-samar">{{ s.who }}</span>
+            <h3 class="font-semibold">
+              {{ s.title }}
+            </h3>
+            <p class="mt-1 text-[0.9375rem] text-teks-lembut">
+              {{ s.text }}
+            </p>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section
+    id="ketentuan"
+    class="scroll-mt-16 border-y border-garis bg-permukaan py-12 lg:py-20"
+    aria-labelledby="judul-ketentuan"
+  >
+    <div :class="wrap">
+      <h2
+        id="judul-ketentuan"
+        :class="sectionHead"
+      >
+        Ketentuan selama PKL
+      </h2>
+      <p class="mt-2 max-w-2xl text-base text-teks-lembut">
+        Ringkasan aturan yang berlaku untuk semua peserta.
+      </p>
+      <div class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <div class="rounded-lg border border-garis bg-dasar p-5 md:p-6">
+          <h3 class="text-lg font-semibold">
+            Waktu kerja dan shift
+          </h3>
+          <p class="mt-1 text-base text-teks-lembut">
+            Peserta mengikuti shift yang ditetapkan di workshop penempatannya.
+          </p>
+          <div class="mt-4 overflow-x-auto rounded-md border border-garis bg-permukaan">
+            <table class="w-full text-left text-[0.9375rem]">
+              <thead class="bg-permukaan-2 text-sm text-teks-lembut">
+                <tr>
+                  <th
+                    scope="col"
+                    class="px-3 py-2.5 font-medium"
+                  >
+                    Hari
+                  </th>
+                  <th
+                    scope="col"
+                    class="px-3 py-2.5 font-medium"
+                  >
+                    Jam kerja
+                  </th>
+                  <th
+                    scope="col"
+                    class="px-3 py-2.5 font-medium"
+                  >
+                    Shift
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-garis">
+                <tr
+                  v-for="row in workHours"
+                  :key="row.day"
+                >
+                  <td class="px-3 py-2.5">
+                    {{ row.day }}
+                  </td>
+                  <td class="px-3 py-2.5 tabular-nums">
+                    {{ row.hours }}
+                  </td>
+                  <td class="px-3 py-2.5 tabular-nums">
+                    {{ row.shift }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="mt-4 text-base text-teks-lembut">
+            Absensi, izin sakit, izin kegiatan sekolah, terlambat, dan pulang lebih awal diajukan lewat aplikasi DBIS beserta buktinya.
+          </p>
+        </div>
+        <div class="grid gap-4">
+          <div class="rounded-lg border border-garis bg-dasar p-5 md:p-6">
+            <h3 class="text-lg font-semibold">
+              Dokumen yang disiapkan
+            </h3>
+            <ul class="mt-3 grid gap-2">
+              <li
+                v-for="d in documents"
+                :key="d.name"
+                class="flex items-baseline gap-2.5"
+              >
+                <span
+                  class="rounded-sm px-1.5 py-px text-xs font-medium"
+                  :class="d.required ? 'bg-info-latar text-info' : 'bg-permukaan-2 text-teks-lembut'"
+                >{{ d.required ? 'Wajib' : 'Jika ada' }}</span>
+                {{ d.name }}
+              </li>
+            </ul>
+            <p class="mt-3 text-base text-teks-lembut">
+              Diunggah setelah diterima, lewat tautan data diri di email.
+            </p>
+          </div>
+          <div class="rounded-lg border border-garis bg-dasar p-5 md:p-6">
+            <h3 class="text-lg font-semibold">
+              Rekening
+            </h3>
+            <p class="mt-1 text-base text-teks-lembut">
+              Rekening bank atas nama sendiri atau orang tua. Dompet digital (e-wallet) tidak diterima. Peserta di bawah 18 tahun menyertakan nomor HP dan persetujuan orang tua atau wali.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section
+    id="jalur"
+    class="scroll-mt-16 py-12 lg:py-20"
+    aria-labelledby="judul-jalur"
+  >
+    <div :class="wrap">
+      <h2
+        id="judul-jalur"
+        :class="sectionHead"
+      >
+        Dua jalur pendaftaran
+      </h2>
+      <p class="mt-2 max-w-2xl text-base text-teks-lembut">
+        Keduanya mensyaratkan sekolah atau kampus asal punya MOU aktif dengan perusahaan.
+      </p>
+      <div class="mt-6 grid gap-4 lg:grid-cols-2 lg:gap-6">
+        <div class="flex flex-col gap-3 rounded-lg border border-primer bg-primer-lembut p-6">
+          <h3 class="text-xl font-semibold">
+            Lewat sekolah atau kampus
+          </h3>
+          <p class="text-sm text-teks-lembut">
+            Untuk guru hubin, BKK, atau bagian kerja sama kampus.
+          </p>
+          <ul class="grid list-disc gap-1.5 pl-5">
+            <li>Satu pengajuan bisa memuat banyak siswa.</li>
+            <li>Akun sekolah diverifikasi lewat email lalu disetujui HRD.</li>
+            <li>Status setiap siswa dipantau dari akun sekolah.</li>
+          </ul>
+          <div class="mt-auto flex flex-wrap gap-2 pt-2">
+            <RouterLink
+              :to="{ name: 'daftar-sekolah' }"
+              :class="buttonClasses('primary')"
+            >
+              Daftar akun sekolah
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'masuk' }"
+              :class="buttonClasses('secondary')"
+            >
+              Masuk
+            </RouterLink>
+          </div>
+        </div>
+        <div class="flex flex-col gap-3 rounded-lg border border-garis bg-permukaan p-6">
+          <h3 class="text-xl font-semibold">
+            Siswa mendaftar sendiri
+          </h3>
+          <p class="text-sm text-teks-lembut">
+            Untuk siswa atau mahasiswa yang sekolahnya sudah ber-MOU.
+          </p>
+          <ul class="grid list-disc gap-1.5 pl-5">
+            <li>Tanpa akun: isi data diri dan unggah surat pengantar dari sekolah.</li>
+            <li>Satu pendaftaran untuk satu siswa.</li>
+            <li>Status dipantau lewat tautan yang dikirim ke email.</li>
+          </ul>
+          <div class="mt-auto pt-2">
+            <a
+              href="#lowongan"
+              :class="buttonClasses('secondary')"
+            >Pilih lowongan dulu</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section
+    id="tanya"
+    class="scroll-mt-16 border-t border-garis bg-permukaan py-12 lg:py-20"
+    aria-labelledby="judul-tanya"
+  >
+    <div :class="wrap">
+      <h2
+        id="judul-tanya"
+        :class="sectionHead"
+      >
+        Tanya jawab
+      </h2>
+      <div class="mt-6 grid max-w-3xl gap-2">
+        <details
+          v-for="f in faqs"
+          :key="f.q"
+          class="group rounded-lg border border-garis bg-dasar"
+        >
+          <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 font-medium [&::-webkit-details-marker]:hidden">
+            {{ f.q }}
+            <AppIcon
+              :icon="ChevronDown"
+              class="shrink-0 text-teks-lembut transition-transform duration-150 group-open:rotate-180"
+            />
+          </summary>
+          <p class="max-w-prose px-5 pb-4 text-base text-teks-lembut">
+            {{ f.a }}
+          </p>
+        </details>
+      </div>
+    </div>
+  </section>
+</template>

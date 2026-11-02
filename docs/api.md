@@ -45,7 +45,7 @@ Spesifikasi OpenAPI 3.1 ada di `docs/openapi.json`, dibangkitkan dari route dan 
 | `PATCH /users/:id` | admin | `name, role, divisionId, schoolId, isActive`. Menonaktifkan akun mencabut sesinya. Admin tidak bisa mengubah peran atau menonaktifkan dirinya sendiri |
 | `POST /users/:id/password-link` | admin | Kirim ulang tautan pembuatan kata sandi |
 | `GET /divisions`, `/workshops`, `/majors` | login | Daftar aktif. `includeInactive=true` hanya berlaku untuk admin dan HRD. `/divisions` menyertakan workshop, `/workshops` bisa difilter `divisionId` |
-| `POST`, `PATCH /:id` pada `/divisions`, `/workshops`, `/majors` | admin, hrd | Body `{ name }` (workshop juga `divisionId`), PATCH `{ name?, isActive? }`. Nama unik tanpa memperhatikan huruf besar kecil. Tidak ada hapus |
+| `POST`, `PATCH /:id` pada `/divisions`, `/workshops`, `/majors` | admin, hrd | Body `{ name }` (workshop juga `divisionId`), PATCH `{ name?, isActive? }`. Divisi juga menerima `deskripsi` (maks. 500 karakter) dan workshop `kegiatan` (maks. 1000 karakter, satu kegiatan per baris) untuk beranda publik; string kosong disimpan sebagai null. Nama unik tanpa memperhatikan huruf besar kecil. Tidak ada hapus |
 | `GET /schools` | admin, hrd | Query `page, limit, search, sort, type, mou` (`aktif`, `akan_berakhir`, `tidak_aktif`). Setiap sekolah membawa `mou: { state, mouId, tanggalBerakhir }` |
 | `POST /schools`, `GET/PATCH/DELETE /schools/:id` | admin, hrd | DELETE berupa soft delete |
 | `GET /schools/:id/mou`, `POST /schools/:id/mou` | admin, hrd | POST membuat MOU `draft`: `{ fileId?, nomor?, tanggalMulai?, tanggalBerakhir? }`, tanggal `YYYY-MM-DD` |
@@ -71,6 +71,7 @@ Spesifikasi OpenAPI 3.1 ada di `docs/openapi.json`, dibangkitkan dari route dan 
 | `GET /public/quotas` | publik, rate limit | Kuota `dibuka` yang batasnya belum lewat. Query `page, limit, search, divisionId, majorId`. Hanya field aman: divisi, workshop, jurusan, jumlah, sisa, periode, batas, persyaratan |
 | `GET /public/quotas/filters` | publik | Divisi dan jurusan yang sedang punya kuota dibuka |
 | `GET /public/quotas/:id` | publik | 404 jika kuota tidak dibuka atau batasnya lewat |
+| `GET /public/divisions` | publik, rate limit | Divisi aktif untuk beranda publik: `id`, `name`, `deskripsi`, `kuotaDibuka` (jumlah kuota yang sedang dibuka), dan workshop aktif dengan `kegiatan` sebagai array (dipecah per baris). Tanpa PIC atau data internal |
 
 `dibuka` → `terpenuhi` dijalankan sistem saat penerimaan peserta (Fase 4) lewat `markFulfilled`.
 

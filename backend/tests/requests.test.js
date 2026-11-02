@@ -179,6 +179,27 @@ describe('portal publik kuota', () => {
     expect((await api().get(`/api/v1/public/quotas/${closed}`)).status).toBe(404);
   });
 
+  it('daftar divisi publik: hanya yang aktif, kegiatan per baris, jumlah kuota dibuka, tanpa data internal', async () => {
+    const ctx = await setup();
+    await prisma.division.update({ where: { id: ctx.division.id }, data: { deskripsi: 'Merakit produk.' } });
+    await prisma.workshop.update({ where: { id: ctx.workshop.id }, data: { kegiatan: 'Merakit rangka\n\n  Mencatat hasil  ' } });
+    await prisma.workshop.create({ data: { divisionId: ctx.division.id, name: 'WS Lama', isActive: false } });
+    await prisma.division.create({ data: { name: 'Divisi Lama', isActive: false } });
+    await openQuota(ctx);
+    await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx));
+
+    const res = await api().get('/api/v1/public/divisions');
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([
+      { id: ctx.other.id, name: 'Maintenance', deskripsi: null, kuotaDibuka: 0, workshops: [{ id: ctx.otherWorkshop.id, name: 'WS Mekanik', kegiatan: [] }] },
+      {
+        id: ctx.division.id, name: 'Produksi', deskripsi: 'Merakit produk.', kuotaDibuka: 1,
+        workshops: [{ id: ctx.workshop.id, name: 'WS Perakitan', kegiatan: ['Merakit rangka', 'Mencatat hasil'] }],
+      },
+    ]);
+    expect(JSON.stringify(res.body)).not.toMatch(/pic|alasan|createdBy/);
+  });
+
   it('filter jurusan dan divisi, serta pilihan filter dari kuota yang dibuka', async () => {
     const ctx = await setup();
     await openQuota(ctx, { majorIds: [ctx.major.id] });

@@ -9,10 +9,29 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 // Data contoh untuk pengembangan. Nama divisi, workshop, dan sekolah di bawah bukan data perusahaan;
 // di produksi data referensi diisi HRD/admin lewat aplikasi.
+// Deskripsi dan kegiatan tampil di beranda publik; hanya diisi bila kolomnya masih kosong.
 const sampleDivisions = [
-  { name: 'Produksi', workshops: ['WS Perakitan', 'WS Pengecatan'] },
-  { name: 'Maintenance', workshops: ['WS Mekanik', 'WS Elektrik'] },
-  { name: 'Quality Control', workshops: ['WS Inspeksi'] },
+  {
+    name: 'Produksi',
+    deskripsi: 'Merakit dan menyelesaikan produk di lini produksi.',
+    workshops: {
+      'WS Perakitan': 'Membantu operator merakit rangka\nMemeriksa kelengkapan komponen sebelum perakitan\nMencatat hasil produksi per shift',
+      'WS Pengecatan': 'Menyiapkan permukaan sebelum dicat\nMembantu proses pengecatan dan pengeringan\nMenjaga kebersihan area cat',
+    },
+  },
+  {
+    name: 'Maintenance',
+    deskripsi: 'Merawat mesin dan instalasi listrik supaya lini produksi tidak berhenti.',
+    workshops: {
+      'WS Mekanik': 'Pemeliharaan preventif mesin press\nMembantu penggantian komponen aus\nMengisi lembar perawatan mesin',
+      'WS Elektrik': 'Membantu perawatan panel listrik lini produksi\nPengecekan kabel dan sensor\nMendokumentasikan pekerjaan perbaikan',
+    },
+  },
+  {
+    name: 'Quality Control',
+    deskripsi: 'Memastikan produk sesuai standar sebelum dikirim.',
+    workshops: { 'WS Inspeksi': 'Pengecekan dimensi dengan alat ukur\nMencatat hasil inspeksi\nMemisahkan produk yang tidak sesuai' },
+  },
 ];
 const sampleMajors = ['Teknik Mesin', 'Teknik Elektro', 'Teknik Kendaraan Ringan', 'Teknik Komputer dan Jaringan', 'Akuntansi'];
 
@@ -41,14 +60,16 @@ async function seedUser({ email, name, role, password, divisionId = null, school
 
 async function seedSampleReferences() {
   const divisions = [];
-  for (const { name, workshops } of sampleDivisions) {
-    const division = await prisma.division.upsert({ where: { name }, update: {}, create: { name } });
-    for (const workshop of workshops) {
-      await prisma.workshop.upsert({
+  for (const { name, deskripsi, workshops } of sampleDivisions) {
+    const division = await prisma.division.upsert({ where: { name }, update: {}, create: { name, deskripsi } });
+    await prisma.division.updateMany({ where: { id: division.id, deskripsi: null }, data: { deskripsi } });
+    for (const [workshop, kegiatan] of Object.entries(workshops)) {
+      const row = await prisma.workshop.upsert({
         where: { divisionId_name: { divisionId: division.id, name: workshop } },
         update: {},
-        create: { divisionId: division.id, name: workshop },
+        create: { divisionId: division.id, name: workshop, kegiatan },
       });
+      await prisma.workshop.updateMany({ where: { id: row.id, kegiatan: null }, data: { kegiatan } });
     }
     divisions.push(division);
   }

@@ -7,6 +7,7 @@ import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
+import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { useToastStore } from '../../stores/toast';
 
@@ -35,8 +36,8 @@ const kinds = {
   major: { noun: 'jurusan', create: references.createMajor, update: references.updateMajor, reload: loadMajors },
 };
 const dialog = ref(false);
-const form = reactive({ kind: 'division', id: null, divisionId: null, divisionName: '', name: '', isActive: true });
-const error = ref('');
+const form = reactive({ kind: 'division', id: null, divisionId: null, divisionName: '', name: '', isActive: true, deskripsi: '', kegiatan: '' });
+const errors = ref({});
 const formError = ref('');
 const saving = ref(false);
 const title = computed(() => {
@@ -48,26 +49,29 @@ const title = computed(() => {
 function open(kind, item = null, division = null) {
   Object.assign(form, {
     kind, id: item?.id ?? null, divisionId: division?.id ?? null, divisionName: division?.name ?? '', name: item?.name ?? '', isActive: item?.isActive ?? true,
+    deskripsi: item?.deskripsi ?? '', kegiatan: item?.kegiatan ?? '',
   });
-  error.value = '';
+  errors.value = {};
   formError.value = '';
   dialog.value = true;
 }
 
 async function save() {
-  error.value = '';
+  errors.value = {};
   formError.value = '';
   saving.value = true;
   const kind = kinds[form.kind];
+  // Deskripsi divisi dan kegiatan workshop tampil di beranda publik.
+  const extra = { division: { deskripsi: form.deskripsi }, workshop: { kegiatan: form.kegiatan }, major: {} }[form.kind];
   try {
-    if (form.id) await kind.update(form.id, { name: form.name, isActive: form.isActive });
-    else await kind.create(form.kind === 'workshop' ? { divisionId: form.divisionId, name: form.name } : { name: form.name });
+    if (form.id) await kind.update(form.id, { name: form.name, isActive: form.isActive, ...extra });
+    else await kind.create(form.kind === 'workshop' ? { divisionId: form.divisionId, name: form.name, ...extra } : { name: form.name, ...extra });
     toast.success(form.id ? `${form.name} disimpan.` : `${form.name} ditambahkan.`);
     dialog.value = false;
     await kind.reload();
   } catch (e) {
-    const fieldError = e.details?.find((d) => d.field === 'name' || d.field === 'body');
-    if (fieldError) error.value = fieldError.message;
+    const fields = Object.fromEntries((e.details ?? []).map((d) => [d.field === 'body' ? 'name' : d.field, d.message]));
+    if (Object.keys(fields).length) errors.value = fields;
     else formError.value = e.message;
   } finally {
     saving.value = false;
@@ -76,7 +80,7 @@ async function save() {
 </script>
 
 <template>
-  <div class="flex max-w-4xl flex-col gap-4 lg:gap-6">
+  <div class="flex flex-col gap-4 lg:gap-6">
     <label class="flex h-11 items-center gap-3 self-start text-base text-teks">
       <input
         v-model="showInactive"
@@ -87,184 +91,193 @@ async function save() {
       Tampilkan data nonaktif
     </label>
 
-    <section
-      aria-labelledby="judul-divisi"
-      class="rounded-lg border border-garis bg-permukaan"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis px-4 py-3 md:px-6">
-        <h2
-          id="judul-divisi"
-          class="text-lg font-semibold"
-        >
-          Divisi dan workshop
-        </h2>
-        <BaseButton
-          class="max-sm:w-full"
-          @click="open('division')"
-        >
-          Tambah divisi
-        </BaseButton>
-      </div>
-      <StateMessage
-        v-if="divisions.state === 'loading'"
-        kind="loading"
-        message="Memuat daftar divisi…"
-      />
-      <StateMessage
-        v-else-if="divisions.state === 'error'"
-        kind="error"
-        message="Daftar divisi tidak dapat dimuat. Periksa koneksi lalu coba lagi."
+    <div class="grid items-start gap-4 lg:gap-6 xl:grid-cols-2">
+      <section
+        aria-labelledby="judul-divisi"
+        class="rounded-lg border border-garis bg-permukaan"
       >
-        <BaseButton
-          variant="secondary"
-          @click="loadDivisions"
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis px-4 py-3 md:px-6">
+          <h2
+            id="judul-divisi"
+            class="text-lg font-semibold"
+          >
+            Divisi dan workshop
+          </h2>
+          <BaseButton
+            class="max-sm:w-full"
+            @click="open('division')"
+          >
+            Tambah divisi
+          </BaseButton>
+        </div>
+        <StateMessage
+          v-if="divisions.state === 'loading'"
+          kind="loading"
+          message="Memuat daftar divisi…"
+        />
+        <StateMessage
+          v-else-if="divisions.state === 'error'"
+          kind="error"
+          message="Daftar divisi tidak dapat dimuat. Periksa koneksi lalu coba lagi."
         >
-          Coba lagi
-        </BaseButton>
-      </StateMessage>
-      <StateMessage
-        v-else-if="!divisions.items.length"
-        kind="empty"
-        message="Belum ada divisi. Tambahkan divisi yang menerima peserta PKL, lalu workshop di dalamnya."
-      />
-      <ul
-        v-else
-        class="divide-y divide-garis"
+          <BaseButton
+            variant="secondary"
+            @click="loadDivisions"
+          >
+            Coba lagi
+          </BaseButton>
+        </StateMessage>
+        <StateMessage
+          v-else-if="!divisions.items.length"
+          kind="empty"
+          message="Belum ada divisi. Tambahkan divisi yang menerima peserta PKL, lalu workshop di dalamnya."
+        />
+        <ul
+          v-else
+          class="divide-y divide-garis"
+        >
+          <li
+            v-for="division in divisions.items"
+            :key="division.id"
+            class="px-4 py-4 md:px-6"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex min-w-0 flex-col">
+                <span class="flex items-center gap-2">
+                  <span class="font-medium text-teks">{{ division.name }}</span>
+                  <StatusChip
+                    v-if="!division.isActive"
+                    value="nonaktif"
+                  />
+                </span>
+                <span
+                  class="text-sm"
+                  :class="division.deskripsi ? 'text-teks-lembut' : 'text-teks-samar'"
+                >{{ division.deskripsi || 'Deskripsi untuk beranda publik belum diisi.' }}</span>
+              </div>
+              <div class="flex gap-2">
+                <BaseButton
+                  v-if="division.isActive"
+                  variant="text"
+                  compact
+                  @click="open('workshop', null, division)"
+                >
+                  Tambah workshop
+                </BaseButton>
+                <BaseButton
+                  variant="secondary"
+                  compact
+                  @click="open('division', division)"
+                >
+                  Ubah
+                </BaseButton>
+              </div>
+            </div>
+            <p
+              v-if="!division.workshops.length"
+              class="mt-2 text-sm text-teks-lembut"
+            >
+              Belum ada workshop.
+            </p>
+            <ul
+              v-else
+              class="mt-2 flex flex-col gap-1 border-l-2 border-garis pl-4"
+            >
+              <li
+                v-for="workshop in division.workshops"
+                :key="workshop.id"
+                class="flex items-center justify-between gap-2"
+              >
+                <span class="flex flex-wrap items-center gap-x-2 text-sm text-teks">
+                  {{ workshop.name }}
+                  <StatusChip
+                    v-if="!workshop.isActive"
+                    value="nonaktif"
+                  />
+                  <span class="text-teks-samar">{{ workshop.kegiatan ? `${workshop.kegiatan.split('\n').filter((k) => k.trim()).length} kegiatan` : 'kegiatan belum diisi' }}</span>
+                </span>
+                <BaseButton
+                  variant="text"
+                  compact
+                  :aria-label="`Ubah workshop ${workshop.name}`"
+                  @click="open('workshop', workshop, division)"
+                >
+                  Ubah
+                </BaseButton>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </section>
+
+      <section
+        aria-labelledby="judul-jurusan"
+        class="rounded-lg border border-garis bg-permukaan"
       >
-        <li
-          v-for="division in divisions.items"
-          :key="division.id"
-          class="px-4 py-4 md:px-6"
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis px-4 py-3 md:px-6">
+          <h2
+            id="judul-jurusan"
+            class="text-lg font-semibold"
+          >
+            Jurusan
+          </h2>
+          <BaseButton
+            class="max-sm:w-full"
+            @click="open('major')"
+          >
+            Tambah jurusan
+          </BaseButton>
+        </div>
+        <StateMessage
+          v-if="majors.state === 'loading'"
+          kind="loading"
+          message="Memuat daftar jurusan…"
+        />
+        <StateMessage
+          v-else-if="majors.state === 'error'"
+          kind="error"
+          message="Daftar jurusan tidak dapat dimuat. Periksa koneksi lalu coba lagi."
         >
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="font-medium text-teks">{{ division.name }}</span>
+          <BaseButton
+            variant="secondary"
+            @click="loadMajors"
+          >
+            Coba lagi
+          </BaseButton>
+        </StateMessage>
+        <StateMessage
+          v-else-if="!majors.items.length"
+          kind="empty"
+          message="Belum ada jurusan. Jurusan dipakai saat Divisi mengajukan kebutuhan dan saat siswa mendaftar."
+        />
+        <ul
+          v-else
+          class="divide-y divide-garis"
+        >
+          <li
+            v-for="major in majors.items"
+            :key="major.id"
+            class="flex items-center justify-between gap-2 px-4 py-2 md:px-6"
+          >
+            <span class="flex items-center gap-2 text-teks">
+              {{ major.name }}
               <StatusChip
-                v-if="!division.isActive"
+                v-if="!major.isActive"
                 value="nonaktif"
               />
-            </div>
-            <div class="flex gap-2">
-              <BaseButton
-                v-if="division.isActive"
-                variant="text"
-                compact
-                @click="open('workshop', null, division)"
-              >
-                Tambah workshop
-              </BaseButton>
-              <BaseButton
-                variant="secondary"
-                compact
-                @click="open('division', division)"
-              >
-                Ubah
-              </BaseButton>
-            </div>
-          </div>
-          <p
-            v-if="!division.workshops.length"
-            class="mt-2 text-sm text-teks-lembut"
-          >
-            Belum ada workshop.
-          </p>
-          <ul
-            v-else
-            class="mt-2 flex flex-col gap-1 border-l-2 border-garis pl-4"
-          >
-            <li
-              v-for="workshop in division.workshops"
-              :key="workshop.id"
-              class="flex items-center justify-between gap-2"
+            </span>
+            <BaseButton
+              variant="text"
+              compact
+              :aria-label="`Ubah jurusan ${major.name}`"
+              @click="open('major', major)"
             >
-              <span class="flex items-center gap-2 text-sm text-teks">
-                {{ workshop.name }}
-                <StatusChip
-                  v-if="!workshop.isActive"
-                  value="nonaktif"
-                />
-              </span>
-              <BaseButton
-                variant="text"
-                compact
-                :aria-label="`Ubah workshop ${workshop.name}`"
-                @click="open('workshop', workshop, division)"
-              >
-                Ubah
-              </BaseButton>
-            </li>
-          </ul>
-        </li>
-      </ul>
-    </section>
-
-    <section
-      aria-labelledby="judul-jurusan"
-      class="rounded-lg border border-garis bg-permukaan"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis px-4 py-3 md:px-6">
-        <h2
-          id="judul-jurusan"
-          class="text-lg font-semibold"
-        >
-          Jurusan
-        </h2>
-        <BaseButton
-          class="max-sm:w-full"
-          @click="open('major')"
-        >
-          Tambah jurusan
-        </BaseButton>
-      </div>
-      <StateMessage
-        v-if="majors.state === 'loading'"
-        kind="loading"
-        message="Memuat daftar jurusan…"
-      />
-      <StateMessage
-        v-else-if="majors.state === 'error'"
-        kind="error"
-        message="Daftar jurusan tidak dapat dimuat. Periksa koneksi lalu coba lagi."
-      >
-        <BaseButton
-          variant="secondary"
-          @click="loadMajors"
-        >
-          Coba lagi
-        </BaseButton>
-      </StateMessage>
-      <StateMessage
-        v-else-if="!majors.items.length"
-        kind="empty"
-        message="Belum ada jurusan. Jurusan dipakai saat Divisi mengajukan kebutuhan dan saat siswa mendaftar."
-      />
-      <ul
-        v-else
-        class="divide-y divide-garis"
-      >
-        <li
-          v-for="major in majors.items"
-          :key="major.id"
-          class="flex items-center justify-between gap-2 px-4 py-2 md:px-6"
-        >
-          <span class="flex items-center gap-2 text-teks">
-            {{ major.name }}
-            <StatusChip
-              v-if="!major.isActive"
-              value="nonaktif"
-            />
-          </span>
-          <BaseButton
-            variant="text"
-            compact
-            :aria-label="`Ubah jurusan ${major.name}`"
-            @click="open('major', major)"
-          >
-            Ubah
-          </BaseButton>
-        </li>
-      </ul>
-    </section>
+              Ubah
+            </BaseButton>
+          </li>
+        </ul>
+      </section>
+    </div>
 
     <BaseDialog
       v-model:open="dialog"
@@ -284,12 +297,46 @@ async function save() {
         <BaseField
           v-slot="field"
           :label="`Nama ${kinds[form.kind].noun}`"
-          :error="error"
+          :error="errors.name"
         >
           <TextInput
             :id="field.id"
             v-model="form.name"
             autocomplete="off"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <BaseField
+          v-if="form.kind === 'division'"
+          v-slot="field"
+          label="Deskripsi untuk beranda publik"
+          optional
+          hint="Satu atau dua kalimat tentang pekerjaan divisi ini. Tampil untuk siswa dan sekolah."
+          :error="errors.deskripsi"
+        >
+          <TextArea
+            :id="field.id"
+            v-model="form.deskripsi"
+            :rows="3"
+            maxlength="500"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <BaseField
+          v-if="form.kind === 'workshop'"
+          v-slot="field"
+          label="Kegiatan harian peserta"
+          optional
+          hint="Satu kegiatan per baris. Tampil di beranda publik dan detail lowongan."
+          :error="errors.kegiatan"
+        >
+          <TextArea
+            :id="field.id"
+            v-model="form.kegiatan"
+            :rows="4"
+            maxlength="1000"
             :invalid="field.invalid"
             :described-by="field.describedBy"
           />

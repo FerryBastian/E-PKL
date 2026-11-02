@@ -1547,6 +1547,17 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
+                  },
+                  "deskripsi": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -1617,6 +1628,17 @@
                   },
                   "isActive": {
                     "type": "boolean"
+                  },
+                  "deskripsi": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }
@@ -4734,6 +4756,27 @@
         }
       }
     },
+    "/api/v1/public/divisions": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "operationId": "getPublicDivisions",
+        "description": "Publik, tanpa login.\n\nRate limit: 60 permintaan per menit per alamat IP.",
+        "security": [],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        }
+      }
+    },
     "/api/v1/public/participant-form/{token}": {
       "get": {
         "tags": [
@@ -7343,6 +7386,17 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
+                  },
+                  "kegiatan": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -7414,6 +7468,17 @@
                   },
                   "isActive": {
                     "type": "boolean"
+                  },
+                  "kegiatan": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }

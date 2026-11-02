@@ -98,7 +98,7 @@ async function sendInvites() {
 </script>
 
 <template>
-  <div class="flex max-w-4xl flex-col gap-4 lg:gap-6">
+  <div class="flex flex-col gap-4 lg:gap-6">
     <StateMessage
       v-if="page.state === 'loading'"
       kind="loading"
@@ -202,13 +202,20 @@ async function sendInvites() {
                 {{ a.participant.nama }}
               </RouterLink>
               <span class="text-sm text-teks-lembut"><span class="font-mono">{{ a.participant.kodePeserta }}</span>, {{ a.participant.school.name }}</span>
-              <span class="flex flex-wrap items-center gap-2 text-sm text-teks-lembut">
-                <StatusChip :value="a.kehadiran" />
-                <span>DBIS</span>
-                <StatusChip :value="a.participant.dbisStatus" />
-                <span>Peserta</span>
-                <StatusChip :value="a.participant.status" />
-              </span>
+              <dl class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-teks-lembut">
+                <div class="flex items-center gap-1.5">
+                  <dt>Kehadiran</dt>
+                  <dd><StatusChip :value="a.kehadiran" /></dd>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <dt>Akun DBIS</dt>
+                  <dd><StatusChip :value="a.participant.dbisStatus" /></dd>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <dt>Status peserta</dt>
+                  <dd><StatusChip :value="a.participant.status" /></dd>
+                </div>
+              </dl>
             </div>
             <div class="flex flex-col gap-2 sm:flex-row">
               <template v-if="a.kehadiran === 'diundang'">
