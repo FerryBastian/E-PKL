@@ -26,7 +26,7 @@
 
 ### 1.2 Dikerjakan di sistem ini
 
-1. Master referensi (divisi, workshop, jurusan, sekolah, pengguna) dan manajemen MOU
+1. Master referensi (divisi, workshop, jurusan, sekolah, pengguna) dan manajemen MOU. Divisi dan workshop tidak dikelola di frontend (kelak dari data karyawan DBIS) dan jurusan bertambah lewat form kebutuhan, jadi halaman Referensi dihapus (keputusan pengguna, 2026-11-03).
 2. Pengajuan kebutuhan PKL oleh Divisi, review HRD, dan publikasi kuota
 3. Portal publik kuota dan pendaftaran PKL (sekolah/siswa)
 4. Seleksi, jadwal interview (Zoom), dan status penerimaan
@@ -190,6 +190,7 @@ Aturan:
 - Kata sandi **tidak pernah** ditampilkan di layar atau dikirim lewat email. Akun yang dibuat admin menerima tautan "Buat kata sandi" sekali pakai (`reset_password`); membuat kata sandi sekaligus memverifikasi email dan langsung membuka sesi. Tautan yang kedaluwarsa diganti lewat "Lupa kata sandi?".
 - Akun pemohon tidak bisa dibuat atau diubah perannya oleh admin; admin hanya bisa melihat, memfilter, dan menonaktifkannya. Admin hanya membuat akun staf (`admin`, `hrd`, `divisi`).
 - Login internal (admin, hrd, divisi) memakai akun sendiri dulu **[ASUMSI]**. Lapisan auth dibuat terpisah supaya bisa diganti SSO DBIS nanti.
+- **Rencana (keputusan pengguna, 2026-11-03):** login pengurus (HRD, Divisi, dan staf lain) nanti memakai database karyawan DBIS. Di sana setiap orang sudah memiliki divisi (dan workshop), sehingga divisi dan workshop akun staf ikut terisi dari DBIS saat masuk. Belum dikerjakan karena API dan struktur database DBIS belum tersedia; sampai saat itu login staf tetap memakai akun sendiri dan admin mengisi divisi/workshop di menu Pengguna.
 - **Masuk dengan Google** (disepakati dengan klien, 2026-11-02) hanya untuk `pemohon`, di samping email dan kata sandi yang tetap berlaku. Akun dicocokkan lewat email Google yang sudah diverifikasi Google. Email yang belum terdaftar otomatis dibuatkan akun `pemohon` tanpa pengajuan dan tanpa persetujuan; pengajuan berikutnya dengan email itu tertaut ke akun tersebut. Login Google menandai email terverifikasi. Akun staf yang mencoba Google ditolak dan diarahkan ke kata sandi. Fitur aktif bila `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` diisi.
 
 ---
@@ -511,7 +512,7 @@ Kerjakan berurutan. Setiap fase dianggap selesai jika kriteria "Selesai bila" te
 
 **Backend:** CRUD pengguna, divisi, workshop, jurusan, sekolah. Modul MOU berjalan (upload, lengkapi data, validasi HRD, arsip, status kedaluwarsa otomatis). Modul proposal MOU baru (status sesuai 5.2, pencatatan respons). Job pengingat MOU.
 
-**Frontend:** halaman kelola referensi, daftar sekolah beserta status MOU, form MOU, daftar proposal.
+**Frontend:** daftar sekolah beserta status MOU, form MOU, daftar proposal. Halaman kelola referensi (divisi, workshop, jurusan) sempat dibuat lalu dihapus pada 2026-11-03.
 
 **Selesai bila:** HRD bisa menambah sekolah, mengunggah MOU, memvalidasi, dan melihat sekolah yang MOU-nya akan habis. Fungsi `hasActiveMou(schoolId)` teruji (aktif, belum mulai, kedaluwarsa).
 
@@ -587,7 +588,7 @@ Semua di bawah `/api/v1`. `(P)` berarti publik tanpa login, `(T)` berarti memaka
 | Modul | Endpoint |
 |---|---|
 | Auth | `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me`, `/auth/forgot-password`, `/auth/reset-password`, `GET /auth/options` (P), `GET /auth/google` (P), `GET /auth/google/callback` (P) |
-| Referensi | CRUD `/users`, `/divisions`, `/workshops`, `/majors`, `/schools`, `/settings` |
+| Referensi | CRUD `/users`, `/divisions`, `/workshops`, `/majors`, `/schools`, `/settings` (tambah/ubah divisi, workshop, dan jurusan tetap ada di API tetapi tidak dipakai frontend) |
 | MOU | `GET/POST /schools/:id/mou`, `PATCH /mou/:id`, `POST /mou/:id/validate`, `GET /mou/expiring`, CRUD `/mou-proposals`, `POST /mou-proposals/:id/transition` |
 | Kebutuhan | `GET/POST /requests`, `GET/PATCH /requests/:id`, `POST /requests/:id/submit`, `/review`, `/publish` |
 | Publik | `GET /public/quotas` (P), `GET /public/quotas/:id` (P), `GET /public/status/:token` (T) |

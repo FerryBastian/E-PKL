@@ -30,6 +30,33 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-03: Halaman Referensi dihapus; rencana login pengurus lewat DBIS dicatat
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna meminta halaman Referensi (divisi, workshop, jurusan) dikosongkan. Login pengurus (HRD, Divisi, dan staf lain) nanti memakai database karyawan DBIS, tempat setiap orang sudah memiliki divisinya, jadi divisi dan workshop tidak perlu dikelola di E-PKL. Jurusan sudah bisa ditambah lewat form kebutuhan. Keputusan pengguna:
+- Halaman dan menu Referensi dihapus seluruhnya.
+- Login lewat DBIS cukup dicatat di dokumen sebagai rencana, belum dikerjakan.
+
+**Perubahan:**
+
+- `frontend/src/views/admin/ReferencesView.vue`: dihapus.
+- `frontend/src/router/index.js`: rute `/referensi` dihapus; alamat lama jatuh ke halaman tidak ditemukan.
+- `frontend/src/lib/navigation.js`: menu Referensi dan ikon `Catalog` dihapus.
+- `frontend/src/api/references.js`: fungsi tambah/ubah divisi, workshop, dan jurusan dihapus; yang tersisa hanya daftar untuk dropdown dan filter.
+- Dokumen:
+  - `docs/instruksi-alur-pengeerjaan.md`: ruang lingkup 1.2, rencana login pengurus lewat DBIS di bagian akun, Fase 1, dan catatan endpoint referensi.
+  - `docs/DESIGN.md`: Referensi dikeluarkan dari daftar bernomor baris, dan sumber deskripsi divisi di beranda publik.
+  - `README.md`: sumber deskripsi divisi dan kegiatan workshop.
+
+**Verifikasi:** frontend: eslint bersih, vitest lulus (22), build berhasil. Belum dicek di browser karena perubahannya hanya penghapusan rute dan menu.
+
+**Catatan:**
+
+- Backend tidak diubah. Endpoint `POST/PATCH /divisions`, `/workshops`, dan `/majors` tetap ada tetapi tidak dipakai frontend; bisa dipakai sinkronisasi DBIS nanti atau dihapus belakangan.
+- Deskripsi divisi dan kegiatan workshop di beranda publik sekarang tidak bisa diubah dari aplikasi. Isinya dari seed sampai data DBIS tersambung.
+- Divisi atau jurusan baru, termasuk menonaktifkan jurusan yang salah ketik, sementara hanya bisa lewat seed atau database.
+
 ## 2026-11-03: Beranda per peran hanya berisi yang perlu ditangani
 
 **Ruang lingkup:** backend | frontend | docs

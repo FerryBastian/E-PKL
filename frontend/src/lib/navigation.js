@@ -1,6 +1,5 @@
 import Activity from '@carbon/icons/es/activity/20';
 import ArrowsHorizontal from '@carbon/icons/es/arrows--horizontal/20';
-import Catalog from '@carbon/icons/es/catalog/20';
 import Settings from '@carbon/icons/es/settings/20';
 import Certificate from '@carbon/icons/es/certificate/20';
 import CalendarHeatMap from '@carbon/icons/es/calendar--heat-map/20';
@@ -40,7 +39,6 @@ export const menuItems = [
   { group: 'Peserta', to: { name: 'surat' }, label: 'Surat', icon: DocumentPdf, roles: ['admin', 'hrd'] },
   { group: 'Mitra sekolah', to: { name: 'sekolah' }, label: 'Sekolah dan MOU', icon: Education, roles: ['admin', 'hrd'] },
   { group: 'Mitra sekolah', to: { name: 'proposal-mou' }, label: 'Proposal MOU', icon: DocumentTasks, roles: ['admin', 'hrd'] },
-  { group: 'Pengaturan', to: { name: 'referensi' }, label: 'Referensi', icon: Catalog, roles: ['admin', 'hrd'] },
   { group: 'Pengaturan', to: { name: 'pengaturan' }, label: 'Pengaturan sistem', icon: Settings, roles: ['admin'] },
   { group: 'Pengaturan', to: { name: 'pengguna' }, label: 'Pengguna', icon: UserMultiple, roles: ['admin'] },
   { group: 'Pengaturan', to: { name: 'pesan-keluar' }, label: 'Pesan keluar', icon: Email, roles: ['admin', 'hrd'] },

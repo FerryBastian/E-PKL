@@ -301,12 +301,6 @@ const routes = [
     ],
   },
   {
-    path: '/referensi',
-    name: 'referensi',
-    component: () => import('../views/admin/ReferencesView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Referensi' },
-  },
-  {
     path: '/pengaturan',
     name: 'pengaturan',
     component: () => import('../views/admin/SettingsView.vue'),
