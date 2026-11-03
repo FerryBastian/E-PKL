@@ -1,8 +1,8 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import Download from '@carbon/icons/es/download/16';
 import { downloadFile } from '../../api/files';
-import { approveLetter, generateLetter, listLetters, sendLetter } from '../../api/letters';
+import { approveLetter, approveSendLetters, generateLetter, listLetters, sendLetter } from '../../api/letters';
 import { listRequests } from '../../api/requests';
 import { listSchools } from '../../api/schools';
 import BaseDialog from '../../components/BaseDialog.vue';
@@ -30,6 +30,40 @@ const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useU
   { params: { type: 'jenis', status: 'status', search: 'cari' } },
 );
 const searchText = ref(filters.value.search);
+
+// Setujui dan kirim beberapa surat sekaligus. Hanya Draft dan Disetujui yang bisa dicentang; pilihan dilepas saat
+// barisnya tidak tampil lagi (pindah halaman, filter, atau surat sudah terkirim).
+const pending = (letter) => ['draft', 'disetujui'].includes(letter.status);
+const selected = ref([]);
+const pendingRows = computed(() => list.value.items.filter(pending));
+const chosen = computed(() => list.value.items.filter((l) => selected.value.includes(l.id)));
+const allChecked = computed(() => pendingRows.value.length > 0 && selected.value.length === pendingRows.value.length);
+watch(() => list.value.items, (items) => {
+  const keep = new Set(items.filter(pending).map((l) => l.id));
+  selected.value = selected.value.filter((id) => keep.has(id));
+});
+const bulk = ref({ open: false, saving: false, error: '' });
+const failures = ref([]);
+function openBulk() {
+  failures.value = [];
+  bulk.value = { open: true, saving: false, error: '' };
+}
+async function approveSend() {
+  bulk.value.saving = true;
+  bulk.value.error = '';
+  try {
+    const { data, message } = await approveSendLetters(chosen.value.map((l) => l.id));
+    if (data.berhasil.length) toast.success(message);
+    failures.value = data.gagal;
+    selected.value = [];
+    bulk.value.open = false;
+    await load();
+  } catch (error) {
+    bulk.value.error = error.message;
+  } finally {
+    bulk.value.saving = false;
+  }
+}
 
 const downloadError = ref('');
 const busy = ref('');
@@ -192,14 +226,77 @@ async function download(letter) {
         </BaseButton>
       </StateMessage>
       <template v-else>
+        <InlineAlert
+          v-if="failures.length"
+          tone="warn"
+          :title="`${failures.length} surat tidak terkirim`"
+          class="mx-4 mt-4 md:mx-6"
+        >
+          <ul class="mt-1 flex flex-col gap-1">
+            <li
+              v-for="f in failures"
+              :key="f.id"
+            >
+              {{ f.nomor ?? `Surat #${f.id}` }}: {{ f.message }}
+            </li>
+          </ul>
+        </InlineAlert>
+        <div
+          v-if="pendingRows.length"
+          class="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-garis px-4 py-2 md:px-6"
+          :class="selected.length ? 'bg-primer-lembut' : ''"
+        >
+          <label class="flex min-h-11 items-center gap-3 text-sm text-teks">
+            <input
+              type="checkbox"
+              class="size-4 rounded-sm accent-primer"
+              :checked="allChecked"
+              :indeterminate="selected.length > 0 && !allChecked"
+              @change="selected = $event.target.checked ? pendingRows.map((l) => l.id) : []"
+            >
+            <span aria-live="polite">{{ selected.length ? `${selected.length} surat dipilih` : 'Pilih semua surat Draft dan Disetujui di halaman ini' }}</span>
+          </label>
+          <div
+            v-if="selected.length"
+            class="flex flex-wrap gap-2"
+          >
+            <BaseButton
+              compact
+              @click="openBulk"
+            >
+              Setujui dan kirim {{ selected.length }} surat
+            </BaseButton>
+            <BaseButton
+              compact
+              variant="text"
+              @click="selected = []"
+            >
+              Batal pilih
+            </BaseButton>
+          </div>
+        </div>
         <ul class="divide-y divide-garis">
           <li
             v-for="(letter, i) in list.items"
             :key="letter.id"
-            class="relative flex flex-col gap-2 pr-4 pl-12 py-3 md:flex-row md:items-center md:gap-4 md:pr-6 md:pl-16"
+            class="relative flex flex-col gap-2 py-3 pr-4 md:flex-row md:items-center md:gap-4 md:pr-6"
+            :class="[pendingRows.length ? 'pl-20 md:pl-24' : 'pl-12 md:pl-16', selected.includes(letter.id) ? 'bg-primer-lembut' : '']"
           >
+            <label
+              v-if="pending(letter)"
+              class="absolute left-1 top-0 flex size-11 cursor-pointer items-center justify-center md:left-3"
+            >
+              <input
+                v-model="selected"
+                type="checkbox"
+                :value="letter.id"
+                class="size-4 rounded-sm accent-primer"
+                :aria-label="`Pilih surat ${letter.nomor}`"
+              >
+            </label>
             <span
-              class="absolute left-4 top-3 text-sm tabular-nums text-teks-samar md:left-6"
+              class="absolute top-3 text-sm tabular-nums text-teks-samar"
+              :class="pendingRows.length ? 'left-12 md:left-14' : 'left-4 md:left-6'"
               aria-hidden="true"
             >{{ offset + i + 1 }}</span>
             <div class="flex flex-1 flex-col gap-0.5">
@@ -314,6 +411,50 @@ async function download(letter) {
           </BaseButton>
         </div>
       </form>
+    </BaseDialog>
+    <BaseDialog
+      v-model:open="bulk.open"
+      :title="`Setujui dan kirim ${chosen.length} surat`"
+    >
+      <div class="flex flex-col gap-4">
+        <p class="text-base text-teks">
+          Surat Draft disetujui atas nama Anda, lalu semua surat dikirim ke email penerimanya dengan lampiran PDF. Surat yang sudah terkirim tidak bisa ditarik.
+        </p>
+        <ul
+          class="max-h-48 overflow-y-auto rounded-md border border-garis px-3 py-2 text-sm text-teks"
+          aria-label="Surat yang dikirim"
+        >
+          <li
+            v-for="l in chosen"
+            :key="l.id"
+            class="py-1"
+          >
+            <span class="font-mono">{{ l.nomor }}</span>
+            <span class="text-teks-lembut">, {{ letterTypeLabels[l.type] }}<template v-if="l.participant">, {{ l.participant.nama }}</template></span>
+          </li>
+        </ul>
+        <InlineAlert
+          v-if="bulk.error"
+          tone="bahaya"
+        >
+          {{ bulk.error }}
+        </InlineAlert>
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="bulk.open = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            :loading="bulk.saving"
+            loading-text="Mengirim surat…"
+            @click="approveSend"
+          >
+            Setujui dan kirim
+          </BaseButton>
+        </div>
+      </div>
     </BaseDialog>
   </div>
 </template>

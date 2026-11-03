@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { listParticipants } from '../../api/participants';
+import { listParticipantGroups, listParticipants } from '../../api/participants';
 import { listDivisions } from '../../api/references';
 import { listSchools } from '../../api/schools';
 import DetailOutlet from '../../components/DetailOutlet.vue';
@@ -10,18 +10,37 @@ import ListPager from '../../components/ListPager.vue';
 import PageIntro from '../../components/PageIntro.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
-import StatusChip from '../../components/StatusChip.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
 import TextInput from '../../components/TextInput.vue';
-import { formatPeriod } from '../../lib/format';
+import ViewToggle from '../../components/ViewToggle.vue';
 import { statusLabel } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
+import ParticipantCohort from './ParticipantCohort.vue';
+import ParticipantRows from './ParticipantRows.vue';
 
-const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
-  ({ status, divisionId, schoolId, dokumen, search, page, limit }) => listParticipants({ status, divisionId, schoolId, dokumen, search, page, limit, sort: '-createdAt' }),
-  { params: { status: 'status', divisionId: 'divisi', schoolId: 'sekolah', dokumen: 'dokumen', search: 'cari' } },
+// Bawaan per angkatan (tanggal masuk): data dan dokumen harus lengkap sebelum hari pertama, jadi angkatan terdekat di
+// atas. "Semua peserta" adalah daftar datar lama, urut peserta terbaru.
+const { filters, list, pageCount, offset, load, apply } = useUrlList(
+  ({ view, status, divisionId, schoolId, dokumen, search, page, limit }) => (view === 'semua'
+    ? listParticipants({ status, divisionId, schoolId, dokumen, search, page, limit, sort: '-createdAt' })
+    : listParticipantGroups({ status, divisionId, schoolId, dokumen, search, page, limit })),
+  { params: { view: 'tampilan', status: 'status', divisionId: 'divisi', schoolId: 'sekolah', dokumen: 'dokumen', search: 'cari' } },
 );
+const grouped = computed(() => filters.value.view !== 'semua');
+const views = [{ value: '', label: 'Per angkatan' }, { value: 'semua', label: 'Semua peserta' }];
+const filterKeys = ['status', 'divisionId', 'schoolId', 'dokumen', 'search'];
+const hasFilter = computed(() => filterKeys.some((key) => filters.value[key]));
 const searchText = ref(filters.value.search);
+function clear() {
+  searchText.value = '';
+  apply(Object.fromEntries(filterKeys.map((key) => [key, ''])));
+}
+// Kelompok yang terbuka tetap terpasang saat daftar dimuat ulang diam-diam setelah modal detail ditutup.
+const refreshKey = ref(0);
+function refresh() {
+  refreshKey.value += 1;
+  load({ quiet: true });
+}
 // Di HP filter dilipat supaya daftar langsung terlihat; mulai 768px selalu tampil.
 const filtersOpen = ref(false);
 const activeFilters = computed(() => ['divisionId', 'schoolId', 'dokumen', 'search'].filter((key) => filters.value[key]).length);
@@ -39,33 +58,33 @@ onMounted(async () => {
   }
 });
 
-const place = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(', ');
-const docProgress = (p) => {
-  const verified = p.documents.filter((x) => x.status === 'terverifikasi').length;
-  const waiting = p.documents.filter((x) => x.status === 'diunggah').length;
-  if (!p.documents.length) return 'Belum mengunggah dokumen';
-  return `${verified} terverifikasi${waiting ? `, ${waiting} menunggu verifikasi` : ''}`;
-};
 </script>
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
     <PageIntro
-      description="Peserta yang sudah diterima. Verifikasi dokumen dan data diri, tandai Data Lengkap, lalu undang ke pembekalan."
+      description="Peserta yang sudah diterima, dikelompokkan per tanggal masuk dengan angkatan terdekat di atas. Verifikasi dokumen dan data diri, tandai Data Lengkap, lalu undang ke pembekalan sebelum hari pertama."
     />
 
     <section
       aria-label="Master Data PKL"
       class="rounded-lg border border-garis bg-permukaan"
     >
-      <StatusTabs
-        :model-value="filters.status"
-        :options="statusOptions"
-        :counts="list.meta?.statusCounts"
-        label="Saring menurut status"
-        class="border-b border-garis"
-        @update:model-value="apply({ status: $event })"
-      />
+      <div class="flex flex-wrap items-center justify-between gap-x-4 border-b border-garis">
+        <StatusTabs
+          :model-value="filters.status"
+          :options="statusOptions"
+          :counts="list.meta?.statusCounts"
+          label="Saring menurut status"
+          class="min-w-0"
+          @update:model-value="apply({ status: $event })"
+        />
+        <ViewToggle
+          :model-value="filters.view"
+          :options="views"
+          @update:model-value="apply({ view: $event })"
+        />
+      </div>
       <div class="flex items-center justify-between gap-3 border-b border-garis px-4 py-3 md:hidden">
         <span class="text-sm text-teks-lembut">{{ activeFilters ? `${activeFilters} filter aktif` : 'Tanpa filter tambahan' }}</span>
         <BaseButton
@@ -137,7 +156,7 @@ const docProgress = (p) => {
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
-        message="Memuat Master Data…"
+        :message="grouped ? 'Memuat angkatan peserta…' : 'Memuat Master Data…'"
       />
       <StateMessage
         v-else-if="list.state === 'error'"
@@ -164,109 +183,33 @@ const docProgress = (p) => {
           Hapus filter
         </BaseButton>
       </StateMessage>
-      <template v-else>
-        <ul class="divide-y divide-garis md:hidden">
+      <template v-else-if="grouped">
+        <ul class="divide-y divide-garis">
           <li
-            v-for="(p, i) in list.items"
-            :key="p.id"
+            v-for="(g, i) in list.items"
+            :key="g.tanggalMasuk"
           >
-            <RouterLink
-              :to="{ name: 'peserta-detail', params: { id: p.id } }"
-              class="relative flex flex-col gap-1 py-4 pr-4 pl-12 hover:bg-permukaan-2"
-            >
-              <span
-                class="absolute left-4 top-4 text-sm tabular-nums text-teks-samar"
-                aria-hidden="true"
-              >{{ offset + i + 1 }}</span>
-              <span class="flex items-center justify-between gap-3">
-                <StatusChip :value="p.status" />
-                <span class="font-mono text-sm text-teks-lembut">{{ p.kodePeserta }}</span>
-              </span>
-              <span class="font-medium text-primer">{{ p.nama }}</span>
-              <span class="text-sm text-teks-lembut">{{ p.school.name }}</span>
-              <span class="text-sm text-teks-lembut">{{ place(p) }}</span>
-              <span class="text-sm text-teks">{{ docProgress(p) }}</span>
-            </RouterLink>
+            <ParticipantCohort
+              :group="g"
+              :filters="filters"
+              :default-open="i === 0 && filters.page === 1"
+              :refresh-key="refreshKey"
+            />
           </li>
         </ul>
-        <div class="hidden overflow-x-auto md:block">
-          <table class="w-full min-w-[56rem] text-left text-sm">
-            <thead class="bg-permukaan-2 text-teks-lembut">
-              <tr>
-                <th
-                  scope="col"
-                  class="w-12 px-3 py-2 text-right font-medium"
-                >
-                  No
-                </th>
-                <th
-                  scope="col"
-                  class="px-3 py-2 font-medium"
-                >
-                  Status
-                </th>
-                <th
-                  scope="col"
-                  class="sticky left-0 bg-permukaan-2 px-3 py-2 font-medium"
-                >
-                  Nama
-                </th>
-                <th
-                  scope="col"
-                  class="px-3 py-2 font-medium"
-                >
-                  Sekolah
-                </th>
-                <th
-                  scope="col"
-                  class="px-3 py-2 font-medium"
-                >
-                  Penempatan dan periode
-                </th>
-                <th
-                  scope="col"
-                  class="px-3 py-2 font-medium"
-                >
-                  Dokumen
-                </th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-garis">
-              <tr
-                v-for="(p, i) in list.items"
-                :key="p.id"
-                class="align-top hover:bg-permukaan-2"
-              >
-                <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
-                  {{ offset + i + 1 }}
-                </td>
-                <td class="px-3 py-2">
-                  <StatusChip :value="p.status" />
-                </td>
-                <td class="sticky left-0 bg-permukaan px-3 py-2">
-                  <RouterLink
-                    :to="{ name: 'peserta-detail', params: { id: p.id } }"
-                    class="font-medium text-primer underline-offset-2 hover:underline"
-                  >
-                    {{ p.nama }}
-                  </RouterLink>
-                  <span class="block font-mono text-xs text-teks-lembut">{{ p.kodePeserta }}</span>
-                </td>
-                <td class="px-3 py-2 text-teks">
-                  {{ p.school.name }}
-                  <span class="block text-teks-lembut">{{ p.major.name }}</span>
-                </td>
-                <td class="px-3 py-2 text-teks">
-                  {{ place(p) }}
-                  <span class="block tabular-nums text-teks-lembut">{{ formatPeriod(p.tanggalMasuk, p.tanggalSelesai) }}</span>
-                </td>
-                <td class="px-3 py-2 text-teks">
-                  {{ docProgress(p) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <ListPager
+          :page="filters.page"
+          :page-count="pageCount"
+          :total="list.total"
+          noun="angkatan"
+          @go="apply({ page: $event })"
+        />
+      </template>
+      <template v-else>
+        <ParticipantRows
+          :items="list.items"
+          :offset="offset"
+        />
         <ListPager
           :page="filters.page"
           :page-count="pageCount"
@@ -278,7 +221,7 @@ const docProgress = (p) => {
     </section>
     <DetailOutlet
       list="peserta"
-      @closed="load"
+      @closed="refresh"
     />
   </div>
 </template>

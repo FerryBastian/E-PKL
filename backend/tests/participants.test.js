@@ -221,3 +221,73 @@ describe('Master Data dan verifikasi HRD', () => {
     expect((await prisma.participant.findUnique({ where: { id } })).phoneWali).toBeNull();
   });
 });
+
+describe('Master Data per angkatan', () => {
+  it('satu kelompok per tanggal masuk: angkatan mendatang terdekat di atas, lalu yang sudah masuk; dokumen menunggu dihitung', async () => {
+    const ctx = await setup();
+    await submit(await newLink(ctx.participant), validFields());
+    const base = await prisma.participant.findUnique({ where: { id: ctx.participant.id } });
+    const clone = async (n, tanggalMasuk, status) => {
+      const student = await prisma.applicationStudent.create({
+        data: { applicationId: (await prisma.applicationStudent.findUnique({ where: { id: base.applicationStudentId } })).applicationId, noRegistrasiPeserta: `REG-2099-0001-0${n}`, nama: `Peserta ${n}`, majorId: base.majorId, nisnNim: `001234567${n}`, email: `p${n}@uji.test`, phone: '0812', status: 'diterima' },
+      });
+      return prisma.participant.create({
+        data: {
+          kodePeserta: `PKL-2099-000${n}`, applicationStudentId: student.id, requestId: base.requestId, nama: `Peserta ${n}`, schoolId: base.schoolId, majorId: base.majorId, nisnNim: `001234567${n}`,
+          email: `p${n}@uji.test`, phone: '0812', tanggalMasuk: d(tanggalMasuk), tanggalSelesai: d(addDays(T, 300)), divisionId: base.divisionId, status,
+        },
+      });
+    };
+    await clone(2, addDays(T, 7), 'data_lengkap');
+    await clone(3, addDays(T, -20), 'aktif');
+    await clone(4, addDays(T, 30), 'siap_mulai');
+
+    const get = (query = '') => api().get(`/api/v1/participants/groups?${query}`).set(auth(ctx.hrd.token));
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((g) => g.tanggalMasuk)).toEqual([addDays(T, 7), addDays(T, 30), addDays(T, -20)]);
+    expect(res.body.data[1]).toEqual({
+      tanggalMasuk: addDays(T, 30), total: 2, statusCounts: { menunggu_data: 1, siap_mulai: 1 }, dokumenMenunggu: 1, belumSiap: 1,
+    });
+    expect(res.body.meta).toMatchObject({ total: 3, statusCounts: { menunggu_data: 1, data_lengkap: 1, aktif: 1, siap_mulai: 1 } });
+    const waiting = await get('status=menunggu_data');
+    expect(waiting.body.data).toHaveLength(1);
+    expect(waiting.body.data[0]).toMatchObject({ tanggalMasuk: addDays(T, 30), total: 1, statusCounts: { menunggu_data: 1, siap_mulai: 1 } });
+    // Daftar biasa bisa disaring per tanggal masuk untuk isi kelompok.
+    const rows = await api().get(`/api/v1/participants?tanggalMasuk=${addDays(T, 30)}`).set(auth(ctx.hrd.token));
+    expect(rows.body.data.map((p) => p.kodePeserta).sort()).toEqual(['PKL-2099-0001', 'PKL-2099-0004']);
+    const otherDivisi = await loginAs('divisi', { divisionId: ctx.other.id });
+    expect((await api().get('/api/v1/participants/groups').set(auth(otherDivisi.token))).body.data).toEqual([]);
+  });
+});
+
+describe('Peserta divisi per tahap', () => {
+  it('jumlah dan isi per tahap hanya untuk divisi akun', async () => {
+    const ctx = await setup();
+    const base = await prisma.participant.findUnique({ where: { id: ctx.participant.id } });
+    let n = 1;
+    const clone = async (status, tanggalSelesai, divisionId = base.divisionId) => {
+      n += 1;
+      const student = await prisma.applicationStudent.create({
+        data: { applicationId: (await prisma.applicationStudent.findUnique({ where: { id: base.applicationStudentId } })).applicationId, noRegistrasiPeserta: `REG-2099-0001-${n}`, nama: `Peserta ${n}`, majorId: base.majorId, nisnNim: `00999${n}`, email: `s${n}@uji.test`, phone: '0812', status: 'diterima' },
+      });
+      return prisma.participant.create({
+        data: {
+          kodePeserta: `PKL-2099-01${n}`, applicationStudentId: student.id, requestId: base.requestId, nama: `Peserta ${n}`, schoolId: base.schoolId, majorId: base.majorId, nisnNim: `00999${n}`,
+          email: `s${n}@uji.test`, phone: '0812', tanggalMasuk: d(addDays(T, -100)), tanggalSelesai: d(tanggalSelesai), divisionId, status,
+        },
+      });
+    };
+    const soon = await clone('aktif', addDays(T, 10));
+    await clone('aktif', addDays(T, 90));
+    await clone('selesai', addDays(T, -5));
+    await clone('aktif', addDays(T, 5), ctx.other.id);
+
+    const divisi = await loginAs('divisi', { divisionId: ctx.division.id });
+    const stages = await api().get('/api/v1/participants/stages').set(auth(divisi.token));
+    expect(stages.body.data).toEqual({ segera_selesai: 1, berjalan: 1, akan_masuk: 1, selesai: 1 });
+    const list = await api().get('/api/v1/participants?tahap=segera_selesai&sort=tanggalSelesai').set(auth(divisi.token));
+    expect(list.body.data.map((p) => p.id)).toEqual([soon.id]);
+    expect((await api().get('/api/v1/participants/stages').set(auth(ctx.hrd.token))).body.data.segera_selesai).toBe(2);
+  });
+});

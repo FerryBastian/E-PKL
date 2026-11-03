@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, useId, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { createPlacementChange, listPlacementChanges, placementCandidates } from '../../api/placement-changes';
 import { listDivisions } from '../../api/references';
 import BaseButton from '../../components/BaseButton.vue';
@@ -27,6 +27,7 @@ import { useToastStore } from '../../stores/toast';
 // Keduanya lalu disetujui HRD. Detail dan tindakan persetujuan dibuka sebagai modal.
 const auth = useAuthStore();
 const toast = useToastStore();
+const route = useRoute();
 const router = useRouter();
 const isStaff = auth.hasRole('admin', 'hrd');
 const formId = useId();
@@ -70,12 +71,19 @@ async function loadCandidates() {
     candidates.value = [];
   }
 }
-function openCreate() {
+// `prefillId` dari tombol "Usulkan rolling" di Peserta divisi (query `usul`): peserta langsung terpilih bila memenuhi syarat.
+async function openCreate(prefillId = null) {
   Object.assign(form, { jenis: 'rolling', participantId: null, toDivisionId: null, toWorkshopId: null, tanggalMulai: '', tanggalSelesai: '', alasan: '' });
   errors.value = {};
   formError.value = '';
   dialog.value = true;
-  loadCandidates();
+  await loadCandidates();
+  if (prefillId && candidates.value.some((c) => c.id === prefillId)) form.participantId = prefillId;
+}
+if (route.query.usul) {
+  const { usul, ...rest } = route.query;
+  router.replace({ query: rest });
+  openCreate(Number(usul));
 }
 watch(() => form.jenis, () => { if (dialog.value) loadCandidates(); });
 watch(() => form.toDivisionId, () => { form.toWorkshopId = null; });
@@ -117,7 +125,7 @@ async function submit() {
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
     <PageIntro description="Usulan pindah penempatan (rolling) dan peminjaman sementara (perbantuan) peserta. Setiap usulan disetujui divisi tertuju lalu HRD.">
-      <BaseButton @click="openCreate">
+      <BaseButton @click="openCreate()">
         Ajukan rolling atau perbantuan
       </BaseButton>
     </PageIntro>

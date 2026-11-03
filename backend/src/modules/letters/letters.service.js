@@ -184,3 +184,25 @@ export async function send(id, user) {
   await prisma.$transaction((tx) => sendInTx(tx, letter, user.id));
   return get(id);
 }
+
+// Setujui dan kirim beberapa surat sekaligus: Draft disetujui lalu dikirim, yang sudah Disetujui langsung dikirim.
+// Setiap surat diproses dengan aturan aksi satuan; yang gagal (mis. sekolah tanpa email kontak) dilaporkan tanpa
+// membatalkan yang berhasil. Surat Draft yang gagal dikirim tetap tersimpan sebagai Disetujui.
+export async function bulkApproveSend({ ids }, user) {
+  const berhasil = [];
+  const gagal = [];
+  for (const id of ids) {
+    try {
+      const letter = await get(id);
+      if (letter.status === 'draft') await approve(id, user);
+      else if (letter.status !== 'disetujui') throw new AppError('Surat sudah terkirim.', 409, 'INVALID_STATE');
+      await send(id, user);
+      berhasil.push(id);
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      const nomor = await prisma.letter.findUnique({ where: { id }, select: { nomor: true } });
+      gagal.push({ id, nomor: nomor?.nomor ?? null, message: error.message });
+    }
+  }
+  return { berhasil, gagal };
+}

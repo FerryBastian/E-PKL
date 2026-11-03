@@ -3,9 +3,16 @@ import { listQuery } from '../../utils/pagination.js';
 
 export const participantParams = z.object({ participantId: z.coerce.number().int().positive() });
 export const STATES = ['belum_dinilai', 'menunggu_verifikasi', 'perlu_perbaikan', 'siap_diunduh'];
-export const listQueryEvaluations = listQuery(['tanggalSelesai', 'nama'], 'tanggalSelesai').extend({
+const listFilters = {
   status: z.enum(STATES).optional(),
   divisionId: z.coerce.number().int().positive().optional(),
+};
+export const listQueryEvaluations = listQuery(['tanggalSelesai', 'nama'], 'tanggalSelesai').extend(listFilters);
+// Urutan divisi sudah tetap (lihat service.groups), jadi `sort` diabaikan.
+export const groupsQueryEvaluations = listQuery(['tanggalSelesai'], 'tanggalSelesai').extend(listFilters);
+export const bulkVerifyBody = z.object({
+  participantIds: z.array(z.coerce.number().int().positive()).min(1, { message: 'Pilih minimal satu peserta.' }).max(50, { message: 'Maksimal 50 peserta sekali proses.' })
+    .refine((ids) => new Set(ids).size === ids.length, { message: 'Ada peserta yang terpilih dua kali.' }),
 });
 export const submitBody = z.object({
   aspek: z.array(z.object({ nama: z.string().trim().min(1).max(60), nilai: z.coerce.number().int().min(0, { error: 'Nilai 0 sampai 100.' }).max(100, { error: 'Nilai 0 sampai 100.' }) })).min(1).max(12),

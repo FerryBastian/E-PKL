@@ -16,3 +16,7 @@ export const generateBody = z.discriminatedUnion('type', [
   z.object({ type: z.literal('permohonan'), schoolId: z.coerce.number().int().positive(), requestId: z.coerce.number().int().positive() }),
   z.object({ type: z.literal('keterangan_pkl'), participantId: z.coerce.number().int().positive() }),
 ]);
+export const bulkBody = z.object({
+  ids: z.array(z.coerce.number().int().positive()).min(1, { message: 'Pilih minimal satu surat.' }).max(50, { message: 'Maksimal 50 surat sekali proses.' })
+    .refine((ids) => new Set(ids).size === ids.length, { message: 'Ada surat yang terpilih dua kali.' }),
+});

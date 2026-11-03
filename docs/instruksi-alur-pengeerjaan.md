@@ -176,7 +176,7 @@ Pola per modul backend: `routes -> controller -> service -> repository`. Aturan 
 |---|---|---|
 | `admin` | Akun | Kelola pengguna, peran, template, parameter (settings), lihat audit log |
 | `hrd` | Akun | Review kuota, seleksi, penempatan, master data, pembekalan, MOU, surat, monitoring |
-| `divisi` | Akun | Ajukan kebutuhan, lihat peserta divisinya sendiri, setujui perpanjangan (sesuai divisinya) |
+| `divisi` | Akun | Ajukan kebutuhan, lihat peserta divisinya sendiri di menu **Peserta divisi** (per tahap: segera selesai, sedang PKL, akan masuk, sudah selesai; hanya data kerja), ajukan dan setujui perpanjangan, usulkan rolling/perbantuan, isi nilai akhir. Data PKL (laporan Berjalan/Kunci) hanya untuk HRD dan admin (keputusan pengguna 2026-11-03) |
 | `pemohon` | Akun perwakilan instansi lewat **Masuk dengan Google** (atau email dan kata sandi), tanpa persetujuan HRD, lalu mengisi **identitas instansi** sekali | Guru, BKK, atau bagian kerja sama. Sebelum memakai aplikasi wajib menautkan akun ke satu sekolah/kampus (dicari dari sumber data sekolah/kampus atau diisi manual). Mendaftarkan siswa dari instansinya ke lowongan (banyak siswa, satu surat resmi). Mengunggah MOU instansinya untuk divalidasi HRD (halaman Identitas instansi). Semua akun dari instansi yang sama melihat seluruh pengajuan instansi itu di menu Pengajuan PKL, dan memantau siswanya yang sedang atau sudah PKL di menu **Monitoring siswa** (absensi, izin, lost time, dan penilaian dari DBIS) |
 
 Aturan:

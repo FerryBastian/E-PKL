@@ -113,4 +113,44 @@ describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
     expect(mails[0].body).toContain('Segera');
     expect(mails[0].body).toContain('Lewat');
   });
+
+  it('per divisi untuk HRD: divisi dengan nilai menunggu verifikasi di atas, yang terlambat dinilai dihitung', async () => {
+    const ctx = await setup();
+    await ctx.participant({ nama: 'Telat', masuk: addDays(T, -200), selesai: addDays(T, -5), status: 'selesai', divisionId: ctx.other.id });
+    const graded = await ctx.participant({ nama: 'Dinilai', masuk: addDays(T, -200), selesai: addDays(T, -2), status: 'selesai' });
+    await ctx.participant({ nama: 'Hampir', masuk: addDays(T, -170), selesai: addDays(T, 10) });
+    await api().put(`/api/v1/evaluations/${graded.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80, 80]));
+
+    const res = await api().get('/api/v1/evaluations/groups').set(auth(ctx.hrd.token));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([
+      { division: { id: ctx.division.id, name: 'Produksi' }, total: 2, statusCounts: { menunggu_verifikasi: 1, belum_dinilai: 1 }, terlambat: 0 },
+      { division: { id: ctx.other.id, name: 'Maintenance' }, total: 1, statusCounts: { belum_dinilai: 1 }, terlambat: 1 },
+    ]);
+    expect(res.body.meta).toMatchObject({ total: 2, statusCounts: { belum_dinilai: 2, menunggu_verifikasi: 1, perlu_perbaikan: 0, siap_diunduh: 0 } });
+    const waiting = await api().get('/api/v1/evaluations/groups?status=menunggu_verifikasi').set(auth(ctx.hrd.token));
+    expect(waiting.body.data.map((g) => g.division.name)).toEqual(['Produksi']);
+    expect((await api().get('/api/v1/evaluations/groups').set(auth(ctx.divisi.token))).status).toBe(403);
+  });
+
+  it('verifikasi massal menerbitkan sertifikat yang memenuhi syarat dan melaporkan yang belum', async () => {
+    const ctx = await setup();
+    const a = await ctx.participant({ nama: 'Andi', masuk: addDays(T, -200), selesai: addDays(T, -2), status: 'selesai' });
+    const b = await ctx.participant({ nama: 'Budi', masuk: addDays(T, -200), selesai: addDays(T, -1), status: 'selesai' });
+    const early = await ctx.participant({ nama: 'Cici', masuk: addDays(T, -170), selesai: addDays(T, 5) });
+    const ungraded = await ctx.participant({ nama: 'Dodi', masuk: addDays(T, -200), selesai: addDays(T, -1), status: 'selesai' });
+    for (const p of [a, b, early]) await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80, 80]));
+
+    const bulk = (body, token = ctx.hrd.token) => api().post('/api/v1/evaluations/bulk/verify').set(auth(token)).send(body);
+    expect((await bulk({ participantIds: [] })).status).toBe(400);
+    expect((await bulk({ participantIds: [a.id] }, ctx.divisi.token)).status).toBe(403);
+    const res = await bulk({ participantIds: [a.id, b.id, early.id, ungraded.id] });
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe('2 nilai diverifikasi dan sertifikatnya diterbitkan, 2 gagal.');
+    expect(res.body.data.berhasil).toEqual([a.id, b.id]);
+    expect(res.body.data.gagal.map((g) => g.nama)).toEqual(['Cici', 'Dodi']);
+    const certs = await prisma.participantEvaluation.findMany({ where: { participantId: { in: [a.id, b.id] } }, select: { status: true, certificateNumber: true } });
+    expect(certs.every((c) => c.status === 'siap_diunduh' && c.certificateNumber)).toBe(true);
+    expect(new Set(certs.map((c) => c.certificateNumber)).size).toBe(2);
+  });
 });

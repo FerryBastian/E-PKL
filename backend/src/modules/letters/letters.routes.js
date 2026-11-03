@@ -18,6 +18,10 @@ router.get('/templates', asyncHandler(async (req, res) => success(res, await tem
 router.put('/templates/:type', authorize('admin'), validate({ params: schema.templateTypeParams, body: schema.templateBody }),
   asyncHandler(async (req, res) => success(res, await templates.update(req.params.type, req.body, req.user), 'Template surat disimpan sebagai versi baru.')));
 router.post('/generate', validate({ body: schema.generateBody }), asyncHandler(async (req, res) => success(res, await service.generateManual(req.body, req.user), 'Surat dibuat sebagai draft. Periksa lalu setujui sebelum dikirim.', 201)));
+router.post('/bulk/approve-send', validate({ body: schema.bulkBody }), asyncHandler(async (req, res) => {
+  const done = await service.bulkApproveSend(req.body, req.user);
+  success(res, done, `${done.berhasil.length} surat disetujui dan dikirim${done.gagal.length ? `, ${done.gagal.length} gagal` : ''}.`);
+}));
 router.post('/:id/approve', validate({ params: schema.idParams }), asyncHandler(async (req, res) => success(res, await service.approve(req.params.id, req.user), 'Surat disetujui.')));
 router.post('/:id/send', validate({ params: schema.idParams }), asyncHandler(async (req, res) => success(res, await service.send(req.params.id, req.user), 'Surat dikirim ke penerima.')));
 router.get('/:id', validate({ params: schema.idParams }), asyncHandler(async (req, res) => success(res, await service.get(req.params.id))));

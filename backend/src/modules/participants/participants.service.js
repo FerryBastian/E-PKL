@@ -3,7 +3,7 @@ import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { decrypt, encrypt, maskTail } from '../../utils/crypto.js';
-import { addDays, fromDateString, today } from '../../utils/dates.js';
+import { addDays, fromDateString, toDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
@@ -64,7 +64,7 @@ async function getScoped(id, user, db) {
   return participant;
 }
 
-export async function list(query, user) {
+function listWhere(query, user) {
   const where = {};
   if (user.role === 'divisi') where.divisionId = user.divisionId;
   else if (query.divisionId) where.divisionId = query.divisionId;
@@ -88,11 +88,71 @@ export async function list(query, user) {
       ...(isStaff(user) ? [{ nisnNim: { contains: query.search } }] : []),
     ];
   }
+  if (query.tanggalMasuk) where.tanggalMasuk = fromDateString(query.tanggalMasuk);
+  if (query.tahap) Object.assign(where, stageWhere(query.tahap));
+  return where;
+}
+
+// Tahap kerja untuk halaman Peserta divisi. "Segera selesai" = Aktif dengan tanggal selesai dalam 30 hari (atau sudah
+// lewat tetapi belum diproses job harian), saat Divisi memutuskan nilai akhir atau perpanjangan.
+export const STAGES = ['segera_selesai', 'berjalan', 'akan_masuk', 'selesai'];
+const SOON_DAYS = 30;
+function stageWhere(stage) {
+  const soon = fromDateString(addDays(today(), SOON_DAYS));
+  return {
+    akan_masuk: { status: { in: ['menunggu_data', 'data_lengkap', 'siap_mulai'] } },
+    segera_selesai: { status: 'aktif', tanggalSelesai: { lte: soon } },
+    berjalan: { status: 'aktif', tanggalSelesai: { gt: soon } },
+    selesai: { status: { in: ['selesai', 'mengundurkan_diri', 'dikembalikan'] } },
+  }[stage];
+}
+
+// Jumlah peserta per tahap dengan pembatasan yang sama seperti daftar (Divisi hanya divisinya).
+export async function stages(query, user) {
+  const where = listWhere({ ...query, tahap: undefined }, user);
+  const counts = await Promise.all(STAGES.map((stage) => prisma.participant.count({ where: { deletedAt: null, ...where, ...stageWhere(stage) } })));
+  return Object.fromEntries(STAGES.map((stage, i) => [stage, counts[i]]));
+}
+
+export async function list(query, user) {
+  const where = listWhere(query, user);
   const [[items, total], counts] = await Promise.all([
     repository.findMany(where, toPrismaPage(query)),
     statusCounts(prisma.participant, { deletedAt: null, ...where }),
   ]);
   return { items: items.map((p) => (isStaff(user) ? p : present(p, user))), meta: { ...pageMeta(query, total), statusCounts: counts } };
+}
+
+const READY = ['siap_mulai', 'aktif', 'selesai'];
+
+// Master Data per angkatan: satu kelompok per tanggal masuk. Angkatan yang belum masuk di atas, paling dekat lebih dulu,
+// karena data dan dokumen harus lengkap sebelum hari pertama; angkatan yang sudah masuk di bawah, terbaru lebih dulu.
+// Jumlah per status mengabaikan filter status supaya kepala kelompok selalu menunjukkan kesiapan seluruh angkatan.
+export async function groups(query, user) {
+  const where = listWhere(query, user);
+  const rest = { ...where };
+  delete rest.status;
+  const rows = await repository.findGroupRows(rest);
+  const now = today();
+  const byDate = new Map();
+  const counts = {};
+  for (const row of rows) {
+    const date = toDateString(row.tanggalMasuk);
+    const group = byDate.get(date) ?? { tanggalMasuk: date, total: 0, statusCounts: {}, dokumenMenunggu: 0, belumSiap: 0 };
+    group.statusCounts[row.status] = (group.statusCounts[row.status] ?? 0) + 1;
+    counts[row.status] = (counts[row.status] ?? 0) + 1;
+    if (!query.status || row.status === query.status) group.total += 1;
+    if (row.documents.length) group.dokumenMenunggu += 1;
+    if (!READY.includes(row.status) && !['mengundurkan_diri', 'dikembalikan'].includes(row.status)) group.belumSiap += 1;
+    byDate.set(date, group);
+  }
+  const sorted = [...byDate.values()].filter((g) => g.total > 0).sort((a, b) => {
+    const aUpcoming = a.tanggalMasuk >= now;
+    if (aUpcoming !== (b.tanggalMasuk >= now)) return aUpcoming ? -1 : 1;
+    return aUpcoming ? a.tanggalMasuk.localeCompare(b.tanggalMasuk) : b.tanggalMasuk.localeCompare(a.tanggalMasuk);
+  });
+  const items = sorted.slice((query.page - 1) * query.limit, query.page * query.limit);
+  return { items, meta: { ...pageMeta(query, sorted.length), statusCounts: counts } };
 }
 
 export const get = async (id, user) => present(await getScoped(id, user), user);

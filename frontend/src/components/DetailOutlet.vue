@@ -1,6 +1,9 @@
 <script setup>
-import { watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import ChevronLeft from '@carbon/icons/es/chevron--left/20';
+import ChevronRight from '@carbon/icons/es/chevron--right/20';
+import AppIcon from './AppIcon';
 import BaseDialog from './BaseDialog.vue';
 
 // Detail data dibuka sebagai modal lebar di atas daftarnya (keputusan pengguna 2026-11-02, DESIGN.md bagian 5). Detail
@@ -26,6 +29,32 @@ function close() {
   if (entry?.hadBack && typeof entry.position === 'number' && typeof position === 'number') router.go(entry.position - position - 1);
   else router.push({ name: props.list });
 }
+
+// Sebelumnya/Berikutnya: urutan diambil dari tautan detail yang terlihat di daftar di belakang modal, jadi selalu sama
+// dengan yang dilihat pengguna (filter, halaman, kelompok yang terbuka) tanpa kode di tiap halaman daftar. Daftar
+// dibekukan selama modal terbuka (useUrlList). Pindah memakai `replace` supaya menutup modal tetap kembali ke daftar.
+const sequence = ref([]);
+const paramsKey = (params) => JSON.stringify(Object.entries(params).map(([k, v]) => [k, String(v)]).sort());
+const visible = (el) => (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0);
+function collect() {
+  const found = [];
+  for (const link of document.querySelectorAll('main a[href]')) {
+    if (link.closest('dialog') || !visible(link) || !link.getAttribute('href').startsWith('/')) continue;
+    const target = router.resolve(link.getAttribute('href'));
+    if (target.name !== route.name) continue;
+    const key = paramsKey(target.params);
+    if (!found.some((item) => item.key === key)) found.push({ key, href: target.fullPath });
+  }
+  sequence.value = found;
+}
+watch(() => route.fullPath, async () => {
+  if (route.name === props.list || !route.matched.some((r) => r.name === props.list)) return;
+  await nextTick();
+  collect();
+}, { immediate: true });
+const position = computed(() => sequence.value.findIndex((item) => item.key === paramsKey(route.params)));
+const go = (step) => router.replace(sequence.value[position.value + step].href);
+const navButton = 'inline-flex size-11 items-center justify-center rounded-md text-teks-lembut hover:bg-permukaan-2 hover:text-teks disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
 </script>
 
 <template>
@@ -37,6 +66,39 @@ function close() {
       :title="detail.meta.modalTitle ?? 'Detail'"
       @update:open="(value) => { if (!value) close(); }"
     >
+      <template
+        v-if="position >= 0 && sequence.length > 1"
+        #actions
+      >
+        <nav
+          aria-label="Data lain di daftar"
+          class="flex items-center gap-1 border-r border-garis pr-2"
+        >
+          <span class="px-1 text-sm tabular-nums text-teks-lembut">
+            {{ position + 1 }} dari {{ sequence.length }}<span class="sr-only"> di daftar</span>
+          </span>
+          <button
+            type="button"
+            :class="navButton"
+            :disabled="position === 0"
+            aria-label="Data sebelumnya di daftar"
+            title="Sebelumnya"
+            @click="go(-1)"
+          >
+            <AppIcon :icon="ChevronLeft" />
+          </button>
+          <button
+            type="button"
+            :class="navButton"
+            :disabled="position === sequence.length - 1"
+            aria-label="Data berikutnya di daftar"
+            title="Berikutnya"
+            @click="go(1)"
+          >
+            <AppIcon :icon="ChevronRight" />
+          </button>
+        </nav>
+      </template>
       <component
         :is="Component"
         :key="detail.path"

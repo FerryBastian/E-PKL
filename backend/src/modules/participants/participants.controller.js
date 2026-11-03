@@ -6,6 +6,11 @@ export const list = async (req, res) => {
   const { items, meta } = await service.list(req.validatedQuery, req.user);
   successList(res, items, meta);
 };
+export const stages = async (req, res) => success(res, await service.stages(req.validatedQuery, req.user));
+export const groups = async (req, res) => {
+  const { items, meta } = await service.groups(req.validatedQuery, req.user);
+  successList(res, items, meta);
+};
 export const get = async (req, res) => success(res, await service.get(req.params.id, req.user));
 export const update = async (req, res) => success(res, await service.update(req.params.id, req.body, req.user), 'Data peserta disimpan.');
 export const verifyDocument = async (req, res) => success(

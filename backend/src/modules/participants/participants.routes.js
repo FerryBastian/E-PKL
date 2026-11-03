@@ -14,6 +14,9 @@ const byId = { params: schema.idParams };
 export const participantsRouter = Router();
 participantsRouter.use(authenticate, authorize('admin', 'hrd', 'divisi'));
 participantsRouter.get('/', validate({ query: schema.listParticipantsQuery }), asyncHandler(controller.list));
+// Didaftarkan sebelum /:id supaya `stages` dan `groups` tidak terbaca sebagai id.
+participantsRouter.get('/stages', validate({ query: schema.participantStagesQuery }), asyncHandler(controller.stages));
+participantsRouter.get('/groups', validate({ query: schema.participantGroupsQuery }), asyncHandler(controller.groups));
 participantsRouter.get('/:id', validate(byId), asyncHandler(controller.get));
 participantsRouter.patch('/:id', staff, validate({ ...byId, body: schema.updateParticipantBody }), asyncHandler(controller.update));
 participantsRouter.post('/:id/documents/:type/verify', staff, validate({ params: schema.documentParams, body: schema.verifyDocumentBody }), asyncHandler(controller.verifyDocument));

@@ -115,7 +115,9 @@ Nomor surat mengikuti `settings.letter_number_format` (bawaan `{nomor}/{jenis}/P
 
 | Metode dan path | Akses | Keterangan |
 |---|---|---|
-| `GET /participants` | admin, hrd, divisi (divisinya) | Master Data. Query `page, limit, search, sort, status, divisionId, workshopId, schoolId, majorId, dokumen=menunggu`. Tanpa nomor rekening. Divisi hanya menerima data kerja |
+| `GET /participants` | admin, hrd, divisi (divisinya) | Master Data. Query `page, limit, search, sort, status, divisionId, workshopId, schoolId, majorId, dokumen=menunggu, tanggalMasuk` (`YYYY-MM-DD`, isi satu angkatan), `tahap` (`akan_masuk`, `segera_selesai` = Aktif dan selesai dalam 30 hari, `berjalan`, `selesai` termasuk berhenti). `sort` juga menerima `tanggalSelesai`. Tanpa nomor rekening. Divisi hanya menerima data kerja |
+| `GET /participants/stages` | admin, hrd, divisi (divisinya) | Jumlah peserta per tahap `{ segera_selesai, berjalan, akan_masuk, selesai }`, query `search`. Dipakai halaman Peserta divisi |
+| `GET /participants/groups` | admin, hrd, divisi (divisinya) | Master Data per angkatan: satu baris per tanggal masuk yang punya peserta cocok filter (query sama dengan daftar; `sort` diabaikan). Tiap baris: `tanggalMasuk`, `total` (cocok filter), `statusCounts` angkatan itu tanpa filter status, `dokumenMenunggu` (peserta dengan dokumen menunggu verifikasi), `belumSiap` (Menunggu Data atau Data Lengkap). Angkatan yang belum masuk di atas (terdekat dulu), lalu yang sudah masuk (terbaru dulu) |
 | `GET /participants/:id` | admin, hrd; divisi (data kerja saja) | HRD/admin menerima data lengkap termasuk rekening terdekripsi dan dokumen |
 | `PATCH /participants/:id` | admin, hrd | `tempatLahir, tanggalLahir, alamat, phone, phoneWali`, dan `tanggalMasuk, tanggalSelesai, divisionId, workshopId` (wajib `alasan`). Tercatat di audit log dengan nilai lama, nilai baru, dan alasan |
 | `POST /participants/:id/documents/:type/verify` | admin, hrd | Body `{ status: terverifikasi|ditolak, note? }`; `note` wajib saat ditolak |
@@ -157,6 +159,7 @@ Tautan data diri dikirim otomatis saat pelamar diterima (`settings.data_form_ttl
 | `POST /extension-requests/:id/approve` | divisi lalu admin/hrd | Diajukan → Disetujui Divisi → Disetujui. Persetujuan akhir mengubah tanggal selesai (audit dengan alasan) dan mengirim surat perpanjangan |
 | `POST /extension-requests/:id/reject` | admin, hrd, divisi | Body `{ alasan }` |
 | `POST /letters/generate` | admin, hrd | Body `{ type: permohonan, schoolId, requestId }` atau `{ type: keterangan_pkl, participantId }` (Aktif/Selesai). Hasil draft |
+| `POST /letters/bulk/approve-send` | admin, hrd | Body `{ ids (1-50, unik) }`. Draft disetujui lalu dikirim; Disetujui langsung dikirim. Tiap surat diproses terpisah; Draft yang gagal dikirim tetap Disetujui. Respons `{ berhasil: [id], gagal: [{ id, nomor, message }] }` |
 | `POST /letters/:id/approve` | admin, hrd | Draft → Disetujui |
 | `POST /letters/:id/send` | admin, hrd | Disetujui → Terkirim. Penerima: kontak sekolah (permohonan); peserta dan kontak sekolah/pemohon (surat tentang peserta). Tanpa email kontak → `NO_RECIPIENT` |
 | `GET /letters` | admin, hrd | Filter tambahan `status, participantId` |
@@ -199,6 +202,8 @@ Sumber data diatur di `backend/.env`: `APIINDONESIA_API_KEY` (apiindonesia.id, h
 | Endpoint | Akses | Keterangan |
 |---|---|---|
 | `GET /evaluations` | admin, hrd, divisi (divisinya) | Peserta yang boleh dinilai: Aktif dengan tanggal selesai ≤ hari ini + `reminder_days_before_end`, atau Selesai. Query `page, limit, search, sort` (`tanggalSelesai`, `nama`), `status` (`belum_dinilai`/`menunggu_verifikasi`/`perlu_perbaikan`/`siap_diunduh`), `divisionId`. Item membawa `statusPenilaian` dan `evaluation`; `meta.statusCounts` per status |
+| `GET /evaluations/groups` | admin, hrd | Penilaian per divisi: `division`, `total` (cocok filter), `statusCounts` divisi itu tanpa filter status, `terlambat` (belum dinilai padahal tanggal selesai sudah lewat). Urut nilai menunggu verifikasi terbanyak, lalu terlambat, lalu tunggakan Divisi |
+| `POST /evaluations/bulk/verify` | admin, hrd | Body `{ participantIds (1-50, unik) }`. Verifikasi seperti satuan untuk tiap peserta (menunggu verifikasi dan PKL sudah selesai), sertifikat bernomor berurutan. Respons `{ berhasil, gagal: [{ id, nama, message }] }` |
 | `GET /evaluations/:participantId` | admin, hrd, divisi | Ditambah `bisaDinilai` dan `aspekPenilaian` (dari `settings.evaluation_aspects`) |
 | `PUT /evaluations/:participantId` | divisi (divisinya) | Body `{ aspek: [{ nama, nilai 0–100 }], catatan? }`; semua aspek wajib. Nilai akhir = rata-rata dibulatkan. Status menjadi `menunggu_verifikasi`. Ditolak 409 sebelum rentang penilaian atau setelah sertifikat terbit. Audit `penilaian` |
 | `POST /evaluations/:participantId/return` | admin, hrd | Body `{ alasan }`. `menunggu_verifikasi` → `perlu_perbaikan`; email `nilai-perlu-perbaikan` ke PIC divisi |

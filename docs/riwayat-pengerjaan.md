@@ -30,6 +30,122 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-03: Menu Peserta divisi untuk akun Divisi
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna meminta halaman disesuaikan dengan kebutuhan tiap peran. Hasil pencocokan menu dengan `Workflow_Digitalisasi_PKL.docx` bagian C:
+- Instansi dan HRD sudah sesuai.
+- Divisi belum punya daftar kerja untuk "melihat peserta di divisinya". Yang ada hanya Data PKL, yaitu laporan HRD per tahun dan cut-off.
+- Backend sudah mengizinkan Divisi mengajukan perpanjangan, tetapi tombolnya hanya ada di detail Master Data milik HRD.
+
+Keputusan pengguna:
+- Buat halaman Peserta divisi yang menggantikan Data PKL di menu Divisi.
+- Menu admin tetap semua (superuser).
+
+**Perubahan:**
+
+- Backend (`modules/participants`):
+  - Filter `tahap` di `GET /participants` (`akan_masuk`, `segera_selesai`, `berjalan`, `selesai`), dan `sort=tanggalSelesai`.
+  - `GET /participants/stages`: jumlah per tahap dengan cakupan divisi akun.
+- Frontend:
+  - `views/divisi/DivisionParticipantsView.vue` (baru, `/peserta-divisi`): kelompok per tahap memakai `GroupSection`, dengan pencarian. Pencarian dibekukan selama modal terbuka.
+  - `views/divisi/DivisionStage.vue` (baru): isi tiap tahap, dengan "Selesai/Masuk N hari lagi".
+  - `views/divisi/DivisionParticipantDetailView.vue` (baru, modal `/peserta-divisi/:id`):
+    - Data kerja dan riwayat perpanjangan.
+    - Status penilaian akhir.
+    - Tindakan Nilai akhir, Lihat absensi, Ajukan perpanjangan, dan Usulkan rolling.
+  - `views/peserta/ExtensionDialog.vue` (baru): dialog perpanjangan dipakai bersama Master Data (HRD) dan Peserta divisi. Pesannya menyebut persetujuan berikutnya (Divisi atau HRD).
+  - `ParticipantDetailView.vue`: memakai `ExtensionDialog`.
+  - `rolling/PlacementChangesView.vue`: query `usul=<id>` membuka formulir rolling dengan peserta terpilih, lalu query itu dibuang.
+  - `router/index.js` dan `lib/navigation.js`: menu dan rute Peserta divisi untuk Divisi. Data PKL (`/laporan`) hanya untuk admin dan HRD.
+  - `HomeView.vue`: antrean Divisi "Peserta selesai dalam 14 hari" menaut ke Peserta divisi, dan tiap baris membuka detailnya.
+- Dokumen:
+  - `docs/instruksi-alur-pengeerjaan.md` (peran Divisi).
+  - `docs/DESIGN.md` (pola Peserta divisi).
+  - `docs/api.md` dan `docs/openapi.json` (dibuat ulang).
+
+**Verifikasi:**
+
+- Backend: 184 tes lulus, termasuk tes baru di `participants.test.js`: jumlah dan isi per tahap untuk Divisi, dan HRD melihat semua divisi.
+- Frontend: eslint bersih, vitest lulus (22), build berhasil.
+- Playwright sebagai `divisi@epkl.test`, desktop terang dan HP gelap:
+  - Menu: Beranda, Kebutuhan PKL, Peserta divisi, Rekap absensi, Penilaian dan sertifikat, Rolling dan perbantuan, Perpanjangan.
+  - Kelompok yang tampil: Sedang PKL, Akan masuk, dan Sudah selesai atau berhenti (masing-masing 2 peserta).
+  - Detail menampilkan keempat tindakan dan navigasi "1 dari 2".
+  - Dialog perpanjangan menyebut "langsung diteruskan ke HRD" (dibatalkan, tidak dikirim).
+  - "Usulkan rolling" membuka formulir rolling dengan Raka Aditya Pratama terpilih.
+  - `/laporan` mengarah ke halaman Tanpa akses.
+  - Tidak ada geser samping dan tidak ada galat konsol.
+
+**Catatan:**
+
+- `GET /reports/*` tetap mengizinkan Divisi di backend. Yang dihapus hanya menu dan rutenya.
+- Detail Divisi mengambil status penilaian dan `bisaDinilai` dari `GET /evaluations/:participantId`, sehingga tombol Nilai akhir menjadi tombol utama hanya bila nilai sudah bisa diisi. Rentangnya mengikuti pengaturan `reminder_days_before_end`.
+
+## 2026-11-03: Navigasi detail di semua modal, Master Data per angkatan, Penilaian per divisi, dan aksi massal Surat
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** setelah Seleksi pelamar per kuota, pengguna meminta halaman lain dibuat lebih rapi dan mudah dipakai, tidak harus dengan pola yang sama, dan menyerahkan pilihannya ke Claude. Yang dipilih:
+- Sebelumnya/Berikutnya di semua modal detail.
+- Master Data per angkatan, karena tenggat HRD adalah hari pertama peserta.
+- Penilaian per divisi untuk HRD, supaya terlihat divisi yang menunggu verifikasi atau belum menilai, plus verifikasi massal.
+- Setujui dan kirim massal di Surat.
+
+Kebutuhan PKL sengaja tidak dikelompokkan, karena pekerjaan HRD di sana (meninjau yang Diajukan) sudah dilayani tab status.
+
+**Perubahan:**
+
+- Navigasi detail:
+  - `components/DetailOutlet.vue`: "N dari M" dan tombol Sebelumnya/Berikutnya di kepala modal. Urutan dibaca dari tautan detail yang terlihat di daftar; perpindahan memakai `replace`.
+  - `components/BaseDialog.vue`: slot `actions` di kepala dialog, di kiri tombol tutup.
+  - Navigasi khusus Seleksi dihapus: `stores/detail-sequence.js` dan bagian di `ApplicantDetailView.vue`, `ApplicantGroup.vue`, `ApplicantsView.vue`.
+- Komponen bersama:
+  - `components/GroupSection.vue` (baru): kelompok yang bisa dilipat dengan `v-model:open`.
+  - `components/ViewToggle.vue` (baru): pilihan tampilan, rata kanan saat turun baris.
+  - `ApplicantGroup.vue` dan `ApplicantsView.vue` memakai keduanya.
+- Master Data per angkatan:
+  - Backend: `GET /participants/groups` dan filter `tanggalMasuk` di `GET /participants`. Filter dipisah ke `listWhere`.
+  - Frontend:
+    - `ParticipantsView.vue`: tampilan "Per angkatan" (bawaan) dan "Semua peserta"; daftar dimuat ulang diam-diam setelah modal ditutup.
+    - `ParticipantCohort.vue` (baru).
+    - `ParticipantRows.vue` (baru): baris dipisah dari halaman; kartu HP daftar biasa kini juga menyebut periode.
+- Penilaian per divisi:
+  - Backend: `GET /evaluations/groups` dan `POST /evaluations/bulk/verify`. Filter dipisah ke `baseWhere`.
+  - Frontend:
+    - `EvaluationsView.vue`: "Per divisi" untuk HRD/admin, daftar biasa untuk Divisi.
+    - `EvaluationDivision.vue` (baru): kelompok divisi dengan verifikasi massal dan dialog konfirmasi yang menyebut nilai.
+    - `EvaluationRows.vue` (baru): baris dengan kotak centang opsional.
+- Surat:
+  - Backend: `POST /letters/bulk/approve-send`.
+  - Frontend `LettersView.vue`: kotak centang untuk Draft dan Disetujui, bilah "Pilih semua", dan dialog konfirmasi berisi nomor surat. Surat yang gagal dilaporkan beserta alasannya.
+- API client: `api/participants.js`, `api/evaluations.js`, `api/letters.js`.
+- Dokumen: `docs/api.md`, `docs/openapi.json` (dibuat ulang), `docs/DESIGN.md` (daftar berkelompok, aksi massal Surat, navigasi detail).
+
+**Verifikasi:**
+
+- Backend: 183 tes lulus. Tes baru:
+  - `participants.test.js`: urutan angkatan, dokumen menunggu, filter status, `tanggalMasuk`, cakupan divisi.
+  - `evaluations.test.js`: urutan divisi, terlambat, akses peran; verifikasi massal dengan peserta belum selesai dan belum dinilai.
+  - `monitoring.test.js`: kirim massal dengan sekolah tanpa email kontak, surat sudah terkirim, akses peran.
+- Frontend: eslint bersih, vitest lulus (22), build berhasil.
+- Playwright, desktop mode terang dan HP mode gelap:
+  - Sebelumnya/Berikutnya berpindah baris di:
+    - HRD: Seleksi, Kebutuhan, Master Data, Penilaian, Rekap absensi, Sekolah dan MOU, Proposal MOU, Pembekalan.
+    - Divisi: Kebutuhan dan Rekap absensi.
+    - Instansi: Pengajuan PKL dan Monitoring siswa.
+  - Master Data menampilkan 6 angkatan dengan angkatan terdekat terbuka. Penilaian menampilkan 2 divisi, dan "2 peserta sudah selesai PKL tetapi belum dinilai Divisi" tampil `warn`.
+  - Dialog "Setujui dan kirim 3 surat" dan "Jadwalkan interview 4 pelamar" terbuka lalu dibatalkan.
+  - Tampilan "Semua" memuat 15 peserta, 3 penilaian, dan 20 pelamar. Tidak ada geser samping dan tidak ada galat konsol.
+  - Aksi massal tidak dikirim dari browser supaya data demo tidak berubah; pengirimannya dicek di tes backend.
+
+**Catatan:**
+
+- Galat yang sempat muncul saat uji (`ParticipantRows.vue` masih merujuk `list.items`) sudah diperbaiki sebelum entri ini.
+- Rolling tidak teruji navigasinya karena data demo tidak punya usulan untuk HRD maupun Divisi.
+- Pengelompokan Master Data dan Penilaian dihitung di server dari baris minimal semua data yang cocok filter. Cukup untuk ribuan baris; bila jauh lebih besar, ganti dengan query `GROUP BY`.
+
 ## 2026-11-03: Seleksi pelamar per kuota, aksi massal, dan pindah pelamar di detail
 
 **Ruang lingkup:** backend | frontend | docs

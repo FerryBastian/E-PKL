@@ -82,15 +82,18 @@ const sizeClasses = {
       >
         {{ title }}
       </h2>
-      <button
-        type="button"
-        class="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-teks-lembut hover:bg-permukaan-2"
-        aria-label="Tutup dialog"
-        title="Tutup"
-        @click="requestClose"
-      >
-        <AppIcon :icon="Close" />
-      </button>
+      <div class="flex shrink-0 items-center gap-1">
+        <slot name="actions" />
+        <button
+          type="button"
+          class="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-teks-lembut hover:bg-permukaan-2"
+          aria-label="Tutup dialog"
+          title="Tutup"
+          @click="requestClose"
+        >
+          <AppIcon :icon="Close" />
+        </button>
+      </div>
     </div>
     <div
       v-if="confirming"

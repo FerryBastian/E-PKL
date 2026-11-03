@@ -8,3 +8,7 @@ export const markDataComplete = (id) => api(`/participants/${id}/data-complete`,
 export const resendDataLink = (id) => apiWithMessage(`/participants/${id}/data-link`, { method: 'POST' });
 export const participantHistory = (id) => apiList(withQuery('/audit-logs', { entity: 'participants', entityId: id, limit: 50, sort: '-createdAt' }));
 export const endParticipation = (id, body) => api(`/participants/${id}/end`, { method: 'POST', body });
+// Master Data per angkatan (tanggal masuk); isi tiap angkatan diambil dengan listParticipants({ tanggalMasuk }).
+export const listParticipantGroups = (params) => apiList(withQuery('/participants/groups', params));
+// Jumlah peserta per tahap (segera_selesai, berjalan, akan_masuk, selesai) untuk halaman Peserta divisi.
+export const participantStages = (params) => api(withQuery('/participants/stages', params));

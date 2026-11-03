@@ -170,7 +170,22 @@ const routes = [
     path: '/laporan',
     name: 'laporan',
     component: () => import('../views/laporan/ReportsView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi'], title: 'Data PKL' },
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Data PKL' },
+  },
+  {
+    path: '/peserta-divisi',
+    name: 'peserta-divisi',
+    component: () => import('../views/divisi/DivisionParticipantsView.vue'),
+    meta: { layout: 'app', roles: ['divisi'], title: 'Peserta divisi' },
+    // Detail dibuka sebagai modal di atas daftar ini (DetailOutlet).
+    children: [
+      {
+        path: '/peserta-divisi/:id(\\d+)',
+        name: 'peserta-divisi-detail',
+        component: () => import('../views/divisi/DivisionParticipantDetailView.vue'),
+        meta: { roles: ['divisi'], modalTitle: 'Detail peserta', menu: 'peserta-divisi' },
+      },
+    ],
   },
   {
     path: '/perpanjangan',

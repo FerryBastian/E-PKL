@@ -47,11 +47,16 @@ const eligibleWhere = (deadline) => ({ deletedAt: null, status: { in: ['aktif', 
 const scope = (user) => (user.role === 'divisi' ? { divisionId: user.divisionId ?? -1 } : {});
 const stateWhere = (state) => (state === 'belum_dinilai' ? { evaluation: { is: null } } : { evaluation: { is: { status: state } } });
 
-export async function list(query, user) {
+async function baseWhere(query, user) {
   const { deadline } = await window();
   const base = { ...eligibleWhere(deadline), ...scope(user) };
   if (query.divisionId && user.role !== 'divisi') base.divisionId = query.divisionId;
   if (query.search) base.OR = [{ nama: { contains: query.search, mode: 'insensitive' } }, { kodePeserta: { contains: query.search, mode: 'insensitive' } }];
+  return base;
+}
+
+export async function list(query, user) {
+  const base = await baseWhere(query, user);
   const where = query.status ? { ...base, ...stateWhere(query.status) } : base;
   const states = ['belum_dinilai', 'menunggu_verifikasi', 'perlu_perbaikan', 'siap_diunduh'];
   const [rows, total, ...counts] = await prisma.$transaction([
@@ -60,6 +65,34 @@ export async function list(query, user) {
     ...states.map((state) => prisma.participant.count({ where: { ...base, ...stateWhere(state) } })),
   ]);
   return { items: rows.map(toItem), meta: { ...pageMeta(query, total), statusCounts: Object.fromEntries(states.map((s, i) => [s, counts[i]])) } };
+}
+
+// Penilaian per divisi untuk HRD: kepala kelompok menunjukkan yang menunggu verifikasi HRD dan yang terlambat dinilai
+// Divisi (PKL sudah selesai, nilai belum ada). Divisi dengan pekerjaan HRD terbanyak di atas, lalu yang paling banyak
+// tertunggak di Divisi. Jumlah per status mengabaikan filter status supaya kepala selalu menunjukkan seluruh divisi.
+export async function groups(query, user) {
+  const base = await baseWhere(query, user);
+  const rows = await prisma.participant.findMany({
+    where: base, select: { divisionId: true, tanggalSelesai: true, division: { select: { id: true, name: true } }, evaluation: { select: { status: true } } },
+  });
+  const now = today();
+  const byDivision = new Map();
+  const counts = {};
+  for (const row of rows) {
+    const state = row.evaluation?.status ?? 'belum_dinilai';
+    const group = byDivision.get(row.divisionId) ?? { division: row.division, total: 0, statusCounts: {}, terlambat: 0 };
+    group.statusCounts[state] = (group.statusCounts[state] ?? 0) + 1;
+    counts[state] = (counts[state] ?? 0) + 1;
+    if (!query.status || state === query.status) group.total += 1;
+    if (state === 'belum_dinilai' && toDateString(row.tanggalSelesai) < now) group.terlambat += 1;
+    byDivision.set(row.divisionId, group);
+  }
+  const pending = (g) => (g.statusCounts.belum_dinilai ?? 0) + (g.statusCounts.perlu_perbaikan ?? 0);
+  const sorted = [...byDivision.values()].filter((g) => g.total > 0).sort((a, b) => (b.statusCounts.menunggu_verifikasi ?? 0) - (a.statusCounts.menunggu_verifikasi ?? 0)
+    || b.terlambat - a.terlambat || pending(b) - pending(a) || a.division.name.localeCompare(b.division.name, 'id'));
+  const items = sorted.slice((query.page - 1) * query.limit, query.page * query.limit);
+  const states = ['belum_dinilai', 'menunggu_verifikasi', 'perlu_perbaikan', 'siap_diunduh'];
+  return { items, meta: { ...pageMeta(query, sorted.length), statusCounts: Object.fromEntries(states.map((s) => [s, counts[s] ?? 0])) } };
 }
 
 async function getScoped(participantId, user, db = prisma) {
@@ -216,4 +249,23 @@ export async function sendEvaluationReminders(date = today()) {
     });
   }
   return { reminded };
+}
+
+// Verifikasi beberapa nilai sekaligus dari kelompok divisi. Setiap peserta diverifikasi dengan aturan yang sama seperti
+// satu per satu (status, tanggal selesai, nomor sertifikat) di transaksinya sendiri; yang gagal dilaporkan tanpa
+// membatalkan yang berhasil.
+export async function bulkVerify({ participantIds }, user) {
+  const names = new Map((await prisma.participant.findMany({ where: { id: { in: participantIds } }, select: { id: true, nama: true } })).map((r) => [r.id, r.nama]));
+  const berhasil = [];
+  const gagal = [];
+  for (const id of participantIds) {
+    try {
+      await verify(id, user);
+      berhasil.push(id);
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      gagal.push({ id, nama: names.get(id) ?? null, message: error.message });
+    }
+  }
+  return { berhasil, gagal };
 }

@@ -211,6 +211,27 @@ describe('surat lanjutan dan akhiri PKL', () => {
     expect(sent.body.data.deliveries.map((x) => x.recipient)).toEqual(['tu@smk.test']);
   });
 
+  it('setujui dan kirim massal: draft dan disetujui terkirim, yang tanpa penerima atau sudah terkirim dilaporkan', async () => {
+    const ctx = await base();
+    const gen = async () => (await api().post('/api/v1/letters/generate').set(auth(ctx.hrd.token)).send({ type: 'permohonan', schoolId: ctx.school.id, requestId: ctx.rutin.id })).body.data;
+    const bulk = (ids) => api().post('/api/v1/letters/bulk/approve-send').set(auth(ctx.hrd.token)).send({ ids });
+    const [a, b] = [await gen(), await gen()];
+    await api().post(`/api/v1/letters/${b.id}/approve`).set(auth(ctx.hrd.token));
+    expect((await bulk([])).status).toBe(400);
+
+    const noContact = await bulk([a.id]);
+    expect(noContact.body.data.gagal).toEqual([{ id: a.id, nomor: a.nomor, message: expect.stringContaining('email kontak') }]);
+    expect((await prisma.letter.findUnique({ where: { id: a.id } })).status).toBe('disetujui');
+
+    await prisma.school.update({ where: { id: ctx.school.id }, data: { contactEmail: 'tu@smk.test' } });
+    const res = await bulk([a.id, b.id]);
+    expect(res.body.message).toBe('2 surat disetujui dan dikirim.');
+    expect((await prisma.letter.findMany({ where: { id: { in: [a.id, b.id] } } })).map((l) => l.status)).toEqual(['terkirim', 'terkirim']);
+    expect((await bulk([a.id])).body.data.gagal[0].message).toBe('Surat sudah terkirim.');
+    const divisi = await loginAs('divisi');
+    expect((await api().post('/api/v1/letters/bulk/approve-send').set(auth(divisi.token)).send({ ids: [a.id] })).status).toBe(403);
+  });
+
   it('keterangan PKL hanya untuk peserta Aktif atau Selesai', async () => {
     const ctx = await base();
     const waiting = await ctx.participant({ masuk: T, selesai: addDays(T, 30), status: 'data_lengkap' });

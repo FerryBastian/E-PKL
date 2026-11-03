@@ -5,7 +5,6 @@ import Download from '@carbon/icons/es/download/16';
 import { downloadFile } from '../../api/files';
 import * as participantsApi from '../../api/participants';
 import { setDbisActivation } from '../../api/dbis';
-import { createExtension } from '../../api/extensions';
 import { approveLetter, generateLetter, listLetters, sendLetter } from '../../api/letters';
 import { listDivisions } from '../../api/references';
 import AppIcon from '../../components/AppIcon';
@@ -25,6 +24,7 @@ import { formatDate, formatDateLong, formatDateTime, formatPeriod } from '../../
 import { documentLabels, letterTypeLabels, ownerLabels, participantSteps, statusLabel } from '../../lib/status';
 import { today } from '../../lib/today';
 import { useToastStore } from '../../stores/toast';
+import ExtensionDialog from './ExtensionDialog.vue';
 
 const route = useRoute();
 const toast = useToastStore();
@@ -178,26 +178,6 @@ const approveOne = (letter) => letterAction(`approve-${letter.id}`, () => approv
 const sendOne = (letter) => letterAction(`send-${letter.id}`, () => sendLetter(letter.id), 'Surat dikirim ke peserta dan sekolah.');
 
 const extDialog = ref(false);
-const ext = reactive({ tanggalSelesaiBaru: '', alasan: '', saving: false, error: '', errors: {} });
-function openExtension() {
-  Object.assign(ext, { tanggalSelesaiBaru: '', alasan: '', saving: false, error: '', errors: {} });
-  extDialog.value = true;
-}
-async function saveExtension() {
-  ext.saving = true;
-  ext.error = '';
-  ext.errors = {};
-  try {
-    const { message } = await createExtension({ participantId: id.value, tanggalSelesaiBaru: ext.tanggalSelesaiBaru, alasan: ext.alasan });
-    toast.success(`${message} Menunggu persetujuan Divisi.`);
-    extDialog.value = false;
-  } catch (error) {
-    if (error.details) ext.errors = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
-    else ext.error = error.message;
-  } finally {
-    ext.saving = false;
-  }
-}
 
 const endDialog = ref(false);
 const ending = reactive({ status: 'dikembalikan', alasan: '', saving: false, error: '', fieldError: '' });
@@ -488,7 +468,7 @@ async function saveEnd() {
                   v-if="canExtend"
                   variant="secondary"
                   compact
-                  @click="openExtension"
+                  @click="extDialog = true"
                 >
                   Ajukan perpanjangan
                 </BaseButton>
@@ -779,68 +759,10 @@ async function saveEnd() {
         </div>
       </form>
     </BaseDialog>
-    <BaseDialog
+    <ExtensionDialog
       v-model:open="extDialog"
-      title="Ajukan perpanjangan PKL"
-    >
-      <form
-        class="flex flex-col gap-4"
-        novalidate
-        @submit.prevent="saveExtension"
-      >
-        <p class="text-base text-teks">
-          Perpanjangan perlu disetujui Divisi lalu HRD. Setelah disetujui, tanggal selesai berubah dan surat perpanjangan dikirim ke peserta dan sekolah.
-        </p>
-        <InlineAlert
-          v-if="ext.error"
-          tone="bahaya"
-        >
-          {{ ext.error }}
-        </InlineAlert>
-        <BaseField
-          v-slot="field"
-          label="Tanggal selesai baru"
-          :hint="p ? `Sekarang ${formatDate(p.tanggalSelesai)}.` : ''"
-          :error="ext.errors.tanggalSelesaiBaru"
-        >
-          <TextInput
-            :id="field.id"
-            v-model="ext.tanggalSelesaiBaru"
-            type="date"
-            :invalid="field.invalid"
-            :described-by="field.describedBy"
-          />
-        </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Alasan perpanjangan"
-          :error="ext.errors.alasan"
-        >
-          <TextArea
-            :id="field.id"
-            v-model="ext.alasan"
-            :rows="3"
-            :invalid="field.invalid"
-            :described-by="field.describedBy"
-          />
-        </BaseField>
-        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
-          <BaseButton
-            variant="text"
-            @click="extDialog = false"
-          >
-            Batal
-          </BaseButton>
-          <BaseButton
-            type="submit"
-            :loading="ext.saving"
-            loading-text="Mengajukan…"
-          >
-            Ajukan perpanjangan
-          </BaseButton>
-        </div>
-      </form>
-    </BaseDialog>
+      :participant="p"
+    />
 
     <BaseDialog
       v-model:open="endDialog"

@@ -13,7 +13,7 @@ export const idParams = z.object({ id });
 export const documentParams = z.object({ id, type: documentType });
 export const tokenParams = z.object({ token: z.string().min(20).max(200) });
 
-export const listParticipantsQuery = listQuery(['createdAt', 'updatedAt', 'nama', 'tanggalMasuk', 'kodePeserta'], '-createdAt').extend({
+const listFilters = {
   status: status.optional(),
   divisionId: id.optional(),
   workshopId: id.optional(),
@@ -22,7 +22,13 @@ export const listParticipantsQuery = listQuery(['createdAt', 'updatedAt', 'nama'
   dokumen: z.enum(['menunggu']).optional(),
   pembekalan: z.enum(['belum']).optional(),
   selesaiDalam: z.coerce.number().int().min(1).max(90).optional(),
-});
+  tanggalMasuk: date.optional(),
+  tahap: z.enum(['akan_masuk', 'segera_selesai', 'berjalan', 'selesai']).optional(),
+};
+export const listParticipantsQuery = listQuery(['createdAt', 'updatedAt', 'nama', 'tanggalMasuk', 'tanggalSelesai', 'kodePeserta'], '-createdAt').extend(listFilters);
+export const participantStagesQuery = z.object({ search: z.string().trim().max(100).optional() });
+// Urutan angkatan sudah tetap (lihat service.groups), jadi `sort` diabaikan.
+export const participantGroupsQuery = listQuery(['tanggalMasuk'], 'tanggalMasuk').extend(listFilters);
 export const endBody = z.object({ status: z.enum(['dikembalikan', 'mengundurkan_diri']), alasan: z.string().trim().min(1).max(1000) });
 export const extensionListQuery = listQuery(['createdAt', 'updatedAt'], '-createdAt').extend({
   status: z.enum(['diajukan', 'disetujui_divisi', 'disetujui', 'ditolak']).optional(),

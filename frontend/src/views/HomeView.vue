@@ -561,17 +561,20 @@ const summary = computed(() => {
           tone="info"
           :icon="Report"
           :load="loadEndingSoon"
-          :to="{ name: 'laporan' }"
-          link-label="Buka Data PKL"
+          :to="{ name: 'peserta-divisi' }"
+          link-label="Buka Peserta divisi"
           loading-message="Memuat peserta yang akan selesai…"
           @loaded="onLoaded('Peserta selesai dalam 14 hari', $event)"
           @failed="onFailed('Peserta selesai dalam 14 hari')"
         >
           <template #item="{ item }">
-            <div class="flex flex-col gap-0.5 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6">
-              <span class="text-sm font-medium text-teks">{{ item.nama }}, {{ item.school.name }}</span>
+            <RouterLink
+              :to="{ name: 'peserta-divisi-detail', params: { id: item.id } }"
+              class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+            >
+              <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.school.name }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">Selesai {{ formatDate(item.tanggalSelesai) }}</span>
-            </div>
+            </RouterLink>
           </template>
         </QueueCard>
 

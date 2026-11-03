@@ -40,6 +40,11 @@ const listSelect = {
 };
 
 export const findById = async (id, db = prisma) => toParticipant(await db.participant.findFirst({ where: { id, deletedAt: null }, include: detailInclude }));
+// Baris minimal untuk mengelompokkan peserta per tanggal masuk; `documents` hanya yang menunggu verifikasi.
+export const findGroupRows = (where) => prisma.participant.findMany({
+  where: { deletedAt: null, ...where },
+  select: { status: true, tanggalMasuk: true, documents: { where: { status: 'diunggah' }, select: { id: true }, take: 1 } },
+});
 export const findMany = async (where, page) => {
   const [rows, total] = await prisma.$transaction([
     prisma.participant.findMany({ where: { deletedAt: null, ...where }, ...page, select: listSelect }),

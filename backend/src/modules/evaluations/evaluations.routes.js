@@ -14,6 +14,16 @@ router.get('/', authorize('admin', 'hrd', 'divisi'), validate({ query: schema.li
   const { items, meta } = await service.list(req.validatedQuery, req.user);
   return successList(res, items, meta);
 }));
+// Rute tanpa :participantId didaftarkan lebih dulu supaya `groups` dan `bulk` tidak terbaca sebagai id.
+router.get('/groups', authorize('admin', 'hrd'), validate({ query: schema.groupsQueryEvaluations }), asyncHandler(async (req, res) => {
+  const { items, meta } = await service.groups(req.validatedQuery, req.user);
+  return successList(res, items, meta);
+}));
+router.post('/bulk/verify', authorize('admin', 'hrd'), validate({ body: schema.bulkVerifyBody }), asyncHandler(async (req, res) => {
+  const done = await service.bulkVerify(req.body, req.user);
+  const message = `${done.berhasil.length} nilai diverifikasi dan sertifikatnya diterbitkan${done.gagal.length ? `, ${done.gagal.length} gagal` : ''}.`;
+  return success(res, done, message);
+}));
 router.get('/:participantId', authorize('admin', 'hrd', 'divisi'), validate(byParticipant), asyncHandler(async (req, res) => success(res, await service.get(req.params.participantId, req.user))));
 router.put('/:participantId', authorize('divisi'), validate({ ...byParticipant, body: schema.submitBody }),
   asyncHandler(async (req, res) => success(res, await service.submit(req.params.participantId, req.body, req.user), 'Nilai disimpan dan dikirim ke HRD untuk diverifikasi.')));

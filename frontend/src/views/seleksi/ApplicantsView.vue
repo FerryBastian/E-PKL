@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { listApplicantGroups, listApplicants } from '../../api/applicants';
 import { listMajors } from '../../api/references';
 import { listRequests } from '../../api/requests';
@@ -14,10 +14,10 @@ import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
 import TextInput from '../../components/TextInput.vue';
+import ViewToggle from '../../components/ViewToggle.vue';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { statusLabel } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
-import { useDetailSequenceStore } from '../../stores/detail-sequence';
 import ApplicantGroup from './ApplicantGroup.vue';
 
 // Bawaan per kuota: HRD menerima dan menolak dalam batas kursi tiap kuota. "Semua pelamar" adalah daftar datar lama.
@@ -66,9 +66,6 @@ function refresh() {
   refreshKey.value += 1;
   load({ quiet: true });
 }
-const sequence = useDetailSequenceStore();
-const remember = () => sequence.set(list.value.items.map((a) => a.id));
-onUnmounted(() => sequence.set());
 
 const nextInterview = (a) => (a.status === 'interview' && a.interviews[0]?.status === 'dijadwalkan' ? a.interviews[0].scheduledAt : null);
 const place = (a) => [a.application.request.division.name, a.application.request.workshop?.name].filter(Boolean).join(', ');
@@ -93,23 +90,11 @@ const place = (a) => [a.application.request.division.name, a.application.request
           class="min-w-0"
           @update:model-value="apply({ status: $event })"
         />
-        <div
-          role="group"
-          aria-label="Tampilan daftar"
-          class="mx-2 mb-2 flex shrink-0 rounded-md border border-garis p-0.5 md:mx-4 lg:mb-0"
-        >
-          <button
-            v-for="v in views"
-            :key="v.value"
-            type="button"
-            class="inline-flex h-10 items-center rounded-sm px-3 text-sm font-medium transition-colors duration-150"
-            :class="filters.view === v.value ? 'bg-primer-lembut text-primer' : 'text-teks-lembut hover:bg-permukaan-2 hover:text-teks'"
-            :aria-pressed="filters.view === v.value ? 'true' : 'false'"
-            @click="apply({ view: v.value })"
-          >
-            {{ v.label }}
-          </button>
-        </div>
+        <ViewToggle
+          :model-value="filters.view"
+          :options="views"
+          @update:model-value="apply({ view: $event })"
+        />
       </div>
       <div class="flex items-center justify-between gap-3 border-b border-garis px-4 py-3 md:hidden">
         <span class="text-sm text-teks-lembut">{{ activeFilters ? `${activeFilters} filter aktif` : 'Tanpa filter tambahan' }}</span>
@@ -254,7 +239,6 @@ const place = (a) => [a.application.request.division.name, a.application.request
             <RouterLink
               :to="{ name: 'seleksi-detail', params: { id: a.id } }"
               class="relative flex flex-col gap-1 py-4 pr-4 pl-12 hover:bg-permukaan-2"
-              @click="remember"
             >
               <span
                 class="absolute left-4 top-4 text-sm tabular-nums text-teks-samar"
@@ -341,7 +325,6 @@ const place = (a) => [a.application.request.division.name, a.application.request
                   <RouterLink
                     :to="{ name: 'seleksi-detail', params: { id: a.id } }"
                     class="font-medium text-primer underline-offset-2 hover:underline"
-                    @click="remember"
                   >
                     {{ a.nama }}
                   </RouterLink>
