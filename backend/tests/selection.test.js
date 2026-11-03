@@ -205,3 +205,82 @@ describe('penolakan', () => {
     expect((await api().post(`/api/v1/application-students/${ctx.students[1].id}/reject`).set(auth(ctx.hrd.token)).send({ alasan: 'Jurusan kurang sesuai.' })).status).toBe(200);
   });
 });
+
+describe('Master List per kuota', () => {
+  it('satu kelompok per kuota dengan sisa kursi dan jumlah per status, kuota yang masih menunggu keputusan di atas', async () => {
+    const ctx = await setup({ jumlah: 3, applicants: 3 });
+    // Kuota kedua yang semua pelamarnya sudah diputuskan.
+    const other = await prisma.placementRequest.create({
+      data: {
+        nomor: 'REQ-2099-0002', divisionId: ctx.division.id, picUserId: ctx.quota.picUserId, jumlah: 2, jenis: 'rutin', status: 'dibuka', alasan: 'x',
+        periodeMulai: d(addDays(T, 30)), periodeSelesai: d(addDays(T, 200)), batasPendaftaran: d(addDays(T, 10)),
+      },
+    });
+    await prisma.application.create({
+      data: {
+        noRegistrasi: `REG-${YEAR}-0002`, requestId: other.id, schoolId: ctx.school.id, source: 'sekolah', contactName: 'Bu Guru', contactEmail: 'guru@smk.test',
+        contactPhone: '0811', suratPengajuanFileId: (await createFile('surat_pengajuan')).id, submittedAt: new Date(),
+        students: { create: [{ noRegistrasiPeserta: `REG-${YEAR}-0002-01`, nama: 'Siswa Lain', majorId: ctx.major.id, nisnNim: '0000000099', email: 'lain@uji.test', phone: '0812', status: 'ditolak' }] },
+      },
+    });
+    await schedule(ctx, ctx.students[0].id);
+
+    const get = (query = '') => api().get(`/api/v1/application-students/groups?${query}`).set(auth(ctx.hrd.token));
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(res.body.meta).toMatchObject({ total: 2, statusCounts: { pengajuan_masuk: 2, interview: 1, ditolak: 1 } });
+    expect(res.body.data.map((g) => g.request.nomor)).toEqual(['REQ-2099-0001', 'REQ-2099-0002']);
+    expect(res.body.data[0]).toMatchObject({
+      total: 3, statusCounts: { pengajuan_masuk: 2, interview: 1 },
+      request: { jumlah: 3, terisi: 0, division: { name: 'Produksi' }, workshop: { name: 'WS Perakitan' } },
+    });
+    // Filter status menyaring kelompok, tetapi kepala kelompok tetap menghitung semua status kuota itu.
+    const interview = await get('status=interview');
+    expect(interview.body.data).toHaveLength(1);
+    expect(interview.body.data[0]).toMatchObject({ total: 1, statusCounts: { pengajuan_masuk: 2, interview: 1 } });
+    expect((await get('search=Siswa Lain')).body.data.map((g) => g.request.nomor)).toEqual(['REQ-2099-0002']);
+    const { token } = await loginAs('divisi');
+    expect((await api().get('/api/v1/application-students/groups').set(auth(token))).status).toBe(403);
+  });
+});
+
+describe('aksi massal', () => {
+  const bulk = (ctx, action, body) => api().post(`/api/v1/application-students/bulk/${action}`).set(auth(ctx.hrd.token)).send(body);
+
+  it('menjadwalkan interview beberapa pelamar sekaligus; yang sudah Interview dilaporkan gagal tanpa membatalkan yang lain', async () => {
+    const ctx = await setup({ applicants: 3 });
+    const [a, b, c] = ctx.students.map((s) => s.id);
+    await schedule(ctx, c);
+    const body = { ids: [a, b, c], scheduledAt: future(), zoomUrl: 'https://zoom.us/j/555' };
+    expect((await bulk(ctx, 'interviews', { ...body, ids: [] })).status).toBe(400);
+    expect((await bulk(ctx, 'interviews', { ...body, ids: [a, a] })).status).toBe(400);
+    expect((await bulk(ctx, 'interviews', { ...body, scheduledAt: new Date(Date.now() - 1000).toISOString() })).body.error.details[0].field).toBe('scheduledAt');
+
+    const res = await bulk(ctx, 'interviews', body);
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe('2 pelamar dijadwalkan interview dan diundang lewat email, 1 gagal.');
+    expect(res.body.data.berhasil).toEqual([a, b]);
+    expect(res.body.data.gagal).toEqual([{ id: c, nama: 'Siswa 3', message: 'Sudah berstatus Interview. Jadwal ulang dari detail pelamar.' }]);
+    const statuses = await prisma.applicationStudent.findMany({ where: { id: { in: [a, b] } }, select: { status: true } });
+    expect(statuses.map((s) => s.status)).toEqual(['interview', 'interview']);
+    const invites = await prisma.notificationOutbox.findMany({ where: { body: { contains: 'https://zoom.us/j/555' } } });
+    expect(invites.map((m) => m.recipient).sort()).toEqual(['siswa1@uji.test', 'siswa2@uji.test']);
+    expect(await prisma.auditLog.count({ where: { entity: 'application_students', action: 'status', entityId: { in: [a, b] } } })).toBe(2);
+  });
+
+  it('menolak beberapa pelamar dengan satu alasan; yang sudah diputuskan atau tidak ada dilaporkan gagal', async () => {
+    const ctx = await setup({ applicants: 3 });
+    const [a, b, c] = ctx.students.map((s) => s.id);
+    await api().post(`/api/v1/application-students/${c}/reject`).set(auth(ctx.hrd.token)).send({ alasan: 'x' });
+    expect((await bulk(ctx, 'reject', { ids: [a] })).status).toBe(400);
+
+    const res = await bulk(ctx, 'reject', { ids: [a, b, c, 999999], alasan: 'Kuota sudah terpenuhi.' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.berhasil).toEqual([a, b]);
+    expect(res.body.data.gagal.map((g) => [g.id, g.nama])).toEqual([[c, 'Siswa 3'], [999999, null]]);
+    const rows = await prisma.applicationStudent.findMany({ where: { id: { in: [a, b] } }, select: { status: true, rejectReason: true } });
+    expect(rows).toEqual([{ status: 'ditolak', rejectReason: 'Kuota sudah terpenuhi.' }, { status: 'ditolak', rejectReason: 'Kuota sudah terpenuhi.' }]);
+    const { token } = await loginAs('divisi');
+    expect((await api().post('/api/v1/application-students/bulk/reject').set(auth(token)).send({ ids: [a], alasan: 'x' })).status).toBe(403);
+  });
+});

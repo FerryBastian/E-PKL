@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import Download from '@carbon/icons/es/download/16';
 import * as applicantsApi from '../../api/applicants';
 import { downloadFile } from '../../api/files';
@@ -20,11 +20,19 @@ import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatDateTime, formatPeriod, formatTime } from '../../lib/format';
 import { applicantSteps, sourceLabels } from '../../lib/status';
+import { useDetailSequenceStore } from '../../stores/detail-sequence';
 import { useToastStore } from '../../stores/toast';
 
 const route = useRoute();
+const router = useRouter();
 const toast = useToastStore();
 const id = computed(() => Number(route.params.id));
+
+// Pindah ke pelamar sebelum/berikutnya di daftar yang sedang terbuka di belakang modal. `replace` supaya menutup modal
+// tetap kembali ke daftar, berapa kali pun HRD berpindah.
+const sequence = useDetailSequenceStore();
+const position = computed(() => sequence.ids.indexOf(id.value));
+const go = (step) => router.replace({ name: 'seleksi-detail', params: { id: sequence.ids[position.value + step] } });
 
 const page = ref({ state: 'loading', data: null });
 async function load() {
@@ -200,6 +208,33 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
     </section>
 
     <template v-else>
+      <nav
+        v-if="position >= 0 && sequence.ids.length > 1"
+        aria-label="Pelamar lain di daftar"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-garis bg-permukaan px-4 py-2"
+      >
+        <p class="text-sm tabular-nums text-teks-lembut">
+          Pelamar {{ position + 1 }} dari {{ sequence.ids.length }}{{ sequence.label ? ` di kuota ${sequence.label}` : ' di halaman daftar ini' }}
+        </p>
+        <div class="flex gap-2">
+          <BaseButton
+            compact
+            variant="secondary"
+            :disabled="position === 0"
+            @click="go(-1)"
+          >
+            Sebelumnya
+          </BaseButton>
+          <BaseButton
+            compact
+            variant="secondary"
+            :disabled="position === sequence.ids.length - 1"
+            @click="go(1)"
+          >
+            Berikutnya
+          </BaseButton>
+        </div>
+      </nav>
       <header class="flex flex-col gap-2">
         <div class="flex flex-wrap items-center gap-3">
           <StatusChip :value="a.status" />

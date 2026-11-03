@@ -28,8 +28,9 @@ export function useUrlList(fetcher, { params, limit = 20, sort }) {
   const list = ref({ state: 'loading', items: [], total: 0 });
   const pageCount = computed(() => Math.max(1, Math.ceil(list.value.total / limit)));
 
-  async function load() {
-    list.value = { ...list.value, state: 'loading' };
+  // `quiet` memuat ulang tanpa melewati keadaan memuat, supaya isi daftar (mis. kelompok yang sedang dibuka) tetap terpasang.
+  async function load({ quiet = false } = {}) {
+    if (!quiet) list.value = { ...list.value, state: 'loading' };
     try {
       const { items, meta } = await fetcher({ ...filters.value, limit, sort });
       list.value = { state: 'ready', items, total: meta.total, meta };

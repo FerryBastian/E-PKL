@@ -6,14 +6,17 @@ const id = z.coerce.number().int().positive();
 const date = z.string().refine(isDateString, { message: 'Tanggal tidak valid.' });
 
 export const idParams = z.object({ id });
-export const listApplicantsQuery = listQuery(['submittedAt', 'nama', 'status', 'createdAt'], 'submittedAt').extend({
+const listFilters = {
   status: z.enum(['pengajuan_masuk', 'interview', 'diterima', 'ditolak']).optional(),
   requestId: id.optional(),
   divisionId: id.optional(),
   schoolId: id.optional(),
   majorId: id.optional(),
   periode: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'Periode berformat YYYY-MM.' }).optional(),
-});
+};
+export const listApplicantsQuery = listQuery(['submittedAt', 'nama', 'status', 'createdAt'], 'submittedAt').extend(listFilters);
+// Urutan kelompok sudah tetap (lihat service.groups), jadi `sort` diabaikan.
+export const groupsQuery = listQuery(['submittedAt'], 'submittedAt').extend(listFilters);
 export const scheduleBody = z.object({
   scheduledAt: z.string().datetime({ offset: true, message: 'Tanggal dan jam tidak valid.' }),
   zoomUrl: z.string().trim().url({ message: 'Masukkan tautan Zoom lengkap, diawali https://.' }).max(500)
@@ -28,3 +31,7 @@ export const acceptBody = z.object({
   tanggalSelesai: date,
 });
 export const rejectBody = z.object({ alasan: z.string().trim().min(1).max(1000) });
+const bulkIds = z.array(id).min(1, { message: 'Pilih minimal satu pelamar.' }).max(100, { message: 'Maksimal 100 pelamar sekali proses.' })
+  .refine((ids) => new Set(ids).size === ids.length, { message: 'Ada pelamar yang terpilih dua kali.' });
+export const bulkScheduleBody = scheduleBody.extend({ ids: bulkIds });
+export const bulkRejectBody = rejectBody.extend({ ids: bulkIds });

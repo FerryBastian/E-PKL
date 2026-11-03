@@ -30,6 +30,45 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-03: Seleksi pelamar per kuota, aksi massal, dan pindah pelamar di detail
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna merasa Seleksi pelamar sulit dipakai saat datanya banyak. Sebelumnya semua pelamar dari semua kuota tercampur dalam satu daftar, dan setiap interview atau penolakan harus dilakukan satu per satu dari modal detail. Keputusan pengguna: tampilan dikelompokkan per kuota; fitur tambahan dipilih Claude (aksi massal dan Sebelumnya/Berikutnya di detail).
+
+**Perubahan:**
+
+- Backend (`modules/applications`):
+  - `GET /application-students/groups`: ringkasan per kuota (kursi terisi, jumlah per status), kuota yang masih punya pelamar menunggu di atas.
+  - `POST /application-students/bulk/interviews` dan `/bulk/reject`: aksi massal maksimal 100 pelamar, tiap pelamar di transaksinya sendiri, hasil berupa daftar berhasil dan gagal beserta alasannya. Interview massal hanya untuk Pengajuan Masuk.
+  - `applicants.service.js`: filter daftar dipisah ke `listWhere`; langkah jadwal dan tolak per pelamar dipisah (`scheduleOne`, `rejectOne`) supaya dipakai aksi satuan dan massal.
+- Frontend:
+  - `views/seleksi/ApplicantsView.vue`: pilihan tampilan "Per kuota" (bawaan) dan "Semua pelamar" (`tampilan=semua`); "Hapus filter" mempertahankan tampilan; daftar dimuat ulang diam-diam setelah modal ditutup.
+  - `views/seleksi/ApplicantGroup.vue` (baru): kelompok kuota yang bisa dilipat, tabel dengan kotak centang, bilah aksi massal, paginasi per kelompok.
+  - `views/seleksi/ApplicantBulkDialog.vue` (baru): dialog jadwal interview atau tolak untuk beberapa pelamar.
+  - `views/seleksi/ApplicantDetailView.vue`: navigasi "Sebelumnya/Berikutnya" dengan keterangan "Pelamar N dari M".
+  - `stores/detail-sequence.js` (baru): urutan baris yang sedang terlihat untuk navigasi detail.
+  - `lib/use-url-list.js`: `load({ quiet: true })` memuat ulang tanpa keadaan memuat.
+  - `api/applicants.js`: tiga fungsi untuk endpoint baru.
+- Dokumen: `docs/api.md`, `docs/openapi.json` (dibuat ulang), `docs/DESIGN.md` (pola Seleksi pelamar per kuota).
+
+**Verifikasi:**
+
+- Backend: 179 tes lulus, termasuk tes baru di `selection.test.js` (urutan dan jumlah per kuota, filter status, akses peran, interview massal dengan pelamar yang sudah Interview, tolak massal dengan pelamar yang sudah ditolak dan id yang tidak ada).
+- Frontend: eslint bersih, vitest lulus (22), build berhasil.
+- Playwright sebagai HRD, desktop mode terang dan HP mode gelap:
+  - 6 kelompok kuota tampil, yang pertama (REQ-2026-0005, masih ada pelamar menunggu) terbuka.
+  - Centang semua memilih 7 pelamar; bilah menampilkan "Jadwalkan interview 4" dan "Tolak 7"; dialog tolak terbuka lalu dibatalkan.
+  - Detail menampilkan "Pelamar 1 dari 10 di kuota REQ-2026-0005"; Berikutnya pindah dari `/seleksi/12` ke `/seleksi/13`; Escape kembali ke `/seleksi` dengan kelompok tetap terbuka.
+  - Tampilan "Semua pelamar" menampilkan 20 baris; tidak ada geser samping.
+  - Aksi massal tidak dikirim dari browser supaya data demo tidak berubah.
+
+**Catatan:**
+
+- Pengelompokan menghitung di server dari baris minimal (status, kuota, waktu pengajuan) semua pelamar yang cocok filter. Cukup untuk ribuan pelamar; bila jauh lebih besar, ganti dengan query `GROUP BY`.
+- Navigasi Sebelumnya/Berikutnya terbatas pada baris di halaman yang sedang terbuka (maksimal 20), tidak menyeberang ke halaman berikutnya.
+- Terima pelamar tetap satu per satu karena penempatan dan tanggal bisa berbeda per orang.
+
 ## 2026-11-03: Halaman Referensi dihapus; rencana login pengurus lewat DBIS dicatat
 
 **Ruang lingkup:** frontend | docs

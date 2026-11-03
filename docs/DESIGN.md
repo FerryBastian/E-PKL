@@ -161,6 +161,11 @@ Semua halaman daftar memakai susunan yang sama supaya kiri dan kanannya sejajar:
   - Di tabel, nomor menjadi kolom pertama "No" selebar 48px, rata kanan, angka tabular berwarna `teks-lembut`.
   - Di daftar baris dan kartu HP, nomor `text-sm teks-samar` diletakkan di kiri baris (posisi absolut, isi baris bergeser 48px, 64px mulai 768px), sehingga tata letak isinya tidak berubah. Untuk pembaca layar nomor ini disembunyikan, karena urutan daftar sudah dibacakan.
 - Tabel HRD yang lebar (Master List Pengajuan, Master Data, PKL Berjalan) boleh digulir ke samping **di dalam wadahnya sendiri**, dengan kolom nama tetap terlihat. Halaman tidak boleh ikut bergeser ke samping.
+- **Seleksi pelamar per kuota** (bawaan; "Semua pelamar" untuk daftar datar, query `tampilan=semua`):
+  - Satu kelompok per kuota yang bisa dilipat. Kepala kelompok: penempatan, nomor kuota, periode, jumlah per status (yang belum diputuskan berwarna `teks`, lainnya `teks-lembut`), dan "Terisi X dari Y kursi" dengan `SeatMeter`. Kuota penuh yang masih punya pelamar menunggu ditulis `warn` dan diberi peringatan di dalam kelompok.
+  - Kuota dengan pelamar menunggu keputusan di atas, urut pelamar terlama menunggu. Kelompok pertama terbuka; pelamar dimuat saat kelompok dibuka, 20 per halaman di dalam kelompok.
+  - Kotak centang hanya untuk Pengajuan Masuk dan Interview. Bilah di atas tabel menjadi `primer-lembut` saat ada pilihan, berisi "Jadwalkan interview N" (hanya Pengajuan Masuk), "Tolak N", dan "Batal pilih". Pelamar yang gagal diproses ditulis di peringatan `warn` dalam kelompok.
+  - Modal detail pelamar punya "Sebelumnya" dan "Berikutnya" mengikuti baris kelompok atau halaman daftar yang dibuka, dengan keterangan "Pelamar N dari M".
 - Kolom tabel dipilih dari keputusan yang diambil di tabel itu. Contoh Master List Pengajuan: status dan tanggal masuk diletakkan di awal, karena HRD memilih pelamar mana yang diproses lebih dulu.
 
 ### Halaman beranda per peran

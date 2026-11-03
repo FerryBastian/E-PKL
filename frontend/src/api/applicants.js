@@ -6,3 +6,7 @@ export const scheduleInterview = (id, body) => api(`/application-students/${id}/
 export const recordAttendance = (interviewId, body) => api(`/interviews/${interviewId}`, { method: 'PATCH', body });
 export const acceptApplicant = (id, body) => apiWithMessage(`/application-students/${id}/accept`, { method: 'POST', body });
 export const rejectApplicant = (id, alasan) => api(`/application-students/${id}/reject`, { method: 'POST', body: { alasan } });
+// Master List per kuota dan aksi massal; hasil aksi massal berisi { berhasil: [id], gagal: [{ id, nama, message }] }.
+export const listApplicantGroups = (params) => apiList(withQuery('/application-students/groups', params));
+export const bulkScheduleInterviews = (body) => apiWithMessage('/application-students/bulk/interviews', { method: 'POST', body });
+export const bulkRejectApplicants = (body) => apiWithMessage('/application-students/bulk/reject', { method: 'POST', body });

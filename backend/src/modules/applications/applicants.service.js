@@ -43,8 +43,7 @@ async function getOr404(id, db) {
 
 const placementText = (request) => [request.division.name, request.workshop?.name].filter(Boolean).join(', ');
 
-// Master List Pengajuan: satu baris per pelamar, filter periode (bulan mulai PKL), institusi, jurusan, kuota/divisi, status.
-export async function list(query) {
+function listWhere(query) {
   const where = {};
   if (query.status) where.status = query.status;
   if (query.majorId) where.majorId = query.majorId;
@@ -63,6 +62,12 @@ export async function list(query) {
       { nisnNim: { contains: query.search } },
     ];
   }
+  return where;
+}
+
+// Master List Pengajuan: satu baris per pelamar, filter periode (bulan mulai PKL), institusi, jurusan, kuota/divisi, status.
+export async function list(query) {
+  const where = listWhere(query);
   const field = query.sort.replace(/^-/, '');
   const direction = query.sort.startsWith('-') ? 'desc' : 'asc';
   const orderBy = field === 'submittedAt' ? [{ application: { submittedAt: direction } }, { id: direction }] : [{ [field]: direction }, { id: direction }];
@@ -71,6 +76,46 @@ export async function list(query) {
     statusCounts(prisma.applicationStudent, where),
   ]);
   return { items, meta: { ...pageMeta(query, total), statusCounts: counts } };
+}
+
+const OPEN = ['pengajuan_masuk', 'interview'];
+
+// Master List per kuota: satu kelompok per kuota yang punya pelamar cocok dengan filter. Kelompok yang masih punya pelamar
+// menunggu keputusan (Pengajuan Masuk, Interview) di atas, urut pelamar terlama menunggu; sisanya urut pengajuan terbaru.
+// Jumlah per status di tiap kelompok mengabaikan filter status supaya kepala kelompok selalu menunjukkan isi kuota itu.
+export async function groups(query) {
+  const where = listWhere(query);
+  const rest = { ...where };
+  delete rest.status;
+  const rows = await repository.findGroupRows(rest);
+  const byRequest = new Map();
+  for (const row of rows) {
+    const key = row.application.requestId;
+    const group = byRequest.get(key) ?? { requestId: key, total: 0, statusCounts: {}, oldestOpen: null, latest: null };
+    const at = row.application.submittedAt;
+    group.statusCounts[row.status] = (group.statusCounts[row.status] ?? 0) + 1;
+    if (!query.status || row.status === query.status) group.total += 1;
+    if (OPEN.includes(row.status) && (!group.oldestOpen || at < group.oldestOpen)) group.oldestOpen = at;
+    if (!group.latest || at > group.latest) group.latest = at;
+    byRequest.set(key, group);
+  }
+  const counts = {};
+  for (const row of rows) counts[row.status] = (counts[row.status] ?? 0) + 1;
+  const sorted = [...byRequest.values()].filter((g) => g.total > 0).sort((a, b) => {
+    if (Boolean(a.oldestOpen) !== Boolean(b.oldestOpen)) return a.oldestOpen ? -1 : 1;
+    if (a.oldestOpen) return a.oldestOpen - b.oldestOpen || a.requestId - b.requestId;
+    return b.latest - a.latest || b.requestId - a.requestId;
+  });
+  const pageItems = sorted.slice((query.page - 1) * query.limit, query.page * query.limit);
+  const ids = pageItems.map((g) => g.requestId);
+  const [requests, filled] = await Promise.all([repository.findRequests(ids), participants.countByRequests(ids)]);
+  const requestById = new Map(requests.map((r) => [r.id, r]));
+  const items = pageItems.map((g) => ({
+    request: { ...requestById.get(g.requestId), terisi: filled.get(g.requestId) ?? 0 },
+    total: g.total,
+    statusCounts: g.statusCounts,
+  }));
+  return { items, meta: { ...pageMeta(query, sorted.length), statusCounts: counts } };
 }
 
 export async function get(id) {
@@ -84,10 +129,23 @@ export async function get(id) {
 
 // Menjadwalkan interview pertama (Pengajuan Masuk → Interview) atau menjadwal ulang. Jadwal lama yang belum terlaksana
 // ditandai Dijadwal Ulang, dan undangan baru dikirim.
-export async function scheduleInterview(id, { scheduledAt, zoomUrl, catatan }, user) {
+const assertFuture = (scheduledAt) => {
   if (new Date(scheduledAt) <= new Date()) throw invalid([{ field: 'scheduledAt', message: 'Pilih jadwal yang akan datang.' }]);
+};
+
+export async function scheduleInterview(id, body, user) {
+  assertFuture(body.scheduledAt);
+  await scheduleOne(id, body, user);
+  return get(id);
+}
+
+// `onlyNew` dipakai aksi massal: jadwal ulang tetap dari detail pelamar supaya HRD melihat jadwal lamanya.
+async function scheduleOne(id, { scheduledAt, zoomUrl, catatan }, user, { onlyNew = false } = {}) {
   await prisma.$transaction(async (tx) => {
     const applicant = await getOr404(id, tx);
+    if (onlyNew && applicant.status === 'interview') {
+      throw new AppError('Sudah berstatus Interview. Jadwal ulang dari detail pelamar.', 409, 'INVALID_TRANSITION');
+    }
     if (applicant.status === 'pengajuan_masuk') {
       assertTransition(applicant.status, 'interview');
       const { count } = await repository.updateStatusIf(id, ['pengajuan_masuk'], { status: 'interview' }, tx);
@@ -119,7 +177,6 @@ export async function scheduleInterview(id, { scheduledAt, zoomUrl, catatan }, u
       createdBy: user.id,
     });
   });
-  return get(id);
 }
 
 export async function recordAttendance(interviewId, { status, catatan }, user) {
@@ -226,7 +283,12 @@ export async function accept(id, body, user) {
   return { ...(await get(id)), accepted: result };
 }
 
-export async function reject(id, { alasan }, user) {
+export async function reject(id, body, user) {
+  await rejectOne(id, body, user);
+  return get(id);
+}
+
+async function rejectOne(id, { alasan }, user) {
   await prisma.$transaction(async (tx) => {
     const applicant = await getOr404(id, tx);
     assertTransition(applicant.status, 'ditolak');
@@ -251,5 +313,29 @@ export async function reject(id, { alasan }, user) {
       });
     }
   });
-  return get(id);
 }
+
+// Aksi massal dari Master List per kuota. Setiap pelamar diproses di transaksinya sendiri dengan aturan yang sama seperti
+// aksi satuan; pelamar yang gagal (status sudah berubah, tidak ditemukan) dilaporkan tanpa membatalkan yang berhasil.
+async function eachApplicant(ids, run) {
+  const names = new Map((await repository.findNames(ids)).map((row) => [row.id, row.nama]));
+  const berhasil = [];
+  const gagal = [];
+  for (const id of ids) {
+    try {
+      await run(id);
+      berhasil.push(id);
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      gagal.push({ id, nama: names.get(id) ?? null, message: error.message });
+    }
+  }
+  return { berhasil, gagal };
+}
+
+export async function bulkSchedule({ ids, ...body }, user) {
+  assertFuture(body.scheduledAt);
+  return eachApplicant(ids, (id) => scheduleOne(id, body, user, { onlyNew: true }));
+}
+
+export const bulkReject = ({ ids, alasan }, user) => eachApplicant(ids, (id) => rejectOne(id, { alasan }, user));

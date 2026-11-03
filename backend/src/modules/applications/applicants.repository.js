@@ -44,6 +44,13 @@ export const findMany = async (where, page) => {
   ]);
   return [rows.map(toApplicant), total];
 };
+// Baris minimal untuk mengelompokkan pelamar per kuota; hanya status, kuota, dan waktu pengajuan.
+export const findGroupRows = (where) => prisma.applicationStudent.findMany({
+  where, select: { status: true, application: { select: { requestId: true, submittedAt: true } } },
+});
+export const findRequests = async (ids) => (await prisma.placementRequest.findMany({ where: { id: { in: ids } }, select: requestSelect }))
+  .map((r) => ({ ...r, periodeMulai: toDateString(r.periodeMulai), periodeSelesai: toDateString(r.periodeSelesai) }));
+export const findNames = (ids) => prisma.applicationStudent.findMany({ where: { id: { in: ids } }, select: { id: true, nama: true } });
 export const findById = async (id, db = prisma) => toApplicant(await db.applicationStudent.findUnique({ where: { id }, include: detailInclude }));
 export const updateStatusIf = (id, from, data, db) => db.applicationStudent.updateMany({ where: { id, status: { in: from } }, data });
 
