@@ -32,6 +32,7 @@ const googleNotices = {
   'google-batal': { tone: 'info', text: 'Masuk dengan Google dibatalkan.' },
   'google-gagal': { tone: 'bahaya', text: 'Masuk dengan Google gagal. Coba lagi, atau masuk dengan email dan kata sandi.' },
   'google-belum-aktif': { tone: 'info', text: 'Masuk dengan Google belum tersedia. Masuk dengan email dan kata sandi.' },
+  'google-terlalu-sering': { tone: 'warn', text: 'Terlalu banyak percobaan masuk dengan Google dari jaringan ini. Tunggu 15 menit lalu coba lagi.' },
 };
 
 // Susunan mengikuti contoh pilihan pengguna: email dan kata sandi di atas, lalu pemisah dan tombol Google. Tombol

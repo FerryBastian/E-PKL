@@ -41,10 +41,10 @@
 
 | Fitur | Alasan |
 |---|---|
-| Pencatatan absensi, izin, dan lost time harian | Ada di DBIS. E-PKL **menampilkannya** (Monitoring siswa untuk instansi, Rekap absensi untuk HRD dan Divisi) dan HRD **memvalidasi** rekap worktime per periode cut-off (bagian 8) |
+| Pencatatan absensi, izin, dan lost time harian | Ada di DBIS. E-PKL **menampilkannya** (Monitoring siswa untuk instansi; Rekap absensi untuk HRD, Divisi, dan instansi) dan HRD **memvalidasi** rekap worktime per periode cut-off (bagian 8) |
 | Penilaian berkala oleh pembimbing | Ada di DBIS, hanya ditampilkan. **Nilai akhir** diisi Divisi di E-PKL (workflow bagian 11) |
 | Surat pernyataan digital | Ada di DBIS |
-| Chat HR | Ada di DBIS |
+| Chat HR untuk siswa | Ada di DBIS. Akun instansi tidak masuk DBIS, jadi chat instansi dengan HRD ada di E-PKL (menu Chat HRD, keputusan pengguna 2026-11-03) |
 | Perhitungan dan pembayaran uang saku, pemotongan e-meterai | Belum ada aturan dan tarif **[DITUNDA]** |
 | Laporan pelanggaran untuk nurturing dan pesan siswa ke layanan HRD | Lewat DBIS (keputusan pengguna 2026-11-02) |
 
@@ -177,7 +177,7 @@ Pola per modul backend: `routes -> controller -> service -> repository`. Aturan 
 | `admin` | Akun | Kelola pengguna, peran, template, parameter (settings), lihat audit log |
 | `hrd` | Akun | Review kuota, seleksi, penempatan, master data, pembekalan, MOU, surat, monitoring |
 | `divisi` | Akun | Ajukan kebutuhan, lihat peserta divisinya sendiri di menu **Peserta divisi** (per tahap: segera selesai, sedang PKL, akan masuk, sudah selesai; hanya data kerja), ajukan dan setujui perpanjangan, usulkan rolling/perbantuan, isi nilai akhir. Data PKL (laporan Berjalan/Kunci) hanya untuk HRD dan admin (keputusan pengguna 2026-11-03) |
-| `pemohon` | Akun perwakilan instansi lewat **Masuk dengan Google** (atau email dan kata sandi), tanpa persetujuan HRD, lalu mengisi **identitas instansi** sekali | Guru, BKK, atau bagian kerja sama. Sebelum memakai aplikasi wajib menautkan akun ke satu sekolah/kampus (dicari dari sumber data sekolah/kampus atau diisi manual). Mendaftarkan siswa dari instansinya ke lowongan (banyak siswa, satu surat resmi). Mengunggah MOU instansinya untuk divalidasi HRD (halaman Identitas instansi). Semua akun dari instansi yang sama melihat seluruh pengajuan instansi itu di menu Pengajuan PKL, dan memantau siswanya yang sedang atau sudah PKL di menu **Monitoring siswa** (absensi, izin, lost time, dan penilaian dari DBIS) |
+| `pemohon` | Akun perwakilan instansi lewat **Masuk dengan Google** (atau email dan kata sandi), tanpa persetujuan HRD, lalu mengisi **identitas instansi** sekali | Guru, BKK, atau bagian kerja sama. Sebelum memakai aplikasi wajib menautkan akun ke satu sekolah/kampus (dicari dari sumber data sekolah/kampus atau diisi manual). Mendaftarkan siswa dari instansinya ke lowongan (banyak siswa, satu surat resmi). Mengunggah MOU instansinya untuk divalidasi HRD (halaman Identitas instansi). Semua akun dari instansi yang sama melihat seluruh pengajuan instansi itu di menu Pengajuan PKL, dan memantau siswanya yang sedang atau sudah PKL di menu **Monitoring siswa** (absensi, izin, lost time, dan penilaian dari DBIS) serta **Rekap absensi** (tabel per periode cut-off, hanya siswa instansinya, tanpa validasi worktime). Bertanya atau memberi kabar ke HRD lewat menu **Chat HRD** |
 
 Aturan:
 
@@ -258,6 +258,8 @@ Status `aktif` dianggap valid hanya jika hari ini berada di antara `tanggal_mula
 
 | `participant_evaluations` | participant_id (unik), aspek (JSON nama dan nilai 0–100, mengikuti `settings.evaluation_aspects`), nilai_akhir (rata-rata), catatan, status (`menunggu_verifikasi`/`perlu_perbaikan`/`siap_diunduh`; tanpa baris = Belum Dinilai), evaluated_by/at, review_note, verified_by/at, certificate_number (unik), certificate_file_id |
 | `worktime_validations` | periode (`YYYY-MM`, unik), dari, sampai, totals (JSON per peserta: worktime, lost time, total dalam menit), validated_by/at. Hanya total yang disimpan; absensi harian tetap di DBIS |
+| `message_threads` | school_id (unik: satu chat per instansi), status (`menunggu_hrd`/`ditangani`), last_message_at, handled_at/by (ditandai ditangani tanpa membalas) |
+| `messages` | thread_id, author_id, isi, created_at. Pesan tidak bisa diubah atau dihapus |
 | `placement_changes` | participant_id, jenis (`rolling`/`perbantuan`), from_division_id/from_workshop_id, to_division_id/to_workshop_id, alasan, tanggal_mulai, tanggal_selesai (perbantuan), status (`diajukan`/`disetujui_divisi`/`disetujui`/`ditolak`), requested_by, division_approved_by/at, hrd_approved_by/at, reject_reason, applied_at |
 
 Status peserta: `menunggu_data`, `data_lengkap`, `siap_mulai`, `aktif`, `selesai`, serta `mengundurkan_diri` dan `dikembalikan` **[ASUMSI]**. `is_minor` dihitung dari `tanggal_lahir` (umur kurang dari 18 tahun), hanya sebagai penanda (lihat A9 di Bagian 14).
@@ -454,6 +456,12 @@ Aturan:
   - Mode `mock` mengembalikan data contoh yang tetap sama per peserta dan tanggal, untuk pengembangan dan demo.
   - Mode `manual` menyatakan data belum tersambung (`supportsActivity: false`).
   - Mode `api` diisi setelah dokumentasi API DBIS tersedia; bila DBIS gagal dihubungi, endpoint menjawab 503 `DBIS_UNAVAILABLE`.
+- **Chat instansi dengan HRD (keputusan pengguna, 2026-11-03):** satu percakapan berkelanjutan per instansi, seperti chat biasa, tanpa topik, subjek, atau formulir. Akun instansi membukanya di menu Chat HRD dan langsung mengetik; HRD melihat satu baris per instansi di menu Pesan instansi.
+  - Semua akun instansi itu melihat dan menulis di chat yang sama; HRD (dan admin) melihat semua instansi.
+  - Pesan instansi → `menunggu_hrd`. Balasan HRD, atau tombol Tandai ditangani untuk pesan yang tidak perlu dibalas, → `ditangani`.
+  - Email hanya untuk pesan pertama sejak giliran berpindah, supaya beberapa pesan pendek beruntun tidak menjadi banyak email: ke semua HRD aktif (template `pesan-instansi`) saat chat berubah menjadi menunggu HRD, dan ke semua akun aktif instansi itu (`balasan-hrd`) saat HRD membalas chat yang menunggu.
+  - Beranda HRD punya antrean "Pesan instansi menunggu balasan". Audit log mencatat chat pertama kali dibuat dan tanda ditangani; isi pesan tersimpan di `messages`.
+- **Rekap absensi untuk instansi (keputusan pengguna, 2026-11-03):** akun instansi juga membuka menu Rekap absensi. Isinya hanya siswa instansinya (dibatasi di backend lewat `schoolId`), tanpa filter divisi dan tanpa status atau tombol validasi worktime. Nama siswa membuka detail yang sama dengan Monitoring siswa, lewat endpoint `/my/students/:id/activity`.
 - **Rencana (keputusan pengguna, 2026-11-02):** DBIS memiliki data karyawan beserta divisi dan workshopnya. Setelah tersambung, divisi dan workshop akun PIC Divisi diisi dari data karyawan itu, sehingga form kebutuhan PKL terisi otomatis. Sampai saat itu admin mengisi `users.division_id` dan `users.workshop_id` di menu Pengguna. Form kebutuhan sudah memakai kedua kolom ini, jadi sinkronisasi DBIS nanti cukup mengisi kolomnya.
 
 ---

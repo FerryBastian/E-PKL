@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/auth.js';
-import { loginLimiter, passwordResetLimiter, publicLimiter } from '../../middleware/rate-limit.js';
+import { googleLimiter, loginLimiter, passwordResetLimiter, publicLimiter } from '../../middleware/rate-limit.js';
 import { validate } from '../../middleware/validate.js';
 import { asyncHandler } from '../../utils/async-handler.js';
 import * as controller from './auth.controller.js';
@@ -16,6 +16,6 @@ router.post('/switch', authenticate, validate({ body: schema.switchBody }), asyn
 router.post('/forgot-password', passwordResetLimiter, validate({ body: schema.forgotPasswordBody }), asyncHandler(controller.forgotPassword));
 router.post('/reset-password', passwordResetLimiter, validate({ body: schema.resetPasswordBody }), asyncHandler(controller.resetPassword));
 router.get('/options', publicLimiter, asyncHandler(controller.options));
-router.get('/google', loginLimiter, asyncHandler(controller.googleStart));
-router.get('/google/callback', loginLimiter, asyncHandler(controller.googleCallback));
+router.get('/google', googleLimiter, asyncHandler(controller.googleStart));
+router.get('/google/callback', googleLimiter, asyncHandler(controller.googleCallback));
 export default router;

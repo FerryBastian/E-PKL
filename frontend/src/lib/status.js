@@ -59,6 +59,10 @@ export const statuses = {
   final: { label: 'Final', tone: 'info' },
   ditandatangani: { label: 'Ditandatangani', tone: 'sukses' },
 
+  // Chat instansi dengan HRD.
+  menunggu_hrd: { label: 'Menunggu HRD', tone: 'warn' },
+  ditangani: { label: 'Ditangani', tone: 'netral' },
+
   diperiksa: { label: 'Diperiksa', tone: 'info' },
   terkirim: { label: 'Terkirim', tone: 'sukses' },
 

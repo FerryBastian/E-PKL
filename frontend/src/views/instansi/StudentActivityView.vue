@@ -14,15 +14,18 @@ import StatusChip from '../../components/StatusChip.vue';
 import { formatDate, formatDateTime, formatNumber, formatPeriod } from '../../lib/format';
 import { statusLabel } from '../../lib/status';
 import { today } from '../../lib/today';
+import { useAuthStore } from '../../stores/auth';
 
 // Aktivitas satu peserta (DESIGN.md bagian 5): absensi, izin, worktime/lost time, dan penilaian per bulan, dibaca langsung
-// dari DBIS saat dibuka dan tidak disimpan. Dipakai akun instansi (Monitoring siswa) dan staf (Rekap absensi, rute
-// absensi-detail). Bulan dipilih lewat query ?bulan=YYYY-MM.
+// dari DBIS saat dibuka dan tidak disimpan. Dipakai akun instansi (Monitoring siswa dan Rekap absensi) dan staf (Rekap
+// absensi, rute absensi-detail). Instansi selalu memakai endpoint siswanya sendiri. Bulan dipilih lewat query ?bulan=YYYY-MM.
 const route = useRoute();
 const router = useRouter();
+const auth = useAuthStore();
 const page = ref({ state: 'loading', data: null, message: '' });
-const forStaff = route.name === 'absensi-detail';
-const listRoute = forStaff ? 'absensi' : 'monitoring-siswa';
+const fromRecap = route.name === 'absensi-detail';
+const forStaff = fromRecap && !auth.hasRole('pemohon');
+const listRoute = fromRecap ? 'absensi' : 'monitoring-siswa';
 
 async function load() {
   page.value = { ...page.value, state: 'loading' };

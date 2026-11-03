@@ -212,13 +212,35 @@ const routes = [
     path: '/absensi',
     name: 'absensi',
     component: () => import('../views/absensi/AttendanceRecapView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi'], title: 'Rekap absensi' },
+    meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi', 'pemohon'], title: 'Rekap absensi' },
     children: [
       {
         path: '/absensi/:id(\\d+)',
         name: 'absensi-detail',
         component: () => import('../views/instansi/StudentActivityView.vue'),
-        meta: { roles: ['admin', 'hrd', 'divisi'], modalTitle: 'Absensi peserta', menu: 'absensi' },
+        meta: { roles: ['admin', 'hrd', 'divisi', 'pemohon'], modalTitle: 'Absensi peserta', menu: 'absensi' },
+      },
+    ],
+  },
+  // Chat instansi dengan HRD: instansi langsung membuka percakapannya; HRD memilih instansi di daftar, lalu percakapan
+  // (rute anak) tampil di panel kanan, bukan modal.
+  {
+    path: '/pesan-hrd',
+    name: 'pesan-hrd',
+    component: () => import('../views/pesan/InstitutionChatView.vue'),
+    meta: { layout: 'app', roles: ['pemohon'], title: 'Chat HRD' },
+  },
+  {
+    path: '/pesan-instansi',
+    name: 'pesan-instansi',
+    component: () => import('../views/pesan/MessageThreadsView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Pesan instansi' },
+    children: [
+      {
+        path: '/pesan-instansi/:id(\\d+)',
+        name: 'pesan-instansi-detail',
+        component: () => import('../views/pesan/MessageThreadView.vue'),
+        meta: { roles: ['admin', 'hrd'], menu: 'pesan-instansi' },
       },
     ],
   },

@@ -1,0 +1,10 @@
+Subjek: Balasan HRD untuk {{instansi}}
+
+Halo {{name}},
+
+{{pengirim}} dari HRD membalas pesan {{instansi}} di E-PKL:
+
+{{isi}}
+
+Baca dan balas di E-PKL:
+{{url}}

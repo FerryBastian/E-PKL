@@ -195,7 +195,7 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
     - Daftar baru muncul setelah semua antrean selesai dimuat ("Memuat antrean…" sebelumnya), supaya kartu tidak muncul lalu hilang. Antrean yang gagal dimuat tetap tampil dengan Coba lagi.
     - Bila semua kosong, beranda menampilkan satu kartu `sukses-latar` "Semua beres" dan kalimat pembuka tidak mengulanginya.
   - Antrean per peran:
-    - HRD/admin (13): perpanjangan menunggu HRD, pelamar baru, tahap interview, dokumen menunggu verifikasi, data lengkap belum diundang pembekalan, kebutuhan menunggu review, disetujui belum dibuka, nilai akhir menunggu verifikasi, rolling/perbantuan menunggu HRD, rekap absensi belum divalidasi (tiga periode terakhir), MOU dari instansi menunggu validasi, MOU berakhir dalam 90 hari, dan pesan keluar gagal.
+    - HRD/admin (14): perpanjangan menunggu HRD, pelamar baru, tahap interview, dokumen menunggu verifikasi, data lengkap belum diundang pembekalan, kebutuhan menunggu review, disetujui belum dibuka, nilai akhir menunggu verifikasi, rolling/perbantuan menunggu HRD, rekap absensi belum divalidasi (tiga periode terakhir), MOU dari instansi menunggu validasi, pesan instansi menunggu balasan, MOU berakhir dalam 90 hari, dan pesan keluar gagal.
     - Divisi (7): perpanjangan menunggu persetujuan, rolling/perbantuan menunggu persetujuan divisinya, peserta selesai dalam 14 hari, peserta menunggu nilai akhir, nilai perlu diperbaiki, kebutuhan perlu revisi, dan draft belum diajukan.
     - Pemohon tetap tanpa beranda antrean (berandanya Pengajuan PKL).
 - Pengajuan PKL untuk pemohon: daftar pengajuan instansi (nomor, penempatan, jumlah siswa per status, tanggal, dan nama pengaju), dibagi oleh semua akun dari instansi yang sama. Tombol Daftarkan siswa membuka Lowongan PKL.
@@ -205,7 +205,7 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
     - Kiri: form nilai per aspek (angka 0–100 rata kanan di kolom 128px), kotak rata-rata yang langsung terhitung, catatan, lalu "Kirim ke HRD". Bagi HRD, bagian ini menjadi daftar aspek dengan batang nilai.
     - Kanan: verifikasi dan sertifikat. Tombol "Verifikasi dan terbitkan sertifikat" nonaktif sampai PKL selesai; ada juga "Kembalikan ke Divisi" (dialog alasan) dan Unduh sertifikat.
   - Halaman status siswa menampilkan kartu `sukses-latar` "Sertifikat PKL siap diunduh" dengan tautan unduh PDF.
-- **Rekap absensi** (`/absensi`, HRD dan Divisi):
+- **Rekap absensi** (`/absensi`, HRD, Divisi, dan instansi):
   - Kontrol: pemilih periode cut-off (tombol sebelum/sesudah dan select "Cut-off November 2026"), filter divisi (HRD), dan pencarian.
   - Status validasi tampil sebagai pita berwarna: `sukses-latar` bila sudah divalidasi (dengan "Validasi ulang"), `warn-latar` bila periode sudah berakhir dan belum divalidasi (dengan tombol Validasi).
   - Tabel mendatar digulir di dalam wadahnya (`relative min-w-0 overflow-x-auto`, supaya halaman tidak ikut bergeser).
@@ -213,6 +213,7 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
     - Satu kolom 36px per tanggal (angka dan hari); sel kode berupa huruf di atas latar warna status (H, T, PA, S, I, K, A; Minggu `permukaan-2`), dengan keterangan kode di atas tabel dan teks pembaca layar per sel.
     - Kolom terakhir: Worktime, Lost time, dan Total dalam jam satu desimal.
   - Nama peserta membuka modal Absensi peserta (komponen yang sama dengan Monitoring siswa).
+  - Akun instansi: menu ketiga, setelah Monitoring siswa. Hanya siswa instansinya, tanpa kolom asal sekolah, filter divisi, dan pita validasi. Teks memakai "siswa", bukan "peserta".
   - Kalender di Monitoring siswa dan Absensi peserta: Sabtu hari kerja, hanya Minggu yang libur. Kotak rekap: Kehadiran, Hadir tepat waktu, Terlambat/pulang awal, Izin/sakit/kegiatan, Alfa, dan Worktime (terjadwal − lost time).
 - **Rolling dan perbantuan** (`/rolling`, Divisi dan HRD):
   - Daftar memakai tab status, filter jenis, dan tabel bernomor. Penanda "Menunggu Anda" muncul pada usulan yang perlu tindakan akun ini.
@@ -231,6 +232,13 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
   - Tolak membuka dialog kecil dengan alasan wajib yang dikirim ke instansi. MOU ditolak menampilkan pemeriksa dan alasannya, tanpa tombol aksi.
   - Daftar sekolah memakai status ringkas `menunggu_validasi`.
   - Beranda HRD punya antrean "MOU dari instansi menunggu validasi" (`warn`).
+- **Chat instansi dengan HRD**, seperti aplikasi chat pada umumnya (permintaan pengguna 2026-11-03), sehingga berbeda dari pola halaman daftar dan modal detail:
+  - Instansi: menu terakhir **Chat HRD** (`/pesan-hrd`) langsung membuka satu chat dengan HRD dalam kartu setinggi layar (dikurangi bilah atas dan jarak `main`, lebar maksimal 1024px). Tanpa daftar, formulir, topik, atau subjek. Kepala berisi "HRD" dan keterangan bahwa semua akun instansi melihat chat ini. Chat kosong berisi ajakan menulis.
+  - HRD: menu **Pesan instansi** (`/pesan-instansi`, kelompok Mitra sekolah). Dua panel yang menggulir isinya sendiri: daftar instansi 384px di kiri dan chat terbuka di kanan (rute anak `/pesan-instansi/:id`, bukan modal). Di bawah 1024px hanya satu panel tampil, dan kembali ke daftar lewat tombol Kembali di bilah atas. Panel kanan tanpa chat berisi ikon chat dan penjelasan singkat.
+  - Daftar instansi: pencarian nama instansi dan tombol filter (Semua, Perlu dibalas, Ditangani) dengan jumlahnya. Tanpa nomor baris. Satu baris per instansi berisi avatar inisial, nama instansi, waktu pesan terakhir (jam untuk hari ini, "Kemarin", lalu tanggal), dan cuplikan pesan terakhir dengan pengirimnya. Chat yang perlu dibalas ditebalkan dengan titik `primer`; yang terbuka berlatar `primer-lembut`.
+  - Kepala chat HRD: nama instansi (tautan ke detail sekolah) dan tombol Tandai ditangani selama chat menunggu HRD. Pesan dikelompokkan per hari dengan label tengah (Hari ini, Kemarin, tanggal panjang).
+  - Gelembung: pihak akun ini di kanan berlatar `primer` dengan teks `di-primer`, pihak lain di kiri berlatar `permukaan` bergaris. Lebar maksimal 85% (70% mulai 768px), sudut 8px dengan sudut 4px di sisi penulis pada pesan pertama tiap rangkaian. Nama penulis ditulis di awal rangkaian kecuali pesan sendiri (satu pihak bisa terdiri dari beberapa akun), dan jam di kanan bawah.
+  - Kolom ketik di bawah: textarea satu baris yang tumbuh sampai 160px dan tombol Kirim berikon 44px. Dengan keyboard fisik Enter mengirim dan Shift+Enter baris baru; di layar sentuh Enter tetap baris baru. Chat turun ke pesan terbaru saat dibuka dan setelah mengirim, dan mengambil pesan baru setiap 15 detik selama tab terlihat.
 - **Monitoring siswa (instansi)**, `/monitoring-siswa`, menu kedua akun pemohon:
   - Daftar: tab Sedang PKL / Selesai dengan jumlah, pencarian nama atau kode, lalu grid kartu (satu kolom di HP, dua mulai 768px, tiga mulai 1280px). Kartu berisi nama, kode peserta, penempatan, periode, dan batang kemajuan "Hari ke-76 dari 86" (`primer`; `sukses` bila selesai). Seluruh kartu adalah tautan ke detail.
   - Detail (`/monitoring-siswa/:id?bulan=YYYY-MM`):

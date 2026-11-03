@@ -22,6 +22,7 @@ import evaluationsRoutes from './modules/evaluations/evaluations.routes.js';
 import attendanceRoutes from './modules/attendance/attendance.routes.js';
 import placementChangesRoutes from './modules/placement-changes/placement-changes.routes.js';
 import studentMonitoringRoutes from './modules/student-monitoring/student-monitoring.routes.js';
+import { institutionMessagesRouter, staffMessagesRouter } from './modules/messages/messages.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
 
 const router = Router();
@@ -56,8 +57,10 @@ export const mounts = [
   ['/evaluations', evaluationsRoutes],
   ['/attendance', attendanceRoutes],
   ['/placement-changes', placementChangesRoutes],
+  ['/institution-messages', staffMessagesRouter],
   // Harus sebelum '/my' supaya tidak tertangkap router identitas instansi.
   ['/my/students', studentMonitoringRoutes],
+  ['/my/messages', institutionMessagesRouter],
   ['/my', institutionsRoutes],
 ];
 for (const [path, mounted] of mounts) router.use(path, mounted);

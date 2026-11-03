@@ -8,6 +8,7 @@ import * as authRepository from '../src/modules/auth/auth.repository.js';
 import * as files from '../src/modules/files/files.service.js';
 import * as institutions from '../src/modules/institutions/institutions.service.js';
 import * as letters from '../src/modules/letters/letters.service.js';
+import * as messages from '../src/modules/messages/messages.service.js';
 import { renderLetterPdf } from '../src/modules/letters/letters.pdf.js';
 import * as orientations from '../src/modules/orientations/orientations.service.js';
 import * as extensions from '../src/modules/participants/extensions.service.js';
@@ -275,6 +276,17 @@ export async function seedDemoData(password) {
   }
 }
 
+// Chat instansi dengan HRD: SMK Contoh sudah dibalas HRD, SMK Negeri 2 Sukamaju menunggu balasan (antrean beranda HRD).
+async function setupMessages(schoolUsers, hrd) {
+  const contoh = await messages.send('Selamat pagi, Bapak/Ibu HRD. Raka Aditya Pratama ada ujian praktik di sekolah Kamis dan Jumat minggu depan. Apakah boleh izin dua hari?', schoolUsers.contoh);
+  await messages.send('Surat dari sekolah sudah kami siapkan.', schoolUsers.contoh);
+  await messages.reply(contoh.id, 'Boleh. Izin kami catat sebagai kegiatan sekolah. Mohon Raka tetap mengajukan izin lewat DBIS dan melampirkan suratnya.', hrd);
+  await messages.send('Baik, terima kasih.', schoolUsers.contoh);
+  await messages.markHandled(contoh.id, hrd);
+
+  await messages.send('MOU kami berakhir dalam dua bulan. Kapan kami bisa bertemu untuk membahas perpanjangannya?', schoolUsers.sukamaju);
+}
+
 async function run(password) {
   if (await prisma.placementRequest.count()) {
     console.log('Data demo dilewati: database sudah berisi pengajuan kebutuhan.');
@@ -479,6 +491,8 @@ async function run(password) {
   await authRepository.createSecureToken({
     tokenHash: hashToken(statusToken), purpose: 'status_pengajuan', subjectType: 'application_student', subjectId: keisha.id, expiresAt: new Date(Date.now() + 365 * 86400000),
   });
+  await setupMessages(schoolUsers, hrd);
+
   // Alamat demo (.test) tidak nyata: email yang masih antre ditandai terkirim supaya worker tidak mengirimnya lewat SMTP.
   await prisma.notificationOutbox.updateMany({ where: { status: 'pending' }, data: { status: 'sent', sentAt: new Date() } });
   const appUrl = process.env.APP_BASE_URL || 'http://localhost:5190';

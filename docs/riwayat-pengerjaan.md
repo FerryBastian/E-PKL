@@ -30,6 +30,121 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-03: Chat HRD disederhanakan menjadi satu chat per instansi
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna menilai formulir pesan baru (topik, siswa terkait, subjek, isi) terlalu banyak dan meminta chat yang sederhana seperti aplikasi chat biasa. Pengguna memilih satu chat berkelanjutan per instansi: instansi langsung mengetik, dan HRD melihat satu baris per instansi.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261103090000_pesan_instansi/migration.sql`: migration fitur ini (belum di-commit) ditulis ulang.
+  - `message_threads.school_id` unik.
+  - Status hanya `menunggu_hrd`/`ditangani`, ditambah `handled_at/by`.
+  - Topik, subjek, siswa terkait, pembuat, dan penutup dihapus beserta enum `message_topic`.
+  - Database dev dan test dibersihkan dari migration lama (hanya tabel dan enum pesan, ditambah baris `_prisma_migrations`-nya) lalu migration baru diterapkan.
+- `backend/src/modules/messages/`: `GET`/`POST /my/messages` (chat instansi akun ini, dibuat saat pesan pertama). `GET /institution-messages`, `GET /:id`, `POST /:id/replies`, dan `POST /:id/handled` untuk HRD. Email hanya untuk pesan pertama sejak giliran berpindah.
+- `backend/src/modules/notifications/templates/pesan-instansi.txt`, `balasan-hrd.txt`: tanpa topik dan subjek.
+- `backend/tests/messages.test.js`: ditulis ulang untuk satu chat per instansi, pembagian antarakun instansi, akses peran, email sekali per giliran, dan tanda ditangani.
+- `backend/prisma/seed-demo.js`: dua chat contoh (ditangani, menunggu HRD).
+- `frontend/src/views/pesan/InstitutionChatView.vue` (baru): halaman Chat HRD untuk instansi, langsung berisi chat.
+- `frontend/src/views/pesan/MessageThreadView.vue`: panel chat untuk kedua sisi. Kepala chat instansi berisi "HRD", sedangkan kepala chat HRD berisi nama instansi dan tombol Tandai ditangani.
+- `frontend/src/views/pesan/MessageThreadsView.vue`: khusus HRD. Dialog Tulis pesan, topik, dan subjek dihapus, dan daftar berisi satu baris per instansi.
+- `frontend/src/api/messages.js`, `frontend/src/router/index.js`, `frontend/src/lib/navigation.js`, `frontend/src/lib/status.js`, `frontend/src/views/HomeView.vue`:
+  - Endpoint baru.
+  - `/pesan-hrd` tanpa rute anak.
+  - Menu "Chat HRD".
+  - Status `ditangani` (label topik dihapus).
+  - Antrean beranda menampilkan nama instansi dan cuplikan pesan.
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`, `docs/api.md`, `docs/openapi.json`: model data, keputusan, tampilan, dan endpoint.
+
+**Verifikasi:** `npx vitest run` di backend: 190 lulus, 0 gagal (27 file). Frontend: 22 lulus. Lint backend dan frontend bersih, `npx vite build` berhasil. Dicek di browser sebagai `sekolah@epkl.test` dan `hrd@epkl.test` pada 1440×900 dan 390×844: tidak ada gulir samping dan tidak ada galat halaman. Kirim pesan instansi diuji dengan respons tiruan (Playwright `page.route`): isi dua baris terkirim, gelembung muncul di bawah, dan kolom kosong kembali. Database tidak berubah dan tidak ada email di outbox.
+
+**Catatan:** dua chat contoh di database dev dimasukkan langsung lewat Prisma tanpa outbox, karena SMTP dev aktif. Tautan email lama `/pesan-hrd/:id` tidak dipakai lagi; email balasan sekarang menaut ke `/pesan-hrd`.
+
+## 2026-11-03: Batas masuk tidak menghitung login berhasil, dan Masuk dengan Google punya jatah sendiri
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna tertahan dengan layar JSON "Terlalu banyak percobaan masuk" saat kembali dari Google. Pemicunya login berulang dari skrip uji browser di mesin yang sama, tetapi akarnya ada di desainnya:
+- Login email/sandi, mulai Google, dan callback Google berbagi satu jatah 10 per 15 menit per IP.
+- Login yang berhasil ikut dihitung, dan satu kali Masuk dengan Google memakai dua permintaan.
+- Akun-akun instansi di balik satu IP sekolah bisa saling mengunci.
+- Penolakan di callback Google tampil sebagai JSON mentah, bukan halaman.
+
+**Perubahan:**
+
+- `backend/src/middleware/rate-limit.js`: `build` menerima opsi tambahan. `loginLimiter` hanya menghitung percobaan gagal (`skipSuccessfulRequests`). `googleLimiter` baru (30 per 15 menit) mengalihkan ke `/masuk?alasan=google-terlalu-sering`.
+- `backend/src/modules/auth/auth.routes.js`: `/auth/google` dan `/auth/google/callback` memakai `googleLimiter`.
+- `frontend/src/views/public/LoginView.vue`: pesan untuk `google-terlalu-sering`.
+- `backend/tests/rate-limit.test.js` (baru): 12 login berhasil tetap diterima dan percobaan gagal ke-11 ditolak 429; callback Google ke-31 dialihkan ke halaman Masuk.
+- `backend/scripts/openapi.js`, `docs/openapi.json`, `docs/keamanan.md`: keterangan batas yang baru.
+
+**Verifikasi:** `npx vitest run` di backend: 190 lulus, 0 gagal (27 file). `npm run lint` backend dan `npx eslint src` frontend bersih. Server dev memuat ulang setelah perubahan (penghitung di memori ikut kosong), dan `GET /auth/google/callback` tidak lagi menjawab 429.
+
+**Catatan:** penghitung limiter disimpan di memori proses, jadi kosong setiap kali server dimulai ulang. Bila nanti backend berjalan lebih dari satu instance, perlu store bersama (mis. Redis).
+
+## 2026-11-03: Tampilan Pesan instansi bergaya aplikasi chat
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna meminta tampilan pesan seperti aplikasi messenger pada umumnya, bukan daftar dengan modal detail. Polanya umum untuk aplikasi chat, dengan warna dan komponen E-PKL sendiri.
+
+**Perubahan:**
+
+- `frontend/src/views/pesan/MessageThreadsView.vue`: ditulis ulang menjadi dua panel setinggi layar, yaitu daftar percakapan di kiri dan percakapan terbuka di kanan lewat `RouterView`, menggantikan `DetailOutlet`. Di bawah 1024px hanya satu panel yang tampil. Ada filter status berupa tombol, pencarian, avatar inisial instansi (HRD), waktu singkat, cuplikan pesan terakhir, dan penanda percakapan yang menunggu akun ini. Filter selalu kembali ke rute daftar.
+- `frontend/src/views/pesan/MessageThreadView.vue`: ditulis ulang menjadi panel chat. Gelembung kanan/kiri per pihak, label per hari, nama penulis per rangkaian, kolom ketik yang tumbuh (Enter kirim dengan keyboard fisik), gulir otomatis ke pesan terbaru, dan pengambilan pesan baru setiap 15 detik selama tab terlihat. Perubahan memancarkan `changed` supaya daftar ikut diperbarui.
+- `frontend/src/lib/format.js`: `formatClock` (jam tanpa WIB) dan `dateKey` (tanggal kalender WIB).
+- `frontend/src/router/index.js`: `modalTitle` dihapus dari rute percakapan karena tidak lagi dibuka sebagai modal.
+- `docs/DESIGN.md`: bagian Pesan instansi ke HRD ditulis ulang sesuai tata letak chat.
+
+**Verifikasi:** `npx eslint src` bersih, `npx vitest run` di frontend 22 lulus, `npx vite build` berhasil. Dicek di browser sebagai `sekolah@epkl.test` dan `hrd@epkl.test` pada 1440×900 dan 390×844: tinggi halaman pas layar tanpa gulir samping, dan tidak ada galat halaman. Pengiriman diuji dengan respons tiruan (Playwright `page.route`, permintaan tidak sampai ke backend): Shift+Enter menambah baris dan kolom tumbuh, Enter mengirim isi dua baris, gelembung baru muncul di bawah dengan gulir ke bawah, dan kolom kosong kembali dengan fokus tetap di kolom.
+
+**Catatan:** backend tidak berubah. Pengambilan pesan baru memakai polling 15 detik, bukan koneksi real-time.
+
+## 2026-11-03: Pesan instansi ke HRD
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna meminta fitur kontak HRD supaya instansi bisa menghubungi HRD, dan memilih bentuk pesan masuk di E-PKL (percakapan tercatat) dibanding form email atau kartu kontak. Chat HR di DBIS hanya untuk siswa; akun instansi tidak masuk DBIS.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261103090000_pesan_instansi/migration.sql`: enum `message_topic` dan `message_thread_status`, tabel `message_threads` (percakapan per instansi, siswa terkait opsional) dan `messages`.
+- `backend/src/modules/messages/` (baru): daftar, detail, pesan baru (instansi), balas, dan tandai selesai. Cakupan instansi lewat `schoolId`, status mengikuti pengirim terakhir, balasan membuka lagi percakapan yang selesai, email ke pihak lain lewat outbox, serta audit `create` dan `close`.
+- `backend/src/routes.js`: mount `/my/messages` (pemohon) dan `/institution-messages` (admin, hrd).
+- `backend/src/modules/notifications/templates/pesan-instansi.txt`, `balasan-hrd.txt` (baru): email ke HRD dan ke akun instansi.
+- `backend/tests/messages.test.js` (baru): cakupan per instansi, validasi siswa terkait, akun tanpa instansi, perpindahan status, email ke penerima yang benar, dan akses peran.
+- `backend/prisma/seed-demo.js`: tiga percakapan contoh (dibalas, menunggu HRD, selesai) lewat service.
+- `frontend/src/api/messages.js`, `frontend/src/views/pesan/MessageThreadsView.vue`, `MessageThreadView.vue` (baru): daftar dengan tab status, filter topik, dan pencarian; dialog Tulis pesan ke HRD; modal percakapan dengan form balasan dan Tandai selesai. Halaman yang sama dipakai instansi dan HRD.
+- `frontend/src/router/index.js`, `frontend/src/lib/navigation.js`, `frontend/src/lib/status.js`: rute `/pesan-hrd` dan `/pesan-instansi` beserta detailnya, menu Pesan ke HRD (pemohon) dan Pesan instansi (Mitra sekolah), label status `menunggu_hrd`/`dibalas`, dan label topik.
+- `frontend/src/views/HomeView.vue`: antrean HRD "Pesan instansi menunggu balasan" (14 antrean).
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`, `docs/api.md`, `docs/openapi.json`: ruang lingkup, peran pemohon, model data, keputusan, tampilan, dan endpoint. `openapi.json` dibuat ulang.
+
+**Verifikasi:** `npx vitest run` di backend: 188 lulus, 0 gagal (26 file). `npx vitest run` di frontend: 22 lulus. `npm run lint` backend dan `npx eslint src` frontend bersih, `npx vite build` berhasil. Migration diterapkan ke database dev dengan `prisma migrate deploy`. Dicek di browser sebagai `sekolah@epkl.test` dan `hrd@epkl.test` (lebar 1440px dan 390px): daftar, modal percakapan, dialog tulis pesan, dan antrean beranda HRD tampil tanpa galat konsol, dan halaman tidak bergeser ke samping. Kontras teks di latar pesan HRD (`primer-lembut`) terendah 6,54:1.
+
+**Catatan:**
+- Database dev diisi tiga percakapan contoh langsung lewat Prisma tanpa outbox, karena SMTP di `.env` dev aktif. Fungsi `setupMessages` di seed demo baru berjalan pada database kosong dan belum dijalankan.
+- Pengiriman dan balasan lewat browser tidak dicoba supaya tidak ada email sungguhan yang terkirim. Alur itu dicakup tes backend.
+
+## 2026-11-03: Rekap absensi untuk akun instansi
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna meminta menu Rekap absensi juga terlihat oleh instansi. Sebelumnya instansi hanya bisa melihat absensi lewat Monitoring siswa, dengan membuka siswa satu per satu. Tabel ringkas per periode cut-off hanya ada untuk HRD dan Divisi.
+
+**Perubahan:**
+
+- `backend/src/modules/attendance/attendance.routes.js`: `GET /attendance/recap` sekarang juga untuk `pemohon`. Validasi, antrean validasi, dan detail peserta staf tetap hanya untuk peran sebelumnya.
+- `backend/src/modules/attendance/attendance.service.js`: cakupan `pemohon` memakai `schoolId` akunnya, filter `divisionId` hanya berlaku untuk admin/HRD, dan `validation` selalu `null` untuk pemohon.
+- `backend/tests/attendance.test.js`: tes baru untuk instansi. Hanya siswa sekolahnya yang tampil, filter divisi diabaikan, status validasi tersembunyi, sedangkan validasi, antrean validasi, dan detail staf menjawab 403.
+- `frontend/src/lib/navigation.js`, `frontend/src/router/index.js`: menu dan rute Rekap absensi (beserta modal detail) dibuka untuk pemohon, ditaruh setelah Monitoring siswa.
+- `frontend/src/views/absensi/AttendanceRecapView.vue`: untuk instansi, teks pengantar memakai nama sekolahnya dan kata "siswa", serta kolom Asal sekolah disembunyikan. Filter divisi dan tombol validasi sudah tersembunyi untuk non-HRD.
+- `frontend/src/views/instansi/StudentActivityView.vue`: bila dibuka instansi dari rekap, detail mengambil data dari `/my/students/:id/activity` (sama dengan Monitoring siswa) dan tombol kembali menuju Rekap absensi.
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`, `docs/api.md`, `docs/openapi.json`: keputusan, tampilan, dan peran endpoint diperbarui. `openapi.json` dibuat ulang dengan `npm run docs:openapi`.
+
+**Verifikasi:** `npx vitest run` di backend: 185 lulus, 0 gagal (25 file). `npm run lint` backend dan `npx eslint src` frontend bersih, `npx vite build` berhasil. Dicek di browser sebagai `sekolah@epkl.test`: menu Rekap absensi muncul, tabel hanya berisi dua siswa SMK Contoh tanpa kolom asal sekolah, filter divisi, dan pita validasi, detail siswa terbuka di modal, dan pada lebar 390px halaman tidak bergeser ke samping.
+
 ## 2026-11-03: Menu Peserta divisi untuk akun Divisi
 
 **Ruang lingkup:** backend | frontend | docs

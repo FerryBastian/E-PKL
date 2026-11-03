@@ -10,7 +10,8 @@ import { mounts } from '../src/routes.js';
 export const OUTPUT = fileURLToPath(new URL('../../docs/openapi.json', import.meta.url));
 
 const LIMITS = {
-  loginLimiter: '10 percobaan per 15 menit',
+  loginLimiter: '10 percobaan gagal per 15 menit',
+  googleLimiter: '30 permintaan per 15 menit',
   passwordResetLimiter: '5 permintaan per 15 menit',
   publicLimiter: '60 permintaan per menit',
   applyLimiter: '10 pengajuan per 15 menit',

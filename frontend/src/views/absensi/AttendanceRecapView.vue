@@ -21,10 +21,17 @@ import { useToastStore } from '../../stores/toast';
 
 // Rekap absensi dari DBIS per periode cut-off (workflow bagian 8–10): satu baris per peserta, kolom per tanggal periode
 // (26 bulan sebelumnya sampai 25), lalu worktime terjadwal, lost time, dan total. HRD memvalidasi periode yang sudah
-// berakhir sebagai acuan uang saku; Divisi hanya melihat peserta divisinya. Nama peserta membuka detail absensi (modal).
+// berakhir sebagai acuan uang saku; Divisi hanya melihat peserta divisinya, dan instansi hanya siswanya (tanpa validasi).
+// Nama peserta membuka detail absensi (modal).
 const auth = useAuthStore();
 const toast = useToastStore();
 const isStaff = auth.hasRole('admin', 'hrd');
+const isInstitution = auth.hasRole('pemohon');
+const intro = isStaff
+  ? 'Rekap absensi dari DBIS per periode cut-off. Total = worktime terjadwal − lost time. Validasi periode yang sudah berakhir sebagai acuan uang saku.'
+  : isInstitution
+    ? `Rekap absensi siswa ${auth.user?.school?.name ?? 'instansi Anda'} dari DBIS per periode cut-off. Buka nama siswa untuk melihat absensi hariannya.`
+    : 'Rekap absensi peserta divisi Anda dari DBIS per periode cut-off. Buka nama peserta untuk melihat absensi hariannya.';
 const LIMIT = 20;
 
 const { filters, list, pageCount, offset, load, apply } = useUrlList(
@@ -100,11 +107,7 @@ async function validate() {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro
-      :description="isStaff
-        ? 'Rekap absensi dari DBIS per periode cut-off. Total = worktime terjadwal − lost time. Validasi periode yang sudah berakhir sebagai acuan uang saku.'
-        : 'Rekap absensi peserta divisi Anda dari DBIS per periode cut-off. Buka nama peserta untuk melihat absensi hariannya.'"
-    />
+    <PageIntro :description="intro" />
 
     <section
       aria-label="Rekap absensi"
@@ -274,7 +277,7 @@ async function validate() {
           v-if="!list.items.length"
           class="px-4 text-base text-teks-lembut md:px-6"
         >
-          Tidak ada peserta dengan periode PKL di dalam periode cut-off ini.
+          Tidak ada {{ isInstitution ? 'siswa' : 'peserta' }} dengan periode PKL di dalam periode cut-off ini.
         </p>
         <!-- min-w-0 dan relative: tanpa itu tabel (dan teks sr-only absolut di selnya) ikut melebarkan halaman ke samping. -->
         <div
@@ -300,6 +303,7 @@ async function validate() {
                   Nama
                 </th>
                 <th
+                  v-if="!isInstitution"
                   scope="col"
                   class="min-w-44 border-b border-garis bg-permukaan-2 px-3 py-2 font-medium"
                 >
@@ -368,7 +372,10 @@ async function validate() {
                   </RouterLink>
                   <span class="block text-xs text-teks-lembut">{{ [row.division.name, row.workshop?.name].filter(Boolean).join(', ') }}</span>
                 </th>
-                <td class="border-b border-garis px-3 py-2 text-teks">
+                <td
+                  v-if="!isInstitution"
+                  class="border-b border-garis px-3 py-2 text-teks"
+                >
                   {{ row.school.name }}
                 </td>
                 <td class="whitespace-nowrap border-b border-garis px-3 py-2 tabular-nums text-teks">

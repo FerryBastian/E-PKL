@@ -9,6 +9,8 @@ import { expiringMou, pendingMou } from '../api/schools';
 import { listEvaluations } from '../api/evaluations';
 import { apiList } from '../api/client';
 import { listPlacementChanges } from '../api/placement-changes';
+import { listThreads } from '../api/messages';
+import Chat from '@carbon/icons/es/chat/20';
 import ArrowsHorizontal from '@carbon/icons/es/arrows--horizontal/20';
 import CalendarHeatMap from '@carbon/icons/es/calendar--heat-map/20';
 import CheckmarkFilled from '@carbon/icons/es/checkmark--filled/20';
@@ -56,6 +58,10 @@ const loadPendingValidations = async () => {
 };
 const loadPendingMou = async () => {
   const { items, meta } = await pendingMou({ limit: 5 });
+  return { items, total: meta.total };
+};
+const loadWaitingMessages = async () => {
+  const { items, meta } = await listThreads({ status: 'menunggu_hrd', limit: 5, sort: 'lastMessageAt' });
   return { items, total: meta.total };
 };
 const loadFailed = async () => {
@@ -113,7 +119,7 @@ const metrics = computed(() => {
 // Beranda hanya berisi antrean yang ada isinya (antrean kosong tidak dirender). Daftar baru ditampilkan setelah semua
 // antrean selesai dimuat atau gagal, supaya kartu tidak muncul lalu hilang. Angka harus sama dengan jumlah QueueCard per
 // peran di template; bila lebih, beranda tertahan di keadaan memuat.
-const queueCount = isStaff ? 13 : isDivisi ? 7 : 0;
+const queueCount = isStaff ? 14 : isDivisi ? 7 : 0;
 const totals = reactive({});
 const failed = reactive({});
 const onLoaded = (key, total) => { totals[key] = total; };
@@ -464,6 +470,28 @@ const summary = computed(() => {
             >
               <span class="text-sm font-medium text-primer">{{ item.school.name }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">Diunggah {{ formatDate(item.createdAt) }}</span>
+            </RouterLink>
+          </template>
+        </QueueCard>
+
+        <QueueCard
+          title="Pesan instansi menunggu balasan"
+          tone="warn"
+          :icon="Chat"
+          :load="loadWaitingMessages"
+          :to="{ name: 'pesan-instansi', query: { status: 'menunggu_hrd' } }"
+          link-label="Buka Pesan instansi"
+          loading-message="Memuat pesan instansi…"
+          @loaded="onLoaded('Pesan instansi menunggu balasan', $event)"
+          @failed="onFailed('Pesan instansi menunggu balasan')"
+        >
+          <template #item="{ item }">
+            <RouterLink
+              :to="{ name: 'pesan-instansi-detail', params: { id: item.id } }"
+              class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:gap-4 md:px-6"
+            >
+              <span class="min-w-0 truncate text-sm"><span class="font-medium text-primer">{{ item.school.name }}</span><span class="text-teks-lembut">: {{ item.pesanTerakhir?.isi }}</span></span>
+              <span class="shrink-0 text-sm tabular-nums text-teks-lembut">{{ formatDateTime(item.lastMessageAt) }}</span>
             </RouterLink>
           </template>
         </QueueCard>

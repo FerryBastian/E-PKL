@@ -1,0 +1,10 @@
+Subjek: Pesan baru dari {{instansi}} di E-PKL
+
+Halo {{name}},
+
+{{pengirim}} dari {{instansi}} mengirim pesan untuk HRD:
+
+{{isi}}
+
+Balas lewat E-PKL supaya percakapannya tercatat dan terlihat oleh semua akun instansi itu:
+{{url}}

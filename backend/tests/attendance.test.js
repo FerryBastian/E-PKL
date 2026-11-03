@@ -14,26 +14,30 @@ async function setup() {
   const other = await prisma.division.create({ data: { name: 'Maintenance' } });
   const major = await prisma.major.create({ data: { name: 'Teknik Mesin' } });
   const school = await createSchool({ name: 'SMK Rekap' });
+  const otherSchool = await createSchool({ name: 'SMK Lain' });
   const pic = await createUser('divisi', { divisionId: division.id });
   const surat = await createFile('surat_pengajuan');
   const quota = await prisma.placementRequest.create({ data: { nomor: 'REQ-2099-8', divisionId: division.id, picUserId: pic.id, jumlah: 9, jenis: 'rutin', status: 'dibuka', alasan: 'x' } });
-  async function participant({ masuk, selesai, status = 'aktif', divisionId = division.id, nama }) {
+  async function participant({ masuk, selesai, status = 'aktif', divisionId = division.id, schoolId = school.id, nama }) {
     seq += 1;
     const app = await prisma.application.create({
       data: {
-        noRegistrasi: `REG-2099-${seq}`, requestId: quota.id, schoolId: school.id, source: 'sekolah', contactName: 'Guru', contactEmail: 'guru@smk.test', contactPhone: '0812', suratPengajuanFileId: surat.id,
+        noRegistrasi: `REG-2099-${seq}`, requestId: quota.id, schoolId, source: 'sekolah', contactName: 'Guru', contactEmail: 'guru@smk.test', contactPhone: '0812', suratPengajuanFileId: surat.id,
         students: { create: [{ noRegistrasiPeserta: `REG-2099-${seq}-01`, nama, majorId: major.id, nisnNim: `00${seq}`, email: `p${seq}@uji.test`, phone: '0812', status: 'diterima' }] },
       },
       include: { students: true },
     });
     return prisma.participant.create({
       data: {
-        kodePeserta: `PKL-2099-${String(seq).padStart(4, '0')}`, applicationStudentId: app.students[0].id, requestId: quota.id, nama, schoolId: school.id, majorId: major.id,
+        kodePeserta: `PKL-2099-${String(seq).padStart(4, '0')}`, applicationStudentId: app.students[0].id, requestId: quota.id, nama, schoolId, majorId: major.id,
         nisnNim: `00${seq}`, email: `p${seq}@uji.test`, tanggalMasuk: d(masuk), tanggalSelesai: d(selesai), divisionId, status,
       },
     });
   }
-  return { division, other, participant, hrd: await loginAs('hrd'), divisi: await loginAs('divisi', { divisionId: division.id }) };
+  return {
+    division, other, otherSchool, participant,
+    hrd: await loginAs('hrd'), divisi: await loginAs('divisi', { divisionId: division.id }), pemohon: await loginAs('pemohon', { schoolId: school.id }),
+  };
 }
 // Periode cut-off yang sudah berakhir: dua bulan lalu (26 tiga bulan lalu sampai 25 dua bulan lalu).
 const pastPeriode = () => {
@@ -90,6 +94,25 @@ describe('rekap absensi dan worktime per periode cut-off (workflow bagian 8–10
     const future = new Date(`${T.slice(0, 7)}-01T00:00:00Z`);
     future.setUTCMonth(future.getUTCMonth() + 1);
     expect((await api().post(`/api/v1/attendance/recap/${future.toISOString().slice(0, 7)}/validate`).set(auth(ctx.hrd.token))).status).toBe(409);
+  });
+
+  it('instansi melihat rekap siswanya saja, tanpa status validasi, filter divisi, maupun akses validasi dan detail staf', async () => {
+    const ctx = await setup();
+    await ctx.participant({ nama: 'Andi', masuk: addDays(T, -200), selesai: addDays(T, 60) });
+    await ctx.participant({ nama: 'Bima', masuk: addDays(T, -200), selesai: addDays(T, 60), divisionId: ctx.other.id });
+    const foreign = await ctx.participant({ nama: 'Citra', masuk: addDays(T, -200), selesai: addDays(T, 60), schoolId: ctx.otherSchool.id });
+    const periode = pastPeriode();
+    expect((await api().post(`/api/v1/attendance/recap/${periode}/validate`).set(auth(ctx.hrd.token))).status).toBe(200);
+
+    const res = await api().get(`/api/v1/attendance/recap?periode=${periode}&divisionId=${ctx.other.id}`).set(auth(ctx.pemohon.token));
+    expect(res.status).toBe(200);
+    expect(res.body.data.items.map((r) => r.nama)).toEqual(['Andi', 'Bima']);
+    expect(res.body.data.items[0].days).toBeTypeOf('object');
+    expect(res.body.data.validation).toBeNull();
+
+    expect((await api().post(`/api/v1/attendance/recap/${periode}/validate`).set(auth(ctx.pemohon.token))).status).toBe(403);
+    expect((await api().get('/api/v1/attendance/pending-validations').set(auth(ctx.pemohon.token))).status).toBe(403);
+    expect((await api().get(`/api/v1/attendance/participants/${foreign.id}`).set(auth(ctx.pemohon.token))).status).toBe(403);
   });
 
   it('detail absensi peserta untuk staf mengikuti cakupan divisi', async () => {

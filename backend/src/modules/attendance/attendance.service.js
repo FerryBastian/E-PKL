@@ -77,7 +77,12 @@ export async function participantActivity(row, query) {
   };
 }
 
-const scope = (user) => (user.role === 'divisi' ? { divisionId: user.divisionId ?? -1 } : {});
+const isStaff = (user) => ['admin', 'hrd'].includes(user.role);
+function scope(user) {
+  if (user.role === 'divisi') return { divisionId: user.divisionId ?? -1 };
+  if (user.role === 'pemohon') return { schoolId: user.schoolId ?? -1 };
+  return {};
+}
 
 export async function activityForStaff(id, query, user) {
   const row = await prisma.participant.findFirst({ where: { id, deletedAt: null, status: { in: ['aktif', 'selesai'] }, ...scope(user) }, select: participantSelect });
@@ -99,7 +104,7 @@ function overlapWhere(dari, sampai, user, query) {
   const where = {
     deletedAt: null, status: { in: ['aktif', 'selesai'] }, tanggalMasuk: { lte: fromDateString(sampai) }, tanggalSelesai: { gte: fromDateString(dari) }, ...scope(user),
   };
-  if (query.divisionId && user.role !== 'divisi') where.divisionId = query.divisionId;
+  if (query.divisionId && isStaff(user)) where.divisionId = query.divisionId;
   if (query.search) where.OR = [{ nama: { contains: query.search, mode: 'insensitive' } }, { kodePeserta: { contains: query.search, mode: 'insensitive' } }];
   return where;
 }
@@ -135,9 +140,10 @@ export async function recap(query, user) {
     prisma.participant.count({ where }),
     prisma.worktimeValidation.findUnique({ where: { periode }, include: { validator: { select: { id: true, name: true } } } }),
   ]);
+  // Status validasi worktime adalah acuan uang saku internal; instansi hanya melihat absensinya.
   const base = {
     periode, dari, sampai, dates,
-    validation: validation && { validatedAt: validation.validatedAt, validator: validation.validator },
+    validation: user.role !== 'pemohon' && validation ? { validatedAt: validation.validatedAt, validator: validation.validator } : null,
     bisaDivalidasi: sampai < today(),
   };
   if (!dbis.supportsActivity()) return { ...base, available: false, items: rows.map((r) => toParticipant(r)), meta: pageMeta(query, total) };

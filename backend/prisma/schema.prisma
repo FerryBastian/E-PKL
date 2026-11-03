@@ -79,6 +79,15 @@ enum PlacementChangeStatus {
   @@map("placement_change_status")
 }
 
+// Menunggu HRD: pesan terakhir dari instansi. Ditangani: HRD sudah membalas atau menandainya ditangani tanpa membalas.
+// Pesan baru dari instansi membuatnya Menunggu HRD lagi.
+enum MessageThreadStatus {
+  menunggu_hrd
+  ditangani
+
+  @@map("message_thread_status")
+}
+
 enum MouStatus {
   draft
   aktif
@@ -266,6 +275,8 @@ model User {
   interviews                       Interview[]
   reviewedRequests                 PlacementRequest[]      @relation("RequestReviewer")
   proposalLogs                     MouProposalLog[]        @relation("MouProposalLogActor")
+  handledThreads                   MessageThread[]         @relation("MessageThreadHandler")
+  messages                         Message[]
 
   @@index([role])
   @@map("users")
@@ -366,12 +377,13 @@ model School {
   createdBy      Int?       @map("created_by")
   deletedAt      DateTime?  @map("deleted_at") @db.Timestamptz(6)
 
-  users        User[]
-  mous         Mou[]
-  mouProposals MouProposal[]
-  applications Application[]
-  participants Participant[]
-  letters      Letter[]
+  users         User[]
+  mous          Mou[]
+  mouProposals  MouProposal[]
+  applications  Application[]
+  participants  Participant[]
+  letters       Letter[]
+  messageThread MessageThread?
 
   @@map("schools")
 }
@@ -976,4 +988,39 @@ model PlacementChange {
   @@index([status])
   @@index([participantId])
   @@map("placement_changes")
+}
+
+// Chat instansi dengan HRD (keputusan pengguna 2026-11-03): satu percakapan berkelanjutan per instansi, seperti chat
+// biasa. Semua akun instansi itu melihat dan menulis di percakapan yang sama; HRD melihat semua instansi.
+model MessageThread {
+  id            Int                 @id @default(autoincrement())
+  schoolId      Int                 @unique @map("school_id")
+  status        MessageThreadStatus @default(menunggu_hrd)
+  lastMessageAt DateTime            @default(now()) @map("last_message_at") @db.Timestamptz(6)
+  // HRD yang terakhir menandai percakapan ditangani tanpa membalas.
+  handledAt     DateTime?           @map("handled_at") @db.Timestamptz(6)
+  handledBy     Int?                @map("handled_by")
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school   School    @relation(fields: [schoolId], references: [id])
+  handler  User?     @relation("MessageThreadHandler", fields: [handledBy], references: [id], onDelete: SetNull)
+  messages Message[]
+
+  @@index([status])
+  @@map("message_threads")
+}
+
+model Message {
+  id        Int      @id @default(autoincrement())
+  threadId  Int      @map("thread_id")
+  authorId  Int      @map("author_id")
+  isi       String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  thread MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author User          @relation(fields: [authorId], references: [id])
+
+  @@index([threadId])
+  @@map("messages")
 }

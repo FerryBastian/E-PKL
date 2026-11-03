@@ -22,6 +22,10 @@ export const formatDateLong = (value) => format(value, { weekday: 'long', day: '
 export const formatTime = (value) => (value ? `${format(value, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} WIB` : '');
 // 26 Jan 2026, 08.00 WIB
 export const formatDateTime = (value) => (value ? `${formatDate(value)}, ${formatTime(value)}` : '');
+// 08.00, tanpa WIB (jam di gelembung pesan)
+export const formatClock = (value) => format(value, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+// Tanggal kalender waktu itu di zona perusahaan (YYYY-MM-DD), untuk mengelompokkan per hari dan dibandingkan dengan today().
+export const dateKey = (value) => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
 
 export const formatNumber = (value) => new Intl.NumberFormat('id-ID').format(value);
 
