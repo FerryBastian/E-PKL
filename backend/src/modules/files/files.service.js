@@ -72,6 +72,13 @@ export function canAccess(user, file) {
 
 export const findActive = (id) => repository.findActiveById(id);
 
+// File buatan sistem yang aksesnya sudah diperiksa pemanggil (mis. sertifikat lewat tautan status).
+export async function getGeneratedForDownload(id) {
+  const file = await repository.findActiveById(id);
+  if (!file) throw new AppError('File tidak ditemukan.', 404, 'NOT_FOUND');
+  return { file, absolutePath: resolveStoredPath(file.storedPath) };
+}
+
 export async function getForDownload(id, user) {
   const file = await repository.findActiveById(id);
   if (!file) throw new AppError('File tidak ditemukan.', 404, 'NOT_FOUND');

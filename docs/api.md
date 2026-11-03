@@ -191,6 +191,31 @@ Sumber data diatur di `backend/.env`: `APIINDONESIA_API_KEY` (apiindonesia.id, h
 
 `GET /users?role=pemohon` memfilter akun pemohon. `POST /users` menolak peran `pemohon`, dan `PATCH /users/:id` menolak mengubah peran akun pemohon.
 
+## Penilaian, absensi, rolling, dan pengaturan (2026-11-02)
+
+| Endpoint | Akses | Keterangan |
+|---|---|---|
+| `GET /evaluations` | admin, hrd, divisi (divisinya) | Peserta yang boleh dinilai: Aktif dengan tanggal selesai ≤ hari ini + `reminder_days_before_end`, atau Selesai. Query `page, limit, search, sort` (`tanggalSelesai`, `nama`), `status` (`belum_dinilai`/`menunggu_verifikasi`/`perlu_perbaikan`/`siap_diunduh`), `divisionId`. Item membawa `statusPenilaian` dan `evaluation`; `meta.statusCounts` per status |
+| `GET /evaluations/:participantId` | admin, hrd, divisi | Ditambah `bisaDinilai` dan `aspekPenilaian` (dari `settings.evaluation_aspects`) |
+| `PUT /evaluations/:participantId` | divisi (divisinya) | Body `{ aspek: [{ nama, nilai 0–100 }], catatan? }`; semua aspek wajib. Nilai akhir = rata-rata dibulatkan. Status menjadi `menunggu_verifikasi`. Ditolak 409 sebelum rentang penilaian atau setelah sertifikat terbit. Audit `penilaian` |
+| `POST /evaluations/:participantId/return` | admin, hrd | Body `{ alasan }`. `menunggu_verifikasi` → `perlu_perbaikan`; email `nilai-perlu-perbaikan` ke PIC divisi |
+| `POST /evaluations/:participantId/verify` | admin, hrd | Hanya setelah tanggal selesai. Membuat PDF sertifikat (nomor `settings.certificate_number_format`), status `siap_diunduh`, tautan status baru, lalu email (dan DBIS bila didukung) `sertifikat-siap` ke peserta. Audit `sertifikat_terbit` |
+| `GET /public/status/:token/certificate` | publik | Unduh PDF sertifikat bila sudah terbit (404 bila belum). `GET /public/status/:token` membawa `sertifikat: { nomor } \| null` |
+| `GET /attendance/recap` | admin, hrd, divisi (divisinya) | Query `periode` (`YYYY-MM`, bawaan periode cut-off berjalan), `divisionId`, `search`, `page`, `limit` (≤50). `data`: `periode, dari, sampai` (26 bulan sebelumnya sampai 25, dari `settings`), `dates`, `items` (per peserta: `days` kode per tanggal `hadir/terlambat/pulang_awal/sakit/izin/kegiatan_sekolah/alfa/libur/luar/belum/kosong`, `worktimeMenit`, `lostTimeMenit`, `totalMenit`), `validation`, `bisaDivalidasi`, `available`. Dibaca dari DBIS dan tidak disimpan |
+| `GET /attendance/pending-validations` | admin, hrd | Antrean beranda: tiga periode cut-off terakhir yang sudah berakhir, punya peserta, dan belum divalidasi: `[{ periode, dari, sampai, peserta }]` |
+| `POST /attendance/recap/:periode/validate` | admin, hrd | Hanya periode yang sudah berakhir. Menyimpan total per peserta di `worktime_validations` (boleh validasi ulang). Audit `validate`/`validasi_ulang` |
+| `GET /attendance/participants/:id` | admin, hrd, divisi (divisinya) | Sama dengan `GET /my/students/:id/activity` untuk staf: rekap bulan, absensi harian, izin, penilaian berkala DBIS, dan `nilaiAkhir` E-PKL (setelah sertifikat terbit) |
+| `GET /placement-changes` | admin, hrd, divisi (asal atau tujuan) | Query `page, limit, sort, status, jenis, search, menunggu` (`true`: hanya yang menunggu akun ini, yaitu `diajukan` untuk divisi tertuju dan `disetujui_divisi` untuk HRD). `meta.statusCounts`. Item membawa `divisiTertujuId` (tujuan untuk rolling, asal peserta untuk perbantuan) |
+| `GET /placement-changes/candidates` | admin, hrd, divisi | Query `jenis, search`. Peserta Aktif/Siap Mulai: rolling dari divisi sendiri, perbantuan dari divisi lain (HRD semua) |
+| `POST /placement-changes` | admin, hrd, divisi | Body `{ participantId, jenis, toDivisionId?, toWorkshopId?, alasan, tanggalMulai, tanggalSelesai? }`. Divisi: rolling hanya peserta divisinya; perbantuan ke divisinya sendiri. Tanggal di dalam periode PKL dan tidak sebelum hari ini; perbantuan wajib tanggal akhir. Satu usulan aktif per peserta. Email `rolling-perbantuan` ke PIC divisi tertuju |
+| `POST /placement-changes/:id/approve` | divisi tertuju (langkah 1), admin, hrd | `diajukan` → `disetujui_divisi` (email ke HRD) → `disetujui`. Rolling yang tanggal efektifnya sudah tiba langsung mengubah penempatan peserta (audit `update_penempatan` dengan alasan); sisanya diterapkan job harian `rolling-apply` |
+| `POST /placement-changes/:id/reject` | divisi tertuju (langkah 1), admin, hrd | Body `{ alasan }`. Status `ditolak`; email ke pengusul |
+| `GET /letters/templates` | admin, hrd | Template aktif per jenis surat beserta variabel yang tersedia dan versinya (`bawaan` bila belum pernah diubah) |
+| `PUT /letters/templates/:type` | admin | Body `{ perihal, body }`. Menyimpan versi baru dan menonaktifkan versi lama; variabel tidak dikenal ditolak. Audit `letter_templates` |
+| `GET /settings`, `PATCH /settings/:key` | admin (hrd membaca) | Kunci baru: `evaluation_aspects` (daftar aspek nilai akhir) dan `certificate_number_format`. Halaman Pengaturan sistem (admin) mengubah semua kunci |
+
+Job harian baru: `evaluation-reminder` (07.10) dan `rolling-apply` (00.15).
+
 ## Kode error
 
 | Kode | Status | Arti |

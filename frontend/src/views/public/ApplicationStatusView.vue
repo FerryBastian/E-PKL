@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { statusByToken } from '../../api/public';
+import { certificateUrl, statusByToken } from '../../api/public';
 import DocNumber from '../../components/DocNumber.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import StageTrail from '../../components/StageTrail.vue';
@@ -63,6 +63,29 @@ const nextStep = {
         <p class="text-base text-teks-lembut">
           {{ status.sekolah }}, {{ status.jurusan }}
         </p>
+      </section>
+
+      <!-- Sertifikat PKL setelah nilai diverifikasi HRD (workflow bagian 11 dan C). -->
+      <section
+        v-if="status.sertifikat"
+        class="flex flex-col gap-3 rounded-lg border border-garis bg-sukses-latar p-4 md:p-6"
+        aria-labelledby="judul-sertifikat"
+      >
+        <h2
+          id="judul-sertifikat"
+          class="text-lg font-semibold text-teks"
+        >
+          Sertifikat PKL siap diunduh
+        </h2>
+        <p class="text-base text-teks">
+          Nomor <span class="font-mono">{{ status.sertifikat.nomor }}</span>. Simpan berkasnya; tautan ini juga bisa dibuka lagi kapan saja selama masih berlaku.
+        </p>
+        <a
+          :href="certificateUrl(String(route.params.token))"
+          class="inline-flex h-11 items-center justify-center self-start rounded-md bg-primer px-4 text-sm font-semibold text-di-primer hover:bg-primer-hover"
+        >
+          Unduh sertifikat (PDF)
+        </a>
       </section>
 
       <section class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">

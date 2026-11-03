@@ -25,6 +25,17 @@ const statusGroups = computed(() => [
   { title: 'Pelamar', rows: s.value.pelamar, to: (status) => ({ name: 'seleksi', query: { status } }) },
   { title: 'Peserta', rows: s.value.peserta, to: (status) => ({ name: 'peserta', query: { status } }) },
 ]);
+// Penilaian tertunda dan sertifikat (workflow bagian F); setiap baris menaut ke daftar Penilaian yang tersaring.
+const evaluationRows = computed(() => {
+  const n = s.value?.penilaian;
+  if (!n) return [];
+  return [
+    { label: 'Belum dinilai Divisi', value: n.belum_dinilai, to: { name: 'penilaian', query: { status: 'belum_dinilai' } } },
+    { label: 'Menunggu verifikasi HRD', value: n.menunggu_verifikasi, to: { name: 'penilaian', query: { status: 'menunggu_verifikasi' } } },
+    { label: 'Perlu perbaikan', value: n.perlu_perbaikan, to: { name: 'penilaian', query: { status: 'perlu_perbaikan' } } },
+    { label: 'Sertifikat siap diunduh', value: n.siap_diunduh, to: { name: 'penilaian', query: { status: 'siap_diunduh' } } },
+  ];
+});
 const documentRows = computed(() => {
   const d = s.value.dokumen;
   const waiting = { name: 'peserta', query: { status: 'menunggu_data' } };
@@ -355,6 +366,39 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
             <ul class="divide-y divide-garis">
               <li
                 v-for="row in documentRows"
+                :key="row.label"
+              >
+                <RouterLink
+                  :to="row.to"
+                  class="flex min-h-11 items-center justify-between gap-3 px-4 py-2 hover:bg-permukaan-2 md:px-6"
+                >
+                  <span class="text-sm text-teks">{{ row.label }}</span>
+                  <span
+                    class="tabular-nums"
+                    :class="row.value ? 'font-semibold text-teks' : 'text-teks-lembut'"
+                  >{{ formatNumber(row.value) }}</span>
+                </RouterLink>
+              </li>
+            </ul>
+          </section>
+          <section
+            aria-labelledby="m-nilai"
+            class="rounded-lg border border-garis bg-permukaan"
+          >
+            <div class="flex flex-col gap-1 border-b border-garis px-4 py-3 md:px-6">
+              <h2
+                id="m-nilai"
+                class="text-lg font-semibold"
+              >
+                Penilaian dan sertifikat
+              </h2>
+              <p class="text-sm text-teks-lembut">
+                Peserta yang selesai dalam 14 hari atau sudah selesai.
+              </p>
+            </div>
+            <ul class="divide-y divide-garis">
+              <li
+                v-for="row in evaluationRows"
                 :key="row.label"
               >
                 <RouterLink

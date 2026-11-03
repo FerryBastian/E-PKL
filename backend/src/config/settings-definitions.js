@@ -58,6 +58,17 @@ export const settingDefinitions = {
     description: 'Format nomor surat. {nomor} urutan 3 digit, {jenis} kode jenis surat (BLS, PMH, KET, PGB, PPJ), {bulan_romawi}, {tahun}. Tanpa {jenis}, semua jenis memakai satu urutan. Sementara, sampai HRD menetapkan format resmi (A17).',
     schema: z.string().trim().min(5).max(80).refine((value) => value.includes('{nomor}'), { message: 'Format wajib memuat {nomor}.' }),
   },
+  evaluation_aspects: {
+    value: ['Kedisiplinan', 'Keterampilan teknis', 'Kerja sama', 'Inisiatif', 'Keselamatan kerja (K3)'],
+    description: 'Aspek penilaian akhir yang diisi Divisi untuk setiap peserta, skala 0–100. Nilai akhir adalah rata-ratanya.',
+    schema: z.array(z.string().trim().min(2).max(60)).min(1).max(12)
+      .refine((list) => new Set(list.map((x) => x.toLowerCase())).size === list.length, { message: 'Nama aspek tidak boleh sama.' }),
+  },
+  certificate_number_format: {
+    value: '{nomor}/SERT/PKL-HRD/{bulan_romawi}/{tahun}',
+    description: 'Format nomor sertifikat PKL. {nomor} urutan 3 digit per tahun, {bulan_romawi}, {tahun}.',
+    schema: z.string().trim().min(5).max(80).refine((value) => value.includes('{nomor}'), { message: 'Format wajib memuat {nomor}.' }),
+  },
   company_profile: {
     value: {
       name: 'PT DTech Inovasi Indonesia',

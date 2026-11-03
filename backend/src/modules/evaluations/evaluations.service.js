@@ -1,0 +1,219 @@
+import { env } from '../../config/env.js';
+import { prisma } from '../../config/prisma.js';
+import { AppError } from '../../utils/app-error.js';
+import { addDays, fromDateString, toDateString, today } from '../../utils/dates.js';
+import { nextSequence } from '../../utils/document-number.js';
+import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
+import { generateToken, hashToken } from '../../utils/tokens.js';
+import * as audit from '../audit/audit.service.js';
+import * as authRepository from '../auth/auth.repository.js';
+import { status as dbisStatus } from '../dbis/dbis.service.js';
+import * as files from '../files/files.service.js';
+import * as notifications from '../notifications/notifications.service.js';
+import * as reminders from '../notifications/reminders.repository.js';
+import * as settings from '../references/settings.service.js';
+import { renderCertificatePdf } from './certificate.pdf.js';
+
+// Penilaian akhir dan sertifikat (workflow bagian 11): Divisi mengisi nilai, HRD memverifikasi atau meminta
+// perbaikan, lalu sertifikat terbit dan peserta diberi tahu. Peserta masuk daftar penilaian sejak H-14 tanggal selesai.
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const longDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
+const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
+const notFound = () => new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND');
+
+const select = {
+  id: true, kodePeserta: true, nama: true, nisnNim: true, email: true, status: true, tanggalMasuk: true, tanggalSelesai: true, divisionId: true, applicationStudentId: true,
+  school: { select: { id: true, name: true } }, division: { select: { id: true, name: true } }, workshop: { select: { id: true, name: true } },
+  evaluation: {
+    include: {
+      evaluator: { select: { id: true, name: true } }, verifier: { select: { id: true, name: true } },
+      certificateFile: { select: { id: true, originalName: true } },
+    },
+  },
+};
+const toItem = (row) => ({
+  ...row,
+  tanggalMasuk: toDateString(row.tanggalMasuk),
+  tanggalSelesai: toDateString(row.tanggalSelesai),
+  statusPenilaian: row.evaluation?.status ?? 'belum_dinilai',
+});
+
+async function window(date = today()) {
+  const days = await settings.get('reminder_days_before_end');
+  return { deadline: addDays(date, days), days };
+}
+// Peserta yang sudah boleh dinilai: Aktif dengan tanggal selesai dalam rentang pengingat, atau sudah Selesai.
+const eligibleWhere = (deadline) => ({ deletedAt: null, status: { in: ['aktif', 'selesai'] }, tanggalSelesai: { lte: fromDateString(deadline) } });
+const scope = (user) => (user.role === 'divisi' ? { divisionId: user.divisionId ?? -1 } : {});
+const stateWhere = (state) => (state === 'belum_dinilai' ? { evaluation: { is: null } } : { evaluation: { is: { status: state } } });
+
+export async function list(query, user) {
+  const { deadline } = await window();
+  const base = { ...eligibleWhere(deadline), ...scope(user) };
+  if (query.divisionId && user.role !== 'divisi') base.divisionId = query.divisionId;
+  if (query.search) base.OR = [{ nama: { contains: query.search, mode: 'insensitive' } }, { kodePeserta: { contains: query.search, mode: 'insensitive' } }];
+  const where = query.status ? { ...base, ...stateWhere(query.status) } : base;
+  const states = ['belum_dinilai', 'menunggu_verifikasi', 'perlu_perbaikan', 'siap_diunduh'];
+  const [rows, total, ...counts] = await prisma.$transaction([
+    prisma.participant.findMany({ where, ...toPrismaPage(query), select }),
+    prisma.participant.count({ where }),
+    ...states.map((state) => prisma.participant.count({ where: { ...base, ...stateWhere(state) } })),
+  ]);
+  return { items: rows.map(toItem), meta: { ...pageMeta(query, total), statusCounts: Object.fromEntries(states.map((s, i) => [s, counts[i]])) } };
+}
+
+async function getScoped(participantId, user, db = prisma) {
+  const row = await db.participant.findFirst({ where: { id: participantId, deletedAt: null, ...scope(user) }, select });
+  if (!row) throw notFound();
+  return toItem(row);
+}
+
+export async function get(participantId, user) {
+  const item = await getScoped(participantId, user);
+  const { deadline } = await window();
+  return {
+    ...item,
+    bisaDinilai: ['aktif', 'selesai'].includes(item.status) && item.tanggalSelesai <= deadline,
+    aspekPenilaian: await settings.get('evaluation_aspects'),
+  };
+}
+
+const pics = (divisionId, db) => db.user.findMany({ where: { role: 'divisi', divisionId, isActive: true }, select: { id: true, name: true, email: true } });
+const channels = () => ['email', ...(dbisStatus().supportsNotifications ? ['dbis'] : [])];
+
+// Divisi mengisi atau memperbaiki nilai; aspek harus persis daftar di pengaturan. Setelah sertifikat terbit, nilai terkunci.
+export async function submit(participantId, body, user) {
+  const item = await get(participantId, user);
+  if (!item.bisaDinilai) throw new AppError('Peserta ini belum bisa dinilai. Penilaian dibuka 14 hari sebelum tanggal selesai PKL.', 409, 'INVALID_STATE');
+  if (item.statusPenilaian === 'siap_diunduh') throw new AppError('Sertifikat peserta ini sudah terbit; nilai tidak bisa diubah lagi.', 409, 'INVALID_STATE');
+  const names = item.aspekPenilaian;
+  const byName = new Map(body.aspek.map((a) => [a.nama.toLowerCase(), a.nilai]));
+  const missing = names.filter((n) => !byName.has(n.toLowerCase()));
+  if (missing.length || body.aspek.length !== names.length) {
+    throw invalid([{ field: 'aspek', message: `Isi nilai untuk semua aspek: ${names.join(', ')}.` }]);
+  }
+  const aspek = names.map((nama) => ({ nama, nilai: byName.get(nama.toLowerCase()) }));
+  const nilaiAkhir = Math.round(aspek.reduce((sum, a) => sum + a.nilai, 0) / aspek.length);
+  return prisma.$transaction(async (tx) => {
+    const data = { aspek, nilaiAkhir, catatan: body.catatan ?? null, status: 'menunggu_verifikasi', evaluatedBy: user.id, evaluatedAt: new Date(), reviewNote: null };
+    const saved = await tx.participantEvaluation.upsert({ where: { participantId }, create: { participantId, ...data }, update: data });
+    await audit.log(tx, {
+      entity: 'participants', entityId: participantId, action: 'penilaian',
+      oldValue: item.evaluation ? { nilaiAkhir: item.evaluation.nilaiAkhir, aspek: item.evaluation.aspek } : null, newValue: { nilaiAkhir, aspek }, userId: user.id,
+    });
+    return saved;
+  }).then(() => get(participantId, user));
+}
+
+// HRD mengembalikan nilai ke Divisi dengan alasan; semua PIC divisi peserta diberi tahu.
+export async function returnForFix(participantId, alasan, user) {
+  const item = await getScoped(participantId, user);
+  if (item.statusPenilaian !== 'menunggu_verifikasi') throw new AppError('Hanya nilai yang menunggu verifikasi yang bisa dikembalikan.', 409, 'INVALID_STATE');
+  await prisma.$transaction(async (tx) => {
+    await tx.participantEvaluation.update({ where: { participantId }, data: { status: 'perlu_perbaikan', reviewNote: alasan } });
+    await audit.log(tx, { entity: 'participants', entityId: participantId, action: 'penilaian_dikembalikan', reason: alasan, userId: user.id });
+    for (const pic of await pics(item.divisionId, tx)) {
+      await notifications.enqueue(tx, {
+        recipient: pic.email, template: 'nilai-perlu-perbaikan',
+        data: { name: pic.name, peserta: item.nama, kode: item.kodePeserta, alasan, url: `${env.appBaseUrl}/penilaian/${participantId}` },
+        relatedType: 'participant', relatedId: participantId,
+      });
+    }
+  });
+  return get(participantId, user);
+}
+
+async function nextCertificateNumber(tx, date) {
+  const year = Number(date.slice(0, 4));
+  const format = await settings.get('certificate_number_format', tx);
+  const number = await nextSequence(tx, 'SERTIFIKAT', year);
+  return format.replaceAll('{nomor}', String(number).padStart(3, '0')).replaceAll('{bulan_romawi}', ROMAN[Number(date.slice(5, 7)) - 1]).replaceAll('{tahun}', String(year));
+}
+
+// HRD memverifikasi: sertifikat PDF terbit setelah PKL selesai, peserta menerima email (dan DBIS bila didukung)
+// berisi tautan status baru untuk mengunduhnya.
+export async function verify(participantId, user) {
+  const item = await getScoped(participantId, user);
+  if (item.statusPenilaian !== 'menunggu_verifikasi') throw new AppError('Hanya nilai yang menunggu verifikasi yang bisa diverifikasi.', 409, 'INVALID_STATE');
+  const date = today();
+  if (item.tanggalSelesai > date) {
+    throw new AppError(`Sertifikat diterbitkan setelah PKL selesai (${longDate(item.tanggalSelesai)}). Verifikasi lagi setelah tanggal itu.`, 409, 'INVALID_STATE');
+  }
+  await prisma.$transaction(async (tx) => {
+    const company = await settings.get('company_profile', tx);
+    const nomor = await nextCertificateNumber(tx, date);
+    const penempatan = [item.division.name, item.workshop?.name].filter(Boolean).join(', ');
+    const pdf = await renderCertificatePdf({
+      company, nomor, tanggal: longDate(date), aspek: item.evaluation.aspek, nilaiAkhir: item.evaluation.nilaiAkhir,
+      peserta: { nama: item.nama, nisnNim: item.nisnNim, sekolah: item.school.name, penempatan, periode: `${longDate(item.tanggalMasuk)} sampai ${longDate(item.tanggalSelesai)}` },
+    });
+    const file = await files.storeGenerated({ buffer: pdf, originalName: `Sertifikat-PKL-${item.kodePeserta}.pdf`, mime: 'application/pdf', ext: 'pdf', category: 'sertifikat', uploadedBy: user.id }, tx);
+    await tx.participantEvaluation.update({
+      where: { participantId }, data: { status: 'siap_diunduh', verifiedBy: user.id, verifiedAt: new Date(), certificateNumber: nomor, certificateFileId: file.id, reviewNote: null },
+    });
+    await audit.log(tx, { entity: 'participants', entityId: participantId, action: 'sertifikat_terbit', newValue: { nomor, nilaiAkhir: item.evaluation.nilaiAkhir }, userId: user.id });
+    const token = generateToken();
+    const ttlDays = await settings.get('status_link_ttl_days', tx);
+    await authRepository.createSecureToken({
+      tokenHash: hashToken(token), purpose: 'status_pengajuan', subjectType: 'application_student', subjectId: item.applicationStudentId,
+      expiresAt: new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000),
+    }, tx);
+    for (const channel of channels()) {
+      await notifications.enqueue(tx, {
+        channel, recipient: item.email, template: 'sertifikat-siap',
+        data: { name: item.nama, nomor, url: `${env.appBaseUrl}/status/${token}` },
+        relatedType: 'participant', relatedId: participantId,
+      });
+    }
+  });
+  return get(participantId, user);
+}
+
+// Sertifikat untuk tautan status publik: hanya bila sudah siap diunduh.
+export async function certificateForStudent(applicationStudentId) {
+  const row = await prisma.participant.findFirst({
+    where: { applicationStudentId, deletedAt: null },
+    select: { evaluation: { select: { status: true, certificateNumber: true, certificateFileId: true } } },
+  });
+  return row?.evaluation?.status === 'siap_diunduh' ? row.evaluation : null;
+}
+
+// Pengingat ke PIC divisi: H-14 tanggal selesai untuk peserta yang belum dinilai, dan sekali lagi setelah tanggal
+// selesai bila nilainya masih belum ada atau masih perlu perbaikan. Dicegah ganda oleh reminder_logs.
+export async function sendEvaluationReminders(date = today()) {
+  const { deadline, days } = await window(date);
+  const rows = await prisma.participant.findMany({
+    where: {
+      deletedAt: null, status: { in: ['aktif', 'selesai'] }, tanggalSelesai: { lte: fromDateString(deadline), gte: fromDateString(addDays(date, -30)) },
+      OR: [{ evaluation: { is: null } }, { evaluation: { is: { status: 'perlu_perbaikan' } } }],
+    },
+    select: { id: true, nama: true, kodePeserta: true, divisionId: true, tanggalSelesai: true, division: { select: { name: true } } },
+  });
+  const byDivision = new Map();
+  for (const row of rows) {
+    const end = toDateString(row.tanggalSelesai);
+    const [type, when] = end < date ? ['penilaian_lewat', end] : ['penilaian', addDays(end, -days)];
+    if (!byDivision.has(row.divisionId)) byDivision.set(row.divisionId, []);
+    byDivision.get(row.divisionId).push({ ...row, end, type, when });
+  }
+  let reminded = 0;
+  for (const [divisionId, items] of byDivision) {
+    await prisma.$transaction(async (tx) => {
+      const due = [];
+      for (const item of items) if (await reminders.claim(item.type, item.id, item.when, tx)) due.push(item);
+      if (!due.length) return;
+      const daftar = due.map((p) => `- ${p.nama} (${p.kodePeserta}), selesai ${longDate(p.end)}`).join('\n');
+      for (const pic of await pics(divisionId, tx)) {
+        for (const channel of channels()) {
+          await notifications.enqueue(tx, {
+            channel, recipient: pic.email, template: 'pengingat-penilaian',
+            data: { name: pic.name, jumlah: due.length, divisi: due[0].division.name, daftar, url: `${env.appBaseUrl}/penilaian?status=belum_dinilai` },
+            relatedType: 'evaluation_reminder',
+          });
+        }
+      }
+      reminded += due.length;
+    });
+  }
+  return { reminded };
+}

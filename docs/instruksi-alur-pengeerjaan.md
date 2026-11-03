@@ -41,13 +41,18 @@
 
 | Fitur | Alasan |
 |---|---|
-| Pencatatan absensi, izin, lost time, rekap worktime | Ada di DBIS. E-PKL hanya **menampilkannya** ke instansi (Monitoring siswa, bagian 8) |
-| Pengisian penilaian | Ada di DBIS. E-PKL hanya **menampilkannya** ke instansi |
+| Pencatatan absensi, izin, dan lost time harian | Ada di DBIS. E-PKL **menampilkannya** (Monitoring siswa untuk instansi, Rekap absensi untuk HRD dan Divisi) dan HRD **memvalidasi** rekap worktime per periode cut-off (bagian 8) |
+| Penilaian berkala oleh pembimbing | Ada di DBIS, hanya ditampilkan. **Nilai akhir** diisi Divisi di E-PKL (workflow bagian 11) |
 | Surat pernyataan digital | Ada di DBIS |
 | Chat HR | Ada di DBIS |
 | Perhitungan dan pembayaran uang saku, pemotongan e-meterai | Belum ada aturan dan tarif **[DITUNDA]** |
-| Penerbitan sertifikat | Bergantung pada alur nilai dari DBIS, belum dikonfirmasi **[DITUNDA]** |
-| Rolling dan perbantuan | Menunggu client **[DITUNDA]** |
+| Laporan pelanggaran untuk nurturing dan pesan siswa ke layanan HRD | Lewat DBIS (keputusan pengguna 2026-11-02) |
+
+**Ditambahkan 2026-11-02 setelah pencocokan peran dengan dokumen workflow (keputusan pengguna):**
+- **Penilaian akhir dan sertifikat**: Divisi mengisi nilai, dengan pengingat H-14 dan setelah tanggal selesai. HRD memverifikasi atau mengembalikan, sertifikat PDF terbit, dan siswa mengunduhnya lewat tautan status.
+- **Rekap absensi dan worktime**: per periode cut-off 26–25 dengan kode workflow. Worktime Senin–Jumat 7 jam dan Sabtu 5 jam, total = worktime − lost time. HRD memvalidasi rekapnya.
+- **Rolling dan perbantuan**: disetujui Divisi tertuju lalu HRD; rolling mengubah penempatan pada tanggal efektif.
+- **Pengaturan sistem dan template surat**: dikelola administrator.
 
 ---
 
@@ -249,6 +254,10 @@ Status `aktif` dianggap valid hanya jika hari ini berada di antara `tanggal_mula
 | `secure_tokens` | token_hash, purpose, subject_type, subject_id, expires_at, used_at |
 | `orientation_sessions` | tanggal, waktu, lokasi, kontak_hrd, catatan |
 | `orientation_attendees` | session_id, participant_id, kehadiran (`diundang`/`hadir`/`tidak_hadir`), dbis_status (`belum`/`aktif`), dbis_activated_at |
+
+| `participant_evaluations` | participant_id (unik), aspek (JSON nama dan nilai 0–100, mengikuti `settings.evaluation_aspects`), nilai_akhir (rata-rata), catatan, status (`menunggu_verifikasi`/`perlu_perbaikan`/`siap_diunduh`; tanpa baris = Belum Dinilai), evaluated_by/at, review_note, verified_by/at, certificate_number (unik), certificate_file_id |
+| `worktime_validations` | periode (`YYYY-MM`, unik), dari, sampai, totals (JSON per peserta: worktime, lost time, total dalam menit), validated_by/at. Hanya total yang disimpan; absensi harian tetap di DBIS |
+| `placement_changes` | participant_id, jenis (`rolling`/`perbantuan`), from_division_id/from_workshop_id, to_division_id/to_workshop_id, alasan, tanggal_mulai, tanggal_selesai (perbantuan), status (`diajukan`/`disetujui_divisi`/`disetujui`/`ditolak`), requested_by, division_approved_by/at, hrd_approved_by/at, reject_reason, applied_at |
 
 Status peserta: `menunggu_data`, `data_lengkap`, `siap_mulai`, `aktif`, `selesai`, serta `mengundurkan_diri` dan `dikembalikan` **[ASUMSI]**. `is_minor` dihitung dari `tanggal_lahir` (umur kurang dari 18 tahun), hanya sebagai penanda (lihat A9 di Bagian 14).
 

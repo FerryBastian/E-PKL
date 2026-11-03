@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/config/prisma.js';
-import { api, loginAs, resetDb } from './helpers.js';
+import { api, auth, loginAs, resetDb } from './helpers.js';
 
 beforeEach(resetDb);
 
@@ -40,5 +40,27 @@ describe('audit log', () => {
   it('hanya admin dan HRD yang bisa membaca', async () => {
     const { token } = await loginAs('divisi');
     expect((await api().get('/api/v1/audit-logs').set('Authorization', `Bearer ${token}`)).status).toBe(403);
+  });
+});
+
+describe('template surat (administrator)', () => {
+  it('admin menyimpan versi baru; variabel tidak dikenal ditolak; HRD hanya membaca; surat baru memakai versi terbaru', async () => {
+    const admin = await loginAs('admin');
+    const hrd = await loginAs('hrd');
+    const list = await api().get('/api/v1/letters/templates').set(auth(hrd.token));
+    expect(list.status).toBe(200);
+    const balasan = list.body.data.find((t) => t.type === 'balasan');
+    expect(balasan.variables).toContain('sekolah');
+
+    expect((await api().put('/api/v1/letters/templates/balasan').set(auth(hrd.token)).send({ perihal: 'Balasan PKL', body: balasan.body })).status).toBe(403);
+    const typo = await api().put('/api/v1/letters/templates/balasan').set(auth(admin.token)).send({ perihal: 'Balasan PKL', body: `${balasan.body}\n\n{{sekola}}` });
+    expect(typo.status).toBe(400);
+    expect(typo.body.error.details[0].message).toContain('{{sekola}}');
+
+    const saved = await api().put('/api/v1/letters/templates/balasan').set(auth(admin.token)).send({ perihal: 'Balasan Permohonan PKL (revisi)', body: balasan.body });
+    expect(saved.body.data).toMatchObject({ perihal: 'Balasan Permohonan PKL (revisi)', bawaan: false });
+    const again = await api().put('/api/v1/letters/templates/balasan').set(auth(admin.token)).send({ perihal: 'Balasan v3', body: balasan.body });
+    expect(again.body.data.version).toBe(saved.body.data.version + 1);
+    expect(await prisma.letterTemplate.count({ where: { type: 'balasan', isActive: true } })).toBe(1);
   });
 });

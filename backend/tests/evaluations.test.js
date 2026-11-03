@@ -1,0 +1,116 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { prisma } from '../src/config/prisma.js';
+import { sendEvaluationReminders } from '../src/modules/evaluations/evaluations.service.js';
+import { addDays, today } from '../src/utils/dates.js';
+import { hashToken } from '../src/utils/tokens.js';
+import { api, auth, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+
+const T = today();
+const d = (s) => new Date(`${s}T00:00:00Z`);
+beforeEach(resetDb);
+
+let seq = 0;
+async function setup() {
+  const division = await prisma.division.create({ data: { name: 'Produksi' } });
+  const other = await prisma.division.create({ data: { name: 'Maintenance' } });
+  const major = await prisma.major.create({ data: { name: 'Teknik Mesin' } });
+  const school = await createSchool({ name: 'SMK Nilai' });
+  const pic = await createUser('divisi', { divisionId: division.id, email: 'pic@uji.test' });
+  const surat = await createFile('surat_pengajuan');
+  const quota = await prisma.placementRequest.create({ data: { nomor: 'REQ-2099-9', divisionId: division.id, picUserId: pic.id, jumlah: 9, jenis: 'rutin', status: 'dibuka', alasan: 'x' } });
+  async function participant({ masuk, selesai, status = 'aktif', divisionId = division.id, nama = 'Peserta' }) {
+    seq += 1;
+    const app = await prisma.application.create({
+      data: {
+        noRegistrasi: `REG-2099-${seq}`, requestId: quota.id, schoolId: school.id, source: 'sekolah', contactName: 'Guru', contactEmail: 'guru@smk.test', contactPhone: '0812', suratPengajuanFileId: surat.id,
+        students: { create: [{ noRegistrasiPeserta: `REG-2099-${seq}-01`, nama, majorId: major.id, nisnNim: `00${seq}`, email: `p${seq}@uji.test`, phone: '0812', status: 'diterima' }] },
+      },
+      include: { students: true },
+    });
+    return prisma.participant.create({
+      data: {
+        kodePeserta: `PKL-2099-${String(seq).padStart(4, '0')}`, applicationStudentId: app.students[0].id, requestId: quota.id, nama, schoolId: school.id, majorId: major.id,
+        nisnNim: `00${seq}`, email: `p${seq}@uji.test`, tanggalMasuk: d(masuk), tanggalSelesai: d(selesai), divisionId, status,
+      },
+    });
+  }
+  const divisi = await loginAs('divisi', { divisionId: division.id });
+  const hrd = await loginAs('hrd');
+  return { division, other, participant, divisi, hrd };
+}
+const ASPEK = ['Kedisiplinan', 'Keterampilan teknis', 'Kerja sama', 'Inisiatif', 'Keselamatan kerja (K3)'];
+const nilai = (values) => ({ aspek: ASPEK.map((nama, i) => ({ nama, nilai: values[i] })), catatan: 'Rajin.' });
+
+describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
+  it('daftar hanya peserta yang sudah boleh dinilai, terbatas divisinya untuk Divisi', async () => {
+    const ctx = await setup();
+    await ctx.participant({ nama: 'Hampir Selesai', masuk: addDays(T, -170), selesai: addDays(T, 10) });
+    await ctx.participant({ nama: 'Masih Lama', masuk: addDays(T, -10), selesai: addDays(T, 100) });
+    await ctx.participant({ nama: 'Sudah Selesai', masuk: addDays(T, -200), selesai: addDays(T, -3), status: 'selesai' });
+    await ctx.participant({ nama: 'Divisi Lain', masuk: addDays(T, -200), selesai: addDays(T, -3), status: 'selesai', divisionId: ctx.other.id });
+    const mine = await api().get('/api/v1/evaluations?sort=nama').set(auth(ctx.divisi.token));
+    expect(mine.body.data.map((p) => p.nama)).toEqual(['Hampir Selesai', 'Sudah Selesai']);
+    expect(mine.body.meta.statusCounts).toEqual({ belum_dinilai: 2, menunggu_verifikasi: 0, perlu_perbaikan: 0, siap_diunduh: 0 });
+    const all = await api().get('/api/v1/evaluations').set(auth(ctx.hrd.token));
+    expect(all.body.meta.total).toBe(3);
+  });
+
+  it('Divisi menilai, HRD mengembalikan, Divisi memperbaiki, HRD memverifikasi, sertifikat bisa diunduh lewat tautan status', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant({ nama: 'Andi', masuk: addDays(T, -180), selesai: addDays(T, -1), status: 'selesai' });
+    const url = `/api/v1/evaluations/${p.id}`;
+
+    const partial = await api().put(url).set(auth(ctx.divisi.token)).send({ aspek: [{ nama: 'Kedisiplinan', nilai: 80 }] });
+    expect(partial.status).toBe(400);
+    expect((await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 75, 101]))).status).toBe(400);
+    const saved = await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 75, 88]));
+    expect(saved.status).toBe(200);
+    expect(saved.body.data).toMatchObject({ statusPenilaian: 'menunggu_verifikasi', evaluation: { nilaiAkhir: 84, catatan: 'Rajin.' } });
+    expect((await api().put(url).set(auth(ctx.hrd.token)).send(nilai([80, 80, 80, 80, 80]))).status).toBe(403);
+
+    const back = await api().post(`${url}/return`).set(auth(ctx.hrd.token)).send({ alasan: 'Nilai K3 belum sesuai catatan pembimbing.' });
+    expect(back.body.data).toMatchObject({ statusPenilaian: 'perlu_perbaikan', evaluation: { reviewNote: 'Nilai K3 belum sesuai catatan pembimbing.' } });
+    expect(await prisma.notificationOutbox.count({ where: { subject: { contains: 'perlu diperbaiki' }, recipient: 'pic@uji.test' } })).toBe(1);
+    expect((await api().post(`${url}/verify`).set(auth(ctx.hrd.token))).status).toBe(409);
+
+    await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 75, 70]));
+    const verified = await api().post(`${url}/verify`).set(auth(ctx.hrd.token));
+    expect(verified.status).toBe(200);
+    expect(verified.body.data).toMatchObject({ statusPenilaian: 'siap_diunduh', evaluation: { nilaiAkhir: 80 } });
+    expect(verified.body.data.evaluation.certificateNumber).toMatch(/^001\/SERT\/PKL-HRD\/[IVX]+\/\d{4}$/);
+    expect((await api().put(url).set(auth(ctx.divisi.token)).send(nilai([90, 90, 90, 90, 90]))).status).toBe(409);
+
+    const mail = await prisma.notificationOutbox.findFirst({ where: { subject: { contains: 'Sertifikat PKL' }, recipient: p.email } });
+    const token = mail.body.match(/\/status\/([\w-]+)/)[1];
+    const status = await api().get(`/api/v1/public/status/${token}`);
+    expect(status.body.data.sertifikat).toEqual({ nomor: verified.body.data.evaluation.certificateNumber });
+    const pdf = await api().get(`/api/v1/public/status/${token}/certificate`).buffer(true).parse((res, cb) => { const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks))); });
+    expect(pdf.status).toBe(200);
+    expect(pdf.body.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(await prisma.secureToken.count({ where: { tokenHash: hashToken(token) } })).toBe(1);
+  });
+
+  it('sertifikat ditahan sampai PKL selesai; peserta yang belum masuk rentang tidak bisa dinilai', async () => {
+    const ctx = await setup();
+    const running = await ctx.participant({ masuk: addDays(T, -170), selesai: addDays(T, 5) });
+    await api().put(`/api/v1/evaluations/${running.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80, 80]));
+    const early = await api().post(`/api/v1/evaluations/${running.id}/verify`).set(auth(ctx.hrd.token));
+    expect(early.status).toBe(409);
+    const far = await ctx.participant({ masuk: addDays(T, -10), selesai: addDays(T, 100) });
+    expect((await api().put(`/api/v1/evaluations/${far.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80, 80]))).status).toBe(409);
+  });
+
+  it('pengingat H-14 dan setelah tanggal selesai dikirim sekali ke PIC divisi', async () => {
+    const ctx = await setup();
+    await ctx.participant({ nama: 'Segera', masuk: addDays(T, -170), selesai: addDays(T, 10) });
+    await ctx.participant({ nama: 'Lewat', masuk: addDays(T, -200), selesai: addDays(T, -2), status: 'selesai' });
+    expect(await sendEvaluationReminders()).toEqual({ reminded: 2 });
+    expect(await sendEvaluationReminders()).toEqual({ reminded: 0 });
+    // Satu pesan per PIC divisi (dua akun Divisi di sini) per kanal, berisi kedua peserta.
+    const mails = await prisma.notificationOutbox.findMany({ where: { subject: { contains: '2 peserta PKL Produksi' }, channel: 'email' } });
+    expect(mails.map((m) => m.recipient)).toContain('pic@uji.test');
+    expect(mails).toHaveLength(2);
+    expect(mails[0].body).toContain('Segera');
+    expect(mails[0].body).toContain('Lewat');
+  });
+});

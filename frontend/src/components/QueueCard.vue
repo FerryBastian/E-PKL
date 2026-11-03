@@ -1,6 +1,5 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import CheckmarkFilled from '@carbon/icons/es/checkmark--filled/20';
 import { formatNumber } from '../lib/format';
 import AppIcon from './AppIcon';
 import BaseButton from './BaseButton.vue';
@@ -9,20 +8,19 @@ import StateMessage from './StateMessage.vue';
 // Satu antrean di beranda: judul, jumlah, tautan ke daftar lengkap, dan empat keadaan data.
 // `load` mengembalikan { items, total }; isi tiap baris lewat slot `item`. `loaded` membawa total untuk ringkasan beranda.
 // Kepala kartu berwarna menurut makna antrean (warna.md bagian 3): warn = menunggu tindakan, info = sedang berjalan,
-// bahaya = gagal, netral = belum dimulai. Antrean kosong menjadi kartu ringkas berwarna sukses dan pindah ke akhir grid;
-// seluruh kartunya berlatar sukses supaya tetap utuh bila diregangkan setinggi kartu di sebelahnya.
+// bahaya = gagal, netral = belum dimulai. Antrean kosong tidak ditampilkan sama sekali (beranda hanya berisi yang perlu
+// ditangani); `failed` dipancarkan bila gagal dimuat supaya beranda tidak menunggu selamanya.
 const props = defineProps({
   title: { type: String, required: true },
   load: { type: Function, required: true },
   to: { type: Object, default: null },
   linkLabel: { type: String, default: 'Lihat semua' },
   loadingMessage: { type: String, required: true },
-  emptyMessage: { type: String, required: true },
   tone: { type: String, default: 'warn', validator: (v) => ['warn', 'info', 'bahaya', 'netral'].includes(v) },
   // Ikon menu tujuan antrean (lib/navigation.js), supaya kartu dan sidebar memakai tanda yang sama.
   icon: { type: Object, required: true },
 });
-const emit = defineEmits(['loaded']);
+const emit = defineEmits(['loaded', 'failed']);
 
 const state = ref({ status: 'loading', items: [], total: 0 });
 async function run() {
@@ -33,6 +31,7 @@ async function run() {
     emit('loaded', total);
   } catch {
     state.value = { status: 'error', items: [], total: 0 };
+    emit('failed');
   }
 }
 onMounted(run);
@@ -45,7 +44,6 @@ const TONES = {
 };
 const empty = computed(() => state.value.status === 'ready' && !state.value.items.length);
 const look = computed(() => {
-  if (empty.value) return { head: 'bg-sukses-latar', text: 'text-sukses' };
   if (state.value.status !== 'ready') return { head: 'bg-permukaan-2', text: 'text-teks-lembut' };
   return TONES[props.tone];
 });
@@ -53,9 +51,9 @@ const look = computed(() => {
 
 <template>
   <section
+    v-if="!empty"
     :aria-label="title"
-    class="flex min-w-0 flex-col overflow-hidden rounded-lg border border-garis"
-    :class="empty ? 'order-last bg-sukses-latar' : 'bg-permukaan'"
+    class="flex min-w-0 flex-col overflow-hidden rounded-lg border border-garis bg-permukaan"
   >
     <div
       class="flex items-center gap-3 px-4 py-4 md:gap-4 md:px-6"
@@ -66,7 +64,7 @@ const look = computed(() => {
         :class="look.text"
         aria-hidden="true"
       >
-        <AppIcon :icon="empty ? CheckmarkFilled : icon" />
+        <AppIcon :icon="icon" />
       </span>
       <div class="min-w-0 flex-1">
         <h2 class="text-base font-semibold leading-snug md:text-lg">
@@ -76,12 +74,6 @@ const look = computed(() => {
             class="sr-only"
           >({{ formatNumber(state.total) }})</span>
         </h2>
-        <p
-          v-if="empty"
-          class="mt-0.5 text-sm text-teks-lembut"
-        >
-          {{ emptyMessage }}
-        </p>
       </div>
       <span
         v-if="state.status === 'ready' && state.total"
@@ -108,7 +100,7 @@ const look = computed(() => {
         Coba lagi
       </BaseButton>
     </StateMessage>
-    <template v-else-if="!empty">
+    <template v-else>
       <ul class="divide-y divide-garis border-t border-garis">
         <li
           v-for="item in state.items"

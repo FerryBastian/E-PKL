@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ChevronLeft from '@carbon/icons/es/chevron--left/20';
 import ChevronRight from '@carbon/icons/es/chevron--right/20';
+import { getParticipantActivity } from '../../api/attendance';
 import { getStudentActivity } from '../../api/my';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
@@ -14,16 +15,19 @@ import { formatDate, formatDateTime, formatNumber, formatPeriod } from '../../li
 import { statusLabel } from '../../lib/status';
 import { today } from '../../lib/today';
 
-// Aktivitas satu siswa untuk akun instansi (DESIGN.md bagian 5): absensi, izin, lost time, dan penilaian per bulan,
-// dibaca langsung dari DBIS saat halaman dibuka dan tidak disimpan di E-PKL. Bulan dipilih lewat query ?bulan=YYYY-MM.
+// Aktivitas satu peserta (DESIGN.md bagian 5): absensi, izin, worktime/lost time, dan penilaian per bulan, dibaca langsung
+// dari DBIS saat dibuka dan tidak disimpan. Dipakai akun instansi (Monitoring siswa) dan staf (Rekap absensi, rute
+// absensi-detail). Bulan dipilih lewat query ?bulan=YYYY-MM.
 const route = useRoute();
 const router = useRouter();
 const page = ref({ state: 'loading', data: null, message: '' });
+const forStaff = route.name === 'absensi-detail';
+const listRoute = forStaff ? 'absensi' : 'monitoring-siswa';
 
 async function load() {
   page.value = { ...page.value, state: 'loading' };
   try {
-    page.value = { state: 'ready', data: await getStudentActivity(route.params.id, route.query.bulan || undefined), message: '' };
+    page.value = { state: 'ready', data: await (forStaff ? getParticipantActivity : getStudentActivity)(route.params.id, route.query.bulan || undefined), message: '' };
   } catch (error) {
     page.value = { state: error.status === 404 ? 'missing' : 'error', data: page.value.data, message: error.message };
   }
@@ -51,21 +55,22 @@ const tiles = computed(() => {
   const s = data.value?.summary;
   if (!s) return [];
   return [
-    { label: 'Kehadiran', value: s.persentaseKehadiran === null ? '–' : `${s.persentaseKehadiran}%`, hint: `${s.hadir + s.terlambat} dari ${s.hariKerja} hari kerja`, tone: 'text-teks' },
+    { label: 'Kehadiran', value: s.persentaseKehadiran === null ? '–' : `${s.persentaseKehadiran}%`, hint: `${s.hadir + s.terlambat + s.pulangAwal} dari ${s.hariKerja} hari kerja`, tone: 'text-teks' },
     { label: 'Hadir tepat waktu', value: formatNumber(s.hadir), hint: 'hari', tone: 'text-sukses' },
-    { label: 'Terlambat', value: formatNumber(s.terlambat), hint: 'hari', tone: 'text-warn' },
-    { label: 'Tidak hadir', value: formatNumber(s.tidakHadir), hint: 'hari tanpa keterangan', tone: 'text-bahaya' },
-    { label: 'Izin, sakit, cuti', value: formatNumber(s.izin + s.sakit + s.cuti), hint: `${s.izin} izin, ${s.sakit} sakit, ${s.cuti} cuti`, tone: 'text-info' },
-    { label: 'Lost time', value: duration(s.lostTimeMenit), hint: 'terlambat dan tidak hadir', tone: 'text-teks' },
+    { label: 'Terlambat, pulang awal', value: formatNumber(s.terlambat + s.pulangAwal), hint: `${s.terlambat} terlambat, ${s.pulangAwal} pulang awal`, tone: 'text-warn' },
+    { label: 'Izin, sakit, kegiatan', value: formatNumber(s.izin + s.sakit + s.kegiatanSekolah + s.cuti), hint: `${s.izin} izin, ${s.sakit} sakit, ${s.kegiatanSekolah} kegiatan sekolah`, tone: 'text-info' },
+    { label: 'Alfa', value: formatNumber(s.alfa), hint: 'hari tanpa keterangan', tone: 'text-bahaya' },
+    { label: 'Worktime', value: duration(s.totalMenit), hint: `${duration(s.worktimeMenit)} terjadwal − ${duration(s.lostTimeMenit)} lost time`, tone: 'text-teks' },
   ];
 });
 
 // Kalender bulan terpilih, minggu dimulai Senin. Hari tanpa catatan: akhir pekan, di luar periode, atau belum terjadi.
 const TONE_CELL = {
-  hadir: 'bg-sukses-latar text-sukses', terlambat: 'bg-warn-latar text-warn', tidak_hadir: 'bg-bahaya-latar text-bahaya',
+  hadir: 'bg-sukses-latar text-sukses', terlambat: 'bg-warn-latar text-warn', pulang_awal: 'bg-warn-latar text-warn', alfa: 'bg-bahaya-latar text-bahaya',
+  kegiatan_sekolah: 'bg-info-latar text-info',
   izin: 'bg-info-latar text-info', sakit: 'bg-info-latar text-info', cuti: 'bg-info-latar text-info',
 };
-const SHORT = { hadir: 'Hadir', terlambat: 'Telat', tidak_hadir: 'Absen', izin: 'Izin', sakit: 'Sakit', cuti: 'Cuti' };
+const SHORT = { hadir: 'Hadir', terlambat: 'Telat', pulang_awal: 'Pulang', alfa: 'Alfa', izin: 'Izin', sakit: 'Sakit', kegiatan_sekolah: 'Sekolah', cuti: 'Cuti' };
 const weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const longDate = (date) => new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
 const clock = (value) => (value ? value.replace(':', '.') : '–');
@@ -80,7 +85,8 @@ const weeks = computed(() => {
   for (let d = 1; d <= days; d += 1) {
     const date = `${data.value.bulan}-${String(d).padStart(2, '0')}`;
     const record = byDate.get(date);
-    const weekend = (lead + d - 1) % 7 >= 5;
+    // Minggu libur; Sabtu hari kerja 5 jam (workflow bagian 10).
+    const weekend = (lead + d - 1) % 7 === 6;
     const outside = date < student.value.tanggalMasuk || date > student.value.tanggalSelesai;
     let note = '';
     if (!record) note = weekend ? 'Libur' : outside ? 'Di luar periode PKL' : date > now ? 'Belum berjalan' : 'Tidak ada catatan';
@@ -117,10 +123,10 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
     message="Siswa tidak ditemukan. Hanya siswa instansi Anda yang sedang atau sudah PKL yang bisa dibuka."
   >
     <RouterLink
-      :to="{ name: 'monitoring-siswa' }"
+      :to="{ name: listRoute }"
       class="text-primer underline-offset-2 hover:underline"
     >
-      Kembali ke Monitoring siswa
+      Kembali ke daftar
     </RouterLink>
   </StateMessage>
   <StateMessage
@@ -339,7 +345,7 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
                 aria-label="Keterangan warna"
               >
                 <li
-                  v-for="(label, key) in { hadir: 'Hadir', terlambat: 'Terlambat', tidak_hadir: 'Tidak hadir', izin: 'Izin, sakit, cuti' }"
+                  v-for="(label, key) in { hadir: 'Hadir', terlambat: 'Terlambat, pulang awal', izin: 'Izin, sakit, kegiatan sekolah', alfa: 'Alfa' }"
                   :key="key"
                   class="flex items-center gap-2"
                 >
@@ -464,24 +470,24 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
               <div class="flex items-baseline justify-between gap-4 rounded-md bg-permukaan-2 px-4 py-3">
                 <span class="text-sm text-teks-lembut">Nilai akhir</span>
                 <span
-                  v-if="data.scores.nilaiAkhir !== null"
+                  v-if="data.nilaiAkhir"
                   class="text-3xl font-semibold tabular-nums text-teks"
-                >{{ data.scores.nilaiAkhir }}</span>
+                >{{ data.nilaiAkhir.nilai }}</span>
                 <span
                   v-else
                   class="text-right text-sm text-teks-lembut"
-                >Keluar setelah PKL selesai</span>
+                >Keluar setelah Divisi menilai dan HRD memverifikasi</span>
               </div>
               <p
                 v-if="!latest"
                 class="text-base text-teks-lembut"
               >
-                Belum ada penilaian. Atasan menilai siswa setiap 30 hari sejak tanggal masuk.
+                Belum ada penilaian berkala dari pembimbing di DBIS.
               </p>
               <template v-else>
                 <div class="flex flex-col gap-3">
                   <p class="text-sm text-teks-lembut">
-                    Penilaian terakhir: <span class="font-medium text-teks">{{ latest.periode }}</span>, {{ formatDate(latest.tanggal) }}
+                    Penilaian berkala terakhir (DBIS): <span class="font-medium text-teks">{{ latest.periode }}</span>, {{ formatDate(latest.tanggal) }}
                   </p>
                   <ul class="flex flex-col gap-3">
                     <li

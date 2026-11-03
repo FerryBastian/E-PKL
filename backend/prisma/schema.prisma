@@ -52,6 +52,33 @@ enum NotificationStatus {
   @@map("notification_status")
 }
 
+// Status penilaian akhir dan sertifikat (workflow bagian 11). "Belum Dinilai" berarti belum ada baris penilaian.
+enum EvaluationStatus {
+  menunggu_verifikasi
+  perlu_perbaikan
+  siap_diunduh
+
+  @@map("evaluation_status")
+}
+
+// Rolling (pindah penempatan) dan perbantuan (dipinjam sementara) peserta, workflow bagian 1.
+enum PlacementChangeType {
+  rolling
+  perbantuan
+
+  @@map("placement_change_type")
+}
+
+// Diajukan → Disetujui Divisi (divisi tertuju) → Disetujui (HRD); Ditolak di salah satu langkah.
+enum PlacementChangeStatus {
+  diajukan
+  disetujui_divisi
+  disetujui
+  ditolak
+
+  @@map("placement_change_status")
+}
+
 enum MouStatus {
   draft
   aktif
@@ -220,19 +247,25 @@ model User {
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy       Int?      @map("created_by")
 
-  division         Division?          @relation(fields: [divisionId], references: [id])
-  workshop         Workshop?          @relation(fields: [workshopId], references: [id])
-  school           School?            @relation(fields: [schoolId], references: [id])
-  refreshTokens    RefreshToken[]
-  createdMous      Mou[]              @relation("MouCreator")
-  files            File[]
-  auditLogs        AuditLog[]
-  validatedMous    Mou[]              @relation("MouValidator")
-  picRequests      PlacementRequest[] @relation("RequestPic")
-  applications     Application[]
-  interviews       Interview[]
-  reviewedRequests PlacementRequest[] @relation("RequestReviewer")
-  proposalLogs     MouProposalLog[]   @relation("MouProposalLogActor")
+  division                         Division?               @relation(fields: [divisionId], references: [id])
+  workshop                         Workshop?               @relation(fields: [workshopId], references: [id])
+  school                           School?                 @relation(fields: [schoolId], references: [id])
+  refreshTokens                    RefreshToken[]
+  createdMous                      Mou[]                   @relation("MouCreator")
+  evaluations                      ParticipantEvaluation[] @relation("EvaluationEvaluator")
+  verifiedEvaluations              ParticipantEvaluation[] @relation("EvaluationVerifier")
+  worktimeValidations              WorktimeValidation[]    @relation("WorktimeValidator")
+  requestedPlacementChanges        PlacementChange[]       @relation("PlacementChangeRequester")
+  divisionApprovedPlacementChanges PlacementChange[]       @relation("PlacementChangeDivisionApprover")
+  hrdApprovedPlacementChanges      PlacementChange[]       @relation("PlacementChangeHrdApprover")
+  files                            File[]
+  auditLogs                        AuditLog[]
+  validatedMous                    Mou[]                   @relation("MouValidator")
+  picRequests                      PlacementRequest[]      @relation("RequestPic")
+  applications                     Application[]
+  interviews                       Interview[]
+  reviewedRequests                 PlacementRequest[]      @relation("RequestReviewer")
+  proposalLogs                     MouProposalLog[]        @relation("MouProposalLogActor")
 
   @@index([role])
   @@map("users")
@@ -266,10 +299,12 @@ model Division {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy Int?     @map("created_by")
 
-  workshops    Workshop[]
-  users        User[]
-  requests     PlacementRequest[]
-  participants Participant[]
+  workshops            Workshop[]
+  placementChangesFrom PlacementChange[]  @relation("PlacementChangeFrom")
+  placementChangesTo   PlacementChange[]  @relation("PlacementChangeTo")
+  users                User[]
+  requests             PlacementRequest[]
+  participants         Participant[]
 
   @@map("divisions")
 }
@@ -285,10 +320,12 @@ model Workshop {
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy  Int?     @map("created_by")
 
-  division     Division           @relation(fields: [divisionId], references: [id])
-  requests     PlacementRequest[]
-  participants Participant[]
-  users        User[]
+  division             Division           @relation(fields: [divisionId], references: [id])
+  requests             PlacementRequest[]
+  participants         Participant[]
+  users                User[]
+  placementChangesFrom PlacementChange[]  @relation("PlacementChangeFromWorkshop")
+  placementChangesTo   PlacementChange[]  @relation("PlacementChangeToWorkshop")
 
   @@unique([divisionId, name])
   @@map("workshops")
@@ -363,12 +400,13 @@ model File {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  uploader     User?                 @relation(fields: [uploadedBy], references: [id])
+  uploader     User?                   @relation(fields: [uploadedBy], references: [id])
   mous         Mou[]
   mouProposals MouProposal[]
   applications Application[]
   letters      Letter[]
   documents    ParticipantDocument[]
+  certificates ParticipantEvaluation[]
 
   @@map("files")
 }
@@ -673,16 +711,18 @@ model Participant {
   createdBy            Int?              @map("created_by")
   deletedAt            DateTime?         @map("deleted_at") @db.Timestamptz(6)
 
-  applicant    ApplicationStudent    @relation(fields: [applicationStudentId], references: [id])
-  request      PlacementRequest      @relation(fields: [requestId], references: [id])
-  school       School                @relation(fields: [schoolId], references: [id])
-  major        Major                 @relation(fields: [majorId], references: [id])
-  division     Division              @relation(fields: [divisionId], references: [id])
-  workshop     Workshop?             @relation(fields: [workshopId], references: [id])
-  letters      Letter[]
-  documents    ParticipantDocument[]
-  orientations OrientationAttendee[]
-  extensions   ExtensionRequest[]
+  applicant        ApplicationStudent     @relation(fields: [applicationStudentId], references: [id])
+  request          PlacementRequest       @relation(fields: [requestId], references: [id])
+  school           School                 @relation(fields: [schoolId], references: [id])
+  major            Major                  @relation(fields: [majorId], references: [id])
+  division         Division               @relation(fields: [divisionId], references: [id])
+  workshop         Workshop?              @relation(fields: [workshopId], references: [id])
+  letters          Letter[]
+  documents        ParticipantDocument[]
+  orientations     OrientationAttendee[]
+  extensions       ExtensionRequest[]
+  evaluation       ParticipantEvaluation?
+  placementChanges PlacementChange[]
 
   @@index([tanggalMasuk, tanggalSelesai])
   @@index([divisionId])
@@ -848,4 +888,92 @@ model ExtensionRequest {
   @@index([status])
   @@index([participantId])
   @@map("extension_requests")
+}
+
+// Nilai akhir yang diisi Divisi/atasan dan diverifikasi HRD, lalu menjadi dasar sertifikat (workflow bagian 11).
+model ParticipantEvaluation {
+  id                Int              @id @default(autoincrement())
+  participantId     Int              @unique @map("participant_id")
+  // [{ nama, nilai }] mengikuti settings.evaluation_aspects saat dinilai; skala 0–100.
+  aspek             Json
+  nilaiAkhir        Int              @map("nilai_akhir")
+  catatan           String?
+  status            EvaluationStatus @default(menunggu_verifikasi)
+  evaluatedBy       Int              @map("evaluated_by")
+  evaluatedAt       DateTime         @map("evaluated_at") @db.Timestamptz(6)
+  // Alasan HRD saat meminta perbaikan.
+  reviewNote        String?          @map("review_note")
+  verifiedBy        Int?             @map("verified_by")
+  verifiedAt        DateTime?        @map("verified_at") @db.Timestamptz(6)
+  certificateNumber String?          @unique @map("certificate_number")
+  certificateFileId Int?             @map("certificate_file_id")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  participant     Participant @relation(fields: [participantId], references: [id])
+  evaluator       User        @relation("EvaluationEvaluator", fields: [evaluatedBy], references: [id])
+  verifier        User?       @relation("EvaluationVerifier", fields: [verifiedBy], references: [id])
+  certificateFile File?       @relation(fields: [certificateFileId], references: [id])
+
+  @@index([status])
+  @@map("participant_evaluations")
+}
+
+// Validasi HRD atas rekap worktime/lost time satu periode cut-off (workflow bagian 10). Data absensi tetap di DBIS;
+// yang disimpan hanya total per peserta saat divalidasi, sebagai acuan uang saku.
+model WorktimeValidation {
+  id          Int      @id @default(autoincrement())
+  // Bulan akhir periode cut-off, "YYYY-MM" (26 bulan sebelumnya sampai 25 bulan ini).
+  periode     String   @unique
+  dari        DateTime @db.Date
+  sampai      DateTime @db.Date
+  // [{ participantId, kodePeserta, nama, worktimeMenit, lostTimeMenit, totalMenit }]
+  totals      Json
+  validatedBy Int      @map("validated_by")
+  validatedAt DateTime @map("validated_at") @db.Timestamptz(6)
+
+  validator User @relation("WorktimeValidator", fields: [validatedBy], references: [id])
+
+  @@map("worktime_validations")
+}
+
+// Usulan rolling/perbantuan peserta (workflow bagian 1). Rolling diusulkan divisi asal dan disetujui divisi tujuan;
+// perbantuan diminta divisi yang butuh bantuan dan disetujui divisi asal peserta. Keduanya lalu disetujui HRD.
+// Rolling yang disetujui mengubah penempatan peserta mulai tanggal_mulai; perbantuan tidak mengubah Master Data.
+model PlacementChange {
+  id                 Int                   @id @default(autoincrement())
+  participantId      Int                   @map("participant_id")
+  jenis              PlacementChangeType
+  fromDivisionId     Int                   @map("from_division_id")
+  fromWorkshopId     Int?                  @map("from_workshop_id")
+  toDivisionId       Int                   @map("to_division_id")
+  toWorkshopId       Int?                  @map("to_workshop_id")
+  alasan             String
+  tanggalMulai       DateTime              @map("tanggal_mulai") @db.Date
+  // Akhir perbantuan; rolling tidak punya tanggal akhir.
+  tanggalSelesai     DateTime?             @map("tanggal_selesai") @db.Date
+  status             PlacementChangeStatus @default(diajukan)
+  requestedBy        Int                   @map("requested_by")
+  divisionApprovedBy Int?                  @map("division_approved_by")
+  divisionApprovedAt DateTime?             @map("division_approved_at") @db.Timestamptz(6)
+  hrdApprovedBy      Int?                  @map("hrd_approved_by")
+  hrdApprovedAt      DateTime?             @map("hrd_approved_at") @db.Timestamptz(6)
+  rejectReason       String?               @map("reject_reason")
+  // Saat penempatan peserta benar-benar diubah (rolling).
+  appliedAt          DateTime?             @map("applied_at") @db.Timestamptz(6)
+  createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  participant      Participant @relation(fields: [participantId], references: [id])
+  fromDivision     Division    @relation("PlacementChangeFrom", fields: [fromDivisionId], references: [id])
+  fromWorkshop     Workshop?   @relation("PlacementChangeFromWorkshop", fields: [fromWorkshopId], references: [id])
+  toDivision       Division    @relation("PlacementChangeTo", fields: [toDivisionId], references: [id])
+  toWorkshop       Workshop?   @relation("PlacementChangeToWorkshop", fields: [toWorkshopId], references: [id])
+  requester        User        @relation("PlacementChangeRequester", fields: [requestedBy], references: [id])
+  divisionApprover User?       @relation("PlacementChangeDivisionApprover", fields: [divisionApprovedBy], references: [id])
+  hrdApprover      User?       @relation("PlacementChangeHrdApprover", fields: [hrdApprovedBy], references: [id])
+
+  @@index([status])
+  @@index([participantId])
+  @@map("placement_changes")
 }

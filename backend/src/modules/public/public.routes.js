@@ -31,4 +31,5 @@ router.get('/company', asyncHandler(async (req, res) => success(res, await servi
 router.get('/divisions', asyncHandler(async (req, res) => success(res, await service.listDivisions())));
 router.get('/upload-rules', asyncHandler(async (req, res) => success(res, await settings.uploadRules())));
 router.get('/status/:token', validate({ params: applicationSchema.tokenParams }), asyncHandler(applications.statusByToken));
+router.get('/status/:token/certificate', validate({ params: applicationSchema.tokenParams }), asyncHandler(applications.certificateByToken));
 export default router;

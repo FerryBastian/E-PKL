@@ -39,7 +39,7 @@ function close() {
     >
       <component
         :is="Component"
-        :key="detail.params.id"
+        :key="detail.path"
       />
     </BaseDialog>
   </RouterView>

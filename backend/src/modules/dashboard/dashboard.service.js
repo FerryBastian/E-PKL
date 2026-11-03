@@ -3,6 +3,7 @@ import * as participants from '../participants/participants.repository.js';
 import * as settings from '../references/settings.service.js';
 import * as mou from '../schools/mou.service.js';
 import * as repository from './dashboard.repository.js';
+import * as evaluations from '../evaluations/evaluations.service.js';
 
 const REQUEST_STATUSES = ['draft', 'diajukan', 'perlu_revisi', 'disetujui', 'ditolak', 'dibuka', 'terpenuhi'];
 const APPLICANT_STATUSES = ['pengajuan_masuk', 'interview', 'diterima', 'ditolak'];
@@ -27,6 +28,8 @@ export async function summary() {
     repository.notificationSummary(5),
   ]);
   const filledPerRequest = await participants.countByRequests(open.rows.map((r) => r.id));
+  // Penilaian tertunda dan sertifikat (workflow bagian F): jumlah per status dari daftar penilaian.
+  const penilaian = (await evaluations.list({ page: 1, limit: 1, sort: 'tanggalSelesai' }, { role: 'hrd' })).meta.statusCounts;
   return {
     tanggal: date,
     kuota: { pengajuan: open.total, jumlah: open.jumlah, terisi: filled, sisa: Math.max(0, open.jumlah - filled), items: open.rows.map((r) => ({ ...r, terisi: filledPerRequest.get(r.id) ?? 0 })) },
@@ -40,5 +43,6 @@ export async function summary() {
       items: mouRows.slice(0, LIST_SIZE).map((m) => ({ id: m.id, nomor: m.nomor, school: m.school, tanggalBerakhir: m.tanggalBerakhir, sisaHari: m.sisaHari })),
     },
     notifikasi: { gagal: notifikasi.gagal, tertunda: notifikasi.tertunda, items: notifikasi.rows },
+    penilaian,
   };
 }

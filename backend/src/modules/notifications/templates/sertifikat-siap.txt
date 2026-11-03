@@ -1,0 +1,8 @@
+Subjek: Sertifikat PKL Anda siap diunduh
+
+Halo {{name}},
+
+Selamat, Anda telah menyelesaikan Praktik Kerja Lapangan. Sertifikat PKL Anda (nomor {{nomor}}) sudah terbit dan siap diunduh lewat tautan berikut:
+{{url}}
+
+Simpan email ini; tautan tersebut juga menampilkan status PKL Anda.

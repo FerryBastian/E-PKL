@@ -1,0 +1,420 @@
+<script setup>
+import { computed, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import Download from '@carbon/icons/es/download/16';
+import { getEvaluation, returnEvaluation, submitEvaluation, verifyEvaluation } from '../../api/evaluations';
+import { downloadFile } from '../../api/files';
+import AppIcon from '../../components/AppIcon';
+import BaseButton from '../../components/BaseButton.vue';
+import BaseDialog from '../../components/BaseDialog.vue';
+import BaseField from '../../components/BaseField.vue';
+import DocNumber from '../../components/DocNumber.vue';
+import InlineAlert from '../../components/InlineAlert.vue';
+import StateMessage from '../../components/StateMessage.vue';
+import StatusChip from '../../components/StatusChip.vue';
+import TextArea from '../../components/TextArea.vue';
+import TextInput from '../../components/TextInput.vue';
+import { formatDateTime, formatPeriod } from '../../lib/format';
+import { today } from '../../lib/today';
+import { useAuthStore } from '../../stores/auth';
+import { useToastStore } from '../../stores/toast';
+
+// Detail penilaian satu peserta (modal di atas daftar Penilaian). Divisi mengisi nilai per aspek 0–100; nilai akhir
+// adalah rata-ratanya. HRD memverifikasi (sertifikat terbit setelah PKL selesai) atau mengembalikan dengan alasan.
+const route = useRoute();
+const auth = useAuthStore();
+const toast = useToastStore();
+const isDivisi = auth.hasRole('divisi');
+const isStaff = auth.hasRole('admin', 'hrd');
+
+const page = ref({ state: 'loading', data: null, message: '' });
+const form = reactive({ nilai: {}, catatan: '' });
+async function load() {
+  try {
+    const data = await getEvaluation(route.params.participantId);
+    page.value = { state: 'ready', data, message: '' };
+    const current = new Map((data.evaluation?.aspek ?? []).map((a) => [a.nama, a.nilai]));
+    form.nilai = Object.fromEntries(data.aspekPenilaian.map((nama) => [nama, current.has(nama) ? String(current.get(nama)) : '']));
+    form.catatan = data.evaluation?.catatan ?? '';
+  } catch (error) {
+    page.value = { state: error.status === 404 ? 'missing' : 'error', data: null, message: error.message };
+  }
+}
+watch(() => route.params.participantId, load, { immediate: true });
+
+const p = computed(() => page.value.data);
+const ev = computed(() => p.value?.evaluation);
+const placement = computed(() => [p.value?.division.name, p.value?.workshop?.name].filter(Boolean).join(', '));
+const canEdit = computed(() => isDivisi && p.value?.bisaDinilai && p.value.statusPenilaian !== 'siap_diunduh');
+const average = computed(() => {
+  const values = Object.values(form.nilai).filter((v) => v !== '').map(Number);
+  return values.length === p.value?.aspekPenilaian.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null;
+});
+const finished = computed(() => p.value && p.value.tanggalSelesai <= today());
+
+const errors = ref({});
+const actionError = ref('');
+const busy = ref('');
+async function submit() {
+  errors.value = {};
+  actionError.value = '';
+  busy.value = 'submit';
+  try {
+    await submitEvaluation(p.value.id, { aspek: p.value.aspekPenilaian.map((nama) => ({ nama, nilai: form.nilai[nama] })), catatan: form.catatan });
+    toast.success('Nilai disimpan dan dikirim ke HRD untuk diverifikasi.');
+    await load();
+  } catch (error) {
+    if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
+    actionError.value = error.details?.find((d) => d.field === 'aspek')?.message ?? (error.details ? 'Periksa nilai yang ditandai. Nilai 0 sampai 100.' : error.message);
+  } finally {
+    busy.value = '';
+  }
+}
+const aspectError = (i) => errors.value[`aspek.${i}.nilai`];
+
+async function verify() {
+  actionError.value = '';
+  busy.value = 'verify';
+  try {
+    await verifyEvaluation(p.value.id);
+    toast.success('Nilai diverifikasi. Sertifikat terbit dan peserta diberi tahu lewat email.');
+    await load();
+  } catch (error) {
+    actionError.value = error.message;
+  } finally {
+    busy.value = '';
+  }
+}
+
+const returnDialog = ref(false);
+const returning = reactive({ alasan: '', error: '', saving: false });
+async function confirmReturn() {
+  returning.saving = true;
+  returning.error = '';
+  try {
+    await returnEvaluation(p.value.id, returning.alasan.trim());
+    toast.success('Nilai dikembalikan ke Divisi untuk diperbaiki.');
+    returnDialog.value = false;
+    await load();
+  } catch (error) {
+    returning.error = error.details?.find((d) => d.field === 'alasan')?.message ?? error.message;
+  } finally {
+    returning.saving = false;
+  }
+}
+
+const downloading = ref(false);
+async function download() {
+  downloading.value = true;
+  try {
+    await downloadFile(ev.value.certificateFile.id, ev.value.certificateFile.originalName);
+  } catch (error) {
+    actionError.value = error.message;
+  } finally {
+    downloading.value = false;
+  }
+}
+</script>
+
+<template>
+  <StateMessage
+    v-if="page.state === 'loading'"
+    kind="loading"
+    message="Memuat penilaian…"
+  />
+  <StateMessage
+    v-else-if="page.state !== 'ready'"
+    :kind="page.state === 'missing' ? 'empty' : 'error'"
+    :message="page.state === 'missing' ? 'Peserta tidak ditemukan atau bukan peserta divisi Anda.' : 'Penilaian tidak dapat dimuat. Periksa koneksi lalu coba lagi.'"
+  >
+    <BaseButton
+      v-if="page.state === 'error'"
+      variant="secondary"
+      @click="load"
+    >
+      Coba lagi
+    </BaseButton>
+  </StateMessage>
+
+  <div
+    v-else
+    class="flex flex-col gap-4 lg:gap-6"
+  >
+    <section class="flex flex-col gap-1 rounded-lg border border-garis bg-permukaan p-5 md:p-6">
+      <div class="flex flex-wrap items-center gap-3">
+        <StatusChip :value="p.statusPenilaian" />
+        <DocNumber :value="p.kodePeserta" />
+      </div>
+      <h2 class="text-2xl font-semibold">
+        {{ p.nama }}
+      </h2>
+      <p class="text-base text-teks-lembut">
+        {{ p.school.name }} · {{ placement }} · <span class="tabular-nums">{{ formatPeriod(p.tanggalMasuk, p.tanggalSelesai) }}</span>
+      </p>
+    </section>
+
+    <InlineAlert
+      v-if="actionError"
+      tone="bahaya"
+    >
+      {{ actionError }}
+    </InlineAlert>
+    <InlineAlert
+      v-if="p.statusPenilaian === 'perlu_perbaikan'"
+      tone="bahaya"
+      title="HRD meminta perbaikan nilai"
+    >
+      <p class="whitespace-pre-line">
+        {{ ev.reviewNote }}
+      </p>
+    </InlineAlert>
+    <InlineAlert
+      v-if="!p.bisaDinilai"
+      tone="info"
+    >
+      Penilaian dibuka 14 hari sebelum tanggal selesai PKL.
+    </InlineAlert>
+
+    <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
+      <!-- Form nilai untuk Divisi; ringkasan nilai untuk yang lain. -->
+      <section
+        aria-labelledby="judul-nilai-akhir"
+        class="rounded-lg border border-garis bg-permukaan"
+      >
+        <div class="flex items-baseline justify-between gap-3 border-b border-garis px-4 py-3 md:px-6">
+          <h3
+            id="judul-nilai-akhir"
+            class="text-lg font-semibold"
+          >
+            Nilai akhir
+          </h3>
+          <span class="text-sm text-teks-lembut">Skala 0–100</span>
+        </div>
+        <form
+          v-if="canEdit"
+          class="flex flex-col gap-4 px-4 py-4 md:px-6"
+          novalidate
+          @submit.prevent="submit"
+        >
+          <div
+            v-for="(nama, i) in p.aspekPenilaian"
+            :key="nama"
+            class="grid items-start gap-2 sm:grid-cols-[1fr_8rem] sm:items-center"
+          >
+            <label
+              :for="`nilai-${i}`"
+              class="text-base text-teks"
+            >{{ nama }}</label>
+            <div>
+              <TextInput
+                :id="`nilai-${i}`"
+                v-model="form.nilai[nama]"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                max="100"
+                class="text-right tabular-nums"
+                :invalid="Boolean(aspectError(i))"
+              />
+              <p
+                v-if="aspectError(i)"
+                class="mt-1 text-sm text-bahaya"
+              >
+                {{ aspectError(i) }}
+              </p>
+            </div>
+          </div>
+          <div class="flex items-baseline justify-between gap-3 rounded-md bg-permukaan-2 px-4 py-3">
+            <span class="text-sm text-teks-lembut">Nilai akhir (rata-rata)</span>
+            <span class="text-2xl font-semibold tabular-nums">{{ average ?? '–' }}</span>
+          </div>
+          <BaseField
+            v-slot="field"
+            label="Catatan untuk HRD"
+            optional
+          >
+            <TextArea
+              :id="field.id"
+              v-model="form.catatan"
+              :rows="3"
+              :described-by="field.describedBy"
+            />
+          </BaseField>
+          <BaseButton
+            type="submit"
+            class="self-end"
+            :loading="busy === 'submit'"
+            loading-text="Mengirim…"
+          >
+            {{ ev ? 'Simpan dan kirim ulang ke HRD' : 'Kirim ke HRD' }}
+          </BaseButton>
+        </form>
+        <div
+          v-else-if="ev"
+          class="flex flex-col gap-4 px-4 py-4 md:px-6"
+        >
+          <ul class="flex flex-col gap-3">
+            <li
+              v-for="a in ev.aspek"
+              :key="a.nama"
+              class="flex flex-col gap-1"
+            >
+              <span class="flex justify-between gap-2 text-sm">
+                <span class="text-teks">{{ a.nama }}</span>
+                <span class="font-semibold tabular-nums">{{ a.nilai }}</span>
+              </span>
+              <span
+                class="h-1.5 overflow-hidden rounded-full bg-permukaan-2"
+                aria-hidden="true"
+              >
+                <span
+                  class="block h-full rounded-full bg-primer"
+                  :style="{ width: `${a.nilai}%` }"
+                />
+              </span>
+            </li>
+          </ul>
+          <div class="flex items-baseline justify-between gap-3 rounded-md bg-permukaan-2 px-4 py-3">
+            <span class="text-sm text-teks-lembut">Nilai akhir</span>
+            <span class="text-3xl font-semibold tabular-nums">{{ ev.nilaiAkhir }}</span>
+          </div>
+          <p
+            v-if="ev.catatan"
+            class="text-sm text-teks"
+          >
+            <span class="text-teks-lembut">Catatan Divisi:</span> {{ ev.catatan }}
+          </p>
+        </div>
+        <p
+          v-else
+          class="px-4 py-4 text-base text-teks-lembut md:px-6"
+        >
+          Divisi belum mengisi nilai akhir peserta ini.
+        </p>
+      </section>
+
+      <!-- Riwayat dan tindakan HRD. -->
+      <section
+        aria-labelledby="judul-sertifikat"
+        class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan px-4 py-4 md:px-6"
+      >
+        <h3
+          id="judul-sertifikat"
+          class="text-lg font-semibold"
+        >
+          Verifikasi dan sertifikat
+        </h3>
+        <dl class="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
+          <template v-if="ev">
+            <dt class="text-teks-lembut">
+              Dinilai
+            </dt>
+            <dd class="tabular-nums text-teks">
+              {{ ev.evaluator.name }}, {{ formatDateTime(ev.evaluatedAt) }}
+            </dd>
+          </template>
+          <template v-if="ev?.verifier && ev.status === 'siap_diunduh'">
+            <dt class="text-teks-lembut">
+              Diverifikasi
+            </dt>
+            <dd class="tabular-nums text-teks">
+              {{ ev.verifier.name }}, {{ formatDateTime(ev.verifiedAt) }}
+            </dd>
+            <dt class="text-teks-lembut">
+              Nomor sertifikat
+            </dt>
+            <dd class="font-mono text-teks">
+              {{ ev.certificateNumber }}
+            </dd>
+          </template>
+        </dl>
+        <p
+          v-if="!ev"
+          class="text-sm text-teks-lembut"
+        >
+          Sertifikat terbit setelah Divisi mengisi nilai dan HRD memverifikasinya.
+        </p>
+        <template v-if="isStaff && p.statusPenilaian === 'menunggu_verifikasi'">
+          <p class="text-sm text-teks-lembut">
+            Periksa kelengkapan nilai, periode, dan identitas peserta. {{ finished ? 'Verifikasi menerbitkan sertifikat dan mengirim email ke peserta.' : 'Sertifikat bisa diterbitkan setelah PKL selesai.' }}
+          </p>
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <BaseButton
+              :disabled="!finished"
+              :loading="busy === 'verify'"
+              loading-text="Menerbitkan…"
+              @click="verify"
+            >
+              Verifikasi dan terbitkan sertifikat
+            </BaseButton>
+            <BaseButton
+              variant="secondary"
+              @click="returnDialog = true; returning.alasan = ''; returning.error = ''"
+            >
+              Kembalikan ke Divisi
+            </BaseButton>
+          </div>
+        </template>
+        <BaseButton
+          v-if="isStaff && ev?.certificateFile"
+          variant="secondary"
+          class="self-start"
+          :loading="downloading"
+          loading-text="Mengunduh…"
+          @click="download"
+        >
+          <AppIcon :icon="Download" />
+          Unduh sertifikat
+        </BaseButton>
+        <p
+          v-if="p.statusPenilaian === 'siap_diunduh'"
+          class="text-sm text-teks-lembut"
+        >
+          Peserta mengunduh sertifikat lewat tautan status yang dikirim ke emailnya.
+        </p>
+      </section>
+    </div>
+
+    <BaseDialog
+      v-model:open="returnDialog"
+      title="Kembalikan nilai ke Divisi"
+      :dirty="Boolean(returning.alasan.trim())"
+    >
+      <form
+        class="flex flex-col gap-4"
+        novalidate
+        @submit.prevent="confirmReturn"
+      >
+        <BaseField
+          v-slot="field"
+          label="Yang perlu diperbaiki"
+          hint="Dikirim ke PIC divisi lewat email dan tampil di halaman penilaian."
+          :error="returning.error"
+        >
+          <TextArea
+            :id="field.id"
+            v-model="returning.alasan"
+            :rows="3"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="returnDialog = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            type="submit"
+            :loading="returning.saving"
+            loading-text="Mengirim…"
+          >
+            Kembalikan
+          </BaseButton>
+        </div>
+      </form>
+    </BaseDialog>
+  </div>
+</template>

@@ -1,0 +1,11 @@
+Subjek: Nilai {{peserta}} perlu diperbaiki
+
+Halo {{name}},
+
+HRD mengembalikan nilai akhir {{peserta}} ({{kode}}) untuk diperbaiki.
+
+Catatan HRD:
+{{alasan}}
+
+Perbaiki nilainya lalu kirim lagi:
+{{url}}

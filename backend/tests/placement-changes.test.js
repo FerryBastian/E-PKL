@@ -1,0 +1,104 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { prisma } from '../src/config/prisma.js';
+import { applyDueRollings } from '../src/modules/placement-changes/placement-changes.service.js';
+import { addDays, today } from '../src/utils/dates.js';
+import { api, auth, createFile, createSchool, loginAs, resetDb } from './helpers.js';
+
+const T = today();
+const d = (s) => new Date(`${s}T00:00:00Z`);
+beforeEach(resetDb);
+
+let seq = 0;
+async function setup() {
+  const produksi = await prisma.division.create({ data: { name: 'Produksi' } });
+  const maintenance = await prisma.division.create({ data: { name: 'Maintenance' } });
+  const wsMekanik = await prisma.workshop.create({ data: { divisionId: maintenance.id, name: 'WS Mekanik' } });
+  const major = await prisma.major.create({ data: { name: 'Teknik Mesin' } });
+  const school = await createSchool();
+  const surat = await createFile('surat_pengajuan');
+  const picProduksi = await loginAs('divisi', { divisionId: produksi.id, email: 'produksi@uji.test' });
+  const picMaintenance = await loginAs('divisi', { divisionId: maintenance.id, email: 'maintenance@uji.test' });
+  const hrd = await loginAs('hrd');
+  const quota = await prisma.placementRequest.create({ data: { nomor: 'REQ-2099-7', divisionId: produksi.id, picUserId: picProduksi.user.id, jumlah: 9, jenis: 'rutin', status: 'dibuka', alasan: 'x' } });
+  async function participant(divisionId = produksi.id) {
+    seq += 1;
+    const app = await prisma.application.create({
+      data: {
+        noRegistrasi: `REG-2099-${seq}`, requestId: quota.id, schoolId: school.id, source: 'sekolah', contactName: 'Guru', contactEmail: 'guru@smk.test', contactPhone: '0812', suratPengajuanFileId: surat.id,
+        students: { create: [{ noRegistrasiPeserta: `REG-2099-${seq}-01`, nama: `Peserta ${seq}`, majorId: major.id, nisnNim: `00${seq}`, email: `p${seq}@uji.test`, phone: '0812', status: 'diterima' }] },
+      },
+      include: { students: true },
+    });
+    return prisma.participant.create({
+      data: {
+        kodePeserta: `PKL-2099-${String(seq).padStart(4, '0')}`, applicationStudentId: app.students[0].id, requestId: quota.id, nama: `Peserta ${seq}`, schoolId: school.id, majorId: major.id,
+        nisnNim: `00${seq}`, email: `p${seq}@uji.test`, tanggalMasuk: d(addDays(T, -30)), tanggalSelesai: d(addDays(T, 120)), divisionId, status: 'aktif',
+      },
+    });
+  }
+  return { produksi, maintenance, wsMekanik, picProduksi, picMaintenance, hrd, participant };
+}
+
+describe('rolling dan perbantuan (workflow bagian 1)', () => {
+  it('rolling: divisi asal mengusulkan, divisi tujuan lalu HRD menyetujui, penempatan berubah dan tercatat', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant();
+    const body = { participantId: p.id, jenis: 'rolling', toDivisionId: ctx.maintenance.id, toWorkshopId: ctx.wsMekanik.id, alasan: 'Butuh pengalaman perawatan mesin.', tanggalMulai: T };
+    expect((await api().post('/api/v1/placement-changes').set(auth(ctx.picMaintenance.token)).send(body)).status).toBe(400);
+    const created = await api().post('/api/v1/placement-changes').set(auth(ctx.picProduksi.token)).send(body);
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({ status: 'diajukan', divisiTertujuId: ctx.maintenance.id });
+    expect(await prisma.notificationOutbox.count({ where: { recipient: 'maintenance@uji.test' } })).toBe(1);
+    expect((await api().post('/api/v1/placement-changes').set(auth(ctx.picProduksi.token)).send(body)).status).toBe(409);
+
+    const id = created.body.data.id;
+    // Antrean beranda: menunggu divisi tujuan, bukan divisi pengusul atau HRD.
+    const waiting = (token) => api().get('/api/v1/placement-changes?menunggu=true').set(auth(token)).then((r) => r.body.meta.total);
+    expect([await waiting(ctx.picMaintenance.token), await waiting(ctx.picProduksi.token), await waiting(ctx.hrd.token)]).toEqual([1, 0, 0]);
+    expect((await api().post(`/api/v1/placement-changes/${id}/approve`).set(auth(ctx.picProduksi.token))).status).toBe(403);
+    const step1 = await api().post(`/api/v1/placement-changes/${id}/approve`).set(auth(ctx.picMaintenance.token));
+    expect(step1.body.data.status).toBe('disetujui_divisi');
+    expect([await waiting(ctx.picMaintenance.token), await waiting(ctx.hrd.token)]).toEqual([0, 1]);
+    expect((await api().post(`/api/v1/placement-changes/${id}/approve`).set(auth(ctx.picMaintenance.token))).status).toBe(403);
+    const step2 = await api().post(`/api/v1/placement-changes/${id}/approve`).set(auth(ctx.hrd.token));
+    expect(step2.body.data.status).toBe('disetujui');
+    expect(step2.body.data.appliedAt).not.toBeNull();
+    expect(await prisma.participant.findUnique({ where: { id: p.id } })).toMatchObject({ divisionId: ctx.maintenance.id, workshopId: ctx.wsMekanik.id });
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: p.id, action: 'update_penempatan' } });
+    expect(log.reason).toContain('Rolling disetujui HRD');
+  });
+
+  it('rolling bertanggal nanti diterapkan job harian pada tanggal efektifnya', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant();
+    const { id } = (await api().post('/api/v1/placement-changes').set(auth(ctx.picProduksi.token))
+      .send({ participantId: p.id, jenis: 'rolling', toDivisionId: ctx.maintenance.id, alasan: 'Rotasi terjadwal.', tanggalMulai: addDays(T, 7) })).body.data;
+    await api().post(`/api/v1/placement-changes/${id}/approve`).set(auth(ctx.picMaintenance.token));
+    await api().post(`/api/v1/placement-changes/${id}/approve`).set(auth(ctx.hrd.token));
+    expect((await prisma.participant.findUnique({ where: { id: p.id } })).divisionId).toBe(ctx.produksi.id);
+    expect(await applyDueRollings(T)).toEqual({ applied: 0 });
+    expect(await applyDueRollings(addDays(T, 7))).toEqual({ applied: 1 });
+    expect((await prisma.participant.findUnique({ where: { id: p.id } })).divisionId).toBe(ctx.maintenance.id);
+  });
+
+  it('perbantuan: divisi yang butuh meminta, divisi asal bisa menolak dengan alasan; penempatan tidak berubah', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant(ctx.produksi.id);
+    const candidates = await api().get('/api/v1/placement-changes/candidates?jenis=perbantuan').set(auth(ctx.picMaintenance.token));
+    expect(candidates.body.data.map((c) => c.id)).toContain(p.id);
+    const missingEnd = await api().post('/api/v1/placement-changes').set(auth(ctx.picMaintenance.token))
+      .send({ participantId: p.id, jenis: 'perbantuan', alasan: 'Overhaul mesin press.', tanggalMulai: T });
+    expect(missingEnd.status).toBe(400);
+    const created = await api().post('/api/v1/placement-changes').set(auth(ctx.picMaintenance.token))
+      .send({ participantId: p.id, jenis: 'perbantuan', alasan: 'Overhaul mesin press.', tanggalMulai: T, tanggalSelesai: addDays(T, 5) });
+    expect(created.body.data).toMatchObject({ toDivisionId: ctx.maintenance.id, divisiTertujuId: ctx.produksi.id });
+    const id = created.body.data.id;
+    expect((await api().post(`/api/v1/placement-changes/${id}/reject`).set(auth(ctx.picMaintenance.token)).send({ alasan: 'Batal saja ya.' })).status).toBe(403);
+    const rejected = await api().post(`/api/v1/placement-changes/${id}/reject`).set(auth(ctx.picProduksi.token)).send({ alasan: 'Sedang target produksi akhir bulan.' });
+    expect(rejected.body.data).toMatchObject({ status: 'ditolak', rejectReason: 'Sedang target produksi akhir bulan.' });
+    expect((await prisma.participant.findUnique({ where: { id: p.id } })).divisionId).toBe(ctx.produksi.id);
+
+    const mine = await api().get('/api/v1/placement-changes').set(auth(ctx.picProduksi.token));
+    expect(mine.body.meta.statusCounts.ditolak).toBe(1);
+  });
+});

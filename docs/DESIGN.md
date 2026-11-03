@@ -168,7 +168,8 @@ Semua halaman daftar memakai susunan yang sama supaya kiri dan kanannya sejajar:
 Bukan deretan kartu angka. Beranda menjawab satu pertanyaan: **apa yang menunggu saya?**
 
 - HRD: antrean pengajuan Diajukan, pelamar yang perlu dijadwalkan interview, dokumen yang menunggu verifikasi, MOU hampir habis, notifikasi gagal. Setiap baris langsung bisa dibuka.
-- Divisi: pengajuan yang Perlu Revisi, peserta yang akan selesai dalam 14 hari, perpanjangan yang menunggu persetujuan.
+- Divisi: pengajuan yang Perlu Revisi, peserta yang akan selesai dalam 14 hari, perpanjangan yang menunggu persetujuan, peserta menunggu nilai akhir, dan nilai yang perlu diperbaiki.
+- HRD juga: nilai akhir menunggu verifikasi dan MOU dari instansi menunggu validasi. Halaman Monitoring punya kartu Penilaian dan sertifikat (belum dinilai, menunggu verifikasi, perlu perbaikan, siap diunduh).
 - Pemohon (instansi): tidak punya beranda antrean; berandanya halaman Pengajuan PKL berisi semua pengajuan instansinya. Akun yang belum menautkan instansi selalu diarahkan ke halaman Identitas instansi.
 
 Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang menjelaskan artinya (lihat bagian 7).
@@ -180,8 +181,36 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
   - Kepala berisi ikon menu tujuan antrean (sama dengan sidebar) di kotak `permukaan`, judul, dan jumlah besar `text-3xl` berwarna status. Jumlah dibacakan pembaca layar lewat judul.
   - Isi berupa baris yang bisa dibuka; kaki menempel di dasar kartu berisi "5 dari 12 ditampilkan" (bila ada sisa) dan tautan ke daftar lengkap.
   - Kartu sebaris sama tinggi, sehingga tautan di kaki sejajar.
-  - Antrean kosong menjadi kartu ringkas berlatar `sukses-latar` dengan ikon centang dan satu kalimat, lalu pindah ke akhir grid (`order-last`). Yang menunggu tindakan selalu di atas, yang sudah beres di bawah.
+  - **Antrean kosong tidak ditampilkan** (keputusan pengguna 2026-11-03: beranda hanya berisi yang perlu ditangani).
+    - Daftar baru muncul setelah semua antrean selesai dimuat ("Memuat antrean…" sebelumnya), supaya kartu tidak muncul lalu hilang. Antrean yang gagal dimuat tetap tampil dengan Coba lagi.
+    - Bila semua kosong, beranda menampilkan satu kartu `sukses-latar` "Semua beres" dan kalimat pembuka tidak mengulanginya.
+  - Antrean per peran:
+    - HRD/admin (13): perpanjangan menunggu HRD, pelamar baru, tahap interview, dokumen menunggu verifikasi, data lengkap belum diundang pembekalan, kebutuhan menunggu review, disetujui belum dibuka, nilai akhir menunggu verifikasi, rolling/perbantuan menunggu HRD, rekap absensi belum divalidasi (tiga periode terakhir), MOU dari instansi menunggu validasi, MOU berakhir dalam 90 hari, dan pesan keluar gagal.
+    - Divisi (7): perpanjangan menunggu persetujuan, rolling/perbantuan menunggu persetujuan divisinya, peserta selesai dalam 14 hari, peserta menunggu nilai akhir, nilai perlu diperbaiki, kebutuhan perlu revisi, dan draft belum diajukan.
+    - Pemohon tetap tanpa beranda antrean (berandanya Pengajuan PKL).
 - Pengajuan PKL untuk pemohon: daftar pengajuan instansi (nomor, penempatan, jumlah siswa per status, tanggal, dan nama pengaju), dibagi oleh semua akun dari instansi yang sama. Tombol Daftarkan siswa membuka Lowongan PKL.
+- **Penilaian dan sertifikat** (`/penilaian`, Divisi dan HRD):
+  - Daftar memakai tab status, tabel bernomor, dan kolom nilai akhir.
+  - Detail berupa modal dua kolom (3:2):
+    - Kiri: form nilai per aspek (angka 0–100 rata kanan di kolom 128px), kotak rata-rata yang langsung terhitung, catatan, lalu "Kirim ke HRD". Bagi HRD, bagian ini menjadi daftar aspek dengan batang nilai.
+    - Kanan: verifikasi dan sertifikat. Tombol "Verifikasi dan terbitkan sertifikat" nonaktif sampai PKL selesai; ada juga "Kembalikan ke Divisi" (dialog alasan) dan Unduh sertifikat.
+  - Halaman status siswa menampilkan kartu `sukses-latar` "Sertifikat PKL siap diunduh" dengan tautan unduh PDF.
+- **Rekap absensi** (`/absensi`, HRD dan Divisi):
+  - Kontrol: pemilih periode cut-off (tombol sebelum/sesudah dan select "Cut-off November 2026"), filter divisi (HRD), dan pencarian.
+  - Status validasi tampil sebagai pita berwarna: `sukses-latar` bila sudah divalidasi (dengan "Validasi ulang"), `warn-latar` bila periode sudah berakhir dan belum divalidasi (dengan tombol Validasi).
+  - Tabel mendatar digulir di dalam wadahnya (`relative min-w-0 overflow-x-auto`, supaya halaman tidak ikut bergeser).
+    - Kolom No dan Nama menempel di kiri, lalu asal sekolah, masuk, dan selesai.
+    - Satu kolom 36px per tanggal (angka dan hari); sel kode berupa huruf di atas latar warna status (H, T, PA, S, I, K, A; Minggu `permukaan-2`), dengan keterangan kode di atas tabel dan teks pembaca layar per sel.
+    - Kolom terakhir: Worktime, Lost time, dan Total dalam jam satu desimal.
+  - Nama peserta membuka modal Absensi peserta (komponen yang sama dengan Monitoring siswa).
+  - Kalender di Monitoring siswa dan Absensi peserta: Sabtu hari kerja, hanya Minggu yang libur. Kotak rekap: Kehadiran, Hadir tepat waktu, Terlambat/pulang awal, Izin/sakit/kegiatan, Alfa, dan Worktime (terjadwal − lost time).
+- **Rolling dan perbantuan** (`/rolling`, Divisi dan HRD):
+  - Daftar memakai tab status, filter jenis, dan tabel bernomor. Penanda "Menunggu Anda" muncul pada usulan yang perlu tindakan akun ini.
+  - Dialog pengajuan: pilihan Rolling atau Perbantuan dengan penjelasan siapa yang menyetujui, peserta (daftar sesuai jenis), divisi tujuan (perbantuan oleh Divisi otomatis ke divisinya), workshop, tanggal efektif atau rentang perbantuan, dan alasan.
+  - Detail berupa modal dengan Jejak Tahap tiga langkah (Diajukan, Disetujui divisi tertuju, Disetujui HRD), isi usulan, dan tombol Setujui/Tolak sesuai langkah.
+- **Pengaturan sistem** (`/pengaturan`, admin), dua tab:
+  - Parameter: dikelompokkan (Periode cut-off, Pengingat, Penilaian dan sertifikat, Dokumen dan unggahan, Kuota dan data, Masa berlaku tautan, Surat dan perusahaan). Setiap baris berisi label, deskripsi, waktu diubah, editor sesuai bentuk nilai, dan tombol Simpan yang aktif bila ada perubahan.
+  - Template surat: perihal dan isi per jenis, dengan daftar variabel; disimpan sebagai versi baru.
 - **MOU di Identitas instansi** (`InstitutionMouSection`), kartu di bawah ringkasan instansi:
   - Status teratas, satu InlineAlert: Menunggu pemeriksaan HRD (`warn`, dengan nomor dan masa berlaku), MOU ditolak HRD (`bahaya`, dengan alasan dan ajakan unggah ulang), MOU aktif (`sukses`, berlaku sampai), atau Belum ada MOU (`info`).
   - Form unggah: file MOU yang sudah ditandatangani, nomor (huruf mono, "tulis persis seperti di dokumen"), berlaku mulai dan sampai (berdampingan mulai 640px), dan tombol Kirim ke HRD.

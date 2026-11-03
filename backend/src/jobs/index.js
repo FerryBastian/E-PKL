@@ -4,6 +4,8 @@ import { logger } from '../config/logger.js';
 import { processOutbox } from '../modules/notifications/notifications.service.js';
 import { sendRoutineReminders, updateDailyStatuses } from '../modules/participants/participant-jobs.js';
 import { sendMouExpiryReminders } from '../modules/schools/mou-reminders.js';
+import { sendEvaluationReminders } from '../modules/evaluations/evaluations.service.js';
+import { applyDueRollings } from '../modules/placement-changes/placement-changes.service.js';
 import { expireOverdue } from '../modules/schools/mou.service.js';
 
 // noOverlap: putaran berikutnya dilewati jika putaran sebelumnya belum selesai.
@@ -24,5 +26,7 @@ export function startJobs() {
     schedule('mou-reminder', '0 7 * * *', () => sendMouExpiryReminders()),
     schedule('participant-status', '10 0 * * *', () => updateDailyStatuses()),
     schedule('routine-reminder', '5 7 * * *', () => sendRoutineReminders()),
+    schedule('evaluation-reminder', '10 7 * * *', () => sendEvaluationReminders()),
+    schedule('rolling-apply', '15 0 * * *', () => applyDueRollings()),
   ];
 }

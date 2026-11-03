@@ -1,10 +1,15 @@
 import { addDays } from '../../utils/dates.js';
+import { scheduleOf } from '../../utils/worktime.js';
 
 // Data aktivitas contoh untuk DBIS_MODE=mock (pengembangan dan demo) sampai API DBIS tersedia. Hasilnya tetap sama untuk
 // peserta dan tanggal yang sama (acak berbenih kode peserta), jadi membuka ulang halaman tidak mengubah angka.
+// Jadwal kerja mengikuti utils/worktime.js (workflow bagian 10).
+// Lost time = worktime yang berkurang: menit terlambat atau pulang lebih awal, atau satu hari penuh untuk sakit, izin,
+// kegiatan sekolah/kampus, dan alfa.
 const LEAVE_REASONS = {
-  izin: ['Urusan keluarga', 'Ujian di sekolah', 'Mengurus dokumen kependudukan', 'Kegiatan wajib dari kampus'],
-  sakit: ['Demam', 'Sakit perut', 'Kontrol ke dokter', 'Flu dan batuk'],
+  izin: ['Urusan keluarga', 'Mengurus dokumen kependudukan', 'Keperluan mendesak di rumah'],
+  sakit: ['Demam, surat dokter terlampir', 'Sakit perut, surat dokter terlampir', 'Flu dan batuk, surat dokter terlampir'],
+  kegiatan_sekolah: ['Ujian tengah semester, surat sekolah terlampir', 'Kegiatan wajib kampus, surat resmi terlampir'],
 };
 const SCORE_ASPECTS = ['Kedisiplinan', 'Keterampilan teknis', 'Kerja sama', 'Inisiatif', 'Keselamatan kerja (K3)'];
 
@@ -20,50 +25,53 @@ function seeded(text) {
 }
 const pick = (rand, list) => list[Math.floor(rand() * list.length)];
 const clock = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-const isWeekend = (date) => [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
 
-// Jam kerja 08.00–16.00. Lost time = menit terlambat; tidak hadir tanpa keterangan dihitung satu hari kerja (480 menit).
 function day(kode, date) {
+  const shift = scheduleOf(date);
   const rand = seeded(`${kode}:${date}`);
   const r = rand();
-  if (r < 0.04) return { tanggal: date, status: 'izin', jamMasuk: null, jamPulang: null, lostTimeMenit: 0 };
-  if (r < 0.07) return { tanggal: date, status: 'sakit', jamMasuk: null, jamPulang: null, lostTimeMenit: 0 };
-  if (r < 0.085) return { tanggal: date, status: 'tidak_hadir', jamMasuk: null, jamPulang: null, lostTimeMenit: 480 };
-  const pulang = clock(16 * 60 + Math.floor(rand() * 35));
-  if (r < 0.16) {
+  const base = { tanggal: date, worktimeMenit: shift.worktimeMenit };
+  const absent = (status) => ({ ...base, status, jamMasuk: null, jamPulang: null, lostTimeMenit: shift.worktimeMenit });
+  if (r < 0.03) return absent('izin');
+  if (r < 0.055) return absent('sakit');
+  if (r < 0.065) return absent('kegiatan_sekolah');
+  if (r < 0.075) return absent('alfa');
+  const pulang = shift.selesai + Math.floor(rand() * 20);
+  if (r < 0.13) {
     const late = 5 + Math.floor(rand() * 40);
-    return { tanggal: date, status: 'terlambat', jamMasuk: clock(8 * 60 + late), jamPulang: pulang, lostTimeMenit: late };
+    return { ...base, status: 'terlambat', jamMasuk: clock(shift.mulai + late), jamPulang: clock(pulang), lostTimeMenit: late };
   }
-  return { tanggal: date, status: 'hadir', jamMasuk: clock(7 * 60 + 35 + Math.floor(rand() * 24)), jamPulang: pulang, lostTimeMenit: 0 };
+  if (r < 0.15) {
+    const early = 30 + Math.floor(rand() * 90);
+    return { ...base, status: 'pulang_awal', jamMasuk: clock(shift.mulai - 10), jamPulang: clock(shift.selesai - early), lostTimeMenit: early };
+  }
+  return { ...base, status: 'hadir', jamMasuk: clock(shift.mulai - 25 + Math.floor(rand() * 24)), jamPulang: clock(pulang), lostTimeMenit: 0 };
 }
 
 export function mockActivity(participant, { from, to, today }) {
   const kode = participant.kodePeserta;
   const attendance = [];
-  for (let date = from; date <= to; date = addDays(date, 1)) if (!isWeekend(date)) attendance.push(day(kode, date));
+  for (let date = from; date <= to; date = addDays(date, 1)) if (scheduleOf(date)) attendance.push(day(kode, date));
 
-  const leaves = attendance.filter((d) => d.status === 'izin' || d.status === 'sakit').map((d) => ({
+  const leaves = attendance.filter((d) => LEAVE_REASONS[d.status]).map((d) => ({
     id: `${kode}-${d.tanggal}`, jenis: d.status, mulai: d.tanggal, selesai: d.tanggal,
     alasan: pick(seeded(`${kode}:alasan:${d.tanggal}`), LEAVE_REASONS[d.status]), status: 'disetujui',
   }));
   // Satu izin yang masih menunggu persetujuan atasan, bila periode masih berjalan.
   let next = addDays(today, 1);
-  while (isWeekend(next)) next = addDays(next, 1);
+  while (!scheduleOf(next)) next = addDays(next, 1);
   if (to >= today && next <= participant.tanggalSelesai) {
     leaves.push({ id: `${kode}-${next}`, jenis: 'izin', mulai: next, selesai: next, alasan: pick(seeded(`${kode}:rencana`), LEAVE_REASONS.izin), status: 'diajukan' });
   }
 
-  // Penilaian berkala per 30 hari sejak tanggal masuk; nilai akhir hanya setelah periode selesai.
+  // Penilaian berkala dari pembimbing di DBIS, per 30 hari sejak tanggal masuk. Nilai akhir diisi Divisi di E-PKL.
   const rand = seeded(`${kode}:nilai`);
   const evaluations = [];
-  for (let start = participant.tanggalMasuk, n = 1; addDays(start, 30) <= today && start < participant.tanggalSelesai; start = addDays(start, 30), n += 1) {
+  for (let start = participant.tanggalMasuk, n = 1; addDays(start, 30) <= today && addDays(start, 30) <= participant.tanggalSelesai; start = addDays(start, 30), n += 1) {
     evaluations.push({
       periode: `Bulan ke-${n}`, tanggal: addDays(start, 30),
       aspek: SCORE_ASPECTS.map((nama) => ({ nama, nilai: 72 + Math.floor(rand() * 24) })),
     });
   }
-  const last = evaluations.at(-1);
-  const finished = participant.tanggalSelesai < today;
-  const nilaiAkhir = finished && last ? Math.round(last.aspek.reduce((sum, a) => sum + a.nilai, 0) / last.aspek.length) : null;
-  return { attendance, leaves, scores: { evaluations, nilaiAkhir } };
+  return { attendance, leaves, scores: { evaluations } };
 }

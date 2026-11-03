@@ -73,10 +73,13 @@ describe('monitoring siswa untuk akun instansi', () => {
     expect(body.attendance.every((a) => a.tanggal >= body.range.from && a.tanggal <= T)).toBe(true);
     const { summary, attendance } = body;
     expect(summary.hariKerja).toBe(attendance.length);
-    expect(summary.hadir + summary.terlambat + summary.tidakHadir + summary.izin + summary.sakit + summary.cuti).toBe(attendance.length);
+    expect(summary.hadir + summary.terlambat + summary.pulangAwal + summary.izin + summary.sakit + summary.kegiatanSekolah + summary.cuti + summary.alfa).toBe(attendance.length);
+    expect(summary.totalMenit).toBe(summary.worktimeMenit - summary.lostTimeMenit);
+    // Minggu libur; Sabtu hari kerja 5 jam (workflow bagian 10).
+    expect(attendance.some((a) => new Date(`${a.tanggal}T00:00:00Z`).getUTCDay() === 0)).toBe(false);
     expect(summary.lostTimeMenit).toBe(attendance.reduce((n, a) => n + a.lostTimeMenit, 0));
     expect(body.scores.evaluations.length).toBe(2);
-    expect(body.scores.nilaiAkhir).toBeNull();
+    expect(body.nilaiAkhir).toBeNull();
 
     const again = await api().get(url).set(auth(ctx.pemohon.token));
     expect(again.body.data.attendance).toEqual(attendance);

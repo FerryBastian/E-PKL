@@ -6,8 +6,17 @@ import { listOutbox } from '../api/notifications';
 import { listParticipants } from '../api/participants';
 import { listRequests } from '../api/requests';
 import { expiringMou, pendingMou } from '../api/schools';
+import { listEvaluations } from '../api/evaluations';
+import { apiList } from '../api/client';
+import { listPlacementChanges } from '../api/placement-changes';
+import ArrowsHorizontal from '@carbon/icons/es/arrows--horizontal/20';
+import CalendarHeatMap from '@carbon/icons/es/calendar--heat-map/20';
+import CheckmarkFilled from '@carbon/icons/es/checkmark--filled/20';
+import AppIcon from '../components/AppIcon';
+import StateMessage from '../components/StateMessage.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import Calendar from '@carbon/icons/es/calendar/20';
+import Certificate from '@carbon/icons/es/certificate/20';
 import Education from '@carbon/icons/es/education/20';
 import Events from '@carbon/icons/es/events/20';
 import Identification from '@carbon/icons/es/identification/20';
@@ -31,6 +40,19 @@ const requestsWith = (status, sort) => async () => {
 const loadExpiring = async () => {
   const items = await expiringMou(90);
   return { items, total: items.length };
+};
+const evaluationsWith = (status) => async () => {
+  const { items, meta } = await listEvaluations({ status, limit: 5, sort: 'tanggalSelesai' });
+  return { items, total: meta.total };
+};
+const loadWaitingChanges = async () => {
+  const { items, meta } = await listPlacementChanges({ menunggu: 'true', limit: 5, sort: 'createdAt' });
+  return { items, total: meta.total };
+};
+const changeLabel = (c) => `${c.jenis === 'rolling' ? 'Rolling' : 'Perbantuan'}: ${c.participant.nama}`;
+const loadPendingValidations = async () => {
+  const { items, meta } = await apiList('/attendance/pending-validations');
+  return { items, total: meta.total };
 };
 const loadPendingMou = async () => {
   const { items, meta } = await pendingMou({ limit: 5 });
@@ -88,16 +110,22 @@ const metrics = computed(() => {
   ];
 });
 
-// Kalimat pembuka menjumlahkan isi antrean setelah semuanya selesai dimuat. Angkanya harus sama dengan jumlah QueueCard
-// per peran di template; bila lebih, kalimat tertahan di "Memuat antrean…".
-const queueCount = isStaff ? 10 : isDivisi ? 4 : 0;
+// Beranda hanya berisi antrean yang ada isinya (antrean kosong tidak dirender). Daftar baru ditampilkan setelah semua
+// antrean selesai dimuat atau gagal, supaya kartu tidak muncul lalu hilang. Angka harus sama dengan jumlah QueueCard per
+// peran di template; bila lebih, beranda tertahan di keadaan memuat.
+const queueCount = isStaff ? 13 : isDivisi ? 7 : 0;
 const totals = reactive({});
+const failed = reactive({});
 const onLoaded = (key, total) => { totals[key] = total; };
+const onFailed = (key) => { failed[key] = true; };
+const allDone = computed(() => Object.keys(totals).length + Object.keys(failed).length >= queueCount);
+const nothingWaiting = computed(() => allDone.value && !Object.keys(failed).length && Object.values(totals).every((n) => !n));
 const summary = computed(() => {
   const values = Object.values(totals);
-  if (!queueCount || values.length < queueCount) return '';
+  if (!queueCount || !allDone.value) return '';
   const waiting = values.reduce((sum, n) => sum + n, 0);
-  if (!waiting) return 'Tidak ada yang menunggu tindakan Anda saat ini.';
+  // Bila tidak ada yang menunggu, kartu "Semua beres" yang menjelaskannya; kalimatnya tidak diulang.
+  if (!waiting) return '';
   return `Ada ${formatNumber(waiting)} hal yang perlu Anda tangani di ${values.filter(Boolean).length} antrean di bawah.`;
 });
 </script>
@@ -128,7 +156,7 @@ const summary = computed(() => {
           class="max-w-xl text-sm text-nav-lembut lg:text-right"
           aria-live="polite"
         >
-          {{ summary || 'Memuat antrean…' }}
+          {{ allDone ? summary : 'Memuat antrean…' }}
         </p>
       </div>
       <p
@@ -169,8 +197,36 @@ const summary = computed(() => {
       Halo, {{ auth.user.name }}.{{ summary ? ` ${summary}` : '' }}
     </p>
 
-    <!-- Kartu sebaris sama tinggi (grid meregangkan isinya); antrean kosong pindah ke akhir lewat order-last. -->
-    <div class="grid gap-4 lg:gap-6 xl:grid-cols-2">
+    <StateMessage
+      v-if="queueCount && !allDone"
+      kind="loading"
+      message="Memuat antrean…"
+    />
+    <section
+      v-if="nothingWaiting"
+      class="flex items-start gap-4 rounded-lg border border-garis bg-sukses-latar px-5 py-5 md:px-6"
+      aria-label="Antrean"
+    >
+      <span
+        class="inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-permukaan text-sukses"
+        aria-hidden="true"
+      >
+        <AppIcon :icon="CheckmarkFilled" />
+      </span>
+      <div class="flex flex-col gap-1">
+        <h2 class="text-lg font-semibold text-teks">
+          Semua beres
+        </h2>
+        <p class="text-base text-teks-lembut">
+          Tidak ada yang menunggu tindakan Anda. Antrean baru muncul di sini begitu ada yang perlu ditangani.
+        </p>
+      </div>
+    </section>
+    <!-- Hanya antrean yang ada isinya; kartu sebaris sama tinggi (grid meregangkan isinya). -->
+    <div
+      v-show="allDone"
+      class="grid gap-4 lg:gap-6 xl:grid-cols-2"
+    >
       <template v-if="isStaff">
         <QueueCard
           title="Perpanjangan menunggu persetujuan HRD"
@@ -180,8 +236,8 @@ const summary = computed(() => {
           :to="{ name: 'perpanjangan' }"
           link-label="Buka Perpanjangan"
           loading-message="Memuat pengajuan perpanjangan…"
-          empty-message="Tidak ada perpanjangan yang menunggu persetujuan HRD."
           @loaded="onLoaded('Perpanjangan menunggu persetujuan HRD', $event)"
+          @failed="onFailed('Perpanjangan menunggu persetujuan HRD')"
         >
           <template #item="{ item }">
             <RouterLink
@@ -202,8 +258,8 @@ const summary = computed(() => {
           :to="{ name: 'seleksi', query: { status: 'pengajuan_masuk' } }"
           link-label="Buka di Seleksi pelamar"
           loading-message="Memuat pelamar baru…"
-          empty-message="Tidak ada pelamar baru yang menunggu dijadwalkan interview."
           @loaded="onLoaded('Pelamar baru belum diproses', $event)"
+          @failed="onFailed('Pelamar baru belum diproses')"
         >
           <template #item="{ item }">
             <RouterLink
@@ -224,8 +280,8 @@ const summary = computed(() => {
           :to="{ name: 'seleksi', query: { status: 'interview' } }"
           link-label="Buka di Seleksi pelamar"
           loading-message="Memuat pelamar tahap interview…"
-          empty-message="Tidak ada pelamar di tahap interview."
           @loaded="onLoaded('Tahap interview', $event)"
+          @failed="onFailed('Tahap interview')"
         >
           <template #item="{ item }">
             <RouterLink
@@ -246,8 +302,8 @@ const summary = computed(() => {
           :to="{ name: 'peserta', query: { dokumen: 'menunggu' } }"
           link-label="Buka di Master Data"
           loading-message="Memuat dokumen yang menunggu verifikasi…"
-          empty-message="Tidak ada dokumen peserta yang menunggu verifikasi."
           @loaded="onLoaded('Dokumen peserta menunggu verifikasi', $event)"
+          @failed="onFailed('Dokumen peserta menunggu verifikasi')"
         >
           <template #item="{ item }">
             <RouterLink
@@ -268,8 +324,8 @@ const summary = computed(() => {
           :to="{ name: 'pembekalan' }"
           link-label="Buka Pembekalan"
           loading-message="Memuat peserta yang menunggu pembekalan…"
-          empty-message="Semua peserta Data Lengkap sudah diundang pembekalan."
           @loaded="onLoaded('Data lengkap, belum diundang pembekalan', $event)"
+          @failed="onFailed('Data lengkap, belum diundang pembekalan')"
         >
           <template #item="{ item }">
             <RouterLink
@@ -289,8 +345,8 @@ const summary = computed(() => {
           :load="requestsWith('diajukan', 'submittedAt')"
           :to="{ name: 'kebutuhan', query: { status: 'diajukan' } }"
           loading-message="Memuat pengajuan yang menunggu review…"
-          empty-message="Tidak ada pengajuan yang menunggu review."
           @loaded="onLoaded('Pengajuan kebutuhan menunggu review', $event)"
+          @failed="onFailed('Pengajuan kebutuhan menunggu review')"
         >
           <template #item="{ item }">
             <RouterLink
@@ -310,8 +366,8 @@ const summary = computed(() => {
           :load="requestsWith('disetujui', 'updatedAt')"
           :to="{ name: 'kebutuhan', query: { status: 'disetujui' } }"
           loading-message="Memuat pengajuan yang sudah disetujui…"
-          empty-message="Semua pengajuan yang disetujui sudah dibuka kuotanya."
           @loaded="onLoaded('Disetujui, kuota belum dibuka', $event)"
+          @failed="onFailed('Disetujui, kuota belum dibuka')"
         >
           <template #item="{ item }">
             <RouterLink
@@ -325,6 +381,72 @@ const summary = computed(() => {
         </QueueCard>
 
         <QueueCard
+          title="Nilai akhir menunggu verifikasi"
+          tone="warn"
+          :icon="Certificate"
+          :load="evaluationsWith('menunggu_verifikasi')"
+          :to="{ name: 'penilaian', query: { status: 'menunggu_verifikasi' } }"
+          link-label="Buka Penilaian"
+          loading-message="Memuat nilai yang menunggu verifikasi…"
+          @loaded="onLoaded('Nilai akhir menunggu verifikasi', $event)"
+          @failed="onFailed('Nilai akhir menunggu verifikasi')"
+        >
+          <template #item="{ item }">
+            <RouterLink
+              :to="{ name: 'penilaian-detail', params: { participantId: item.id } }"
+              class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+            >
+              <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.division.name }}</span>
+              <span class="text-sm tabular-nums text-teks-lembut">Nilai {{ item.evaluation.nilaiAkhir }}, selesai {{ formatDate(item.tanggalSelesai) }}</span>
+            </RouterLink>
+          </template>
+        </QueueCard>
+
+        <QueueCard
+          title="Rolling dan perbantuan menunggu HRD"
+          tone="warn"
+          :icon="ArrowsHorizontal"
+          :load="loadWaitingChanges"
+          :to="{ name: 'rolling', query: { status: 'disetujui_divisi' } }"
+          link-label="Buka Rolling dan perbantuan"
+          loading-message="Memuat usulan rolling dan perbantuan…"
+          @loaded="onLoaded('Rolling dan perbantuan menunggu HRD', $event)"
+          @failed="onFailed('Rolling dan perbantuan menunggu HRD')"
+        >
+          <template #item="{ item }">
+            <RouterLink
+              :to="{ name: 'rolling-detail', params: { id: item.id } }"
+              class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+            >
+              <span class="text-sm font-medium text-primer">{{ changeLabel(item) }}</span>
+              <span class="text-sm tabular-nums text-teks-lembut">{{ item.fromDivision.name }} → {{ item.toDivision.name }}</span>
+            </RouterLink>
+          </template>
+        </QueueCard>
+
+        <QueueCard
+          title="Rekap absensi belum divalidasi"
+          tone="warn"
+          :icon="CalendarHeatMap"
+          :load="loadPendingValidations"
+          :to="{ name: 'absensi' }"
+          link-label="Buka Rekap absensi"
+          loading-message="Memuat periode rekap absensi…"
+          @loaded="onLoaded('Rekap absensi belum divalidasi', $event)"
+          @failed="onFailed('Rekap absensi belum divalidasi')"
+        >
+          <template #item="{ item }">
+            <RouterLink
+              :to="{ name: 'absensi', query: { periode: item.periode } }"
+              class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+            >
+              <span class="text-sm font-medium text-primer">Cut-off {{ formatDate(item.dari) }} sampai {{ formatDate(item.sampai) }}</span>
+              <span class="text-sm tabular-nums text-teks-lembut">{{ item.peserta }} peserta</span>
+            </RouterLink>
+          </template>
+        </QueueCard>
+
+        <QueueCard
           title="MOU dari instansi menunggu validasi"
           tone="warn"
           :icon="Education"
@@ -332,8 +454,8 @@ const summary = computed(() => {
           :to="{ name: 'sekolah', query: { mou: 'tidak_aktif' } }"
           link-label="Buka Sekolah dan MOU"
           loading-message="Memuat MOU yang menunggu validasi…"
-          empty-message="Tidak ada MOU dari instansi yang menunggu validasi."
           @loaded="onLoaded('MOU dari instansi menunggu validasi', $event)"
+          @failed="onFailed('MOU dari instansi menunggu validasi')"
         >
           <template #item="{ item }">
             <RouterLink
@@ -354,8 +476,8 @@ const summary = computed(() => {
           :to="{ name: 'sekolah', query: { mou: 'akan_berakhir' } }"
           link-label="Buka di Sekolah dan MOU"
           loading-message="Memuat MOU yang akan berakhir…"
-          empty-message="Tidak ada MOU yang berakhir dalam 90 hari ke depan."
           @loaded="onLoaded('MOU berakhir dalam 90 hari', $event)"
+          @failed="onFailed('MOU berakhir dalam 90 hari')"
         >
           <template #item="{ item }">
             <RouterLink
@@ -376,8 +498,8 @@ const summary = computed(() => {
           :to="{ name: 'pesan-keluar', query: { status: 'failed' } }"
           link-label="Buka di Pesan keluar"
           loading-message="Memuat pesan keluar yang gagal…"
-          empty-message="Tidak ada pesan keluar yang gagal. Email yang sudah masuk antrean terkirim atau masih menunggu giliran."
           @loaded="onLoaded('Pesan keluar gagal', $event)"
+          @failed="onFailed('Pesan keluar gagal')"
         >
           <template #item="{ item }">
             <div class="flex flex-col gap-0.5 px-4 py-3 md:px-6">
@@ -398,8 +520,8 @@ const summary = computed(() => {
           :to="{ name: 'perpanjangan' }"
           link-label="Buka Perpanjangan"
           loading-message="Memuat pengajuan perpanjangan…"
-          empty-message="Tidak ada perpanjangan yang menunggu persetujuan divisi Anda."
           @loaded="onLoaded('Perpanjangan menunggu persetujuan Anda', $event)"
+          @failed="onFailed('Perpanjangan menunggu persetujuan Anda')"
         >
           <template #item="{ item }">
             <RouterLink
@@ -413,6 +535,28 @@ const summary = computed(() => {
         </QueueCard>
 
         <QueueCard
+          title="Rolling dan perbantuan menunggu persetujuan Anda"
+          tone="warn"
+          :icon="ArrowsHorizontal"
+          :load="loadWaitingChanges"
+          :to="{ name: 'rolling', query: { status: 'diajukan' } }"
+          link-label="Buka Rolling dan perbantuan"
+          loading-message="Memuat usulan rolling dan perbantuan…"
+          @loaded="onLoaded('Rolling dan perbantuan menunggu persetujuan Anda', $event)"
+          @failed="onFailed('Rolling dan perbantuan menunggu persetujuan Anda')"
+        >
+          <template #item="{ item }">
+            <RouterLink
+              :to="{ name: 'rolling-detail', params: { id: item.id } }"
+              class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+            >
+              <span class="text-sm font-medium text-primer">{{ changeLabel(item) }}</span>
+              <span class="text-sm tabular-nums text-teks-lembut">{{ item.fromDivision.name }} → {{ item.toDivision.name }}</span>
+            </RouterLink>
+          </template>
+        </QueueCard>
+
+        <QueueCard
           title="Peserta selesai dalam 14 hari"
           tone="info"
           :icon="Report"
@@ -420,8 +564,8 @@ const summary = computed(() => {
           :to="{ name: 'laporan' }"
           link-label="Buka Data PKL"
           loading-message="Memuat peserta yang akan selesai…"
-          empty-message="Tidak ada peserta divisi Anda yang selesai dalam 14 hari."
           @loaded="onLoaded('Peserta selesai dalam 14 hari', $event)"
+          @failed="onFailed('Peserta selesai dalam 14 hari')"
         >
           <template #item="{ item }">
             <div class="flex flex-col gap-0.5 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6">
@@ -432,14 +576,58 @@ const summary = computed(() => {
         </QueueCard>
 
         <QueueCard
+          title="Peserta menunggu nilai akhir"
+          tone="warn"
+          :icon="Certificate"
+          :load="evaluationsWith('belum_dinilai')"
+          :to="{ name: 'penilaian', query: { status: 'belum_dinilai' } }"
+          link-label="Buka Penilaian"
+          loading-message="Memuat peserta yang menunggu nilai…"
+          @loaded="onLoaded('Peserta menunggu nilai akhir', $event)"
+          @failed="onFailed('Peserta menunggu nilai akhir')"
+        >
+          <template #item="{ item }">
+            <RouterLink
+              :to="{ name: 'penilaian-detail', params: { participantId: item.id } }"
+              class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+            >
+              <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.school.name }}</span>
+              <span class="text-sm tabular-nums text-teks-lembut">Selesai {{ formatDate(item.tanggalSelesai) }}</span>
+            </RouterLink>
+          </template>
+        </QueueCard>
+
+        <QueueCard
+          title="Nilai perlu diperbaiki"
+          tone="bahaya"
+          :icon="Certificate"
+          :load="evaluationsWith('perlu_perbaikan')"
+          :to="{ name: 'penilaian', query: { status: 'perlu_perbaikan' } }"
+          link-label="Buka Penilaian"
+          loading-message="Memuat nilai yang perlu diperbaiki…"
+          @loaded="onLoaded('Nilai perlu diperbaiki', $event)"
+          @failed="onFailed('Nilai perlu diperbaiki')"
+        >
+          <template #item="{ item }">
+            <RouterLink
+              :to="{ name: 'penilaian-detail', params: { participantId: item.id } }"
+              class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:px-6"
+            >
+              <span class="text-sm font-medium text-primer">{{ item.nama }}</span>
+              <span class="line-clamp-2 text-sm text-teks-lembut">Catatan HRD: {{ item.evaluation.reviewNote }}</span>
+            </RouterLink>
+          </template>
+        </QueueCard>
+
+        <QueueCard
           title="Pengajuan perlu revisi"
           tone="warn"
           :icon="ListChecked"
           :load="requestsWith('perlu_revisi', '-updatedAt')"
           :to="{ name: 'kebutuhan', query: { status: 'perlu_revisi' } }"
           loading-message="Memuat pengajuan yang perlu direvisi…"
-          empty-message="Tidak ada pengajuan yang perlu direvisi."
           @loaded="onLoaded('Pengajuan perlu revisi', $event)"
+          @failed="onFailed('Pengajuan perlu revisi')"
         >
           <template #item="{ item }">
             <RouterLink
@@ -459,8 +647,8 @@ const summary = computed(() => {
           :load="requestsWith('draft', '-updatedAt')"
           :to="{ name: 'kebutuhan', query: { status: 'draft' } }"
           loading-message="Memuat draft pengajuan…"
-          empty-message="Tidak ada draft. Pengajuan baru dibuat dari menu Kebutuhan PKL."
           @loaded="onLoaded('Draft belum diajukan', $event)"
+          @failed="onFailed('Draft belum diajukan')"
         >
           <template #item="{ item }">
             <RouterLink

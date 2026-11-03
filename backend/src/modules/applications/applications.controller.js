@@ -11,3 +11,8 @@ export const createBySchool = async (req, res) => {
   success(res, application, `Pengajuan ${application.noRegistrasi} terkirim. Bukti penerimaan dikirim ke ${application.contactEmail}.`, 201);
 };
 export const statusByToken = async (req, res) => success(res, await service.statusByToken(req.params.token));
+export const certificateByToken = async (req, res) => {
+  const { file, absolutePath } = await service.certificateByToken(req.params.token);
+  res.set({ 'Content-Type': file.mime, 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.originalName)}`, 'Cache-Control': 'private, no-store' });
+  res.sendFile(absolutePath);
+};

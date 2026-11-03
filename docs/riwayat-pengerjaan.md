@@ -30,6 +30,101 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-03: Beranda per peran hanya berisi yang perlu ditangani
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna meminta beranda setiap peran memuat semua yang diperlukan, tanpa kartu yang tidak berisi apa-apa. Sebelumnya antrean kosong tetap tampil sebagai kartu hijau. Rolling/perbantuan dan rekap absensi yang menunggu tindakan juga belum masuk beranda.
+
+**Perubahan:**
+
+- `QueueCard.vue`:
+  - Antrean kosong tidak dirender.
+  - Gagal dimuat memancarkan `failed`.
+  - Pesan kosong per kartu (`emptyMessage`) dihapus.
+- `HomeView.vue`:
+  - Daftar tampil setelah semua antrean selesai dimuat atau gagal.
+  - Satu kartu "Semua beres" bila semuanya kosong, dan kalimat pembuka tidak mengulanginya.
+  - Antrean baru:
+    - HRD/admin: "Rolling dan perbantuan menunggu HRD" dan "Rekap absensi belum divalidasi".
+    - Divisi: "Rolling dan perbantuan menunggu persetujuan Anda".
+  - `queueCount` menjadi 13 (HRD/admin) dan 7 (Divisi).
+- Backend:
+  - Query `menunggu=true` di `GET /placement-changes`: divisi tertuju pada langkah 1, HRD pada langkah 2.
+  - `GET /attendance/pending-validations`: tiga periode cut-off terakhir yang berakhir, berisi peserta, dan belum divalidasi.
+- Dokumen: `docs/DESIGN.md` (antrean per peran), `docs/api.md`, dan `docs/openapi.json`.
+
+**Verifikasi:**
+
+- Backend: seluruh tes lulus, termasuk tambahan di `attendance.test.js` (periode tervalidasi hilang dari antrean) dan `placement-changes.test.js` (antrean pindah dari divisi tujuan ke HRD).
+- Frontend: eslint bersih, vitest lulus (22), build berhasil.
+- Playwright:
+  - HRD: 10 antrean berisi tampil dengan ringkasan "Ada 20 hal … di 10 antrean"; tiga antrean kosong tidak tampil.
+  - Divisi Produksi: hanya "Draft belum diajukan".
+  - QC: hanya "Peserta menunggu nilai akhir".
+  - Logistik: hanya kartu "Semua beres".
+  - Tanpa error.
+
+## 2026-11-02: Fitur setiap peran disesuaikan dengan dokumen workflow (penilaian, absensi, rolling, pengaturan)
+
+**Ruang lingkup:** backend | frontend | database | docs
+
+**Alasan:** pengguna meminta fitur setiap peran dicocokkan dengan `Workflow_Digitalisasi_PKL.docx`, bukan dengan instruksi. Peran Sekolah/Universitas sudah lengkap. Kekurangannya:
+- Divisi: rolling/perbantuan, nilai akhir, dan absensi peserta divisinya.
+- HRD: monitoring absensi, validasi worktime/lost time, sertifikat, dan dashboard penilaian.
+- Siswa: unduh sertifikat.
+- Administrator: pengaturan dan template.
+
+Keputusan pengguna:
+- Keempat kelompok dikerjakan.
+- Nilai akhir diisi Divisi di E-PKL.
+- Laporan pelanggaran dan pesan siswa ke HRD tetap lewat DBIS.
+
+**Perubahan:**
+
+- Penilaian dan sertifikat (workflow bagian 11):
+  - Migration `20261102160000_penilaian_sertifikat` (tabel `participant_evaluations`).
+  - Modul `evaluations`: daftar, isi nilai (Divisi), kembalikan, verifikasi, dan terbitkan sertifikat PDF (`certificate.pdf.js`, A4 mendatar).
+  - Pengingat H-14 dan setelah tanggal selesai (job `evaluation-reminder`).
+  - Unduh sertifikat lewat tautan status (`GET /public/status/:token/certificate`), dan angka penilaian di dashboard.
+  - Pengaturan baru `evaluation_aspects` dan `certificate_number_format`.
+  - Template email `pengingat-penilaian`, `nilai-perlu-perbaikan`, dan `sertifikat-siap`.
+  - Frontend: menu Penilaian dan sertifikat (daftar dan modal detail), antrean beranda HRD dan Divisi, kartu di Monitoring, dan kartu unduh di halaman status siswa.
+- Absensi dan worktime (workflow bagian 8–10):
+  - `utils/worktime.js`: Senin–Jumat 7 jam, Sabtu 5 jam, Minggu libur.
+  - Data contoh DBIS memakai kode workflow (hadir, terlambat, pulang_awal, sakit, izin, kegiatan_sekolah, alfa) dan lost time dari worktime.
+  - Modul `attendance`: rekap per periode cut-off, validasi HRD, dan detail absensi untuk staf.
+  - Migration `20261102170000_validasi_worktime` (tabel `worktime_validations`).
+  - Monitoring siswa memakai rekap yang sama dan nilai akhir dari E-PKL.
+  - Frontend: menu Rekap absensi (tabel mendatar per tanggal), modal Absensi peserta, dan pembaruan kotak rekap serta kalender.
+- Rolling dan perbantuan (workflow bagian 1):
+  - Migration `20261102180000_rolling_perbantuan` (tabel `placement_changes`).
+  - Modul `placement-changes`: usul, daftar peserta pilihan, setujui (divisi tertuju lalu HRD), dan tolak.
+  - Rolling mengubah penempatan pada tanggal efektif (langsung atau lewat job `rolling-apply`) dengan audit; email `rolling-perbantuan`.
+  - Frontend: menu Rolling dan perbantuan, dialog pengajuan, dan modal detail.
+- Pengaturan dan template (workflow bagian C):
+  - `GET /letters/templates` dan `PUT /letters/templates/:type` (versi baru, variabel diperiksa).
+  - Halaman Pengaturan sistem (admin) dengan tab Parameter dan Template surat.
+- Dokumen:
+  - `docs/instruksi-alur-pengeerjaan.md`: bagian 1.3 dan model data 5.5.
+  - `docs/api.md` dan `docs/openapi.json` (132 operasi).
+  - `docs/DESIGN.md`.
+
+**Verifikasi:**
+
+- Backend: 176 tes lulus. Tes baru:
+  - `evaluations.test.js`: daftar dan cakupan, alur nilai–kembali–perbaiki–verifikasi–unduh PDF lewat tautan, sertifikat ditahan sampai selesai, dan pengingat sekali.
+  - `attendance.test.js`: periode 26–25, kode per tanggal, total = worktime − lost time, cakupan Divisi, validasi dan audit, serta tolak periode berjalan.
+  - `placement-changes.test.js`: alur rolling dua langkah dan perubahan penempatan, job tanggal efektif, perbantuan ditolak divisi asal.
+  - Template surat di `settings-audit.test.js`.
+- Frontend: eslint bersih, vitest lulus (22), build berhasil.
+- Playwright, tanpa geser samping dan tanpa error:
+  - Rekap absensi HRD dan Divisi, modal absensi peserta, dan daftar penilaian HRD.
+  - Form nilai Divisi QC, dialog rolling/perbantuan Divisi (3 dan 5 peserta pilihan), serta Pengaturan sistem dan Template surat.
+  - Halaman baru di 390px.
+  - Sempat ditemukan dan diperbaiki: halaman rekap ikut bergeser ke samping karena teks sr-only absolut di sel tabel; wadah tabel dijadikan `relative min-w-0`.
+- Catatan pengerjaan: migration rolling sempat tercatat kosong di database dev karena skrip skema berhenti di tengah. Catatannya dihapus dari `_prisma_migrations` lalu migration yang benar diterapkan; database uji dibuat ulang dari migration saat tes.
+
 ## 2026-11-02: MOU diunggah instansi, diperiksa dan dikonfirmasi HRD
 
 **Ruang lingkup:** backend | frontend | database | docs

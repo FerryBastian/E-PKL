@@ -1,0 +1,10 @@
+Subjek: {{jumlah}} peserta PKL {{divisi}} menunggu nilai akhir
+
+Halo {{name}},
+
+Peserta PKL berikut perlu diberi nilai akhir supaya sertifikatnya bisa diterbitkan:
+
+{{daftar}}
+
+Isi nilainya di E-PKL:
+{{url}}

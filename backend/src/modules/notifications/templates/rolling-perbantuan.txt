@@ -1,0 +1,13 @@
+Subjek: {{jenis}} peserta PKL: {{peserta}}
+
+Halo {{name}},
+
+{{keterangan}}
+
+Peserta: {{peserta}} ({{kode}})
+Divisi asal: {{asal}}
+Tujuan: {{tujuan}}
+Periode: {{periode}}
+
+Lihat dan proses usulan di E-PKL:
+{{url}}

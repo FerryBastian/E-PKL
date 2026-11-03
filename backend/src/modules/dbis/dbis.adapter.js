@@ -3,8 +3,9 @@ import { mockActivity } from './dbis.mock-activity.js';
 
 // Kontrak yang dipakai modul lain (instruksi bagian 8). Modul bisnis tidak memanggil DBIS langsung.
 // createOrUpdateAccount → { status: 'aktif' | 'menunggu_manual' }, sendNotification → void, getAccountStatus → 'aktif' | 'belum' | null.
-// getActivity(participant, { from, to, today }) → { attendance: [{ tanggal, status, jamMasuk, jamPulang, lostTimeMenit }],
-//   leaves: [{ id, jenis, mulai, selesai, alasan, status }], scores: { evaluations: [{ periode, tanggal, aspek: [{ nama, nilai }] }], nilaiAkhir } }.
+// getActivity(participant, { from, to, today }) → { attendance: [{ tanggal, status, jamMasuk, jamPulang, worktimeMenit, lostTimeMenit }],
+//   leaves: [{ id, jenis, mulai, selesai, alasan, status }], scores: { evaluations: [{ periode, tanggal, aspek: [{ nama, nilai }] }] } }.
+//   Status absensi mengikuti workflow bagian 10: hadir, terlambat, pulang_awal, sakit, izin, kegiatan_sekolah, alfa.
 //   Dibaca langsung saat instansi membuka monitoring dan tidak disimpan di E-PKL. `supportsActivity` false berarti belum tersambung.
 const mock = {
   supportsNotifications: true,

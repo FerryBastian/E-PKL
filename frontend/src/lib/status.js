@@ -18,6 +18,9 @@ export const statuses = {
   tidak_hadir: { label: 'Tidak Hadir', tone: 'bahaya' },
   // Absensi dan izin dari DBIS (monitoring siswa instansi).
   terlambat: { label: 'Terlambat', tone: 'warn' },
+  pulang_awal: { label: 'Pulang Awal', tone: 'warn' },
+  kegiatan_sekolah: { label: 'Kegiatan Sekolah', tone: 'info' },
+  alfa: { label: 'Alfa', tone: 'bahaya' },
   izin: { label: 'Izin', tone: 'info' },
   sakit: { label: 'Sakit', tone: 'info' },
   cuti: { label: 'Cuti', tone: 'info' },
@@ -41,6 +44,12 @@ export const statuses = {
   belum_berlaku: { label: 'Belum Berlaku', tone: 'netral' },
   tidak_ada: { label: 'Tanpa MOU', tone: 'warn' },
   menunggu_validasi: { label: 'Menunggu Validasi', tone: 'warn' },
+
+  // Penilaian akhir dan sertifikat (workflow bagian 11).
+  belum_dinilai: { label: 'Belum Dinilai', tone: 'netral' },
+  menunggu_verifikasi: { label: 'Menunggu Verifikasi HRD', tone: 'warn' },
+  perlu_perbaikan: { label: 'Perlu Perbaikan', tone: 'bahaya' },
+  siap_diunduh: { label: 'Siap Diunduh', tone: 'sukses' },
   nonaktif: { label: 'Nonaktif', tone: 'netral' },
   arsip: { label: 'Arsip', tone: 'netral' },
   review_internal: { label: 'Review Internal', tone: 'warn' },

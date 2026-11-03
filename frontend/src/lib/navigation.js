@@ -1,5 +1,9 @@
 import Activity from '@carbon/icons/es/activity/20';
+import ArrowsHorizontal from '@carbon/icons/es/arrows--horizontal/20';
 import Catalog from '@carbon/icons/es/catalog/20';
+import Settings from '@carbon/icons/es/settings/20';
+import Certificate from '@carbon/icons/es/certificate/20';
+import CalendarHeatMap from '@carbon/icons/es/calendar--heat-map/20';
 import Dashboard from '@carbon/icons/es/dashboard/20';
 import RecentlyViewed from '@carbon/icons/es/recently-viewed/20';
 import DocumentTasks from '@carbon/icons/es/document--tasks/20';
@@ -29,11 +33,15 @@ export const menuItems = [
   { group: 'Peserta', to: { name: 'peserta' }, label: 'Master Data', icon: Identification, roles: ['admin', 'hrd'] },
   { group: 'Peserta', to: { name: 'pembekalan' }, label: 'Pembekalan', icon: Events, roles: ['admin', 'hrd'] },
   { group: 'Peserta', to: { name: 'laporan' }, label: 'Data PKL', icon: Report, roles: ['admin', 'hrd', 'divisi'] },
+  { group: 'Peserta', to: { name: 'absensi' }, label: 'Rekap absensi', icon: CalendarHeatMap, roles: ['admin', 'hrd', 'divisi'] },
+  { group: 'Peserta', to: { name: 'penilaian' }, label: 'Penilaian dan sertifikat', icon: Certificate, roles: ['admin', 'hrd', 'divisi'] },
+  { group: 'Peserta', to: { name: 'rolling' }, label: 'Rolling dan perbantuan', icon: ArrowsHorizontal, roles: ['admin', 'hrd', 'divisi'] },
   { group: 'Peserta', to: { name: 'perpanjangan' }, label: 'Perpanjangan', icon: Calendar, roles: ['admin', 'hrd', 'divisi'] },
   { group: 'Peserta', to: { name: 'surat' }, label: 'Surat', icon: DocumentPdf, roles: ['admin', 'hrd'] },
   { group: 'Mitra sekolah', to: { name: 'sekolah' }, label: 'Sekolah dan MOU', icon: Education, roles: ['admin', 'hrd'] },
   { group: 'Mitra sekolah', to: { name: 'proposal-mou' }, label: 'Proposal MOU', icon: DocumentTasks, roles: ['admin', 'hrd'] },
   { group: 'Pengaturan', to: { name: 'referensi' }, label: 'Referensi', icon: Catalog, roles: ['admin', 'hrd'] },
+  { group: 'Pengaturan', to: { name: 'pengaturan' }, label: 'Pengaturan sistem', icon: Settings, roles: ['admin'] },
   { group: 'Pengaturan', to: { name: 'pengguna' }, label: 'Pengguna', icon: UserMultiple, roles: ['admin'] },
   { group: 'Pengaturan', to: { name: 'pesan-keluar' }, label: 'Pesan keluar', icon: Email, roles: ['admin', 'hrd'] },
   { group: 'Pengaturan', to: { name: 'audit-log' }, label: 'Audit log', icon: RecentlyViewed, roles: ['admin', 'hrd'] },

@@ -194,6 +194,49 @@ const routes = [
     ],
   },
   {
+    path: '/absensi',
+    name: 'absensi',
+    component: () => import('../views/absensi/AttendanceRecapView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi'], title: 'Rekap absensi' },
+    children: [
+      {
+        path: '/absensi/:id(\\d+)',
+        name: 'absensi-detail',
+        component: () => import('../views/instansi/StudentActivityView.vue'),
+        meta: { roles: ['admin', 'hrd', 'divisi'], modalTitle: 'Absensi peserta', menu: 'absensi' },
+      },
+    ],
+  },
+  {
+    path: '/rolling',
+    name: 'rolling',
+    component: () => import('../views/rolling/PlacementChangesView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi'], title: 'Rolling dan perbantuan' },
+    children: [
+      {
+        path: '/rolling/:id(\\d+)',
+        name: 'rolling-detail',
+        component: () => import('../views/rolling/PlacementChangeDetailView.vue'),
+        meta: { roles: ['admin', 'hrd', 'divisi'], modalTitle: 'Usulan rolling atau perbantuan', menu: 'rolling' },
+      },
+    ],
+  },
+  {
+    path: '/penilaian',
+    name: 'penilaian',
+    component: () => import('../views/penilaian/EvaluationsView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi'], title: 'Penilaian dan sertifikat' },
+    // Detail dibuka sebagai modal di atas daftar ini (DetailOutlet); alamatnya dipakai email pengingat.
+    children: [
+      {
+        path: '/penilaian/:participantId(\\d+)',
+        name: 'penilaian-detail',
+        component: () => import('../views/penilaian/EvaluationDetailView.vue'),
+        meta: { roles: ['admin', 'hrd', 'divisi'], modalTitle: 'Penilaian akhir peserta', menu: 'penilaian' },
+      },
+    ],
+  },
+  {
     path: '/surat',
     name: 'surat',
     component: () => import('../views/surat/LettersView.vue'),
@@ -262,6 +305,12 @@ const routes = [
     name: 'referensi',
     component: () => import('../views/admin/ReferencesView.vue'),
     meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Referensi' },
+  },
+  {
+    path: '/pengaturan',
+    name: 'pengaturan',
+    component: () => import('../views/admin/SettingsView.vue'),
+    meta: { layout: 'app', roles: ['admin'], title: 'Pengaturan sistem' },
   },
   {
     path: '/pengguna',

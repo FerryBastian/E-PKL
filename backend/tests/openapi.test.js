@@ -35,6 +35,7 @@ describe('dokumentasi OpenAPI', () => {
       'GET /public/quotas/filters',
       'GET /public/quotas/{id}',
       'GET /public/status/{token}',
+      'GET /public/status/{token}/certificate',
       'GET /public/upload-rules',
       'POST /auth/forgot-password',
       'POST /auth/login',

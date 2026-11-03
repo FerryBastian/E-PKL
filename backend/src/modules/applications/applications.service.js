@@ -7,6 +7,7 @@ import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
 import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
+import { certificateForStudent } from '../evaluations/evaluations.service.js';
 import * as files from '../files/files.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as settings from '../references/settings.service.js';
@@ -162,11 +163,23 @@ export async function get(id, user) {
 }
 
 // Cek status lewat tautan token. Hanya data yang perlu dilihat pemilik tautan; tanpa NISN, email, atau nomor HP.
-export async function statusByToken(rawToken) {
+async function studentIdFromToken(rawToken) {
   const stored = await authRepository.findSecureToken(hashToken(rawToken), 'status_pengajuan');
   if (!stored || stored.expiresAt <= new Date() || stored.subjectType !== 'application_student') {
     throw new AppError(`Tautan ini sudah tidak berlaku. ${await hrdContactSentence()}`, 404, 'TOKEN_INVALID');
   }
+  return stored.subjectId;
+}
+
+// Sertifikat PKL lewat tautan status (workflow bagian C: siswa mengunduh sertifikat); hanya bila sudah diterbitkan HRD.
+export async function certificateByToken(rawToken) {
+  const evaluation = await certificateForStudent(await studentIdFromToken(rawToken));
+  if (!evaluation) throw new AppError('Sertifikat belum tersedia.', 404, 'NOT_FOUND');
+  return files.getGeneratedForDownload(evaluation.certificateFileId);
+}
+
+export async function statusByToken(rawToken) {
+  const stored = { subjectId: await studentIdFromToken(rawToken) };
   const student = await repository.findStudentForStatus(stored.subjectId);
   if (!student) throw new AppError('Pengajuan tidak ditemukan.', 404, 'NOT_FOUND');
   const { application } = student;
@@ -182,5 +195,6 @@ export async function statusByToken(rawToken) {
     status: student.status,
     alasanDitolak: student.status === 'ditolak' ? student.rejectReason : null,
     submittedAt: application.submittedAt,
+    sertifikat: await certificateForStudent(student.id).then((c) => (c ? { nomor: c.certificateNumber } : null)),
   };
 }
