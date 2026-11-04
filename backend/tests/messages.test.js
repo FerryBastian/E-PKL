@@ -75,4 +75,41 @@ describe('chat instansi dengan HRD', () => {
     expect(await prisma.auditLog.count({ where: { entity: 'message_threads' } })).toBe(2);
     expect((await api().get('/api/v1/institution-messages/999').set(auth(ctx.hrd.token))).status).toBe(404);
   });
+
+  it('status terbaca per pihak: satu akun cukup, admin tidak dihitung, dan pesan baru belum terbaca sampai dibuka', async () => {
+    const ctx = await setup();
+    const admin = await loginAs('admin');
+    const asHrd = (id) => api().get(`/api/v1/institution-messages/${id}`).set(auth(ctx.hrd.token));
+    const asInstansi = (who) => api().get('/api/v1/my/messages').set(auth(who.token));
+
+    const { body } = await send(ctx.guru, 'Halo HRD.');
+    const id = body.data.id;
+    const first = body.data.messages[0].createdAt;
+    expect(body.data.hrdReadAt).toBeNull();
+
+    await api().get(`/api/v1/institution-messages/${id}`).set(auth(admin.token));
+    expect((await asInstansi(ctx.guru)).body.data.hrdReadAt).toBeNull();
+
+    await asHrd(id);
+    expect((await asInstansi(ctx.guru)).body.data.hrdReadAt).toBe(first);
+
+    const replied = await api().post(`/api/v1/institution-messages/${id}/replies`).set(auth(ctx.hrd.token)).send({ isi: 'Silakan.' });
+    const replyAt = replied.body.data.messages[1].createdAt;
+    expect(replied.body.data.instansiReadAt).toBe(first);
+    await asInstansi(ctx.rekan);
+    expect((await asHrd(id)).body.data.instansiReadAt).toBe(replyAt);
+
+    await send(ctx.guru, 'Terima kasih.');
+    expect((await asInstansi(ctx.guru)).body.data.hrdReadAt).toBe(replyAt);
+  });
+
+  it('polling tanpa pesan baru tidak menulis ke database', async () => {
+    const ctx = await setup();
+    const { body } = await send(ctx.guru, 'Halo HRD.');
+    const open = () => api().get(`/api/v1/institution-messages/${body.data.id}`).set(auth(ctx.hrd.token));
+    await open();
+    const { updatedAt } = await prisma.messageThread.findUnique({ where: { id: body.data.id } });
+    await open();
+    expect((await prisma.messageThread.findUnique({ where: { id: body.data.id } })).updatedAt).toEqual(updatedAt);
+  });
 });

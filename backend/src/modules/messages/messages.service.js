@@ -28,10 +28,20 @@ export async function list(query) {
   return { items: rows.map(toListItem), meta: { ...pageMeta(query, total), statusCounts: counts } };
 }
 
-export async function get(id) {
+// Terbaca dicatat per pihak, bukan per orang, karena satu chat dipakai bersama banyak akun. Nilainya waktu pesan terakhir
+// yang diterima pembaca, jadi pesan yang masuk sesudahnya tetap belum terbaca dan polling tanpa pesan baru tidak menulis.
+async function markRead(thread, field) {
+  const last = thread.messages.at(-1)?.createdAt;
+  if (!last || thread[field] >= last) return thread;
+  await prisma.messageThread.update({ where: { id: thread.id }, data: { [field]: last } });
+  return { ...thread, [field]: last };
+}
+
+// Admin bisa membuka chat, tetapi tidak dihitung HRD membaca supaya instansi tidak mengira pesannya sudah dilihat HRD.
+export async function get(id, user) {
   const row = await prisma.messageThread.findUnique({ where: { id }, include: detailInclude });
   if (!row) throw notFound();
-  return row;
+  return user.role === 'hrd' ? markRead(row, 'hrdReadAt') : row;
 }
 
 const requireSchool = (user) => {
@@ -42,7 +52,7 @@ const requireSchool = (user) => {
 export async function mine(user) {
   requireSchool(user);
   const row = await prisma.messageThread.findUnique({ where: { schoolId: user.schoolId }, include: detailInclude });
-  if (row) return row;
+  if (row) return markRead(row, 'instansiReadAt');
   return { id: null, status: null, school: await prisma.school.findUnique({ where: { id: user.schoolId }, ...school }), handler: null, messages: [] };
 }
 

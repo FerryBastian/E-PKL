@@ -30,6 +30,27 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-04: Status terbaca di chat instansi dengan HRD
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna meminta status terbaca di Chat HRD supaya pengirim tahu pesannya sudah dibaca. Pengguna menyetujui status per pihak, satu akun sudah cukup, dan admin tidak dihitung sebagai HRD membaca.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261104090000_pesan_terbaca/migration.sql`: kolom `hrd_read_at` dan `instansi_read_at` di `message_threads`.
+- `backend/src/modules/messages/messages.service.js`: `markRead` mencatat waktu pesan terakhir yang diterima pembaca saat chat dibuka; polling tanpa pesan baru tidak menulis ke database. `get` menerima `user` supaya admin tidak dihitung.
+- `backend/src/modules/messages/messages.routes.js`: `req.user` diteruskan ke `service.get`.
+- `backend/tests/messages.test.js`: test status terbaca per pihak dan polling tanpa penulisan.
+- `frontend/src/lib/chat-read.js`, `frontend/src/lib/chat-read.test.js`: `lastReadId` memilih pesan yang diberi label.
+- `frontend/src/views/pesan/MessageThreadView.vue`: teks "Terbaca" setelah jam di pesan sendiri terakhir yang sudah dibaca; polling juga memuat ulang tampilan saat waktu baca pihak lain berubah.
+- `frontend/src/views/pesan/MessageThreadView.test.js`: test label di kedua sisi dan kemunculannya lewat polling.
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`, `docs/api.md`: aturan, tampilan, dan kontrak API status terbaca. `docs/openapi.json` dibuat ulang dan isinya tidak berubah.
+
+**Verifikasi:** backend `npx vitest run`: 192 lulus, 0 gagal. Frontend `npx vitest run`: 29 lulus, 0 gagal; `eslint src` bersih; `vite build` berhasil. Test polling terbukti gagal saat pemicunya dilepas. Tampilan belum dicek di browser karena tidak ada browser di lingkungan pengerjaan.
+
+**Catatan:** migration perlu diterapkan dengan `npm run prisma:deploy` di setiap lingkungan. Jumlah pesan belum dibaca di menu belum dikerjakan. Chat lama tetap tanpa label sampai pihak lain membukanya lagi.
+
 ## 2026-11-03: Chat HRD disederhanakan menjadi satu chat per instansi
 
 **Ruang lingkup:** backend | frontend | docs

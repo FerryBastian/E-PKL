@@ -6,6 +6,7 @@ import { getMyChat, getThread, markThreadHandled, replyThread, sendMyMessage } f
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import StateMessage from '../../components/StateMessage.vue';
+import { lastReadId } from '../../lib/chat-read';
 import { dateKey, formatClock, formatDateLong, formatDateTime } from '../../lib/format';
 import { today } from '../../lib/today';
 import { useAuthStore } from '../../stores/auth';
@@ -14,7 +15,7 @@ import { useToastStore } from '../../stores/toast';
 // Panel chat instansi dengan HRD, dipakai kedua sisi. Instansi membuka percakapan instansinya sendiri (Chat HRD); HRD
 // membuka percakapan instansi yang dipilih di Pesan instansi (rute anak). Pesan pihak akun ini di kanan berlatar primer,
 // pihak lain di kiri; nama penulis ditulis di awal rangkaian, karena satu pihak bisa terdiri dari beberapa akun. Pesan
-// baru diambil ulang setiap 15 detik selama tab terlihat.
+// baru diambil ulang setiap 15 detik selama tab terlihat, dan membuka chat menandai pesan terbaca untuk pihak akun ini.
 const emit = defineEmits(['changed']);
 const route = useRoute();
 const auth = useAuthStore();
@@ -30,6 +31,7 @@ const scroller = ref(null);
 const composer = ref(null);
 
 const fetchChat = () => (isStaff ? getThread(route.params.id) : getMyChat());
+const partnerReadAt = (data) => (isStaff ? data.instansiReadAt : data.hrdReadAt);
 const nearBottom = () => !scroller.value || scroller.value.scrollHeight - scroller.value.scrollTop - scroller.value.clientHeight < 80;
 async function toBottom() {
   await nextTick();
@@ -40,7 +42,7 @@ async function load({ quiet = false } = {}) {
   const before = page.value.data;
   try {
     const data = await fetchChat();
-    const changed = !before || data.messages.length !== before.messages.length || data.status !== before.status;
+    const changed = !before || data.messages.length !== before.messages.length || data.status !== before.status || partnerReadAt(data) !== partnerReadAt(before);
     if (quiet && !changed) return;
     page.value = { state: 'ready', data };
     if (quiet) emit('changed');
@@ -66,6 +68,7 @@ const t = computed(() => page.value.data);
 const fromHrd = (m) => m.author.role !== 'pemohon';
 const mine = (m) => fromHrd(m) === isStaff;
 const byMe = (m) => m.author.id === auth.user?.id;
+const lastRead = computed(() => (t.value ? lastReadId(t.value.messages, partnerReadAt(t.value), mine) : null));
 
 // Pesan dikelompokkan per hari; di dalam hari, pesan berturut-turut dari penulis yang sama dirapatkan.
 function dayLabel(value) {
@@ -245,7 +248,7 @@ async function markHandled() {
                   <time
                     :datetime="m.createdAt"
                     :title="formatDateTime(m.createdAt)"
-                  >{{ formatClock(m.createdAt) }}</time>
+                  >{{ formatClock(m.createdAt) }}</time><span v-if="m.id === lastRead"> · Terbaca</span>
                 </p>
               </article>
             </div>

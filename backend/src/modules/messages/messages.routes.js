@@ -20,7 +20,7 @@ staffMessagesRouter.get('/', validate({ query: schema.listThreadsQuery }), async
   const { items, meta } = await service.list(req.validatedQuery);
   return successList(res, items, meta);
 }));
-staffMessagesRouter.get('/:id', validate(byId), asyncHandler(async (req, res) => success(res, await service.get(req.params.id))));
+staffMessagesRouter.get('/:id', validate(byId), asyncHandler(async (req, res) => success(res, await service.get(req.params.id, req.user))));
 staffMessagesRouter.post('/:id/replies', validate({ ...byId, body: schema.messageBody }),
   asyncHandler(async (req, res) => success(res, await service.reply(req.params.id, req.body.isi, req.user), 'Balasan terkirim.', 201)));
 staffMessagesRouter.post('/:id/handled', validate(byId),
