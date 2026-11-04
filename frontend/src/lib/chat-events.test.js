@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openChatStream } from '../api/messages';
-import { subscribeChat, takeEvents } from './chat-events';
+import { subscribeChat, subscribeTyping, takeEvents } from './chat-events';
 
 vi.mock('../api/messages');
 
@@ -52,6 +52,33 @@ describe('subscribeChat', () => {
     stream.push('dId":5}\n\n');
     await settle();
     expect(listener.mock.calls).toEqual([[undefined], [5]]);
+  });
+
+  it('sinyal mengetik hanya sampai ke pelanggan mengetik, supaya tidak memicu muat ulang chat', async () => {
+    const stream = fakeStream();
+    openChatStream.mockResolvedValue(stream.response);
+    const listener = vi.fn();
+    const onTyping = vi.fn();
+    subscribe(listener);
+    const stop = subscribeTyping(onTyping);
+    await settle();
+    listener.mockClear();
+
+    const event = { threadId: 5, typing: { id: 2, name: 'Bu HRD', active: true } };
+    stream.push(`data: ${JSON.stringify(event)}\n\n`);
+    await settle();
+    expect(onTyping).toHaveBeenCalledWith(event);
+    expect(listener).not.toHaveBeenCalled();
+
+    stream.push('data: {"threadId":5}\n\n');
+    await settle();
+    expect(listener).toHaveBeenCalledWith(5);
+    expect(onTyping).toHaveBeenCalledTimes(1);
+
+    stop();
+    stream.push(`data: ${JSON.stringify(event)}\n\n`);
+    await settle();
+    expect(onTyping).toHaveBeenCalledTimes(1);
   });
 
   it('dua pelanggan memakai satu koneksi', async () => {

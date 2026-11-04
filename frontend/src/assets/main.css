@@ -169,10 +169,35 @@
     background: rgb(10 20 35 / 0.55);
   }
 
+  /* Tiga titik saat lawan bicara mengetik, satu-satunya animasi berulang di aplikasi (DESIGN.md bagian 8). */
+  .titik-ketik span {
+    animation: titik-ketik 1.2s ease-in-out infinite;
+  }
+  .titik-ketik span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .titik-ketik span:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+  @keyframes titik-ketik {
+    0%, 60%, 100% {
+      opacity: 0.45;
+      transform: translateY(0);
+    }
+    30% {
+      opacity: 1;
+      transform: translateY(-3px);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       transition-duration: 0.01ms !important;
       animation-duration: 0.01ms !important;
+    }
+    /* Durasi 0.01ms membuat animasi berulang berkedip, jadi titiknya dihentikan sama sekali. */
+    .titik-ketik span {
+      animation: none !important;
     }
   }
 }

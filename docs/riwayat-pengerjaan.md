@@ -30,6 +30,44 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-04: Tanda sedang mengetik di chat
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: saat HRD atau instansi mengetik, penerima perlu tahu, dalam bentuk tulisan atau ikon titik yang bergerak, dengan pilihan diserahkan ke pengerjaan. Dipilih gelembung tiga titik dengan nama, karena satu pihak bisa terdiri dari beberapa akun.
+
+**Perubahan:**
+
+- `backend/src/modules/messages/messages.events.js`: event kini berupa objek, ditambah `publishTyping` yang hanya mengirim ke pihak lawan bicara.
+- `backend/src/modules/messages/messages.service.js`, `messages.routes.js`, `messages.schema.js`: `POST /my/messages/typing` dan `POST /institution-messages/:id/typing`.
+- `backend/tests/messages.test.js`: suite `sinyal mengetik`.
+- `frontend/src/lib/chat-events.js` dan testnya: `subscribeTyping`; sinyal mengetik dipisah supaya tidak memicu muat ulang chat.
+- `frontend/src/views/pesan/MessageThreadView.vue` dan testnya: pengiriman sinyal paling sering tiap 3 detik, sinyal berhenti, dan gelembung penerima yang hilang sendiri setelah 6 detik.
+- `frontend/src/assets/main.css`: animasi tiga titik; dihentikan eksplisit untuk `prefers-reduced-motion`, karena aturan durasi 0.01ms membuat animasi berulang berkedip.
+- `frontend/src/api/messages.js`, `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/api.md`, `docs/openapi.json`: disesuaikan. DESIGN mencatat tiga titik sebagai pengecualian aturan tanpa animasi berulang, atas permintaan pengguna.
+
+**Verifikasi:** `npm test` backend: 228 lulus, 0 gagal (6 test baru); `npm test` frontend: 236 lulus, 0 gagal (16 test baru); test baru gagal dulu sebelum diterapkan, kecuali satu yang memastikan data chat tidak berubah; `eslint` bersih di kedua sisi; `vite build` berhasil. Uji browser di salinan database: sinyal sampai ke HRD dalam 59 ms, 7 detik mengetik menghasilkan 3 POST dan 0 GET chat di penerima, gelembung hilang saat teks dihapus dan saat pesan tiba, admin melihat sinyal instansi, instansi lain tidak, pengetik tidak melihat dirinya sendiri, sinyal HRD tidak sampai ke admin, tab yang tertutup mendadak menghilangkan gelembung dalam sekitar 6 detik, animasi berhenti pada `prefers-reduced-motion`, dan lebar 375px tanpa overflow dengan tema gelap. Tidak ada error konsol atau respons 5xx.
+
+**Catatan:** seperti event chat lain, sinyal mengetik disimpan di memori proses, jadi backend harus berjalan satu proses. Cuplikan di daftar Pesan instansi belum menampilkan sedang mengetik.
+
+## 2026-11-04: Emoji di chat dengan HRD
+
+**Ruang lingkup:** frontend | backend (test saja) | docs
+
+**Alasan:** permintaan pengguna: chat dengan HRD perlu bisa mengirim emoticon, dengan tombol di dalam kolom ketik sebelah kiri, dan bisa memilih beberapa emoji sekaligus.
+
+**Perubahan:**
+
+- `frontend/src/lib/chat-emoji.js` (baru): daftar emoji pilihan dengan nama Bahasa Indonesia, tanpa paket tambahan.
+- `frontend/src/components/EmojiPicker.vue` (baru) dan testnya: tombol dan panel yang tetap terbuka setelah emoji dipilih, dengan dukungan keyboard.
+- `frontend/src/views/pesan/MessageThreadView.vue` dan testnya: tombol di dalam kolom ketik, emoji masuk di posisi kursor; di bawah 360px kolom ketik mendapat barisnya sendiri.
+- `backend/tests/messages.test.js`: suite `emoji di chat`. Backend tidak diubah, karena emoji adalah teks biasa dan database memakai UTF-8; test ini lulus tanpa perubahan kode.
+- `docs/DESIGN.md`: aturan emoji, dan penegasan bahwa larangan emoji berlaku untuk teks antarmuka, bukan isi pesan pengguna.
+
+**Verifikasi:** `npm test` frontend: 220 lulus, 0 gagal (16 test baru; yang menguji kode baru gagal dulu sebelum diterapkan); `npm test` backend: 222 lulus, 0 gagal (2 test baru); `eslint` bersih di kedua sisi; `vite build` berhasil. Uji browser dua akun di salinan database: tombol 44px berada di dalam kolom di sisi kiri, empat emoji terpilih berurutan dengan panel tetap terbuka, teks bisa dilanjutkan, pesan sampai ke HRD lewat SSE dengan emoji utuh, panel tertutup setelah kirim, emoji masuk di posisi kursor pada sisi HRD, klik di luar menutup panel, dan panah, Enter, Escape, serta Tab berjalan. Lebar 320 dan 375px pada emulasi sentuh tanpa overflow, panel tetap di dalam layar; tema gelap diperiksa. Tidak ada error konsol atau respons 5xx.
+
+**Catatan:** tampilan emoji mengikuti font perangkat, jadi bentuknya bisa berbeda antar-HP dan laptop. Daftar di panel terbatas 40 emoji; emoji lain tetap bisa dikirim dari keyboard HP.
+
 ## 2026-11-04: Sidebar bisa disusutkan dengan panel per grup
 
 **Ruang lingkup:** frontend | docs

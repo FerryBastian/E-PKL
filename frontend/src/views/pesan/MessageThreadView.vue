@@ -9,15 +9,16 @@ import Close from '@carbon/icons/es/close/16';
 import DocumentIcon from '@carbon/icons/es/document/20';
 import Send from '@carbon/icons/es/send/20';
 import TrashCan from '@carbon/icons/es/trash-can/16';
-import { deleteChatMessage, getMyChat, getThread, markThreadHandled, replyThread, sendMyMessage } from '../../api/messages';
+import { deleteChatMessage, getMyChat, getThread, markThreadHandled, replyThread, sendMyMessage, signalTyping } from '../../api/messages';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
 import CameraDialog from '../../components/CameraDialog.vue';
 import ChatAttachment from '../../components/ChatAttachment.vue';
+import EmojiPicker from '../../components/EmojiPicker.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import StateMessage from '../../components/StateMessage.vue';
-import { subscribeChat } from '../../lib/chat-events';
+import { subscribeChat, subscribeTyping } from '../../lib/chat-events';
 import { CHAT_ACCEPT, MAX_FILES_PER_SEND, chatFileError, isImage } from '../../lib/chat-files';
 import { compressPhoto } from '../../lib/chat-photo';
 import { dateKey, formatClock, formatDateLong, formatDateTime } from '../../lib/format';
@@ -48,6 +49,7 @@ const composer = ref(null);
 const fileInput = ref(null);
 const cameraInput = ref(null);
 const cameraOpen = ref(false);
+const emojiPicker = ref(null);
 
 // File yang menunggu dikirim. Satu file satu pesan seperti aplikasi chat pada umumnya; keterangan ikut file pertama.
 const pending = ref([]);
@@ -119,6 +121,50 @@ async function toBottom() {
   await nextTick();
   if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight;
 }
+// Sinyal mengetik: yang mengetik mengirim paling sering tiap 3 detik, dan penerima menghapus gelembung bila 6 detik tanpa sinyal,
+// supaya tab yang tertutup mendadak tidak meninggalkan gelembung selamanya.
+const TYPING_SIGNAL_MS = 3000;
+const TYPING_EXPIRE_MS = 6000;
+let typingSentAt = 0;
+const postTyping = (active) => signalTyping(isStaff, page.value.data.id, active).catch(() => {});
+function stopTyping() {
+  if (!typingSentAt) return;
+  typingSentAt = 0;
+  postTyping(false);
+}
+watch(reply, (text) => {
+  if (!page.value.data?.id) return;
+  if (!text.trim()) {
+    stopTyping();
+    return;
+  }
+  if (Date.now() - typingSentAt < TYPING_SIGNAL_MS) return;
+  typingSentAt = Date.now();
+  postTyping(true);
+});
+
+const typers = ref([]);
+const typerTimers = new Map();
+const typersLabel = computed(() => typers.value.map((typer) => typer.name).join(', '));
+function clearTyper(id) {
+  clearTimeout(typerTimers.get(id));
+  typerTimers.delete(id);
+  typers.value = typers.value.filter((typer) => typer.id !== id);
+}
+function clearTypers() {
+  typerTimers.forEach((timer) => clearTimeout(timer));
+  typerTimers.clear();
+  typers.value = [];
+}
+function onTyping({ threadId, typing }) {
+  if (threadId !== page.value.data?.id) return;
+  clearTyper(typing.id);
+  if (!typing.active) return;
+  typers.value = [...typers.value, { id: typing.id, name: typing.name }];
+  typerTimers.set(typing.id, setTimeout(() => clearTyper(typing.id), TYPING_EXPIRE_MS));
+  keepAtBottom();
+}
+
 // Beberapa event bisa berurutan rapat, jadi hanya respons dari permintaan terakhir yang dipakai.
 let latest = 0;
 async function load({ quiet = false } = {}) {
@@ -130,12 +176,15 @@ async function load({ quiet = false } = {}) {
     if (ticket !== latest) return;
     if (quiet && before && snapshot(data) === snapshot(before)) return;
     page.value = { state: 'ready', data };
+    clearTyper(data.messages.at(-1)?.author.id);
     if (stick) toBottom();
   } catch (error) {
     if (!quiet && ticket === latest) page.value = { state: error.status === 404 ? 'missing' : 'error', data: null, message: error.message };
   }
 }
 watch(() => route.params.id, () => {
+  stopTyping();
+  clearTypers();
   page.value = { state: 'loading', data: null };
   reply.value = '';
   replyError.value = '';
@@ -151,14 +200,19 @@ function refresh() {
 }
 const onVisibility = () => { if (document.visibilityState === 'visible') refresh(); };
 let stopEvents = null;
+let stopTypingEvents = null;
 onMounted(() => {
   stopEvents = subscribeChat(isStaff, (threadId) => {
     if (!isStaff || threadId === undefined || threadId === Number(route.params.id)) refresh();
   });
+  stopTypingEvents = subscribeTyping(onTyping);
   document.addEventListener('visibilitychange', onVisibility);
 });
 onBeforeUnmount(() => {
+  stopTyping();
+  clearTypers();
   stopEvents();
+  stopTypingEvents();
   clearPending();
   document.removeEventListener('visibilitychange', onVisibility);
 });
@@ -208,9 +262,21 @@ function onKeydown(event) {
   }
 }
 
+// Emoji masuk di posisi kursor dan menggantikan teks yang dipilih, seperti mengetik. Fokus kembali ke kolom ketik hanya untuk
+// pengguna kursor: pengguna keyboard tetap di panel, dan di layar sentuh keyboard HP tidak dimunculkan.
+async function insertEmoji(emoji, { keyboard }) {
+  const el = composer.value;
+  const { selectionStart: start, selectionEnd: end } = el;
+  reply.value = `${reply.value.slice(0, start)}${emoji}${reply.value.slice(end)}`;
+  await nextTick();
+  el.setSelectionRange(start + emoji.length, start + emoji.length);
+  if (!keyboard && window.matchMedia('(pointer: fine)').matches) el.focus();
+}
+
 const post = (isi, file) => (isStaff ? replyThread(t.value.id, isi, file) : sendMyMessage(isi, file));
 async function send() {
   if (!canSend.value) return;
+  emojiPicker.value?.close();
   sending.value = true;
   replyError.value = '';
   try {
@@ -436,6 +502,23 @@ async function markHandled() {
               </article>
             </div>
           </section>
+          <div
+            v-if="typers.length"
+            data-typing
+            class="mt-3 flex flex-col items-start gap-1 self-start rounded-lg rounded-tl-sm border border-garis bg-permukaan px-3 py-2"
+          >
+            <p class="text-xs font-semibold text-tautan">
+              {{ typersLabel }}<span class="sr-only"> sedang mengetik</span>
+            </p>
+            <span
+              class="titik-ketik flex h-5 items-center gap-1 text-teks-lembut"
+              aria-hidden="true"
+            >
+              <span class="size-1.5 rounded-full bg-current" />
+              <span class="size-1.5 rounded-full bg-current" />
+              <span class="size-1.5 rounded-full bg-current" />
+            </span>
+          </div>
           <p
             v-if="isStaff && t.handledAt"
             class="mt-4 self-center rounded-sm bg-permukaan-2 px-2.5 py-1 text-center text-xs text-teks-lembut"
@@ -491,7 +574,8 @@ async function markHandled() {
             </button>
           </li>
         </ul>
-        <div class="mx-auto flex max-w-3xl items-end gap-2">
+        <!-- Di bawah 360px kolom ketik mendapat barisnya sendiri, karena deretan tombol tidak menyisakan ruang untuk mengetik. -->
+        <div class="mx-auto flex max-w-3xl items-end gap-2 max-[359px]:flex-wrap">
           <input
             ref="fileInput"
             type="file"
@@ -532,25 +616,32 @@ async function markHandled() {
           >
             <AppIcon :icon="Camera" />
           </button>
-          <label
-            for="kolom-balasan"
-            class="sr-only"
-          >Tulis pesan</label>
-          <textarea
-            id="kolom-balasan"
-            ref="composer"
-            v-model="reply"
-            rows="1"
-            :placeholder="isStaff ? `Balas ${t.school.name}…` : 'Tulis pesan…'"
-            :aria-invalid="replyError ? 'true' : undefined"
-            :aria-describedby="replyError ? 'galat-balasan' : undefined"
-            class="max-h-40 min-h-11 w-full resize-none rounded-md border border-garis-kuat bg-permukaan px-3 py-2.5 text-base text-teks transition-colors duration-150 placeholder:truncate aria-invalid:border-bahaya"
-            @keydown="onKeydown"
-            @paste="onPaste"
-          />
+          <div class="relative min-w-0 flex-1 max-[359px]:order-first max-[359px]:basis-full">
+            <label
+              for="kolom-balasan"
+              class="sr-only"
+            >Tulis pesan</label>
+            <textarea
+              id="kolom-balasan"
+              ref="composer"
+              v-model="reply"
+              rows="1"
+              :placeholder="isStaff ? `Balas ${t.school.name}…` : 'Tulis pesan…'"
+              :aria-invalid="replyError ? 'true' : undefined"
+              :aria-describedby="replyError ? 'galat-balasan' : undefined"
+              class="block max-h-40 min-h-11 w-full resize-none rounded-md border border-garis-kuat bg-permukaan py-2.5 pl-11 pr-3 text-base text-teks transition-colors duration-150 placeholder:truncate aria-invalid:border-bahaya"
+              @keydown="onKeydown"
+              @paste="onPaste"
+            />
+            <EmojiPicker
+              ref="emojiPicker"
+              :disabled="sending"
+              @pick="insertEmoji"
+            />
+          </div>
           <button
             type="submit"
-            class="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primer text-di-primer transition-colors duration-150 hover:bg-primer-hover disabled:cursor-not-allowed disabled:opacity-60"
+            class="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primer text-di-primer transition-colors duration-150 hover:bg-primer-hover disabled:cursor-not-allowed disabled:opacity-60 max-[359px]:ml-auto"
             :disabled="!canSend"
             aria-label="Kirim"
           >

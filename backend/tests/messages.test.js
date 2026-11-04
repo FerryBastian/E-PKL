@@ -112,6 +112,26 @@ describe('chat instansi dengan HRD', () => {
   });
 });
 
+describe('emoji di chat', () => {
+  it('tersimpan utuh, termasuk emoji empat byte dan yang berpenanda varian', async () => {
+    const ctx = await setup();
+    const isi = 'Terima kasih 🙏👍 ❤️ ✅';
+    const { status, body } = await send(ctx.guru, isi);
+    expect(status).toBe(201);
+    expect(body.data.messages[0].isi).toBe(isi);
+    expect((await prisma.message.findFirst()).isi).toBe(isi);
+    const list = await api().get('/api/v1/institution-messages').set(auth(ctx.hrd.token));
+    expect(list.body.data[0].pesanTerakhir.isi).toBe(isi);
+    const unread = await api().get('/api/v1/institution-messages/unread').set(auth(ctx.hrd.token));
+    expect(unread.body.data.latest.isi).toBe(isi);
+  });
+
+  it('pesan berisi emoji saja diterima', async () => {
+    const ctx = await setup();
+    expect((await send(ctx.guru, '👍')).status).toBe(201);
+  });
+});
+
 describe('lampiran chat', () => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
   const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n');
@@ -444,6 +464,81 @@ describe('stream SSE chat', () => {
     })().catch(() => {});
     return { res, seen };
   }
+
+  describe('sinyal mengetik', () => {
+    const typing = (who, active = true) => api().post('/api/v1/my/messages/typing').set(auth(who.token)).send({ active });
+    const staffTyping = (who, id, active = true) => api().post(`/api/v1/institution-messages/${id}/typing`).set(auth(who.token)).send({ active });
+    const settle = () => new Promise((resolve) => { setTimeout(resolve, 60); });
+    const typingEvents = (s) => s.seen.filter((event) => event.typing);
+
+    it('instansi mengetik: sampai ke HRD dengan nama, tidak ke rekan sendiri atau instansi lain', async () => {
+      const ctx = await setup();
+      const { body } = await send(ctx.guru, 'Halo.');
+      const hrd = await stream(ctx.hrd, '/institution-messages/stream');
+      const rekan = await stream(ctx.rekan, '/my/messages/stream');
+      const lain = await stream(ctx.lain, '/my/messages/stream');
+
+      expect((await typing(ctx.guru)).status).toBe(204);
+      await settle();
+
+      expect(typingEvents(hrd)).toEqual([{ threadId: body.data.id, typing: { id: ctx.guru.user.id, name: ctx.guru.user.name, active: true } }]);
+      expect(typingEvents(rekan)).toEqual([]);
+      expect(lain.seen).toEqual([]);
+    });
+
+    it('HRD mengetik: sampai ke semua akun instansi itu, tidak ke HRD lain atau instansi lain', async () => {
+      const ctx = await setup();
+      const { body } = await send(ctx.guru, 'Halo.');
+      const rekan = await stream(ctx.rekan, '/my/messages/stream');
+      const lain = await stream(ctx.lain, '/my/messages/stream');
+      const hrdLain = await stream(await loginAs('hrd'), '/institution-messages/stream');
+
+      expect((await staffTyping(ctx.hrd, body.data.id)).status).toBe(204);
+      await settle();
+
+      expect(typingEvents(rekan)).toEqual([{ threadId: body.data.id, typing: { id: ctx.hrd.user.id, name: ctx.hrd.user.name, active: true } }]);
+      expect(typingEvents(hrdLain)).toEqual([]);
+      expect(lain.seen).toEqual([]);
+    });
+
+    it('berhenti mengetik ikut diumumkan', async () => {
+      const ctx = await setup();
+      await send(ctx.guru, 'Halo.');
+      const hrd = await stream(ctx.hrd, '/institution-messages/stream');
+      await typing(ctx.guru, false);
+      await settle();
+      expect(typingEvents(hrd)[0].typing.active).toBe(false);
+    });
+
+    it('tidak mengubah data chat apa pun', async () => {
+      const ctx = await setup();
+      const { body } = await send(ctx.guru, 'Halo.');
+      const before = await prisma.messageThread.findUnique({ where: { id: body.data.id } });
+      await typing(ctx.guru);
+      await staffTyping(ctx.hrd, body.data.id);
+      expect(await prisma.messageThread.findUnique({ where: { id: body.data.id } })).toEqual(before);
+      expect(await prisma.message.count()).toBe(1);
+      expect(await prisma.auditLog.count({ where: { entity: 'messages' } })).toBe(0);
+    });
+
+    it('instansi yang belum punya chat tidak gagal dan tidak mengumumkan apa pun', async () => {
+      const ctx = await setup();
+      const hrd = await stream(ctx.hrd, '/institution-messages/stream');
+      expect((await typing(ctx.guru)).status).toBe(204);
+      await settle();
+      expect(hrd.seen).toEqual([]);
+    });
+
+    it('menolak chat yang tidak ada, peran lain, dan isian yang salah', async () => {
+      const ctx = await setup();
+      const { body } = await send(ctx.guru, 'Halo.');
+      expect((await staffTyping(ctx.hrd, 999999)).status).toBe(404);
+      expect((await staffTyping(ctx.divisi, body.data.id)).status).toBe(403);
+      expect((await staffTyping(ctx.guru, body.data.id)).status).toBe(403);
+      expect((await api().post('/api/v1/my/messages/typing').set(auth(ctx.guru.token)).send({ active: 'ya' })).status).toBe(400);
+      expect((await api().post('/api/v1/my/messages/typing').send({ active: true })).status).toBe(401);
+    });
+  });
 
   it('pesan diumumkan ke instansi itu dan HRD, tidak ke instansi lain, dan isi pesan tidak ikut terkirim', async () => {
     const ctx = await setup();

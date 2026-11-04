@@ -3,8 +3,8 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { fileObjectUrl } from '../../api/files';
-import { deleteChatMessage, getMyChat, getThread, sendMyMessage } from '../../api/messages';
-import { subscribeChat } from '../../lib/chat-events';
+import { deleteChatMessage, getMyChat, getThread, sendMyMessage, signalTyping } from '../../api/messages';
+import { subscribeChat, subscribeTyping } from '../../lib/chat-events';
 import { useAuthStore } from '../../stores/auth';
 import MessageThreadView from './MessageThreadView.vue';
 
@@ -40,8 +40,16 @@ async function open(user) {
   await flushPromises();
   return wrapper;
 }
-beforeEach(() => subscribeChat.mockReturnValue(vi.fn()));
-afterEach(() => mounted.splice(0).forEach((wrapper) => wrapper.unmount()));
+beforeEach(() => {
+  subscribeChat.mockReturnValue(vi.fn());
+  subscribeTyping.mockReturnValue(vi.fn());
+  signalTyping.mockResolvedValue();
+});
+// Hook describe me-reset mock lebih dulu, padahal melepas komponen masih bisa mengirim sinyal berhenti mengetik.
+afterEach(() => {
+  signalTyping.mockResolvedValue();
+  mounted.splice(0).forEach((wrapper) => wrapper.unmount());
+});
 const fire = async (threadId) => {
   subscribeChat.mock.calls.at(-1)[1](threadId);
   await flushPromises();
@@ -427,5 +435,257 @@ describe('kamera di chat', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('foto-20261104-090507.jpg');
     expect(sendMyMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe('emoji di chat', () => {
+  const stubs = { RouterLink: true, CameraDialog: true, EmojiPicker: { props: ['disabled'], emits: ['pick'], template: '<i data-emoji />', methods: { close() { closes.count += 1; } } } };
+  const closes = { count: 0 };
+  async function openWith(user) {
+    setActivePinia(createPinia());
+    useAuthStore().user = user;
+    const wrapper = mount(MessageThreadView, { attachTo: document.body, global: { stubs } });
+    mounted.push(wrapper);
+    await flushPromises();
+    return wrapper;
+  }
+  const pick = async (wrapper, value, keyboard = false) => {
+    wrapper.findComponent(stubs.EmojiPicker).vm.$emit('pick', value, { keyboard });
+    await flushPromises();
+  };
+  const box = (wrapper) => wrapper.find('#kolom-balasan');
+  beforeEach(() => {
+    closes.count = 0;
+    window.matchMedia = vi.fn(() => ({ matches: true }));
+  });
+  afterEach(() => vi.resetAllMocks());
+
+  it('tersedia di kedua sisi chat', async () => {
+    getMyChat.mockResolvedValue(chat());
+    getThread.mockResolvedValue(chat());
+    expect((await openWith(guru)).find('[data-emoji]').exists()).toBe(true);
+    expect((await openWith(hrd)).find('[data-emoji]').exists()).toBe(true);
+  });
+
+  it('emoji masuk di posisi kursor, bukan di akhir teks, dan kursor berada sesudahnya', async () => {
+    getMyChat.mockResolvedValue(chat());
+    const wrapper = await openWith(guru);
+    await box(wrapper).setValue('Terima kasih banyak');
+    box(wrapper).element.setSelectionRange(12, 12);
+    await pick(wrapper, '🙏');
+    expect(box(wrapper).element.value).toBe('Terima kasih🙏 banyak');
+    expect(box(wrapper).element.selectionStart).toBe(14);
+  });
+
+  it('teks yang sedang dipilih diganti oleh emoji', async () => {
+    getMyChat.mockResolvedValue(chat());
+    const wrapper = await openWith(guru);
+    await box(wrapper).setValue('Halo dunia');
+    box(wrapper).element.setSelectionRange(5, 10);
+    await pick(wrapper, '👋');
+    expect(box(wrapper).element.value).toBe('Halo 👋');
+  });
+
+  it('beberapa emoji berurutan masuk berurutan', async () => {
+    getMyChat.mockResolvedValue(chat());
+    const wrapper = await openWith(guru);
+    await pick(wrapper, '👍');
+    await pick(wrapper, '🎉');
+    expect(box(wrapper).element.value).toBe('👍🎉');
+  });
+
+  it('dengan kursor, fokus kembali ke kolom ketik; lewat keyboard tetap di panel', async () => {
+    getMyChat.mockResolvedValue(chat());
+    const wrapper = await openWith(guru);
+    await pick(wrapper, '👍', true);
+    expect(document.activeElement).not.toBe(box(wrapper).element);
+    await pick(wrapper, '👍');
+    expect(document.activeElement).toBe(box(wrapper).element);
+  });
+
+  it('di layar sentuh fokus tidak dipindah, supaya keyboard HP tidak muncul', async () => {
+    window.matchMedia = vi.fn(() => ({ matches: false }));
+    getMyChat.mockResolvedValue(chat());
+    const wrapper = await openWith(guru);
+    await pick(wrapper, '👍');
+    expect(document.activeElement).not.toBe(box(wrapper).element);
+  });
+
+  it('pesan berisi emoji saja bisa dikirim, dan panel ditutup', async () => {
+    getMyChat.mockResolvedValue(chat());
+    sendMyMessage.mockResolvedValue(chat());
+    const wrapper = await openWith(guru);
+    await pick(wrapper, '👍');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(sendMyMessage.mock.calls[0][0]).toBe('👍');
+    expect(closes.count).toBe(1);
+  });
+});
+
+describe('sinyal mengetik', () => {
+  const box = (wrapper) => wrapper.find('#kolom-balasan');
+  const type = async (wrapper, value) => {
+    await box(wrapper).setValue(value);
+    await flushPromises();
+  };
+  const incoming = async (patch = {}) => {
+    subscribeTyping.mock.calls.at(-1)[0]({ threadId: 7, typing: { id: 1, name: 'Bu HRD', active: true }, ...patch });
+    await flushPromises();
+  };
+  const bubble = (wrapper) => wrapper.find('[data-typing]');
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    subscribeTyping.mockReturnValue(vi.fn());
+    signalTyping.mockResolvedValue();
+    subscribeChat.mockReturnValue(vi.fn());
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.resetAllMocks();
+  });
+
+  describe('sebagai pengetik', () => {
+    it('sinyal dikirim saat mulai mengetik, lalu paling sering tiap tiga detik', async () => {
+      getMyChat.mockResolvedValue(chat());
+      const wrapper = await open(guru);
+      await type(wrapper, 'H');
+      await type(wrapper, 'Ha');
+      await type(wrapper, 'Hal');
+      expect(signalTyping).toHaveBeenCalledTimes(1);
+      expect(signalTyping).toHaveBeenCalledWith(false, 7, true);
+      vi.advanceTimersByTime(3000);
+      await type(wrapper, 'Halo');
+      expect(signalTyping).toHaveBeenCalledTimes(2);
+    });
+
+    it('menghapus semua teks mengirim berhenti, sekali saja', async () => {
+      getMyChat.mockResolvedValue(chat());
+      const wrapper = await open(guru);
+      await type(wrapper, 'H');
+      await type(wrapper, '');
+      await type(wrapper, '');
+      expect(signalTyping.mock.calls).toEqual([[false, 7, true], [false, 7, false]]);
+    });
+
+    it('spasi saja tidak terhitung mengetik', async () => {
+      getMyChat.mockResolvedValue(chat());
+      await type(await open(guru), '   ');
+      expect(signalTyping).not.toHaveBeenCalled();
+    });
+
+    it('HRD memakai id chat yang dibuka', async () => {
+      getThread.mockResolvedValue(chat());
+      await type(await open(hrd), 'H');
+      expect(signalTyping).toHaveBeenCalledWith(true, 7, true);
+    });
+
+    it('chat instansi yang belum dimulai tidak mengirim sinyal', async () => {
+      getMyChat.mockResolvedValue(chat({ id: null, messages: [] }));
+      await type(await open(guru), 'H');
+      expect(signalTyping).not.toHaveBeenCalled();
+    });
+
+    it('sinyal yang gagal tidak mengganggu pengetikan', async () => {
+      getMyChat.mockResolvedValue(chat());
+      signalTyping.mockRejectedValue(new Error('putus'));
+      const wrapper = await open(guru);
+      await type(wrapper, 'H');
+      expect(wrapper.find('#galat-balasan').exists()).toBe(false);
+    });
+
+    it('menutup chat saat masih mengetik mengirim berhenti', async () => {
+      getMyChat.mockResolvedValue(chat());
+      const wrapper = await open(guru);
+      await type(wrapper, 'H');
+      wrapper.unmount();
+      mounted.splice(mounted.indexOf(wrapper), 1);
+      expect(signalTyping).toHaveBeenLastCalledWith(false, 7, false);
+    });
+
+    it('berpindah instansi mengirim berhenti ke chat sebelumnya', async () => {
+      getThread.mockResolvedValue(chat());
+      const wrapper = await open(hrd);
+      await type(wrapper, 'H');
+      getThread.mockResolvedValue(chat({ id: 8 }));
+      route.params.id = 8;
+      await flushPromises();
+      expect(signalTyping).toHaveBeenLastCalledWith(true, 7, false);
+      route.params.id = 7;
+      await flushPromises();
+    });
+  });
+
+  describe('sebagai penerima', () => {
+    it('gelembung tampil dengan nama dan teks untuk pembaca layar', async () => {
+      getMyChat.mockResolvedValue(chat());
+      const wrapper = await open(guru);
+      expect(bubble(wrapper).exists()).toBe(false);
+      await incoming();
+      expect(bubble(wrapper).text()).toContain('Bu HRD');
+      expect(bubble(wrapper).text()).toContain('sedang mengetik');
+    });
+
+    it('chat lain diabaikan', async () => {
+      getThread.mockResolvedValue(chat());
+      const wrapper = await open(hrd);
+      await incoming({ threadId: 99 });
+      expect(bubble(wrapper).exists()).toBe(false);
+    });
+
+    it('hilang saat lawan bicara berhenti', async () => {
+      getMyChat.mockResolvedValue(chat());
+      const wrapper = await open(guru);
+      await incoming();
+      await incoming({ typing: { id: 1, name: 'Bu HRD', active: false } });
+      expect(bubble(wrapper).exists()).toBe(false);
+    });
+
+    it('hilang sendiri bila sinyal berhenti datang, mis. tab lawan bicara tertutup', async () => {
+      getMyChat.mockResolvedValue(chat());
+      const wrapper = await open(guru);
+      await incoming();
+      vi.advanceTimersByTime(5900);
+      await flushPromises();
+      expect(bubble(wrapper).exists()).toBe(true);
+      await incoming();
+      vi.advanceTimersByTime(5900);
+      await flushPromises();
+      expect(bubble(wrapper).exists()).toBe(true);
+      vi.advanceTimersByTime(200);
+      await flushPromises();
+      expect(bubble(wrapper).exists()).toBe(false);
+    });
+
+    it('hilang saat pesannya tiba', async () => {
+      getMyChat.mockResolvedValue(chat());
+      const wrapper = await open(guru);
+      await incoming({ typing: { id: 9, name: 'Pak Admin', active: true } });
+      const admin = { id: 9, name: 'Pak Admin', role: 'admin' };
+      getMyChat.mockResolvedValue(chat({ messages: [...chat().messages, { id: 13, isi: 'Halo.', createdAt: '2026-11-04T01:03:00.000Z', author: admin }] }));
+      await fire(7);
+      expect(bubble(wrapper).exists()).toBe(false);
+    });
+
+    it('dua orang mengetik: dua nama dalam satu gelembung', async () => {
+      getThread.mockResolvedValue(chat());
+      const wrapper = await open(hrd);
+      await incoming({ typing: { id: 2, name: 'Pak Guru', active: true } });
+      await incoming({ typing: { id: 3, name: 'Bu Rekan', active: true } });
+      expect(wrapper.findAll('[data-typing]')).toHaveLength(1);
+      expect(bubble(wrapper).text()).toContain('Pak Guru, Bu Rekan');
+    });
+
+    it('berpindah chat membersihkan gelembung', async () => {
+      getThread.mockResolvedValue(chat());
+      const wrapper = await open(hrd);
+      await incoming({ typing: { id: 2, name: 'Pak Guru', active: true } });
+      getThread.mockResolvedValue(chat({ id: 8 }));
+      route.params.id = 8;
+      await flushPromises();
+      expect(bubble(wrapper).exists()).toBe(false);
+      route.params.id = 7;
+      await flushPromises();
+    });
   });
 });

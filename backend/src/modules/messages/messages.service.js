@@ -163,6 +163,20 @@ export async function removeMessage(id, user) {
   return announce(thread);
 }
 
+// Sinyal mengetik tidak disimpan dan tidak dicatat: hanya berlaku selama beberapa detik. Instansi yang belum punya chat tidak
+// mengumumkan apa pun, karena belum ada percakapan yang bisa dibuka lawan bicara.
+const threadKeys = { id: true, schoolId: true };
+export async function signalMyTyping(user, active) {
+  requireSchool(user);
+  const thread = await prisma.messageThread.findUnique({ where: { schoolId: user.schoolId }, select: threadKeys });
+  if (thread) events.publishTyping(thread, user, active);
+}
+export async function signalThreadTyping(id, user, active) {
+  const thread = await prisma.messageThread.findUnique({ where: { id }, select: threadKeys });
+  if (!thread) throw notFound();
+  events.publishTyping(thread, user, active);
+}
+
 // HRD menandai pesan yang tidak perlu dibalas (mis. ucapan terima kasih) supaya keluar dari antrean.
 export async function markHandled(id, user) {
   return prisma.$transaction(async (tx) => {
