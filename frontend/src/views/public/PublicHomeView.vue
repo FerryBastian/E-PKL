@@ -16,7 +16,7 @@ import { formatDate, formatDateLong, formatNumber } from '../../lib/format';
 import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
 import { useCompanyStore } from '../../stores/company';
 
-// Beranda publik (DESIGN.md bagian 5): lowongan yang dibuka, divisi dan kegiatannya, alur, dan ketentuan PKL.
+// Beranda publik (DESIGN.md bagian 5): siapa yang mendaftar, lowongan yang dibuka, divisi dan kegiatannya, alur, dan ketentuan PKL.
 // Semua isi berasal dari API publik atau dokumen workflow; tidak ada angka atau kegiatan karangan.
 const company = useCompanyStore();
 const quotas = ref({ state: 'loading', items: [] });
@@ -146,7 +146,7 @@ function showDivisionQuotas(name) {
 
 // Dari dokumen workflow PKL: urutan tahap, waktu kerja, dan dokumen peserta.
 const steps = [
-  { who: 'Sekolah atau kampus', title: 'Ajukan pendaftaran', text: 'Masuk dengan Google, pilih lowongan, isi data siswa, lalu unggah surat pengajuan resmi.' },
+  { who: 'Instansi', title: 'Ajukan pendaftaran', text: 'Masuk sebagai instansi, pilih lowongan, isi data siswa, lalu unggah surat pengajuan resmi.' },
   { who: 'Sistem', title: 'Nomor registrasi', text: 'Bukti pendaftaran dan tautan cek status dikirim ke email.' },
   { who: 'HRD dan siswa', title: 'Interview', text: 'Undangan berisi tanggal, jam, dan tautan Zoom.' },
   { who: 'HRD', title: 'Surat balasan', text: 'Siswa yang diterima mendapat surat balasan berisi penempatan dan periode.' },
@@ -166,6 +166,8 @@ const documents = [
   { name: 'Kartu BPJS Ketenagakerjaan', required: false },
 ];
 const faqs = [
+  { q: 'Saya siswa. Bisakah saya mendaftar sendiri?', a: 'Tidak. Pendaftaran hanya bisa dilakukan oleh sekolah atau kampus. Pilih lowongan yang cocok, lalu minta guru hubin, BKK, atau bagian kerja sama kampus mendaftarkan Anda.' },
+  { q: 'Bagaimana sekolah atau kampus mulai mendaftar?', a: 'Masuk dengan Google, lalu isi identitas instansi sekali. Akun langsung bisa dipakai tanpa menunggu persetujuan HRD, dan beberapa akun boleh tertaut ke instansi yang sama.' },
   { q: 'Sekolah saya belum punya MOU. Apakah tetap bisa mendaftar?', a: 'Bisa. Instansi tanpa MOU tetap bisa mendaftarkan siswa. HRD menghubungi instansi untuk menyelesaikan MOU, dan peserta baru diterima setelah MOU aktif.' },
   { q: 'Berapa lama periode PKL?', a: 'Berbeda per lowongan. Tanggal mulai dan selesai tertulis di setiap lowongan, dan periode pasti setiap peserta tertulis di surat balasan.' },
   { q: 'Bagaimana cara melihat status pendaftaran?', a: 'Setiap siswa menerima email berisi tautan cek status. Sekolah atau kampus memantau semua siswanya di menu Pengajuan PKL setelah masuk.' },
@@ -199,7 +201,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           Praktik Kerja Lapangan di {{ company.profile.name }}
         </h1>
         <p class="mt-5 max-w-xl text-lg text-nav-lembut">
-          Untuk siswa SMK dan mahasiswa dari sekolah atau kampus yang sudah bekerja sama dengan kami. Lihat divisi dan workshop yang sedang menerima peserta, periode PKL, dan batas pendaftarannya.
+          Untuk siswa SMK dan mahasiswa. <strong class="font-semibold text-white">Pendaftaran dilakukan oleh sekolah atau kampus</strong>, bukan oleh siswa langsung. Lihat divisi dan workshop yang sedang menerima peserta, periode PKL, dan batas pendaftarannya.
         </p>
         <p
           class="mt-5 max-w-xl text-base"
@@ -288,6 +290,68 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
   </section>
 
   <section
+    id="jalur"
+    class="relative isolate flex min-h-dvh snap-start flex-col justify-center border-b border-garis bg-permukaan py-16 lg:py-20"
+    aria-labelledby="judul-jalur"
+  >
+    <SectionPhoto
+      src="/foto/kunjungan-lab.jpg"
+      tone="permukaan"
+    />
+    <div :class="wrap">
+      <h2
+        id="judul-jalur"
+        :class="sectionHead"
+      >
+        Hanya sekolah atau kampus yang bisa mendaftar
+      </h2>
+      <p :class="sectionIntro">
+        Siswa dan mahasiswa tidak mendaftar sendiri dan tidak perlu membuat akun. Guru hubin, BKK, atau bagian kerja sama kampus yang mendaftarkan mereka.
+      </p>
+      <!-- Satu jalur, bukan dua pilihan setara: panel instansi lebih lebar dan berwarna, sisi siswa hanya menjelaskan apa yang terjadi. -->
+      <div class="mt-6 grid gap-4 lg:mt-10 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:gap-8">
+        <div class="flex flex-col gap-3 rounded-xl bg-primer p-6 text-di-primer lg:gap-5 lg:p-10">
+          <h3 class="text-xl font-bold lg:text-3xl">
+            Sekolah atau kampus
+          </h3>
+          <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
+            <li>Masuk dengan Google, lalu isi identitas instansi sekali.</li>
+            <li>Satu pengajuan bisa memuat banyak siswa, dengan satu surat resmi dari instansi.</li>
+            <li>Belum punya MOU tetap bisa mendaftar; MOU diselesaikan bersama HRD sebelum peserta diterima.</li>
+            <li>Status setiap siswa dipantau di menu Pengajuan PKL, bersama rekan dari instansi yang sama.</li>
+          </ul>
+          <div class="mt-auto pt-2 lg:pt-4">
+            <RouterLink
+              :to="{ name: 'masuk' }"
+              class="inline-flex h-12 items-center rounded-full bg-nav px-6 text-base font-semibold text-nav-teks transition-colors duration-150 hover:bg-nav-panel focus-visible:!outline-di-primer"
+            >
+              Masuk sebagai instansi
+            </RouterLink>
+          </div>
+        </div>
+        <div class="flex flex-col gap-3 rounded-xl border border-garis bg-dasar p-6 lg:gap-5 lg:p-8">
+          <h3 class="text-lg font-bold lg:text-2xl">
+            Siswa atau mahasiswa
+          </h3>
+          <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
+            <li>Pilih lowongan yang cocok, lalu kirim tautannya ke guru hubin, BKK, atau bagian kerja sama kampus Anda.</li>
+            <li>Setelah didaftarkan, tautan cek status dikirim ke email Anda.</li>
+            <li>Bila diterima, tautan form data diri menyusul lewat email.</li>
+          </ul>
+          <div class="mt-auto pt-2 lg:pt-4">
+            <RouterLink
+              :to="{ name: 'beranda-publik', hash: '#lowongan' }"
+              :class="buttonClasses('secondary')"
+            >
+              Lihat lowongan
+            </RouterLink>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section
     id="lowongan"
     class="relative isolate flex min-h-dvh snap-start flex-col justify-center py-16 lg:py-20"
     aria-labelledby="judul-lowongan"
@@ -304,7 +368,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         Lowongan PKL yang dibuka
       </h2>
       <p :class="sectionIntro">
-        Jumlah pelamar boleh lebih banyak dari kursi karena HRD melakukan seleksi dan interview.
+        Sekolah atau kampus boleh mendaftarkan lebih banyak siswa dari jumlah kursi, karena HRD melakukan seleksi dan interview.
       </p>
 
       <form
@@ -599,21 +663,25 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         Alur pendaftaran
       </h2>
       <p :class="sectionIntro">
-        Setiap tahap diberitahukan lewat email. Simpan email dari E-PKL karena berisi tautan cek status dan tautan data diri.
+        Dimulai dari sekolah atau kampus. Setiap tahap diberitahukan lewat email, jadi simpan email dari E-PKL karena berisi tautan cek status dan tautan data diri.
       </p>
       <!-- Jejak Tahap (DESIGN.md bagian 2): menurun di HP, mendatar mulai 1024px. -->
       <ol class="mt-8 grid lg:mt-14 lg:grid-cols-7 lg:gap-5">
         <li
           v-for="(s, i) in steps"
           :key="s.title"
-          class="relative grid grid-cols-[2rem_1fr] gap-4 pb-6 last:pb-0 lg:grid-cols-1 lg:gap-4 lg:pb-0"
+          class="relative grid grid-cols-[2rem_1fr] gap-4 pb-6 last:pb-0 lg:grid-cols-1 lg:content-start lg:gap-4 lg:pb-0"
         >
           <span
             v-if="i < steps.length - 1"
             class="absolute left-[15px] top-8 bottom-0 w-0.5 bg-garis-kuat lg:left-12 lg:-right-5 lg:top-[23px] lg:bottom-auto lg:h-0.5 lg:w-auto"
             aria-hidden="true"
           />
-          <span class="relative z-10 grid size-8 place-items-center rounded-full border-2 border-tautan bg-dasar text-sm font-semibold text-tautan lg:size-12 lg:text-lg">{{ i + 1 }}</span>
+          <!-- Tahap pertama berwarna penuh: hanya tahap ini yang dikerjakan instansi, dan seluruh alur berawal dari sini. -->
+          <span
+            class="relative z-10 grid size-8 place-items-center rounded-full border-2 border-tautan text-sm font-semibold lg:size-12 lg:text-lg"
+            :class="i === 0 ? 'bg-primer text-di-primer' : 'bg-dasar text-tautan'"
+          >{{ i + 1 }}</span>
           <div>
             <span class="text-xs font-medium text-teks-lembut lg:text-sm">{{ s.who }}</span>
             <h3 class="font-semibold lg:mt-0.5 lg:text-lg lg:leading-snug">
@@ -737,80 +805,13 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
   </section>
 
   <section
-    id="jalur"
-    class="relative isolate flex min-h-dvh snap-start flex-col justify-center py-16 lg:py-20"
-    aria-labelledby="judul-jalur"
-  >
-    <SectionPhoto
-      src="/foto/kunjungan-lab.jpg"
-      tone="dasar"
-    />
-    <div :class="wrap">
-      <h2
-        id="judul-jalur"
-        :class="sectionHead"
-      >
-        Siapa yang mendaftar
-      </h2>
-      <p :class="sectionIntro">
-        Pendaftaran PKL diajukan oleh sekolah atau kampus, bukan oleh siswa langsung. Siswa memantau prosesnya lewat tautan yang dikirim ke email.
-      </p>
-      <div class="mt-6 grid gap-4 lg:mt-10 lg:grid-cols-2 lg:gap-8">
-        <div class="flex flex-col gap-3 rounded-xl bg-primer p-6 text-di-primer lg:gap-5 lg:p-10">
-          <h3 class="text-xl font-bold lg:text-3xl">
-            Sekolah atau kampus
-          </h3>
-          <p class="text-sm lg:text-base">
-            Untuk guru hubin, BKK, atau bagian kerja sama kampus.
-          </p>
-          <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
-            <li>Masuk dengan Google, lalu isi identitas instansi sekali.</li>
-            <li>Satu pengajuan bisa memuat banyak siswa, dengan satu surat resmi dari instansi.</li>
-            <li>Belum punya MOU tetap bisa mendaftar; MOU diselesaikan bersama HRD sebelum peserta diterima.</li>
-            <li>Status setiap siswa dipantau di menu Pengajuan PKL, bersama rekan dari instansi yang sama.</li>
-          </ul>
-          <div class="mt-auto pt-2 lg:pt-4">
-            <RouterLink
-              :to="{ name: 'masuk' }"
-              class="inline-flex h-12 items-center rounded-full bg-nav px-6 text-sm font-semibold text-nav-teks transition-colors duration-150 hover:bg-nav-panel"
-            >
-              Masuk sebagai instansi
-            </RouterLink>
-          </div>
-        </div>
-        <div class="flex flex-col gap-3 rounded-xl border border-garis bg-permukaan p-6 lg:gap-5 lg:p-10">
-          <h3 class="text-xl font-bold lg:text-3xl">
-            Siswa atau mahasiswa
-          </h3>
-          <p class="text-sm text-teks-lembut lg:text-base">
-            Tidak mendaftar sendiri dan tidak perlu akun.
-          </p>
-          <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
-            <li>Minta sekolah atau kampus mendaftarkan Anda ke lowongan yang dipilih.</li>
-            <li>Tautan cek status dikirim ke email Anda setelah didaftarkan.</li>
-            <li>Bila diterima, tautan form data diri juga dikirim lewat email.</li>
-          </ul>
-          <div class="mt-auto pt-2 lg:pt-4">
-            <RouterLink
-              :to="{ name: 'beranda-publik', hash: '#lowongan' }"
-              :class="buttonClasses('secondary')"
-            >
-              Pilih lowongan dulu
-            </RouterLink>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section
     id="tanya"
-    class="relative isolate flex min-h-dvh snap-start flex-col justify-center border-t border-garis bg-permukaan py-16 lg:py-20"
+    class="relative isolate flex min-h-dvh snap-start flex-col justify-center py-16 lg:py-20"
     aria-labelledby="judul-tanya"
   >
     <SectionPhoto
       src="/foto/demo-mesin.jpg"
-      tone="permukaan"
+      tone="dasar"
     />
     <div :class="wrap">
       <h2
@@ -823,7 +824,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         <details
           v-for="f in faqs"
           :key="f.q"
-          class="group rounded-lg border border-garis bg-dasar"
+          class="group rounded-lg border border-garis bg-permukaan"
         >
           <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 font-medium lg:px-7 lg:py-5 lg:text-lg [&::-webkit-details-marker]:hidden">
             {{ f.q }}

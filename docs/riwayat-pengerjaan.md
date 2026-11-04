@@ -30,6 +30,26 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-04: Halaman publik menegaskan hanya instansi yang mendaftar
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: seluruh bagian halaman publik diperbarui, dengan sorotan utama pada bagian siapa yang mendaftar, karena sekarang hanya instansi yang bisa mendaftar. Audit menemukan beberapa isi yang bertentangan dengan keputusan itu: hero menyebut instansi yang sudah bekerja sama padahal instansi tanpa MOU boleh mendaftar, tombol kartu berbunyi Lihat detail dan daftar, dan bagian Siapa yang mendaftar berada di urutan kelima tanpa tautan menu.
+
+**Perubahan:**
+
+- `frontend/src/views/public/PublicHomeView.vue`: bagian siapa yang mendaftar dipindah tepat setelah hero dan disusun ulang menjadi satu jalur dengan judul Hanya sekolah atau kampus yang bisa mendaftar; tombol Pilih lowongan dulu diganti Lihat lowongan; kalimat hero, Lowongan, dan Alur pendaftaran diperbarui; tahap pertama alur berwarna penuh; dua tanya jawab baru di urutan teratas; latar bagian Tanya jawab disesuaikan dengan urutan baru.
+- `frontend/src/views/public/PublicHomeView.vue`: baris peran di Alur pendaftaran kini sejajar antarkolom, dan cincin fokus tombol Masuk sebagai instansi kini terlihat di panel biru.
+- `frontend/src/views/public/PublicHomeView.test.js` (baru): urutan bagian, judul, dan isi yang harus hilang.
+- `frontend/src/components/QuotaCard.vue` dan `QuotaCard.test.js` (baru): pengunjung hanya mendapat Lihat detail; akun instansi mendapat Daftar sebagai aksi utama dan Lihat detail sebagai aksi kedua.
+- `frontend/src/layouts/SiteLayout.vue`: tautan menu Siapa mendaftar di header dan footer; kalimat footer tidak lagi menyebut mitra; tanda aktif menu dilepas saat kembali ke hero.
+- `frontend/src/views/public/QuotasView.vue`, `QuotaDetailView.vue`: kalimat disamakan, dan detail lowongan memberi tahu siswa untuk mengirim tautannya ke sekolah atau kampus.
+- `docs/DESIGN.md`: urutan beranda publik dan aturan tombol kartu.
+
+**Verifikasi:** `npm test` frontend: 149 lulus, 0 gagal (7 test baru, gagal dulu sebelum diterapkan); `eslint` bersih; `vite build` berhasil. Uji browser di lingkungan terpisah: tidak ada overflow di 1440, 1280, 1024, 768, 375, dan 320px; semua tautan menu, tombol hero, tombol bagian Siapa mendaftar, tab divisi (termasuk panah keyboard), filter dan keadaan kosongnya, kontrol slider, tanya jawab, menu HP, tautan footer, serta detail lowongan diklik dan menuju tujuan yang benar, tanpa error konsol selain 401 pengecekan sesi pengunjung. Tombol Daftar dan Lihat detail diuji dengan akun instansi. Tema gelap diperiksa di bagian Siapa mendaftar dan Alur pendaftaran. Kontras teks panel 5,94:1 (terang) dan 7,48:1 (gelap); cincin fokus tombol instansi sama dengan kedua angka itu setelah diperbaiki, sebelumnya 1:1.
+
+**Catatan:** isi bagian Divisi dan Ketentuan tidak diubah, hanya mengikuti urutan baru. Alamat `#jalur` tetap dipakai.
+
 ## 2026-11-04: Pengajuan PKL dan Lowongan PKL digabung untuk instansi
 
 **Ruang lingkup:** frontend | docs

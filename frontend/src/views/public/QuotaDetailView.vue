@@ -249,7 +249,7 @@ async function copyLink() {
             Cara mendaftar
           </h2>
           <p class="text-base text-teks-lembut">
-            Pendaftaran dilakukan oleh sekolah atau kampus, bukan oleh siswa langsung. Instansi tanpa MOU tetap bisa mendaftar; MOU diselesaikan bersama HRD sebelum peserta diterima.
+            Hanya sekolah atau kampus yang bisa mendaftar, bukan siswa langsung. Instansi tanpa MOU tetap bisa mendaftar; MOU diselesaikan bersama HRD sebelum peserta diterima.
           </p>
           <!-- Akun instansi yang sudah masuk cukup satu tombol; formulirnya dialog di halaman ini. -->
           <template v-if="auth.hasRole('pemohon')">
@@ -271,7 +271,7 @@ async function copyLink() {
               Masuk sebagai instansi
             </RouterLink>
             <p class="text-sm text-teks-lembut">
-              Guru, BKK, atau bagian kerja sama masuk dengan Google, mengisi identitas instansi sekali, lalu mendaftarkan siswanya. Siswa menerima tautan cek status dan form data diri lewat email.
+              Guru, BKK, atau bagian kerja sama masuk dengan Google, mengisi identitas instansi sekali, lalu mendaftarkan siswanya. Siswa cukup mengirim tautan lowongan ini ke sekolah atau kampusnya, lalu menerima tautan cek status dan form data diri lewat email.
             </p>
           </template>
           <RouterLink

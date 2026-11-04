@@ -17,6 +17,7 @@ const company = useCompanyStore();
 const theme = useThemeStore();
 
 const sections = [
+  { hash: '#jalur', label: 'Siapa mendaftar' },
   { hash: '#lowongan', label: 'Lowongan' },
   { hash: '#divisi', label: 'Divisi' },
   { hash: '#alur', label: 'Alur pendaftaran' },
@@ -82,7 +83,12 @@ async function watchSections() {
   if (route.name !== 'beranda-publik') return;
   await nextTick();
   observer = new IntersectionObserver((entries) => {
-    for (const entry of entries) if (entry.isIntersecting) activeHash.value = `#${entry.target.id}`;
+    for (const entry of entries) {
+      const hash = `#${entry.target.id}`;
+      if (entry.isIntersecting) activeHash.value = hash;
+      // Kembali ke hero yang tidak punya tautan: tanda aktif dilepas.
+      else if (activeHash.value === hash) activeHash.value = '';
+    }
   }, { rootMargin: '-45% 0px -50% 0px' });
   for (const s of sections) {
     const el = document.querySelector(s.hash);
@@ -231,7 +237,7 @@ const themeButton = 'inline-flex size-11 shrink-0 items-center justify-center ro
             height-class="h-9"
           />
           <p class="mt-5 max-w-sm text-sm text-nav-lembut">
-            Sistem pendaftaran dan administrasi Praktik Kerja Lapangan untuk siswa SMK dan mahasiswa dari sekolah atau kampus mitra.
+            Sistem pendaftaran dan administrasi Praktik Kerja Lapangan. Pendaftaran dilakukan oleh sekolah atau kampus untuk siswa SMK dan mahasiswanya.
           </p>
           <p class="mt-6 font-semibold text-white">
             {{ company.profile.name }}

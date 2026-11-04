@@ -1,0 +1,31 @@
+import { mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import QuotaCard from './QuotaCard.vue';
+
+const auth = vi.hoisted(() => ({ hasRole: vi.fn() }));
+vi.mock('../stores/auth', () => ({ useAuthStore: () => auth }));
+
+const quota = {
+  id: 7, division: { name: 'Produksi' }, workshop: { name: 'WS Perakitan' }, majors: [{ id: 1, name: 'Teknik Mesin' }],
+  jumlah: 3, sisa: 2, periodeMulai: '2026-12-01', periodeSelesai: '2027-03-01', batasPendaftaran: '2026-11-20',
+};
+const RouterLink = { props: ['to'], template: '<a :data-to="to.name"><slot /></a>' };
+const render = () => mount(QuotaCard, { props: { quota }, global: { stubs: { RouterLink } } });
+const actions = (wrapper) => wrapper.findAll('.border-t a, .border-t button');
+
+describe('QuotaCard', () => {
+  beforeEach(() => auth.hasRole.mockReset());
+
+  it('pengunjung hanya melihat detail, tanpa ajakan mendaftar', () => {
+    auth.hasRole.mockReturnValue(false);
+    expect(actions(render()).map((el) => el.text())).toEqual(['Lihat detail']);
+  });
+
+  it('instansi yang sudah masuk mendapat Daftar sebagai aksi utama', async () => {
+    auth.hasRole.mockReturnValue(true);
+    const wrapper = render();
+    expect(actions(wrapper).map((el) => el.text())).toEqual(['Daftar', 'Lihat detail']);
+    await actions(wrapper)[0].trigger('click');
+    expect(wrapper.emitted('apply')[0]).toEqual([quota]);
+  });
+});
