@@ -58,7 +58,7 @@ async function submit() {
       </InlineAlert>
       <RouterLink
         :to="{ name: 'lupa-kata-sandi' }"
-        class="mt-6 inline-flex h-11 items-center text-sm text-primer underline-offset-2 hover:underline"
+        class="mt-6 inline-flex h-11 items-center text-sm text-tautan underline-offset-2 hover:underline"
       >
         Minta tautan baru
       </RouterLink>

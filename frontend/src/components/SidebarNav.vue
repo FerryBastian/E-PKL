@@ -44,8 +44,8 @@ const isActive = (item) => (route.meta.menu ?? route.name) === item.to.name;
           >
             <RouterLink
               :to="item.to"
-              class="flex h-11 items-center gap-3 rounded-md border-l-[3px] px-3 text-sm transition-colors duration-150 hover:bg-white/10"
-              :class="isActive(item) ? 'border-aksen-nav bg-white/10 font-medium' : 'border-transparent'"
+              class="flex h-11 items-center gap-3 rounded-full px-4 text-sm font-medium transition-colors duration-150"
+              :class="isActive(item) ? 'bg-primer font-semibold text-di-primer' : 'hover:bg-white/10'"
               :aria-current="isActive(item) ? 'page' : undefined"
               @click="$emit('navigate')"
             >

@@ -14,7 +14,7 @@
 | Topik | Keputusan |
 |---|---|
 | Pemohon PKL | **Hanya instansi (sekolah/kampus)** yang mendaftarkan PKL; satu pengajuan memuat banyak siswa (keputusan klien 2026-11-02). Siswa tidak mendaftar sendiri dan tidak punya akun; mereka memakai halaman publik lewat tautan email (cek status, form data diri). |
-| MOU | **Wajib** ada per sekolah. Tanpa MOU aktif, pendaftaran ditolak. |
+| MOU | **Wajib** aktif sebelum peserta diterima. Instansi tanpa MOU aktif tetap boleh mendaftar (keputusan klien 2026-11-02, bagian 7). |
 | DBIS | Sistem yang **sudah ada** (eksternal). Dipakai untuk absensi, izin, notifikasi, surat pernyataan, chat HR, lost time, dan penilaian. |
 | Lost time | Diatur di DBIS, tidak dibangun di sistem ini. |
 | Penilaian | Dilakukan di DBIS, di luar sistem ini. |
@@ -462,6 +462,7 @@ Aturan:
   - Email hanya untuk pesan pertama sejak giliran berpindah, supaya beberapa pesan pendek beruntun tidak menjadi banyak email: ke semua HRD aktif (template `pesan-instansi`) saat chat berubah menjadi menunggu HRD, dan ke semua akun aktif instansi itu (`balasan-hrd`) saat HRD membalas chat yang menunggu.
   - Beranda HRD punya antrean "Pesan instansi menunggu balasan". Audit log mencatat chat pertama kali dibuat dan tanda ditangani; isi pesan tersimpan di `messages`.
   - Status terbaca (keputusan pengguna, 2026-11-04) dicatat per pihak, bukan per orang: satu akun yang membuka chat sudah menandai terbaca untuk seluruh pihaknya. Admin yang membuka chat tidak dihitung sebagai HRD membaca. Nilai `hrd_read_at` dan `instansi_read_at` adalah waktu pesan terakhir yang diterima pembaca, bukan jam membuka, jadi waktu baca sebenarnya tidak tersedia. Status ini terpisah dari `ditangani` dan tidak masuk audit log.
+  - Pembaruan chat memakai SSE (keputusan pengguna, 2026-11-04), bukan polling. Event hanya berisi `threadId`; browser mengambil datanya lewat GET biasa, jadi hak akses dan tanda baca tetap di satu tempat, dan tab di latar belakang tidak dihitung membaca. Stream dibaca lewat `fetch` karena `EventSource` tidak bisa mengirim header `Authorization`, dan token tidak boleh ditaruh di URL. Pengumuman disimpan di memori proses, jadi backend harus berjalan **satu proses**; bila kelak lebih dari satu, ganti dengan LISTEN/NOTIFY PostgreSQL. Proxy di depan backend tidak boleh menahan respons (`X-Accel-Buffering: no` sudah dikirim untuk nginx). Saat browser kembali online, stream langsung tersambung ulang dan data diambil sekali, supaya pesan yang terlewat tidak menunggu batas diam 60 detik.
 - **Rekap absensi untuk instansi (keputusan pengguna, 2026-11-03):** akun instansi juga membuka menu Rekap absensi. Isinya hanya siswa instansinya (dibatasi di backend lewat `schoolId`), tanpa filter divisi dan tanpa status atau tombol validasi worktime. Nama siswa membuka detail yang sama dengan Monitoring siswa, lewat endpoint `/my/students/:id/activity`.
 - **Rencana (keputusan pengguna, 2026-11-02):** DBIS memiliki data karyawan beserta divisi dan workshopnya. Setelah tersambung, divisi dan workshop akun PIC Divisi diisi dari data karyawan itu, sehingga form kebutuhan PKL terisi otomatis. Sampai saat itu admin mengisi `users.division_id` dan `users.workshop_id` di menu Pengguna. Form kebutuhan sudah memakai kedua kolom ini, jadi sinkronisasi DBIS nanti cukup mengisi kolomnya.
 
@@ -539,7 +540,7 @@ Kerjakan berurutan. Setiap fase dianggap selesai jika kriteria "Selesai bila" te
 
 **Frontend:** portal pendaftaran sekolah (pilih kuota, tabel input siswa, unggah surat), jalur siswa mandiri, halaman cek status, daftar pengajuan milik sekolah.
 
-**Selesai bila:** pendaftaran ditolak jika MOU tidak aktif, kuota tidak dibuka/penuh, atau jurusan tidak sesuai. Pengajuan valid menghasilkan nomor registrasi dan email bukti.
+**Selesai bila:** pendaftaran ditolak jika kuota tidak dibuka/penuh atau jurusan tidak sesuai (MOU diperiksa saat peserta diterima, bagian 7). Pengajuan valid menghasilkan nomor registrasi dan email bukti.
 
 ### Fase 4: Seleksi, Interview, dan Surat Balasan
 

@@ -30,6 +30,203 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-04: Uji aksi menulis, chat dua akun, dan perbaikan sambung ulang SSE
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** menutup butir R-35 antislop dan tes dua akun yang tertunda. Pengujian memakai lingkungan terpisah: salinan database, salinan folder file, port sendiri, dan email log-only, sehingga data dev tidak berubah dan tidak ada email terkirim.
+
+**Perubahan:**
+
+- `frontend/src/lib/chat-events.js`, `chat-events.test.js`: perbaikan bug yang ditemukan tes dua akun. Setelah koneksi putus lalu online lagi, pesan terlewat baru muncul setelah batas diam 60 detik. Kini event `online` browser langsung menyambung ulang stream.
+- `docs/instruksi-alur-pengeerjaan.md`: perilaku sambung ulang.
+
+**Verifikasi:** chat dua akun di dua browser: pesan sampai sekitar 195 ms, centang dua sesudah dibaca, satu centang saat belum dibuka, daftar HRD berubah sendiri, tab tersembunyi tidak dihitung membaca, pesan terlewat tampil 98 ms setelah online lagi, tanpa muat ulang. Aksi menulis diverifikasi di database salinan: jadwalkan massal, tolak massal, setujui surat satu dan massal, verifikasi nilai massal, serta terima pelamar (tanpa MOU aktif ditolak, dengan MOU aktif diterima dan peserta tercatat). Robot mengklik 241 dari 390 kontrol di 34 rute untuk tamu, admin, divisi, dan sekolah: tanpa error console, tanpa 5xx, tanpa klik gagal; 15 kontrol tanpa reaksi semuanya tab yang sudah aktif. Sisanya kontrol berulang di baris daftar atau melewati batas 26 klik per halaman. Backend `npx vitest run`: 196 lulus, 0 gagal. Frontend `npx vitest run`: 67 lulus, 0 gagal. `eslint src` bersih di keduanya; `vite build` berhasil.
+
+**Catatan:** salinan database `pkl_db_uji` sudah dihapus. Kata sandi akun demo belum diganti.
+
+## 2026-11-04: Halaman semua lowongan untuk publik
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna meminta tombol Lihat semua lowongan di beranda publik yang membuka satu halaman penuh berisi semua lowongan, tanpa perlu masuk. Halamannya sudah ada di `/kuota` tetapi tidak ditautkan dari beranda, jadi halaman itu dibenahi, bukan dibuat ganda.
+
+**Perubahan:**
+
+- `frontend/src/router/index.js`, `index.test.js`: rute `/lowongan` dengan kerangka situs publik; `/kuota` dialihkan ke sana beserta filternya. Nama rute `kuota` tetap supaya tautan yang ada tidak berubah.
+- `frontend/src/views/public/QuotasView.vue`: judul halaman, `ListToolbar`, dan istilah lowongan. Di dalam aplikasi instansi judulnya tidak tampil.
+- `frontend/src/views/public/PublicHomeView.vue`: tombol Lihat semua lowongan.
+- `frontend/src/views/public/QuotaDetailView.vue`: tautan Semua lowongan kini menuju `/lowongan`.
+- `frontend/src/layouts/SiteLayout.vue`: target sentuh tautan alamat di kaki situs.
+- `docs/DESIGN.md`: pola halaman daftar lowongan.
+
+**Verifikasi:** Frontend `npx vitest run`: 64 lulus, 0 gagal; `eslint src` bersih; `vite build` berhasil. Di Chromium tanpa login: tombol beranda membuka `/lowongan`, pencarian menyaring kartu, `/kuota?cari=Logistik` dialihkan beserta filternya, dan detail kembali ke daftar. Kontras tanpa gagal dan tanpa overflow di lebar 390px, 768px, dan 1280px pada kedua tema. Akun sekolah tetap diarahkan ke `/cari-lowongan` di dalam aplikasi.
+
+## 2026-11-04: Warna tema kembali ke biru perusahaan
+
+**Ruang lingkup:** frontend | backend | docs
+
+**Alasan:** pengguna menilai desain keseluruhan sudah bagus, tetapi tema perusahaan berwarna biru. Hanya warna yang dikembalikan; huruf, bentuk, dan penyederhanaan halaman tetap.
+
+**Perubahan:**
+
+- `frontend/src/assets/main.css`: token warna terang dan gelap kembali ke nilai commit `f939922`, dengan tambahan `tautan` dan `di-bahaya`. Kelas `.on-nav` mengganti `primer` menjadi warna terang, karena biru hanya 1.87:1 terhadap `nav`.
+- `frontend/src/components/SectionPhoto.vue`: foto latar bagian terang dibuat lebih tipis supaya teks tetap lolos kontras.
+- `frontend/src/views/public/PublicHomeView.vue`: label pelaku di Alur pendaftaran memakai `teks-lembut`, karena informasinya penting.
+- `backend/src/modules/notifications/templates/_layout.html`, `notifications.templates.js`: warna email kembali biru.
+- `docs/warna.md`, `docs/DESIGN.md`: palet biru, aturan `.on-nav`, dan tabel kontras hasil perhitungan.
+
+**Verifikasi:** Semua pasangan warna lolos 4.5:1 untuk teks dan 3:1 untuk batas komponen; nilai `docs/warna.md` cocok dengan `main.css`. Audit Chromium: 8.258 teks di 78 tampilan (publik dan HRD, tema terang dan gelap, lebar 390px dan 1280px) tanpa kontras gagal; audit ini dijalankan sebelum dua perbaikan beranda di bawah. Teks di atas foto beranda diukur per piksel: mode gelap pada empat lebar terendah 5.13:1, dan mode terang setelah perbaikan terendah 5.13:1. Backend `npx vitest run`: 196 lulus, 0 gagal. Frontend `npx vitest run`: 61 lulus, 0 gagal. `eslint src` bersih di keduanya; `vite build` berhasil.
+
+**Catatan:** PDF surat dan sertifikat tidak berubah. Butir R-30 antislop soal kemiripan warna dengan Wise selesai dengan sendirinya.
+
+## 2026-11-04: Aturan MOU diselaraskan dan audit antislop tampilan baru
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna meminta teks MOU yang usang diperbaiki, dua penjelasan yang hilang dikembalikan, dan memastikan tampilan baru mengikuti antislop. Delivery Gate belum dijalankan saat tampilan baru diserahkan, jadi audit ini menutup kekurangan itu.
+
+**Perubahan:**
+
+- `docs/instruksi-alur-pengeerjaan.md`, `frontend/src/views/admin/SchoolsView.vue`: MOU wajib aktif sebelum peserta diterima; instansi tanpa MOU aktif tetap boleh mendaftar, sesuai keputusan klien 2026-11-02.
+- `frontend/src/views/pembekalan/OrientationsView.vue`, `frontend/src/views/kebutuhan/RequestsView.vue`: kalimat "Peserta yang hadir dan aktif di DBIS menjadi Siap Mulai." dan, untuk Divisi, "Kuota dibuka HRD setelah pengajuan disetujui." dikembalikan.
+- `frontend/src/components/ListToolbar.vue`, `ViewToggle.vue`, `frontend/src/views/pesan/MessageThreadsView.vue`: target sentuh 44px di bawah 1024px.
+
+**Verifikasi:** frontend `npx vitest run`: 61 lulus, 0 gagal; `eslint src` bersih; `vite build` berhasil. Audit Chromium: 8.362 teks di 78 tampilan (publik dan HRD, tema terang dan gelap, lebar 390px dan 1280px) tanpa kontras gagal; teks di atas foto diukur per piksel di beranda publik, terendah 4.95:1; alur keyboard di Seleksi lulus (Tab, Enter, Esc, fokus kembali, penanda fokus); dialog Jadwalkan interview dan Tolak terbuka lalu dibatalkan tanpa menulis data.
+
+**Catatan:** PDF surat dan sertifikat tetap navy sesuai keputusan pengguna. Titik carousel lowongan 24x44px; tombol sebelum dan sesudah 44px menjadi jalan utamanya. Bilah pilihan Penilaian belum dicoba karena data demo tidak punya nilai yang menunggu verifikasi.
+
+## 2026-11-04: Halaman daftar disederhanakan supaya lebih mudah dipakai
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna menilai halaman admin ribet karena satu halaman memuat terlalu banyak fungsi, dengan Seleksi pelamar sebagai contoh, dan meminta perbaikan di semua halaman. Fitur tidak dikurangi; yang jarang dipakai dilipat dan yang menjelaskan diri sendiri dibuang.
+
+**Perubahan:**
+
+- `frontend/src/components/ListToolbar.vue`, `ListToolbar.test.js`: pencarian otomatis, panel Filter, dan chip filter aktif.
+- `frontend/src/components/SelectionBar.vue`, `SelectionBar.test.js`: bilah aksi massal mengambang, tampil hanya saat ada pilihan.
+- `frontend/src/lib/row-link.js`, `row-link.test.js`: seluruh baris tabel bisa diklik.
+- `frontend/src/lib/format.js`, `format.test.js`: `formatMonth` untuk label chip.
+- `frontend/src/components/PageIntro.vue`: `description` menjadi opsional.
+- `frontend/src/views/seleksi/ApplicantsView.vue`, `ApplicantGroup.vue`: pola acuan; kepala kuota dipadatkan menjadi dua baris dan kalimat instruksi dibuang.
+- `frontend/src/views/kebutuhan/RequestsView.vue`, `peserta/ParticipantsView.vue`, `ParticipantRows.vue`, `ParticipantCohort.vue`, `absensi/AttendanceRecapView.vue`, `perpanjangan/ExtensionsView.vue`, `pembekalan/OrientationsView.vue`, `penilaian/EvaluationsView.vue`, `EvaluationDivision.vue`, `EvaluationRows.vue`, `rolling/PlacementChangesView.vue`, `surat/LettersView.vue`: pola yang sama.
+- `frontend/src/views/admin/UsersView.vue`, `SchoolsView.vue`, `ProposalsView.vue`, `NotificationsView.vue`, `audit/AuditLogView.vue`, `laporan/ReportsView.vue`, `divisi/DivisionParticipantsView.vue`, `DivisionStage.vue`, `instansi/InstitutionApplicationsView.vue`, `StudentsMonitoringView.vue`: pola yang sama. Status di Pesan keluar kini memakai tab.
+- `frontend/src/views/penilaian/EvaluationRows.vue`: perbaikan bug lama, tabel desktop punya kepala kolom centang tanpa selnya, sehingga kolom bergeser dan centang per baris tidak bisa dilakukan.
+- `docs/DESIGN.md`: prinsip kemudahan pakai dan pola halaman daftar.
+
+**Verifikasi:** frontend `npx vitest run`: 61 lulus, 0 gagal; `eslint src` bersih; `vite build` berhasil. Di Chromium, 92 pembukaan halaman (46 rute peran HRD, admin, divisi, dan sekolah pada lebar 390px dan 1280px): tanpa overflow, tanpa error console, dan tanpa pesan galat. Klik baris, panel filter, pencarian, chip, dan bilah pilihan dicoba di Seleksi, Kebutuhan, Master Data, Rekap absensi, Data PKL, Surat, dan Audit log. Aksi yang menulis data tidak dijalankan. Menu Chat HRD akun sekolah dan `/pendaftaran/baru` tidak ikut disapu.
+
+**Catatan:** periode di Rekap absensi serta jenis data dan tahun di Data PKL sengaja tetap terbuka karena menentukan isi halaman. Filter jenis di Rolling tetap sebaris karena hanya satu filter. Tab Pesan keluar belum berangka karena endpoint belum mengirim `meta.statusCounts`. Pesan kosong di `SchoolsView.vue` masih menyebut pendaftaran tanpa MOU aktif ditolak, padahal keputusan klien 2026-11-02 membolehkannya; belum diubah.
+
+## 2026-11-04: Tampilan baru bergaya Wise dari koleksi Awesome Design
+
+**Ruang lingkup:** frontend | backend | docs
+
+**Alasan:** client menilai tampilan lama jelek, dan pengguna meminta `DESIGN.md` diganti memakai Awesome Design supaya lebih menarik dan segar. Dari koleksinya dipilih bahasa desain Wise: lime dengan teks gelap segar sekaligus kontrasnya tinggi, hijau hutan cocok dengan logo berhuruf putih, dan warna statusnya lengkap untuk aplikasi tabel dan formulir.
+
+**Perubahan:**
+
+- `frontend/src/assets/main.css`: seluruh token warna terang dan gelap, sudut lewat `--radius-*`, spasi kata, placeholder, dan penanda fokus. Token baru `tautan` dan `di-bahaya`.
+- `frontend/src/main.js`, `frontend/package.json`, `package-lock.json`: huruf antarmuka diganti Plus Jakarta Sans; `@fontsource/ibm-plex-sans` dihapus, IBM Plex Mono tetap untuk nomor dokumen.
+- 54 file di `frontend/src`: `text-`, `border-`, `ring-`, `outline-`, dan `accent-primer` menjadi `tautan`, karena lime tidak terbaca di atas putih.
+- `frontend/src/components/button-classes.js`, `StatusChip.vue`, `SidebarNav.vue`, `StageTrail.vue`, `OutboxAlert.vue`, `SeatMeter.vue`, `QuotaCarousel.vue`, `SectionPhoto.vue`: tombol dan chip kapsul, menu aktif lime, dan bar memakai `tautan`.
+- `frontend/src/views/public/PublicHomeView.vue`, `frontend/src/layouts/SiteLayout.vue`, `AuthLayout.vue`, `AppLayout.vue`: judul besar, tombol lime, dan panel lime untuk instansi.
+- `backend/src/modules/notifications/templates/_layout.html`, `notifications.templates.js`: warna email mengikuti palet baru.
+- `docs/DESIGN.md`: kesan visual, dial, huruf, skala, sudut, tombol, chip, dan alasan keputusan. Pola halaman dan perilaku tidak berubah.
+- `docs/warna.md`: ditulis ulang dengan tabel kontras hasil perhitungan.
+
+**Verifikasi:** semua pasangan warna lolos 4.5:1 untuk teks dan 3:1 untuk batas komponen, di kedua mode; nilai `docs/warna.md` cocok dengan `main.css`. 23 rute dibuka di Chromium pada lebar 390px dan 1280px, 4 rute publik saat belum masuk: tanpa overflow horizontal. Beranda, login, dashboard, tabel seleksi, chat, dan detail peserta dilihat lewat tangkapan layar, sebagian di mode gelap dan HP. Backend `npx vitest run`: 196 lulus, 0 gagal. Frontend `npx vitest run`: 42 lulus, 0 gagal. `eslint src` bersih di keduanya; `vite build` berhasil.
+
+**Catatan:** PDF surat dan sertifikat (`letters.pdf.js`, `certificate.pdf.js`) sengaja tetap navy karena dokumen resmi. Logo tetap, termasuk biru `#009FE3`. Hanya bahasa visual Wise yang diambil, bukan merek, logo, atau isinya.
+
+## 2026-11-04: Skill desain dan Playwright CLI untuk Claude Code
+
+**Ruang lingkup:** infra | docs
+
+**Alasan:** pengguna meminta skill Taste Skill, Web Design Guidelines, Image to Code, Awesome Design, dan Playwright CLI ditambahkan ke sistem.
+
+**Perubahan:**
+
+- `.claude/skills/design-taste-frontend/`: dari `Leonxlnx/taste-skill` commit `12af471f627f866411b4bd785b19646d3672784c`, ditambah `LICENSE`. Satu perubahan lokal: `disable-model-invocation: true`, supaya skill tidak otomatis mengganti arah desain E-PKL.
+- `.claude/skills/image-to-code/`: dari `Leonxlnx/imagegen-skills` commit `beb16b0d0f4dae9a6f5cb04ea41e97b93a54ab8e` (pindah dari `taste-skill`), ditambah `LICENSE`, dengan `disable-model-invocation: true`.
+- `.claude/skills/web-design-guidelines/`: dari `vercel-labs/agent-skills` commit `1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62`, tanpa perubahan.
+- `.claude/skills/playwright-cli/`, `.playwright/cli.config.json`: hasil `playwright-cli install --skills` versi 0.1.23.
+- `.gitignore`: `.playwright-cli/` dan `.taste-skill/`.
+- `README.md`: daftar skill dan cara memakainya.
+
+**Verifikasi:** Chromium lewat `playwright-cli` membuka `http://localhost:5190/` dan tangkapan layar beranda tampil normal. Satu error console hanya 401 dari `/auth/refresh`, wajar untuk pengunjung yang belum masuk. Pemanggilan skill belum diuji karena baru terbaca di sesi berikutnya.
+
+**Catatan:** Awesome Design (`VoltAgent/awesome-design-md`) tidak dipasang: repo itu bukan skill, melainkan koleksi `DESIGN.md` situs merek lain yang akan menggantikan `docs/DESIGN.md`. Playwright CLI terpasang di `~/.local`, di luar repo. WebKit dan Firefox tidak dipakai; dependensi sistemnya tidak dipasang.
+
+## 2026-11-04: Chat HRD diperbarui lewat SSE
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna ingin chat terasa langsung tanpa jeda polling 15 detik, dan memilih SSE daripada WebSocket.
+
+**Perubahan:**
+
+- `backend/src/modules/messages/messages.events.js`: pengumuman perubahan chat per instansi dan untuk staf, di memori proses.
+- `backend/src/modules/messages/messages.service.js`: `announce` setelah transaksi kirim, balas, dan ditangani, serta saat tanda baca berubah; `subscribe` menentukan kanal menurut peran.
+- `backend/src/modules/messages/messages.routes.js`: `GET /my/messages/stream` dan `GET /institution-messages/stream`, dengan heartbeat 25 detik.
+- `backend/tests/messages.test.js`: test stream lewat server sungguhan: penerima event, pemisahan antarinstansi, tanda baca tanpa perulangan, dan hak akses.
+- `frontend/src/lib/chat-events.js`, `frontend/src/lib/chat-events.test.js`: pembaca stream lewat `fetch` dengan satu koneksi bersama, sambung ulang bertahap, dan deteksi koneksi mati.
+- `frontend/src/api/client.js`, `frontend/src/api/messages.js`: `apiStream` dan `openChatStream`.
+- `frontend/src/views/pesan/MessageThreadView.vue`: polling diganti SSE; tab di latar belakang menyusul saat terlihat; respons lama tidak menimpa data baru.
+- `frontend/src/views/pesan/MessageThreadsView.vue`: daftar instansi ikut diperbarui lewat SSE.
+- `frontend/src/views/pesan/MessageThreadView.test.js`: test polling diganti test event.
+- `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/api.md`, `docs/openapi.json`: aturan dan kontrak baru.
+
+**Verifikasi:** backend `npx vitest run`: 196 lulus, 0 gagal; `eslint src` bersih. Frontend `npx vitest run`: 42 lulus, 0 gagal; `eslint src` bersih; `vite build` berhasil. Enam mutasi pada logika SSE di frontend semuanya terbukti menggagalkan test. Stream dibuka lewat tunnel ngrok: tersambung seketika dan heartbeat tiba di detik ke-25 tanpa tertahan. Pengiriman event antarakun di browser belum dicoba.
+
+**Catatan:** backend harus berjalan satu proses, karena pengumuman ada di memori. Bila kelak lebih dari satu proses, ganti dengan LISTEN/NOTIFY PostgreSQL.
+
+## 2026-11-04: Satu perintah untuk menyalakan aplikasi lewat ngrok
+
+**Ruang lingkup:** infra | docs
+
+**Alasan:** menyalakan tunnel dan aplikasi di dua terminal dengan `APP_BASE_URL` membingungkan pengguna, dan restart yang menyisakan server lama membuat alamat ngrok tidak terpakai.
+
+**Perubahan:**
+
+- `package.json`: skrip `npm run tunnel` diganti `npm run online`, yang menyalakan backend, frontend, dan ngrok sekaligus dengan `APP_BASE_URL` berisi domain ngrok.
+- `frontend/vite.config.js`: komentar mengikuti nama skrip baru.
+- `README.md`: cara memakai ngrok diperbarui.
+
+**Verifikasi:** `npm run online` dijalankan: lewat tunnel halaman dan `/api/v1/health` 200, dan alamat kembali ke Google memakai domain ngrok. Saat dihentikan, ketiga proses ikut berhenti dan port kembali kosong.
+
+## 2026-11-04: Aplikasi bisa diakses dari luar lewat ngrok
+
+**Ruang lingkup:** frontend | infra | docs
+
+**Alasan:** pengguna ingin membuka aplikasi dari luar mesin pengembangan lewat ngrok.
+
+**Perubahan:**
+
+- `frontend/vite.config.js`: `server.allowedHosts` mengizinkan domain ngrok, karena Vite menolak host yang tidak dikenal.
+- `package.json`: skrip `npm run tunnel` untuk membuka tunnel ke port frontend.
+- `README.md`: cara memakai ngrok, syarat Masuk dengan Google, dan peringatan tentang server pengembangan yang terbuka.
+
+**Verifikasi:** lewat tunnel: halaman dan `/api/v1/health` 200; masuk, refresh token, daftar chat, dan keluar berhasil; `backend/.env` tertolak 403.
+
+**Catatan:** `backend/.env` tidak diubah. Tautan email dan Masuk dengan Google lewat ngrok baru benar bila aplikasi dijalankan dengan `APP_BASE_URL` berisi alamat ngrok dan alamat kembali sudah didaftarkan di Google Cloud Console.
+
+## 2026-11-04: Status chat HRD memakai centang satu dan dua
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna meminta status seperti aplikasi chat: satu centang di samping jam saat pesan terkirim tetapi belum dibaca, dua centang saat sudah dibaca. Ini menggantikan teks "Terbaca" di pesan terakhir.
+
+**Perubahan:**
+
+- `frontend/src/views/pesan/MessageThreadView.vue`: ikon `checkmark` dan `checkmark--double` di setiap pesan pihak akun ini, dengan teks status di `aria-label` dan tooltip.
+- `frontend/src/views/pesan/MessageThreadView.test.js`: test diganti mengikuti centang di kedua sisi dan perubahannya lewat polling.
+- `frontend/src/lib/chat-read.js`, `frontend/src/lib/chat-read.test.js`: dihapus, karena centang tidak lagi perlu mencari pesan terakhir yang terbaca.
+- `docs/DESIGN.md`: aturan tampilan centang.
+
+**Verifikasi:** frontend `npx vitest run`: 26 lulus, 0 gagal; `eslint src` bersih; `vite build` berhasil. Test polling terbukti gagal saat pemicunya dilepas. Backend tidak berubah. Tampilan belum dicek di browser karena tidak ada browser di lingkungan pengerjaan.
+
 ## 2026-11-04: Status terbaca di chat instansi dengan HRD
 
 **Ruang lingkup:** backend | frontend | docs

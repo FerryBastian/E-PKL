@@ -7,11 +7,10 @@ import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
-import PageIntro from '../../components/PageIntro.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
-import TextInput from '../../components/TextInput.vue';
 import ViewToggle from '../../components/ViewToggle.vue';
 import { statusLabel } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
@@ -30,20 +29,15 @@ const grouped = computed(() => filters.value.view !== 'semua');
 const views = [{ value: '', label: 'Per angkatan' }, { value: 'semua', label: 'Semua peserta' }];
 const filterKeys = ['status', 'divisionId', 'schoolId', 'dokumen', 'search'];
 const hasFilter = computed(() => filterKeys.some((key) => filters.value[key]));
-const searchText = ref(filters.value.search);
-function clear() {
-  searchText.value = '';
-  apply(Object.fromEntries(filterKeys.map((key) => [key, ''])));
-}
+const panelKeys = ['divisionId', 'schoolId', 'dokumen'];
+const clearPanel = () => apply(Object.fromEntries(panelKeys.map((key) => [key, ''])));
+const clear = () => apply(Object.fromEntries(filterKeys.map((key) => [key, ''])));
 // Kelompok yang terbuka tetap terpasang saat daftar dimuat ulang diam-diam setelah modal detail ditutup.
 const refreshKey = ref(0);
 function refresh() {
   refreshKey.value += 1;
   load({ quiet: true });
 }
-// Di HP filter dilipat supaya daftar langsung terlihat; mulai 768px selalu tampil.
-const filtersOpen = ref(false);
-const activeFilters = computed(() => ['divisionId', 'schoolId', 'dokumen', 'search'].filter((key) => filters.value[key]).length);
 const statusOptions = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai', 'mengundurkan_diri', 'dikembalikan'].map((v) => ({ value: v, label: statusLabel(v) }));
 const options = ref({ divisions: [], schools: [] });
 onMounted(async () => {
@@ -57,52 +51,43 @@ onMounted(async () => {
     // Filter tanpa pilihan tetap bisa dipakai lewat pencarian.
   }
 });
-
+const labelIn = (items, value, fallback) => items.find((o) => o.value === value)?.label ?? fallback;
+const activeFilters = computed(() => [
+  filters.value.divisionId && { key: 'divisionId', label: labelIn(options.value.divisions, filters.value.divisionId, 'Divisi terpilih') },
+  filters.value.schoolId && { key: 'schoolId', label: labelIn(options.value.schools, filters.value.schoolId, 'Sekolah terpilih') },
+  filters.value.dokumen && { key: 'dokumen', label: 'Dokumen menunggu verifikasi' },
+].filter(Boolean));
 </script>
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro
-      description="Peserta yang sudah diterima, dikelompokkan per tanggal masuk dengan angkatan terdekat di atas. Verifikasi dokumen dan data diri, tandai Data Lengkap, lalu undang ke pembekalan sebelum hari pertama."
-    />
-
     <section
       aria-label="Master Data PKL"
       class="rounded-lg border border-garis bg-permukaan"
     >
-      <div class="flex flex-wrap items-center justify-between gap-x-4 border-b border-garis">
-        <StatusTabs
-          :model-value="filters.status"
-          :options="statusOptions"
-          :counts="list.meta?.statusCounts"
-          label="Saring menurut status"
-          class="min-w-0"
-          @update:model-value="apply({ status: $event })"
-        />
-        <ViewToggle
-          :model-value="filters.view"
-          :options="views"
-          @update:model-value="apply({ view: $event })"
-        />
-      </div>
-      <div class="flex items-center justify-between gap-3 border-b border-garis px-4 py-3 md:hidden">
-        <span class="text-sm text-teks-lembut">{{ activeFilters ? `${activeFilters} filter aktif` : 'Tanpa filter tambahan' }}</span>
-        <BaseButton
-          variant="secondary"
-          :aria-expanded="filtersOpen ? 'true' : 'false'"
-          aria-controls="filter-daftar"
-          @click="filtersOpen = !filtersOpen"
-        >
-          {{ filtersOpen ? 'Tutup filter' : 'Filter dan cari' }}
-        </BaseButton>
-      </div>
-      <form
-        id="filter-daftar"
-        class="gap-4 border-b border-garis px-4 py-4 md:grid sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.4fr)] md:px-6"
-        :class="filtersOpen ? 'grid' : 'hidden'"
-        role="search"
-        @submit.prevent="apply({ search: searchText.trim() })"
+      <StatusTabs
+        :model-value="filters.status"
+        :options="statusOptions"
+        :counts="list.meta?.statusCounts"
+        label="Saring menurut status"
+        class="border-b border-garis"
+        @update:model-value="apply({ status: $event })"
+      />
+      <ListToolbar
+        :search="filters.search"
+        search-label="Cari nama, kode peserta, atau NISN"
+        :active="activeFilters"
+        @update:search="apply({ search: $event })"
+        @remove="apply({ [$event]: '' })"
+        @clear="clearPanel"
       >
+        <template #end>
+          <ViewToggle
+            :model-value="filters.view"
+            :options="views"
+            @update:model-value="apply({ view: $event })"
+          />
+        </template>
         <BaseField
           v-slot="field"
           label="Divisi"
@@ -125,34 +110,16 @@ onMounted(async () => {
             @update:model-value="apply({ schoolId: $event })"
           />
         </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Cari nama, kode, atau NISN"
-        >
-          <div class="flex gap-2">
-            <TextInput
-              :id="field.id"
-              v-model="searchText"
-              type="search"
-            />
-            <BaseButton
-              type="submit"
-              variant="secondary"
-            >
-              Cari
-            </BaseButton>
-          </div>
-        </BaseField>
-        <label class="flex min-h-11 items-center gap-3 text-base text-teks sm:col-span-2 lg:col-span-4">
+        <label class="flex min-h-11 items-center gap-3 self-end text-base text-teks sm:col-span-2">
           <input
             type="checkbox"
-            class="size-4 rounded-sm accent-primer"
+            class="size-4 rounded-sm accent-tautan"
             :checked="filters.dokumen === 'menunggu'"
             @change="apply({ dokumen: $event.target.checked ? 'menunggu' : '' })"
           >
           Hanya peserta dengan dokumen menunggu verifikasi
         </label>
-      </form>
+      </ListToolbar>
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"

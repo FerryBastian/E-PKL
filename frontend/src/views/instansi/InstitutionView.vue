@@ -301,7 +301,7 @@ async function submit() {
               <label
                 v-for="option in groups"
                 :key="option.value"
-                class="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-base has-[:checked]:border-primer has-[:checked]:bg-primer-lembut has-[:checked]:font-medium has-[:checked]:text-primer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primer"
+                class="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-base has-[:checked]:border-tautan has-[:checked]:bg-primer-lembut has-[:checked]:font-medium has-[:checked]:text-tautan has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-tautan"
                 :class="form.group === option.value ? '' : 'border-garis-kuat text-teks'"
               >
                 <input
@@ -309,7 +309,7 @@ async function submit() {
                   type="radio"
                   name="jenis-instansi"
                   :value="option.value"
-                  class="size-4 shrink-0 accent-primer"
+                  class="size-4 shrink-0 accent-tautan"
                 >
                 {{ option.label }}
               </label>

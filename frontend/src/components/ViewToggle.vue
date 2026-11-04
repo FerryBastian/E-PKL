@@ -17,8 +17,8 @@ const model = defineModel({ type: String, default: '' });
       v-for="o in options"
       :key="o.value"
       type="button"
-      class="inline-flex h-10 items-center rounded-sm px-3 text-sm font-medium transition-colors duration-150"
-      :class="model === o.value ? 'bg-primer-lembut text-primer' : 'text-teks-lembut hover:bg-permukaan-2 hover:text-teks'"
+      class="inline-flex h-11 items-center rounded-sm px-3 text-sm font-medium transition-colors duration-150 lg:h-10"
+      :class="model === o.value ? 'bg-primer-lembut text-tautan' : 'text-teks-lembut hover:bg-permukaan-2 hover:text-teks'"
       :aria-pressed="model === o.value ? 'true' : 'false'"
       @click="model = o.value"
     >

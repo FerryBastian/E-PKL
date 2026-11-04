@@ -66,6 +66,9 @@ export async function apiList(path, options) {
   return { items: json.data, meta: json.meta };
 }
 
+// Stream SSE: Response dikembalikan apa adanya supaya body-nya bisa dibaca bertahap.
+export const apiStream = (path, signal) => request(path, { raw: true, signal });
+
 // Unduhan file terproteksi butuh header Authorization, jadi tidak bisa lewat tautan <a href> biasa.
 export async function apiBlob(path) {
   const response = await request(path, { raw: true });

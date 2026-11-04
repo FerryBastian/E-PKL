@@ -176,7 +176,7 @@ async function saveTemplate(t) {
         role="tab"
         :aria-selected="tab === t.key ? 'true' : 'false'"
         class="-mb-px inline-flex h-11 items-center border-b-2 px-4 text-sm font-medium"
-        :class="tab === t.key ? 'border-primer text-primer' : 'border-transparent text-teks-lembut hover:text-teks'"
+        :class="tab === t.key ? 'border-tautan text-tautan' : 'border-transparent text-teks-lembut hover:text-teks'"
         @click="switchTab(t.key)"
       >
         {{ t.label }}
@@ -305,7 +305,7 @@ async function saveTemplate(t) {
                   <input
                     v-model="drafts[key][mime]"
                     type="checkbox"
-                    class="size-4 rounded-sm accent-primer"
+                    class="size-4 rounded-sm accent-tautan"
                   >
                   {{ label }}
                 </label>

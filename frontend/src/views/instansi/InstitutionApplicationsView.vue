@@ -1,29 +1,22 @@
 <script setup>
-import { computed, ref } from 'vue';
 import { listApplications } from '../../api/applications';
 import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
-import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import PageIntro from '../../components/PageIntro.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
-import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate } from '../../lib/format';
 import { useUrlList } from '../../lib/use-url-list';
-import { useAuthStore } from '../../stores/auth';
 
 // Pengajuan PKL milik instansi akun ini (instruksi bagian 4). Semua akun dari instansi yang sama melihat daftar yang
 // sama. Pengajuan baru dibuat dari lowongan (tombol Daftar), bukan dari halaman ini.
-const auth = useAuthStore();
-const school = computed(() => auth.user?.school);
-
 const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   ({ search, page, limit, sort }) => listApplications({ search, page, limit, sort }),
   { params: { search: 'cari' }, sort: '-submittedAt' },
 );
-const searchText = ref(filters.value.search);
 
 // Ringkasan status siswa dalam satu pengajuan, mis. "2 Pengajuan Masuk, 1 Interview".
 function statusCounts(students) {
@@ -35,9 +28,7 @@ function statusCounts(students) {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro
-      :description="`Pengajuan PKL dari ${school?.name ?? 'instansi Anda'}. Status setiap siswa diperbarui di sini dan dikirim ke email siswa.`"
-    >
+    <PageIntro description="Status setiap siswa diperbarui di sini dan dikirim ke email siswa.">
       <RouterLink
         :to="{ name: 'lowongan-siswa' }"
         :class="buttonClasses('primary')"
@@ -50,31 +41,11 @@ function statusCounts(students) {
       aria-label="Daftar pengajuan PKL"
       class="rounded-lg border border-garis bg-permukaan"
     >
-      <form
-        class="flex flex-col gap-4 border-b border-garis px-4 py-4 sm:flex-row sm:flex-wrap sm:items-end md:px-6"
-        role="search"
-        @submit.prevent="apply({ search: searchText.trim() })"
-      >
-        <BaseField
-          v-slot="field"
-          label="Cari nomor atau nama siswa"
-        >
-          <div class="flex gap-2">
-            <TextInput
-              :id="field.id"
-              v-model="searchText"
-              type="search"
-              class="sm:w-72"
-            />
-            <BaseButton
-              type="submit"
-              variant="secondary"
-            >
-              Cari
-            </BaseButton>
-          </div>
-        </BaseField>
-      </form>
+      <ListToolbar
+        :search="filters.search"
+        search-label="Cari nomor atau nama siswa"
+        @update:search="apply({ search: $event })"
+      />
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
@@ -123,7 +94,7 @@ function statusCounts(students) {
               class="flex flex-col gap-2 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:gap-4 md:px-6"
             >
               <span class="flex-1">
-                <span class="block font-mono text-sm text-primer">{{ app.noRegistrasi }}</span>
+                <span class="block font-mono text-sm text-tautan">{{ app.noRegistrasi }}</span>
                 <span class="block font-medium text-teks">{{ app.request.division.name }}<template v-if="app.request.workshop">, {{ app.request.workshop.name }}</template></span>
                 <span class="block text-sm tabular-nums text-teks-lembut">{{ app.students.length }} siswa, diajukan {{ formatDate(app.submittedAt) }} oleh {{ app.contactName }}</span>
               </span>

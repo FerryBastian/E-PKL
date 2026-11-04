@@ -1,15 +1,15 @@
 <script setup>
-import { ref } from 'vue';
+import { computed } from 'vue';
 import { listSchools } from '../../api/schools';
 import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import PageIntro from '../../components/PageIntro.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
-import TextInput from '../../components/TextInput.vue';
 import { formatDate } from '../../lib/format';
 import { schoolTypeLabels } from '../../lib/status';
 import { useQueryDialog } from '../../lib/use-query-dialog';
@@ -27,7 +27,9 @@ const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useU
   ({ mou, search, page, limit, sort }) => listSchools({ mou, search, page, limit, sort }),
   { params: { mou: 'mou', search: 'cari' }, sort: 'name' },
 );
-const searchText = ref(filters.value.search);
+const activeFilters = computed(() => (filters.value.mou
+  ? [{ key: 'mou', label: mouOptions.find((o) => o.value === filters.value.mou)?.label ?? filters.value.mou }]
+  : []));
 const { open: formOpen } = useQueryDialog('baru');
 
 function mouNote(mou) {
@@ -36,16 +38,14 @@ function mouNote(mou) {
   return '';
 }
 const emptyMessage = () => {
-  if (!hasFilter.value) return 'Belum ada sekolah. Tambahkan sekolah mitra lalu unggah MOU-nya, karena pendaftaran tanpa MOU aktif akan ditolak.';
+  if (!hasFilter.value) return 'Belum ada sekolah. Tambahkan sekolah mitra lalu unggah MOU-nya, karena peserta hanya bisa diterima bila MOU instansinya aktif.';
   return 'Tidak ada sekolah yang cocok dengan filter ini.';
 };
 </script>
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro
-      description="Sekolah dan kampus mitra beserta status MOU-nya. Pendaftaran hanya diterima dari sekolah dengan MOU aktif."
-    >
+    <PageIntro>
       <BaseButton
         @click="formOpen = true"
       >
@@ -57,10 +57,13 @@ const emptyMessage = () => {
       aria-label="Daftar sekolah"
       class="rounded-lg border border-garis bg-permukaan"
     >
-      <form
-        class="flex flex-col gap-4 border-b border-garis px-4 py-4 sm:flex-row sm:flex-wrap sm:items-end md:px-6"
-        role="search"
-        @submit.prevent="apply({ search: searchText.trim() })"
+      <ListToolbar
+        :search="filters.search"
+        search-label="Cari nama sekolah"
+        :active="activeFilters"
+        @update:search="apply({ search: $event })"
+        @remove="apply({ [$event]: '' })"
+        @clear="apply({ mou: '' })"
       >
         <BaseField
           v-slot="field"
@@ -70,30 +73,10 @@ const emptyMessage = () => {
             :id="field.id"
             :model-value="filters.mou"
             :options="mouOptions"
-            class="sm:w-52"
             @update:model-value="apply({ mou: $event })"
           />
         </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Cari nama sekolah"
-        >
-          <div class="flex gap-2">
-            <TextInput
-              :id="field.id"
-              v-model="searchText"
-              type="search"
-              class="sm:w-64"
-            />
-            <BaseButton
-              type="submit"
-              variant="secondary"
-            >
-              Cari
-            </BaseButton>
-          </div>
-        </BaseField>
-      </form>
+      </ListToolbar>
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
@@ -139,7 +122,7 @@ const emptyMessage = () => {
                 aria-hidden="true"
               >{{ offset + i + 1 }}</span>
               <span class="flex-1">
-                <span class="block font-medium text-primer">{{ school.name }}</span>
+                <span class="block font-medium text-tautan">{{ school.name }}</span>
                 <span class="block text-sm text-teks-lembut">{{ schoolTypeLabels[school.type] }}<template v-if="school.city">, {{ school.city }}</template><template v-if="school.contactName">, kontak {{ school.contactName }}</template><template v-if="school.selfRegistered">. Didaftarkan instansi</template></span>
               </span>
               <span class="flex flex-wrap items-center gap-2 md:w-72 md:justify-end">

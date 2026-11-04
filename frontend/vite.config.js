@@ -8,6 +8,8 @@ export default defineConfig({
     // silently moving to another port. FRONTEND_PORT overrides.
     port: Number(process.env.FRONTEND_PORT) || 5190,
     strictPort: true,
+    // Vite rejects unknown hosts; these are the domains ngrok hands out (npm run online).
+    allowedHosts: ['.ngrok-free.app', '.ngrok-free.dev', '.ngrok.app', '.ngrok.dev'],
     // API_PROXY_TARGET overrides the backend address, e.g. when the API runs on another port.
     proxy: { '/api/v1': { target: process.env.API_PROXY_TARGET || 'http://localhost:3010', changeOrigin: true, xfwd: true } },
   },

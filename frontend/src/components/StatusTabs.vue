@@ -31,7 +31,7 @@ const items = computed(() => [
       type="button"
       :aria-pressed="model === item.value ? 'true' : 'false'"
       class="inline-flex h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors duration-150"
-      :class="model === item.value ? 'bg-primer-lembut text-primer' : 'text-teks-lembut hover:bg-permukaan-2 hover:text-teks'"
+      :class="model === item.value ? 'bg-primer-lembut text-tautan' : 'text-teks-lembut hover:bg-permukaan-2 hover:text-teks'"
       @click="model = item.value"
     >
       {{ item.label }}

@@ -35,7 +35,7 @@ function goBack() {
 
 const toneClasses = computed(() => (props.tone === 'nav'
   ? 'text-nav-teks hover:bg-white/10'
-  : 'text-primer hover:bg-permukaan-2'));
+  : 'text-tautan hover:bg-permukaan-2'));
 </script>
 
 <template>

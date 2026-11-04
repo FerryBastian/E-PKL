@@ -22,7 +22,7 @@ const applyOpen = ref(false);
 // Siswa membuka halaman ini di dalam layout aplikasi: judul halaman sudah ada di bilah atas dan tombol Kembali
 // sudah tersedia, jadi pembungkus dan tautan Semua lowongan versi publik tidak dipakai.
 const inApp = computed(() => route.meta.layout === 'app');
-const listRoute = computed(() => (inApp.value ? { name: 'lowongan-siswa' } : { name: 'beranda-publik', hash: '#lowongan' }));
+const listRoute = computed(() => (inApp.value ? { name: 'lowongan-siswa' } : { name: 'kuota' }));
 const id = computed(() => Number(route.params.id));
 
 const page = ref({ state: 'loading', quota: null, division: null });
@@ -65,7 +65,7 @@ async function copyLink() {
     <RouterLink
       v-if="!inApp"
       :to="listRoute"
-      class="inline-flex min-h-11 items-center text-sm text-primer underline-offset-2 hover:underline"
+      class="inline-flex min-h-11 items-center text-sm text-tautan underline-offset-2 hover:underline"
     >
       Semua lowongan
     </RouterLink>
@@ -239,7 +239,7 @@ async function copyLink() {
         </div>
 
         <aside
-          class="flex flex-col gap-4 rounded-lg border border-primer bg-primer-lembut p-5 md:p-6 lg:sticky lg:top-24"
+          class="flex flex-col gap-4 rounded-lg border border-tautan bg-primer-lembut p-5 md:p-6 lg:sticky lg:top-24"
           aria-labelledby="judul-daftar"
         >
           <h2
@@ -276,13 +276,13 @@ async function copyLink() {
           </template>
           <RouterLink
             :to="{ name: 'beranda-publik', hash: '#alur' }"
-            class="inline-flex min-h-11 items-center text-sm text-primer underline-offset-2 hover:underline"
+            class="inline-flex min-h-11 items-center text-sm text-tautan underline-offset-2 hover:underline"
           >
             Lihat alur pendaftaran
           </RouterLink>
           <div
             v-if="company.profile.address"
-            class="border-t border-primer/30 pt-4"
+            class="border-t border-tautan/30 pt-4"
           >
             <h3 class="text-sm font-semibold">
               Lokasi PKL
@@ -298,7 +298,7 @@ async function copyLink() {
               :href="company.profile.mapsUrl"
               target="_blank"
               rel="noopener"
-              class="inline-flex min-h-11 items-center text-sm text-primer underline underline-offset-2"
+              class="inline-flex min-h-11 items-center text-sm text-tautan underline underline-offset-2"
             >Buka di Google Maps</a>
           </div>
         </aside>

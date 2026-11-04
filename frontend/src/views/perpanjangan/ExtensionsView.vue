@@ -4,7 +4,6 @@ import { approveExtension, listExtensions, rejectExtension } from '../../api/ext
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
-import PageIntro from '../../components/PageIntro.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
@@ -73,7 +72,6 @@ async function saveReject() {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro :description="isDivisi ? 'Perpanjangan peserta di divisi Anda. Setujui atau tolak sebelum diteruskan ke HRD.' : 'Perpanjangan PKL yang sudah disetujui Divisi dan menunggu keputusan HRD. Perpanjangan diajukan dari halaman detail peserta di Master Data.'" />
     <InlineAlert
       v-if="actionError"
       tone="bahaya"
@@ -113,7 +111,7 @@ async function saveReject() {
       <StateMessage
         v-else-if="!list.items.length"
         kind="empty"
-        :message="hasFilter ? 'Tidak ada pengajuan perpanjangan dengan status ini.' : `Tidak ada perpanjangan yang menunggu persetujuan ${isDivisi ? 'Divisi' : 'HRD'}.`"
+        :message="hasFilter ? 'Tidak ada pengajuan perpanjangan dengan status ini.' : `Tidak ada perpanjangan yang menunggu persetujuan ${isDivisi ? 'Divisi.' : 'HRD. Perpanjangan diajukan dari detail peserta di Master Data.'}`"
       >
         <BaseButton
           v-if="hasFilter"

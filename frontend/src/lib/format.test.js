@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCutoffPeriod, formatDate, formatDateLong, formatDateTime, formatNumber, formatTime, maskAccount } from './format';
+import { formatCutoffPeriod, formatDate, formatDateLong, formatDateTime, formatMonth, formatNumber, formatTime, maskAccount } from './format';
 
 describe('format', () => {
   it('tanggal kalender tidak bergeser zona', () => {
@@ -24,5 +24,15 @@ describe('periode cut-off', () => {
   it('sesuai format DESIGN.md bagian 3', () => {
     expect(formatCutoffPeriod('2026-02', '2026-01-26', '2026-02-25')).toBe('Februari 2026 (26 Jan – 25 Feb)');
     expect(formatCutoffPeriod('2027-01', '2026-12-26', '2027-01-25')).toBe('Januari 2027 (26 Des – 25 Jan)');
+  });
+});
+
+describe('formatMonth', () => {
+  it('menulis nilai input bulan sebagai bulan dan tahun', () => {
+    expect(formatMonth('2026-11')).toBe('November 2026');
+    expect(formatMonth('2027-01')).toBe('Januari 2027');
+  });
+  it('nilai kosong tetap kosong', () => {
+    expect(formatMonth('')).toBe('');
   });
 });

@@ -2,7 +2,7 @@
 
 Arah desain E-PKL: tipografi, jarak, tata letak, komponen, dan kesan visual. Nilai warna ada di [warna.md](warna.md). Proses bisnis ada di `Workflow_Digitalisasi_PKL.docx` dan [instruksi-alur-pengeerjaan.md](instruksi-alur-pengeerjaan.md).
 
-> **Status: usulan, belum disetujui.** Isi dokumen ini diturunkan dari dokumen proyek (peran, alur status, palet), bukan dari brand guide perusahaan. Bagian yang masih kosong ditandai **[BELUM DIPUTUSKAN]**. Ubah bagian mana pun yang tidak sesuai.
+> **Dasar visual (keputusan pengguna dan client, 2026-11-04):** bentuk dan tipografi mengambil bahasa desain Wise dari koleksi [awesome-design-md](https://github.com/VoltAgent/awesome-design-md): tombol kapsul, judul tebal, dan sudut lembut. Warna tetap biru perusahaan, karena tema perusahaan berwarna biru. Logo, nama, foto, dan isi tetap milik E-PKL, dan pola kerja di dokumen ini tetap berlaku. Bagian yang masih kosong ditandai **[BELUM DIPUTUSKAN]**.
 
 ---
 
@@ -26,23 +26,23 @@ Akibatnya:
 
 ## 2. Kesan visual
 
-**Rapi, tenang, dan bisa dipercaya, seperti berkas resmi perusahaan yang disusun dengan teliti.** Sistem ini menyimpan KK, KTP, dan rekening anak sekolah, jadi tampilannya harus terasa serius dan tertib, bukan ramai.
+**Segar, ramah, dan jelas, tanpa kehilangan kerapian.** Biru perusahaan dengan judul tebal dan bentuk yang lembut membuat E-PKL terasa muda dan terbuka bagi siswa dan sekolah, sementara tabel dan formulirnya tetap tertib karena sistem ini menyimpan KK, KTP, dan rekening anak sekolah. Warna ramai hanya di titik aksi; area kerja tetap netral.
 
 Dial (sesuai antislop):
 
 | Area | ENERGY | RHYTHM | MOTION | Alasan |
 |---|:---:|:---:|:---:|---|
-| Aplikasi internal | 1 | 1 | 1 | Alat kerja harian. Yang penting kecepatan membaca dan konsistensi, bukan kejutan. |
-| Portal publik dan tautan siswa | 2 | 1 | 1 | Wajah perusahaan bagi sekolah. Bagian atas halaman boleh membawa biru navigasi lebih tegas, tapi isinya tetap formulir yang lurus. |
+| Aplikasi internal | 2 | 1 | 1 | Alat kerja harian. Kecepatan membaca dan konsistensi tetap utama; kesegaran datang dari sidebar biru, menu aktif yang terang, dan judul tebal, bukan dari tabel. |
+| Portal publik dan tautan siswa | 3 | 2 | 1 | Wajah perusahaan bagi sekolah. Judul besar, biru navigasi, dan panel biru membawa energi; isinya tetap formulir yang lurus. |
 
-Design Read: *aplikasi administrasi PKL untuk HRD perusahaan dan sekolah mitra, gaya formal-administratif dengan identitas biru navigasi, dial ENERGY 1 / RHYTHM 1 / MOTION 1 (portal publik ENERGY 2).*
+Design Read: *aplikasi administrasi PKL untuk HRD perusahaan dan sekolah mitra, gaya segar dan ramah dengan identitas biru perusahaan, dial ENERGY 2 / RHYTHM 1 / MOTION 1 (portal publik ENERGY 3 / RHYTHM 2).*
 
 ### Motif identitas: Jejak Tahap
 
 Seluruh proses PKL adalah rangkaian status (Draft sampai Dibuka, Pengajuan Masuk sampai Diterima, Menunggu Data sampai Selesai). Motif yang diulang di seluruh aplikasi adalah **Jejak Tahap**: deretan tahap yang memperlihatkan posisi sebuah berkas di alurnya.
 
 - Muncul di halaman detail pengajuan kebutuhan, pelamar, peserta, proposal MOU, dan di halaman cek status publik.
-- Tahap selesai: ikon centang dan label `teks-lembut`. Tahap sekarang: label tebal, penanda `primer`. Tahap berikutnya: label `teks-samar`. Cabang berhenti (Ditolak, Kedaluwarsa): penanda `bahaya` dengan alasan tertulis di bawahnya.
+- Tahap selesai: ikon centang dan label `teks-lembut`. Tahap sekarang: label tebal, penanda `primer` bergaris `tautan`. Tahap berikutnya: label `teks-samar`. Cabang berhenti (Ditolak, Kedaluwarsa): penanda `bahaya` dengan alasan tertulis di bawahnya.
 - Mendatar di layar ≥768px, menurun (vertikal) di HP.
 - Tahap diambil dari state machine di instruksi bagian 6, bukan dibuat ulang per halaman.
 
@@ -56,10 +56,10 @@ Motif kedua, lebih kecil: **nomor dokumen** (`REQ-2026-0001`, `REG-2026-0001`, `
 
 | Peran | Huruf | Alasan |
 |---|---|---|
-| Semua teks antarmuka | **IBM Plex Sans** (400, 500, 600) | Karakternya teknis-industri, cocok untuk perusahaan dengan workshop dan shift. Bentuk `I`, `l`, `1`, `0`, `O` jelas berbeda, penting untuk NISN/NIM, rekening, dan kode. Punya angka tabular, dan lisensinya terbuka (SIL OFL). |
+| Semua teks antarmuka | **Plus Jakarta Sans** (variabel, 400–800) | Dirancang untuk kota Jakarta, jadi punya akar lokal yang pas untuk perusahaan dan sekolah Indonesia. Bentuknya bulat dan ramah, tetap tegas pada tebal 800 untuk judul besar. Dipilih karena huruf Wise berbayar. |
 | Nomor dokumen dan kode | **IBM Plex Mono** (400, 500) | Hanya untuk pengenal (nomor pengajuan, registrasi, peserta, surat, NISN/NIM). Lebar karakter sama, jadi mudah dibaca dan dibandingkan per digit. Bukan untuk judul atau hiasan. |
 
-- Dipasang dari npm (`@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-mono`), tidak dari CDN. Halaman tetap jalan di jaringan internal dan tidak ada permintaan ke pihak luar dari halaman yang memuat data pribadi.
+- Dipasang dari npm (`@fontsource-variable/plus-jakarta-sans`, `@fontsource/ibm-plex-mono`), tidak dari CDN. Halaman tetap jalan di jaringan internal dan tidak ada permintaan ke pihak luar dari halaman yang memuat data pribadi.
 - Cadangan: `ui-sans-serif, system-ui, sans-serif` dan `ui-monospace, monospace`.
 
 ### Skala
@@ -73,12 +73,15 @@ Memakai skala bawaan Tailwind, jadi tidak perlu ukuran khusus.
 | `text-base` | 16 / 24px | 400 | Paragraf, **nilai di dalam input** (16px mencegah HP memperbesar layar otomatis saat field disentuh) |
 | `text-lg` | 18 / 28px | 600 | Judul kartu, judul bagian formulir |
 | `text-xl` | 20 / 28px | 600 | Judul halaman di HP |
-| `text-2xl` | 24 / 32px | 600 | Judul halaman di layar ≥768px |
-| `text-3xl` | 30 / 36px | 600 | Judul utama portal publik di layar ≥1024px saja |
+| `text-2xl` | 24 / 32px | 700 | Judul halaman di layar ≥768px |
+| `text-3xl` | 30 / 36px | 800 | Judul bagian beranda publik di HP dan tablet |
+| `text-5xl` | 48px | 800 | Judul bagian beranda publik di layar ≥1024px |
+| `text-6xl` | 60px | 800 | Judul utama beranda publik di layar ≥1024px (HP `text-4xl`) |
 
 Aturan:
 
-- Hanya tiga ketebalan: 400 isi, 500 label dan tombol, 600 judul. Tanpa 700 ke atas.
+- Ketebalan: 400 isi, 500 label, 600 tombol dan judul kartu, 700 judul halaman, 800 hanya untuk judul besar portal publik.
+- Judul memakai jarak huruf -0.015em. Spasi kata ditambah 0.06em di seluruh teks dan 0.16em pada `tabular-nums`, karena spasi bawaan huruf ini terlalu rapat.
 - **Huruf kalimat di mana-mana**: judul, tombol, kepala tabel. Tanpa label kapital semua dengan jarak huruf lebar.
 - Kepala kolom tabel: `text-sm`, tebal 500, warna `teks-lembut`.
 - Panjang baris paragraf maksimal `max-w-prose` (sekitar 65 karakter).
@@ -132,7 +135,7 @@ Lebar konten:
 - **Sidebar** `nav` lebar 256px, tampil tetap mulai 1024px. Di bawah 1024px menjadi laci yang dibuka dari tombol berlabel **Menu** (bukan ikon garis tiga tanpa teks).
 - **Bilah atas** setinggi 56px: judul halaman, menu pengguna (nama, peran, pilihan tema, keluar). Di bawah 768px judul `text-lg` boleh dua baris (`line-clamp-2`) karena bilah juga memuat Menu, Kembali, dan ikon; mulai 768px satu baris `text-2xl`.
 - **Penanda pesan gagal** (`OutboxAlert`, admin dan HRD) di bilah atas sebelum Ganti akun dan menu pengguna:
-  - Berupa ikon amplop dengan angka berlatar `bahaya` (teks `di-primer`; lebih dari 99 ditulis "99+").
+  - Berupa ikon amplop dengan angka berlatar `bahaya` (teks `di-bahaya`; lebih dari 99 ditulis "99+").
   - Hanya tampil bila ada pesan keluar yang gagal terkirim, dan menaut ke Pesan keluar tersaring Gagal. Jumlah dan ajakannya ada di `aria-label` dan tooltip.
   - Jumlahnya dimuat ulang setiap berpindah halaman dan setelah kirim ulang.
   - Ini bukan kotak masuk: pemberitahuan untuk staf tetap lewat email dan DBIS (instruksi bagian 1), jadi tidak ada daftar tarik-turun atau tanda sudah dibaca.
@@ -140,13 +143,21 @@ Lebar konten:
 - **Tombol Kembali** (`BackButton`) di kiri judul pada semua halaman kecuali beranda peran (Beranda, Pengajuan saya). Di bawah 768px hanya ikon panah dengan `aria-label`. Tombol mundur ke halaman sebelumnya bila masih di dalam aplikasi; bila halaman dibuka langsung (tautan email, muat ulang), halaman detail ke daftar induknya (`meta.menu`, bila peran boleh membukanya) dan lainnya ke Beranda. Tautan "Kembali ke …" di dalam isi halaman detail tidak dipakai lagi; yang tersisa hanya di keadaan data tidak ditemukan.
 - Isi menu sidebar mengikuti peran. Menu untuk fitur yang belum dibangun tidak ditampilkan. Bila menunya lebih dari enam (HRD, admin), menu dikelompokkan per alur kerja dengan judul kecil: Rekrutmen, Peserta, Mitra sekolah, Pengaturan.
 
+### Prinsip kemudahan pakai
+
+Keluhan client: satu halaman menuntut terlalu banyak hal dicerna sebelum sampai ke data. Aturannya berlaku di semua halaman daftar:
+
+- **Data tampil lebih dulu.** Hal yang tidak dipakai setiap kali dilipat, bukan dihapus. Semua filter dan aksi tetap ada.
+- **`ListToolbar`:** satu baris berisi pencarian yang berjalan sendiri 350ms setelah berhenti mengetik (Enter langsung mencari), tombol **Filter** yang membuka panel berisi filter lain, lalu tampilan di ujung kanan. Filter yang aktif tampil sebagai chip yang bisa dihapus satu per satu atau lewat **Hapus semua**, dan jumlahnya tertulis di tombol Filter, jadi panel yang tertutup tidak menyembunyikan keadaan. Status tetap di `StatusTabs` karena paling sering diganti. Berlaku di semua lebar layar, menggantikan tombol "Filter dan cari" khusus HP.
+- **`SelectionBar`:** aksi massal muncul hanya saat ada baris dicentang, sebagai bilah `nav` yang mengambang di bawah layar, jadi tetap terjangkau saat daftar digulir. Tanpa kalimat instruksi: kotak centang sudah menjelaskan dirinya.
+- **Seluruh baris bisa diklik** (`openRow`) untuk membuka detail. Kontrol di dalam baris tetap bekerja sendiri, menyorot teks tidak membuka detail, dan tautan nama tetap menjadi jalan keyboard.
+
 ### Pola halaman daftar
 
 Semua halaman daftar memakai susunan yang sama supaya kiri dan kanannya sejajar:
 
-1. `PageIntro`: satu kalimat tentang isi halaman dan langkah berikutnya di kiri, aksi utama di kanan.
-2. Satu kartu berisi, berurutan: `StatusTabs` (tab status beserta jumlahnya dari `meta.statusCounts`, menggantikan dropdown status), baris filter dan pencarian, tabel atau daftar, lalu paginasi.
-3. Di bawah 768px, halaman dengan banyak filter melipat filternya di balik tombol "Filter dan cari" yang menyebut jumlah filter aktif, supaya daftar langsung terlihat.
+1. `PageIntro` hanya bila ada aksi utama di kanan. Halaman tidak dibuka dengan paragraf penjelasan: pengguna harus langsung melihat data (keputusan pengguna dan client, 2026-11-04). Kalimat pendek hanya untuk informasi penting yang tidak ada di tempat lain.
+2. Satu kartu berisi, berurutan: `StatusTabs` (tab status beserta jumlahnya dari `meta.statusCounts`, menggantikan dropdown status), `ListToolbar`, tabel atau daftar, lalu paginasi. Aksi massal memakai `SelectionBar` setelah daftar.
 
 ### Tiga keadaan lebar
 
@@ -162,9 +173,9 @@ Semua halaman daftar memakai susunan yang sama supaya kiri dan kanannya sejajar:
   - Di daftar baris dan kartu HP, nomor `text-sm teks-samar` diletakkan di kiri baris (posisi absolut, isi baris bergeser 48px, 64px mulai 768px), sehingga tata letak isinya tidak berubah. Untuk pembaca layar nomor ini disembunyikan, karena urutan daftar sudah dibacakan.
 - Tabel HRD yang lebar (Master List Pengajuan, Master Data, PKL Berjalan) boleh digulir ke samping **di dalam wadahnya sendiri**, dengan kolom nama tetap terlihat. Halaman tidak boleh ikut bergeser ke samping.
 - **Seleksi pelamar per kuota** (bawaan; "Semua pelamar" untuk daftar datar, query `tampilan=semua`):
-  - Satu kelompok per kuota yang bisa dilipat. Kepala kelompok: penempatan, nomor kuota, periode, jumlah per status (yang belum diputuskan berwarna `teks`, lainnya `teks-lembut`), dan "Terisi X dari Y kursi" dengan `SeatMeter`. Kuota penuh yang masih punya pelamar menunggu ditulis `warn` dan diberi peringatan di dalam kelompok.
+  - Satu kelompok per kuota yang bisa dilipat. Kepala kelompok dua baris: penempatan dan chip `warn` "N perlu diputuskan", lalu nomor kuota dan periode, dengan "Terisi X dari Y kursi" dan `SeatMeter` di kanan. Kuota penuh yang masih punya pelamar menunggu ditulis `warn` dan diberi peringatan di dalam kelompok.
   - Kuota dengan pelamar menunggu keputusan di atas, urut pelamar terlama menunggu. Kelompok pertama terbuka; pelamar dimuat saat kelompok dibuka, 20 per halaman di dalam kelompok.
-  - Kotak centang hanya untuk Pengajuan Masuk dan Interview. Bilah di atas tabel menjadi `primer-lembut` saat ada pilihan, berisi "Jadwalkan interview N" (hanya Pengajuan Masuk), "Tolak N", dan "Batal pilih". Pelamar yang gagal diproses ditulis di peringatan `warn` dalam kelompok.
+  - Kotak centang hanya untuk Pengajuan Masuk dan Interview. `SelectionBar` muncul saat ada pilihan, berisi "Jadwalkan interview N" (hanya Pengajuan Masuk), "Tolak N", dan "Batal pilih". Pelamar yang gagal diproses ditulis di peringatan `warn` dalam kelompok.
 - **Daftar berkelompok** memakai `GroupSection` (kepala berupa tombol selebar kartu dengan chevron, isi dimuat saat pertama dibuka lalu tetap terpasang) dan `ViewToggle` (pilihan tampilan sebaris dengan tab status, rata kanan bila turun baris; tampilan datar lewat query `tampilan=semua`). Kepala kelompok berisi angka yang menentukan langkah berikutnya, bukan ringkasan umum:
   - **Master Data per angkatan** (tanggal masuk): "Masuk <tanggal>", berapa hari lagi, jumlah per status, peserta dengan dokumen menunggu verifikasi, dan "Siap mulai X dari Y peserta" dengan meter. Angkatan dalam 7 hari (atau sudah lewat) yang masih punya peserta belum siap ditulis `warn`. Angkatan yang belum masuk di atas.
   - **Penilaian per divisi** (HRD/admin; akun Divisi tetap daftar biasa): jumlah per status (Menunggu Verifikasi ditebalkan), peserta yang terlambat dinilai Divisi (`warn`), dan "Sertifikat terbit X dari Y". Nilai Menunggu Verifikasi yang pesertanya sudah selesai bisa dicentang lalu "Verifikasi dan terbitkan N sertifikat" lewat dialog yang menyebut nama dan nilai akhir tiap peserta.
@@ -237,8 +248,8 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
   - HRD: menu **Pesan instansi** (`/pesan-instansi`, kelompok Mitra sekolah). Dua panel yang menggulir isinya sendiri: daftar instansi 384px di kiri dan chat terbuka di kanan (rute anak `/pesan-instansi/:id`, bukan modal). Di bawah 1024px hanya satu panel tampil, dan kembali ke daftar lewat tombol Kembali di bilah atas. Panel kanan tanpa chat berisi ikon chat dan penjelasan singkat.
   - Daftar instansi: pencarian nama instansi dan tombol filter (Semua, Perlu dibalas, Ditangani) dengan jumlahnya. Tanpa nomor baris. Satu baris per instansi berisi avatar inisial, nama instansi, waktu pesan terakhir (jam untuk hari ini, "Kemarin", lalu tanggal), dan cuplikan pesan terakhir dengan pengirimnya. Chat yang perlu dibalas ditebalkan dengan titik `primer`; yang terbuka berlatar `primer-lembut`.
   - Kepala chat HRD: nama instansi (tautan ke detail sekolah) dan tombol Tandai ditangani selama chat menunggu HRD. Pesan dikelompokkan per hari dengan label tengah (Hari ini, Kemarin, tanggal panjang).
-  - Gelembung: pihak akun ini di kanan berlatar `primer` dengan teks `di-primer`, pihak lain di kiri berlatar `permukaan` bergaris. Lebar maksimal 85% (70% mulai 768px), sudut 8px dengan sudut 4px di sisi penulis pada pesan pertama tiap rangkaian. Nama penulis ditulis di awal rangkaian kecuali pesan sendiri (satu pihak bisa terdiri dari beberapa akun), dan jam di kanan bawah. Pesan sendiri terakhir yang sudah dibaca pihak lain diberi teks "Terbaca" setelah jam; satu label cukup karena terbaca bersifat kumulatif, dan pesan sesudahnya tanpa label berarti belum terbaca.
-  - Kolom ketik di bawah: textarea satu baris yang tumbuh sampai 160px dan tombol Kirim berikon 44px. Dengan keyboard fisik Enter mengirim dan Shift+Enter baris baru; di layar sentuh Enter tetap baris baru. Chat turun ke pesan terbaru saat dibuka dan setelah mengirim, dan mengambil pesan baru setiap 15 detik selama tab terlihat.
+  - Gelembung: pihak akun ini di kanan berlatar `primer` dengan teks `di-primer`, pihak lain di kiri berlatar `permukaan` bergaris. Lebar maksimal 85% (70% mulai 768px), sudut 16px dengan sudut 6px di sisi penulis pada pesan pertama tiap rangkaian. Nama penulis ditulis di awal rangkaian kecuali pesan sendiri (satu pihak bisa terdiri dari beberapa akun), dan jam di kanan bawah. Di sebelah jam, setiap pesan pihak akun ini memakai ikon Carbon 16px berwarna sama dengan jam: `checkmark` (satu centang) untuk Terkirim dan `checkmark--double` (dua centang) untuk Terbaca, jadi bedanya bentuk, bukan warna. Teks statusnya ada di `aria-label` dan tooltip.
+  - Kolom ketik di bawah: textarea satu baris yang tumbuh sampai 160px dan tombol Kirim berikon 44px. Dengan keyboard fisik Enter mengirim dan Shift+Enter baris baru; di layar sentuh Enter tetap baris baru. Chat turun ke pesan terbaru saat dibuka dan setelah mengirim. Pesan baru, centang, dan daftar instansi diperbarui langsung lewat SSE selama tab terlihat; tab di latar belakang menyusul saat terlihat lagi.
 - **Monitoring siswa (instansi)**, `/monitoring-siswa`, menu kedua akun pemohon:
   - Daftar: tab Sedang PKL / Selesai dengan jumlah, pencarian nama atau kode, lalu grid kartu (satu kolom di HP, dua mulai 768px, tiga mulai 1280px). Kartu berisi nama, kode peserta, penempatan, periode, dan batang kemajuan "Hari ke-76 dari 86" (`primer`; `sukses` bila selesai). Seluruh kartu adalah tautan ke detail.
   - Detail (`/monitoring-siswa/:id?bulan=YYYY-MM`):
@@ -248,7 +259,7 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
     - Di bawahnya dua kolom mulai 1280px (3:2). Kiri: Kalender kehadiran dan Absensi harian. Kanan: Penilaian dan Izin dan sakit.
   - Kalender kehadiran:
     - Tabel bulan dengan minggu mulai Senin. Sel hari berlatar pasangan warna status (hadir `sukses`, terlambat `warn`, tidak hadir `bahaya`, izin/sakit/cuti `info`) dan selalu memuat singkatan teks (Hadir, Telat, Absen, Izin, Sakit, Cuti), jadi warna bukan satu-satunya penanda.
-    - Akhir pekan `permukaan-2`; hari ini diberi cincin `primer`.
+    - Akhir pekan `permukaan-2`; hari ini diberi cincin `tautan`.
     - Setiap sel punya teks pembaca layar lengkap ("Senin, 3 November: Terlambat, masuk 08.25, pulang 16.10").
     - Keterangan warna di bawah tabel.
   - Absensi harian: tabel terbaru di atas, digulir di dalam kartu (maks. 448px), kepala tabel menempel. Di HP kolom Masuk/Pulang dilipat ke bawah tanggal.
@@ -277,8 +288,8 @@ Mulai 1024px setiap bagian beranda publik setinggi layar, sehingga isi yang sedi
 - Halaman akun (`/masuk`, `/lupa-kata-sandi`, `/atur-ulang-kata-sandi`, `meta.layout: 'auth'`, `AuthLayout`): dua kolom mulai 1024px (5:6). Kolom kiri berlatar `nav`: logo, Kembali, judul "Pendaftaran PKL dalam satu tempat.", dan satu kalimat siapa penggunanya, di tengah kolom. Tidak ada angka lowongan atau daftar fitur: pengunjung halaman ini sudah datang untuk masuk, jadi kolom kiri cukup menegaskan tempatnya. Kolom kanan: judul halaman (h1) dan formulir selebar 448px, ditengahkan. Di bawah 1024px kolom kiri menyusut menjadi kepala berisi logo dan Kembali, lalu judul dan formulir. Struktur dua kolom ini meniru pola halaman login yang disukai pengguna (contoh dari dashboard API Indonesia), tetapi warna, huruf, dan nada tetap milik E-PKL.
 - Halaman masuk (`/masuk`): di bawah judul satu kalimat "Masuk untuk mendaftarkan dan memantau PKL.", lalu satu kartu berurutan: Email, Kata sandi, "Lupa kata sandi?" rata kanan, tombol Masuk selebar kartu, pemisah "atau", dan tombol Masuk dengan Google selebar kartu (hanya bila Google aktif). Tanpa bagian lipat dan tanpa judul per peran; pesan alasan (sesi berakhir, Google gagal, akun staf mencoba Google) tampil di atas kartu.
 - Halaman formulir publik menentukan lebarnya lewat `meta.width` (`sm` 448px untuk masuk dan kata sandi, `md` 576px untuk pendaftaran, status, dan data diri). Kepala dan isi memakai lebar yang sama dan ditengahkan, jadi judul selalu sejajar dengan kartu formulir.
-- Daftar kuota (`/kuota`, `meta.width` `lg` 1152px): grid `QuotaCard` yang sama dengan beranda publik, satu kolom di HP, dua mulai 768px, tiga mulai 1280px. Filter jurusan, divisi, dan pencarian satu baris mulai 1024px. Kartu berisi divisi/area, jurusan, kursi tersedia, periode, dan batas pendaftaran; Lihat detail dan daftar membuka `/lowongan/:id`. Pengunjung hanya melihat Lihat detail dan daftar; akun instansi juga mendapat tombol Daftar yang membuka dialog. Hanya field yang aman untuk publik (instruksi bagian 4).
-- Pemohon yang sudah masuk melihat lowongan di dalam layout aplikasi (`/cari-lowongan` dan `/cari-lowongan/:id`, menu Lowongan PKL) supaya sidebar tetap ada. Isinya sama dengan `/kuota` dan `/lowongan/:id`; kedua halaman publik itu dialihkan ke sana untuk pemohon. Salin tautan tetap menyalin tautan publik.
+- Daftar semua lowongan (`/lowongan`, tanpa login, `meta.layout: 'public-home'`, lebar 1152px; `/kuota` dialihkan ke sini beserta filternya): dibuka dari tombol **Lihat semua lowongan** di bagian Lowongan beranda dan tautan Semua lowongan di detail. Berisi judul, ajakan masuk sebagai instansi, `ListToolbar` (pencarian, dengan Jurusan dan Divisi di panel Filter), lalu grid `QuotaCard` yang sama dengan beranda publik: satu kolom di HP, dua mulai 768px, tiga mulai 1280px, 12 per halaman. Kartu berisi divisi/area, jurusan, kursi tersedia, periode, dan batas pendaftaran; Lihat detail dan daftar membuka `/lowongan/:id`. Pengunjung hanya melihat Lihat detail dan daftar; akun instansi juga mendapat tombol Daftar yang membuka dialog. Hanya field yang aman untuk publik (instruksi bagian 4).
+- Pemohon yang sudah masuk melihat lowongan di dalam layout aplikasi (`/cari-lowongan` dan `/cari-lowongan/:id`, menu Lowongan PKL) supaya sidebar tetap ada. Isinya sama dengan `/lowongan` dan `/lowongan/:id`; kedua halaman publik itu dialihkan ke sana untuk pemohon. Salin tautan tetap menyalin tautan publik.
 - Dialog Daftarkan siswa (`SchoolApplicationDialog`) untuk akun instansi: kuota terpilih dari lowongan, nama instansi dari akun (tanpa pilihan sekolah), catatan info bila instansi belum ber-MOU, isian banyak siswa, pemohon, dan surat resmi. Detail lowongan untuk pengunjung menampilkan Masuk sebagai instansi (kembali ke dialog setelah masuk); tidak ada lagi daftar mandiri.
 - Formulir data diri dibagi per bagian (Identitas, Kontak, Rekening, Dokumen) dalam satu halaman. Tombol kirim ada di akhir. Halaman diberi ruang bawah yang cukup supaya keyboard HP tidak menutupi field yang sedang diisi.
 
@@ -290,23 +301,25 @@ Mulai 1024px setiap bagian beranda publik setinggi layar, sehingga isi yang sedi
 
 | Unsur | Nilai | Dipakai untuk |
 |---|---|---|
-| Sudut kecil | 4px (`rounded-sm`) | Chip status, checkbox |
-| Sudut sedang | 6px (`rounded-md`) | Tombol, input, select |
-| Sudut besar | 8px (`rounded-lg`) | Kartu, dialog, panel laci |
+| Sudut kecil | 6px (`rounded-sm`) | Label kecil, checkbox |
+| Sudut sedang | 10px (`rounded-md`) | Input, select, tombol ikon |
+| Sudut besar | 16px (`rounded-lg`) | Kartu, dialog, panel laci, gelembung chat |
+| Sudut sangat besar | 20px (`rounded-xl`) | Panel sorotan di portal publik |
+| Kapsul | `rounded-full` | Tombol, chip status, menu sidebar |
 | Bayangan | tidak ada | Kartu dan tabel. Pemisahnya garis `garis` dan beda warna `dasar` dengan `permukaan`. |
 | Bayangan sedang | `shadow-md` | Dropdown, popover |
 | Bayangan besar | `shadow-xl` + lapisan gelap di belakang | Dialog, laci |
 
-Bayangan hanya untuk benda yang mengambang di atas halaman. Tidak ada unsur berbentuk kapsul penuh.
+Bayangan hanya untuk benda yang mengambang di atas halaman. Kapsul hanya untuk hal yang bisa ditekan dan chip status; input dan kartu tetap bersudut supaya bentuknya membedakan fungsinya. Nilai sudut ditetapkan di `@theme` pada `main.css`.
 
 ### Tombol
 
 | Jenis | Tampilan | Contoh |
 |---|---|---|
-| Utama | Latar `primer`, teks `di-primer`. **Satu per area kerja.** | Ajukan kebutuhan, Terima peserta, Kirim data |
-| Sekunder | Garis `garis-kuat`, teks `primer`, latar `permukaan` | Simpan draf, Minta revisi, Unduh |
-| Bahaya | Latar `bahaya`, teks `di-primer`. Selalu lewat dialog konfirmasi. | Tolak pengajuan, Tolak pelamar |
-| Teks | Tanpa garis, teks `primer` | Batal, Lihat detail |
+| Utama | Kapsul, latar `primer`, teks `di-primer`. Di atas `nav` otomatis terang (warna.md aturan 7). **Satu per area kerja.** | Ajukan kebutuhan, Terima peserta, Kirim data |
+| Sekunder | Kapsul, garis `garis-kuat`, teks `tautan`, latar `permukaan` | Simpan draf, Minta revisi, Unduh |
+| Bahaya | Kapsul, latar `bahaya`, teks `di-bahaya`. Selalu lewat dialog konfirmasi. | Tolak pengajuan, Tolak pelamar |
+| Teks | Tanpa garis, teks `tautan` | Batal, Lihat detail |
 
 - Tinggi tombol dan input **44px** di semua ukuran layar. Tombol aksi di baris tabel boleh 32px hanya di layar ≥1024px.
 - Teks tombol berupa kata kerja dan objeknya. Hindari "OK", "Submit", atau "Proses".
@@ -320,15 +333,15 @@ Bayangan hanya untuk benda yang mengambang di atas halaman. Tidak ada unsur berb
 - Formulir panjang menampilkan ringkasan error di atas setelah dikirim, dengan tautan ke setiap field yang bermasalah.
 - Unggah dokumen menampilkan jenis file yang diterima dan ukuran maksimal (dari `settings`), lalu nama dan ukuran file setelah dipilih.
 - **Pilih-banyak yang bisa ditambah** (`MultiCombobox`, dipakai untuk jurusan di form kebutuhan):
-  - Tampil seperti isian biasa (setinggi 44px, garis `garis-kuat`). Pilihan tampil sebagai chip `primer-lembut` dengan garis tipis `primer` 30% dan tombol hapus 32px; nilai baru diberi keterangan "(baru)".
+  - Tampil seperti isian biasa (setinggi 44px, garis `garis-kuat`). Pilihan tampil sebagai chip `primer-lembut` dengan garis tipis `tautan` 30% dan tombol hapus 32px; nilai baru diberi keterangan "(baru)".
   - Mengetik menyaring daftar (cocok di bagian mana pun nama, tanpa memandang huruf besar/kecil). Nilai yang sudah dipilih tidak ditawarkan lagi.
-  - Bila ketikan (minimal 2 huruf) belum ada di daftar, baris terakhir menawarkan "Tambah **X** sebagai jurusan baru" berwarna `primer` dengan ikon tambah.
+  - Bila ketikan (minimal 2 huruf) belum ada di daftar, baris terakhir menawarkan "Tambah **X** sebagai jurusan baru" berwarna `tautan` dengan ikon tambah.
   - Keyboard: panah atas/bawah dan Enter memilih; Enter tanpa sorotan memilih nilai yang persis sama dengan ketikan atau menambahkannya; Escape menutup; Backspace di isian kosong menghapus chip terakhir.
   - Setiap pilihan, tambahan, dan hapus dibacakan lewat wilayah `aria-live`. Di dalam dialog, daftar yang dibuka digeser ke dalam pandangan supaya tidak tertutup footer.
 
 ### Chip status
 
-Teks status selalu ditulis, warna hanya pendukung. Sudut 4px, `text-sm`, tebal 500.
+Teks status selalu ditulis, warna hanya pendukung. Berbentuk kapsul, `text-sm`, tebal 600.
 
 | Kelompok | Warna | Status |
 |---|---|---|
@@ -364,7 +377,7 @@ Label status ditulis sama persis dengan dokumen workflow. Nilai di database (`pe
 
 Ikon dipakai seperlunya: menu sidebar, jenis file, centang di Jejak Tahap, dan pendamping teks error. Ikon tidak berdiri sendiri tanpa label, kecuali tombol yang punya `aria-label` dan tooltip.
 
-Pustaka ikon: **Carbon** (`@carbon/icons`, Apache-2.0), diputuskan di Fase 0. Dirancang IBM bersama IBM Plex, jadi ketebalan dan proporsinya serasi dengan huruf antarmuka. Paket Vue resminya belum mendukung Vue 3, sehingga data ikon diimpor per file (`@carbon/icons/es/<nama>/<ukuran>`) dan dirender oleh komponen `AppIcon`. Ukuran 16px di dalam teks dan chip, 20px di menu dan tombol.
+Pustaka ikon: **Carbon** (`@carbon/icons`, Apache-2.0), diputuskan di Fase 0. Garisnya tipis dan bersih, jadi tetap serasi dengan huruf antarmuka. Paket Vue resminya belum mendukung Vue 3, sehingga data ikon diimpor per file (`@carbon/icons/es/<nama>/<ukuran>`) dan dirender oleh komponen `AppIcon`. Ukuran 16px di dalam teks dan chip, 20px di menu dan tombol.
 
 ---
 
@@ -432,12 +445,14 @@ Tidak ada animasi berulang, animasi saat menggulir, atau gerak dekoratif. Semua 
 
 | Keputusan | Alasan |
 |---|---|
-| Biru navigasi + satu primer | Identitas ada di sidebar, perhatian pengguna ada di satu tombol utama. |
-| IBM Plex Sans | Karakter industri dan karakter angka yang tidak tertukar, sesuai data yang banyak berupa kode dan nomor. |
+| Biru perusahaan | Tema perusahaan berwarna biru. Identitas ada di sidebar, perhatian pengguna ada di satu tombol utama. |
+| `primer` dipisah dari `tautan` | Latar dan teks punya kebutuhan kontras yang berbeda, terutama di atas `nav`. |
+| Plus Jakarta Sans | Ramah, berakar lokal, dan kuat sebagai judul besar. Nomor dokumen tetap IBM Plex Mono supaya karakternya tidak tertukar. |
+| Tombol kapsul | Bahasa Wise yang paling dikenali, dan membedakan hal yang bisa ditekan dari kartu dan input. |
 | Mono hanya untuk nomor | Nomor dokumen adalah alat komunikasi antarpihak, jadi harus mudah dibaca per karakter. |
 | Skala jarak 4px bawaan Tailwind | Satu skala yang sudah dikenal developer, jarak dipakai untuk mengelompokkan. |
 | Input dan tombol 44px | Siswa mengisi formulir di HP, dan ukuran yang sama di desktop menjaga konsistensi. |
 | Kartu tanpa bayangan | Halaman padat tabel tetap tenang. Bayangan hanya menandai benda yang mengambang. |
 | Jejak Tahap | Pekerjaan utama di sistem ini adalah memindahkan berkas antarstatus. |
 | Beranda berupa antrean | Keputusan harian HRD dan Divisi adalah "apa yang saya kerjakan berikutnya". |
-| Dial 1/1/1 | Alat administrasi berisi data pribadi. Ketenangan lebih penting dari kesan. |
+| Warna hanya di titik aksi | Alat administrasi berisi data pribadi: tabel dan formulir tetap netral, kesegaran di sidebar, tombol, dan portal publik. |

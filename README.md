@@ -25,6 +25,20 @@ Dokumen acuan ada di `docs/`: ruang lingkup dan fase di `instruksi-alur-pengeerj
 
 Server Vite meneruskan `/api/v1` ke backend, jadi frontend memanggil `/api/v1/...` langsung.
 
+### Akses dari luar lewat ngrok
+
+Jalankan satu perintah ini sebagai pengganti `npm run dev`. Perintah ini menyalakan backend, frontend, dan tunnel sekaligus, dan menghentikan ketiganya bila salah satu berhenti atau saat menekan `Ctrl+C`:
+
+```bash
+npm run online
+```
+
+Alamatnya tetap, yaitu domain ngrok yang tertulis di skrip `online` pada `package.json`. Ganti di sana bila memakai akun ngrok lain. Satu tunnel ke port frontend sudah cukup, karena API ikut lewat proxy Vite. Pastikan `npm run dev` tidak sedang berjalan, karena port-nya sama.
+
+`APP_BASE_URL` dipakai untuk tautan di email dan alamat kembali Masuk dengan Google. Masuk dengan Google lewat ngrok hanya berjalan bila `<APP_BASE_URL>/api/v1/auth/google/callback` sudah didaftarkan di Authorized redirect URI pada Google Cloud Console. Selama `npm run online` berjalan, Masuk dengan Google dari localhost ikut kembali ke alamat ngrok.
+
+Tunnel membuka server pengembangan ke internet, termasuk akun seed dan tombol Ganti akun. Bagikan alamatnya hanya ke orang yang perlu, dan matikan tunnel setelah selesai.
+
 `/` adalah beranda publik (lowongan, divisi, alur, ketentuan) tanpa login, dan `/lowongan/:id` detail satu lowongan. Setelah masuk, beranda aplikasi ada di `/beranda`. Deskripsi divisi dan kegiatan workshop yang tampil di beranda publik berasal dari seed, karena menu Referensi sudah dihapus; kelak divisi dan workshop diisi dari data karyawan DBIS.
 
 Akun hasil seed: `admin@epkl.test` (kata sandi dari `SEED_ADMIN_PASSWORD`). Di luar produksi juga `hrd@epkl.test`, `divisi@epkl.test`, `sekolah@epkl.test`, dan `superadmin@epkl.test` (kata sandi dari `SEED_DEV_PASSWORD`).
@@ -52,6 +66,17 @@ Akun tambahan (kata sandi `SEED_DEV_PASSWORD`): Divisi `maintenance@epkl.test`, 
 `DBIS_MODE` bawaan `mock`: semua panggilan DBIS hanya dicatat di `dbis_sync_logs` dan akun dianggap langsung aktif.
 
 Tanpa `SMTP_HOST`, email tidak dikirim ke mana pun: worker outbox mencetaknya di log backend. Di mode development isi email ikut dicetak, termasuk tautan atur ulang kata sandi.
+
+## Skill Claude Code
+
+Skill proyek ada di `.claude/skills/` dan terbaca di sesi Claude Code berikutnya. `docs/DESIGN.md` dan `docs/warna.md` tetap menjadi acuan tampilan E-PKL.
+
+| Skill | Cara pakai | Sumber |
+| --- | --- | --- |
+| `web-design-guidelines` | Otomatis saat meninjau UI. Aturannya diambil dari repo Vercel setiap dijalankan | `vercel-labs/agent-skills` |
+| `playwright-cli` | Otomatis untuk mencoba aplikasi di browser. Butuh `npm install -g --prefix ~/.local @playwright/cli@0.1.23` dan `playwright-cli install-browser chromium` | `microsoft/playwright-cli` |
+| `design-taste-frontend` | Hanya bila dipanggil `/design-taste-frontend`, karena skill ini memilih arah desain baru. Untuk E-PKL pakai `--keep palette,type`. Inspektornya butuh `CHROME_PATH` berisi lokasi Chromium dari Playwright, misalnya `~/.cache/ms-playwright/chromium-1252/chrome-linux64/chrome` | `Leonxlnx/taste-skill` |
+| `image-to-code` | Hanya bila dipanggil `/image-to-code`. Butuh alat pembuat gambar | `Leonxlnx/imagegen-skills` |
 
 ## Test dan lint
 

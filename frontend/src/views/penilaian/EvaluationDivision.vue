@@ -7,6 +7,7 @@ import GroupSection from '../../components/GroupSection.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
 import SeatMeter from '../../components/SeatMeter.vue';
+import SelectionBar from '../../components/SelectionBar.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import { formatNumber } from '../../lib/format';
 import { statusLabel } from '../../lib/status';
@@ -27,9 +28,10 @@ const emit = defineEmits(['changed']);
 const toast = useToastStore();
 const limit = 20;
 
-const order = ['menunggu_verifikasi', 'belum_dinilai', 'perlu_perbaikan', 'siap_diunduh'];
+const order = ['belum_dinilai', 'perlu_perbaikan', 'siap_diunduh'];
 const counts = computed(() => order.filter((s) => props.group.statusCounts[s])
-  .map((s) => ({ status: s, text: `${formatNumber(props.group.statusCounts[s])} ${statusLabel(s)}` })));
+  .map((s) => `${formatNumber(props.group.statusCounts[s])} ${statusLabel(s)}`).join(', '));
+const waiting = computed(() => props.group.statusCounts.menunggu_verifikasi ?? 0);
 const all = computed(() => Object.values(props.group.statusCounts).reduce((sum, n) => sum + n, 0));
 const issued = computed(() => props.group.statusCounts.siap_diunduh ?? 0);
 
@@ -93,24 +95,27 @@ async function verify() {
 <template>
   <GroupSection v-model:open="open">
     <template #header>
-      <span class="grid gap-x-6 gap-y-2 lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <span class="flex min-w-0 flex-col gap-1">
-          <span class="text-base font-semibold text-teks">{{ group.division.name }}</span>
-          <span class="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
+      <span class="grid items-center gap-x-6 gap-y-2 lg:grid-cols-[minmax(0,1fr)_16rem]">
+        <span class="flex min-w-0 flex-col gap-0.5">
+          <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="text-base font-semibold text-teks">{{ group.division.name }}</span>
             <span
-              v-for="c in counts"
-              :key="c.status"
-              :class="c.status === 'menunggu_verifikasi' ? 'font-medium text-teks' : 'text-teks-lembut'"
-            >{{ c.text }}</span>
+              v-if="waiting"
+              class="rounded-full bg-warn-latar px-2.5 py-0.5 text-sm font-semibold tabular-nums text-warn"
+            >{{ formatNumber(waiting) }} perlu diverifikasi</span>
           </span>
           <span
-            v-if="group.terlambat"
-            class="text-sm font-medium text-warn"
+            v-if="counts || group.terlambat"
+            class="flex flex-wrap gap-x-3 text-sm tabular-nums text-teks-lembut"
           >
-            {{ group.terlambat }} peserta sudah selesai PKL tetapi belum dinilai Divisi
+            <span v-if="counts">{{ counts }}</span>
+            <span
+              v-if="group.terlambat"
+              class="font-medium text-warn"
+            >{{ group.terlambat }} sudah selesai PKL, belum dinilai Divisi</span>
           </span>
         </span>
-        <span class="flex flex-col gap-2 self-start">
+        <span class="flex flex-col gap-1.5">
           <span class="text-sm tabular-nums text-teks">Sertifikat terbit {{ issued }} dari {{ all }}</span>
           <SeatMeter
             :jumlah="all"
@@ -141,7 +146,7 @@ async function verify() {
         v-if="failures.length"
         tone="warn"
         :title="`${failures.length} nilai tidak diverifikasi`"
-        class="mx-4 mt-4 md:mx-6"
+        class="mx-4 my-4 md:mx-6"
       >
         <ul class="mt-1 flex flex-col gap-1">
           <li
@@ -152,44 +157,12 @@ async function verify() {
           </li>
         </ul>
       </InlineAlert>
-      <div
-        v-if="rows.items.some(ready)"
-        class="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2 md:px-6"
-        :class="selected.length ? 'bg-primer-lembut' : ''"
-      >
-        <p
-          class="text-sm text-teks"
-          aria-live="polite"
-        >
-          {{ selected.length ? `${selected.length} nilai dipilih` : 'Periksa nilai akhirnya, lalu centang untuk memverifikasi beberapa sekaligus.' }}
-        </p>
-        <div
-          v-if="selected.length"
-          class="flex flex-wrap gap-2"
-        >
-          <BaseButton
-            compact
-            @click="openConfirm"
-          >
-            Verifikasi dan terbitkan {{ selected.length }} sertifikat
-          </BaseButton>
-          <BaseButton
-            compact
-            variant="text"
-            @click="selected = []"
-          >
-            Batal pilih
-          </BaseButton>
-        </div>
-      </div>
-      <div class="border-t border-garis">
-        <EvaluationRows
-          v-model:selected="selected"
-          :items="rows.items"
-          :offset="(page - 1) * limit"
-          :selectable="ready"
-        />
-      </div>
+      <EvaluationRows
+        v-model:selected="selected"
+        :items="rows.items"
+        :offset="(page - 1) * limit"
+        :selectable="ready"
+      />
       <ListPager
         :page="page"
         :page-count="pageCount"
@@ -197,6 +170,18 @@ async function verify() {
         noun="peserta di divisi ini"
         @go="go"
       />
+      <SelectionBar
+        :count="selected.length"
+        noun="nilai"
+        @clear="selected = []"
+      >
+        <BaseButton
+          compact
+          @click="openConfirm"
+        >
+          Verifikasi dan terbitkan {{ selected.length }} sertifikat
+        </BaseButton>
+      </SelectionBar>
     </template>
 
     <BaseDialog

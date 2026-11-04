@@ -10,7 +10,7 @@ const props = defineProps({
 });
 const segmented = computed(() => props.jumlah <= 12);
 const taken = computed(() => Math.max(0, props.jumlah - props.sisa));
-const filled = props.onNav ? 'bg-aksen-nav' : 'bg-primer';
+const filled = props.onNav ? 'bg-aksen-nav' : 'bg-tautan';
 const empty = props.onNav ? 'ring-1 ring-inset ring-nav-lembut' : 'ring-1 ring-inset ring-garis-kuat';
 </script>
 

@@ -127,7 +127,7 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
   >
     <RouterLink
       :to="{ name: listRoute }"
-      class="text-primer underline-offset-2 hover:underline"
+      class="text-tautan underline-offset-2 hover:underline"
     >
       Kembali ke daftar
     </RouterLink>
@@ -181,7 +181,7 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
         >
           <div
             class="h-full rounded-full"
-            :class="student.status === 'selesai' ? 'bg-sukses' : 'bg-primer'"
+            :class="student.status === 'selesai' ? 'bg-sukses' : 'bg-tautan'"
             :style="{ width: `${Math.round((data.progress.hariKe / data.progress.totalHari) * 100)}%` }"
           />
         </div>
@@ -323,7 +323,7 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
                       class="h-14 rounded-md p-1 align-top md:h-16 md:p-1.5"
                       :class="[
                         !c ? '' : c.record ? TONE_CELL[c.record.status] : c.weekend ? 'bg-permukaan-2/60 text-teks-samar' : 'text-teks-samar',
-                        c?.isToday ? 'ring-2 ring-inset ring-primer' : '',
+                        c?.isToday ? 'ring-2 ring-inset ring-tautan' : '',
                       ]"
                     >
                       <template v-if="c">
@@ -507,7 +507,7 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
                         aria-hidden="true"
                       >
                         <span
-                          class="block h-full rounded-full bg-primer"
+                          class="block h-full rounded-full bg-tautan"
                           :style="{ width: `${a.nilai}%` }"
                         />
                       </span>

@@ -124,7 +124,7 @@ const look = computed(() => {
         <RouterLink
           v-if="to"
           :to="to"
-          class="ml-auto inline-flex h-11 items-center text-sm font-medium text-primer underline-offset-2 hover:underline"
+          class="ml-auto inline-flex h-11 items-center text-sm font-medium text-tautan underline-offset-2 hover:underline"
         >
           {{ linkLabel }}
         </RouterLink>

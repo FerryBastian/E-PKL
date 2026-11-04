@@ -82,7 +82,7 @@ const nextStep = {
         </p>
         <a
           :href="certificateUrl(String(route.params.token))"
-          class="inline-flex h-11 items-center justify-center self-start rounded-md bg-primer px-4 text-sm font-semibold text-di-primer hover:bg-primer-hover"
+          class="inline-flex h-11 items-center justify-center self-start rounded-full bg-primer px-4 text-sm font-semibold text-di-primer hover:bg-primer-hover"
         >
           Unduh sertifikat (PDF)
         </a>

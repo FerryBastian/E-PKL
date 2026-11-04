@@ -3295,6 +3295,38 @@
         ]
       }
     },
+    "/api/v1/institution-messages/stream": {
+      "get": {
+        "tags": [
+          "institution-messages"
+        ],
+        "operationId": "getInstitutionMessagesStream",
+        "description": "Perlu login. Peran: admin, hrd.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin",
+          "hrd"
+        ]
+      }
+    },
     "/api/v1/interviews/{id}": {
       "patch": {
         "tags": [
@@ -5304,6 +5336,37 @@
           },
           "400": {
             "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "pemohon"
+        ]
+      }
+    },
+    "/api/v1/my/messages/stream": {
+      "get": {
+        "tags": [
+          "my/messages"
+        ],
+        "operationId": "getMyMessagesStream",
+        "description": "Perlu login. Peran: pemohon.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
           },
           "401": {
             "$ref": "#/components/responses/BelumLogin"

@@ -12,12 +12,13 @@ import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import PageIntro from '../../components/PageIntro.vue';
 import SelectInput from '../../components/SelectInput.vue';
+import SelectionBar from '../../components/SelectionBar.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
-import TextInput from '../../components/TextInput.vue';
 import { formatDate } from '../../lib/format';
 import { letterTypeLabels } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
@@ -29,7 +30,9 @@ const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useU
   ({ type, status, search, page, limit }) => listLetters({ type, status, search, page, limit, sort: '-createdAt' }),
   { params: { type: 'jenis', status: 'status', search: 'cari' } },
 );
-const searchText = ref(filters.value.search);
+const activeFilters = computed(() => (filters.value.type
+  ? [{ key: 'type', label: letterTypeLabels[filters.value.type] ?? 'Jenis surat terpilih' }]
+  : []));
 
 // Setujui dan kirim beberapa surat sekaligus. Hanya Draft dan Disetujui yang bisa dicentang; pilihan dilepas saat
 // barisnya tidak tampil lagi (pindah halaman, filter, atau surat sudah terkirim).
@@ -131,9 +134,7 @@ async function download(letter) {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro
-      description="Surat balasan, keterangan, pengembalian, dan perpanjangan dibuat otomatis dari alur peserta. Surat berstatus Draft perlu disetujui sebelum dikirim."
-    >
+    <PageIntro>
       <BaseButton @click="openPermohonan">
         Buat surat permohonan
       </BaseButton>
@@ -158,10 +159,13 @@ async function download(letter) {
         class="border-b border-garis"
         @update:model-value="apply({ status: $event })"
       />
-      <form
-        class="flex flex-col gap-4 border-b border-garis px-4 py-4 sm:flex-row sm:flex-wrap sm:items-end md:px-6"
-        role="search"
-        @submit.prevent="apply({ search: searchText.trim() })"
+      <ListToolbar
+        :search="filters.search"
+        search-label="Cari nomor, peserta, atau sekolah"
+        :active="activeFilters"
+        @update:search="apply({ search: $event })"
+        @remove="apply({ [$event]: '' })"
+        @clear="apply({ type: '' })"
       >
         <BaseField
           v-slot="field"
@@ -171,30 +175,10 @@ async function download(letter) {
             :id="field.id"
             :model-value="filters.type"
             :options="typeOptions"
-            class="sm:w-48"
             @update:model-value="apply({ type: $event })"
           />
         </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Cari nomor, peserta, atau sekolah"
-        >
-          <div class="flex gap-2">
-            <TextInput
-              :id="field.id"
-              v-model="searchText"
-              type="search"
-              class="sm:w-72"
-            />
-            <BaseButton
-              type="submit"
-              variant="secondary"
-            >
-              Cari
-            </BaseButton>
-          </div>
-        </BaseField>
-      </form>
+      </ListToolbar>
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
@@ -241,40 +225,21 @@ async function download(letter) {
             </li>
           </ul>
         </InlineAlert>
-        <div
+        <label
           v-if="pendingRows.length"
-          class="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-garis px-4 py-2 md:px-6"
-          :class="selected.length ? 'bg-primer-lembut' : ''"
+          class="flex cursor-pointer items-center border-b border-garis pl-1 pr-4 text-sm text-teks-lembut md:pl-3 md:pr-6"
         >
-          <label class="flex min-h-11 items-center gap-3 text-sm text-teks">
+          <span class="flex size-11 shrink-0 items-center justify-center">
             <input
               type="checkbox"
-              class="size-4 rounded-sm accent-primer"
+              class="size-4 rounded-sm accent-tautan"
               :checked="allChecked"
               :indeterminate="selected.length > 0 && !allChecked"
               @change="selected = $event.target.checked ? pendingRows.map((l) => l.id) : []"
             >
-            <span aria-live="polite">{{ selected.length ? `${selected.length} surat dipilih` : 'Pilih semua surat Draft dan Disetujui di halaman ini' }}</span>
-          </label>
-          <div
-            v-if="selected.length"
-            class="flex flex-wrap gap-2"
-          >
-            <BaseButton
-              compact
-              @click="openBulk"
-            >
-              Setujui dan kirim {{ selected.length }} surat
-            </BaseButton>
-            <BaseButton
-              compact
-              variant="text"
-              @click="selected = []"
-            >
-              Batal pilih
-            </BaseButton>
-          </div>
-        </div>
+          </span>
+          Pilih semua surat Draft dan Disetujui di halaman ini
+        </label>
         <ul class="divide-y divide-garis">
           <li
             v-for="(letter, i) in list.items"
@@ -290,7 +255,7 @@ async function download(letter) {
                 v-model="selected"
                 type="checkbox"
                 :value="letter.id"
-                class="size-4 rounded-sm accent-primer"
+                class="size-4 rounded-sm accent-tautan"
                 :aria-label="`Pilih surat ${letter.nomor}`"
               >
             </label>
@@ -353,6 +318,18 @@ async function download(letter) {
           noun="surat"
           @go="apply({ page: $event })"
         />
+        <SelectionBar
+          :count="selected.length"
+          noun="surat"
+          @clear="selected = []"
+        >
+          <BaseButton
+            compact
+            @click="openBulk"
+          >
+            Setujui dan kirim {{ selected.length }} surat
+          </BaseButton>
+        </SelectionBar>
       </template>
     </section>
     <BaseDialog

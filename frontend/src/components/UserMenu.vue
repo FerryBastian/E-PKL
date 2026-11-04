@@ -100,7 +100,7 @@ async function logout() {
             <input
               type="radio"
               name="tema"
-              class="size-4 accent-primer"
+              class="size-4 accent-tautan"
               :value="option.value"
               :checked="theme.preference === option.value"
               @change="theme.set(option.value)"

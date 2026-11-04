@@ -104,9 +104,9 @@ onBeforeUnmount(() => {
   observer?.disconnect();
 });
 
-const navButton = 'inline-flex h-11 items-center justify-center rounded-md px-4 text-sm font-medium transition-colors duration-150';
+const navButton = 'inline-flex h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors duration-150';
 const ghost = `${navButton} border border-nav-lembut text-nav-teks hover:bg-white/10`;
-const light = `${navButton} bg-nav-teks text-nav hover:bg-white`;
+const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
 const themeButton = 'inline-flex size-11 shrink-0 items-center justify-center rounded-md text-nav-teks hover:bg-white/10';
 </script>
 
@@ -114,7 +114,7 @@ const themeButton = 'inline-flex size-11 shrink-0 items-center justify-center ro
   <div class="flex min-h-dvh flex-col bg-dasar">
     <a
       href="#isi"
-      class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-md focus:bg-permukaan focus:px-4 focus:py-3 focus:text-primer"
+      class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-md focus:bg-permukaan focus:px-4 focus:py-3 focus:text-tautan"
     >Langsung ke isi halaman</a>
 
     <header
@@ -241,7 +241,7 @@ const themeButton = 'inline-flex size-11 shrink-0 items-center justify-center ro
             :href="company.profile.mapsUrl || undefined"
             target="_blank"
             rel="noopener"
-            class="mt-1 inline-flex max-w-sm text-sm text-nav-lembut underline-offset-2 hover:underline"
+            class="mt-1 inline-flex min-h-11 max-w-sm items-center text-sm text-nav-lembut underline-offset-2 hover:underline"
           >{{ company.profile.address }}</a>
         </div>
         <nav aria-label="Halaman ini">

@@ -250,7 +250,7 @@ const summary = computed(() => {
               :to="{ name: 'perpanjangan' }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ item.participant.nama }}, {{ item.participant.division.name }}</span>
+              <span class="text-sm font-medium text-tautan">{{ item.participant.nama }}, {{ item.participant.division.name }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">Sampai {{ formatDate(item.tanggalSelesaiBaru) }}</span>
             </RouterLink>
           </template>
@@ -272,7 +272,7 @@ const summary = computed(() => {
               :to="{ name: 'seleksi-detail', params: { id: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.application.school.name }}</span>
+              <span class="text-sm font-medium text-tautan">{{ item.nama }}, {{ item.application.school.name }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">Diajukan {{ formatDate(item.application.submittedAt) }}</span>
             </RouterLink>
           </template>
@@ -294,7 +294,7 @@ const summary = computed(() => {
               :to="{ name: 'seleksi-detail', params: { id: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.application.school.name }}</span>
+              <span class="text-sm font-medium text-tautan">{{ item.nama }}, {{ item.application.school.name }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">{{ nextInterview(item) ? `Interview ${formatDateTime(nextInterview(item))}` : 'Menunggu keputusan' }}</span>
             </RouterLink>
           </template>
@@ -316,7 +316,7 @@ const summary = computed(() => {
               :to="{ name: 'peserta-detail', params: { id: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.school.name }}</span>
+              <span class="text-sm font-medium text-tautan">{{ item.nama }}, {{ item.school.name }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">{{ item.documents.filter((x) => x.status === 'diunggah').length }} dokumen baru</span>
             </RouterLink>
           </template>
@@ -338,7 +338,7 @@ const summary = computed(() => {
               :to="{ name: 'peserta-detail', params: { id: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.school.name }}</span>
+              <span class="text-sm font-medium text-tautan">{{ item.nama }}, {{ item.school.name }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">Mulai PKL {{ formatDate(item.tanggalMasuk) }}</span>
             </RouterLink>
           </template>
@@ -359,7 +359,7 @@ const summary = computed(() => {
               :to="{ name: 'kebutuhan-detail', params: { id: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ requestTitle(item) }}, {{ item.jumlah }} peserta</span>
+              <span class="text-sm font-medium text-tautan">{{ requestTitle(item) }}, {{ item.jumlah }} peserta</span>
               <span class="font-mono text-sm text-teks-lembut">{{ item.nomor }}</span>
             </RouterLink>
           </template>
@@ -380,7 +380,7 @@ const summary = computed(() => {
               :to="{ name: 'kebutuhan-detail', params: { id: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ requestTitle(item) }}, {{ item.jumlah }} peserta</span>
+              <span class="text-sm font-medium text-tautan">{{ requestTitle(item) }}, {{ item.jumlah }} peserta</span>
               <span class="text-sm tabular-nums text-teks-lembut">Mulai {{ formatDate(item.periodeMulai) }}</span>
             </RouterLink>
           </template>
@@ -402,7 +402,7 @@ const summary = computed(() => {
               :to="{ name: 'penilaian-detail', params: { participantId: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.division.name }}</span>
+              <span class="text-sm font-medium text-tautan">{{ item.nama }}, {{ item.division.name }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">Nilai {{ item.evaluation.nilaiAkhir }}, selesai {{ formatDate(item.tanggalSelesai) }}</span>
             </RouterLink>
           </template>
@@ -424,7 +424,7 @@ const summary = computed(() => {
               :to="{ name: 'rolling-detail', params: { id: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ changeLabel(item) }}</span>
+              <span class="text-sm font-medium text-tautan">{{ changeLabel(item) }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">{{ item.fromDivision.name }} → {{ item.toDivision.name }}</span>
             </RouterLink>
           </template>
@@ -446,7 +446,7 @@ const summary = computed(() => {
               :to="{ name: 'absensi', query: { periode: item.periode } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">Cut-off {{ formatDate(item.dari) }} sampai {{ formatDate(item.sampai) }}</span>
+              <span class="text-sm font-medium text-tautan">Cut-off {{ formatDate(item.dari) }} sampai {{ formatDate(item.sampai) }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">{{ item.peserta }} peserta</span>
             </RouterLink>
           </template>
@@ -468,7 +468,7 @@ const summary = computed(() => {
               :to="{ name: 'sekolah-detail', params: { id: item.school.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ item.school.name }}</span>
+              <span class="text-sm font-medium text-tautan">{{ item.school.name }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">Diunggah {{ formatDate(item.createdAt) }}</span>
             </RouterLink>
           </template>
@@ -490,7 +490,7 @@ const summary = computed(() => {
               :to="{ name: 'pesan-instansi-detail', params: { id: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:gap-4 md:px-6"
             >
-              <span class="min-w-0 truncate text-sm"><span class="font-medium text-primer">{{ item.school.name }}</span><span class="text-teks-lembut">: {{ item.pesanTerakhir?.isi }}</span></span>
+              <span class="min-w-0 truncate text-sm"><span class="font-medium text-tautan">{{ item.school.name }}</span><span class="text-teks-lembut">: {{ item.pesanTerakhir?.isi }}</span></span>
               <span class="shrink-0 text-sm tabular-nums text-teks-lembut">{{ formatDateTime(item.lastMessageAt) }}</span>
             </RouterLink>
           </template>
@@ -512,7 +512,7 @@ const summary = computed(() => {
               :to="{ name: 'sekolah-detail', params: { id: item.school.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ item.school.name }}</span>
+              <span class="text-sm font-medium text-tautan">{{ item.school.name }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">Berakhir {{ formatDate(item.tanggalBerakhir) }}, {{ item.sisaHari }} hari lagi</span>
             </RouterLink>
           </template>
@@ -556,7 +556,7 @@ const summary = computed(() => {
               :to="{ name: 'perpanjangan' }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ item.participant.nama }}, {{ item.participant.division.name }}</span>
+              <span class="text-sm font-medium text-tautan">{{ item.participant.nama }}, {{ item.participant.division.name }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">Sampai {{ formatDate(item.tanggalSelesaiBaru) }}</span>
             </RouterLink>
           </template>
@@ -578,7 +578,7 @@ const summary = computed(() => {
               :to="{ name: 'rolling-detail', params: { id: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ changeLabel(item) }}</span>
+              <span class="text-sm font-medium text-tautan">{{ changeLabel(item) }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">{{ item.fromDivision.name }} → {{ item.toDivision.name }}</span>
             </RouterLink>
           </template>
@@ -600,7 +600,7 @@ const summary = computed(() => {
               :to="{ name: 'peserta-divisi-detail', params: { id: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.school.name }}</span>
+              <span class="text-sm font-medium text-tautan">{{ item.nama }}, {{ item.school.name }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">Selesai {{ formatDate(item.tanggalSelesai) }}</span>
             </RouterLink>
           </template>
@@ -622,7 +622,7 @@ const summary = computed(() => {
               :to="{ name: 'penilaian-detail', params: { participantId: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ item.nama }}, {{ item.school.name }}</span>
+              <span class="text-sm font-medium text-tautan">{{ item.nama }}, {{ item.school.name }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">Selesai {{ formatDate(item.tanggalSelesai) }}</span>
             </RouterLink>
           </template>
@@ -644,7 +644,7 @@ const summary = computed(() => {
               :to="{ name: 'penilaian-detail', params: { participantId: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ item.nama }}</span>
+              <span class="text-sm font-medium text-tautan">{{ item.nama }}</span>
               <span class="line-clamp-2 text-sm text-teks-lembut">Catatan HRD: {{ item.evaluation.reviewNote }}</span>
             </RouterLink>
           </template>
@@ -665,7 +665,7 @@ const summary = computed(() => {
               :to="{ name: 'kebutuhan-detail', params: { id: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ item.nomor }}, {{ item.jumlah }} peserta</span>
+              <span class="text-sm font-medium text-tautan">{{ item.nomor }}, {{ item.jumlah }} peserta</span>
               <span class="line-clamp-2 text-sm text-teks-lembut">Catatan HRD: {{ item.reviewNote }}</span>
             </RouterLink>
           </template>
@@ -686,7 +686,7 @@ const summary = computed(() => {
               :to="{ name: 'kebutuhan-detail', params: { id: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
             >
-              <span class="text-sm font-medium text-primer">{{ requestTitle(item) }}, {{ item.jumlah }} peserta</span>
+              <span class="text-sm font-medium text-tautan">{{ requestTitle(item) }}, {{ item.jumlah }} peserta</span>
               <span class="text-sm tabular-nums text-teks-lembut">Diubah {{ formatDate(item.updatedAt) }}</span>
             </RouterLink>
           </template>

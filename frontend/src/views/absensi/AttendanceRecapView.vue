@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import ChevronLeft from '@carbon/icons/es/chevron--left/20';
 import ChevronRight from '@carbon/icons/es/chevron--right/20';
 import { getRecap, validateRecap } from '../../api/attendance';
@@ -10,11 +11,11 @@ import BaseField from '../../components/BaseField.vue';
 import DetailOutlet from '../../components/DetailOutlet.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
-import PageIntro from '../../components/PageIntro.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
-import TextInput from '../../components/TextInput.vue';
 import { formatDate, formatDateTime } from '../../lib/format';
+import { openRow } from '../../lib/row-link';
 import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
@@ -25,13 +26,9 @@ import { useToastStore } from '../../stores/toast';
 // Nama peserta membuka detail absensi (modal).
 const auth = useAuthStore();
 const toast = useToastStore();
+const router = useRouter();
 const isStaff = auth.hasRole('admin', 'hrd');
 const isInstitution = auth.hasRole('pemohon');
-const intro = isStaff
-  ? 'Rekap absensi dari DBIS per periode cut-off. Total = worktime terjadwal − lost time. Validasi periode yang sudah berakhir sebagai acuan uang saku.'
-  : isInstitution
-    ? `Rekap absensi siswa ${auth.user?.school?.name ?? 'instansi Anda'} dari DBIS per periode cut-off. Buka nama siswa untuk melihat absensi hariannya.`
-    : 'Rekap absensi peserta divisi Anda dari DBIS per periode cut-off. Buka nama peserta untuk melihat absensi hariannya.';
 const LIMIT = 20;
 
 const { filters, list, pageCount, offset, load, apply } = useUrlList(
@@ -42,7 +39,6 @@ const { filters, list, pageCount, offset, load, apply } = useUrlList(
   { params: { periode: 'periode', divisionId: 'divisi', search: 'cari' }, limit: LIMIT },
 );
 const recap = computed(() => list.value.meta?.recap);
-const searchText = ref(filters.value.search);
 
 const divisions = ref([]);
 onMounted(async () => {
@@ -53,6 +49,9 @@ onMounted(async () => {
     divisions.value = [];
   }
 });
+const activeFilters = computed(() => (isStaff && filters.value.divisionId
+  ? [{ key: 'divisionId', label: divisions.value.find((d) => d.value === filters.value.divisionId)?.label ?? 'Divisi terpilih' }]
+  : []));
 
 // Periode dipilih per bulan akhir cut-off; daftar pilihan 12 periode ke belakang dari periode yang tampil.
 const shift = (periode, n) => {
@@ -107,19 +106,24 @@ async function validate() {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro :description="intro" />
-
     <section
       aria-label="Rekap absensi"
       class="min-w-0 rounded-lg border border-garis bg-permukaan"
     >
-      <div class="flex flex-col gap-4 border-b border-garis px-4 py-4 md:px-6 lg:flex-row lg:flex-wrap lg:items-end">
-        <div class="flex flex-col gap-1.5">
-          <span
-            id="label-periode"
-            class="text-sm font-medium text-teks-lembut"
-          >Periode</span>
-          <div class="flex items-center gap-2">
+      <ListToolbar
+        :search="filters.search"
+        search-label="Cari nama atau kode peserta"
+        :active="activeFilters"
+        @update:search="apply({ search: $event })"
+        @remove="apply({ [$event]: '' })"
+        @clear="apply({ divisionId: '' })"
+      >
+        <template #end>
+          <div class="flex items-center gap-2 max-sm:w-full">
+            <span
+              id="label-periode"
+              class="sr-only"
+            >Periode</span>
             <button
               type="button"
               class="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-garis-kuat bg-permukaan text-teks hover:bg-permukaan-2 disabled:opacity-40"
@@ -134,7 +138,7 @@ async function validate() {
               :model-value="recap?.periode ?? ''"
               :options="periodOptions"
               aria-labelledby="label-periode"
-              class="w-56"
+              class="min-w-0 flex-1 sm:w-56 sm:flex-none"
               @update:model-value="goPeriode"
             />
             <button
@@ -147,45 +151,24 @@ async function validate() {
               <AppIcon :icon="ChevronRight" />
             </button>
           </div>
-        </div>
-        <BaseField
+        </template>
+        <template
           v-if="isStaff"
-          v-slot="field"
-          label="Divisi"
-        >
-          <SelectInput
-            :id="field.id"
-            :model-value="filters.divisionId"
-            :options="[{ value: '', label: 'Semua divisi' }, ...divisions]"
-            class="lg:w-56"
-            @update:model-value="apply({ periode: filters.periode, divisionId: $event, search: filters.search })"
-          />
-        </BaseField>
-        <form
-          role="search"
-          @submit.prevent="apply({ periode: filters.periode, divisionId: filters.divisionId, search: searchText.trim() })"
+          #default
         >
           <BaseField
             v-slot="field"
-            label="Cari nama atau kode peserta"
+            label="Divisi"
           >
-            <div class="flex gap-2">
-              <TextInput
-                :id="field.id"
-                v-model="searchText"
-                type="search"
-                class="lg:w-64"
-              />
-              <BaseButton
-                type="submit"
-                variant="secondary"
-              >
-                Cari
-              </BaseButton>
-            </div>
+            <SelectInput
+              :id="field.id"
+              :model-value="filters.divisionId"
+              :options="[{ value: '', label: 'Semua divisi' }, ...divisions]"
+              @update:model-value="apply({ divisionId: $event })"
+            />
           </BaseField>
-        </form>
-      </div>
+        </template>
+      </ListToolbar>
 
       <StateMessage
         v-if="list.state === 'loading' && !recap"
@@ -270,6 +253,7 @@ async function validate() {
               >{{ CODES[key].short }}</span>
               {{ CODES[key].label }}
             </li>
+            <li>Total = worktime terjadwal − lost time</li>
           </ul>
         </div>
 
@@ -355,7 +339,8 @@ async function validate() {
               <tr
                 v-for="(row, i) in list.items"
                 :key="row.id"
-                class="align-middle"
+                class="cursor-pointer align-middle"
+                @click="openRow($event, () => router.push({ name: 'absensi-detail', params: { id: row.id } }))"
               >
                 <td class="sticky left-0 z-10 border-b border-garis bg-permukaan px-3 py-2 text-right tabular-nums text-teks-lembut">
                   {{ offset + i + 1 }}
@@ -366,7 +351,7 @@ async function validate() {
                 >
                   <RouterLink
                     :to="{ name: 'absensi-detail', params: { id: row.id } }"
-                    class="font-medium text-primer underline-offset-2 hover:underline"
+                    class="font-medium text-tautan underline-offset-2 hover:underline"
                   >
                     {{ row.nama }}
                   </RouterLink>

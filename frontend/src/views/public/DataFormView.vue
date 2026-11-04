@@ -287,7 +287,7 @@ async function submit() {
               v-model="form.hubunganPemilik"
               type="radio"
               value="sendiri"
-              class="size-4 accent-primer"
+              class="size-4 accent-tautan"
             >
             Rekening saya sendiri
           </label>
@@ -296,7 +296,7 @@ async function submit() {
               v-model="form.hubunganPemilik"
               type="radio"
               value="orang_tua"
-              class="size-4 accent-primer"
+              class="size-4 accent-tautan"
             >
             Rekening orang tua
           </label>
@@ -350,7 +350,7 @@ async function submit() {
             :id="ids.persetujuanWali"
             v-model="form.persetujuanWali"
             type="checkbox"
-            class="mt-1 size-4 shrink-0 rounded-sm accent-primer"
+            class="mt-1 size-4 shrink-0 rounded-sm accent-tautan"
             :aria-invalid="errors.persetujuanWali ? 'true' : undefined"
             :aria-describedby="errors.persetujuanWali ? 'd-persetujuan-error' : undefined"
           >

@@ -1,23 +1,27 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { listPublicDivisions, listQuotas, quotaFilters } from '../../api/public';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import QuotaCard from '../../components/QuotaCard.vue';
 import SchoolApplicationDialog from '../../components/SchoolApplicationDialog.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
-import TextInput from '../../components/TextInput.vue';
 import { formatNumber } from '../../lib/format';
 import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
 
+// Semua lowongan yang dibuka. Pengunjung melihatnya tanpa login di kerangka situs publik; instansi yang sudah masuk melihat
+// isi yang sama di dalam aplikasi (/cari-lowongan).
+const route = useRoute();
+const inApp = computed(() => route.meta.layout === 'app');
 const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   ({ majorId, divisionId, search, page, limit }) => listQuotas({ majorId, divisionId, search, page, limit }),
   { params: { majorId: 'jurusan', divisionId: 'divisi', search: 'cari' }, limit: 12 },
 );
-const searchText = ref(filters.value.search);
 const auth = useAuthStore();
 
 const options = ref({ divisions: [], majors: [] });
@@ -36,32 +40,56 @@ onMounted(async () => {
     // Tanpa pilihan filter, daftar dan pencarian tetap bisa dipakai.
   }
 });
+const labelIn = (items, value, fallback) => items.find((o) => o.value === value)?.label ?? fallback;
+const activeFilters = computed(() => [
+  filters.value.majorId && { key: 'majorId', label: labelIn(options.value.majors, filters.value.majorId, 'Jurusan terpilih') },
+  filters.value.divisionId && { key: 'divisionId', label: labelIn(options.value.divisions, filters.value.divisionId, 'Divisi terpilih') },
+].filter(Boolean));
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
-    <p class="max-w-prose text-base text-teks-lembut">
-      Daftar penempatan PKL yang sedang menerima pendaftaran. Sekolah atau kampus mendaftarkan siswanya; instansi yang belum memiliki MOU tetap bisa mendaftar, dan MOU diselesaikan bersama HRD sebelum peserta diterima.
-    </p>
-    <p
-      v-if="!auth.isAuthenticated"
-      class="max-w-prose text-base text-teks-lembut"
+  <div
+    class="flex flex-col gap-4 lg:gap-6"
+    :class="inApp ? '' : 'mx-auto w-full max-w-6xl px-4 py-8 md:px-6 lg:px-8 lg:py-12'"
+  >
+    <header
+      v-if="!inApp"
+      class="flex flex-col gap-3"
     >
-      Pendaftaran dilakukan oleh sekolah atau kampus.
       <RouterLink
-        :to="{ name: 'masuk' }"
-        class="inline-flex min-h-11 items-center text-primer underline underline-offset-2"
+        :to="{ name: 'beranda-publik' }"
+        class="inline-flex min-h-11 items-center self-start text-sm text-tautan underline-offset-2 hover:underline"
       >
-        Masuk dengan Google
-      </RouterLink> sebagai perwakilan instansi untuk mendaftarkan siswa.
-    </p>
+        Beranda
+      </RouterLink>
+      <h1 class="text-3xl font-extrabold leading-tight lg:text-5xl">
+        Semua lowongan PKL
+      </h1>
+      <p
+        v-if="!auth.isAuthenticated"
+        class="max-w-prose text-base text-teks-lembut lg:text-lg"
+      >
+        Pendaftaran dilakukan oleh sekolah atau kampus, bukan oleh siswa langsung.
+        <RouterLink
+          :to="{ name: 'masuk' }"
+          class="inline-flex min-h-11 items-center text-tautan underline underline-offset-2"
+        >
+          Masuk sebagai instansi
+        </RouterLink>
+        untuk mendaftarkan siswa.
+      </p>
+    </header>
 
-    <form
-      class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
-      role="search"
-      @submit.prevent="apply({ search: searchText.trim() })"
-    >
-      <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-[1fr_1fr_1.5fr]">
+    <div class="rounded-lg border border-garis bg-permukaan">
+      <ListToolbar
+        class="!border-b-0"
+        :search="filters.search"
+        search-label="Cari divisi, workshop, atau jurusan"
+        :active="activeFilters"
+        @update:search="apply({ search: $event })"
+        @remove="apply({ [$event]: '' })"
+        @clear="apply({ majorId: '', divisionId: '' })"
+      >
         <BaseField
           v-slot="field"
           label="Jurusan"
@@ -84,38 +112,19 @@ onMounted(async () => {
             @update:model-value="apply({ divisionId: $event })"
           />
         </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Cari divisi, workshop, atau jurusan"
-          class="md:col-span-2 lg:col-span-1"
-        >
-          <div class="flex gap-2">
-            <TextInput
-              :id="field.id"
-              v-model="searchText"
-              type="search"
-            />
-            <BaseButton
-              type="submit"
-              variant="secondary"
-            >
-              Cari
-            </BaseButton>
-          </div>
-        </BaseField>
-      </div>
-    </form>
+      </ListToolbar>
+    </div>
 
-    <section aria-label="Kuota PKL yang dibuka">
+    <section aria-label="Daftar lowongan PKL">
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
-        message="Memuat kuota yang dibuka…"
+        message="Memuat lowongan yang dibuka…"
       />
       <StateMessage
         v-else-if="list.state === 'error'"
         kind="error"
-        message="Daftar kuota tidak dapat dimuat. Periksa koneksi lalu coba lagi."
+        message="Daftar lowongan tidak dapat dimuat. Periksa koneksi lalu coba lagi."
       >
         <BaseButton
           variant="secondary"
@@ -130,7 +139,7 @@ onMounted(async () => {
       >
         <StateMessage
           kind="empty"
-          :message="hasFilter ? 'Tidak ada kuota yang cocok dengan filter ini.' : 'Belum ada kuota PKL yang dibuka saat ini. Halaman ini diperbarui saat HRD membuka kuota baru.'"
+          :message="hasFilter ? 'Tidak ada lowongan yang cocok dengan filter ini.' : 'Belum ada lowongan PKL yang dibuka saat ini. Lowongan baru tampil di sini begitu HRD membukanya.'"
         >
           <BaseButton
             v-if="hasFilter"
@@ -143,7 +152,7 @@ onMounted(async () => {
       </div>
       <template v-else>
         <p class="mb-3 text-sm text-teks-lembut">
-          {{ formatNumber(list.total) }} kuota dibuka
+          {{ formatNumber(list.total) }} lowongan dibuka
         </p>
         <div class="grid gap-4 md:grid-cols-2 lg:gap-6 xl:grid-cols-3">
           <QuotaCard
@@ -159,7 +168,7 @@ onMounted(async () => {
             :page="filters.page"
             :page-count="pageCount"
             :total="list.total"
-            noun="kuota"
+            noun="lowongan"
             @go="apply({ page: $event })"
           />
         </div>

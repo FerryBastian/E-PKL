@@ -1,14 +1,14 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { listAuditLogs } from '../../api/audit';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
-import PageIntro from '../../components/PageIntro.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
-import { formatDateTime } from '../../lib/format';
+import { formatDate, formatDateTime } from '../../lib/format';
 import { roleLabels } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 
@@ -17,10 +17,7 @@ const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useU
   ({ entity, from, to, search, page, limit }) => listAuditLogs({ entity, from, to, search, page, limit, sort: '-createdAt' }),
   { params: { entity: 'data', from: 'dari', to: 'sampai', search: 'cari' }, limit: LIMIT },
 );
-const searchText = ref(filters.value.search);
-// Di HP filter dilipat supaya daftar langsung terlihat; mulai 768px selalu tampil.
-const filtersOpen = ref(false);
-const activeFilters = computed(() => ['entity', 'from', 'to', 'search'].filter((key) => filters.value[key]).length);
+const clearPanel = () => apply({ entity: '', from: '', to: '' });
 
 // Nama tabel di audit log dibahasakan; `link` membuka halaman data bila ada.
 const entities = {
@@ -49,6 +46,11 @@ const actionLabels = {
   switch_account: 'Superadmin demo memakai akun ini', switch_back: 'Superadmin demo kembali ke akunnya',
 };
 const entityLabel = (entry) => entities[entry.entity]?.label ?? entry.entity;
+const activeFilters = computed(() => [
+  filters.value.entity && { key: 'entity', label: entityLabel(filters.value) },
+  filters.value.from && { key: 'from', label: `Dari ${formatDate(filters.value.from)}` },
+  filters.value.to && { key: 'to', label: `Sampai ${formatDate(filters.value.to)}` },
+].filter(Boolean));
 const entityLink = (entry) => entities[entry.entity]?.link?.(entry) || null;
 const actionLabel = (action) => actionLabels[action] ?? action;
 
@@ -69,31 +71,17 @@ const actor = (entry) => (entry.user ? `${entry.user.name} (${roleLabels[entry.u
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro
-      description="Catatan setiap perubahan data penting: siapa, kapan, nilai lama dan baru, serta alasannya."
-    />
-
     <section
       aria-label="Audit log"
       class="rounded-lg border border-garis bg-permukaan"
     >
-      <div class="flex items-center justify-between gap-3 border-b border-garis px-4 py-3 md:hidden">
-        <span class="text-sm text-teks-lembut">{{ activeFilters ? `${activeFilters} filter aktif` : 'Tanpa filter tambahan' }}</span>
-        <BaseButton
-          variant="secondary"
-          :aria-expanded="filtersOpen ? 'true' : 'false'"
-          aria-controls="filter-daftar"
-          @click="filtersOpen = !filtersOpen"
-        >
-          {{ filtersOpen ? 'Tutup filter' : 'Filter dan cari' }}
-        </BaseButton>
-      </div>
-      <form
-        id="filter-daftar"
-        class="gap-4 border-b border-garis px-4 py-4 md:grid sm:grid-cols-2 lg:grid-cols-4 md:px-6"
-        :class="filtersOpen ? 'grid' : 'hidden'"
-        role="search"
-        @submit.prevent="apply({ search: searchText.trim() })"
+      <ListToolbar
+        :search="filters.search"
+        search-label="Cari tindakan atau alasan"
+        :active="activeFilters"
+        @update:search="apply({ search: $event })"
+        @remove="apply({ [$event]: '' })"
+        @clear="clearPanel"
       >
         <BaseField
           v-slot="field"
@@ -130,25 +118,7 @@ const actor = (entry) => (entry.user ? `${entry.user.name} (${roleLabels[entry.u
             @update:model-value="apply({ to: $event })"
           />
         </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Cari tindakan atau alasan"
-        >
-          <div class="flex gap-2">
-            <TextInput
-              :id="field.id"
-              v-model="searchText"
-              type="search"
-            />
-            <BaseButton
-              type="submit"
-              variant="secondary"
-            >
-              Cari
-            </BaseButton>
-          </div>
-        </BaseField>
-      </form>
+      </ListToolbar>
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
@@ -198,7 +168,7 @@ const actor = (entry) => (entry.user ? `${entry.user.name} (${roleLabels[entry.u
                 <RouterLink
                   v-if="entityLink(entry)"
                   :to="entityLink(entry)"
-                  class="inline-flex min-h-11 items-center text-primer underline-offset-2 hover:underline md:min-h-0"
+                  class="inline-flex min-h-11 items-center text-tautan underline-offset-2 hover:underline md:min-h-0"
                 >
                   {{ entityLabel(entry) }} #{{ entry.entityId }}
                 </RouterLink>
@@ -221,7 +191,7 @@ const actor = (entry) => (entry.user ? `${entry.user.name} (${roleLabels[entry.u
                 v-if="changes(entry).length"
                 class="text-sm"
               >
-                <summary class="inline-flex min-h-11 cursor-pointer items-center text-primer md:min-h-0 md:py-1">
+                <summary class="inline-flex min-h-11 cursor-pointer items-center text-tautan md:min-h-0 md:py-1">
                   Lihat {{ changes(entry).length }} nilai yang tercatat
                 </summary>
                 <dl class="mt-2 grid gap-x-4 gap-y-1 rounded-md bg-permukaan-2 p-3 sm:grid-cols-[minmax(8rem,auto)_1fr]">

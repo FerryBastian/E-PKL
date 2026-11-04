@@ -322,7 +322,7 @@ async function confirmDelete() {
                     <button
                       v-if="mou.file"
                       type="button"
-                      class="inline-flex min-h-11 items-center gap-1.5 text-left text-primer underline-offset-2 hover:underline md:min-h-0"
+                      class="inline-flex min-h-11 items-center gap-1.5 text-left text-tautan underline-offset-2 hover:underline md:min-h-0"
                       :disabled="downloading === mou.file.id"
                       @click="download(mou.file)"
                     >
@@ -432,7 +432,7 @@ async function confirmDelete() {
                   :to="{ name: 'proposal-mou-detail', params: { id: proposal.id } }"
                   class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-permukaan-2 md:px-6"
                 >
-                  <span class="font-medium text-primer">{{ proposal.judul }}</span>
+                  <span class="font-medium text-tautan">{{ proposal.judul }}</span>
                   <StatusChip :value="proposal.status" />
                 </RouterLink>
               </li>

@@ -279,7 +279,7 @@ async function download(file) {
             <button
               v-if="m.file"
               type="button"
-              class="inline-flex min-h-11 items-center gap-1.5 self-start text-left text-sm text-primer underline-offset-2 hover:underline"
+              class="inline-flex min-h-11 items-center gap-1.5 self-start text-left text-sm text-tautan underline-offset-2 hover:underline"
               :disabled="downloading === m.file.id"
               @click="download(m.file)"
             >

@@ -1,7 +1,9 @@
 <script setup>
 import { computed } from 'vue';
+import { useRouter } from 'vue-router';
 import StatusChip from '../../components/StatusChip.vue';
 import { formatDate } from '../../lib/format';
+import { openRow } from '../../lib/row-link';
 
 // Baris Penilaian: kartu di HP, tabel mulai 768px. Dipakai daftar biasa dan isi kelompok divisi. Dengan `selectable`
 // (fungsi baris → boolean) muncul kotak centang untuk verifikasi massal; pilihan dipegang induk lewat v-model:selected.
@@ -11,6 +13,7 @@ const props = defineProps({
   selectable: { type: Function, default: null },
 });
 const selected = defineModel('selected', { type: Array, default: () => [] });
+const router = useRouter();
 const selectableRows = computed(() => (props.selectable ? props.items.filter(props.selectable) : []));
 const allChecked = computed(() => selectableRows.value.length > 0 && selected.value.length === selectableRows.value.length);
 function toggleAll(checked) {
@@ -34,7 +37,7 @@ const place = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(',
           v-model="selected"
           type="checkbox"
           :value="p.id"
-          class="size-5 rounded-sm accent-primer"
+          class="size-5 rounded-sm accent-tautan"
           :aria-label="`Pilih ${p.nama}`"
         >
       </label>
@@ -56,7 +59,7 @@ const place = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(',
           <StatusChip :value="p.statusPenilaian" />
           <span class="text-sm tabular-nums text-teks-lembut">{{ p.evaluation ? `Nilai ${p.evaluation.nilaiAkhir}` : '' }}</span>
         </span>
-        <span class="font-medium text-primer">{{ p.nama }}</span>
+        <span class="font-medium text-tautan">{{ p.nama }}</span>
         <span class="text-sm text-teks-lembut">{{ p.school.name }}</span>
         <span class="text-sm text-teks-lembut">{{ place(p) }}, selesai {{ formatDate(p.tanggalSelesai) }}</span>
       </RouterLink>
@@ -74,7 +77,7 @@ const place = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(',
             <input
               v-if="selectableRows.length"
               type="checkbox"
-              class="size-4 rounded-sm accent-primer"
+              class="size-4 rounded-sm accent-tautan"
               :checked="allChecked"
               :indeterminate="selected.length > 0 && !allChecked"
               aria-label="Pilih semua nilai yang siap diverifikasi di halaman ini"
@@ -133,15 +136,30 @@ const place = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(',
         <tr
           v-for="(p, i) in items"
           :key="p.id"
-          class="align-top hover:bg-permukaan-2"
+          class="cursor-pointer align-top"
+          :class="selected.includes(p.id) ? 'bg-primer-lembut' : 'hover:bg-permukaan-2'"
+          @click="openRow($event, () => router.push({ name: 'penilaian-detail', params: { participantId: p.id } }))"
         >
+          <td
+            v-if="selectable"
+            class="px-3 py-2"
+          >
+            <input
+              v-if="selectable(p)"
+              v-model="selected"
+              type="checkbox"
+              :value="p.id"
+              class="size-4 rounded-sm accent-tautan"
+              :aria-label="`Pilih ${p.nama}`"
+            >
+          </td>
           <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
             {{ offset + i + 1 }}
           </td>
           <td class="px-3 py-2">
             <RouterLink
               :to="{ name: 'penilaian-detail', params: { participantId: p.id } }"
-              class="font-medium text-primer underline-offset-2 hover:underline"
+              class="font-medium text-tautan underline-offset-2 hover:underline"
             >
               {{ p.nama }}
             </RouterLink>

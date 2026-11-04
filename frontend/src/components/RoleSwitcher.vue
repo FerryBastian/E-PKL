@@ -134,7 +134,7 @@ const itemClass = 'flex min-h-11 w-full items-center justify-between gap-3 round
           </p>
           <button
             type="button"
-            class="self-start font-medium text-primer underline underline-offset-2"
+            class="self-start font-medium text-tautan underline underline-offset-2"
             @click="load"
           >
             Coba lagi
@@ -152,7 +152,7 @@ const itemClass = 'flex min-h-11 w-full items-center justify-between gap-3 round
             <AppIcon
               v-if="!switched"
               :icon="Checkmark"
-              class="shrink-0 text-primer"
+              class="shrink-0 text-tautan"
             />
           </button>
           <section
@@ -180,7 +180,7 @@ const itemClass = 'flex min-h-11 w-full items-center justify-between gap-3 round
               <AppIcon
                 v-if="u.id === auth.user.id"
                 :icon="Checkmark"
-                class="shrink-0 text-primer"
+                class="shrink-0 text-tautan"
               />
             </button>
           </section>

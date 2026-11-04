@@ -220,7 +220,7 @@ async function save(andSubmit) {
               v-model="form.jenis"
               type="radio"
               value="rutin"
-              class="mt-1 size-4 accent-primer"
+              class="mt-1 size-4 accent-tautan"
             >
             <span>Rutin <span class="block text-sm text-teks-lembut">Kebutuhan berulang. PIC diingatkan 14 hari sebelum peserta selesai agar pengganti direkrut tepat waktu.</span></span>
           </label>
@@ -229,7 +229,7 @@ async function save(andSubmit) {
               v-model="form.jenis"
               type="radio"
               value="tambahan"
-              class="mt-1 size-4 accent-primer"
+              class="mt-1 size-4 accent-tautan"
             >
             <span>Tambahan <span class="block text-sm text-teks-lembut">Kebutuhan sekali waktu, tanpa pengingat.</span></span>
           </label>

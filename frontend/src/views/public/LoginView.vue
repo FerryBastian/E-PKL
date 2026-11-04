@@ -124,7 +124,7 @@ async function submit() {
         </BaseField>
         <RouterLink
           :to="{ name: 'lupa-kata-sandi' }"
-          class="-mt-1 inline-flex min-h-11 items-center self-end text-sm text-primer underline-offset-2 hover:underline"
+          class="-mt-1 inline-flex min-h-11 items-center self-end text-sm text-tautan underline-offset-2 hover:underline"
         >
           Lupa kata sandi?
         </RouterLink>

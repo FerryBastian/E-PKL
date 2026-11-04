@@ -24,7 +24,7 @@ const limit = 20;
 const ENDED = ['mengundurkan_diri', 'dikembalikan'];
 const order = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai', ...ENDED];
 const counts = computed(() => order.filter((s) => props.group.statusCounts[s])
-  .map((s) => ({ status: s, text: `${formatNumber(props.group.statusCounts[s])} ${statusLabel(s)}` })));
+  .map((s) => `${formatNumber(props.group.statusCounts[s])} ${statusLabel(s)}`).join(', '));
 const enrolled = computed(() => Object.entries(props.group.statusCounts).filter(([s]) => !ENDED.includes(s)).reduce((sum, [, n]) => sum + n, 0));
 const ready = computed(() => enrolled.value - props.group.belumSiap);
 const days = computed(() => daysLeft(props.group.tanggalMasuk));
@@ -68,32 +68,22 @@ function go(next) {
 <template>
   <GroupSection v-model:open="open">
     <template #header>
-      <span class="grid gap-x-6 gap-y-2 lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <span class="flex min-w-0 flex-col gap-1">
-          <span class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <span class="grid items-center gap-x-6 gap-y-2 lg:grid-cols-[minmax(0,1fr)_16rem]">
+        <span class="flex min-w-0 flex-col gap-0.5">
+          <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span class="text-base font-semibold text-teks">Masuk {{ formatDateLong(group.tanggalMasuk) }}</span>
             <span
-              class="text-sm tabular-nums"
-              :class="urgent ? 'font-medium text-warn' : 'text-teks-lembut'"
-            >{{ when }}</span>
+              v-if="group.dokumenMenunggu"
+              class="rounded-full bg-warn-latar px-2.5 py-0.5 text-sm font-semibold tabular-nums text-warn"
+            >{{ formatNumber(group.dokumenMenunggu) }} perlu verifikasi dokumen</span>
           </span>
-          <span class="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
-            <span
-              v-for="c in counts"
-              :key="c.status"
-              :class="['menunggu_data', 'data_lengkap'].includes(c.status) ? 'text-teks' : 'text-teks-lembut'"
-            >{{ c.text }}</span>
-          </span>
-          <span
-            v-if="group.dokumenMenunggu"
-            class="text-sm text-teks"
-          >
-            {{ group.dokumenMenunggu }} peserta punya dokumen menunggu verifikasi
+          <span class="text-sm tabular-nums text-teks-lembut">
+            <span :class="urgent ? 'font-medium text-warn' : ''">{{ when }}</span><template v-if="counts">, {{ counts }}</template>
           </span>
         </span>
         <span
           v-if="enrolled"
-          class="flex flex-col gap-2 self-start"
+          class="flex flex-col gap-1.5"
         >
           <span
             class="text-sm tabular-nums"

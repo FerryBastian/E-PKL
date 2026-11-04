@@ -1,6 +1,8 @@
 <script setup>
+import { useRouter } from 'vue-router';
 import StatusChip from '../../components/StatusChip.vue';
 import { formatDate, formatPeriod } from '../../lib/format';
+import { openRow } from '../../lib/row-link';
 
 // Baris Master Data: kartu di HP, tabel mulai 768px. Dipakai daftar biasa dan isi kelompok angkatan; di kelompok
 // (`cohort`) tanggal masuk sudah ada di kepala kelompok, jadi kolom periode hanya menyebut tanggal selesai.
@@ -9,6 +11,7 @@ defineProps({
   offset: { type: Number, default: 0 },
   cohort: { type: Boolean, default: false },
 });
+const router = useRouter();
 
 const place = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(', ');
 const docProgress = (p) => {
@@ -37,7 +40,7 @@ const docProgress = (p) => {
           <StatusChip :value="p.status" />
           <span class="font-mono text-sm text-teks-lembut">{{ p.kodePeserta }}</span>
         </span>
-        <span class="font-medium text-primer">{{ p.nama }}</span>
+        <span class="font-medium text-tautan">{{ p.nama }}</span>
         <span class="text-sm text-teks-lembut">{{ p.school.name }}</span>
         <span class="text-sm text-teks-lembut">{{ place(p) }}<template v-if="!cohort">, {{ formatPeriod(p.tanggalMasuk, p.tanggalSelesai) }}</template></span>
         <span class="text-sm text-teks">{{ docProgress(p) }}</span>
@@ -90,7 +93,8 @@ const docProgress = (p) => {
         <tr
           v-for="(p, i) in items"
           :key="p.id"
-          class="align-top hover:bg-permukaan-2"
+          class="cursor-pointer align-top hover:bg-permukaan-2"
+          @click="openRow($event, () => router.push({ name: 'peserta-detail', params: { id: p.id } }))"
         >
           <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
             {{ offset + i + 1 }}
@@ -101,7 +105,7 @@ const docProgress = (p) => {
           <td class="sticky left-0 bg-permukaan px-3 py-2">
             <RouterLink
               :to="{ name: 'peserta-detail', params: { id: p.id } }"
-              class="font-medium text-primer underline-offset-2 hover:underline"
+              class="font-medium text-tautan underline-offset-2 hover:underline"
             >
               {{ p.nama }}
             </RouterLink>

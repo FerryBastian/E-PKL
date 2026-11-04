@@ -120,7 +120,7 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
                   class="absolute left-4 top-3 text-sm tabular-nums text-teks-samar"
                   aria-hidden="true"
                 >{{ i + 1 }}</span>
-                <span class="text-sm font-medium text-primer">{{ placement(r) }}</span>
+                <span class="text-sm font-medium text-tautan">{{ placement(r) }}</span>
                 <span class="text-sm tabular-nums text-teks">{{ r.terisi }} dari {{ r.jumlah }} terisi</span>
                 <span class="text-sm tabular-nums text-teks-lembut">Batas daftar {{ formatDate(r.batasPendaftaran) }}</span>
               </RouterLink>
@@ -182,7 +182,7 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
                       :to="{ name: 'kebutuhan-detail', params: { id: r.id } }"
                       class="group flex min-h-11 flex-col justify-center"
                     >
-                      <span class="font-medium text-primer underline-offset-2 group-hover:underline">{{ placement(r) }}</span>
+                      <span class="font-medium text-tautan underline-offset-2 group-hover:underline">{{ placement(r) }}</span>
                       <span
                         v-if="r.nomor"
                         class="font-mono text-xs text-teks-lembut"
@@ -212,7 +212,7 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
             Menampilkan {{ s.kuota.items.length }} kebutuhan dengan batas pendaftaran terdekat.
             <RouterLink
               :to="{ name: 'kebutuhan', query: { status: 'dibuka' } }"
-              class="text-primer underline underline-offset-2"
+              class="text-tautan underline underline-offset-2"
             >
               Lihat semua kebutuhan dibuka
             </RouterLink>
@@ -293,7 +293,7 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
                   :to="{ name: 'peserta-detail', params: { id: p.id } }"
                   class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
                 >
-                  <span class="text-sm font-medium text-primer">{{ p.nama }}, {{ placement(p) }}</span>
+                  <span class="text-sm font-medium text-tautan">{{ p.nama }}, {{ placement(p) }}</span>
                   <span class="text-sm tabular-nums text-teks-lembut">{{ formatDate(p.tanggalSelesai) }}, {{ daysLeft(p.sisaHari) }}</span>
                 </RouterLink>
               </li>
@@ -305,7 +305,7 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
               Menampilkan {{ s.akanSelesai.items.length }} yang paling dekat. Daftar lengkap ada di
               <RouterLink
                 :to="{ name: 'laporan' }"
-                class="text-primer underline underline-offset-2"
+                class="text-tautan underline underline-offset-2"
               >
                 Data PKL
               </RouterLink>.
@@ -342,7 +342,7 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
                   :to="{ name: 'sekolah-detail', params: { id: m.school.id } }"
                   class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
                 >
-                  <span class="text-sm font-medium text-primer">{{ m.school.name }}</span>
+                  <span class="text-sm font-medium text-tautan">{{ m.school.name }}</span>
                   <span
                     class="text-sm tabular-nums"
                     :class="m.sisaHari <= 30 ? 'font-medium text-warn' : 'text-teks-lembut'"
@@ -453,7 +453,7 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
               <p class="border-t border-garis px-4 py-3 md:px-6">
                 <RouterLink
                   :to="{ name: 'pesan-keluar', query: { status: 'failed' } }"
-                  class="inline-flex min-h-11 items-center text-sm text-primer underline underline-offset-2"
+                  class="inline-flex min-h-11 items-center text-sm text-tautan underline underline-offset-2"
                 >
                   Buka Pesan keluar untuk mengirim ulang
                 </RouterLink>

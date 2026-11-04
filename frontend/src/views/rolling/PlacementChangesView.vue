@@ -18,6 +18,7 @@ import StatusTabs from '../../components/StatusTabs.vue';
 import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { formatDate } from '../../lib/format';
+import { openRow } from '../../lib/row-link';
 import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
@@ -124,7 +125,7 @@ async function submit() {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro description="Usulan pindah penempatan (rolling) dan peminjaman sementara (perbantuan) peserta. Setiap usulan disetujui divisi tertuju lalu HRD.">
+    <PageIntro>
       <BaseButton @click="openCreate()">
         Ajukan rolling atau perbantuan
       </BaseButton>
@@ -209,7 +210,7 @@ async function submit() {
                   class="text-sm text-warn"
                 >Menunggu Anda</span>
               </span>
-              <span class="font-medium text-primer">{{ c.participant.nama }}</span>
+              <span class="font-medium text-tautan">{{ c.participant.nama }}</span>
               <span class="text-sm text-teks-lembut">{{ placeOf(c.fromDivision, c.fromWorkshop) }} → {{ placeOf(c.toDivision, c.toWorkshop) }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">{{ period(c) }}</span>
             </RouterLink>
@@ -261,7 +262,8 @@ async function submit() {
               <tr
                 v-for="(c, i) in list.items"
                 :key="c.id"
-                class="align-top hover:bg-permukaan-2"
+                class="cursor-pointer align-top hover:bg-permukaan-2"
+                @click="openRow($event, () => router.push({ name: 'rolling-detail', params: { id: c.id } }))"
               >
                 <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
                   {{ offset + i + 1 }}
@@ -276,7 +278,7 @@ async function submit() {
                 <td class="px-3 py-2">
                   <RouterLink
                     :to="{ name: 'rolling-detail', params: { id: c.id } }"
-                    class="font-medium text-primer underline-offset-2 hover:underline"
+                    class="font-medium text-tautan underline-offset-2 hover:underline"
                   >
                     {{ c.participant.nama }}
                   </RouterLink>
@@ -333,7 +335,7 @@ async function submit() {
               v-model="form.jenis"
               type="radio"
               value="rolling"
-              class="mt-1 size-4 accent-primer"
+              class="mt-1 size-4 accent-tautan"
             >
             <span>Rolling <span class="block text-sm text-teks-lembut">{{ isStaff ? 'Pindah penempatan permanen.' : 'Pindahkan peserta divisi Anda ke divisi atau workshop lain.' }} Disetujui divisi tujuan lalu HRD.</span></span>
           </label>
@@ -342,7 +344,7 @@ async function submit() {
               v-model="form.jenis"
               type="radio"
               value="perbantuan"
-              class="mt-1 size-4 accent-primer"
+              class="mt-1 size-4 accent-tautan"
             >
             <span>Perbantuan <span class="block text-sm text-teks-lembut">{{ isStaff ? 'Peserta dipinjam sementara oleh divisi lain.' : 'Minta bantuan peserta dari divisi lain untuk sementara.' }} Disetujui divisi asal peserta lalu HRD.</span></span>
           </label>

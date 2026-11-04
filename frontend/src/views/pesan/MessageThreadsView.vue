@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Chat from '@carbon/icons/es/chat/20';
 import { listThreads } from '../../api/messages';
@@ -8,6 +8,7 @@ import BaseButton from '../../components/BaseButton.vue';
 import ListPager from '../../components/ListPager.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
+import { subscribeChat } from '../../lib/chat-events';
 import { dateKey, formatClock, formatDate } from '../../lib/format';
 import { today } from '../../lib/today';
 import { useUrlList } from '../../lib/use-url-list';
@@ -25,6 +26,11 @@ const { filters, list, pageCount, load } = useUrlList(
   ({ status, search, page, limit, sort }) => listThreads({ status, search, page, limit, sort }),
   { params: { status: 'status', search: 'cari' }, sort: '-lastMessageAt', limit: 30 },
 );
+// Daftar ikut diperbarui lewat SSE, termasuk saat belum ada percakapan yang terbuka.
+let stopEvents = null;
+onMounted(() => { stopEvents = subscribeChat(true, () => load({ quiet: true })); });
+onBeforeUnmount(() => stopEvents());
+
 const searchText = ref(filters.value.search);
 // Filter selalu kembali ke rute daftar, karena filter di belakang percakapan yang terbuka dibekukan (useUrlList).
 function applyFilters(change) {
@@ -91,8 +97,8 @@ function when(value) {
             v-for="o in statusOptions"
             :key="o.value"
             type="button"
-            class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors duration-150"
-            :class="filters.status === o.value ? 'bg-primer-lembut text-primer' : 'text-teks-lembut hover:bg-permukaan-2 hover:text-teks'"
+            class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors duration-150 lg:h-9"
+            :class="filters.status === o.value ? 'bg-primer-lembut text-tautan' : 'text-teks-lembut hover:bg-permukaan-2 hover:text-teks'"
             :aria-pressed="filters.status === o.value"
             @click="applyFilters({ status: o.value })"
           >
@@ -141,7 +147,7 @@ function when(value) {
               :aria-current="activeId === t.id ? 'true' : undefined"
             >
               <span
-                class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-permukaan-2 text-sm font-semibold text-primer"
+                class="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-permukaan-2 text-sm font-semibold text-tautan"
                 aria-hidden="true"
               >{{ initials(t.school.name) }}</span>
               <span class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -152,7 +158,7 @@ function when(value) {
                   >{{ t.school.name }}</span>
                   <span
                     class="shrink-0 text-xs tabular-nums"
-                    :class="waiting(t) ? 'font-semibold text-primer' : 'text-teks-lembut'"
+                    :class="waiting(t) ? 'font-semibold text-tautan' : 'text-teks-lembut'"
                   >{{ when(t.lastMessageAt) }}</span>
                 </span>
                 <span class="flex items-center gap-2">
@@ -162,7 +168,7 @@ function when(value) {
                   >{{ preview(t) }}</span>
                   <span
                     v-if="waiting(t)"
-                    class="size-2.5 shrink-0 rounded-full bg-primer"
+                    class="size-2.5 shrink-0 rounded-full bg-tautan"
                     aria-hidden="true"
                   />
                 </span>
@@ -201,7 +207,7 @@ function when(value) {
           class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center"
         >
           <span
-            class="inline-flex size-12 items-center justify-center rounded-full bg-permukaan-2 text-primer"
+            class="inline-flex size-12 items-center justify-center rounded-full bg-permukaan-2 text-tautan"
             aria-hidden="true"
           ><AppIcon :icon="Chat" /></span>
           <p class="max-w-sm text-base text-teks-lembut">

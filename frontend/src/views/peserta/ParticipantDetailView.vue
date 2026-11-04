@@ -333,7 +333,7 @@ async function saveEnd() {
                   </span>
                   <button
                     type="button"
-                    class="inline-flex min-h-11 items-center gap-1.5 self-start text-left text-sm text-primer underline-offset-2 hover:underline md:min-h-0"
+                    class="inline-flex min-h-11 items-center gap-1.5 self-start text-left text-sm text-tautan underline-offset-2 hover:underline md:min-h-0"
                     @click="download(doc.file)"
                   >
                     <AppIcon :icon="Download" />
@@ -444,7 +444,7 @@ async function saveEnd() {
               <dd>
                 <RouterLink
                   :to="{ name: 'seleksi-detail', params: { id: p.applicant.id } }"
-                  class="inline-flex min-h-11 items-center font-mono text-sm text-primer underline-offset-2 hover:underline md:min-h-0"
+                  class="inline-flex min-h-11 items-center font-mono text-sm text-tautan underline-offset-2 hover:underline md:min-h-0"
                 >
                   {{ p.applicant.noRegistrasiPeserta }}
                 </RouterLink>
@@ -788,7 +788,7 @@ async function saveEnd() {
               v-model="ending.status"
               type="radio"
               value="dikembalikan"
-              class="mt-1 size-4 accent-primer"
+              class="mt-1 size-4 accent-tautan"
             >
             <span>Dikembalikan ke sekolah <span class="block text-sm text-teks-lembut">Surat pengembalian dibuat sebagai draft untuk diperiksa lalu dikirim.</span></span>
           </label>
@@ -797,7 +797,7 @@ async function saveEnd() {
               v-model="ending.status"
               type="radio"
               value="mengundurkan_diri"
-              class="mt-1 size-4 accent-primer"
+              class="mt-1 size-4 accent-tautan"
             >
             <span>Mengundurkan diri</span>
           </label>

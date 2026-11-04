@@ -7,6 +7,7 @@ import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import PageIntro from '../../components/PageIntro.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
@@ -28,7 +29,7 @@ const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useU
   ({ role, search, page, limit, sort }) => listUsers({ role, search, page, limit, sort }),
   { params: { role: 'peran', search: 'cari' }, sort: 'name' },
 );
-const searchText = ref(filters.value.search);
+const activeFilters = computed(() => (filters.value.role ? [{ key: 'role', label: roleLabels[filters.value.role] ?? filters.value.role }] : []));
 
 const divisions = ref([]);
 const workshops = ref([]);
@@ -128,9 +129,7 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
       {{ actionError }}
     </InlineAlert>
 
-    <PageIntro
-      description="Akun HRD, Divisi, Admin, dan Sekolah. Akun baru menerima tautan untuk membuat kata sandi sendiri."
-    >
+    <PageIntro>
       <BaseButton
         @click="openCreate"
       >
@@ -142,10 +141,13 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
       aria-label="Daftar pengguna"
       class="rounded-lg border border-garis bg-permukaan"
     >
-      <form
-        class="flex flex-col gap-4 border-b border-garis px-4 py-4 sm:flex-row sm:flex-wrap sm:items-end md:px-6"
-        role="search"
-        @submit.prevent="apply({ search: searchText.trim() })"
+      <ListToolbar
+        :search="filters.search"
+        search-label="Cari nama atau email"
+        :active="activeFilters"
+        @update:search="apply({ search: $event })"
+        @remove="apply({ [$event]: '' })"
+        @clear="apply({ role: '' })"
       >
         <BaseField
           v-slot="field"
@@ -155,30 +157,10 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
             :id="field.id"
             :model-value="filters.role"
             :options="[{ value: '', label: 'Semua peran' }, ...roleOptions]"
-            class="sm:w-44"
             @update:model-value="apply({ role: $event })"
           />
         </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Cari nama atau email"
-        >
-          <div class="flex gap-2">
-            <TextInput
-              :id="field.id"
-              v-model="searchText"
-              type="search"
-              class="sm:w-64"
-            />
-            <BaseButton
-              type="submit"
-              variant="secondary"
-            >
-              Cari
-            </BaseButton>
-          </div>
-        </BaseField>
-      </form>
+      </ListToolbar>
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
@@ -453,7 +435,7 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
               v-model="form.isActive"
               type="radio"
               :value="true"
-              class="size-4 accent-primer"
+              class="size-4 accent-tautan"
             >
             Aktif
           </label>
@@ -462,7 +444,7 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
               v-model="form.isActive"
               type="radio"
               :value="false"
-              class="size-4 accent-primer"
+              class="size-4 accent-tautan"
             >
             Nonaktif, pengguna langsung keluar dari semua perangkat
           </label>

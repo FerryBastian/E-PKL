@@ -67,7 +67,7 @@ watch(() => route.fullPath, closeDrawer);
           compact
         />
         <!-- Di HP bilah atas memuat Menu, Kembali, dan beberapa ikon, jadi judul boleh dua baris alih-alih terpotong. -->
-        <h1 class="min-w-0 flex-1 text-lg font-semibold leading-tight max-md:line-clamp-2 md:truncate md:text-2xl">
+        <h1 class="min-w-0 flex-1 text-lg font-bold leading-tight max-md:line-clamp-2 md:truncate md:text-2xl">
           {{ title }}
         </h1>
         <OutboxAlert v-if="auth.hasRole('admin', 'hrd')" />

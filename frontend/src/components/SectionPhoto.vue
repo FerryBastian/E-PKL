@@ -8,14 +8,14 @@ defineProps({
 });
 
 const photo = {
-  dasar: 'opacity-[0.22]',
-  permukaan: 'opacity-[0.2]',
+  dasar: 'opacity-[0.16]',
+  permukaan: 'opacity-[0.15]',
   nav: 'opacity-40 grayscale mix-blend-luminosity',
 };
 const veil = {
   dasar: 'bg-gradient-to-br from-dasar via-dasar/85 to-dasar/10',
   permukaan: 'bg-gradient-to-br from-permukaan via-permukaan/85 to-permukaan/10',
-  nav: 'bg-gradient-to-r from-nav via-nav/80 to-nav/20',
+  nav: 'bg-gradient-to-r from-nav via-nav/80 to-nav/70 lg:to-nav/20',
 };
 </script>
 

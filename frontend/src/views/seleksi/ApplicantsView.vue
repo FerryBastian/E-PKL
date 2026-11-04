@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { listApplicantGroups, listApplicants } from '../../api/applicants';
 import { listMajors } from '../../api/references';
 import { listRequests } from '../../api/requests';
@@ -8,14 +9,15 @@ import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
-import PageIntro from '../../components/PageIntro.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
 import TextInput from '../../components/TextInput.vue';
 import ViewToggle from '../../components/ViewToggle.vue';
-import { formatDate, formatDateTime } from '../../lib/format';
+import { formatDate, formatDateTime, formatMonth } from '../../lib/format';
+import { openRow } from '../../lib/row-link';
 import { statusLabel } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 import ApplicantGroup from './ApplicantGroup.vue';
@@ -31,14 +33,11 @@ const grouped = computed(() => filters.value.view !== 'semua');
 const views = [{ value: '', label: 'Per kuota' }, { value: 'semua', label: 'Semua pelamar' }];
 const filterKeys = ['status', 'requestId', 'schoolId', 'majorId', 'periode', 'search'];
 const hasFilter = computed(() => filterKeys.some((key) => filters.value[key]));
-const searchText = ref(filters.value.search);
-function clear() {
-  searchText.value = '';
-  apply(Object.fromEntries(filterKeys.map((key) => [key, ''])));
-}
-// Di HP filter dilipat supaya daftar langsung terlihat; mulai 768px selalu tampil.
-const filtersOpen = ref(false);
-const activeFilters = computed(() => ['requestId', 'schoolId', 'majorId', 'periode', 'search'].filter((key) => filters.value[key]).length);
+const router = useRouter();
+const panelKeys = ['requestId', 'schoolId', 'majorId', 'periode'];
+const clearPanel = () => apply(Object.fromEntries(panelKeys.map((key) => [key, ''])));
+const clear = () => apply(Object.fromEntries(filterKeys.map((key) => [key, ''])));
+const labelIn = (items, value, fallback) => items.find((o) => o.value === value)?.label ?? fallback;
 
 const statusOptions = ['pengajuan_masuk', 'interview', 'diterima', 'ditolak'].map((v) => ({ value: v, label: statusLabel(v) }));
 const options = ref({ quotas: [], schools: [], majors: [] });
@@ -60,6 +59,13 @@ onMounted(async () => {
   }
 });
 
+const activeFilters = computed(() => [
+  filters.value.requestId && { key: 'requestId', label: labelIn(options.value.quotas, filters.value.requestId, 'Kuota terpilih') },
+  filters.value.schoolId && { key: 'schoolId', label: labelIn(options.value.schools, filters.value.schoolId, 'Sekolah terpilih') },
+  filters.value.majorId && { key: 'majorId', label: labelIn(options.value.majors, filters.value.majorId, 'Jurusan terpilih') },
+  filters.value.periode && { key: 'periode', label: `Mulai ${formatMonth(filters.value.periode)}` },
+].filter(Boolean));
+
 // Kelompok yang terbuka tetap terpasang saat daftar dimuat ulang diam-diam (setelah modal detail atau aksi massal ditutup).
 const refreshKey = ref(0);
 function refresh() {
@@ -73,10 +79,6 @@ const place = (a) => [a.application.request.division.name, a.application.request
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro
-      description="Master List Pengajuan: pelamar dari sekolah dan kampus, dikelompokkan per kuota. Kuota yang masih punya pelamar menunggu ada di atas. Centang beberapa pelamar untuk menjadwalkan interview atau menolak sekaligus."
-    />
-
     <section
       aria-label="Master List Pengajuan"
       class="rounded-lg border border-garis bg-permukaan"
@@ -90,30 +92,22 @@ const place = (a) => [a.application.request.division.name, a.application.request
           class="min-w-0"
           @update:model-value="apply({ status: $event })"
         />
-        <ViewToggle
-          :model-value="filters.view"
-          :options="views"
-          @update:model-value="apply({ view: $event })"
-        />
       </div>
-      <div class="flex items-center justify-between gap-3 border-b border-garis px-4 py-3 md:hidden">
-        <span class="text-sm text-teks-lembut">{{ activeFilters ? `${activeFilters} filter aktif` : 'Tanpa filter tambahan' }}</span>
-        <BaseButton
-          variant="secondary"
-          :aria-expanded="filtersOpen ? 'true' : 'false'"
-          aria-controls="filter-daftar"
-          @click="filtersOpen = !filtersOpen"
-        >
-          {{ filtersOpen ? 'Tutup filter' : 'Filter dan cari' }}
-        </BaseButton>
-      </div>
-      <form
-        id="filter-daftar"
-        class="gap-4 border-b border-garis px-4 py-4 md:grid sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.4fr)] md:px-6"
-        :class="filtersOpen ? 'grid' : 'hidden'"
-        role="search"
-        @submit.prevent="apply({ search: searchText.trim() })"
+      <ListToolbar
+        :search="filters.search"
+        search-label="Cari nama, nomor, atau NISN"
+        :active="activeFilters"
+        @update:search="apply({ search: $event })"
+        @remove="apply({ [$event]: '' })"
+        @clear="clearPanel"
       >
+        <template #end>
+          <ViewToggle
+            :model-value="filters.view"
+            :options="views"
+            @update:model-value="apply({ view: $event })"
+          />
+        </template>
         <BaseField
           v-slot="field"
           label="Kuota"
@@ -158,25 +152,7 @@ const place = (a) => [a.application.request.division.name, a.application.request
             @update:model-value="apply({ periode: $event })"
           />
         </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Cari nama, nomor, atau NISN"
-        >
-          <div class="flex gap-2">
-            <TextInput
-              :id="field.id"
-              v-model="searchText"
-              type="search"
-            />
-            <BaseButton
-              type="submit"
-              variant="secondary"
-            >
-              Cari
-            </BaseButton>
-          </div>
-        </BaseField>
-      </form>
+      </ListToolbar>
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
@@ -248,7 +224,7 @@ const place = (a) => [a.application.request.division.name, a.application.request
                 <StatusChip :value="a.status" />
                 <span class="text-sm tabular-nums text-teks-lembut">{{ formatDate(a.application.submittedAt) }}</span>
               </span>
-              <span class="font-medium text-primer">{{ a.nama }}</span>
+              <span class="font-medium text-tautan">{{ a.nama }}</span>
               <span class="text-sm text-teks-lembut">{{ a.application.school.name }}, {{ a.major.name }}</span>
               <span class="text-sm text-teks-lembut">{{ place(a) }}</span>
               <span
@@ -310,7 +286,8 @@ const place = (a) => [a.application.request.division.name, a.application.request
               <tr
                 v-for="(a, i) in list.items"
                 :key="a.id"
-                class="align-top hover:bg-permukaan-2"
+                class="cursor-pointer align-top hover:bg-permukaan-2"
+                @click="openRow($event, () => router.push({ name: 'seleksi-detail', params: { id: a.id } }))"
               >
                 <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
                   {{ offset + i + 1 }}
@@ -324,7 +301,7 @@ const place = (a) => [a.application.request.division.name, a.application.request
                 <td class="sticky left-0 bg-permukaan px-3 py-2">
                   <RouterLink
                     :to="{ name: 'seleksi-detail', params: { id: a.id } }"
-                    class="font-medium text-primer underline-offset-2 hover:underline"
+                    class="font-medium text-tautan underline-offset-2 hover:underline"
                   >
                     {{ a.nama }}
                   </RouterLink>

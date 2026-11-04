@@ -6,6 +6,7 @@
   "workspaces": ["frontend", "backend"],
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\"",
+    "online": "APP_BASE_URL=https://outhouse-denatured-hunting.ngrok-free.dev concurrently -k -n api,web,ngrok \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\" \"ngrok http 5190 --url=https://outhouse-denatured-hunting.ngrok-free.dev --log=stdout\"",
     "build": "npm run build --workspace=frontend",
     "lint": "npm run lint --workspace=frontend && npm run lint --workspace=backend"
   },

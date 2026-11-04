@@ -6,9 +6,11 @@ import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import PageIntro from '../../components/PageIntro.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
+import StatusTabs from '../../components/StatusTabs.vue';
 import TextInput from '../../components/TextInput.vue';
 import { formatDateTime, formatNumber } from '../../lib/format';
 import { statusLabel } from '../../lib/status';
@@ -17,7 +19,8 @@ import { useOutboxStore } from '../../stores/outbox';
 import { useToastStore } from '../../stores/toast';
 
 const LIMIT = 20;
-const statusOptions = ['pending', 'sent', 'failed'];
+const statusValues = ['pending', 'sent', 'failed'];
+const statusOptions = statusValues.map((value) => ({ value, label: statusLabel(value) }));
 
 const auth = useAuthStore();
 const toast = useToastStore();
@@ -27,11 +30,10 @@ const router = useRouter();
 
 // Filter disimpan di query URL, jadi tautan dari beranda (?status=failed) dan tombol kembali tetap berfungsi.
 const filters = computed(() => ({
-  status: statusOptions.includes(route.query.status) ? route.query.status : '',
+  status: statusValues.includes(route.query.status) ? route.query.status : '',
   search: typeof route.query.cari === 'string' ? route.query.cari : '',
   page: Math.max(1, Number(route.query.halaman) || 1),
 }));
-const searchText = ref(filters.value.search);
 const hasFilter = computed(() => Boolean(filters.value.status || filters.value.search));
 
 const list = ref({ state: 'loading', items: [], total: 0 });
@@ -50,10 +52,7 @@ async function load() {
     list.value = { state: 'error', items: [], total: 0 };
   }
 }
-watch(filters, () => {
-  searchText.value = filters.value.search;
-  load();
-}, { immediate: true });
+watch(filters, () => load(), { immediate: true });
 
 function applyFilters(next) {
   const merged = { ...filters.value, ...next };
@@ -121,11 +120,8 @@ const emptyMessage = computed(() => {
       {{ actionError }}
     </InlineAlert>
 
-    <PageIntro
-      description="Semua email dan pesan DBIS yang dikirim sistem beserta status pengirimannya. Pesan yang gagal setelah tiga percobaan bisa dikirim ulang dari sini."
-    >
+    <PageIntro v-if="auth.user.role === 'admin'">
       <BaseButton
-        v-if="auth.user.role === 'admin'"
         @click="openTestDialog"
       >
         Kirim email uji coba
@@ -136,53 +132,18 @@ const emptyMessage = computed(() => {
       aria-label="Daftar pesan keluar"
       class="rounded-lg border border-garis bg-permukaan"
     >
-      <form
-        class="flex flex-col gap-4 border-b border-garis px-4 py-4 sm:flex-row sm:flex-wrap sm:items-end md:px-6"
-        role="search"
-        @submit.prevent="applyFilters({ search: searchText.trim(), page: 1 })"
-      >
-        <BaseField
-          v-slot="field"
-          label="Status"
-        >
-          <select
-            :id="field.id"
-            :value="filters.status"
-            class="h-11 w-full rounded-md border border-garis-kuat bg-permukaan px-3 text-base text-teks sm:w-44"
-            @change="applyFilters({ status: $event.target.value, page: 1 })"
-          >
-            <option value="">
-              Semua status
-            </option>
-            <option
-              v-for="value in statusOptions"
-              :key="value"
-              :value="value"
-            >
-              {{ statusLabel(value) }}
-            </option>
-          </select>
-        </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Cari penerima atau subjek"
-        >
-          <div class="flex gap-2">
-            <TextInput
-              :id="field.id"
-              v-model="searchText"
-              type="search"
-              class="sm:w-64"
-            />
-            <BaseButton
-              type="submit"
-              variant="secondary"
-            >
-              Cari
-            </BaseButton>
-          </div>
-        </BaseField>
-      </form>
+      <StatusTabs
+        :model-value="filters.status"
+        :options="statusOptions"
+        label="Saring menurut status"
+        class="border-b border-garis"
+        @update:model-value="applyFilters({ status: $event, page: 1 })"
+      />
+      <ListToolbar
+        :search="filters.search"
+        search-label="Cari penerima atau subjek"
+        @update:search="applyFilters({ search: $event, page: 1 })"
+      />
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"

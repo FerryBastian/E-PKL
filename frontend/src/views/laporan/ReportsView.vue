@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { listDivisions } from '../../api/references';
 import { downloadReport, listReport } from '../../api/reports';
 import { listSchools } from '../../api/schools';
@@ -7,17 +8,20 @@ import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import TextInput from '../../components/TextInput.vue';
 import { formatCutoffPeriod, formatDate, formatNumber } from '../../lib/format';
+import { openRow } from '../../lib/row-link';
 import { statusLabel } from '../../lib/status';
 import { today } from '../../lib/today';
 import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
 
 const auth = useAuthStore();
+const router = useRouter();
 const isStaff = auth.hasRole('admin', 'hrd');
 const thisYear = Number(today().slice(0, 4));
 // Periode cut-off yang sedang berjalan (26 bulan ini ke atas sudah masuk periode bulan depan).
@@ -33,7 +37,6 @@ const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useU
   }),
   { params: { jenis: 'jenis', tahun: 'tahun', periode: 'periode', divisionId: 'divisi', schoolId: 'sekolah', status: 'status', search: 'cari' }, limit: 50 },
 );
-const searchText = ref(filters.value.search);
 const kind = computed(() => filters.value.jenis || 'berjalan');
 const params = computed(() => ({
   year: filters.value.tahun || thisYear, period: filters.value.periode || currentPeriod,
@@ -60,6 +63,15 @@ onMounted(async () => {
   }
 });
 
+// Jenis dan periode selalu terbuka karena menentukan laporan yang tampil; hanya penyaring lanjutan yang dilipat dan jadi chip.
+const clearPanel = () => apply({ divisionId: '', schoolId: '', status: '' });
+const labelIn = (items, value, fallback) => items.find((o) => o.value === value)?.label ?? fallback;
+const activeFilters = computed(() => [
+  filters.value.divisionId && { key: 'divisionId', label: labelIn(options.value.divisions, filters.value.divisionId, 'Divisi terpilih') },
+  filters.value.schoolId && { key: 'schoolId', label: labelIn(options.value.schools, filters.value.schoolId, 'Sekolah terpilih') },
+  filters.value.status && { key: 'status', label: statusLabel(filters.value.status) },
+].filter(Boolean));
+
 const downloadError = ref('');
 const downloading = ref('');
 async function download(format) {
@@ -77,141 +89,125 @@ async function download(format) {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <form
-      class="grid gap-4 rounded-lg border border-garis bg-permukaan p-4 sm:grid-cols-2 lg:grid-cols-4 md:p-6"
-      role="search"
-      @submit.prevent="apply({ search: searchText.trim() })"
-    >
-      <BaseField
-        v-slot="field"
-        label="Jenis data"
-      >
-        <SelectInput
-          :id="field.id"
-          :model-value="kind"
-          :options="[{ value: 'berjalan', label: 'PKL Berjalan (tahunan)' }, { value: 'kunci', label: 'PKL Kunci (cut-off)' }]"
-          @update:model-value="apply({ jenis: $event === 'berjalan' ? '' : $event })"
-        />
-      </BaseField>
-      <BaseField
-        v-if="kind === 'berjalan'"
-        v-slot="field"
-        label="Tahun"
-      >
-        <SelectInput
-          :id="field.id"
-          :model-value="String(params.year)"
-          :options="yearOptions"
-          @update:model-value="apply({ tahun: $event })"
-        />
-      </BaseField>
-      <BaseField
-        v-else
-        v-slot="field"
-        label="Periode (bulan akhir)"
-        hint="Periode Februari = 26 Januari sampai 25 Februari."
-      >
-        <TextInput
-          :id="field.id"
-          :model-value="params.period"
-          type="month"
-          :described-by="field.describedBy"
-          @update:model-value="$event && apply({ periode: $event })"
-        />
-      </BaseField>
-      <BaseField
-        v-if="isStaff"
-        v-slot="field"
-        label="Divisi"
-      >
-        <SelectInput
-          :id="field.id"
-          :model-value="filters.divisionId"
-          :options="[{ value: '', label: 'Semua divisi' }, ...options.divisions]"
-          @update:model-value="apply({ divisionId: $event })"
-        />
-      </BaseField>
-      <BaseField
-        v-if="isStaff"
-        v-slot="field"
-        label="Sekolah"
-      >
-        <SelectInput
-          :id="field.id"
-          :model-value="filters.schoolId"
-          :options="[{ value: '', label: 'Semua sekolah' }, ...options.schools]"
-          @update:model-value="apply({ schoolId: $event })"
-        />
-      </BaseField>
-      <BaseField
-        v-slot="field"
-        label="Status"
-      >
-        <SelectInput
-          :id="field.id"
-          :model-value="filters.status"
-          :options="statusOptions"
-          @update:model-value="apply({ status: $event })"
-        />
-      </BaseField>
-      <BaseField
-        v-slot="field"
-        label="Cari nama atau kode"
-      >
-        <div class="flex gap-2">
-          <TextInput
-            :id="field.id"
-            v-model="searchText"
-            type="search"
-          />
-          <BaseButton
-            type="submit"
-            variant="secondary"
-          >
-            Cari
-          </BaseButton>
-        </div>
-      </BaseField>
-    </form>
-
-    <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-      <h2 class="text-lg font-semibold">
-        {{ heading }}
-        <span
-          v-if="list.state === 'ready'"
-          class="font-normal tabular-nums text-teks-lembut"
-        >({{ formatNumber(list.total) }} peserta)</span>
-      </h2>
-      <div class="flex flex-col gap-2 sm:flex-row">
-        <BaseButton
-          variant="secondary"
-          :loading="downloading === 'xlsx'"
-          loading-text="Menyiapkan…"
-          @click="download('xlsx')"
-        >
-          Unduh Excel
-        </BaseButton>
-        <BaseButton
-          variant="secondary"
-          :loading="downloading === 'csv'"
-          loading-text="Menyiapkan…"
-          @click="download('csv')"
-        >
-          Unduh CSV
-        </BaseButton>
-      </div>
-    </div>
-    <InlineAlert
-      v-if="downloadError"
-      tone="bahaya"
-    >
-      {{ downloadError }}
-    </InlineAlert>
-
     <section
       :aria-label="heading || 'Data PKL'"
       class="rounded-lg border border-garis bg-permukaan"
     >
+      <div class="grid gap-4 border-b border-garis px-4 py-4 sm:grid-cols-2 lg:grid-cols-4 md:px-6">
+        <BaseField
+          v-slot="field"
+          label="Jenis data"
+        >
+          <SelectInput
+            :id="field.id"
+            :model-value="kind"
+            :options="[{ value: 'berjalan', label: 'PKL Berjalan (tahunan)' }, { value: 'kunci', label: 'PKL Kunci (cut-off)' }]"
+            @update:model-value="apply({ jenis: $event === 'berjalan' ? '' : $event })"
+          />
+        </BaseField>
+        <BaseField
+          v-if="kind === 'berjalan'"
+          v-slot="field"
+          label="Tahun"
+        >
+          <SelectInput
+            :id="field.id"
+            :model-value="String(params.year)"
+            :options="yearOptions"
+            @update:model-value="apply({ tahun: $event })"
+          />
+        </BaseField>
+        <BaseField
+          v-else
+          v-slot="field"
+          label="Periode (bulan akhir)"
+          hint="Periode Februari = 26 Januari sampai 25 Februari."
+        >
+          <TextInput
+            :id="field.id"
+            :model-value="params.period"
+            type="month"
+            :described-by="field.describedBy"
+            @update:model-value="$event && apply({ periode: $event })"
+          />
+        </BaseField>
+      </div>
+      <ListToolbar
+        :search="filters.search"
+        search-label="Cari nama atau kode"
+        :active="activeFilters"
+        @update:search="apply({ search: $event })"
+        @remove="apply({ [$event]: '' })"
+        @clear="clearPanel"
+      >
+        <template #end>
+          <BaseButton
+            variant="secondary"
+            :loading="downloading === 'xlsx'"
+            loading-text="Menyiapkan…"
+            @click="download('xlsx')"
+          >
+            Unduh Excel
+          </BaseButton>
+          <BaseButton
+            variant="secondary"
+            :loading="downloading === 'csv'"
+            loading-text="Menyiapkan…"
+            @click="download('csv')"
+          >
+            Unduh CSV
+          </BaseButton>
+        </template>
+        <BaseField
+          v-if="isStaff"
+          v-slot="field"
+          label="Divisi"
+        >
+          <SelectInput
+            :id="field.id"
+            :model-value="filters.divisionId"
+            :options="[{ value: '', label: 'Semua divisi' }, ...options.divisions]"
+            @update:model-value="apply({ divisionId: $event })"
+          />
+        </BaseField>
+        <BaseField
+          v-if="isStaff"
+          v-slot="field"
+          label="Sekolah"
+        >
+          <SelectInput
+            :id="field.id"
+            :model-value="filters.schoolId"
+            :options="[{ value: '', label: 'Semua sekolah' }, ...options.schools]"
+            @update:model-value="apply({ schoolId: $event })"
+          />
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Status"
+        >
+          <SelectInput
+            :id="field.id"
+            :model-value="filters.status"
+            :options="statusOptions"
+            @update:model-value="apply({ status: $event })"
+          />
+        </BaseField>
+      </ListToolbar>
+      <InlineAlert
+        v-if="downloadError"
+        tone="bahaya"
+        class="mx-4 mt-4 md:mx-6"
+      >
+        {{ downloadError }}
+      </InlineAlert>
+      <h2
+        v-if="heading"
+        class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
+      >
+        {{ heading }}
+        <span class="font-normal tabular-nums text-teks-lembut">({{ formatNumber(list.total) }} peserta)</span>
+      </h2>
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
@@ -321,6 +317,8 @@ async function download(format) {
                 v-for="(p, i) in list.items"
                 :key="p.id"
                 class="hover:bg-permukaan-2"
+                :class="{ 'cursor-pointer': isStaff }"
+                @click="isStaff && openRow($event, () => router.push({ name: 'peserta-detail', params: { id: p.id } }))"
               >
                 <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
                   {{ offset + i + 1 }}
@@ -329,7 +327,7 @@ async function download(format) {
                   <RouterLink
                     v-if="isStaff"
                     :to="{ name: 'peserta-detail', params: { id: p.id } }"
-                    class="font-medium text-primer underline-offset-2 hover:underline"
+                    class="font-medium text-tautan underline-offset-2 hover:underline"
                   >
                     {{ p.nama }}
                   </RouterLink>

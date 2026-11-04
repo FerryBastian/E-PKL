@@ -268,7 +268,7 @@ async function download() {
                 aria-hidden="true"
               >
                 <span
-                  class="block h-full rounded-full bg-primer"
+                  class="block h-full rounded-full bg-tautan"
                   :style="{ width: `${a.nilai}%` }"
                 />
               </span>

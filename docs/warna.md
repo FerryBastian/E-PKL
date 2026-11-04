@@ -50,9 +50,11 @@ Nama token dipakai langsung sebagai kelas Tailwind, misalnya `bg-permukaan`, `te
 
 | Token | Terang | Gelap | Dipakai untuk |
 |---|---|---|---|
-| `primer` | `#245FC7` | `#8AB4FF` | Tombol utama, tautan, penanda fokus, tab aktif |
+| `primer` | `#245FC7` | `#8AB4FF` | Latar tombol utama, gelembung chat sendiri, panel sorotan. Di atas `nav` diganti `nav-teks` (aturan 7) |
 | `primer-hover` | `#1D4FA8` | `#A6C6FF` | Tombol utama saat di-hover atau ditekan |
-| `di-primer` | `#FFFFFF` | `#14243A` | Teks dan ikon di atas `primer`, `primer-hover`, dan `bahaya` |
+| `di-primer` | `#FFFFFF` | `#14243A` | Teks dan ikon di atas `primer` dan `primer-hover` |
+| `di-bahaya` | `#FFFFFF` | `#14243A` | Teks dan ikon di atas `bahaya` |
+| `tautan` | `#245FC7` | `#8AB4FF` | Teks tautan dan tombol sekunder, penanda fokus, isi bar dan meter, garis tab aktif, checkbox |
 | `primer-lembut` | `#E8F0FF` | `#1B3150` | Latar baris terpilih, latar tombol sekunder saat aktif |
 | `nav` | `#203B68` | `#203B68` | Latar sidebar |
 | `nav-teks` | `#DCE9FF` | `#DCE9FF` | Teks menu sidebar |
@@ -82,12 +84,14 @@ Pemetaan lengkap per status ada di DESIGN.md bagian 6.
 
 ## 4. Aturan pemakaian
 
-1. **Satu tombol `primer` per area kerja.** Aksi lain memakai tombol sekunder (garis `garis-kuat`, teks `primer`). Kalau semua tombol biru, pengguna kehilangan petunjuk langkah berikutnya.
+1. **Satu tombol `primer` per area kerja.** Aksi lain memakai tombol sekunder (garis `garis-kuat`, teks `tautan`). Kalau semua tombol biru, pengguna kehilangan petunjuk langkah berikutnya.
 2. **`aksen-nav` hanya di atas `nav` dan `nav-panel`** (sidebar dan kepala portal publik). Di atas latar terang rasionya 2.4:1 (gagal), jadi warna ini tidak boleh dipakai di permukaan terang, baik sebagai teks, ikon, maupun garis.
 3. **Warna tidak boleh jadi satu-satunya pembawa makna.** Setiap status wajib punya label teks. Pesan error di bawah field wajib berupa kalimat, bukan hanya garis merah.
-4. **Tanpa gradien, glow, dan latar bermotif.** Identitas datang dari biru navigasi dan susunan informasi, bukan dekorasi.
-5. **Penanda fokus:** garis 2px dengan offset 2px, warna `primer` di area konten dan `aksen-nav` di dalam sidebar.
+4. **Tanpa gradien dekoratif, glow, dan latar bermotif.** Identitas datang dari biru navigasi dan susunan informasi. Satu-satunya gradasi adalah tirai warna di atas foto (`SectionPhoto`) supaya teks terbaca.
+5. **Penanda fokus:** garis 2px dengan offset 2px, warna `tautan` di area konten dan `aksen-nav` di dalam sidebar.
 6. **`teks-samar` hanya untuk informasi tambahan.** Jangan dipakai untuk isi tabel atau nilai field yang harus dibaca.
+7. **Di atas `nav`, tombol utama dan menu aktif berwarna terang.** Biru `primer` hanya 1.87:1 terhadap `nav`, jadi kelas `.on-nav` mengganti `primer` dengan `nav-teks`, `primer-hover` dengan putih, dan `di-primer` dengan `nav`. Teks di dalamnya otomatis mengikuti, tanpa kelas khusus di tiap tombol.
+8. **Pisahkan `primer` dan `tautan` walau nilainya sama.** `primer` untuk latar, `tautan` untuk teks dan penanda, supaya penggantian di atas `nav` dan perubahan warna kelak tidak merusak keterbacaan tautan.
 
 ---
 
@@ -105,19 +109,23 @@ Dihitung dengan formula WCAG 2.x, bukan diperkirakan dengan mata. Ambang:
 | `teks #172B4D` / `permukaan #FFFFFF` | 14.10 | PASS |
 | `teks #172B4D` / `dasar #F2F6FC` | 13.00 | PASS |
 | `teks #172B4D` / `permukaan-2 #EAF1FA` | 12.40 | PASS |
+| `teks #172B4D` / `primer-lembut #E8F0FF` | 12.32 | PASS |
 | `teks-lembut #405675` / `permukaan #FFFFFF` | 7.48 | PASS |
 | `teks-lembut #405675` / `dasar #F2F6FC` | 6.90 | PASS |
+| `teks-lembut #405675` / `permukaan-2 #EAF1FA` | 6.58 | PASS |
 | `teks-samar #536B8A` / `permukaan #FFFFFF` | 5.47 | PASS |
 | `teks-samar #536B8A` / `dasar #F2F6FC` | 5.05 | PASS |
 | `teks-samar #536B8A` / `permukaan-2 #EAF1FA` | 4.81 | PASS |
-| `primer #245FC7` / `permukaan #FFFFFF` | 5.94 | PASS |
-| `primer #245FC7` / `dasar #F2F6FC` | 5.48 | PASS |
-| `primer #245FC7` / `primer-lembut #E8F0FF` | 5.19 | PASS |
+| `tautan #245FC7` / `permukaan #FFFFFF` | 5.94 | PASS |
+| `tautan #245FC7` / `dasar #F2F6FC` | 5.48 | PASS |
+| `tautan #245FC7` / `permukaan-2 #EAF1FA` | 5.22 | PASS |
+| `tautan #245FC7` / `primer-lembut #E8F0FF` | 5.19 | PASS |
 | `di-primer #FFFFFF` / `primer #245FC7` | 5.94 | PASS |
 | `di-primer #FFFFFF` / `primer-hover #1D4FA8` | 7.68 | PASS |
-| `di-primer #FFFFFF` / `bahaya #B42332` | 6.51 | PASS |
+| `di-bahaya #FFFFFF` / `bahaya #B42332` | 6.51 | PASS |
 | `nav-teks #DCE9FF` / `nav #203B68` | 9.09 | PASS |
 | `aksen-nav #76A7FF` / `nav #203B68` | 4.63 | PASS |
+| `nav #203B68` / `nav-teks #DCE9FF` | 9.09 | PASS |
 | `nav-teks #DCE9FF` / `nav-panel #2A4A7F` | 7.19 | PASS |
 | `nav-lembut #B9CCEB` / `nav #203B68` | 6.84 | PASS |
 | `nav-lembut #B9CCEB` / `nav-panel #2A4A7F` | 5.41 | PASS |
@@ -129,34 +137,45 @@ Dihitung dengan formula WCAG 2.x, bukan diperkirakan dengan mata. Ambang:
 | `bahaya #B42332` / `bahaya-latar #FDEBEC` | 5.66 | PASS |
 | `sukses #176B43` / `permukaan #FFFFFF` | 6.52 | PASS |
 | `warn #8A5700` / `permukaan #FFFFFF` | 6.10 | PASS |
+| `info #245FC7` / `permukaan #FFFFFF` | 5.94 | PASS |
 | `bahaya #B42332` / `permukaan #FFFFFF` | 6.51 | PASS |
 
 ### Teks, mode gelap
 
 | Pasangan | Rasio | Hasil |
 |---|---:|:---:|
-| `teks #EAF2FF` / `dasar #14243A` | 13.88 | PASS |
 | `teks #EAF2FF` / `permukaan #1C304B` | 11.85 | PASS |
+| `teks #EAF2FF` / `dasar #14243A` | 13.88 | PASS |
 | `teks #EAF2FF` / `permukaan-2 #243B59` | 10.11 | PASS |
-| `teks-lembut #C4D3E8` / `dasar #14243A` | 10.30 | PASS |
+| `teks #EAF2FF` / `primer-lembut #1B3150` | 11.64 | PASS |
 | `teks-lembut #C4D3E8` / `permukaan #1C304B` | 8.79 | PASS |
-| `teks-samar #A9BEDA` / `dasar #14243A` | 8.24 | PASS |
+| `teks-lembut #C4D3E8` / `dasar #14243A` | 10.30 | PASS |
+| `teks-lembut #C4D3E8` / `permukaan-2 #243B59` | 7.50 | PASS |
 | `teks-samar #A9BEDA` / `permukaan #1C304B` | 7.03 | PASS |
+| `teks-samar #A9BEDA` / `dasar #14243A` | 8.24 | PASS |
 | `teks-samar #A9BEDA` / `permukaan-2 #243B59` | 6.00 | PASS |
-| `primer #8AB4FF` / `dasar #14243A` | 7.48 | PASS |
-| `primer #8AB4FF` / `permukaan #1C304B` | 6.39 | PASS |
-| `primer #8AB4FF` / `primer-lembut #1B3150` | 6.28 | PASS |
+| `tautan #8AB4FF` / `permukaan #1C304B` | 6.39 | PASS |
+| `tautan #8AB4FF` / `dasar #14243A` | 7.48 | PASS |
+| `tautan #8AB4FF` / `permukaan-2 #243B59` | 5.45 | PASS |
+| `tautan #8AB4FF` / `primer-lembut #1B3150` | 6.28 | PASS |
 | `di-primer #14243A` / `primer #8AB4FF` | 7.48 | PASS |
 | `di-primer #14243A` / `primer-hover #A6C6FF` | 9.04 | PASS |
-| `di-primer #14243A` / `bahaya #FF8D96` | 7.07 | PASS |
+| `di-bahaya #14243A` / `bahaya #FF8D96` | 7.07 | PASS |
 | `nav-teks #DCE9FF` / `nav #203B68` | 9.09 | PASS |
 | `aksen-nav #8AB4FF` / `nav #203B68` | 5.33 | PASS |
+| `nav #203B68` / `nav-teks #DCE9FF` | 9.09 | PASS |
+| `nav-teks #DCE9FF` / `nav-panel #2A4A7F` | 7.19 | PASS |
+| `nav-lembut #B9CCEB` / `nav #203B68` | 6.84 | PASS |
+| `nav-lembut #B9CCEB` / `nav-panel #2A4A7F` | 5.41 | PASS |
+| `nav-sorot #F2C66D` / `nav #203B68` | 6.93 | PASS |
+| `nav-sorot #F2C66D` / `nav-panel #2A4A7F` | 5.48 | PASS |
 | `sukses #65D69A` / `sukses-latar #173B2A` | 6.86 | PASS |
 | `warn #F2C66D` / `warn-latar #3A2D16` | 8.34 | PASS |
 | `info #8AB4FF` / `info-latar #1B3150` | 6.28 | PASS |
 | `bahaya #FF8D96` / `bahaya-latar #451F2A` | 6.41 | PASS |
 | `sukses #65D69A` / `permukaan #1C304B` | 7.40 | PASS |
 | `warn #F2C66D` / `permukaan #1C304B` | 8.31 | PASS |
+| `info #8AB4FF` / `permukaan #1C304B` | 6.39 | PASS |
 | `bahaya #FF8D96` / `permukaan #1C304B` | 6.04 | PASS |
 
 ### Batas komponen dan penanda fokus (ambang 3:1)
@@ -166,18 +185,17 @@ Dihitung dengan formula WCAG 2.x, bukan diperkirakan dengan mata. Ambang:
 | `garis-kuat` / `permukaan` | 3.63 | 3.93 | PASS |
 | `garis-kuat` / `dasar` | 3.34 | 4.60 | PASS |
 | `garis-kuat` / `permukaan-2` | 3.19 | 3.35 | PASS |
-| `primer` (fokus) / `permukaan` | 5.94 | 6.39 | PASS |
-| `aksen-nav` (fokus di sidebar) / `nav` | 4.63 | 5.33 | PASS |
-| `aksen-nav` (meter kursi) / `nav-panel` | 3.67 | 4.22 | PASS |
+| `tautan` (fokus, isi bar) / `permukaan` | 5.94 | 6.39 | PASS |
+| `aksen-nav` / `nav` | 4.63 | 5.33 | PASS |
+| `aksen-nav` / `nav-panel` | 3.67 | 4.22 | PASS |
 
 ### Pasangan yang gagal (jangan dipakai)
 
 | Pasangan | Rasio | Keterangan |
 |---|---:|---|
-| `aksen-nav #76A7FF` / `permukaan #FFFFFF` | 2.40 | Aksen tidak boleh keluar dari sidebar |
-| `aksen-nav #76A7FF` / `dasar #F2F6FC` | 2.22 | Sama seperti di atas |
+| `primer #245FC7` / `nav #203B68` | 1.87 | Karena itu di dalam `.on-nav` token `primer` diganti `nav-teks` |
+| `aksen-nav #76A7FF` / `permukaan #FFFFFF` | 2.40 | Aksen tidak boleh keluar dari area `nav` |
 | `garis #D3DEEC` / `permukaan #FFFFFF` | 1.36 | Hanya untuk pemisah dekoratif, bukan batas input |
-| `garis #2C4566` / `permukaan #1C304B` | 1.37 | Sama seperti di atas |
 
 ---
 

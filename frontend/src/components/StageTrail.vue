@@ -26,9 +26,9 @@ const items = computed(() => {
 
 const markerClasses = {
   done: 'border-garis-kuat bg-permukaan text-teks-lembut',
-  current: 'border-primer bg-primer text-di-primer',
+  current: 'border-tautan bg-primer text-di-primer',
   upcoming: 'border-garis-kuat bg-permukaan',
-  stopped: 'border-bahaya bg-bahaya text-di-primer',
+  stopped: 'border-bahaya bg-bahaya text-di-bahaya',
 };
 const labelClasses = {
   done: 'text-teks-lembut',

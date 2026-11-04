@@ -2,13 +2,11 @@
 import { computed, ref } from 'vue';
 import { listEvaluationGroups, listEvaluations } from '../../api/evaluations';
 import BaseButton from '../../components/BaseButton.vue';
-import BaseField from '../../components/BaseField.vue';
 import DetailOutlet from '../../components/DetailOutlet.vue';
 import ListPager from '../../components/ListPager.vue';
-import PageIntro from '../../components/PageIntro.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
-import TextInput from '../../components/TextInput.vue';
 import ViewToggle from '../../components/ViewToggle.vue';
 import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
@@ -30,11 +28,7 @@ const { filters, list, pageCount, offset, load, apply } = useUrlList(
 const grouped = computed(() => !isDivisi && filters.value.view !== 'semua');
 const views = [{ value: '', label: 'Per divisi' }, { value: 'semua', label: 'Semua peserta' }];
 const hasFilter = computed(() => Boolean(filters.value.status || filters.value.search));
-const searchText = ref(filters.value.search);
-function clear() {
-  searchText.value = '';
-  apply({ status: '', search: '' });
-}
+const clear = () => apply({ status: '', search: '' });
 const refreshKey = ref(0);
 function refresh() {
   refreshKey.value += 1;
@@ -46,9 +40,6 @@ const statusOptions = [
   { value: 'perlu_perbaikan', label: 'Perlu Perbaikan' },
   { value: 'siap_diunduh', label: 'Siap Diunduh' },
 ];
-const intro = isDivisi
-  ? 'Peserta divisi Anda yang selesai dalam 14 hari atau sudah selesai. Isi nilai akhirnya supaya HRD bisa menerbitkan sertifikat.'
-  : 'Nilai akhir dari Divisi, dikelompokkan per divisi. Periksa nilainya lalu verifikasi untuk menerbitkan sertifikat (bisa beberapa sekaligus), atau kembalikan bila perlu diperbaiki.';
 const emptyMessage = computed(() => (hasFilter.value
   ? 'Tidak ada peserta yang cocok dengan filter ini.'
   : 'Belum ada peserta yang perlu dinilai. Peserta muncul di sini 14 hari sebelum tanggal selesai PKL.'));
@@ -56,53 +47,32 @@ const emptyMessage = computed(() => (hasFilter.value
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro :description="intro" />
-
     <section
       aria-label="Penilaian peserta"
       class="rounded-lg border border-garis bg-permukaan"
     >
-      <div class="flex flex-wrap items-center justify-between gap-x-4 border-b border-garis">
-        <StatusTabs
-          :model-value="filters.status"
-          :options="statusOptions"
-          :counts="list.meta?.statusCounts"
-          label="Tampilkan penilaian"
-          class="min-w-0"
-          @update:model-value="apply({ status: $event })"
-        />
-        <ViewToggle
-          v-if="!isDivisi"
-          :model-value="filters.view"
-          :options="views"
-          @update:model-value="apply({ view: $event })"
-        />
-      </div>
-      <form
-        class="flex flex-col gap-4 border-b border-garis px-4 py-4 sm:flex-row sm:items-end md:px-6"
-        role="search"
-        @submit.prevent="apply({ search: searchText.trim() })"
+      <StatusTabs
+        :model-value="filters.status"
+        :options="statusOptions"
+        :counts="list.meta?.statusCounts"
+        label="Tampilkan penilaian"
+        class="border-b border-garis"
+        @update:model-value="apply({ status: $event })"
+      />
+      <ListToolbar
+        :search="filters.search"
+        search-label="Cari nama atau kode peserta"
+        @update:search="apply({ search: $event })"
       >
-        <BaseField
-          v-slot="field"
-          label="Cari nama atau kode peserta"
-        >
-          <div class="flex gap-2">
-            <TextInput
-              :id="field.id"
-              v-model="searchText"
-              type="search"
-              class="sm:w-72"
-            />
-            <BaseButton
-              type="submit"
-              variant="secondary"
-            >
-              Cari
-            </BaseButton>
-          </div>
-        </BaseField>
-      </form>
+        <template #end>
+          <ViewToggle
+            v-if="!isDivisi"
+            :model-value="filters.view"
+            :options="views"
+            @update:model-value="apply({ view: $event })"
+          />
+        </template>
+      </ListToolbar>
 
       <StateMessage
         v-if="list.state === 'loading'"

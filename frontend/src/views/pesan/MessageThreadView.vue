@@ -1,12 +1,14 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import Checkmark from '@carbon/icons/es/checkmark/16';
+import CheckmarkDouble from '@carbon/icons/es/checkmark--double/16';
 import Send from '@carbon/icons/es/send/20';
 import { getMyChat, getThread, markThreadHandled, replyThread, sendMyMessage } from '../../api/messages';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import StateMessage from '../../components/StateMessage.vue';
-import { lastReadId } from '../../lib/chat-read';
+import { subscribeChat } from '../../lib/chat-events';
 import { dateKey, formatClock, formatDateLong, formatDateTime } from '../../lib/format';
 import { today } from '../../lib/today';
 import { useAuthStore } from '../../stores/auth';
@@ -15,13 +17,14 @@ import { useToastStore } from '../../stores/toast';
 // Panel chat instansi dengan HRD, dipakai kedua sisi. Instansi membuka percakapan instansinya sendiri (Chat HRD); HRD
 // membuka percakapan instansi yang dipilih di Pesan instansi (rute anak). Pesan pihak akun ini di kanan berlatar primer,
 // pihak lain di kiri; nama penulis ditulis di awal rangkaian, karena satu pihak bisa terdiri dari beberapa akun. Pesan
-// baru diambil ulang setiap 15 detik selama tab terlihat, dan membuka chat menandai pesan terbaca untuk pihak akun ini.
+// baru dan centang datang lewat SSE (lib/chat-events) selama tab terlihat, dan membuka chat menandai pesan terbaca untuk
+// pihak akun ini. Tab di latar belakang tidak mengambil data, supaya tidak dihitung membaca.
+// Pesan sendiri bercentang satu saat terkirim dan dua saat sudah dibaca pihak lain.
 const emit = defineEmits(['changed']);
 const route = useRoute();
 const auth = useAuthStore();
 const toast = useToastStore();
 const isStaff = auth.hasRole('admin', 'hrd');
-const POLL_MS = 15000;
 
 const page = ref({ state: 'loading', data: null });
 const reply = ref('');
@@ -37,18 +40,21 @@ async function toBottom() {
   await nextTick();
   if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight;
 }
+// Beberapa event bisa berurutan rapat, jadi hanya respons dari permintaan terakhir yang dipakai.
+let latest = 0;
 async function load({ quiet = false } = {}) {
   const stick = !quiet || nearBottom();
   const before = page.value.data;
+  const ticket = ++latest;
   try {
     const data = await fetchChat();
+    if (ticket !== latest) return;
     const changed = !before || data.messages.length !== before.messages.length || data.status !== before.status || partnerReadAt(data) !== partnerReadAt(before);
     if (quiet && !changed) return;
     page.value = { state: 'ready', data };
-    if (quiet) emit('changed');
     if (stick) toBottom();
   } catch (error) {
-    if (!quiet) page.value = { state: error.status === 404 ? 'missing' : 'error', data: null, message: error.message };
+    if (!quiet && ticket === latest) page.value = { state: error.status === 404 ? 'missing' : 'error', data: null, message: error.message };
   }
 }
 watch(() => route.params.id, () => {
@@ -58,17 +64,32 @@ watch(() => route.params.id, () => {
   load();
 }, { immediate: true });
 
-let timer = null;
+let stale = false;
+function refresh() {
+  stale = document.visibilityState !== 'visible' || sending.value || !page.value.data;
+  if (!stale) load({ quiet: true });
+}
+const onVisibility = () => { if (document.visibilityState === 'visible') refresh(); };
+let stopEvents = null;
 onMounted(() => {
-  timer = setInterval(() => { if (document.visibilityState === 'visible' && !sending.value && page.value.data) load({ quiet: true }); }, POLL_MS);
+  stopEvents = subscribeChat(isStaff, (threadId) => {
+    if (!isStaff || threadId === undefined || threadId === Number(route.params.id)) refresh();
+  });
+  document.addEventListener('visibilitychange', onVisibility);
 });
-onBeforeUnmount(() => clearInterval(timer));
+onBeforeUnmount(() => {
+  stopEvents();
+  document.removeEventListener('visibilitychange', onVisibility);
+});
 
 const t = computed(() => page.value.data);
 const fromHrd = (m) => m.author.role !== 'pemohon';
 const mine = (m) => fromHrd(m) === isStaff;
 const byMe = (m) => m.author.id === auth.user?.id;
-const lastRead = computed(() => (t.value ? lastReadId(t.value.messages, partnerReadAt(t.value), mine) : null));
+const readByPartner = (m) => {
+  const readAt = partnerReadAt(t.value);
+  return Boolean(readAt) && new Date(m.createdAt) <= new Date(readAt);
+};
 
 // Pesan dikelompokkan per hari; di dalam hari, pesan berturut-turut dari penulis yang sama dirapatkan.
 function dayLabel(value) {
@@ -84,7 +105,7 @@ const days = computed(() => {
     if (out.at(-1)?.key !== key) out.push({ key, label: dayLabel(m.createdAt), items: [] });
     const prev = t.value.messages[i - 1];
     const startsRun = !prev || prev.author.id !== m.author.id || dateKey(prev.createdAt) !== key;
-    out.at(-1).items.push({ ...m, startsRun });
+    out.at(-1).items.push({ ...m, startsRun, read: readByPartner(m) });
   }
   return out;
 });
@@ -120,6 +141,7 @@ async function send() {
   } finally {
     sending.value = false;
     composer.value?.focus();
+    if (stale) refresh();
   }
 }
 
@@ -167,7 +189,7 @@ async function markHandled() {
             <RouterLink
               v-if="isStaff"
               :to="{ name: 'sekolah-detail', params: { id: t.school.id } }"
-              class="underline-offset-2 hover:text-primer hover:underline"
+              class="underline-offset-2 hover:text-tautan hover:underline"
             >
               {{ t.school.name }}
             </RouterLink>
@@ -231,7 +253,7 @@ async function markHandled() {
                 <p
                   v-if="m.startsRun && !byMe(m)"
                   class="text-xs font-semibold"
-                  :class="mine(m) ? 'text-di-primer' : 'text-primer'"
+                  :class="mine(m) ? 'text-di-primer' : 'text-tautan'"
                 >
                   {{ m.author.name }}<span
                     v-if="!mine(m) && fromHrd(m)"
@@ -242,13 +264,23 @@ async function markHandled() {
                   {{ m.isi }}
                 </p>
                 <p
-                  class="mt-0.5 text-right text-xs tabular-nums"
+                  class="mt-0.5 flex items-center justify-end gap-1 text-xs tabular-nums"
                   :class="mine(m) ? 'text-di-primer' : 'text-teks-lembut'"
                 >
                   <time
                     :datetime="m.createdAt"
                     :title="formatDateTime(m.createdAt)"
-                  >{{ formatClock(m.createdAt) }}</time><span v-if="m.id === lastRead"> · Terbaca</span>
+                  >{{ formatClock(m.createdAt) }}</time>
+                  <span
+                    v-if="mine(m)"
+                    class="inline-flex"
+                    :title="m.read ? 'Terbaca' : 'Terkirim'"
+                  >
+                    <AppIcon
+                      :icon="m.read ? CheckmarkDouble : Checkmark"
+                      :label="m.read ? 'Terbaca' : 'Terkirim'"
+                    />
+                  </span>
                 </p>
               </article>
             </div>
@@ -293,7 +325,7 @@ async function markHandled() {
           />
           <button
             type="submit"
-            class="inline-flex size-11 shrink-0 items-center justify-center rounded-md bg-primer text-di-primer transition-colors duration-150 hover:bg-primer-hover disabled:cursor-not-allowed disabled:opacity-60"
+            class="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primer text-di-primer transition-colors duration-150 hover:bg-primer-hover disabled:cursor-not-allowed disabled:opacity-60"
             :disabled="sending || !reply.trim()"
             aria-label="Kirim"
           >

@@ -6,3 +6,7 @@ dist/
 coverage/
 *.log
 backend/storage/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
+# Folder kerja skill design-taste-frontend
+.taste-skill/

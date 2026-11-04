@@ -103,14 +103,14 @@ function toggle() {
 <template>
   <div class="relative">
     <div
-      class="flex min-h-11 w-full cursor-text flex-wrap items-center gap-1.5 rounded-md border bg-permukaan py-1 pl-1.5 pr-11 transition-colors duration-150 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primer"
+      class="flex min-h-11 w-full cursor-text flex-wrap items-center gap-1.5 rounded-md border bg-permukaan py-1 pl-1.5 pr-11 transition-colors duration-150 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-tautan"
       :class="invalid ? 'border-bahaya' : 'border-garis-kuat'"
       @click.self="input?.focus()"
     >
       <span
         v-for="(item, i) in model"
         :key="item.id ?? `baru-${item.name}`"
-        class="inline-flex h-8 max-w-full items-center gap-1 rounded bg-primer-lembut pl-2.5 text-sm text-teks ring-1 ring-inset ring-primer/30"
+        class="inline-flex h-8 max-w-full items-center gap-1 rounded bg-primer-lembut pl-2.5 text-sm text-teks ring-1 ring-inset ring-tautan/30"
       >
         <span class="truncate">{{ item.name }}</span>
         <span
@@ -183,7 +183,7 @@ function toggle() {
         role="option"
         :aria-selected="i === active ? 'true' : 'false'"
         class="flex cursor-pointer items-center gap-2 px-3 py-2.5 text-base"
-        :class="[i === active ? 'bg-primer-lembut' : 'hover:bg-permukaan-2', row.create ? 'text-primer' : 'text-teks', row.create && i > 0 ? 'border-t border-garis' : '']"
+        :class="[i === active ? 'bg-primer-lembut' : 'hover:bg-permukaan-2', row.create ? 'text-tautan' : 'text-teks', row.create && i > 0 ? 'border-t border-garis' : '']"
         @mousedown.prevent="select(row)"
       >
         <template v-if="row.create">

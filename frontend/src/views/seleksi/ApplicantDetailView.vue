@@ -222,7 +222,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
         Peserta dari {{ a.application.school.name }} baru bisa diterima setelah MOU aktif.
         <RouterLink
           :to="{ name: 'sekolah-detail', params: { id: a.application.school.id } }"
-          class="text-primer underline underline-offset-2"
+          class="text-tautan underline underline-offset-2"
         >
           Buka data instansi dan MOU
         </RouterLink>.
@@ -328,7 +328,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
                 <DocNumber :value="letter.nomor" />
                 <button
                   type="button"
-                  class="inline-flex min-h-11 items-center gap-1.5 text-primer underline-offset-2 hover:underline"
+                  class="inline-flex min-h-11 items-center gap-1.5 text-tautan underline-offset-2 hover:underline"
                   @click="download(letter.file)"
                 >
                   <AppIcon :icon="Download" />
@@ -380,7 +380,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
                   :href="interview.zoomUrl"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex min-h-11 items-center self-start break-all text-sm text-primer underline underline-offset-2 md:min-h-0"
+                  class="inline-flex min-h-11 items-center self-start break-all text-sm text-tautan underline underline-offset-2 md:min-h-0"
                 >{{ interview.zoomUrl }}</a>
                 <p
                   v-if="interview.catatan"
@@ -458,7 +458,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
               <dd>
                 <button
                   type="button"
-                  class="inline-flex min-h-11 items-center gap-1.5 text-left text-primer underline-offset-2 hover:underline md:min-h-0"
+                  class="inline-flex min-h-11 items-center gap-1.5 text-left text-tautan underline-offset-2 hover:underline md:min-h-0"
                   @click="download(a.application.surat)"
                 >
                   <AppIcon :icon="Download" />

@@ -23,7 +23,7 @@ watch(() => route.name, outbox.refresh, { immediate: true });
   >
     <AppIcon :icon="Email" />
     <span
-      class="absolute right-0.5 top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-bahaya px-1 text-xs font-semibold tabular-nums text-di-primer"
+      class="absolute right-0.5 top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-bahaya px-1 text-xs font-semibold tabular-nums text-di-bahaya"
       aria-hidden="true"
     >{{ outbox.failed > 99 ? '99+' : outbox.failed }}</span>
   </RouterLink>

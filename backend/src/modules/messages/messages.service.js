@@ -4,6 +4,7 @@ import { AppError } from '../../utils/app-error.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import * as audit from '../audit/audit.service.js';
+import * as events from './messages.events.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as users from '../users/users.repository.js';
 
@@ -17,6 +18,11 @@ const school = { select: { id: true, name: true } };
 const listInclude = { school, messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { isi: true, createdAt: true, author } } };
 const detailInclude = { school, handler: author, messages: { orderBy: { createdAt: 'asc' }, select: { id: true, isi: true, createdAt: true, author } } };
 const toListItem = ({ messages, ...row }) => ({ ...row, pesanTerakhir: messages[0] ?? null });
+// Diumumkan setelah transaksi selesai, supaya browser yang mengambil ulang pasti melihat perubahannya.
+const announce = (thread) => {
+  events.publish(thread);
+  return thread;
+};
 
 export async function list(query) {
   const where = query.search ? { school: { name: { contains: query.search, mode: 'insensitive' } } } : {};
@@ -34,7 +40,7 @@ async function markRead(thread, field) {
   const last = thread.messages.at(-1)?.createdAt;
   if (!last || thread[field] >= last) return thread;
   await prisma.messageThread.update({ where: { id: thread.id }, data: { [field]: last } });
-  return { ...thread, [field]: last };
+  return announce({ ...thread, [field]: last });
 }
 
 // Admin bisa membuka chat, tetapi tidak dihitung HRD membaca supaya instansi tidak mengira pesannya sudah dilihat HRD.
@@ -47,6 +53,12 @@ export async function get(id, user) {
 const requireSchool = (user) => {
   if (!user.schoolId) throw new AppError('Akun Anda belum terhubung ke instansi. Isi identitas instansi dulu.', 409, 'INVALID_STATE');
 };
+
+export function subscribe(user, listener) {
+  if (user.role !== 'pemohon') return events.subscribeStaff(listener);
+  requireSchool(user);
+  return events.subscribeSchool(user.schoolId, listener);
+}
 
 // Chat milik instansi akun ini. Sebelum pesan pertama, percakapan belum ada: dikembalikan kosong dengan id null.
 export async function mine(user) {
@@ -76,7 +88,7 @@ export async function send(isi, user) {
       }
     }
     return tx.messageThread.findUnique({ where: { id: thread.id }, include: detailInclude });
-  });
+  }).then(announce);
 }
 
 export async function reply(id, isi, user) {
@@ -97,7 +109,7 @@ export async function reply(id, isi, user) {
       }
     }
     return tx.messageThread.findUnique({ where: { id }, include: detailInclude });
-  });
+  }).then(announce);
 }
 
 // HRD menandai pesan yang tidak perlu dibalas (mis. ucapan terima kasih) supaya keluar dari antrean.
@@ -109,5 +121,5 @@ export async function markHandled(id, user) {
     await tx.messageThread.update({ where: { id }, data: { status: 'ditangani', handledAt: new Date(), handledBy: user.id } });
     await audit.log(tx, { entity: 'message_threads', entityId: id, action: 'tandai_ditangani', oldValue: { status: thread.status }, newValue: { status: 'ditangani' }, userId: user.id });
     return tx.messageThread.findUnique({ where: { id }, include: detailInclude });
-  });
+  }).then(announce);
 }

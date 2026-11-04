@@ -182,7 +182,7 @@ const controlClass = 'inline-flex size-11 items-center justify-center rounded-md
         >
           <span
             class="block h-2 rounded-full transition-[width,background-color] duration-150"
-            :class="n - 1 === page ? 'w-5 bg-primer' : 'w-2 bg-garis-kuat group-hover:bg-teks-lembut'"
+            :class="n - 1 === page ? 'w-5 bg-tautan' : 'w-2 bg-garis-kuat group-hover:bg-teks-lembut'"
           />
         </button>
       </div>

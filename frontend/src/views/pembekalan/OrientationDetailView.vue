@@ -191,7 +191,7 @@ async function sendInvites() {
             <div class="flex flex-col gap-1">
               <RouterLink
                 :to="{ name: 'peserta-detail', params: { id: a.participant.id } }"
-                class="inline-flex min-h-11 items-center self-start font-medium text-primer underline-offset-2 hover:underline md:min-h-0"
+                class="inline-flex min-h-11 items-center self-start font-medium text-tautan underline-offset-2 hover:underline md:min-h-0"
               >
                 {{ a.participant.nama }}
               </RouterLink>
@@ -297,7 +297,7 @@ async function sendInvites() {
               v-model="chosen"
               type="checkbox"
               :value="c.id"
-              class="mt-1 size-4 rounded-sm accent-primer"
+              class="mt-1 size-4 rounded-sm accent-tautan"
             >
             <span>
               {{ c.nama }}

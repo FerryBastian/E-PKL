@@ -201,7 +201,7 @@ function describe(log) {
         </h2>
         <RouterLink
           :to="{ name: 'sekolah-detail', params: { id: proposal.school.id } }"
-          class="inline-flex min-h-11 items-center self-start text-base text-primer underline-offset-2 hover:underline"
+          class="inline-flex min-h-11 items-center self-start text-base text-tautan underline-offset-2 hover:underline"
         >
           {{ proposal.school.name }}
         </RouterLink>
@@ -232,7 +232,7 @@ function describe(log) {
                 <button
                   v-if="proposal.file"
                   type="button"
-                  class="inline-flex min-h-11 items-center gap-1.5 text-left text-primer underline-offset-2 hover:underline md:min-h-0"
+                  class="inline-flex min-h-11 items-center gap-1.5 text-left text-tautan underline-offset-2 hover:underline md:min-h-0"
                   @click="download(proposal.file)"
                 >
                   <AppIcon :icon="Download" />
@@ -252,7 +252,7 @@ function describe(log) {
                   <StatusChip :value="proposal.mou.status" />
                   <RouterLink
                     :to="{ name: 'sekolah-detail', params: { id: proposal.school.id } }"
-                    class="text-primer underline-offset-2 hover:underline"
+                    class="text-tautan underline-offset-2 hover:underline"
                   >
                     {{ proposal.mou.status === 'draft' ? 'Validasi di halaman sekolah' : 'Lihat di halaman sekolah' }}
                   </RouterLink>

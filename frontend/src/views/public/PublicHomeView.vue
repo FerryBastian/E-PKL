@@ -177,7 +177,7 @@ const faqs = [
 const wrap = 'mx-auto w-full max-w-6xl px-4 md:px-6 lg:px-8';
 // Mulai 1024px setiap bagian setinggi layar, jadi judul, teks, dan kartunya dibuat satu tingkat lebih besar
 // supaya isi yang sedikit tidak tenggelam di ruang kosong (DESIGN.md bagian 5). Di HP ukurannya tetap.
-const sectionHead = 'text-2xl font-semibold md:text-[1.75rem] md:leading-tight lg:text-4xl';
+const sectionHead = 'text-3xl font-extrabold leading-tight lg:text-5xl';
 const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w-3xl lg:text-lg';
 </script>
 
@@ -194,11 +194,11 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
       <div>
         <h1
           id="judul-hero"
-          class="text-3xl font-semibold leading-tight text-white lg:text-[2.5rem]"
+          class="text-4xl font-extrabold leading-[1.08] text-white sm:text-5xl lg:text-6xl"
         >
           Praktik Kerja Lapangan di {{ company.profile.name }}
         </h1>
-        <p class="mt-4 max-w-xl text-lg text-nav-lembut">
+        <p class="mt-5 max-w-xl text-lg text-nav-lembut">
           Untuk siswa SMK dan mahasiswa dari sekolah atau kampus yang sudah bekerja sama dengan kami. Lihat divisi dan workshop yang sedang menerima peserta, periode PKL, dan batas pendaftarannya.
         </p>
         <p
@@ -223,13 +223,13 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         <div class="mt-7 flex flex-wrap gap-3">
           <RouterLink
             :to="{ name: 'beranda-publik', hash: '#lowongan' }"
-            class="inline-flex h-11 items-center rounded-md bg-nav-teks px-4 text-sm font-medium text-nav transition-colors duration-150 hover:bg-white"
+            class="inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover"
           >
             Lihat lowongan
           </RouterLink>
           <RouterLink
             :to="{ name: 'beranda-publik', hash: '#alur' }"
-            class="inline-flex h-11 items-center rounded-md border border-nav-lembut px-4 text-sm font-medium transition-colors duration-150 hover:bg-white/10"
+            class="inline-flex h-12 items-center rounded-full border border-nav-lembut px-6 text-base font-semibold transition-colors duration-150 hover:bg-white/10"
           >
             Cara mendaftar
           </RouterLink>
@@ -346,13 +346,23 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         </BaseField>
       </form>
 
-      <p
+      <div
         v-if="quotas.state === 'ready' && quotas.items.length"
-        class="mt-4 text-sm text-teks-lembut"
-        aria-live="polite"
+        class="mt-4 flex flex-wrap items-center justify-between gap-3"
       >
-        {{ filtered ? `${shown.length} dari ${quotas.items.length} lowongan cocok dengan filter.` : `${quotas.items.length} lowongan dibuka, diurutkan dari batas pendaftaran terdekat.` }}
-      </p>
+        <p
+          class="text-sm text-teks-lembut"
+          aria-live="polite"
+        >
+          {{ filtered ? `${shown.length} dari ${quotas.items.length} lowongan cocok dengan filter.` : `${quotas.items.length} lowongan dibuka, diurutkan dari batas pendaftaran terdekat.` }}
+        </p>
+        <RouterLink
+          :to="{ name: 'kuota' }"
+          :class="buttonClasses('primary')"
+        >
+          Lihat semua lowongan
+        </RouterLink>
+      </div>
 
       <QuotaCarousel
         v-if="quotas.state === 'ready' && shown.length"
@@ -474,12 +484,12 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
             :aria-selected="i === activeTab ? 'true' : 'false'"
             :tabindex="i === activeTab ? 0 : -1"
             class="grid min-h-11 shrink-0 gap-0.5 rounded-lg border px-3.5 py-3 text-left transition-colors duration-150 lg:px-5"
-            :class="i === activeTab ? 'border-primer bg-primer-lembut' : 'border-garis bg-dasar hover:bg-permukaan-2'"
+            :class="i === activeTab ? 'border-tautan bg-primer-lembut' : 'border-garis bg-dasar hover:bg-permukaan-2'"
             @click="selectTab(i)"
           >
             <span
               class="font-semibold lg:text-lg"
-              :class="i === activeTab ? 'text-primer' : 'text-teks'"
+              :class="i === activeTab ? 'text-tautan' : 'text-teks'"
             >{{ d.name }}</span>
             <span
               class="text-sm"
@@ -603,9 +613,9 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
             class="absolute left-[15px] top-8 bottom-0 w-0.5 bg-garis-kuat lg:left-12 lg:-right-5 lg:top-[23px] lg:bottom-auto lg:h-0.5 lg:w-auto"
             aria-hidden="true"
           />
-          <span class="relative z-10 grid size-8 place-items-center rounded-full border-2 border-primer bg-dasar text-sm font-semibold text-primer lg:size-12 lg:text-lg">{{ i + 1 }}</span>
+          <span class="relative z-10 grid size-8 place-items-center rounded-full border-2 border-tautan bg-dasar text-sm font-semibold text-tautan lg:size-12 lg:text-lg">{{ i + 1 }}</span>
           <div>
-            <span class="text-xs font-medium text-teks-samar lg:text-sm">{{ s.who }}</span>
+            <span class="text-xs font-medium text-teks-lembut lg:text-sm">{{ s.who }}</span>
             <h3 class="font-semibold lg:mt-0.5 lg:text-lg lg:leading-snug">
               {{ s.title }}
             </h3>
@@ -746,11 +756,11 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         Pendaftaran PKL diajukan oleh sekolah atau kampus, bukan oleh siswa langsung. Siswa memantau prosesnya lewat tautan yang dikirim ke email.
       </p>
       <div class="mt-6 grid gap-4 lg:mt-10 lg:grid-cols-2 lg:gap-8">
-        <div class="flex flex-col gap-3 rounded-lg border border-primer bg-primer-lembut p-6 lg:gap-5 lg:p-10">
-          <h3 class="text-xl font-semibold lg:text-2xl">
+        <div class="flex flex-col gap-3 rounded-xl bg-primer p-6 text-di-primer lg:gap-5 lg:p-10">
+          <h3 class="text-xl font-bold lg:text-3xl">
             Sekolah atau kampus
           </h3>
-          <p class="text-sm text-teks-lembut lg:text-base">
+          <p class="text-sm lg:text-base">
             Untuk guru hubin, BKK, atau bagian kerja sama kampus.
           </p>
           <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
@@ -762,14 +772,14 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           <div class="mt-auto pt-2 lg:pt-4">
             <RouterLink
               :to="{ name: 'masuk' }"
-              :class="buttonClasses('primary')"
+              class="inline-flex h-12 items-center rounded-full bg-nav px-6 text-sm font-semibold text-nav-teks transition-colors duration-150 hover:bg-nav-panel"
             >
               Masuk sebagai instansi
             </RouterLink>
           </div>
         </div>
-        <div class="flex flex-col gap-3 rounded-lg border border-garis bg-permukaan p-6 lg:gap-5 lg:p-10">
-          <h3 class="text-xl font-semibold lg:text-2xl">
+        <div class="flex flex-col gap-3 rounded-xl border border-garis bg-permukaan p-6 lg:gap-5 lg:p-10">
+          <h3 class="text-xl font-bold lg:text-3xl">
             Siswa atau mahasiswa
           </h3>
           <p class="text-sm text-teks-lembut lg:text-base">

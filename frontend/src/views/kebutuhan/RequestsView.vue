@@ -1,16 +1,17 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
+import { useRouter } from 'vue-router';
 import { listRequests } from '../../api/requests';
 import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
-import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import PageIntro from '../../components/PageIntro.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
-import TextInput from '../../components/TextInput.vue';
 import { formatDate, formatPeriod } from '../../lib/format';
+import { openRow } from '../../lib/row-link';
 import { requestTypeLabels, statusLabel } from '../../lib/status';
 import { useQueryDialog } from '../../lib/use-query-dialog';
 import { useUrlList } from '../../lib/use-url-list';
@@ -18,6 +19,7 @@ import { useAuthStore } from '../../stores/auth';
 import RequestFormDialog from './RequestFormDialog.vue';
 
 const auth = useAuthStore();
+const router = useRouter();
 const isDivisi = auth.hasRole('divisi');
 const statusOptions = ['draft', 'diajukan', 'perlu_revisi', 'disetujui', 'ditolak', 'dibuka', 'terpenuhi'].map((value) => ({ value, label: statusLabel(value) }));
 
@@ -25,7 +27,6 @@ const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useU
   ({ status, search, page, limit, sort }) => listRequests({ status, search, page, limit, sort }),
   { params: { status: 'status', search: 'cari' }, sort: '-updatedAt' },
 );
-const searchText = ref(filters.value.search);
 const { open: formOpen } = useQueryDialog('baru');
 if (!isDivisi) formOpen.value = false;
 const place = (r) => [isDivisi ? null : r.division.name, r.workshop?.name].filter(Boolean).join(', ') || 'Semua workshop';
@@ -40,11 +41,11 @@ const emptyMessage = computed(() => {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro :description="isDivisi ? 'Pengajuan kebutuhan peserta PKL dari divisi Anda. Kuota dibuka HRD setelah pengajuan disetujui.' : 'Pengajuan kebutuhan PKL dari semua divisi. Tinjau yang Diajukan, lalu buka kuotanya setelah disetujui.'">
-      <BaseButton
-        v-if="isDivisi"
-        @click="formOpen = true"
-      >
+    <PageIntro
+      v-if="isDivisi"
+      description="Kuota dibuka HRD setelah pengajuan disetujui."
+    >
+      <BaseButton @click="formOpen = true">
         Ajukan kebutuhan
       </BaseButton>
     </PageIntro>
@@ -61,31 +62,11 @@ const emptyMessage = computed(() => {
         class="border-b border-garis"
         @update:model-value="apply({ status: $event })"
       />
-      <form
-        class="flex flex-col gap-3 border-b border-garis px-4 py-3 sm:flex-row sm:items-end md:px-6"
-        role="search"
-        @submit.prevent="apply({ search: searchText.trim() })"
-      >
-        <BaseField
-          v-slot="field"
-          :label="isDivisi ? 'Cari nomor atau workshop' : 'Cari nomor, divisi, atau workshop'"
-        >
-          <div class="flex gap-2">
-            <TextInput
-              :id="field.id"
-              v-model="searchText"
-              type="search"
-              class="sm:w-72"
-            />
-            <BaseButton
-              type="submit"
-              variant="secondary"
-            >
-              Cari
-            </BaseButton>
-          </div>
-        </BaseField>
-      </form>
+      <ListToolbar
+        :search="filters.search"
+        :search-label="isDivisi ? 'Cari nomor atau workshop' : 'Cari nomor, divisi, atau workshop'"
+        @update:search="apply({ search: $event })"
+      />
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
@@ -144,7 +125,7 @@ const emptyMessage = computed(() => {
                   :class="{ 'font-mono': r.nomor }"
                 >{{ r.nomor || 'Belum bernomor' }}</span>
               </span>
-              <span class="font-medium text-primer">{{ place(r) }}</span>
+              <span class="font-medium text-tautan">{{ place(r) }}</span>
               <span class="text-sm text-teks-lembut">{{ r.jumlah }} peserta, {{ requestTypeLabels[r.jenis] }}</span>
               <span
                 v-if="r.periodeMulai"
@@ -206,7 +187,8 @@ const emptyMessage = computed(() => {
               <tr
                 v-for="(r, i) in list.items"
                 :key="r.id"
-                class="align-top hover:bg-permukaan-2"
+                class="cursor-pointer align-top hover:bg-permukaan-2"
+                @click="openRow($event, () => router.push({ name: 'kebutuhan-detail', params: { id: r.id } }))"
               >
                 <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
                   {{ offset + i + 1 }}
@@ -221,7 +203,7 @@ const emptyMessage = computed(() => {
                 <td class="whitespace-nowrap px-3 py-2">
                   <RouterLink
                     :to="{ name: 'kebutuhan-detail', params: { id: r.id } }"
-                    class="text-primer underline-offset-2 hover:underline"
+                    class="text-tautan underline-offset-2 hover:underline"
                     :class="{ 'font-mono': r.nomor }"
                   >
                     {{ r.nomor || 'Belum bernomor' }}

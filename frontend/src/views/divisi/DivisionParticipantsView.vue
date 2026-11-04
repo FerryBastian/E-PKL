@@ -3,11 +3,9 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { participantStages } from '../../api/participants';
 import BaseButton from '../../components/BaseButton.vue';
-import BaseField from '../../components/BaseField.vue';
 import DetailOutlet from '../../components/DetailOutlet.vue';
-import PageIntro from '../../components/PageIntro.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import StateMessage from '../../components/StateMessage.vue';
-import TextInput from '../../components/TextInput.vue';
 import DivisionStage from './DivisionStage.vue';
 
 // Peserta divisi (akun Divisi, workflow bagian C: "melihat peserta di divisinya"). Dikelompokkan menurut tahap kerja,
@@ -21,7 +19,6 @@ const OPEN_BY_DEFAULT = ['segera_selesai', 'berjalan'];
 const lastSearch = ref(typeof route.query.cari === 'string' ? route.query.cari : '');
 const search = computed(() => (route.name === 'peserta-divisi' && typeof route.query.cari === 'string' ? route.query.cari : lastSearch.value));
 watch(() => route.query.cari, (value) => { if (route.name === 'peserta-divisi') lastSearch.value = typeof value === 'string' ? value : ''; });
-const searchText = ref(search.value);
 
 const counts = ref({ state: 'loading', data: null });
 async function load({ quiet = false } = {}) {
@@ -40,49 +37,20 @@ function refresh() {
   refreshKey.value += 1;
   load({ quiet: true });
 }
-function submitSearch() {
-  const cari = searchText.value.trim();
-  router.push({ query: cari ? { cari } : {} });
-}
-function clearSearch() {
-  searchText.value = '';
-  router.push({ query: {} });
-}
+const applySearch = (cari) => router.push({ query: cari ? { cari } : {} });
 </script>
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro description="Peserta PKL di divisi Anda, dikelompokkan menurut tahap. Buka nama peserta untuk melihat absensi dan nilai, mengajukan perpanjangan, atau mengusulkan rolling." />
-
     <section
       aria-label="Peserta divisi"
       class="rounded-lg border border-garis bg-permukaan"
     >
-      <form
-        class="flex flex-col gap-4 border-b border-garis px-4 py-4 sm:flex-row sm:items-end md:px-6"
-        role="search"
-        @submit.prevent="submitSearch"
-      >
-        <BaseField
-          v-slot="field"
-          label="Cari nama atau kode peserta"
-        >
-          <div class="flex gap-2">
-            <TextInput
-              :id="field.id"
-              v-model="searchText"
-              type="search"
-              class="sm:w-72"
-            />
-            <BaseButton
-              type="submit"
-              variant="secondary"
-            >
-              Cari
-            </BaseButton>
-          </div>
-        </BaseField>
-      </form>
+      <ListToolbar
+        :search="search"
+        search-label="Cari nama atau kode peserta"
+        @update:search="applySearch"
+      />
       <StateMessage
         v-if="counts.state === 'loading'"
         kind="loading"
@@ -108,7 +76,7 @@ function clearSearch() {
         <BaseButton
           v-if="search"
           variant="secondary"
-          @click="clearSearch"
+          @click="applySearch('')"
         >
           Hapus pencarian
         </BaseButton>

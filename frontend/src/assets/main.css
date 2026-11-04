@@ -2,7 +2,7 @@
 
 /* Nilai token harus selalu sama dengan docs/warna.md bagian 2 dan 3. */
 @theme {
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
   --color-dasar: #F2F6FC;
@@ -19,6 +19,9 @@
   --color-primer-hover: #1D4FA8;
   --color-di-primer: #FFFFFF;
   --color-primer-lembut: #E8F0FF;
+  /* primer untuk latar, tautan untuk teks, penanda fokus, dan isi bar. Di atas nav keduanya berbeda (lihat .on-nav). */
+  --color-tautan: #245FC7;
+  --color-di-bahaya: #FFFFFF;
   --color-nav: #203B68;
   --color-nav-teks: #DCE9FF;
   --color-aksen-nav: #76A7FF;
@@ -35,6 +38,11 @@
   --color-info-latar: #E8F0FF;
   --color-bahaya: #B42332;
   --color-bahaya-latar: #FDEBEC;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
 }
 
 /* Mode gelap dipasang dua kali: pilihan "Gelap", dan "Ikuti sistem" saat sistem memakai mode gelap. */
@@ -52,6 +60,8 @@
   --color-primer-hover: #A6C6FF;
   --color-di-primer: #14243A;
   --color-primer-lembut: #1B3150;
+  --color-tautan: #8AB4FF;
+  --color-di-bahaya: #14243A;
   --color-aksen-nav: #8AB4FF;
   --color-sukses: #65D69A;
   --color-sukses-latar: #173B2A;
@@ -99,6 +109,8 @@
     --color-primer-hover: #A6C6FF;
     --color-di-primer: #14243A;
     --color-primer-lembut: #1B3150;
+    --color-tautan: #8AB4FF;
+    --color-di-bahaya: #14243A;
     --color-aksen-nav: #8AB4FF;
     --color-sukses: #65D69A;
     --color-sukses-latar: #173B2A;
@@ -118,16 +130,39 @@
 
   body {
     @apply bg-dasar font-sans text-teks antialiased;
+    /* Spasi antarkata bawaan Plus Jakarta Sans terlalu rapat untuk teks kecil dan tabel. */
+    word-spacing: 0.06em;
   }
 
-  /* warna.md aturan 5: garis 2px, offset 2px; primer di konten, aksen-nav di dalam sidebar. */
+  h1, h2, h3 {
+    letter-spacing: -0.015em;
+  }
+
+  /* warna.md aturan 5: garis 2px, offset 2px; tautan di konten, aksen-nav di dalam sidebar. */
   :focus-visible {
-    outline: 2px solid var(--color-primer);
+    outline: 2px solid var(--color-tautan);
     outline-offset: 2px;
+  }
+
+  /* Biru primer hampir menyatu dengan nav, jadi di atas nav tombol utama dan menu aktif memakai warna terang. */
+  .on-nav {
+    --color-primer: var(--color-nav-teks);
+    --color-primer-hover: #FFFFFF;
+    --color-di-primer: var(--color-nav);
   }
 
   .on-nav :focus-visible {
     outline-color: var(--color-aksen-nav);
+  }
+
+  ::placeholder {
+    color: var(--color-teks-samar);
+    opacity: 1;
+  }
+
+  /* Angka tabular di Plus Jakarta Sans ikut menyempitkan spasi kata. */
+  .tabular-nums {
+    word-spacing: 0.16em;
   }
 
   dialog::backdrop {

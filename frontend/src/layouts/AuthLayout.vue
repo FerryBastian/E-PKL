@@ -30,7 +30,7 @@ const title = computed(() => route.meta.title || 'E-PKL');
 
         <!-- Judul hanya di layar lebar; di HP formulir langsung terlihat di bawah kepala. -->
         <div class="hidden max-w-md flex-1 flex-col justify-center gap-6 py-12 lg:flex">
-          <h2 class="text-4xl font-semibold leading-tight">
+          <h2 class="text-4xl font-extrabold leading-tight">
             Pendaftaran PKL dalam satu tempat.
           </h2>
           <p class="text-lg text-nav-lembut">
@@ -42,7 +42,7 @@ const title = computed(() => route.meta.title || 'E-PKL');
 
     <main class="flex justify-center px-4 pb-24 pt-8 md:px-6 lg:items-center lg:py-12">
       <div class="w-full max-w-md">
-        <h1 class="mb-6 text-2xl font-semibold lg:text-3xl">
+        <h1 class="mb-6 text-2xl font-bold lg:text-3xl">
           {{ title }}
         </h1>
         <slot />

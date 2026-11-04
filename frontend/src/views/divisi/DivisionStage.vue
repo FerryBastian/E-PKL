@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { listParticipants } from '../../api/participants';
 import BaseButton from '../../components/BaseButton.vue';
 import GroupSection from '../../components/GroupSection.vue';
@@ -8,6 +9,7 @@ import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { formatPeriod } from '../../lib/format';
 import { daysLeft } from '../../lib/public-quota';
+import { openRow } from '../../lib/row-link';
 
 // Satu tahap di Peserta divisi. Kolom keterangan mengikuti keputusan di tahap itu: berapa hari lagi selesai untuk
 // nilai akhir dan perpanjangan, berapa hari lagi masuk untuk peserta baru.
@@ -18,9 +20,11 @@ const props = defineProps({
   defaultOpen: { type: Boolean, default: false },
   refreshKey: { type: Number, default: 0 },
 });
+const router = useRouter();
 const limit = 20;
+// `urgent` hanya menonjolkan jumlah di kepala; API menghitung peserta per tahap, bukan yang belum dinilai.
 const STAGES = {
-  segera_selesai: { title: 'Selesai dalam 30 hari', hint: 'Isi nilai akhir, atau ajukan perpanjangan sebelum tanggal selesai.', sort: 'tanggalSelesai' },
+  segera_selesai: { title: 'Selesai dalam 30 hari', hint: 'Isi nilai akhir, atau ajukan perpanjangan sebelum tanggal selesai.', sort: 'tanggalSelesai', urgent: true },
   berjalan: { title: 'Sedang PKL', hint: '', sort: 'tanggalSelesai' },
   akan_masuk: { title: 'Akan masuk', hint: 'Data diri, dokumen, dan pembekalan diurus HRD sebelum hari pertama.', sort: 'tanggalMasuk' },
   selesai: { title: 'Sudah selesai atau berhenti', hint: '', sort: '-tanggalSelesai' },
@@ -61,10 +65,17 @@ function go(next) {
 <template>
   <GroupSection v-model:open="open">
     <template #header>
-      <span class="flex flex-col gap-1">
-        <span class="flex flex-wrap items-baseline gap-x-3">
+      <span class="flex flex-col gap-0.5">
+        <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span class="text-base font-semibold text-teks">{{ config.title }}</span>
-          <span class="text-sm tabular-nums text-teks-lembut">{{ count }} peserta</span>
+          <span
+            v-if="config.urgent"
+            class="rounded-full bg-warn-latar px-2.5 py-0.5 text-sm font-semibold tabular-nums text-warn"
+          >{{ count }} peserta</span>
+          <span
+            v-else
+            class="text-sm tabular-nums text-teks-lembut"
+          >{{ count }} peserta</span>
         </span>
         <span
           v-if="config.hint"
@@ -107,7 +118,7 @@ function go(next) {
               <StatusChip :value="p.status" />
               <span class="text-sm tabular-nums text-teks">{{ note(p) }}</span>
             </span>
-            <span class="font-medium text-primer">{{ p.nama }}</span>
+            <span class="font-medium text-tautan">{{ p.nama }}</span>
             <span class="text-sm text-teks-lembut">{{ p.school.name }}, {{ p.major.name }}</span>
             <span class="text-sm tabular-nums text-teks-lembut">{{ p.workshop?.name ?? 'Workshop belum ditentukan' }}, {{ formatPeriod(p.tanggalMasuk, p.tanggalSelesai) }}</span>
           </RouterLink>
@@ -159,7 +170,8 @@ function go(next) {
             <tr
               v-for="(p, i) in rows.items"
               :key="p.id"
-              class="align-top hover:bg-permukaan-2"
+              class="cursor-pointer align-top hover:bg-permukaan-2"
+              @click="openRow($event, () => router.push({ name: 'peserta-divisi-detail', params: { id: p.id } }))"
             >
               <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
                 {{ (page - 1) * limit + i + 1 }}
@@ -167,7 +179,7 @@ function go(next) {
               <td class="px-3 py-2">
                 <RouterLink
                   :to="{ name: 'peserta-divisi-detail', params: { id: p.id } }"
-                  class="font-medium text-primer underline-offset-2 hover:underline"
+                  class="font-medium text-tautan underline-offset-2 hover:underline"
                 >
                   {{ p.nama }}
                 </RouterLink>

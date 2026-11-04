@@ -39,7 +39,7 @@ async function submit() {
       </InlineAlert>
       <RouterLink
         :to="{ name: 'masuk' }"
-        class="mt-6 inline-flex h-11 items-center text-sm text-primer underline-offset-2 hover:underline"
+        class="mt-6 inline-flex h-11 items-center text-sm text-tautan underline-offset-2 hover:underline"
       >
         Kembali ke halaman masuk
       </RouterLink>
@@ -78,7 +78,7 @@ async function submit() {
         <div class="mt-2 flex flex-col-reverse gap-3 md:flex-row md:items-center md:justify-between">
           <RouterLink
             :to="{ name: 'masuk' }"
-            class="inline-flex h-11 items-center text-sm text-primer underline-offset-2 hover:underline"
+            class="inline-flex h-11 items-center text-sm text-tautan underline-offset-2 hover:underline"
           >
             Kembali ke halaman masuk
           </RouterLink>

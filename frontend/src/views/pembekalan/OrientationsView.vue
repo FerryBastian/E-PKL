@@ -103,7 +103,7 @@ async function onImport(event) {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro description="Sesi pembekalan di kantor HRD. Undang peserta berstatus Data Lengkap, lalu catat kehadirannya; peserta yang hadir dan aktif di DBIS menjadi Siap Mulai.">
+    <PageIntro description="Peserta yang hadir dan aktif di DBIS menjadi Siap Mulai.">
       <BaseButton @click="openCreate">
         Buat sesi pembekalan
       </BaseButton>
@@ -159,7 +159,7 @@ async function onImport(event) {
                   aria-hidden="true"
                 >{{ offset + i + 1 }}</span>
                 <span class="flex-1">
-                  <span class="block font-medium text-primer">{{ formatDateLong(s.tanggal) }}, {{ s.waktu }} WIB</span>
+                  <span class="block font-medium text-tautan">{{ formatDateLong(s.tanggal) }}, {{ s.waktu }} WIB</span>
                   <span class="block text-sm text-teks-lembut">{{ s.lokasi }}</span>
                 </span>
                 <span class="text-sm tabular-nums text-teks-lembut">
@@ -219,7 +219,7 @@ async function onImport(event) {
           >
           <label
             for="impor-dbis"
-            class="inline-flex h-11 cursor-pointer items-center justify-center rounded-md border border-garis-kuat bg-permukaan px-4 text-sm font-medium text-primer transition-colors duration-150 hover:bg-primer-lembut"
+            class="inline-flex h-11 cursor-pointer items-center justify-center rounded-full border border-garis-kuat bg-permukaan px-4 text-sm font-medium text-tautan transition-colors duration-150 hover:bg-primer-lembut"
             :class="importing ? 'pointer-events-none opacity-60' : ''"
           >
             {{ importing ? 'Mengimpor…' : 'Impor status aktivasi (CSV)' }}

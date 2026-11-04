@@ -16,7 +16,7 @@ const classes = computed(() => toneClasses[statusTone(props.value)]);
 
 <template>
   <span
-    class="inline-flex items-center whitespace-nowrap rounded-sm px-2 py-0.5 text-sm font-medium"
+    class="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-semibold"
     :class="classes"
   >{{ statusLabel(value) }}</span>
 </template>

@@ -135,7 +135,7 @@ async function download() {
               <dd>
                 <button
                   type="button"
-                  class="inline-flex min-h-11 items-center gap-1.5 text-left text-primer underline-offset-2 hover:underline md:min-h-0"
+                  class="inline-flex min-h-11 items-center gap-1.5 text-left text-tautan underline-offset-2 hover:underline md:min-h-0"
                   @click="download"
                 >
                   <AppIcon :icon="Download" />

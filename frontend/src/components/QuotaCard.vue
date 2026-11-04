@@ -34,7 +34,7 @@ const detailRoute = computed(() => ({ name: isInstitution.value ? 'lowongan-sisw
       >
         <RouterLink
           :to="detailRoute"
-          class="hover:text-primer hover:underline hover:underline-offset-2"
+          class="hover:text-tautan hover:underline hover:underline-offset-2"
         >
           {{ quota.division.name }}
         </RouterLink>

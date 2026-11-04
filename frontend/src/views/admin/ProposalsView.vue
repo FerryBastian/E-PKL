@@ -9,6 +9,7 @@ import BaseField from '../../components/BaseField.vue';
 import FileField from '../../components/FileField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
+import ListToolbar from '../../components/ListToolbar.vue';
 import PageIntro from '../../components/PageIntro.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
@@ -28,7 +29,6 @@ const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useU
   ({ status, search, page, limit, sort }) => listProposals({ status, search, page, limit, sort }),
   { params: { status: 'status', search: 'cari' }, sort: '-updatedAt' },
 );
-const searchText = ref(filters.value.search);
 
 const schools = ref([]);
 const dialog = ref(false);
@@ -78,9 +78,7 @@ async function save() {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro
-      description="Proposal kerja sama baru dengan sekolah, dari draf sampai MOU ditandatangani."
-    >
+    <PageIntro>
       <BaseButton
         @click="openCreate()"
       >
@@ -100,31 +98,11 @@ async function save() {
         class="border-b border-garis"
         @update:model-value="apply({ status: $event })"
       />
-      <form
-        class="flex flex-col gap-4 border-b border-garis px-4 py-4 sm:flex-row sm:flex-wrap sm:items-end md:px-6"
-        role="search"
-        @submit.prevent="apply({ search: searchText.trim() })"
-      >
-        <BaseField
-          v-slot="field"
-          label="Cari judul atau sekolah"
-        >
-          <div class="flex gap-2">
-            <TextInput
-              :id="field.id"
-              v-model="searchText"
-              type="search"
-              class="sm:w-64"
-            />
-            <BaseButton
-              type="submit"
-              variant="secondary"
-            >
-              Cari
-            </BaseButton>
-          </div>
-        </BaseField>
-      </form>
+      <ListToolbar
+        :search="filters.search"
+        search-label="Cari judul atau sekolah"
+        @update:search="apply({ search: $event })"
+      />
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
@@ -170,7 +148,7 @@ async function save() {
                 aria-hidden="true"
               >{{ offset + i + 1 }}</span>
               <span class="flex-1">
-                <span class="block font-medium text-primer">{{ proposal.judul }}</span>
+                <span class="block font-medium text-tautan">{{ proposal.judul }}</span>
                 <span class="block text-sm text-teks-lembut">{{ proposal.school.name }}</span>
               </span>
               <span class="flex flex-wrap items-center gap-2 md:justify-end">

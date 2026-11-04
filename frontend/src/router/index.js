@@ -28,11 +28,13 @@ const routes = [
     meta: { layout: 'auth', title: 'Buat kata sandi baru' },
   },
   {
-    path: '/kuota',
+    path: '/lowongan',
     name: 'kuota',
     component: () => import('../views/public/QuotasView.vue'),
-    meta: { layout: 'public', title: 'Kuota PKL yang dibuka', width: 'lg' },
+    meta: { layout: 'public-home', title: 'Lowongan PKL' },
   },
+  // Alamat lama daftar lowongan, tetap hidup untuk tautan yang sudah tersebar.
+  { path: '/kuota', redirect: (to) => ({ name: 'kuota', query: to.query }) },
   {
     path: '/beranda',
     name: 'beranda',
@@ -79,7 +81,7 @@ const routes = [
     ],
   },
   // Lowongan untuk pemohon yang sudah masuk: tampilan yang sama dengan portal publik, tetapi di dalam layout aplikasi
-  // supaya sidebar tetap ada. Halaman publik /kuota dan /lowongan/:id dialihkan ke sini untuk pemohon (beforeEach).
+  // supaya sidebar tetap ada. Halaman publik /lowongan dan /lowongan/:id dialihkan ke sini untuk pemohon (beforeEach).
   {
     path: '/cari-lowongan',
     name: 'lowongan-siswa',

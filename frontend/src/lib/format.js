@@ -16,6 +16,8 @@ function format(value, options) {
 
 // 26 Jan 2026
 export const formatDate = (value) => format(value, { day: 'numeric', month: 'short', year: 'numeric' });
+// November 2026, dari nilai input bulan (2026-11).
+export const formatMonth = (value) => (value ? format(`${value}-15`, { month: 'long', year: 'numeric' }) : '');
 // Senin, 26 Januari 2026
 export const formatDateLong = (value) => format(value, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 // 08.00 WIB

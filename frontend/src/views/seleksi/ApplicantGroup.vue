@@ -1,20 +1,22 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { listApplicants } from '../../api/applicants';
 import BaseButton from '../../components/BaseButton.vue';
 import GroupSection from '../../components/GroupSection.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
 import SeatMeter from '../../components/SeatMeter.vue';
+import SelectionBar from '../../components/SelectionBar.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { formatDate, formatDateTime, formatNumber, formatPeriod } from '../../lib/format';
-import { statusLabel } from '../../lib/status';
+import { openRow } from '../../lib/row-link';
 import { useToastStore } from '../../stores/toast';
 import ApplicantBulkDialog from './ApplicantBulkDialog.vue';
 
-// Satu kuota di Master List per kuota: kepala berisi kursi terisi dan jumlah per status supaya HRD memutuskan sambil
-// melihat kapasitas; isi pelamarnya baru dimuat saat kelompok dibuka. `refreshKey` naik setiap daftar induk memuat ulang.
+// Satu kuota di Master List per kuota: kepala berisi kursi terisi dan jumlah pelamar yang menunggu keputusan supaya HRD
+// memutuskan sambil melihat kapasitas; isi pelamarnya baru dimuat saat kelompok dibuka. `refreshKey` naik setiap daftar induk memuat ulang.
 const props = defineProps({
   group: { type: Object, required: true },
   filters: { type: Object, required: true },
@@ -23,14 +25,12 @@ const props = defineProps({
 });
 const emit = defineEmits(['changed']);
 const toast = useToastStore();
+const router = useRouter();
 const limit = 20;
 
 const request = computed(() => props.group.request);
 const place = computed(() => [request.value.division.name, request.value.workshop?.name].filter(Boolean).join(', '));
 const full = computed(() => request.value.terisi >= request.value.jumlah);
-const counts = computed(() => ['pengajuan_masuk', 'interview', 'diterima', 'ditolak']
-  .filter((s) => props.group.statusCounts[s])
-  .map((s) => ({ status: s, text: `${formatNumber(props.group.statusCounts[s])} ${statusLabel(s)}` })));
 const waiting = computed(() => (props.group.statusCounts.pengajuan_masuk ?? 0) + (props.group.statusCounts.interview ?? 0));
 
 // Pilihan untuk aksi massal: hanya pelamar yang belum diputuskan.
@@ -97,28 +97,24 @@ function done({ data, message }) {
 <template>
   <GroupSection v-model:open="open">
     <template #header>
-      <span class="grid gap-x-6 gap-y-2 lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <span class="flex min-w-0 flex-col gap-1">
-          <span class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <span class="grid items-center gap-x-6 gap-y-2 lg:grid-cols-[minmax(0,1fr)_14rem]">
+        <span class="flex min-w-0 flex-col gap-0.5">
+          <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span class="text-base font-semibold text-teks">{{ place }}</span>
-            <span class="font-mono text-sm font-normal tabular-nums text-teks-lembut">{{ request.nomor }}</span>
             <StatusChip
               v-if="request.status !== 'dibuka'"
               :value="request.status"
             />
+            <span
+              v-if="waiting"
+              class="rounded-full bg-warn-latar px-2.5 py-0.5 text-sm font-semibold tabular-nums text-warn"
+            >{{ formatNumber(waiting) }} perlu diputuskan</span>
           </span>
           <span class="text-sm font-normal tabular-nums text-teks-lembut">
-            Periode {{ formatPeriod(request.periodeMulai, request.periodeSelesai) }}
-          </span>
-          <span class="flex flex-wrap gap-x-4 gap-y-1 text-sm font-normal tabular-nums">
-            <span
-              v-for="c in counts"
-              :key="c.status"
-              :class="['pengajuan_masuk', 'interview'].includes(c.status) ? 'text-teks' : 'text-teks-lembut'"
-            >{{ c.text }}</span>
+            {{ request.nomor }}, {{ formatPeriod(request.periodeMulai, request.periodeSelesai) }}
           </span>
         </span>
-        <span class="flex flex-col gap-2 self-start">
+        <span class="flex flex-col gap-1.5">
           <span
             class="text-sm font-normal tabular-nums"
             :class="full && waiting ? 'font-medium text-warn' : 'text-teks'"
@@ -173,46 +169,7 @@ function done({ data, message }) {
         Semua kursi sudah terisi. Pelamar yang belum diputuskan tidak bisa diterima lagi di kuota ini.
       </InlineAlert>
 
-      <div
-        v-if="selectableRows.length"
-        class="flex min-h-14 flex-wrap items-center justify-between gap-3 px-4 py-2 md:px-6"
-        :class="selected.length ? 'bg-primer-lembut' : ''"
-      >
-        <p
-          class="text-sm text-teks"
-          aria-live="polite"
-        >
-          {{ selected.length ? `${selected.length} pelamar dipilih` : 'Centang pelamar untuk memproses beberapa sekaligus.' }}
-        </p>
-        <div
-          v-if="selected.length"
-          class="flex flex-wrap gap-2"
-        >
-          <BaseButton
-            compact
-            :disabled="!chosenNew.length"
-            @click="openBulk('schedule')"
-          >
-            {{ chosenNew.length ? `Jadwalkan interview ${chosenNew.length}` : 'Jadwalkan interview' }}
-          </BaseButton>
-          <BaseButton
-            compact
-            variant="danger"
-            @click="openBulk('reject')"
-          >
-            Tolak {{ selected.length }}
-          </BaseButton>
-          <BaseButton
-            compact
-            variant="text"
-            @click="selected = []"
-          >
-            Batal pilih
-          </BaseButton>
-        </div>
-      </div>
-
-      <ul class="divide-y divide-garis border-t border-garis md:hidden">
+      <ul class="divide-y divide-garis md:hidden">
         <li
           v-for="(a, i) in rows.items"
           :key="a.id"
@@ -226,7 +183,7 @@ function done({ data, message }) {
               v-model="selected"
               type="checkbox"
               :value="a.id"
-              class="size-5 rounded-sm accent-primer"
+              class="size-5 rounded-sm accent-tautan"
               :aria-label="`Pilih ${a.nama}`"
             >
           </label>
@@ -246,7 +203,7 @@ function done({ data, message }) {
               <StatusChip :value="a.status" />
               <span class="text-sm tabular-nums text-teks-lembut">{{ formatDate(a.application.submittedAt) }}</span>
             </span>
-            <span class="font-medium text-primer">{{ a.nama }}</span>
+            <span class="font-medium text-tautan">{{ a.nama }}</span>
             <span class="text-sm text-teks-lembut">{{ a.application.school.name }}, {{ a.major.name }}</span>
             <span
               v-if="nextInterview(a)"
@@ -255,7 +212,7 @@ function done({ data, message }) {
           </RouterLink>
         </li>
       </ul>
-      <div class="hidden overflow-x-auto border-t border-garis md:block">
+      <div class="hidden overflow-x-auto md:block">
         <table class="w-full min-w-[48rem] text-left text-sm">
           <thead class="bg-permukaan-2 text-teks-lembut">
             <tr>
@@ -266,7 +223,7 @@ function done({ data, message }) {
                 <input
                   v-if="selectableRows.length"
                   type="checkbox"
-                  class="size-4 rounded-sm accent-primer"
+                  class="size-4 rounded-sm accent-tautan"
                   :checked="allChecked"
                   :indeterminate="someChecked"
                   aria-label="Pilih semua pelamar yang belum diputuskan di halaman ini"
@@ -319,8 +276,9 @@ function done({ data, message }) {
             <tr
               v-for="(a, i) in rows.items"
               :key="a.id"
-              class="align-top"
+              class="cursor-pointer align-top"
               :class="selected.includes(a.id) ? 'bg-primer-lembut' : 'hover:bg-permukaan-2'"
+              @click="openRow($event, () => router.push({ name: 'seleksi-detail', params: { id: a.id } }))"
             >
               <td class="px-3 py-2">
                 <input
@@ -328,7 +286,7 @@ function done({ data, message }) {
                   v-model="selected"
                   type="checkbox"
                   :value="a.id"
-                  class="size-4 rounded-sm accent-primer"
+                  class="size-4 rounded-sm accent-tautan"
                   :aria-label="`Pilih ${a.nama}`"
                 >
               </td>
@@ -344,7 +302,7 @@ function done({ data, message }) {
               <td class="px-3 py-2">
                 <RouterLink
                   :to="{ name: 'seleksi-detail', params: { id: a.id } }"
-                  class="font-medium text-primer underline-offset-2 hover:underline"
+                  class="font-medium text-tautan underline-offset-2 hover:underline"
                 >
                   {{ a.nama }}
                 </RouterLink>
@@ -368,6 +326,26 @@ function done({ data, message }) {
         noun="pelamar di kuota ini"
         @go="go"
       />
+      <SelectionBar
+        :count="selected.length"
+        noun="pelamar"
+        @clear="selected = []"
+      >
+        <BaseButton
+          compact
+          :disabled="!chosenNew.length"
+          @click="openBulk('schedule')"
+        >
+          {{ chosenNew.length ? `Jadwalkan interview ${chosenNew.length}` : 'Jadwalkan interview' }}
+        </BaseButton>
+        <BaseButton
+          compact
+          variant="danger"
+          @click="openBulk('reject')"
+        >
+          Tolak {{ selected.length }}
+        </BaseButton>
+      </SelectionBar>
     </template>
 
 

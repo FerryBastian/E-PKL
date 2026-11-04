@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import app from '../src/app.js';
 import { prisma } from '../src/config/prisma.js';
 import { api, auth, createSchool, loginAs, resetDb } from './helpers.js';
 
@@ -111,5 +112,90 @@ describe('chat instansi dengan HRD', () => {
     const { updatedAt } = await prisma.messageThread.findUnique({ where: { id: body.data.id } });
     await open();
     expect((await prisma.messageThread.findUnique({ where: { id: body.data.id } })).updatedAt).toEqual(updatedAt);
+  });
+});
+
+describe('stream SSE chat', () => {
+  let server;
+  let base;
+  const open = [];
+  beforeAll(async () => {
+    server = app.listen(0);
+    await new Promise((resolve) => { server.once('listening', resolve); });
+    base = `http://127.0.0.1:${server.address().port}/api/v1`;
+  });
+  afterAll(() => {
+    open.splice(0).forEach((abort) => abort());
+    server.closeAllConnections();
+    server.close();
+  });
+
+  async function stream(who, path) {
+    const controller = new AbortController();
+    open.push(() => controller.abort());
+    const res = await fetch(`${base}${path}`, { headers: auth(who.token), signal: controller.signal });
+    const seen = [];
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    (async () => {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) return;
+        seen.push(...[...value.matchAll(/^data: (.+)$/gm)].map((m) => JSON.parse(m[1])));
+      }
+    })().catch(() => {});
+    return { res, seen };
+  }
+
+  it('pesan diumumkan ke instansi itu dan HRD, tidak ke instansi lain, dan isi pesan tidak ikut terkirim', async () => {
+    const ctx = await setup();
+    const hrd = await stream(ctx.hrd, '/institution-messages/stream');
+    const rekan = await stream(ctx.rekan, '/my/messages/stream');
+    const lain = await stream(ctx.lain, '/my/messages/stream');
+    expect(hrd.res.status).toBe(200);
+    expect(hrd.res.headers.get('content-type')).toContain('text/event-stream');
+
+    const { body } = await send(ctx.guru, 'Rahasia instansi.');
+    const event = { threadId: body.data.id };
+    await vi.waitFor(() => expect(rekan.seen).toEqual([event]));
+    await vi.waitFor(() => expect(hrd.seen).toEqual([event]));
+    expect(lain.seen).toEqual([]);
+  });
+
+  it('balasan dan tanda ditangani diumumkan ke instansi', async () => {
+    const ctx = await setup();
+    const { body } = await send(ctx.guru, 'Halo HRD.');
+    const id = body.data.id;
+    const guru = await stream(ctx.guru, '/my/messages/stream');
+
+    await api().post(`/api/v1/institution-messages/${id}/replies`).set(auth(ctx.hrd.token)).send({ isi: 'Halo.' });
+    await vi.waitFor(() => expect(guru.seen).toHaveLength(1));
+    await send(ctx.rekan, 'Terima kasih.');
+    await vi.waitFor(() => expect(guru.seen).toHaveLength(2));
+    await api().post(`/api/v1/institution-messages/${id}/handled`).set(auth(ctx.hrd.token));
+    await vi.waitFor(() => expect(guru.seen).toHaveLength(3));
+  });
+
+  it('tanda baca diumumkan sekali: membuka ulang tanpa pesan baru tidak memicu event', async () => {
+    const ctx = await setup();
+    const { body } = await send(ctx.guru, 'Halo HRD.');
+    const guru = await stream(ctx.guru, '/my/messages/stream');
+    const openChat = () => api().get(`/api/v1/institution-messages/${body.data.id}`).set(auth(ctx.hrd.token));
+
+    await openChat();
+    await vi.waitFor(() => expect(guru.seen).toEqual([{ threadId: body.data.id }]));
+    await openChat();
+    await send(ctx.rekan, 'Satu lagi.');
+    await vi.waitFor(() => expect(guru.seen).toHaveLength(2));
+  });
+
+  it('hak akses stream mengikuti peran', async () => {
+    const ctx = await setup();
+    const noSchool = await loginAs('pemohon');
+    const status = async (who, path) => (await api().get(`/api/v1${path}`).set(auth(who.token))).status;
+    expect(await status(noSchool, '/my/messages/stream')).toBe(409);
+    expect(await status(ctx.divisi, '/institution-messages/stream')).toBe(403);
+    expect(await status(ctx.guru, '/institution-messages/stream')).toBe(403);
+    expect(await status(ctx.hrd, '/my/messages/stream')).toBe(403);
+    expect((await api().get('/api/v1/my/messages/stream')).status).toBe(401);
   });
 });
