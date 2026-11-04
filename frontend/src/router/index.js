@@ -81,18 +81,18 @@ const routes = [
     ],
   },
   // Lowongan untuk pemohon yang sudah masuk: tampilan yang sama dengan portal publik, tetapi di dalam layout aplikasi
-  // supaya sidebar tetap ada. Halaman publik /lowongan dan /lowongan/:id dialihkan ke sini untuk pemohon (beforeEach).
+  // sebagai tab kedua Pengajuan PKL. Halaman publik /lowongan dan /lowongan/:id dialihkan ke sini untuk pemohon (beforeEach).
   {
     path: '/cari-lowongan',
     name: 'lowongan-siswa',
     component: () => import('../views/public/QuotasView.vue'),
-    meta: { layout: 'app', roles: ['pemohon'], title: 'Lowongan PKL' },
+    meta: { layout: 'app', roles: ['pemohon'], title: 'Pengajuan PKL', menu: 'pengajuan-saya' },
   },
   {
     path: '/cari-lowongan/:id(\\d+)',
     name: 'lowongan-siswa-detail',
     component: () => import('../views/public/QuotaDetailView.vue'),
-    meta: { layout: 'app', roles: ['pemohon'], title: 'Lowongan PKL', menu: 'lowongan-siswa' },
+    meta: { layout: 'app', roles: ['pemohon'], title: 'Lowongan PKL', menu: 'pengajuan-saya', parent: 'lowongan-siswa' },
   },
   // Registrasi dan verifikasi akun sekolah sudah tidak ada: semua pemohon masuk dengan Google (instruksi bagian 4).
   // Tautan lama dari email diarahkan ke halaman masuk.

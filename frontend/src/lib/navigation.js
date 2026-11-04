@@ -27,7 +27,6 @@ export const menuItems = [
   { to: { name: 'pengajuan-saya' }, label: 'Pengajuan PKL', icon: DocumentAdd, roles: ['pemohon'] },
   { to: { name: 'monitoring-siswa' }, label: 'Monitoring siswa', icon: Activity, roles: ['pemohon'] },
   { to: { name: 'absensi' }, label: 'Rekap absensi', icon: CalendarHeatMap, roles: ['pemohon'] },
-  { to: { name: 'lowongan-siswa' }, label: 'Lowongan PKL', icon: ListChecked, roles: ['pemohon'] },
   { to: { name: 'identitas-instansi' }, label: 'Identitas instansi', icon: Education, roles: ['pemohon'] },
   { to: { name: 'pesan-hrd' }, label: 'Chat HRD', icon: Chat, roles: ['pemohon'] },
   { group: 'Rekrutmen', to: { name: 'kebutuhan' }, label: 'Kebutuhan PKL', icon: ListChecked, roles: ['admin', 'hrd', 'divisi'] },

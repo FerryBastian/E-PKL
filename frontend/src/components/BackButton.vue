@@ -16,11 +16,12 @@ const router = useRouter();
 const auth = useAuthStore();
 
 const zone = (r) => (r.meta.layout === 'app' ? 'app' : 'publik');
-// Tanpa riwayat yang cocok: halaman detail kembali ke daftar induknya (meta.menu) bila peran pengguna boleh
-// membukanya (detail pendaftaran juga dibuka HRD, daftarnya hanya untuk sekolah), lainnya ke beranda.
+// Tanpa riwayat yang cocok: halaman detail kembali ke daftar induknya (meta.parent, atau meta.menu bila sama) bila peran
+// pengguna boleh membukanya (detail pendaftaran juga dibuka HRD, daftarnya hanya untuk sekolah), lainnya ke beranda.
 const fallback = computed(() => {
-  const parent = route.meta.menu && router.resolve({ name: route.meta.menu });
-  if (parent && (!parent.meta.roles || auth.hasRole(...parent.meta.roles))) return { name: route.meta.menu };
+  const name = route.meta.parent ?? route.meta.menu;
+  const parent = name && router.resolve({ name });
+  if (parent && (!parent.meta.roles || auth.hasRole(...parent.meta.roles))) return { name };
   return zone(route) === 'app' ? { name: 'beranda' } : { name: 'beranda-publik' };
 });
 

@@ -19,3 +19,16 @@ describe('halaman daftar lowongan', () => {
     expect(router.resolve(target).fullPath).toBe('/lowongan?jurusan=3&cari=mesin');
   });
 });
+
+describe('lowongan untuk instansi yang sudah masuk', () => {
+  it('menjadi tab di dalam Pengajuan PKL, bukan menu tersendiri', () => {
+    const route = router.resolve('/cari-lowongan');
+    expect(route.name).toBe('lowongan-siswa');
+    expect(route.meta.title).toBe('Pengajuan PKL');
+    expect(route.meta.menu).toBe('pengajuan-saya');
+  });
+
+  it('detail lowongan menandai menu Pengajuan PKL', () => {
+    expect(router.resolve('/cari-lowongan/7').meta.menu).toBe('pengajuan-saya');
+  });
+});

@@ -30,6 +30,27 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-04: Pengajuan PKL dan Lowongan PKL digabung untuk instansi
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: halaman dan fitur Pengajuan PKL serta Lowongan PKL di akun instansi sebaiknya disatukan, karena mendaftarkan siswa dan memantau pengajuannya adalah satu pekerjaan.
+
+**Perubahan:**
+
+- `frontend/src/components/ApplicationTabs.vue` (baru) dan `ApplicationTabs.test.js`: dua tab berupa tautan, Pengajuan dan Lowongan dibuka.
+- `frontend/src/lib/navigation.js` dan `navigation.test.js` (baru): menu Lowongan PKL dihapus dari menu instansi.
+- `frontend/src/router/index.js` dan `index.test.js`: `/cari-lowongan` dan detailnya menandai menu Pengajuan PKL; alamat lama tetap hidup; `meta.parent` menunjuk daftar lowongan.
+- `frontend/src/components/BackButton.vue`: tombol Kembali memakai `meta.parent` bila ada, jadi detail lowongan tetap kembali ke tab Lowongan dibuka.
+- `frontend/src/layouts/AppLayout.vue`: tab Lowongan dibuka tidak memakai tombol Kembali.
+- `frontend/src/views/instansi/InstitutionApplicationsView.vue`: memakai tab; tombol Daftarkan siswa diganti petunjuk ke tab Lowongan dibuka.
+- `frontend/src/views/public/QuotasView.vue` dan `QuotaDetailView.vue`: memakai tab di dalam aplikasi; setelah pengajuan terkirim, instansi dibawa ke tab Pengajuan.
+- `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md`: disesuaikan.
+
+**Verifikasi:** `npm test` frontend: 142 lulus, 0 gagal (5 test baru, gagal dulu sebelum diterapkan); `eslint` bersih; `vite build` berhasil. Uji browser di salinan database dengan akun instansi: pindah tab, menu aktif, filter bertahan lewat Back browser, Kembali dari detail lowongan, pengalihan `/lowongan` dan `/lowongan/:id`, kirim satu pengajuan sungguhan lalu berpindah ke tab Pengajuan, modal detail pengajuan, lebar 320px dan 375px tanpa overflow dengan tab setinggi 44px, serta tema gelap. Tidak ada error konsol atau respons 5xx. Halaman publik `/lowongan` tidak diubah tampilannya dan tidak diuji ulang di browser.
+
+**Catatan:** batas 60 permintaan per menit per IP di endpoint publik sempat tersentuh saat skrip uji memuat halaman beruntun. Satu kali buka tab Lowongan dibuka memakai sekitar 4 permintaan; ini perilaku lama, tetapi perlu diingat bila banyak akun memakai jaringan sekolah yang sama. Selama pengujian, backend dev di port 3010 mati sekitar satu menit karena `pkill` yang terlalu luas, lalu dipulihkan lewat `--watch`; tidak ada perubahan kode atau data dari kejadian itu.
+
 ## 2026-11-04: Notifikasi untuk superadmin dan PDF terbuka di modal
 
 **Ruang lingkup:** backend | frontend | docs

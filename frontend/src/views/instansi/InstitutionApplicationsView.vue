@@ -1,5 +1,6 @@
 <script setup>
 import { listApplications } from '../../api/applications';
+import ApplicationTabs from '../../components/ApplicationTabs.vue';
 import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import ListPager from '../../components/ListPager.vue';
@@ -12,7 +13,7 @@ import { formatDate } from '../../lib/format';
 import { useUrlList } from '../../lib/use-url-list';
 
 // Pengajuan PKL milik instansi akun ini (instruksi bagian 4). Semua akun dari instansi yang sama melihat daftar yang
-// sama. Pengajuan baru dibuat dari lowongan (tombol Daftar), bukan dari halaman ini.
+// sama. Pengajuan baru dibuat dari tab Lowongan dibuka (tombol Daftar), bukan dari daftar ini.
 const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   ({ search, page, limit, sort }) => listApplications({ search, page, limit, sort }),
   { params: { search: 'cari' }, sort: '-submittedAt' },
@@ -28,14 +29,8 @@ function statusCounts(students) {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro description="Status setiap siswa diperbarui di sini dan dikirim ke email siswa.">
-      <RouterLink
-        :to="{ name: 'lowongan-siswa' }"
-        :class="buttonClasses('primary')"
-      >
-        Daftarkan siswa
-      </RouterLink>
-    </PageIntro>
+    <ApplicationTabs current="pengajuan-saya" />
+    <PageIntro description="Status setiap siswa diperbarui di sini dan dikirim ke email siswa. Untuk mendaftarkan siswa, pilih lowongan di tab Lowongan dibuka." />
 
     <section
       aria-label="Daftar pengajuan PKL"
@@ -80,7 +75,7 @@ function statusCounts(students) {
           :to="{ name: 'lowongan-siswa' }"
           :class="buttonClasses('primary')"
         >
-          Lihat lowongan PKL
+          Lihat lowongan dibuka
         </RouterLink>
       </StateMessage>
       <template v-else>

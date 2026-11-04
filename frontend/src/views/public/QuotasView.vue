@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { listPublicDivisions, listQuotas, quotaFilters } from '../../api/public';
+import ApplicationTabs from '../../components/ApplicationTabs.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
@@ -15,8 +16,10 @@ import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
 
 // Semua lowongan yang dibuka. Pengunjung melihatnya tanpa login di kerangka situs publik; instansi yang sudah masuk melihat
-// isi yang sama di dalam aplikasi (/cari-lowongan).
+// isi yang sama sebagai tab Pengajuan PKL di dalam aplikasi (/cari-lowongan), dan pengajuan barunya langsung terlihat di tab
+// sebelahnya setelah terkirim.
 const route = useRoute();
+const router = useRouter();
 const inApp = computed(() => route.meta.layout === 'app');
 const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   ({ majorId, divisionId, search, page, limit }) => listQuotas({ majorId, divisionId, search, page, limit }),
@@ -52,6 +55,10 @@ const activeFilters = computed(() => [
     class="flex flex-col gap-4 lg:gap-6"
     :class="inApp ? '' : 'mx-auto w-full max-w-6xl px-4 py-8 md:px-6 lg:px-8 lg:py-12'"
   >
+    <ApplicationTabs
+      v-if="inApp"
+      current="lowongan-siswa"
+    />
     <header
       v-if="!inApp"
       class="flex flex-col gap-3"
@@ -177,6 +184,7 @@ const activeFilters = computed(() => [
     <SchoolApplicationDialog
       v-model:open="applying.open"
       :preset-quota="applying.quota?.id ?? null"
+      @saved="router.push({ name: 'pengajuan-saya' })"
     />
   </div>
 </template>

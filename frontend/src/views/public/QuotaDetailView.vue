@@ -308,6 +308,7 @@ async function copyLink() {
       v-if="quota"
       v-model:open="applyOpen"
       :preset-quota="quota.id"
+      @saved="router.push({ name: 'pengajuan-saya' })"
     />
   </div>
 </template>

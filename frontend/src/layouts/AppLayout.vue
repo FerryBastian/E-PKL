@@ -18,8 +18,8 @@ const auth = useAuthStore();
 const inbox = useChatInboxStore();
 useChatNotifications();
 const title = computed(() => route.meta.title || 'E-PKL');
-// Beranda tiap peran adalah titik awal, jadi tidak diberi tombol Kembali.
-const showBack = computed(() => !['beranda', 'pengajuan-saya'].includes(route.name));
+// Beranda tiap peran adalah titik awal, jadi tidak diberi tombol Kembali. Lowongan dibuka adalah tab beranda instansi.
+const showBack = computed(() => !['beranda', 'pengajuan-saya', 'lowongan-siswa'].includes(route.name));
 
 // Laci memakai <dialog> supaya fokus terkunci, Escape menutup, dan fokus kembali ke tombol Menu.
 const drawer = ref(null);
