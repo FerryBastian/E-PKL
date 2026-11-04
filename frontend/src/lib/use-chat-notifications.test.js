@@ -144,6 +144,24 @@ describe('useChatNotifications', () => {
     expect(useToastStore().items[0]).toMatchObject({ message: 'Pesan baru dari SMK Contoh', to: { name: 'pesan-instansi-detail', params: { id: 7 } } });
   });
 
+  it('toast ditarik bila pesannya dihapus pengirim, supaya isinya tidak tertinggal di layar', async () => {
+    await start(hrd);
+    await event({ count: 1, latest });
+    expect(useToastStore().items).toHaveLength(1);
+    await event({ count: 0, latest: null });
+    expect(useToastStore().items).toHaveLength(0);
+  });
+
+  it('toast tetap ada bila yang berubah hanya centang, dan pesan yang lebih baru tidak menariknya', async () => {
+    await start(hrd);
+    await event({ count: 1, latest });
+    await event({ count: 1, latest });
+    expect(useToastStore().items).toHaveLength(1);
+    await event({ count: 1, latest: { ...latest, id: 51, isi: 'Tambahan.' } });
+    expect(useToastStore().items).toHaveLength(1);
+    expect(useToastStore().items[0].detail).toBe('Tambahan.');
+  });
+
   it('peran lain tidak berlangganan', async () => {
     await start({ id: 4, role: 'divisi' });
     expect(subscribeChat).not.toHaveBeenCalled();

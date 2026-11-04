@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { fileObjectUrl } from '../../api/files';
-import { getMyChat, getThread, sendMyMessage } from '../../api/messages';
+import { deleteChatMessage, getMyChat, getThread, sendMyMessage } from '../../api/messages';
 import { subscribeChat } from '../../lib/chat-events';
 import { useAuthStore } from '../../stores/auth';
 import MessageThreadView from './MessageThreadView.vue';
@@ -299,5 +299,133 @@ describe('lampiran di chat', () => {
     await wrapper.find('[data-area-chat]').trigger('drop', { dataTransfer: { files: [pdf('seret.pdf')] } });
     await flushPromises();
     expect(wrapper.text()).toContain('seret.pdf');
+  });
+});
+
+describe('hapus pesan', () => {
+  const rekan = { id: 3, name: 'Bu Rekan', role: 'pemohon' };
+  const deleted = (id, author) => ({ id, isi: '', file: null, deletedAt: '2026-11-04T02:00:00.000Z', createdAt: '2026-11-04T01:00:00.000Z', author });
+  const removeButtons = (wrapper) => wrapper.findAll('button[aria-label^="Hapus pesan"]');
+  const confirm = (wrapper) => wrapper.findAll('dialog button').find((b) => b.text() === 'Hapus pesan');
+  const openConfirm = async (wrapper, index = 0) => {
+    await removeButtons(wrapper)[index].trigger('click');
+    await flushPromises();
+  };
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = vi.fn(function show() { this.open = true; });
+    HTMLDialogElement.prototype.close = vi.fn(function hide() { this.open = false; });
+  });
+  afterEach(() => vi.resetAllMocks());
+
+  it('tombol hapus hanya ada di pesan milik akun ini', async () => {
+    getMyChat.mockResolvedValue(chat());
+    expect(removeButtons(await open(guru))).toHaveLength(2);
+    expect(removeButtons(await open(rekan))).toHaveLength(0);
+  });
+
+  it('pesan yang sudah dihapus tampil sebagai tanda tanpa tombol hapus dan tanpa centang', async () => {
+    getMyChat.mockResolvedValue(chat({ messages: [deleted(10, guru)] }));
+    const wrapper = await open(guru);
+    expect(wrapper.find('article').text()).toContain('Pesan dihapus');
+    expect(removeButtons(wrapper)).toHaveLength(0);
+    expect(ticks(wrapper)).toEqual([null]);
+  });
+
+  it('pesan baru terhapus setelah dikonfirmasi', async () => {
+    getMyChat.mockResolvedValue(chat());
+    deleteChatMessage.mockResolvedValue(chat({ messages: [deleted(10, guru)] }));
+    const wrapper = await open(guru);
+    await openConfirm(wrapper);
+    expect(deleteChatMessage).not.toHaveBeenCalled();
+    await confirm(wrapper).trigger('click');
+    await flushPromises();
+    expect(deleteChatMessage).toHaveBeenCalledWith(false, 10);
+    expect(wrapper.find('article').text()).toContain('Pesan dihapus');
+  });
+
+  it('konfirmasi cukup satu kalimat, juga untuk pesan berfile', async () => {
+    const withFile = { id: 10, isi: '', createdAt: '2026-11-04T01:00:00.000Z', author: guru, file: { id: 5, originalName: 'kk-salah.png', mime: 'image/png', size: 10 } };
+    fileObjectUrl.mockResolvedValue('blob:x');
+    getMyChat.mockResolvedValue(chat({ messages: [withFile] }));
+    const wrapper = await open(guru);
+    await openConfirm(wrapper);
+    const text = wrapper.find('dialog[open]').text();
+    expect(text).toContain('Yakin ingin menghapus pesan ini?');
+    expect(text).not.toContain('kk-salah.png');
+  });
+
+  it('gagal menghapus: pesan galat tampil di dialog dan pesannya tetap ada', async () => {
+    getMyChat.mockResolvedValue(chat());
+    deleteChatMessage.mockRejectedValue(new Error('Hanya pengirim yang bisa menghapus pesan ini.'));
+    const wrapper = await open(guru);
+    await openConfirm(wrapper);
+    await confirm(wrapper).trigger('click');
+    await flushPromises();
+    expect(wrapper.find('dialog[open]').text()).toContain('Hanya pengirim');
+    expect(wrapper.find('article').text()).toContain('Halo HRD.');
+  });
+
+  it('pesan yang dihapus pihak lain langsung berubah lewat SSE, walau jumlah pesannya sama', async () => {
+    getThread.mockResolvedValue(chat());
+    const wrapper = await open(hrd);
+    getThread.mockResolvedValue(chat({ messages: [deleted(10, guru), ...chat().messages.slice(1)] }));
+    await fire(7);
+    expect(wrapper.find('article').text()).toContain('Pesan dihapus');
+  });
+});
+
+describe('kamera di chat', () => {
+  const pointer = (coarse) => { window.matchMedia = vi.fn((query) => ({ matches: query.includes('coarse') ? coarse : !coarse })); };
+  const stubs = { RouterLink: true, CameraDialog: { props: ['open'], emits: ['captured', 'pick-file', 'update:open'], template: '<div v-if="open" data-kamera />' } };
+  async function openWith(user) {
+    setActivePinia(createPinia());
+    useAuthStore().user = user;
+    const wrapper = mount(MessageThreadView, { global: { stubs } });
+    mounted.push(wrapper);
+    await flushPromises();
+    return wrapper;
+  }
+  const cameraButton = (wrapper) => wrapper.find('button[aria-label="Ambil foto"]');
+  afterEach(() => vi.resetAllMocks());
+
+  it('tersedia di kedua sisi chat', async () => {
+    pointer(false);
+    getMyChat.mockResolvedValue(chat());
+    getThread.mockResolvedValue(chat());
+    expect(cameraButton(await openWith(guru)).exists()).toBe(true);
+    expect(cameraButton(await openWith(hrd)).exists()).toBe(true);
+  });
+
+  it('laptop membuka kamera di dalam aplikasi', async () => {
+    pointer(false);
+    getMyChat.mockResolvedValue(chat());
+    const wrapper = await openWith(guru);
+    await cameraButton(wrapper).trigger('click');
+    expect(wrapper.find('[data-kamera]').exists()).toBe(true);
+  });
+
+  it('HP membuka aplikasi kamera bawaan lewat input capture', async () => {
+    pointer(true);
+    getMyChat.mockResolvedValue(chat());
+    const wrapper = await openWith(guru);
+    const input = wrapper.find('input[capture="environment"]');
+    expect(input.exists()).toBe(true);
+    const click = vi.spyOn(input.element, 'click').mockImplementation(() => {});
+    await cameraButton(wrapper).trigger('click');
+    expect(click).toHaveBeenCalled();
+    expect(wrapper.find('[data-kamera]').exists()).toBe(false);
+  });
+
+  it('foto dari kamera masuk ke daftar file yang menunggu, belum terkirim', async () => {
+    pointer(false);
+    getMyChat.mockResolvedValue(chat());
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    const wrapper = await openWith(guru);
+    await cameraButton(wrapper).trigger('click');
+    wrapper.findComponent(stubs.CameraDialog).vm.$emit('captured', new File(['x'], 'foto-20261104-090507.jpg', { type: 'image/jpeg' }));
+    await flushPromises();
+    expect(wrapper.text()).toContain('foto-20261104-090507.jpg');
+    expect(sendMyMessage).not.toHaveBeenCalled();
   });
 });

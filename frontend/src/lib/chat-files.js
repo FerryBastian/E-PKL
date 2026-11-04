@@ -13,4 +13,8 @@ export function chatFileError(file, maxSizeMb) {
 }
 
 // Teks singkat untuk daftar percakapan dan toast, termasuk pesan yang hanya berisi file.
-export const chatPreview = ({ isi, fileName, fileMime }) => isi || (isImage(fileMime) ? 'Mengirim gambar' : `Mengirim ${fileName}`);
+export const chatPreview = ({ isi, fileName, fileMime, deletedAt }) => {
+  if (deletedAt) return 'Pesan dihapus';
+  return isi || (isImage(fileMime) ? 'Mengirim gambar' : `Mengirim ${fileName}`);
+};
+export const messagePreview = (message) => chatPreview({ ...message, fileName: message.file?.originalName, fileMime: message.file?.mime });

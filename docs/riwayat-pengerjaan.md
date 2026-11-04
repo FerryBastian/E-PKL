@@ -30,6 +30,59 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-04: Kamera di chat untuk memfoto dan mengirim dokumen
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: chat dengan HRD perlu fitur membuka kamera, untuk saat ini khusus foto, supaya dokumen bisa difoto dan dikirim dengan cepat.
+
+**Perubahan:**
+
+- `frontend/src/components/CameraDialog.vue` (baru) dan testnya: kamera di dalam aplikasi dengan langkah ambil, periksa, ulangi, dan gunakan, serta penjelasan bila kamera gagal terbuka.
+- `frontend/src/lib/chat-photo.js` (baru) dan testnya: mengecilkan foto menjadi JPEG 2.000px dan memberi nama file dari waktu pengambilan.
+- `frontend/src/views/pesan/MessageThreadView.vue` dan testnya: tombol kamera di kolom ketik; layar sentuh memakai kamera bawaan lewat `input capture`, perangkat lain memakai `CameraDialog`. Placeholder kolom ketik instansi dipendekkan menjadi Tulis pesan… dan dibatasi satu baris supaya muat di 320px.
+- `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md`: disesuaikan.
+
+**Verifikasi:** `npm test` frontend: 176 lulus, 0 gagal (17 test baru, gagal dulu sebelum diterapkan); `eslint` bersih; `vite build` berhasil. Uji browser di lingkungan terpisah memakai kamera palsu Chromium: video 1920x1080 tampil, ambil, ulangi, dan gunakan foto berjalan, foto sampai ke HRD lewat SSE, HRD bisa mengirim foto, dan kamera mati setelah foto dipakai, setelah Esc, dan setelah halaman ditinggalkan. Pada emulasi HP 320 dan 375px, tombol membuka pemilih `capture=environment`; berkas 4000x3000 berukuran 13,4 MB terkirim sebagai JPEG 1,44 MB tanpa overflow. Izin ditolak disimulasikan, dan Pilih file membuka pemilih file. Tidak ada error konsol atau respons 5xx.
+
+**Catatan:** belum diuji dengan webcam, HP, Safari, atau Firefox sungguhan. Kamera di dalam aplikasi butuh `https`, kecuali `localhost`. Hanya chat yang punya kamera; unggahan dokumen di form data diri belum.
+
+## 2026-11-04: Konfirmasi hapus pesan dipersingkat
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: peringatan saat menghapus pesan tidak perlu terlalu spesifik, cukup menanyakan yakin atau tidak.
+
+**Perubahan:**
+
+- `frontend/src/views/pesan/MessageThreadView.vue` dan testnya: dialog berjudul Hapus pesan berisi satu kalimat Yakin ingin menghapus pesan ini?, tanpa penjelasan dan tanpa nama file.
+- `docs/DESIGN.md`: disesuaikan.
+
+**Verifikasi:** `npm test` frontend: 159 lulus, 0 gagal; `eslint` bersih; `vite build` berhasil. Tidak diuji ulang di browser karena hanya teks dialog yang berubah.
+
+## 2026-11-04: Hapus pesan di chat dengan tanda Pesan dihapus
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: pengirim perlu bisa menghapus pesan, karena ada kemungkinan salah upload file di chat, dengan tanda "Pesan dihapus" yang tertinggal. Aturan lama "pesan tidak bisa dihapus" diganti atas persetujuan pengguna, begitu pula keputusan hanya pengirim yang bisa menghapus dan isi serta file dihapus permanen.
+
+**Perubahan:**
+
+- `backend/prisma/migrations/20261104140000_hapus_pesan_chat/`, `schema.prisma`: kolom `messages.deleted_at`.
+- `backend/src/modules/messages/messages.service.js`: `removeMessage` (hanya pengirim, idempotent, audit tanpa isi pesan), status chat dihitung ulang dari pesan terakhir yang tersisa, `unread` mengabaikan pesan terhapus.
+- `backend/src/modules/messages/messages.routes.js`: `DELETE /my/messages/:id` dan `DELETE /institution-messages/messages/:id`.
+- `backend/src/modules/files/files.service.js`, `files.repository.js`: `purge` menghapus baris dalam transaksi dan berkas setelah commit.
+- `backend/tests/messages.test.js`: suite `hapus pesan chat`.
+- `frontend/src/views/pesan/MessageThreadView.vue` dan testnya: tombol hapus, dialog konfirmasi, tanda Pesan dihapus; muat ulang diam-diam kini mengenali pesan yang dihapus, karena jumlah pesannya tidak berubah.
+- `frontend/src/components/BaseDialog.vue`: event `closed`, dipakai untuk memindahkan fokus sesudah dialog benar-benar tertutup.
+- `frontend/src/lib/use-chat-notifications.js`, `stores/toast.js` dan testnya: toast pesan yang dihapus ditarik dari layar penerima.
+- `frontend/src/lib/chat-files.js`, `views/pesan/MessageThreadsView.vue`, `views/HomeView.vue`, `api/messages.js`: cuplikan Pesan dihapus; antrean beranda kini juga menampilkan cuplikan pesan yang hanya berisi file.
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`, `docs/api.md`, `docs/openapi.json`: disesuaikan.
+
+**Verifikasi:** `npm test` backend: 220 lulus, 0 gagal (9 test baru); `npm test` frontend: 159 lulus, 0 gagal (10 test baru); test baru gagal dulu sebelum diterapkan; `eslint` bersih di kedua sisi; `vite build` berhasil. Uji dua browser di lingkungan terpisah dengan akun instansi dan HRD: tanda sampai ke HRD dalam 158 ms, angka notifikasi HRD turun, isi lama hilang dari layar HRD, HRD tidak punya tombol hapus untuk pesan instansi, gambar yang sedang dibuka HRD tertutup sendiri, file hilang dari disk, balasan HRD yang dihapus hilang di instansi, toast ditarik dalam 161 ms, Esc membatalkan, tombol bisa dicapai dengan Tab dan Enter, tombol 44px terlihat di layar sentuh 320 dan 375px tanpa overflow, kontras tanda 6,58:1 (terang) dan 7,50:1 (gelap). Tidak ada error konsol atau respons 5xx.
+
+**Catatan:** server lain perlu `npm run prisma:deploy` sebelum kode baru dijalankan. Penghapusan permanen tidak mencakup cadangan database atau penyimpanan bila ada. Toast hanya mencatat pemberitahuan terakhir, jadi bila dua instansi mengirim dalam 10 detik dan pesan yang lebih dulu dihapus, toast pesan itu hilang saat batas waktunya habis, bukan langsung. Pesan yang sudah dibaca atau disalin pihak lain tidak bisa ditarik. Bila berkas gagal dihapus dari disk, kegagalannya dicatat di log dan barisnya tetap hilang, jadi file tidak bisa dibuka lewat aplikasi.
+
 ## 2026-11-04: Halaman publik menegaskan hanya instansi yang mendaftar
 
 **Ruang lingkup:** frontend | docs

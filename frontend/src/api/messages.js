@@ -15,5 +15,6 @@ export const listThreads = (params) => apiList(withQuery('/institution-messages'
 export const getThread = (id) => api(`/institution-messages/${id}`);
 export const replyThread = (id, isi, file) => api(`/institution-messages/${id}/replies`, { method: 'POST', body: messageBody(isi, file) });
 export const markThreadHandled = (id) => api(`/institution-messages/${id}/handled`, { method: 'POST' });
+export const deleteChatMessage = (isStaff, id) => api(isStaff ? `/institution-messages/messages/${id}` : `/my/messages/${id}`, { method: 'DELETE' });
 export const getChatUnread = (isStaff) => api(isStaff ? '/institution-messages/unread' : '/my/messages/unread');
 export const openChatStream = (isStaff, signal) => apiStream(isStaff ? '/institution-messages/stream' : '/my/messages/stream', signal);

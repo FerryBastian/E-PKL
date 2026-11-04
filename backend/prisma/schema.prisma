@@ -1018,13 +1018,15 @@ model MessageThread {
 }
 
 model Message {
-  id        Int      @id @default(autoincrement())
-  threadId  Int      @map("thread_id")
-  authorId  Int      @map("author_id")
+  id        Int       @id @default(autoincrement())
+  threadId  Int       @map("thread_id")
+  authorId  Int       @map("author_id")
   // Kosong bila pesannya hanya berisi file.
   isi       String
-  fileId    Int?     @map("file_id")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  fileId    Int?      @map("file_id")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  // Diisi saat pengirim menghapus pesannya. Isi dan file ikut dihapus; barisnya tetap ada untuk tanda "Pesan dihapus".
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   thread MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   author User          @relation(fields: [authorId], references: [id])

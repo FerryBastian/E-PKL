@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chatFileError, chatPreview, isImage } from './chat-files';
+import { chatFileError, chatPreview, isImage, messagePreview } from './chat-files';
 
 const file = (name, type, size = 1000) => ({ name, type, size });
 
@@ -38,5 +38,15 @@ describe('isImage', () => {
     expect(isImage('image/png')).toBe(true);
     expect(isImage('application/pdf')).toBe(false);
     expect(isImage(undefined)).toBe(false);
+  });
+});
+
+describe('messagePreview', () => {
+  it('pesan yang dihapus tertulis Pesan dihapus', () => {
+    expect(messagePreview({ isi: '', file: null, deletedAt: '2026-11-04T01:00:00.000Z' })).toBe('Pesan dihapus');
+  });
+
+  it('pesan berfile memakai data file pada pesan', () => {
+    expect(messagePreview({ isi: '', file: { originalName: 'surat.pdf', mime: 'application/pdf' }, deletedAt: null })).toBe('Mengirim surat.pdf');
   });
 });

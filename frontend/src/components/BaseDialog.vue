@@ -14,6 +14,7 @@ const props = defineProps({
   dirty: { type: Boolean, default: false },
 });
 const open = defineModel('open', { type: Boolean, default: false });
+const emit = defineEmits(['closed']);
 
 const dialog = ref(null);
 const keepEditing = ref(null);
@@ -57,6 +58,7 @@ function onClose() {
   open.value = false;
   if (returnFocusTo instanceof HTMLElement) returnFocusTo.focus();
   returnFocusTo = null;
+  emit('closed');
 }
 
 const sizeClasses = {

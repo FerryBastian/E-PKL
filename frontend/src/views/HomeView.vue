@@ -27,6 +27,7 @@ import Email from '@carbon/icons/es/email/20';
 import Report from '@carbon/icons/es/report/20';
 import TaskApproved from '@carbon/icons/es/task--approved/20';
 import QueueCard from '../components/QueueCard.vue';
+import { messagePreview } from '../lib/chat-files';
 import { formatDate, formatDateLong, formatDateTime, formatNumber } from '../lib/format';
 import { useAuthStore } from '../stores/auth';
 
@@ -490,7 +491,7 @@ const summary = computed(() => {
               :to="{ name: 'pesan-instansi-detail', params: { id: item.id } }"
               class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:gap-4 md:px-6"
             >
-              <span class="min-w-0 truncate text-sm"><span class="font-medium text-tautan">{{ item.school.name }}</span><span class="text-teks-lembut">: {{ item.pesanTerakhir?.isi }}</span></span>
+              <span class="min-w-0 truncate text-sm"><span class="font-medium text-tautan">{{ item.school.name }}</span><span class="text-teks-lembut">: {{ item.pesanTerakhir ? messagePreview(item.pesanTerakhir) : '' }}</span></span>
               <span class="shrink-0 text-sm tabular-nums text-teks-lembut">{{ formatDateTime(item.lastMessageAt) }}</span>
             </RouterLink>
           </template>

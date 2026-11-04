@@ -2,18 +2,24 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import Attachment from '@carbon/icons/es/attachment/20';
+import Camera from '@carbon/icons/es/camera/20';
 import Checkmark from '@carbon/icons/es/checkmark/16';
 import CheckmarkDouble from '@carbon/icons/es/checkmark--double/16';
 import Close from '@carbon/icons/es/close/16';
 import DocumentIcon from '@carbon/icons/es/document/20';
 import Send from '@carbon/icons/es/send/20';
-import { getMyChat, getThread, markThreadHandled, replyThread, sendMyMessage } from '../../api/messages';
+import TrashCan from '@carbon/icons/es/trash-can/16';
+import { deleteChatMessage, getMyChat, getThread, markThreadHandled, replyThread, sendMyMessage } from '../../api/messages';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
+import BaseDialog from '../../components/BaseDialog.vue';
+import CameraDialog from '../../components/CameraDialog.vue';
 import ChatAttachment from '../../components/ChatAttachment.vue';
+import InlineAlert from '../../components/InlineAlert.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import { subscribeChat } from '../../lib/chat-events';
 import { CHAT_ACCEPT, MAX_FILES_PER_SEND, chatFileError, isImage } from '../../lib/chat-files';
+import { compressPhoto } from '../../lib/chat-photo';
 import { dateKey, formatClock, formatDateLong, formatDateTime } from '../../lib/format';
 import { today } from '../../lib/today';
 import { loadUploadRules } from '../../lib/upload-rules';
@@ -25,7 +31,8 @@ import { useToastStore } from '../../stores/toast';
 // pihak lain di kiri; nama penulis ditulis di awal rangkaian, karena satu pihak bisa terdiri dari beberapa akun. Pesan
 // baru dan centang datang lewat SSE (lib/chat-events) selama tab terlihat, dan membuka chat menandai pesan terbaca untuk
 // pihak akun ini. Tab di latar belakang tidak mengambil data, supaya tidak dihitung membaca.
-// Pesan sendiri bercentang satu saat terkirim dan dua saat sudah dibaca pihak lain.
+// Pesan sendiri bercentang satu saat terkirim dan dua saat sudah dibaca pihak lain. Pengirim bisa menghapus pesannya;
+// yang tersisa hanya tanda "Pesan dihapus" dengan warna netral di kedua sisi.
 const emit = defineEmits(['changed']);
 const route = useRoute();
 const auth = useAuthStore();
@@ -39,6 +46,8 @@ const sending = ref(false);
 const scroller = ref(null);
 const composer = ref(null);
 const fileInput = ref(null);
+const cameraInput = ref(null);
+const cameraOpen = ref(false);
 
 // File yang menunggu dikirim. Satu file satu pesan seperti aplikasi chat pada umumnya; keterangan ikut file pertama.
 const pending = ref([]);
@@ -72,6 +81,17 @@ function onPick(event) {
   addFiles([...event.target.files]);
   event.target.value = '';
 }
+// Layar sentuh memakai aplikasi kamera bawaan, yang lebih tajam dan fokusnya lebih baik untuk dokumen; perangkat lain memakai
+// kamera di dalam aplikasi. Hasilnya masuk ke file yang menunggu, jadi bisa diberi keterangan atau dibatalkan sebelum terkirim.
+function openCamera() {
+  if (window.matchMedia('(pointer: coarse)').matches) cameraInput.value.click();
+  else cameraOpen.value = true;
+}
+async function onCameraPick(event) {
+  const [file] = event.target.files;
+  event.target.value = '';
+  if (file) addFiles([await compressPhoto(file)]);
+}
 function onPaste(event) {
   const files = [...(event.clipboardData?.files ?? [])];
   if (!files.length) return;
@@ -86,6 +106,8 @@ function onDrop(event) {
 
 const fetchChat = () => (isStaff ? getThread(route.params.id) : getMyChat());
 const partnerReadAt = (data) => (isStaff ? data.instansiReadAt : data.hrdReadAt);
+// Pesan yang dihapus tetap dihitung, jadi jumlah terhapus ikut dibandingkan supaya tandanya sampai ke pihak lain.
+const snapshot = (data) => [data.messages.length, data.messages.filter((m) => m.deletedAt).length, data.status, partnerReadAt(data)].join();
 const nearBottom = () => !scroller.value || scroller.value.scrollHeight - scroller.value.scrollTop - scroller.value.clientHeight < 80;
 // Dicatat saat digulir, bukan dihitung ulang: gambar yang selesai dimuat menambah tinggi isi tanpa pengguna menggulir,
 // jadi perhitungan sesudahnya akan salah menganggap pengguna sedang membaca pesan lama.
@@ -106,8 +128,7 @@ async function load({ quiet = false } = {}) {
   try {
     const data = await fetchChat();
     if (ticket !== latest) return;
-    const changed = !before || data.messages.length !== before.messages.length || data.status !== before.status || partnerReadAt(data) !== partnerReadAt(before);
-    if (quiet && !changed) return;
+    if (quiet && before && snapshot(data) === snapshot(before)) return;
     page.value = { state: 'ready', data };
     if (stick) toBottom();
   } catch (error) {
@@ -146,6 +167,7 @@ const t = computed(() => page.value.data);
 const fromHrd = (m) => m.author.role !== 'pemohon';
 const mine = (m) => fromHrd(m) === isStaff;
 const byMe = (m) => m.author.id === auth.user?.id;
+const filled = (m) => mine(m) && !m.deletedAt;
 const readByPartner = (m) => {
   const readAt = partnerReadAt(t.value);
   return Boolean(readAt) && new Date(m.createdAt) <= new Date(readAt);
@@ -212,6 +234,25 @@ async function send() {
     composer.value?.focus();
     if (stale) refresh();
   }
+}
+
+const removal = ref({ open: false, message: null, saving: false, error: '', done: false });
+const askRemove = (message) => { removal.value = { open: true, message, saving: false, error: '', done: false }; };
+async function confirmRemove() {
+  removal.value = { ...removal.value, saving: true, error: '' };
+  try {
+    page.value = { state: 'ready', data: await deleteChatMessage(isStaff, removal.value.message.id) };
+    removal.value = { ...removal.value, open: false, saving: false, done: true };
+    emit('changed');
+    toast.success('Pesan dihapus.');
+  } catch (error) {
+    removal.value = { ...removal.value, saving: false, error: error.message };
+  }
+}
+// Tombol pembuka dialog hilang bersama pesannya, jadi fokus keyboard dipindah ke kolom ketik. Di layar sentuh tidak, supaya
+// keyboard HP tidak muncul tiba-tiba.
+function onRemovalClosed() {
+  if (removal.value.done && window.matchMedia('(pointer: fine)').matches) composer.value?.focus();
 }
 
 const marking = ref(false);
@@ -323,19 +364,31 @@ async function markHandled() {
             <div
               v-for="m in day.items"
               :key="m.id"
-              class="flex"
+              class="group flex items-center gap-1"
               :class="[mine(m) ? 'justify-end' : 'justify-start', m.startsRun ? 'mt-3' : 'mt-1']"
             >
+              <!-- Muncul saat kursor di atas pesan atau lewat Tab; di layar sentuh selalu terlihat karena tidak ada hover. -->
+              <button
+                v-if="byMe(m) && !m.deletedAt"
+                type="button"
+                class="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-teks-lembut transition-colors duration-150 hover:bg-permukaan-2 hover:text-bahaya focus-visible:opacity-100 pointer-fine:size-8 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+                :aria-label="`Hapus pesan pukul ${formatClock(m.createdAt)}`"
+                title="Hapus pesan"
+                @click="askRemove(m)"
+              >
+                <AppIcon :icon="TrashCan" />
+              </button>
               <article
                 class="max-w-[85%] rounded-lg px-3 py-2 md:max-w-[70%]"
-                :class="mine(m)
-                  ? ['bg-primer text-di-primer', m.startsRun ? 'rounded-tr-sm' : '']
-                  : ['border border-garis bg-permukaan text-teks', m.startsRun ? 'rounded-tl-sm' : '']"
+                :class="[
+                  m.deletedAt ? 'border border-garis bg-permukaan-2 text-teks-lembut' : filled(m) ? 'bg-primer text-di-primer' : 'border border-garis bg-permukaan text-teks',
+                  m.startsRun ? (mine(m) ? 'rounded-tr-sm' : 'rounded-tl-sm') : '',
+                ]"
               >
                 <p
                   v-if="m.startsRun && !byMe(m)"
                   class="text-xs font-semibold"
-                  :class="mine(m) ? 'text-di-primer' : 'text-tautan'"
+                  :class="filled(m) ? 'text-di-primer' : 'text-tautan'"
                 >
                   {{ m.author.name }}<span
                     v-if="!mine(m) && fromHrd(m)"
@@ -350,6 +403,12 @@ async function markHandled() {
                   @loaded="keepAtBottom"
                 />
                 <p
+                  v-if="m.deletedAt"
+                  class="text-base italic"
+                >
+                  Pesan dihapus
+                </p>
+                <p
                   v-if="m.isi"
                   class="whitespace-pre-line break-words text-base"
                 >
@@ -357,14 +416,14 @@ async function markHandled() {
                 </p>
                 <p
                   class="mt-0.5 flex items-center justify-end gap-1 text-xs tabular-nums"
-                  :class="mine(m) ? 'text-di-primer' : 'text-teks-lembut'"
+                  :class="filled(m) ? 'text-di-primer' : 'text-teks-lembut'"
                 >
                   <time
                     :datetime="m.createdAt"
                     :title="formatDateTime(m.createdAt)"
                   >{{ formatClock(m.createdAt) }}</time>
                   <span
-                    v-if="mine(m)"
+                    v-if="filled(m)"
                     class="inline-flex"
                     :title="m.read ? 'Terbaca' : 'Terkirim'"
                   >
@@ -443,6 +502,16 @@ async function markHandled() {
             aria-hidden="true"
             @change="onPick"
           >
+          <input
+            ref="cameraInput"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
+            @change="onCameraPick"
+          >
           <button
             type="button"
             class="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-garis-kuat bg-permukaan text-tautan transition-colors duration-150 hover:bg-primer-lembut disabled:cursor-not-allowed disabled:opacity-60"
@@ -453,6 +522,16 @@ async function markHandled() {
           >
             <AppIcon :icon="Attachment" />
           </button>
+          <button
+            type="button"
+            class="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-garis-kuat bg-permukaan text-tautan transition-colors duration-150 hover:bg-primer-lembut disabled:cursor-not-allowed disabled:opacity-60"
+            :disabled="sending"
+            aria-label="Ambil foto"
+            title="Ambil foto dengan kamera"
+            @click="openCamera"
+          >
+            <AppIcon :icon="Camera" />
+          </button>
           <label
             for="kolom-balasan"
             class="sr-only"
@@ -462,10 +541,10 @@ async function markHandled() {
             ref="composer"
             v-model="reply"
             rows="1"
-            :placeholder="isStaff ? `Balas ${t.school.name}…` : 'Tulis pesan untuk HRD…'"
+            :placeholder="isStaff ? `Balas ${t.school.name}…` : 'Tulis pesan…'"
             :aria-invalid="replyError ? 'true' : undefined"
             :aria-describedby="replyError ? 'galat-balasan' : undefined"
-            class="max-h-40 min-h-11 w-full resize-none rounded-md border border-garis-kuat bg-permukaan px-3 py-2.5 text-base text-teks transition-colors duration-150 aria-invalid:border-bahaya"
+            class="max-h-40 min-h-11 w-full resize-none rounded-md border border-garis-kuat bg-permukaan px-3 py-2.5 text-base text-teks transition-colors duration-150 placeholder:truncate aria-invalid:border-bahaya"
             @keydown="onKeydown"
             @paste="onPaste"
           />
@@ -479,6 +558,48 @@ async function markHandled() {
           </button>
         </div>
       </form>
+
+      <CameraDialog
+        v-model:open="cameraOpen"
+        @captured="addFiles([$event])"
+        @pick-file="fileInput.click()"
+      />
+      <BaseDialog
+        v-model:open="removal.open"
+        title="Hapus pesan"
+        @closed="onRemovalClosed"
+      >
+        <div class="flex flex-col gap-3">
+          <InlineAlert
+            v-if="removal.error"
+            tone="bahaya"
+          >
+            {{ removal.error }}
+          </InlineAlert>
+          <p class="text-base text-teks-lembut">
+            Yakin ingin menghapus pesan ini?
+          </p>
+        </div>
+        <template #footer>
+          <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+            <BaseButton
+              variant="secondary"
+              :disabled="removal.saving"
+              @click="removal.open = false"
+            >
+              Batal
+            </BaseButton>
+            <BaseButton
+              variant="danger"
+              :loading="removal.saving"
+              loading-text="Menghapus…"
+              @click="confirmRemove"
+            >
+              Hapus pesan
+            </BaseButton>
+          </div>
+        </template>
+      </BaseDialog>
     </template>
   </div>
 </template>

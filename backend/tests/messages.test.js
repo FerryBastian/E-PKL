@@ -1,7 +1,9 @@
+import { access } from 'node:fs/promises';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import app from '../src/app.js';
 import { prisma } from '../src/config/prisma.js';
+import { resolveStoredPath } from '../src/modules/files/files.service.js';
 import { api, auth, createSchool, loginAs, resetDb } from './helpers.js';
 
 beforeEach(resetDb);
@@ -284,6 +286,131 @@ describe('chat belum dibaca', () => {
     expect((await api().get('/api/v1/institution-messages/unread').set(auth(ctx.guru.token))).status).toBe(403);
     expect((await api().get('/api/v1/my/messages/unread').set(auth(ctx.hrd.token))).status).toBe(403);
     expect((await api().get('/api/v1/my/messages/unread')).status).toBe(401);
+  });
+});
+
+describe('hapus pesan chat', () => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+  const removeMine = (who, id) => api().delete(`/api/v1/my/messages/${id}`).set(auth(who.token));
+  const removeStaff = (who, id) => api().delete(`/api/v1/institution-messages/messages/${id}`).set(auth(who.token));
+  const replyTo = (who, threadId, isi) => api().post(`/api/v1/institution-messages/${threadId}/replies`).set(auth(who.token)).send({ isi });
+  const thread = (id) => prisma.messageThread.findUnique({ where: { id } });
+
+  it('pengirim menghapus pesannya: baris tetap ada sebagai tanda, tetapi isinya hilang', async () => {
+    const ctx = await setup();
+    const { body } = await send(ctx.guru, 'Salah ketik nomor rekening 12345.');
+    const [message] = body.data.messages;
+
+    const res = await removeMine(ctx.guru, message.id);
+    expect(res.status).toBe(200);
+    expect(res.body.data.messages).toHaveLength(1);
+    expect(res.body.data.messages[0]).toMatchObject({ id: message.id, isi: '', file: null });
+    expect(res.body.data.messages[0].deletedAt).toBeTruthy();
+    const row = await prisma.message.findUnique({ where: { id: message.id } });
+    expect(row.isi).toBe('');
+  });
+
+  it('file lampiran hilang dari database dan disk, dan tidak bisa diunduh lagi oleh siapa pun', async () => {
+    const ctx = await setup();
+    const { body } = await api().post('/api/v1/my/messages').set(auth(ctx.guru.token)).attach('file', png, 'kk-salah.png');
+    const [message] = body.data.messages;
+    const stored = await prisma.file.findUnique({ where: { id: message.file.id } });
+    const absolute = resolveStoredPath(stored.storedPath);
+    await expect(access(absolute)).resolves.toBeUndefined();
+
+    expect((await removeMine(ctx.guru, message.id)).status).toBe(200);
+
+    expect(await prisma.file.findUnique({ where: { id: message.file.id } })).toBeNull();
+    await expect(access(absolute)).rejects.toThrow();
+    expect((await api().get(`/api/v1/files/${message.file.id}`).set(auth(ctx.hrd.token))).status).toBe(404);
+    expect((await api().get(`/api/v1/files/${message.file.id}`).set(auth(ctx.guru.token))).status).toBe(404);
+  });
+
+  it('audit log mencatat penghapusan dan nama file, tanpa isi pesan', async () => {
+    const ctx = await setup();
+    const { body } = await api().post('/api/v1/my/messages').set(auth(ctx.guru.token)).field('isi', 'Rahasia sekali').attach('file', png, 'kk-salah.png');
+    const [message] = body.data.messages;
+    await removeMine(ctx.guru, message.id);
+
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'messages', entityId: message.id, action: 'hapus' } });
+    expect(log.userId).toBe(ctx.guru.user.id);
+    expect(JSON.stringify(log.oldValue)).toContain('kk-salah.png');
+    expect(JSON.stringify(log)).not.toContain('Rahasia sekali');
+  });
+
+  it('hanya pengirimnya yang bisa menghapus, termasuk bukan rekan satu pihak', async () => {
+    const ctx = await setup();
+    const hrd2 = await loginAs('hrd');
+    const { body } = await send(ctx.guru, 'Pesan guru.');
+    const [fromSchool] = body.data.messages;
+    const replied = await replyTo(ctx.hrd, body.data.id, 'Balasan HRD.');
+    const fromHrd = replied.body.data.messages[1];
+
+    expect((await removeMine(ctx.rekan, fromSchool.id)).status).toBe(403);
+    expect((await removeStaff(ctx.hrd, fromSchool.id)).status).toBe(403);
+    expect((await removeStaff(hrd2, fromHrd.id)).status).toBe(403);
+    expect((await removeMine(ctx.lain, fromSchool.id)).status).toBe(404);
+    expect((await removeStaff(ctx.divisi, fromHrd.id)).status).toBe(403);
+    expect((await prisma.message.findUnique({ where: { id: fromSchool.id } })).deletedAt).toBeNull();
+    expect((await removeStaff(ctx.hrd, fromHrd.id)).status).toBe(200);
+  });
+
+  it('menghapus dua kali tidak gagal dan tidak mengubah waktu hapus', async () => {
+    const ctx = await setup();
+    const { body } = await send(ctx.guru, 'Dobel.');
+    const [message] = body.data.messages;
+    const first = await removeMine(ctx.guru, message.id);
+    const second = await removeMine(ctx.guru, message.id);
+    expect(second.status).toBe(200);
+    expect(second.body.data.messages[0].deletedAt).toBe(first.body.data.messages[0].deletedAt);
+    expect(await prisma.auditLog.count({ where: { entity: 'messages', entityId: message.id } })).toBe(1);
+  });
+
+  it('pesan yang dihapus tidak lagi dihitung belum dibaca', async () => {
+    const ctx = await setup();
+    const { body } = await send(ctx.guru, 'Terkirim tidak sengaja.');
+    expect((await api().get('/api/v1/institution-messages/unread').set(auth(ctx.hrd.token))).body.data.count).toBe(1);
+    await removeMine(ctx.guru, body.data.messages[0].id);
+    const res = await api().get('/api/v1/institution-messages/unread').set(auth(ctx.hrd.token));
+    expect(res.body.data).toEqual({ count: 0, latest: null });
+  });
+
+  it('pesan instansi yang ditarik tidak lagi menunggu HRD, kecuali masih ada pesan lain yang belum dibalas', async () => {
+    const ctx = await setup();
+    const first = await send(ctx.guru, 'Pertanyaan.');
+    const second = await send(ctx.guru, 'Tambahan.');
+    const id = first.body.data.id;
+
+    await removeMine(ctx.guru, second.body.data.messages[1].id);
+    expect((await thread(id)).status).toBe('menunggu_hrd');
+    await removeMine(ctx.guru, first.body.data.messages[0].id);
+    expect((await thread(id)).status).toBe('ditangani');
+  });
+
+  it('balasan HRD yang dihapus membuat pertanyaan instansi kembali menunggu, kecuali sudah ditandai ditangani', async () => {
+    const ctx = await setup();
+    const { body } = await send(ctx.guru, 'Pertanyaan.');
+    const id = body.data.id;
+    const replied = await replyTo(ctx.hrd, id, 'Balasan salah.');
+
+    await removeStaff(ctx.hrd, replied.body.data.messages[1].id);
+    expect((await thread(id)).status).toBe('menunggu_hrd');
+
+    await api().post(`/api/v1/institution-messages/${id}/handled`).set(auth(ctx.hrd.token));
+    const again = await replyTo(ctx.hrd, id, 'Balasan kedua.');
+    await api().post(`/api/v1/my/messages`).set(auth(ctx.guru.token)).send({ isi: 'Terima kasih.' });
+    await api().post(`/api/v1/institution-messages/${id}/handled`).set(auth(ctx.hrd.token));
+    await removeStaff(ctx.hrd, again.body.data.messages[2].id);
+    expect((await thread(id)).status).toBe('ditangani');
+  });
+
+  it('cuplikan daftar chat memakai penanda hapus, tanpa isi lama', async () => {
+    const ctx = await setup();
+    const { body } = await send(ctx.guru, 'Isi lama.');
+    await removeMine(ctx.guru, body.data.messages[0].id);
+    const res = await api().get('/api/v1/institution-messages').set(auth(ctx.hrd.token));
+    expect(res.body.data[0].pesanTerakhir.isi).toBe('');
+    expect(res.body.data[0].pesanTerakhir.deletedAt).toBeTruthy();
   });
 });
 

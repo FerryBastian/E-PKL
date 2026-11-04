@@ -25,12 +25,17 @@ export function useChatNotifications() {
     ? route.name === 'pesan-instansi-detail' && Number(route.params.id) === latest.threadId
     : route.name === 'pesan-hrd');
 
+  // Toast terakhir dicatat supaya bisa ditarik: pesan yang dihapus pengirimnya tidak boleh tertinggal di layar penerima.
+  let announced = null;
   function announce(latest) {
-    toast.notify({
-      message: `Pesan baru dari ${isStaff.value ? latest.schoolName : 'HRD'}`,
-      detail: chatPreview(latest),
-      to: isStaff.value ? { name: 'pesan-instansi-detail', params: { id: latest.threadId } } : { name: 'pesan-hrd' },
-    });
+    const to = isStaff.value ? { name: 'pesan-instansi-detail', params: { id: latest.threadId } } : { name: 'pesan-hrd' };
+    toast.notify({ message: `Pesan baru dari ${isStaff.value ? latest.schoolName : 'HRD'}`, detail: chatPreview(latest), to });
+    announced = { id: latest.id, to };
+  }
+  function retractIfGone(latest) {
+    if (!announced || latest?.id >= announced.id) return;
+    toast.retract(announced.to);
+    announced = null;
   }
 
   // Beberapa event bisa berurutan rapat, jadi hanya respons dari permintaan terakhir yang dipakai.
@@ -46,6 +51,7 @@ export function useChatNotifications() {
       loaded = true;
       lastSeenId = latest?.id ?? 0;
       inbox.count = count;
+      retractIfGone(latest);
       if (isNew && !inChat(latest)) announce(latest);
     } catch {
       // Penanda tetap pada nilai terakhir; event berikutnya atau sambungan ulang memuatnya lagi.
@@ -59,6 +65,7 @@ export function useChatNotifications() {
     latestRequest += 1;
     loaded = false;
     lastSeenId = 0;
+    announced = null;
     inbox.count = 0;
   }
   // Mengikuti id akun, bukan sekadar aktif atau tidak: Ganti akun dari instansi ke HRD tetap aktif, tetapi jumlah dan

@@ -29,6 +29,8 @@ institutionMessagesRouter.get('/unread', asyncHandler(async (req, res) => succes
 institutionMessagesRouter.get('/', asyncHandler(async (req, res) => success(res, await service.mine(req.user))));
 institutionMessagesRouter.post('/', singleFile('file'), validate({ body: schema.messageBody }),
   asyncHandler(async (req, res) => success(res, await service.send(req.body.isi, req.user, req.file), 'Pesan terkirim.', 201)));
+institutionMessagesRouter.delete('/:id', validate({ params: schema.idParams }),
+  asyncHandler(async (req, res) => success(res, await service.removeMessage(req.params.id, req.user), 'Pesan dihapus.')));
 
 export const staffMessagesRouter = Router();
 staffMessagesRouter.use(authenticate, authorize('admin', 'hrd'));
@@ -42,5 +44,7 @@ staffMessagesRouter.get('/unread', asyncHandler(async (req, res) => success(res,
 staffMessagesRouter.get('/:id', validate(byId), asyncHandler(async (req, res) => success(res, await service.get(req.params.id, req.user))));
 staffMessagesRouter.post('/:id/replies', singleFile('file'), validate({ ...byId, body: schema.messageBody }),
   asyncHandler(async (req, res) => success(res, await service.reply(req.params.id, req.body.isi, req.user, req.file), 'Balasan terkirim.', 201)));
+staffMessagesRouter.delete('/messages/:id', validate(byId),
+  asyncHandler(async (req, res) => success(res, await service.removeMessage(req.params.id, req.user), 'Pesan dihapus.')));
 staffMessagesRouter.post('/:id/handled', validate(byId),
   asyncHandler(async (req, res) => success(res, await service.markHandled(req.params.id, req.user), 'Percakapan ditandai ditangani.')));

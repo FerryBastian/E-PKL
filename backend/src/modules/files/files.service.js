@@ -3,6 +3,7 @@ import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileTypeFromBuffer } from 'file-type';
 import { env } from '../../config/env.js';
+import { logger } from '../../config/logger.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import * as settings from '../references/settings.service.js';
@@ -65,6 +66,13 @@ export async function storeGenerated({ buffer, originalName, mime, ext, category
   return repository.create({
     originalName, storedPath, mime, size: buffer.length, sha256: createHash('sha256').update(buffer).digest('hex'), category, uploadedBy,
   }, db);
+}
+
+// Menghapus file selamanya, mis. salah unggah di chat. Barisnya ikut transaksi pemanggil; berkasnya dilepas oleh fungsi yang
+// dikembalikan, dipanggil setelah commit supaya transaksi yang gagal tidak menghilangkan file.
+export async function purge(id, db) {
+  const { storedPath } = await repository.removeById(id, db);
+  return () => unlink(resolveStoredPath(storedPath)).catch((error) => logger.error('stored file not removed', { id, error: error.message }));
 }
 
 // HRD dan admin melihat semua file, termasuk dokumen peserta yang diunggah lewat form tanpa login.

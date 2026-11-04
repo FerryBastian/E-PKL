@@ -4,7 +4,7 @@ import { AppError } from '../../utils/app-error.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import * as audit from '../audit/audit.service.js';
-import { CHAT_EXTRA_MIMES, store as storeFile } from '../files/files.service.js';
+import { CHAT_EXTRA_MIMES, purge as purgeFile, store as storeFile } from '../files/files.service.js';
 import * as events from './messages.events.js';
 
 // Chat instansi dengan HRD (keputusan pengguna 2026-11-03): satu percakapan berkelanjutan per instansi, tanpa topik atau
@@ -14,8 +14,8 @@ const notFound = () => new AppError('Percakapan tidak ditemukan.', 404, 'NOT_FOU
 const author = { select: { id: true, name: true, role: true } };
 const school = { select: { id: true, name: true } };
 const file = { select: { id: true, originalName: true, mime: true, size: true } };
-const listInclude = { school, messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { isi: true, createdAt: true, author, file } } };
-const detailInclude = { school, handler: author, messages: { orderBy: { createdAt: 'asc' }, select: { id: true, isi: true, createdAt: true, author, file } } };
+const listInclude = { school, messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { isi: true, createdAt: true, deletedAt: true, author, file } } };
+const detailInclude = { school, handler: author, messages: { orderBy: { createdAt: 'asc' }, select: { id: true, isi: true, createdAt: true, deletedAt: true, author, file } } };
 const toListItem = ({ messages, ...row }) => ({ ...row, pesanTerakhir: messages[0] ?? null });
 // Pesan berisi teks, file, atau keduanya. File diunggah bersama pesannya dan tidak pernah dirujuk lewat id dari browser,
 // supaya file orang lain tidak bisa ditempelkan ke chat untuk mendapat akses.
@@ -66,6 +66,7 @@ const requireSchool = (user) => {
 // Chat yang punya pesan belum dibaca dari pihak lain, untuk penanda di menu dan toast. Yang dihitung pengirimnya, bukan
 // pesannya: dua instansi tetap dua, berapa pun pesannya. Aturannya sama dengan centang: per pihak, dan membandingkan waktu
 // pesan dengan waktu baca pihak itu. Admin memakai catatannya sendiri, jadi membuka chat tidak mengurangi jumlah milik HRD.
+// Pesan yang sudah dihapus tidak dihitung, supaya penanda hilang bila satu-satunya pesan baru ditarik pengirimnya.
 const readAtColumn = (user) => (user.role === 'hrd' ? Prisma.raw('t.hrd_read_at') : Prisma.raw('t.admin_read_at'));
 export async function unread(user) {
   const instansi = user.role === 'pemohon';
@@ -81,7 +82,7 @@ export async function unread(user) {
       JOIN schools s ON s.id = t.school_id
       JOIN users a ON a.id = m.author_id
       LEFT JOIN files f ON f.id = m.file_id
-      WHERE ${scope}
+      WHERE ${scope} AND m.deleted_at IS NULL
     )
     SELECT (SELECT COUNT(DISTINCT "threadId") FROM belum)::int AS count, id, "threadId", "schoolName", "authorName", isi, "fileName", "fileMime"
     FROM belum
@@ -131,6 +132,35 @@ export async function reply(id, isi, user, upload) {
     await tx.messageThread.update({ where: { id }, data: { status: 'ditangani', lastMessageAt: now, handledAt: null, handledBy: null } });
     return tx.messageThread.findUnique({ where: { id }, include: detailInclude });
   }).then(announce);
+}
+
+// Balasan yang ditarik membuka lagi pertanyaan instansi, sedangkan pesan instansi yang ditarik tidak perlu lagi ditunggu HRD.
+// Tanda ditangani yang lebih baru dari pesan terakhir tetap berlaku.
+function statusAfterRemoval(thread, last) {
+  const answerable = last?.author.role === 'pemohon';
+  const handled = thread.handledAt && thread.handledAt >= last?.createdAt;
+  return answerable && !handled ? 'menunggu_hrd' : 'ditangani';
+}
+
+// Hanya pengirim yang bisa menghapus pesannya (keputusan pengguna 2026-11-04). Isi dan file dihapus permanen karena fitur ini
+// ada untuk salah kirim, jadi audit hanya mencatat nama file, bukan isinya. Barisnya tetap ada untuk tanda "Pesan dihapus".
+export async function removeMessage(id, user) {
+  let releaseFile = null;
+  const thread = await prisma.$transaction(async (tx) => {
+    const message = await tx.message.findUnique({ where: { id }, include: { thread: true, file: true } });
+    if (!message || (user.role === 'pemohon' && message.thread.schoolId !== user.schoolId)) throw new AppError('Pesan tidak ditemukan.', 404, 'NOT_FOUND');
+    if (message.authorId !== user.id) throw new AppError('Hanya pengirim yang bisa menghapus pesan ini.', 403, 'FORBIDDEN');
+    const { count } = await tx.message.updateMany({ where: { id, deletedAt: null }, data: { isi: '', fileId: null, deletedAt: new Date() } });
+    if (count) {
+      if (message.fileId) releaseFile = await purgeFile(message.fileId, tx);
+      const last = await tx.message.findFirst({ where: { threadId: message.threadId, deletedAt: null }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], include: { author } });
+      await tx.messageThread.update({ where: { id: message.threadId }, data: { status: statusAfterRemoval(message.thread, last) } });
+      await audit.log(tx, { entity: 'messages', entityId: id, action: 'hapus', oldValue: { threadId: message.threadId, fileName: message.file?.originalName ?? null }, userId: user.id });
+    }
+    return tx.messageThread.findUnique({ where: { id: message.threadId }, include: detailInclude });
+  });
+  await releaseFile?.();
+  return announce(thread);
 }
 
 // HRD menandai pesan yang tidak perlu dibalas (mis. ucapan terima kasih) supaya keluar dari antrean.

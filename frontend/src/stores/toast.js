@@ -30,5 +30,11 @@ export const useToastStore = defineStore('toast', () => {
     setTimeout(() => dismiss(id), 10000);
   }
 
-  return { items, success, notify, dismiss };
+  // Menarik toast pesan yang isinya tidak boleh tertinggal di layar, mis. pesan yang dihapus pengirimnya.
+  function retract(to) {
+    const key = JSON.stringify(to);
+    items.value = items.value.filter((item) => item.key !== key);
+  }
+
+  return { items, success, notify, dismiss, retract };
 });
