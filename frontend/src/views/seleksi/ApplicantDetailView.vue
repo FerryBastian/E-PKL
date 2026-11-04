@@ -1,9 +1,8 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import Download from '@carbon/icons/es/download/16';
+import View from '@carbon/icons/es/view/16';
 import * as applicantsApi from '../../api/applicants';
-import { downloadFile } from '../../api/files';
 import { listDivisions } from '../../api/references';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
@@ -20,6 +19,7 @@ import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatDateTime, formatPeriod, formatTime } from '../../lib/format';
 import { applicantSteps, sourceLabels } from '../../lib/status';
+import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
 
 const route = useRoute();
@@ -43,14 +43,7 @@ const trail = computed(() => (a.value.status === 'ditolak'
 const scheduled = computed(() => a.value?.interviews.find((i) => i.status === 'dijadwalkan') ?? null);
 
 const actionError = ref('');
-async function download(file) {
-  actionError.value = '';
-  try {
-    await downloadFile(file.id, file.originalName);
-  } catch (error) {
-    actionError.value = error.message;
-  }
-}
+const files = useFilePreviewStore();
 
 // Jadwal interview: tanggal dan jam diisi terpisah lalu digabung dengan zona WIB.
 const scheduleDialog = ref(false);
@@ -329,10 +322,10 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
                 <button
                   type="button"
                   class="inline-flex min-h-11 items-center gap-1.5 text-tautan underline-offset-2 hover:underline"
-                  @click="download(letter.file)"
+                  @click="files.openFile(letter.file)"
                 >
-                  <AppIcon :icon="Download" />
-                  Unduh PDF
+                  <AppIcon :icon="View" />
+                  Lihat PDF
                 </button>
               </div>
               <ul class="flex flex-col gap-1 text-sm text-teks">
@@ -459,9 +452,9 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
                 <button
                   type="button"
                   class="inline-flex min-h-11 items-center gap-1.5 text-left text-tautan underline-offset-2 hover:underline md:min-h-0"
-                  @click="download(a.application.surat)"
+                  @click="files.openFile(a.application.surat)"
                 >
-                  <AppIcon :icon="Download" />
+                  <AppIcon :icon="View" />
                   {{ a.application.surat.originalName }}
                 </button>
               </dd>

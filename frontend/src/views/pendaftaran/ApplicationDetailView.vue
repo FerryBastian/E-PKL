@@ -1,17 +1,16 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import Download from '@carbon/icons/es/download/16';
+import View from '@carbon/icons/es/view/16';
 import { getApplication } from '../../api/applications';
-import { downloadFile } from '../../api/files';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import DocNumber from '../../components/DocNumber.vue';
-import InlineAlert from '../../components/InlineAlert.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDateTime, formatPeriod } from '../../lib/format';
+import { useFilePreviewStore } from '../../stores/file-preview';
 
 const route = useRoute();
 const id = computed(() => Number(route.params.id));
@@ -26,15 +25,7 @@ async function load() {
 watch(id, load, { immediate: true });
 const app = computed(() => page.value.app);
 
-const downloadError = ref('');
-async function download() {
-  downloadError.value = '';
-  try {
-    await downloadFile(app.value.surat.id, app.value.surat.originalName);
-  } catch (error) {
-    downloadError.value = error.message;
-  }
-}
+const files = useFilePreviewStore();
 </script>
 
 <template>
@@ -136,20 +127,13 @@ async function download() {
                 <button
                   type="button"
                   class="inline-flex min-h-11 items-center gap-1.5 text-left text-tautan underline-offset-2 hover:underline md:min-h-0"
-                  @click="download"
+                  @click="files.openFile(app.surat)"
                 >
-                  <AppIcon :icon="Download" />
+                  <AppIcon :icon="View" />
                   {{ app.surat.originalName }}
                 </button>
               </dd>
             </dl>
-            <InlineAlert
-              v-if="downloadError"
-              tone="bahaya"
-              class="mt-4"
-            >
-              {{ downloadError }}
-            </InlineAlert>
           </section>
         </div>
       </div>

@@ -1,8 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import Download from '@carbon/icons/es/download/16';
-import { downloadFile } from '../../api/files';
+import View from '@carbon/icons/es/view/16';
 import * as schoolsApi from '../../api/schools';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
@@ -19,6 +18,7 @@ import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { schoolTypeLabels } from '../../lib/status';
+import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
 
 const route = useRoute();
@@ -150,18 +150,7 @@ async function confirmArchive() {
   }
 }
 
-const downloading = ref(null);
-async function download(file) {
-  actionError.value = '';
-  downloading.value = file.id;
-  try {
-    await downloadFile(file.id, file.originalName);
-  } catch (error) {
-    actionError.value = error.message;
-  } finally {
-    downloading.value = null;
-  }
-}
+const files = useFilePreviewStore();
 
 async function saveSchool(form) {
   await schoolsApi.updateSchool(schoolId.value, form);
@@ -323,11 +312,10 @@ async function confirmDelete() {
                       v-if="mou.file"
                       type="button"
                       class="inline-flex min-h-11 items-center gap-1.5 text-left text-tautan underline-offset-2 hover:underline md:min-h-0"
-                      :disabled="downloading === mou.file.id"
-                      @click="download(mou.file)"
+                      @click="files.openFile(mou.file)"
                     >
-                      <AppIcon :icon="Download" />
-                      {{ downloading === mou.file.id ? 'Mengunduh…' : mou.file.originalName }}
+                      <AppIcon :icon="View" />
+                      {{ mou.file.originalName }}
                     </button>
                     <span
                       v-else

@@ -1,4 +1,4 @@
-import { api, apiList, apiWithMessage, withQuery } from './client';
+import { api, apiBlob, apiList, apiWithMessage, withQuery } from './client';
 
 // Endpoint publik tidak butuh login dan tidak memicu refresh sesi.
 const open = { skipRefresh: true };
@@ -12,7 +12,7 @@ export const publicSchools = () => api('/public/schools', open);
 export const publicUploadRules = () => api('/public/upload-rules', open);
 export const statusByToken = (token) => api(`/public/status/${encodeURIComponent(token)}`, open);
 // Tautan unduh langsung (tanpa login); berkas dikirim sebagai lampiran oleh server.
-export const certificateUrl = (token) => `${import.meta.env.VITE_API_BASE_URL || '/api/v1'}/public/status/${encodeURIComponent(token)}/certificate`;
+export const getCertificate = (token) => apiBlob(`/public/status/${encodeURIComponent(token)}/certificate`);
 
 export function applyAsStudent(fields, surat) {
   const form = new FormData();

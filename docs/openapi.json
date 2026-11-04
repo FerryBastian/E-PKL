@@ -1066,7 +1066,7 @@
           "attendance"
         ],
         "operationId": "getAttendanceRecap",
-        "description": "Perlu login. Peran: admin, hrd, divisi, pemohon.",
+        "description": "Perlu login. Peran: admin, hrd, divisi.",
         "parameters": [
           {
             "name": "periode",
@@ -1144,8 +1144,7 @@
         "x-roles": [
           "admin",
           "hrd",
-          "divisi",
-          "pemohon"
+          "divisi"
         ]
       }
     },

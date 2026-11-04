@@ -1,11 +1,11 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import Download from '@carbon/icons/es/download/16';
-import { downloadFile } from '../../api/files';
+import View from '@carbon/icons/es/view/16';
 import { approveLetter, approveSendLetters, generateLetter, listLetters, sendLetter } from '../../api/letters';
 import { listRequests } from '../../api/requests';
 import { listSchools } from '../../api/schools';
 import BaseDialog from '../../components/BaseDialog.vue';
+import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
@@ -122,14 +122,7 @@ async function savePermohonan() {
     saving.value = false;
   }
 }
-async function download(letter) {
-  downloadError.value = '';
-  try {
-    await downloadFile(letter.file.id, letter.file.originalName);
-  } catch (error) {
-    downloadError.value = error.message;
-  }
-}
+const files = useFilePreviewStore();
 </script>
 
 <template>
@@ -304,10 +297,10 @@ async function download(letter) {
             <BaseButton
               variant="secondary"
               compact
-              @click="download(letter)"
+              @click="files.openFile(letter.file)"
             >
-              <AppIcon :icon="Download" />
-              Unduh PDF
+              <AppIcon :icon="View" />
+              Lihat PDF
             </BaseButton>
           </li>
         </ul>

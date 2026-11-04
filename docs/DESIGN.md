@@ -213,7 +213,7 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
     - Kiri: form nilai per aspek (angka 0–100 rata kanan di kolom 128px), kotak rata-rata yang langsung terhitung, catatan, lalu "Kirim ke HRD". Bagi HRD, bagian ini menjadi daftar aspek dengan batang nilai.
     - Kanan: verifikasi dan sertifikat. Tombol "Verifikasi dan terbitkan sertifikat" nonaktif sampai PKL selesai; ada juga "Kembalikan ke Divisi" (dialog alasan) dan Unduh sertifikat.
   - Halaman status siswa menampilkan kartu `sukses-latar` "Sertifikat PKL siap diunduh" dengan tautan unduh PDF.
-- **Rekap absensi** (`/absensi`, HRD, Divisi, dan instansi):
+- **Rekap absensi** (`/absensi`, HRD dan Divisi):
   - Kontrol: pemilih periode cut-off (tombol sebelum/sesudah dan select "Cut-off November 2026"), filter divisi (HRD), dan pencarian.
   - Status validasi tampil sebagai pita berwarna: `sukses-latar` bila sudah divalidasi (dengan "Validasi ulang"), `warn-latar` bila periode sudah berakhir dan belum divalidasi (dengan tombol Validasi).
   - Tabel mendatar digulir di dalam wadahnya (`relative min-w-0 overflow-x-auto`, supaya halaman tidak ikut bergeser).
@@ -221,7 +221,7 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
     - Satu kolom 36px per tanggal (angka dan hari); sel kode berupa huruf di atas latar warna status (H, T, PA, S, I, K, A; Minggu `permukaan-2`), dengan keterangan kode di atas tabel dan teks pembaca layar per sel.
     - Kolom terakhir: Worktime, Lost time, dan Total dalam jam satu desimal.
   - Nama peserta membuka modal Absensi peserta (komponen yang sama dengan Monitoring siswa).
-  - Akun instansi: menu ketiga, setelah Monitoring siswa. Hanya siswa instansinya, tanpa kolom asal sekolah, filter divisi, dan pita validasi. Teks memakai "siswa", bukan "peserta".
+  - Akun instansi tidak punya menu ini (keputusan pengguna, 2026-11-04): absensi siswanya ada di Monitoring siswa, dan alamat lama `/absensi` dialihkan ke sana.
   - Kalender di Monitoring siswa dan Absensi peserta: Sabtu hari kerja, hanya Minggu yang libur. Kotak rekap: Kehadiran, Hadir tepat waktu, Terlambat/pulang awal, Izin/sakit/kegiatan, Alfa, dan Worktime (terjadwal − lost time).
 - **Rolling dan perbantuan** (`/rolling`, Divisi dan HRD):
   - Daftar memakai tab status, filter jenis, dan tabel bernomor. Penanda "Menunggu Anda" muncul pada usulan yang perlu tindakan akun ini.
@@ -359,6 +359,7 @@ Label status ditulis sama persis dengan dokumen workflow. Nilai di database (`pe
 
 ### Dialog, laci, notifikasi
 
+- **Penampil file** (`FilePreviewDialog`, dipasang sekali di `App.vue`; keputusan pengguna, 2026-11-04): menekan file di halaman mana pun membukanya di modal, bukan mengunduh atau membuka tab baru. Berlaku untuk dokumen peserta, surat, MOU, proposal, surat pengajuan, sertifikat, lampiran chat, dan sertifikat di halaman status publik. Tombolnya berbunyi Lihat dan memakai ikon `view`, dan Unduh ada di kaki modal. PDF memakai penampil bawaan browser, gambar tampil langsung, dan modalnya bisa bertumpuk di atas modal detail; Escape hanya menutup modal teratas. Browser tanpa penampil PDF mendapat penjelasan dan tombol Unduh, bukan kotak kosong. Word dan Excel di chat, serta ekspor CSV dan Excel, tetap langsung terunduh karena tidak bisa ditampilkan.
 - Dialog untuk konfirmasi, isian singkat (alasan penolakan, catatan revisi), dan **semua formulir tambah/ubah di aplikasi internal**. Formulir tidak membuka halaman baru: dialog muncul di atas halaman daftar atau detail, lalu setelah disimpan dialog tertutup dan data di halaman itu dimuat ulang. Detail data juga tidak membuka halaman baru (lihat **Modal detail** di bawah). Formulir publik (form data diri siswa) tetap halaman karena dibuka dari tautan. Akun instansi mendaftarkan siswa lewat dialog (`SchoolApplicationDialog`) dari tab Lowongan dibuka atau detail lowongan; tautan lama `/daftar/:id` diarahkan ke detail lowongan.
 - **Modal detail** (`DetailOutlet`, keputusan pengguna 2026-11-02): detail pengajuan kebutuhan, pelamar, pendaftaran, peserta, sesi pembekalan, sekolah dan MOU, proposal MOU, dan aktivitas siswa (instansi) dibuka sebagai dialog `xl` di atas daftarnya.
   - Ukuran: lebar 1152px setinggi layar dikurangi 64px, layar penuh di bawah 768px. Isi berlatar `dasar` supaya kartu detail tetap terbaca seperti di halaman, dan judul dialog menyebut jenis datanya ("Detail peserta").

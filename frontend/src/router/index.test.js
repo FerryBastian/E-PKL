@@ -32,3 +32,10 @@ describe('lowongan untuk instansi yang sudah masuk', () => {
     expect(router.resolve('/cari-lowongan/7').meta.menu).toBe('pengajuan-saya');
   });
 });
+
+describe('rekap absensi', () => {
+  it('hanya untuk staf; instansi memakai Monitoring siswa', () => {
+    expect(router.resolve('/absensi').meta.roles).toEqual(['admin', 'hrd', 'divisi']);
+    expect(router.resolve('/absensi/7').meta.roles).toEqual(['admin', 'hrd', 'divisi']);
+  });
+});

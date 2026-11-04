@@ -1,9 +1,8 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import Download from '@carbon/icons/es/download/16';
+import View from '@carbon/icons/es/view/16';
 import { getEvaluation, returnEvaluation, submitEvaluation, verifyEvaluation } from '../../api/evaluations';
-import { downloadFile } from '../../api/files';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
@@ -17,6 +16,7 @@ import TextInput from '../../components/TextInput.vue';
 import { formatDateTime, formatPeriod } from '../../lib/format';
 import { today } from '../../lib/today';
 import { useAuthStore } from '../../stores/auth';
+import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
 
 // Detail penilaian satu peserta (modal di atas daftar Penilaian). Divisi mengisi nilai per aspek 0–100; nilai akhir
@@ -103,17 +103,7 @@ async function confirmReturn() {
   }
 }
 
-const downloading = ref(false);
-async function download() {
-  downloading.value = true;
-  try {
-    await downloadFile(ev.value.certificateFile.id, ev.value.certificateFile.originalName);
-  } catch (error) {
-    actionError.value = error.message;
-  } finally {
-    downloading.value = false;
-  }
-}
+const files = useFilePreviewStore();
 </script>
 
 <template>
@@ -359,12 +349,10 @@ async function download() {
           v-if="isStaff && ev?.certificateFile"
           variant="secondary"
           class="self-start"
-          :loading="downloading"
-          loading-text="Mengunduh…"
-          @click="download"
+          @click="files.openFile(ev.certificateFile)"
         >
-          <AppIcon :icon="Download" />
-          Unduh sertifikat
+          <AppIcon :icon="View" />
+          Lihat sertifikat
         </BaseButton>
         <p
           v-if="p.statusPenilaian === 'siap_diunduh'"

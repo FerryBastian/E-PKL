@@ -28,7 +28,6 @@ const auth = useAuthStore();
 const toast = useToastStore();
 const router = useRouter();
 const isStaff = auth.hasRole('admin', 'hrd');
-const isInstitution = auth.hasRole('pemohon');
 const LIMIT = 20;
 
 const { filters, list, pageCount, offset, load, apply } = useUrlList(
@@ -261,7 +260,7 @@ async function validate() {
           v-if="!list.items.length"
           class="px-4 text-base text-teks-lembut md:px-6"
         >
-          Tidak ada {{ isInstitution ? 'siswa' : 'peserta' }} dengan periode PKL di dalam periode cut-off ini.
+          Tidak ada peserta dengan periode PKL di dalam periode cut-off ini.
         </p>
         <!-- min-w-0 dan relative: tanpa itu tabel (dan teks sr-only absolut di selnya) ikut melebarkan halaman ke samping. -->
         <div
@@ -287,7 +286,6 @@ async function validate() {
                   Nama
                 </th>
                 <th
-                  v-if="!isInstitution"
                   scope="col"
                   class="min-w-44 border-b border-garis bg-permukaan-2 px-3 py-2 font-medium"
                 >
@@ -358,7 +356,6 @@ async function validate() {
                   <span class="block text-xs text-teks-lembut">{{ [row.division.name, row.workshop?.name].filter(Boolean).join(', ') }}</span>
                 </th>
                 <td
-                  v-if="!isInstitution"
                   class="border-b border-garis px-3 py-2 text-teks"
                 >
                   {{ row.school.name }}

@@ -30,6 +30,42 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-04: File terbuka di modal di seluruh aplikasi
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: file seperti PDF yang ditekan tidak boleh langsung terunduh atau membuka halaman baru, melainkan tampil di modal, di semua fitur.
+
+**Perubahan:**
+
+- `frontend/src/components/FilePreviewDialog.vue` (baru) dan testnya, `frontend/src/stores/file-preview.js` (baru): satu penampil file untuk seluruh aplikasi, dipasang di `App.vue`.
+- `frontend/src/api/files.js`, `api/public.js`: `saveBlob` untuk tombol Unduh di modal; sertifikat publik dimuat sebagai file.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`, `views/surat/LettersView.vue`, `views/admin/SchoolDetailView.vue`, `views/admin/ProposalDetailView.vue`, `views/penilaian/EvaluationDetailView.vue`, `views/pendaftaran/ApplicationDetailView.vue`, `views/seleksi/ApplicantDetailView.vue`, `components/InstitutionMouSection.vue`, `views/public/ApplicationStatusView.vue`: memakai penampil; label Unduh PDF menjadi Lihat PDF, dan pesan galat unduhan pindah ke dalam modal.
+- `frontend/src/components/ChatAttachment.vue` dan testnya: modal gambar dan PDF sendiri diganti penampil bersama; pesan yang dihapus tetap menutup penampil file itu.
+- `docs/DESIGN.md`: aturan penampil file.
+
+**Verifikasi:** `npm test` frontend: 246 lulus, 0 gagal (test baru gagal dulu sebelum diterapkan); `eslint` bersih; `vite build` berhasil. Backend tidak berubah. Uji browser di salinan database dengan file asli: dokumen dan surat di detail peserta, Surat, MOU di Sekolah, Proposal MOU, surat pengajuan dan surat balasan pelamar, sertifikat di Penilaian, surat pengajuan dan MOU di akun instansi, sertifikat publik lewat token sungguhan, serta gambar di chat. Semua tampil di modal tanpa unduhan otomatis atau tab baru. Escape hanya menutup modal teratas, Unduh menyimpan dengan nama file asli, dan menghapus pesan menutup modal di sisi penerima. Di lebar 375px tanpa overflow. Tidak ada error konsol atau respons 5xx.
+
+**Catatan:** belum diuji di HP sungguhan. Browser HP yang tidak punya penampil PDF, seperti Chrome Android pada umumnya, menampilkan penjelasan dan tombol Unduh. Judul di bilah penampil PDF berasal dari metadata PDF, jadi file tanpa judul memakai id sementara browser. Ekspor CSV dan Excel serta lampiran Word dan Excel di chat tetap terunduh.
+
+## 2026-11-04: Rekap absensi dihapus dari akun instansi
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: menu instansi terlalu banyak, dan absensi siswa sudah ada di Monitoring siswa. Menggantikan keputusan 2026-11-03. HRD, admin, dan Divisi tetap memakai Rekap absensi karena HRD memvalidasi worktime dari sana.
+
+**Perubahan:**
+
+- `frontend/src/lib/navigation.js` dan testnya: menu Rekap absensi dihapus dari akun instansi, jadi menunya tinggal empat.
+- `frontend/src/router/index.js` dan testnya: `/absensi` dan `/absensi/:id` hanya untuk staf; instansi dialihkan ke Monitoring siswa dan detail siswanya.
+- `frontend/src/views/absensi/AttendanceRecapView.vue`, `views/instansi/StudentActivityView.vue`: cabang khusus instansi dihapus.
+- `backend/src/modules/attendance/attendance.routes.js`, `attendance.service.js`, `backend/tests/attendance.test.js`: `GET /attendance/recap` menolak instansi.
+- `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/api.md`, `docs/openapi.json`: disesuaikan.
+
+**Verifikasi:** `npm test` backend: 228 lulus, 0 gagal; `npm test` frontend: 239 lulus, 0 gagal (3 test baru; 3 test termasuk yang diubah gagal dulu sebelum diterapkan); `eslint` bersih di kedua sisi; `vite build` berhasil. Uji browser di salinan database: menu dan sidebar kecil instansi berisi empat item, API rekap untuk instansi 403, `/absensi` dan `/absensi/:id` dialihkan ke Monitoring siswa dan detail siswanya; HRD dan Divisi tetap melihat menu, tabel, kolom asal sekolah, dan modal detail. Tidak ada error konsol atau respons 5xx.
+
+**Catatan:** instansi tidak lagi punya tampilan absensi semua siswa dalam satu tabel maupun periode cut-off 26 sampai 25; absensi dibuka per siswa dan per bulan kalender di Monitoring siswa.
+
 ## 2026-11-04: Tanda sedang mengetik di chat
 
 **Ruang lingkup:** backend | frontend | docs

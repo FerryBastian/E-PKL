@@ -215,13 +215,13 @@ const routes = [
     path: '/absensi',
     name: 'absensi',
     component: () => import('../views/absensi/AttendanceRecapView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi', 'pemohon'], title: 'Rekap absensi' },
+    meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi'], title: 'Rekap absensi' },
     children: [
       {
         path: '/absensi/:id(\\d+)',
         name: 'absensi-detail',
         component: () => import('../views/instansi/StudentActivityView.vue'),
-        meta: { roles: ['admin', 'hrd', 'divisi', 'pemohon'], modalTitle: 'Absensi peserta', menu: 'absensi' },
+        meta: { roles: ['admin', 'hrd', 'divisi'], modalTitle: 'Absensi peserta', menu: 'absensi' },
       },
     ],
   },
@@ -382,12 +382,14 @@ const router = createRouter({
   },
 });
 
-const siswaRoutes = { kuota: 'lowongan-siswa', 'lowongan-detail': 'lowongan-siswa-detail' };
+// Halaman yang punya versi khusus instansi; alamat rekap absensi lama tetap sampai ke absensi siswanya di Monitoring siswa.
+const siswaRoutes = { kuota: 'lowongan-siswa', 'lowongan-detail': 'lowongan-siswa-detail', absensi: 'monitoring-siswa', 'absensi-detail': 'monitoring-siswa-detail' };
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
   await auth.init();
   // Pemohon yang sudah masuk melihat lowongan di dalam aplikasi, bukan di halaman publik tanpa sidebar.
+  // Pengalihan absensi hanya berlaku saat masih masuk, jadi tamu tetap diarahkan ke halaman masuk lebih dulu.
   if (auth.hasRole('pemohon') && siswaRoutes[to.name]) return { name: siswaRoutes[to.name], params: to.params, query: to.query, hash: to.hash };
   // Beranda publik untuk pengunjung; pengguna yang sudah masuk langsung ke beranda aplikasi.
   if (to.meta.layout === 'public-home') return to.name === 'beranda-publik' && auth.isAuthenticated ? { name: 'beranda' } : true;

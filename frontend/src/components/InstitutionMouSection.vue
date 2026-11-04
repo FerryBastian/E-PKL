@@ -1,9 +1,9 @@
 <script setup>
 import { computed, onMounted, reactive, ref, useId } from 'vue';
-import Download from '@carbon/icons/es/download/16';
-import { downloadFile } from '../api/files';
+import View from '@carbon/icons/es/view/16';
 import { getMyMou, submitMyMou } from '../api/my';
 import { formatDate, formatDateTime } from '../lib/format';
+import { useFilePreviewStore } from '../stores/file-preview';
 import { useToastStore } from '../stores/toast';
 import AppIcon from './AppIcon';
 import BaseButton from './BaseButton.vue';
@@ -62,19 +62,7 @@ async function submit() {
   }
 }
 
-const downloading = ref(null);
-const downloadError = ref('');
-async function download(file) {
-  downloadError.value = '';
-  downloading.value = file.id;
-  try {
-    await downloadFile(file.id, file.originalName);
-  } catch (error) {
-    downloadError.value = error.message;
-  } finally {
-    downloading.value = null;
-  }
-}
+const files = useFilePreviewStore();
 </script>
 
 <template>
@@ -249,12 +237,6 @@ async function download(file) {
         <h3 class="text-base font-semibold">
           Riwayat MOU
         </h3>
-        <InlineAlert
-          v-if="downloadError"
-          tone="bahaya"
-        >
-          {{ downloadError }}
-        </InlineAlert>
         <ul class="divide-y divide-garis">
           <li
             v-for="m in state.items"
@@ -280,11 +262,10 @@ async function download(file) {
               v-if="m.file"
               type="button"
               class="inline-flex min-h-11 items-center gap-1.5 self-start text-left text-sm text-tautan underline-offset-2 hover:underline"
-              :disabled="downloading === m.file.id"
-              @click="download(m.file)"
+              @click="files.openFile(m.file)"
             >
-              <AppIcon :icon="Download" />
-              {{ downloading === m.file.id ? 'Mengunduh…' : m.file.originalName }}
+              <AppIcon :icon="View" />
+              {{ m.file.originalName }}
             </button>
           </li>
         </ul>

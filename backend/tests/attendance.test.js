@@ -96,23 +96,13 @@ describe('rekap absensi dan worktime per periode cut-off (workflow bagian 8–10
     expect((await api().post(`/api/v1/attendance/recap/${future.toISOString().slice(0, 7)}/validate`).set(auth(ctx.hrd.token))).status).toBe(409);
   });
 
-  it('instansi melihat rekap siswanya saja, tanpa status validasi, filter divisi, maupun akses validasi dan detail staf', async () => {
+  it('instansi tidak membuka rekap, validasi, maupun detail staf; absensi siswanya ada di Monitoring siswa', async () => {
     const ctx = await setup();
-    await ctx.participant({ nama: 'Andi', masuk: addDays(T, -200), selesai: addDays(T, 60) });
-    await ctx.participant({ nama: 'Bima', masuk: addDays(T, -200), selesai: addDays(T, 60), divisionId: ctx.other.id });
-    const foreign = await ctx.participant({ nama: 'Citra', masuk: addDays(T, -200), selesai: addDays(T, 60), schoolId: ctx.otherSchool.id });
-    const periode = pastPeriode();
-    expect((await api().post(`/api/v1/attendance/recap/${periode}/validate`).set(auth(ctx.hrd.token))).status).toBe(200);
-
-    const res = await api().get(`/api/v1/attendance/recap?periode=${periode}&divisionId=${ctx.other.id}`).set(auth(ctx.pemohon.token));
-    expect(res.status).toBe(200);
-    expect(res.body.data.items.map((r) => r.nama)).toEqual(['Andi', 'Bima']);
-    expect(res.body.data.items[0].days).toBeTypeOf('object');
-    expect(res.body.data.validation).toBeNull();
-
+    const periode = '2026-10';
+    expect((await api().get(`/api/v1/attendance/recap?periode=${periode}`).set(auth(ctx.pemohon.token))).status).toBe(403);
     expect((await api().post(`/api/v1/attendance/recap/${periode}/validate`).set(auth(ctx.pemohon.token))).status).toBe(403);
     expect((await api().get('/api/v1/attendance/pending-validations').set(auth(ctx.pemohon.token))).status).toBe(403);
-    expect((await api().get(`/api/v1/attendance/participants/${foreign.id}`).set(auth(ctx.pemohon.token))).status).toBe(403);
+    expect((await api().get('/api/v1/attendance/participants/1').set(auth(ctx.pemohon.token))).status).toBe(403);
   });
 
   it('detail absensi peserta untuk staf mengikuti cakupan divisi', async () => {

@@ -1,8 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import Download from '@carbon/icons/es/download/16';
-import { downloadFile } from '../../api/files';
+import View from '@carbon/icons/es/view/16';
 import * as schoolsApi from '../../api/schools';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
@@ -18,6 +17,7 @@ import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDateTime } from '../../lib/format';
 import { proposalSteps, statusLabel } from '../../lib/status';
+import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
 
 const route = useRoute();
@@ -136,15 +136,7 @@ async function addNote() {
   }
 }
 
-const downloadError = ref('');
-async function download(file) {
-  downloadError.value = '';
-  try {
-    await downloadFile(file.id, file.originalName);
-  } catch (error) {
-    downloadError.value = error.message;
-  }
-}
+const files = useFilePreviewStore();
 
 function describe(log) {
   if (log.event === 'dibuat') return 'Proposal dibuat';
@@ -233,9 +225,9 @@ function describe(log) {
                   v-if="proposal.file"
                   type="button"
                   class="inline-flex min-h-11 items-center gap-1.5 text-left text-tautan underline-offset-2 hover:underline md:min-h-0"
-                  @click="download(proposal.file)"
+                  @click="files.openFile(proposal.file)"
                 >
-                  <AppIcon :icon="Download" />
+                  <AppIcon :icon="View" />
                   {{ proposal.file.originalName }}
                 </button>
                 <span
@@ -259,12 +251,6 @@ function describe(log) {
                 </dd>
               </template>
             </dl>
-            <InlineAlert
-              v-if="downloadError"
-              tone="bahaya"
-            >
-              {{ downloadError }}
-            </InlineAlert>
             <div
               v-if="actions.length || editable"
               class="flex flex-col gap-2 border-t border-garis pt-4 sm:flex-row sm:flex-wrap"

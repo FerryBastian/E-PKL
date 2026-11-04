@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { certificateUrl, statusByToken } from '../../api/public';
+import { getCertificate, statusByToken } from '../../api/public';
 import DocNumber from '../../components/DocNumber.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import StageTrail from '../../components/StageTrail.vue';
@@ -9,9 +9,16 @@ import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { formatDateTime, formatPeriod } from '../../lib/format';
 import { applicantSteps } from '../../lib/status';
+import { useFilePreviewStore } from '../../stores/file-preview';
 
 const route = useRoute();
 const page = ref({ state: 'loading', data: null, message: '' });
+const files = useFilePreviewStore();
+const openCertificate = () => files.open({
+  key: 'sertifikat',
+  name: `Sertifikat PKL ${page.value.data.sertifikat.nomor.replaceAll('/', '-')}.pdf`,
+  load: () => getCertificate(String(route.params.token)),
+});
 
 onMounted(async () => {
   try {
@@ -80,12 +87,13 @@ const nextStep = {
         <p class="text-base text-teks">
           Nomor <span class="font-mono">{{ status.sertifikat.nomor }}</span>. Simpan berkasnya; tautan ini juga bisa dibuka lagi kapan saja selama masih berlaku.
         </p>
-        <a
-          :href="certificateUrl(String(route.params.token))"
+        <button
+          type="button"
           class="inline-flex h-11 items-center justify-center self-start rounded-full bg-primer px-4 text-sm font-semibold text-di-primer hover:bg-primer-hover"
+          @click="openCertificate"
         >
-          Unduh sertifikat (PDF)
-        </a>
+          Lihat sertifikat (PDF)
+        </button>
       </section>
 
       <section class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">

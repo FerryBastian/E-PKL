@@ -1,8 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import Download from '@carbon/icons/es/download/16';
-import { downloadFile } from '../../api/files';
+import View from '@carbon/icons/es/view/16';
 import * as participantsApi from '../../api/participants';
 import { setDbisActivation } from '../../api/dbis';
 import { approveLetter, generateLetter, listLetters, sendLetter } from '../../api/letters';
@@ -23,6 +22,7 @@ import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatDateTime, formatPeriod } from '../../lib/format';
 import { documentLabels, letterTypeLabels, ownerLabels, participantSteps, statusLabel } from '../../lib/status';
 import { today } from '../../lib/today';
+import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
 import ExtensionDialog from './ExtensionDialog.vue';
 
@@ -64,7 +64,7 @@ async function run(key, fn, success) {
     busy.value = '';
   }
 }
-const download = (file) => downloadFile(file.id, file.originalName).catch((error) => { actionError.value = error.message; });
+const files = useFilePreviewStore();
 const verify = (type) => run(`verify-${type}`, () => participantsApi.verifyDocument(id.value, type, { status: 'terverifikasi' }), `${documentLabels[type]} diverifikasi.`);
 const complete = () => run('complete', () => participantsApi.markDataComplete(id.value), 'Status peserta menjadi Data Lengkap.');
 const toggleDbis = () => run('dbis', () => setDbisActivation(id.value, p.value.dbisStatus === 'aktif' ? 'belum' : 'aktif'), 'Status akun DBIS disimpan.');
@@ -334,9 +334,9 @@ async function saveEnd() {
                   <button
                     type="button"
                     class="inline-flex min-h-11 items-center gap-1.5 self-start text-left text-sm text-tautan underline-offset-2 hover:underline md:min-h-0"
-                    @click="download(doc.file)"
+                    @click="files.openFile(doc.file)"
                   >
-                    <AppIcon :icon="Download" />
+                    <AppIcon :icon="View" />
                     {{ doc.file.originalName }}
                   </button>
                   <span
@@ -522,9 +522,9 @@ async function saveEnd() {
                   <BaseButton
                     variant="text"
                     compact
-                    @click="download(letter.file)"
+                    @click="files.openFile(letter.file)"
                   >
-                    Unduh PDF
+                    Lihat PDF
                   </BaseButton>
                   <BaseButton
                     v-if="letter.status === 'draft'"
