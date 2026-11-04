@@ -25,6 +25,7 @@ const include = {
   requester: { select: { id: true, name: true, email: true, role: true } },
   divisionApprover: { select: { id: true, name: true } }, hrdApprover: { select: { id: true, name: true } },
 };
+const ELIGIBLE = ['aktif', 'siap_mulai'];
 const toChange = (row) => row && ({
   ...row,
   tanggalMulai: toDateString(row.tanggalMulai),
@@ -61,7 +62,7 @@ export async function get(id, user) {
 
 // Peserta yang bisa dipilih: rolling dari divisi sendiri, perbantuan dari divisi lain; HRD semua divisi.
 export async function candidates({ jenis, search }, user) {
-  const where = { deletedAt: null, status: { in: ['aktif', 'siap_mulai'] } };
+  const where = { deletedAt: null, status: { in: ELIGIBLE } };
   if (!isStaff(user)) where.divisionId = jenis === 'rolling' ? (user.divisionId ?? -1) : { not: user.divisionId ?? -1 };
   if (search) where.OR = [{ nama: { contains: search, mode: 'insensitive' } }, { kodePeserta: { contains: search, mode: 'insensitive' } }];
   const rows = await prisma.participant.findMany({
@@ -95,7 +96,7 @@ export async function create(body, user) {
   const date = today();
   return prisma.$transaction(async (tx) => {
     const p = await tx.participant.findFirst({ where: { id: body.participantId, deletedAt: null }, include: { division: true } });
-    if (!p || !['aktif', 'siap_mulai'].includes(p.status)) throw invalid([{ field: 'participantId', message: 'Pilih peserta yang berstatus Aktif atau Siap Mulai.' }]);
+    if (!p || !ELIGIBLE.includes(p.status)) throw invalid([{ field: 'participantId', message: 'Pilih peserta yang berstatus Aktif atau Siap Mulai.' }]);
     // Divisi pengusul: rolling dari divisi asal peserta; perbantuan ke divisi pengusul sendiri.
     let toDivisionId = body.toDivisionId;
     if (!isStaff(user)) {
@@ -148,6 +149,10 @@ export async function approve(id, user) {
   return prisma.$transaction(async (tx) => {
     const change = toChange(await tx.placementChange.findFirst({ where: { id, ...scope(user) }, include }));
     if (!change) throw notFound();
+    // Peserta bisa berhenti saat usulannya masih menunggu; usulan seperti itu hanya bisa ditolak.
+    if (['diajukan', 'disetujui_divisi'].includes(change.status) && !ELIGIBLE.includes(change.participant.status)) {
+      throw new AppError('Peserta sudah selesai atau sudah diakhiri. Tolak usulan ini.', 409, 'INVALID_STATE');
+    }
     if (change.status === 'diajukan') {
       if (!isStaff(user) && user.divisionId !== change.divisiTertujuId) throw new AppError('Persetujuan langkah ini oleh divisi tertuju.', 403, 'FORBIDDEN');
       await tx.placementChange.update({ where: { id }, data: { status: 'disetujui_divisi', divisionApprovedBy: user.id, divisionApprovedAt: new Date() } });
@@ -188,6 +193,8 @@ export async function reject(id, alasan, user) {
 async function applyRolling(tx, id) {
   const change = await tx.placementChange.findUnique({ where: { id }, include: { participant: true } });
   if (change.appliedAt || change.status !== 'disetujui' || change.jenis !== 'rolling') return false;
+  // Peserta bisa berhenti di antara persetujuan dan tanggal efektif rolling.
+  if (!ELIGIBLE.includes(change.participant.status)) return false;
   const before = { divisionId: change.participant.divisionId, workshopId: change.participant.workshopId };
   const after = { divisionId: change.toDivisionId, workshopId: change.toWorkshopId };
   await tx.participant.update({ where: { id: change.participantId }, data: after });

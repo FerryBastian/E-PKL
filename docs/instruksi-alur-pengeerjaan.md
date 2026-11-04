@@ -322,6 +322,8 @@ Tabel A di dokumen workflow memakai "Menunggu Review". Itu disamakan dengan **Di
 
 `menunggu_data` -> `data_lengkap` (setelah HRD memverifikasi data dan dokumen) -> `siap_mulai` (pembekalan hadir dan DBIS aktif) -> `aktif` (otomatis pada `tanggal_masuk`) -> `selesai` (otomatis setelah `tanggal_selesai`). Job harian menjalankan dua perubahan otomatis tersebut.
 
+`selesai`, `mengundurkan_diri`, dan `dikembalikan` adalah status akhir (keputusan pengguna, 2026-11-04): penempatan dan tanggal PKL menjadi riwayat dan tidak bisa diubah, baik langsung, lewat perpanjangan, maupun lewat rolling. Pengajuan perpanjangan atau usulan rolling dan perbantuan yang masih menunggu saat peserta berhenti tidak bisa disetujui, hanya bisa ditolak, dan rolling yang sudah disetujui tidak dijalankan job harian. Data kontak peserta tetap boleh dibetulkan.
+
 Status yang dilihat pemohon: jika belum `diterima`, tampilkan status pengajuan. Jika sudah `diterima`, tampilkan status peserta.
 
 ---

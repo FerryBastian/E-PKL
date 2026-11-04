@@ -67,6 +67,10 @@ export async function approve(id, user) {
     const to = isDivisi ? 'disetujui_divisi' : 'disetujui';
     if (!isDivisi && ext.status === 'diajukan') throw new AppError('Perpanjangan menunggu persetujuan Divisi lebih dulu.', 409, 'INVALID_TRANSITION');
     if (!TRANSITIONS[ext.status].includes(to)) throw new AppError('Pengajuan perpanjangan ini sudah diproses.', 409, 'INVALID_TRANSITION');
+    // Peserta bisa berhenti saat pengajuannya masih menunggu; pengajuan seperti itu hanya bisa ditolak.
+    if (!ELIGIBLE.includes((await repository.findById(ext.participantId, tx)).status)) {
+      throw new AppError('Peserta sudah selesai atau sudah diakhiri. Tolak pengajuan ini.', 409, 'INVALID_STATE');
+    }
     const stamp = isDivisi ? { divisiApprovedBy: user.id, divisiApprovedAt: new Date() } : { hrdApprovedBy: user.id, hrdApprovedAt: new Date() };
     const { count } = await extensions.updateIfStatus(id, ext.status, { status: to, ...stamp }, tx);
     if (!count) throw new AppError('Status perpanjangan baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');

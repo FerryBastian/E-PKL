@@ -68,6 +68,33 @@ describe('rolling dan perbantuan (workflow bagian 1)', () => {
     expect(log.reason).toContain('Rolling disetujui HRD');
   });
 
+  it('peserta yang mundur setelah rolling disetujui tidak dipindah oleh job harian', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant();
+    const { id } = (await api().post('/api/v1/placement-changes').set(auth(ctx.picProduksi.token))
+      .send({ participantId: p.id, jenis: 'rolling', toDivisionId: ctx.maintenance.id, alasan: 'Rotasi terjadwal.', tanggalMulai: addDays(T, 7) })).body.data;
+    await api().post(`/api/v1/placement-changes/${id}/approve`).set(auth(ctx.picMaintenance.token));
+    await api().post(`/api/v1/placement-changes/${id}/approve`).set(auth(ctx.hrd.token));
+    await prisma.participant.update({ where: { id: p.id }, data: { status: 'mengundurkan_diri' } });
+
+    expect(await applyDueRollings(addDays(T, 7))).toEqual({ applied: 0 });
+    expect((await prisma.participant.findUnique({ where: { id: p.id } })).divisionId).toBe(ctx.produksi.id);
+  });
+
+  it('usulan lama untuk peserta yang sudah mundur tidak bisa disetujui, tetapi bisa ditolak', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant();
+    const { id } = (await api().post('/api/v1/placement-changes').set(auth(ctx.picProduksi.token))
+      .send({ participantId: p.id, jenis: 'rolling', toDivisionId: ctx.maintenance.id, alasan: 'Kebutuhan kerja.', tanggalMulai: T })).body.data;
+    await prisma.participant.update({ where: { id: p.id }, data: { status: 'mengundurkan_diri' } });
+
+    const res = await api().post(`/api/v1/placement-changes/${id}/approve`).set(auth(ctx.picMaintenance.token));
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('INVALID_STATE');
+    expect((await prisma.placementChange.findUnique({ where: { id } })).status).toBe('diajukan');
+    expect((await api().post(`/api/v1/placement-changes/${id}/reject`).set(auth(ctx.picMaintenance.token)).send({ alasan: 'Peserta mundur.' })).status).toBe(200);
+  });
+
   it('rolling bertanggal nanti diterapkan job harian pada tanggal efektifnya', async () => {
     const ctx = await setup();
     const p = await ctx.participant();

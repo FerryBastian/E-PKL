@@ -162,6 +162,10 @@ export async function update(id, body, user) {
   const { alasan, ...changes } = body;
   const current = await getScoped(id, user);
   const touchesWork = WORK_FIELDS.some((f) => f in changes);
+  // Status akhir tidak punya transisi lagi. Penempatan dan tanggalnya menjadi catatan riwayat; data kontak tetap boleh dibetulkan.
+  if (touchesWork && !Object.keys(TRANSITIONS[current.status]).length) {
+    throw new AppError('Peserta yang sudah selesai atau sudah diakhiri tidak bisa diubah penempatan atau tanggalnya.', 409, 'INVALID_STATE');
+  }
   if (touchesWork && !alasan) throw invalid([{ field: 'alasan', message: 'Tulis alasan perubahan tanggal atau penempatan.' }]);
   const next = { ...current, ...changes };
   if (next.tanggalSelesai <= next.tanggalMasuk) throw invalid([{ field: 'tanggalSelesai', message: 'Tanggal selesai harus setelah tanggal masuk.' }]);

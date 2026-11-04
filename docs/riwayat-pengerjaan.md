@@ -30,6 +30,25 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-04: Penempatan peserta berstatus akhir dikunci
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** laporan pengguna: peserta yang sudah Mengundurkan Diri masih bisa diubah penempatannya. Layar dan backend sama-sama tidak memeriksa status. Saat ditelusuri, perpanjangan dan rolling yang masih berjalan punya celah yang sama.
+
+**Perubahan:**
+
+- `backend/src/modules/participants/participants.service.js`: `update` menolak perubahan penempatan dan tanggal untuk status akhir (Selesai, Mengundurkan Diri, Dikembalikan); data kontak tetap bisa diubah.
+- `backend/src/modules/participants/extensions.service.js`: pengajuan perpanjangan untuk peserta yang sudah berhenti tidak bisa disetujui, hanya bisa ditolak.
+- `backend/src/modules/placement-changes/placement-changes.service.js`: usulan rolling dan perbantuan yang masih menunggu tidak bisa disetujui bila peserta tidak lagi Aktif atau Siap Mulai, dan job harian melewati rolling untuk peserta yang sudah berhenti.
+- `backend/tests/participants.test.js`, `monitoring.test.js`, `placement-changes.test.js`: test untuk ketiga jalur.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: tombol Ubah penempatan atau tanggal hanya tampil untuk peserta yang masih berjalan.
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/api.md`: aturan status akhir.
+
+**Verifikasi:** `npm test` backend: 234 lulus, 0 gagal (6 test baru, gagal dulu sebelum diterapkan); `npm test` frontend: 246 lulus, 0 gagal; `eslint` bersih di kedua sisi; `vite build` berhasil. Uji browser di salinan database dengan akun HRD: tombol Ubah penempatan atau tanggal tidak tampil untuk peserta Mengundurkan Diri, Dikembalikan, dan Selesai, dan tetap tampil untuk peserta Aktif. Tidak ada error konsol atau respons 5xx.
+
+**Catatan:** rolling yang sudah disetujui untuk peserta yang berhenti tetap berstatus Disetujui tanpa diterapkan. Status Selesai ikut dikunci mengikuti aturan sistem; bila tanggal peserta Selesai perlu dikoreksi, itu harus lewat database atau fitur baru.
+
 ## 2026-11-04: File terbuka di modal di seluruh aplikasi
 
 **Ruang lingkup:** frontend | docs

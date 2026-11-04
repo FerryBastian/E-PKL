@@ -158,8 +158,9 @@ async function loadLetters() {
   letterList.value = (await listLetters({ participantId: id.value, limit: 50, sort: '-createdAt' }).catch(() => ({ items: [] }))).items;
 }
 watch(id, loadLetters, { immediate: true });
-const canExtend = computed(() => ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'].includes(p.value.status) && p.value.tanggalSelesai >= today());
-const canEnd = computed(() => ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'].includes(p.value.status));
+// Selesai, Mengundurkan Diri, dan Dikembalikan adalah status akhir: penempatan dan tanggalnya menjadi riwayat.
+const ongoing = computed(() => ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'].includes(p.value.status));
+const canExtend = computed(() => ongoing.value && p.value.tanggalSelesai >= today());
 async function letterAction(key, fn, message) {
   actionError.value = '';
   busy.value = key;
@@ -483,7 +484,7 @@ async function saveEnd() {
                   Buat surat keterangan PKL
                 </BaseButton>
                 <BaseButton
-                  v-if="canEnd"
+                  v-if="ongoing"
                   variant="text"
                   compact
                   @click="openEnd"
@@ -558,6 +559,7 @@ async function saveEnd() {
                 Penempatan dan periode
               </h3>
               <BaseButton
+                v-if="ongoing"
                 variant="secondary"
                 compact
                 @click="openWork"

@@ -151,6 +151,25 @@ describe('pengingat kebutuhan rutin H-14', () => {
 });
 
 describe('perpanjangan', () => {
+  it('peserta yang sudah mundur: pengajuan lama tidak bisa disetujui, tetapi bisa ditolak', async () => {
+    const ctx = await base();
+    const p = await ctx.participant({ masuk: addDays(T, -30), selesai: addDays(T, 20) });
+    const divisi = await loginAs('divisi', { divisionId: ctx.division.id });
+    const created = await api().post('/api/v1/extension-requests').set(auth(divisi.token)).send({ participantId: p.id, alasan: 'Proyek belum selesai.', tanggalSelesaiBaru: addDays(T, 50) });
+    const { id } = created.body.data;
+    await prisma.participant.update({ where: { id: p.id }, data: { status: 'mengundurkan_diri' } });
+
+    const res = await api().post(`/api/v1/extension-requests/${id}/approve`).set(auth(ctx.hrd.token));
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('INVALID_STATE');
+    const row = await prisma.participant.findUnique({ where: { id: p.id } });
+    expect(row.tanggalSelesai).toEqual(d(addDays(T, 20)));
+    expect(await prisma.letter.count({ where: { type: 'perpanjangan' } })).toBe(0);
+
+    const rejected = await api().post(`/api/v1/extension-requests/${id}/reject`).set(auth(ctx.hrd.token)).send({ alasan: 'Peserta sudah mengundurkan diri.' });
+    expect(rejected.status).toBe(200);
+  });
+
   it('HRD mengajukan, Divisi lalu HRD menyetujui, tanggal selesai berubah dan surat terkirim', async () => {
     const ctx = await base();
     const p = await ctx.participant({ masuk: addDays(T, -30), selesai: addDays(T, 20) });

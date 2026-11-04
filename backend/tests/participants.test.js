@@ -208,6 +208,23 @@ describe('Master Data dan verifikasi HRD', () => {
     expect((await api().patch(`/api/v1/participants/${id}`).set(auth(divisi.token)).send({ phone: '0811111111' })).status).toBe(403);
   });
 
+  it.each(['mengundurkan_diri', 'dikembalikan', 'selesai'])('peserta berstatus %s tidak bisa diubah penempatan atau tanggalnya, data kontak masih bisa', async (status) => {
+    const ctx = await setup();
+    const { id } = ctx.participant;
+    await prisma.participant.update({ where: { id }, data: { status } });
+    const patch = (body) => api().patch(`/api/v1/participants/${id}`).set(auth(ctx.hrd.token)).send(body);
+
+    const moved = await patch({ divisionId: ctx.other.id, workshopId: null, alasan: 'Salah penempatan.' });
+    expect(moved.status).toBe(409);
+    expect(moved.body.error.code).toBe('INVALID_STATE');
+    expect((await patch({ tanggalSelesai: addDays(T, 300), alasan: 'Diperpanjang.' })).status).toBe(409);
+    const row = await prisma.participant.findUnique({ where: { id } });
+    expect(row.divisionId).toBe(ctx.division.id);
+    expect(await prisma.auditLog.count({ where: { entity: 'participants', entityId: id, action: 'update_penempatan' } })).toBe(0);
+
+    expect((await patch({ phone: '0811111111' })).status).toBe(200);
+  });
+
   it('mengubah tanggal tidak menghapus field lain yang tidak dikirim', async () => {
     const ctx = await setup();
     await submit(await newLink(ctx.participant), validFields());
