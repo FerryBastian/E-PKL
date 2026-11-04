@@ -30,6 +30,45 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-04: Sidebar bisa disusutkan dengan panel per grup
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: logo E-PKL ditekan membuat sidebar menyusut, dengan desain seperti gambar acuan, yaitu halaman dibagi per grup supaya tidak semua halaman muncul saat sidebar diperkecil.
+
+**Perubahan:**
+
+- `frontend/src/components/SidebarRail.vue` (baru) dan testnya: ikon langsung, ikon grup, dan panel grup untuk kursor, klik, dan keyboard.
+- `frontend/src/components/SidebarLink.vue` (baru): baris menu yang dipakai bersama sidebar lebar dan panel.
+- `frontend/src/components/SidebarNav.vue` dan testnya: logo menjadi tombol penyusut pada sidebar tetap; laci HP tidak berubah.
+- `frontend/src/components/BrandLogo.vue`: bentuk `compact` dari huruf E dan P logo yang sama.
+- `frontend/src/stores/sidebar.js` (baru) dan testnya: menyimpan pilihan di browser.
+- `frontend/src/lib/navigation.js`: ikon grup, serta `menuLink`, `isMenuActive`, dan `chatMenus` yang dipakai bersama.
+- `frontend/src/layouts/AppLayout.vue`: lebar sidebar dan jarak isi mengikuti pilihan.
+- `docs/DESIGN.md`: aturan sidebar kecil.
+
+**Verifikasi:** `npm test` frontend: 204 lulus, 0 gagal (15 test baru, gagal dulu sebelum diterapkan); `eslint` bersih; `vite build` berhasil. Uji browser di salinan database: sidebar 256px menjadi 72px dan isi ikut bergeser, pilihan bertahan setelah muat ulang, HRD melihat 2 ikon langsung dan 4 ikon grup, panel terbuka lewat kursor, berpindah antargrup, tetap terbuka saat kursor pindah ke panel, tertutup saat kursor pergi, klik di luar, dan pindah halaman; keyboard (Enter, Tab, Escape, Tab keluar) berjalan; panel tidak melewati layar setinggi 500px; lencana chat tampil di grup Mitra sekolah; tombol Kembali tetap tidak muncul untuk tautan dari panel; laci di lebar 375px tetap berisi 17 tautan; instansi melihat 5 ikon tanpa grup; tema gelap diperiksa. Tidak ada error konsol atau respons 5xx.
+
+**Catatan:** pilihan sidebar disimpan per browser, bukan per akun. Saat menyusut, nama perusahaan di bawah logo tidak ditampilkan.
+
+## 2026-11-04: Tombol Kembali hanya tampil bila ada halaman untuk dituju
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: tombol Kembali di tiap halaman terlihat kurang bagus. Tombol seharusnya ada bila pengguna berpindah dari satu halaman ke halaman lain, dan tidak ada bila pindah lewat sidebar.
+
+**Perubahan:**
+
+- `frontend/src/lib/back-navigation.js` (baru) dan testnya: `recordArrival` mencatat cara tiba, `showsBack` menentukan tombol. Filter dan modal mewarisi tanda sidebar ke riwayat browser.
+- `frontend/src/components/SidebarNav.vue` dan `SidebarNav.test.js` (baru): tautan menu membawa `state.fromMenu`.
+- `frontend/src/router/index.js`: `recordArrival` dipanggil di `afterEach`.
+- `frontend/src/layouts/AppLayout.vue`: memakai `showsBack`; chat yang dibuka dari daftarnya hanya punya tombol di bawah 1024px.
+- `docs/DESIGN.md`: aturan tombol Kembali.
+
+**Verifikasi:** `npm test` frontend: 189 lulus, 0 gagal (13 test baru, gagal dulu sebelum diterapkan); `eslint` bersih; `vite build` berhasil. Uji browser di salinan database dengan akun HRD dan instansi: tanpa tombol di Beranda, menu sidebar, sesudah mencari, sesudah muat ulang, sesudah Back browser, di bawah modal, dan di tab Pengajuan PKL; dengan tombol di halaman yang dibuka dari tautan Beranda dan detail lowongan, termasuk yang dibuka langsung dan kembali ke daftarnya. Di lebar 375px menu dari laci tanpa tombol, chat Pesan instansi dengan tombol dan kembali ke daftar. Tidak ada error konsol atau respons 5xx.
+
+**Catatan:** muat ulang di halaman menu yang dibuka lewat tautan menghilangkan tombolnya, karena asal kedatangan disimpan di memori. Pada halaman yang dibuka lewat tautan, Kembali lebih dulu membatalkan filter yang baru dipasang, sama seperti Back browser.
+
 ## 2026-11-04: Kamera di chat untuk memfoto dan mengirim dokumen
 
 **Ruang lingkup:** frontend | docs

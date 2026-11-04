@@ -16,6 +16,9 @@ import Identification from '@carbon/icons/es/identification/20';
 import TaskApproved from '@carbon/icons/es/task--approved/20';
 import ListChecked from '@carbon/icons/es/list--checked/20';
 import Email from '@carbon/icons/es/email/20';
+import Group from '@carbon/icons/es/group/20';
+import Partnership from '@carbon/icons/es/partnership/20';
+import UserFollow from '@carbon/icons/es/user--follow/20';
 import Chat from '@carbon/icons/es/chat/20';
 import UserMultiple from '@carbon/icons/es/user--multiple/20';
 import DocumentAdd from '@carbon/icons/es/document--add/20';
@@ -51,6 +54,15 @@ export const menuItems = [
 
 export const menuFor = (role) => menuItems.filter((item) => item.roles.includes(role));
 
+// Ikon grup di sidebar kecil.
+const GROUP_ICONS = { Rekrutmen: UserFollow, Peserta: Group, 'Mitra sekolah': Partnership, Pengaturan: Settings };
+
+// state.fromMenu tersimpan di riwayat browser, jadi tombol Kembali tetap tepat saat pengguna mundur ke halaman ini (lib/back-navigation).
+export const menuLink = (item) => ({ ...item.to, state: { fromMenu: true } });
+// Halaman detail (mis. /sekolah/12) menandai menu induknya lewat meta.menu.
+export const isMenuActive = (item, route) => (route.meta.menu ?? route.name) === item.to.name;
+export const chatMenus = ['pesan-hrd', 'pesan-instansi'];
+
 // Menu dikelompokkan per alur kerja; judul kelompok hanya dipakai bila menunya cukup banyak (HRD dan admin).
 export function menuGroupsFor(role) {
   const items = menuFor(role);
@@ -58,7 +70,7 @@ export function menuGroupsFor(role) {
   const groups = [];
   for (const item of items) {
     const label = item.group ?? null;
-    if (groups.at(-1)?.label !== label) groups.push({ label, items: [] });
+    if (groups.at(-1)?.label !== label) groups.push({ label, icon: GROUP_ICONS[label], items: [] });
     groups.at(-1).items.push(item);
   }
   return groups;

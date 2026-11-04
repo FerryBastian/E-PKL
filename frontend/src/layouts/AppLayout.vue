@@ -9,17 +9,21 @@ import ChatAlert from '../components/ChatAlert.vue';
 import RoleSwitcher from '../components/RoleSwitcher.vue';
 import SidebarNav from '../components/SidebarNav.vue';
 import UserMenu from '../components/UserMenu.vue';
+import { arrivedFromPage, showsBack } from '../lib/back-navigation';
 import { useChatNotifications } from '../lib/use-chat-notifications';
 import { useAuthStore } from '../stores/auth';
 import { useChatInboxStore } from '../stores/chat-inbox';
+import { useSidebarStore } from '../stores/sidebar';
 
 const route = useRoute();
 const auth = useAuthStore();
 const inbox = useChatInboxStore();
+const sidebar = useSidebarStore();
 useChatNotifications();
 const title = computed(() => route.meta.title || 'E-PKL');
-// Beranda tiap peran adalah titik awal, jadi tidak diberi tombol Kembali. Lowongan dibuka adalah tab beranda instansi.
-const showBack = computed(() => !['beranda', 'pengajuan-saya', 'lowongan-siswa'].includes(route.name));
+const showBack = computed(() => showsBack(route, auth.user?.role, arrivedFromPage.value));
+// Mulai 1024px daftar dan chat tampil berdampingan, jadi chat yang dibuka dari daftarnya tidak perlu kembali ke mana pun.
+const backOnNarrowOnly = computed(() => route.name === 'pesan-instansi-detail' && !arrivedFromPage.value);
 
 // Laci memakai <dialog> supaya fokus terkunci, Escape menutup, dan fokus kembali ke tombol Menu.
 const drawer = ref(null);
@@ -33,8 +37,11 @@ watch(() => route.fullPath, closeDrawer);
 
 <template>
   <div class="min-h-dvh">
-    <aside class="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
-      <SidebarNav />
+    <aside
+      class="fixed inset-y-0 left-0 z-30 hidden overflow-hidden transition-[width] duration-150 motion-reduce:transition-none lg:block"
+      :class="sidebar.collapsed ? 'w-18' : 'w-64'"
+    >
+      <SidebarNav collapsible />
     </aside>
 
     <dialog
@@ -56,7 +63,10 @@ watch(() => route.fullPath, closeDrawer);
       </div>
     </dialog>
 
-    <div class="lg:pl-64">
+    <div
+      class="transition-[padding] duration-150 motion-reduce:transition-none"
+      :class="sidebar.collapsed ? 'lg:pl-18' : 'lg:pl-64'"
+    >
       <header class="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-garis bg-permukaan px-2 md:px-4 lg:px-8">
         <button
           type="button"
@@ -75,6 +85,7 @@ watch(() => route.fullPath, closeDrawer);
         <BackButton
           v-if="showBack"
           compact
+          :class="{ 'lg:hidden': backOnNarrowOnly }"
         />
         <!-- Di HP bilah atas memuat Menu, Kembali, dan beberapa ikon, jadi judul boleh dua baris alih-alih terpotong. -->
         <h1 class="min-w-0 flex-1 text-lg font-bold leading-tight max-md:line-clamp-2 md:truncate md:text-2xl">

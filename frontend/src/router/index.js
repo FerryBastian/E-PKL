@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { recordArrival } from '../lib/back-navigation';
 import { useAuthStore } from '../stores/auth';
 import HomeView from '../views/HomeView.vue';
 import PublicHomeView from '../views/public/PublicHomeView.vue';
@@ -407,7 +408,8 @@ router.beforeEach(async (to) => {
   return true;
 });
 
-router.afterEach((to) => {
+router.afterEach((to, from, failure) => {
+  if (!failure) recordArrival(to, from);
   document.title = to.meta.title ? `${to.meta.title} | E-PKL` : 'E-PKL';
 });
 
