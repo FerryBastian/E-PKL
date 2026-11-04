@@ -9,6 +9,7 @@ import ListPager from '../../components/ListPager.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
 import { subscribeChat } from '../../lib/chat-events';
+import { chatPreview } from '../../lib/chat-files';
 import { dateKey, formatClock, formatDate } from '../../lib/format';
 import { today } from '../../lib/today';
 import { useUrlList } from '../../lib/use-url-list';
@@ -53,7 +54,7 @@ const initials = (name) => name.split(/\s+/).filter((w) => /^[A-Za-z0-9]/.test(w
 const preview = (t) => {
   const m = t.pesanTerakhir;
   if (!m) return '';
-  return `${m.author.id === auth.user?.id ? 'Anda' : m.author.name}: ${m.isi}`;
+  return `${m.author.id === auth.user?.id ? 'Anda' : m.author.name}: ${chatPreview({ isi: m.isi, fileName: m.file?.originalName, fileMime: m.file?.mime })}`;
 };
 function when(value) {
   const key = dateKey(value);

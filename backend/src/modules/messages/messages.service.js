@@ -4,6 +4,7 @@ import { AppError } from '../../utils/app-error.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import * as audit from '../audit/audit.service.js';
+import { CHAT_EXTRA_MIMES, store as storeFile } from '../files/files.service.js';
 import * as events from './messages.events.js';
 
 // Chat instansi dengan HRD (keputusan pengguna 2026-11-03): satu percakapan berkelanjutan per instansi, tanpa topik atau
@@ -12,9 +13,19 @@ import * as events from './messages.events.js';
 const notFound = () => new AppError('Percakapan tidak ditemukan.', 404, 'NOT_FOUND');
 const author = { select: { id: true, name: true, role: true } };
 const school = { select: { id: true, name: true } };
-const listInclude = { school, messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { isi: true, createdAt: true, author } } };
-const detailInclude = { school, handler: author, messages: { orderBy: { createdAt: 'asc' }, select: { id: true, isi: true, createdAt: true, author } } };
+const file = { select: { id: true, originalName: true, mime: true, size: true } };
+const listInclude = { school, messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { isi: true, createdAt: true, author, file } } };
+const detailInclude = { school, handler: author, messages: { orderBy: { createdAt: 'asc' }, select: { id: true, isi: true, createdAt: true, author, file } } };
 const toListItem = ({ messages, ...row }) => ({ ...row, pesanTerakhir: messages[0] ?? null });
+// Pesan berisi teks, file, atau keduanya. File diunggah bersama pesannya dan tidak pernah dirujuk lewat id dari browser,
+// supaya file orang lain tidak bisa ditempelkan ke chat untuk mendapat akses.
+const requireContent = (isi, upload) => {
+  if (!isi && !upload) throw new AppError('Tulis pesan atau lampirkan file.', 400, 'VALIDATION_ERROR', [{ field: 'isi', message: 'Tulis pesan dulu.' }]);
+};
+const storeAttachment = async (upload, user, tx) => (upload
+  ? (await storeFile({ buffer: upload.buffer, originalName: upload.originalname, category: 'chat', uploadedBy: user.id, extraMimes: CHAT_EXTRA_MIMES }, tx)).id
+  : null);
+
 // Diumumkan setelah transaksi selesai, supaya browser yang mengambil ulang pasti melihat perubahannya.
 const announce = (thread) => {
   events.publish(thread);
@@ -40,11 +51,12 @@ async function markRead(thread, field) {
   return announce({ ...thread, [field]: last });
 }
 
-// Admin bisa membuka chat, tetapi tidak dihitung HRD membaca supaya instansi tidak mengira pesannya sudah dilihat HRD.
+// Admin punya catatan baca sendiri untuk penandanya, dan tidak dihitung HRD membaca supaya instansi tidak mengira
+// pesannya sudah dilihat HRD.
 export async function get(id, user) {
   const row = await prisma.messageThread.findUnique({ where: { id }, include: detailInclude });
   if (!row) throw notFound();
-  return user.role === 'hrd' ? markRead(row, 'hrdReadAt') : row;
+  return markRead(row, user.role === 'hrd' ? 'hrdReadAt' : 'adminReadAt');
 }
 
 const requireSchool = (user) => {
@@ -53,23 +65,25 @@ const requireSchool = (user) => {
 
 // Chat yang punya pesan belum dibaca dari pihak lain, untuk penanda di menu dan toast. Yang dihitung pengirimnya, bukan
 // pesannya: dua instansi tetap dua, berapa pun pesannya. Aturannya sama dengan centang: per pihak, dan membandingkan waktu
-// pesan dengan waktu baca pihak itu, jadi admin yang membuka chat tidak mengurangi jumlah milik HRD.
+// pesan dengan waktu baca pihak itu. Admin memakai catatannya sendiri, jadi membuka chat tidak mengurangi jumlah milik HRD.
+const readAtColumn = (user) => (user.role === 'hrd' ? Prisma.raw('t.hrd_read_at') : Prisma.raw('t.admin_read_at'));
 export async function unread(user) {
   const instansi = user.role === 'pemohon';
   if (instansi && !user.schoolId) return { count: 0, latest: null };
   const scope = instansi
     ? Prisma.sql`t.school_id = ${user.schoolId} AND a.role <> 'pemohon' AND (t.instansi_read_at IS NULL OR m.created_at > t.instansi_read_at)`
-    : Prisma.sql`a.role = 'pemohon' AND (t.hrd_read_at IS NULL OR m.created_at > t.hrd_read_at)`;
+    : Prisma.sql`a.role = 'pemohon' AND (${readAtColumn(user)} IS NULL OR m.created_at > ${readAtColumn(user)})`;
   const [row] = await prisma.$queryRaw`
     WITH belum AS (
-      SELECT m.id, m.thread_id AS "threadId", s.name AS "schoolName", a.name AS "authorName", m.isi, m.created_at
+      SELECT m.id, m.thread_id AS "threadId", s.name AS "schoolName", a.name AS "authorName", m.isi, f.original_name AS "fileName", f.mime AS "fileMime", m.created_at
       FROM messages m
       JOIN message_threads t ON t.id = m.thread_id
       JOIN schools s ON s.id = t.school_id
       JOIN users a ON a.id = m.author_id
+      LEFT JOIN files f ON f.id = m.file_id
       WHERE ${scope}
     )
-    SELECT (SELECT COUNT(DISTINCT "threadId") FROM belum)::int AS count, id, "threadId", "schoolName", "authorName", isi
+    SELECT (SELECT COUNT(DISTINCT "threadId") FROM belum)::int AS count, id, "threadId", "schoolName", "authorName", isi, "fileName", "fileMime"
     FROM belum
     ORDER BY created_at DESC, id DESC
     LIMIT 1`;
@@ -92,26 +106,28 @@ export async function mine(user) {
   return { id: null, status: null, school: await prisma.school.findUnique({ where: { id: user.schoolId }, ...school }), handler: null, messages: [] };
 }
 
-export async function send(isi, user) {
+export async function send(isi, user, upload) {
   requireSchool(user);
+  requireContent(isi, upload);
   return prisma.$transaction(async (tx) => {
     const before = await tx.messageThread.findUnique({ where: { schoolId: user.schoolId } });
     const now = new Date();
     const thread = before
       ? await tx.messageThread.update({ where: { id: before.id }, data: { status: 'menunggu_hrd', lastMessageAt: now } })
       : await tx.messageThread.create({ data: { schoolId: user.schoolId, lastMessageAt: now, createdAt: now } });
-    await tx.message.create({ data: { threadId: thread.id, authorId: user.id, isi, createdAt: now } });
+    await tx.message.create({ data: { threadId: thread.id, authorId: user.id, isi, fileId: await storeAttachment(upload, user, tx), createdAt: now } });
     if (!before) await audit.log(tx, { entity: 'message_threads', entityId: thread.id, action: 'create', newValue: { schoolId: thread.schoolId }, userId: user.id });
     return tx.messageThread.findUnique({ where: { id: thread.id }, include: detailInclude });
   }).then(announce);
 }
 
-export async function reply(id, isi, user) {
+export async function reply(id, isi, user, upload) {
+  requireContent(isi, upload);
   return prisma.$transaction(async (tx) => {
     const thread = await tx.messageThread.findUnique({ where: { id } });
     if (!thread) throw notFound();
     const now = new Date();
-    await tx.message.create({ data: { threadId: id, authorId: user.id, isi, createdAt: now } });
+    await tx.message.create({ data: { threadId: id, authorId: user.id, isi, fileId: await storeAttachment(upload, user, tx), createdAt: now } });
     await tx.messageThread.update({ where: { id }, data: { status: 'ditangani', lastMessageAt: now, handledAt: null, handledBy: null } });
     return tx.messageThread.findUnique({ where: { id }, include: detailInclude });
   }).then(announce);

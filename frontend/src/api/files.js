@@ -9,6 +9,9 @@ export function uploadFile(file, category) {
   return api('/files', { method: 'POST', body: form });
 }
 
+// Alamat sementara untuk menampilkan file di halaman, karena file hanya bisa dibuka dengan header login.
+export const fileObjectUrl = async (id) => URL.createObjectURL(await apiBlob(`/files/${id}`));
+
 export async function downloadFile(id, filename) {
   const blob = await apiBlob(`/files/${id}`);
   const url = URL.createObjectURL(blob);

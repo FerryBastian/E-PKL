@@ -419,6 +419,7 @@ model File {
   letters      Letter[]
   documents    ParticipantDocument[]
   certificates ParticipantEvaluation[]
+  messages     Message[]
 
   @@map("files")
 }
@@ -1003,6 +1004,8 @@ model MessageThread {
   // Waktu pesan terakhir yang sudah diterima tiap pihak: pesan sampai waktu ini terbaca oleh pihak itu.
   hrdReadAt      DateTime?           @map("hrd_read_at") @db.Timestamptz(6)
   instansiReadAt DateTime?           @map("instansi_read_at") @db.Timestamptz(6)
+  // Hanya untuk penanda admin. Terpisah dari hrdReadAt, karena admin membuka chat tidak berarti HRD sudah membaca.
+  adminReadAt    DateTime?           @map("admin_read_at") @db.Timestamptz(6)
   createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1018,12 +1021,16 @@ model Message {
   id        Int      @id @default(autoincrement())
   threadId  Int      @map("thread_id")
   authorId  Int      @map("author_id")
+  // Kosong bila pesannya hanya berisi file.
   isi       String
+  fileId    Int?     @map("file_id")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   thread MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   author User          @relation(fields: [authorId], references: [id])
+  file   File?         @relation(fields: [fileId], references: [id])
 
   @@index([threadId])
+  @@index([fileId])
   @@map("messages")
 }

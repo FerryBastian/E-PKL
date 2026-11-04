@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import app from '../src/app.js';
 import { prisma } from '../src/config/prisma.js';
@@ -109,6 +110,95 @@ describe('chat instansi dengan HRD', () => {
   });
 });
 
+describe('lampiran chat', () => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n');
+  const attach = (who, buffer, name, isi) => {
+    const req = api().post('/api/v1/my/messages').set(auth(who.token)).attach('file', buffer, name);
+    return isi === undefined ? req : req.field('isi', isi);
+  };
+  const download = async (who, id) => (await api().get(`/api/v1/files/${id}`).set(auth(who.token))).status;
+
+  it('gambar berketerangan tersimpan di pesan, dan bisa dibuka semua akun instansi itu serta HRD, bukan pihak lain', async () => {
+    const ctx = await setup();
+    const res = await attach(ctx.guru, png, 'denah.png', 'Ini denah sekolah.');
+    expect(res.status).toBe(201);
+    const [message] = res.body.data.messages;
+    expect(message).toMatchObject({ isi: 'Ini denah sekolah.', file: { originalName: 'denah.png', mime: 'image/png' } });
+
+    expect(await download(ctx.guru, message.file.id)).toBe(200);
+    expect(await download(ctx.rekan, message.file.id)).toBe(200);
+    expect(await download(ctx.hrd, message.file.id)).toBe(200);
+    expect(await download(ctx.lain, message.file.id)).toBe(403);
+    expect(await download(ctx.divisi, message.file.id)).toBe(403);
+  });
+
+  it('file dari HRD bisa dibuka instansi tujuannya saja', async () => {
+    const ctx = await setup();
+    const { body } = await send(ctx.guru, 'Mohon templatenya.');
+    const res = await api().post(`/api/v1/institution-messages/${body.data.id}/replies`).set(auth(ctx.hrd.token)).attach('file', pdf, 'template.pdf');
+    expect(res.status).toBe(201);
+    const { file } = res.body.data.messages[1];
+    expect(file).toMatchObject({ originalName: 'template.pdf', mime: 'application/pdf' });
+    expect(await download(ctx.rekan, file.id)).toBe(200);
+    expect(await download(ctx.lain, file.id)).toBe(403);
+  });
+
+  it('pesan boleh hanya berisi file, tetapi tidak boleh kosong sama sekali', async () => {
+    const ctx = await setup();
+    const res = await attach(ctx.guru, png, 'foto.png');
+    expect(res.status).toBe(201);
+    expect(res.body.data.messages[0]).toMatchObject({ isi: '', file: { originalName: 'foto.png' } });
+
+    const empty = await api().post('/api/v1/my/messages').set(auth(ctx.guru.token)).field('isi', '   ');
+    expect(empty.status).toBe(400);
+    expect(empty.body.error.details[0].field).toBe('isi');
+  });
+
+  it('id file dari browser diabaikan, jadi file orang lain tidak bisa ditempelkan untuk mendapat akses', async () => {
+    const ctx = await setup();
+    const { body } = await attach(ctx.lain, png, 'rahasia.png');
+    const secret = body.data.messages[0].file.id;
+    const res = await api().post('/api/v1/my/messages').set(auth(ctx.guru.token)).send({ isi: 'Halo', fileId: secret, file: { id: secret } });
+    expect(res.status).toBe(201);
+    expect(res.body.data.messages[0].file).toBeNull();
+    expect(await download(ctx.guru, secret)).toBe(403);
+  });
+
+  it('Excel diterima di chat, tanpa melonggarkan aturan unggah di tempat lain', async () => {
+    const ctx = await setup();
+    const book = new ExcelJS.Workbook();
+    book.addWorksheet('Siswa').addRow(['Nama']);
+    const xlsx = Buffer.from(await book.xlsx.writeBuffer());
+    expect((await attach(ctx.guru, xlsx, 'siswa.xlsx')).status).toBe(201);
+    const general = await api().post('/api/v1/files').set(auth(ctx.guru.token)).field('category', 'lainnya').attach('file', xlsx, 'siswa.xlsx');
+    expect(general.status).toBe(415);
+  });
+
+  it('jenis file berbahaya ditolak dari isinya, dan tidak meninggalkan pesan atau chat', async () => {
+    const ctx = await setup();
+    const res = await attach(ctx.guru, Buffer.from('<svg onload="alert(1)"></svg>'), 'foto.png', 'Lihat ini');
+    expect(res.status).toBe(415);
+    expect(await prisma.message.count()).toBe(0);
+    expect(await prisma.messageThread.count()).toBe(0);
+  });
+
+  it('file di atas batas ukuran ditolak', async () => {
+    const ctx = await setup();
+    const big = Buffer.concat([png, Buffer.alloc(6 * 1024 * 1024)]);
+    expect((await attach(ctx.guru, big, 'besar.png')).status).toBe(413);
+  });
+
+  it('daftar percakapan dan chat belum dibaca menyebut file pada pesan terakhir', async () => {
+    const ctx = await setup();
+    await attach(ctx.guru, png, 'denah.png');
+    const list = await api().get('/api/v1/institution-messages').set(auth(ctx.hrd.token));
+    expect(list.body.data[0].pesanTerakhir).toMatchObject({ isi: '', file: { originalName: 'denah.png', mime: 'image/png' } });
+    const unread = await api().get('/api/v1/institution-messages/unread').set(auth(ctx.hrd.token));
+    expect(unread.body.data.latest).toMatchObject({ isi: '', fileName: 'denah.png', fileMime: 'image/png' });
+  });
+});
+
 describe('chat belum dibaca', () => {
   const unreadInstansi = async (who) => (await api().get('/api/v1/my/messages/unread').set(auth(who.token))).body.data;
   const unreadHrd = async (who) => (await api().get('/api/v1/institution-messages/unread').set(auth(who.token))).body.data;
@@ -123,7 +213,7 @@ describe('chat belum dibaca', () => {
     const { messages } = (await api().get('/api/v1/my/messages').set(auth(ctx.guru.token))).body.data;
     expect(await unreadHrd(ctx.hrd)).toEqual({
       count: 1,
-      latest: { id: messages[1].id, threadId: body.data.id, schoolName: 'SMK Pesan', authorName: ctx.rekan.user.name, isi: 'Mau tanya MOU.' },
+      latest: { id: messages[1].id, threadId: body.data.id, schoolName: 'SMK Pesan', authorName: ctx.rekan.user.name, isi: 'Mau tanya MOU.', fileName: null, fileMime: null },
     });
 
     const other = await send(ctx.lain, 'Salam dari SMK Lain.');
@@ -141,6 +231,29 @@ describe('chat belum dibaca', () => {
     const { body } = await send(ctx.guru, 'Halo HRD.');
     await api().get(`/api/v1/institution-messages/${body.data.id}`).set(auth(admin.token));
     expect((await unreadHrd(ctx.hrd)).count).toBe(1);
+  });
+
+  it('admin punya hitungan sendiri: membukanya hanya mengosongkan milik admin, HRD dan centang instansi tidak berubah', async () => {
+    const ctx = await setup();
+    const admin = await loginAs('admin');
+    const { body } = await send(ctx.guru, 'Halo HRD.');
+    expect(await unreadHrd(admin)).toMatchObject({ count: 1, latest: { isi: 'Halo HRD.' } });
+
+    await api().get(`/api/v1/institution-messages/${body.data.id}`).set(auth(admin.token));
+    expect((await unreadHrd(admin)).count).toBe(0);
+    expect((await unreadHrd(ctx.hrd)).count).toBe(1);
+    expect((await api().get('/api/v1/my/messages').set(auth(ctx.guru.token))).body.data.hrdReadAt).toBeNull();
+
+    await send(ctx.rekan, 'Satu lagi.');
+    expect((await unreadHrd(admin)).count).toBe(1);
+  });
+
+  it('HRD membuka chat tidak mengosongkan hitungan admin', async () => {
+    const ctx = await setup();
+    const admin = await loginAs('admin');
+    const { body } = await send(ctx.guru, 'Halo HRD.');
+    await api().get(`/api/v1/institution-messages/${body.data.id}`).set(auth(ctx.hrd.token));
+    expect((await unreadHrd(admin)).count).toBe(1);
   });
 
   it('instansi: hanya balasan HRD yang terhitung, bukan pesan rekan satu instansi', async () => {

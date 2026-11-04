@@ -1,16 +1,22 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import Attachment from '@carbon/icons/es/attachment/20';
 import Checkmark from '@carbon/icons/es/checkmark/16';
 import CheckmarkDouble from '@carbon/icons/es/checkmark--double/16';
+import Close from '@carbon/icons/es/close/16';
+import DocumentIcon from '@carbon/icons/es/document/20';
 import Send from '@carbon/icons/es/send/20';
 import { getMyChat, getThread, markThreadHandled, replyThread, sendMyMessage } from '../../api/messages';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
+import ChatAttachment from '../../components/ChatAttachment.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import { subscribeChat } from '../../lib/chat-events';
+import { CHAT_ACCEPT, MAX_FILES_PER_SEND, chatFileError, isImage } from '../../lib/chat-files';
 import { dateKey, formatClock, formatDateLong, formatDateTime } from '../../lib/format';
 import { today } from '../../lib/today';
+import { loadUploadRules } from '../../lib/upload-rules';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 
@@ -32,18 +38,69 @@ const replyError = ref('');
 const sending = ref(false);
 const scroller = ref(null);
 const composer = ref(null);
+const fileInput = ref(null);
+
+// File yang menunggu dikirim. Satu file satu pesan seperti aplikasi chat pada umumnya; keterangan ikut file pertama.
+const pending = ref([]);
+const dragging = ref(false);
+let nextPendingId = 1;
+const canSend = computed(() => !sending.value && Boolean(reply.value.trim() || pending.value.length));
+function discardPending(id) {
+  const item = pending.value.find((p) => p.id === id);
+  if (item?.url) URL.revokeObjectURL(item.url);
+  pending.value = pending.value.filter((p) => p.id !== id);
+}
+function clearPending() {
+  pending.value.forEach((p) => p.url && URL.revokeObjectURL(p.url));
+  pending.value = [];
+}
+async function addFiles(list) {
+  const { maxSizeMb } = await loadUploadRules().catch(() => ({ maxSizeMb: 5 }));
+  const problems = [];
+  for (const file of list) {
+    if (pending.value.length >= MAX_FILES_PER_SEND) {
+      problems.push(`Maksimal ${MAX_FILES_PER_SEND} file sekali kirim.`);
+      break;
+    }
+    const problem = chatFileError(file, maxSizeMb);
+    if (problem) problems.push(problem);
+    else pending.value.push({ id: nextPendingId++, file, url: isImage(file.type) ? URL.createObjectURL(file) : null });
+  }
+  replyError.value = problems.join(' ');
+}
+function onPick(event) {
+  addFiles([...event.target.files]);
+  event.target.value = '';
+}
+function onPaste(event) {
+  const files = [...(event.clipboardData?.files ?? [])];
+  if (!files.length) return;
+  event.preventDefault();
+  addFiles(files);
+}
+function onDrop(event) {
+  dragging.value = false;
+  const files = [...(event.dataTransfer?.files ?? [])];
+  if (files.length) addFiles(files);
+}
 
 const fetchChat = () => (isStaff ? getThread(route.params.id) : getMyChat());
 const partnerReadAt = (data) => (isStaff ? data.instansiReadAt : data.hrdReadAt);
 const nearBottom = () => !scroller.value || scroller.value.scrollHeight - scroller.value.scrollTop - scroller.value.clientHeight < 80;
+// Dicatat saat digulir, bukan dihitung ulang: gambar yang selesai dimuat menambah tinggi isi tanpa pengguna menggulir,
+// jadi perhitungan sesudahnya akan salah menganggap pengguna sedang membaca pesan lama.
+const atBottom = ref(true);
+const onScroll = () => { atBottom.value = nearBottom(); };
+const keepAtBottom = () => { if (atBottom.value) toBottom(); };
 async function toBottom() {
+  atBottom.value = true;
   await nextTick();
   if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight;
 }
 // Beberapa event bisa berurutan rapat, jadi hanya respons dari permintaan terakhir yang dipakai.
 let latest = 0;
 async function load({ quiet = false } = {}) {
-  const stick = !quiet || nearBottom();
+  const stick = !quiet || atBottom.value;
   const before = page.value.data;
   const ticket = ++latest;
   try {
@@ -61,6 +118,8 @@ watch(() => route.params.id, () => {
   page.value = { state: 'loading', data: null };
   reply.value = '';
   replyError.value = '';
+  // File yang disiapkan untuk satu instansi tidak boleh ikut terkirim ke instansi lain.
+  clearPending();
   load();
 }, { immediate: true });
 
@@ -79,6 +138,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   stopEvents();
+  clearPending();
   document.removeEventListener('visibilitychange', onVisibility);
 });
 
@@ -126,14 +186,23 @@ function onKeydown(event) {
   }
 }
 
+const post = (isi, file) => (isStaff ? replyThread(t.value.id, isi, file) : sendMyMessage(isi, file));
 async function send() {
-  const isi = reply.value.trim();
-  if (!isi || sending.value) return;
+  if (!canSend.value) return;
   sending.value = true;
   replyError.value = '';
   try {
-    page.value = { state: 'ready', data: await (isStaff ? replyThread(t.value.id, isi) : sendMyMessage(isi)) };
-    reply.value = '';
+    if (!pending.value.length) {
+      page.value = { state: 'ready', data: await post(reply.value.trim()) };
+      reply.value = '';
+    }
+    // Satu per satu, supaya file yang gagal tetap menunggu dan yang sudah terkirim tidak terkirim dua kali.
+    while (pending.value.length) {
+      const [item] = pending.value;
+      page.value = { state: 'ready', data: await post(reply.value.trim(), item.file) };
+      reply.value = '';
+      discardPending(item.id);
+    }
     emit('changed');
     toBottom();
   } catch (error) {
@@ -162,7 +231,19 @@ async function markHandled() {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col">
+  <div
+    class="relative flex h-full min-h-0 flex-col"
+    data-area-chat
+    @dragover.prevent="dragging = page.state === 'ready'"
+    @dragleave.self="dragging = false"
+    @drop.prevent="onDrop"
+  >
+    <div
+      v-if="dragging"
+      class="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-tautan bg-primer-lembut/90 text-base font-semibold text-tautan"
+    >
+      Lepas file untuk melampirkan
+    </div>
     <StateMessage
       v-if="page.state === 'loading'"
       kind="loading"
@@ -221,6 +302,7 @@ async function markHandled() {
         role="log"
         aria-label="Isi percakapan"
         aria-live="polite"
+        @scroll.passive="onScroll"
       >
         <p
           v-if="!t.messages.length"
@@ -260,7 +342,17 @@ async function markHandled() {
                     class="font-normal"
                   > · HRD</span>
                 </p>
-                <p class="whitespace-pre-line break-words text-base">
+                <ChatAttachment
+                  v-if="m.file"
+                  :file="m.file"
+                  :mine="mine(m)"
+                  :class="m.isi ? 'mb-1.5' : ''"
+                  @loaded="keepAtBottom"
+                />
+                <p
+                  v-if="m.isi"
+                  class="whitespace-pre-line break-words text-base"
+                >
                   {{ m.isi }}
                 </p>
                 <p
@@ -307,7 +399,60 @@ async function markHandled() {
         >
           {{ replyError }}
         </p>
+        <ul
+          v-if="pending.length"
+          class="mx-auto mb-2 flex max-w-3xl flex-wrap gap-2"
+          aria-label="File yang akan dikirim"
+        >
+          <li
+            v-for="item in pending"
+            :key="item.id"
+            class="flex min-w-0 max-w-64 items-center gap-2 rounded-md border border-garis bg-permukaan-2 py-1 pl-2 pr-0.5"
+          >
+            <img
+              v-if="item.url"
+              :src="item.url"
+              alt=""
+              class="size-9 shrink-0 rounded-sm object-cover"
+            >
+            <AppIcon
+              v-else
+              :icon="DocumentIcon"
+              class="shrink-0 text-teks-lembut"
+            />
+            <span class="min-w-0 truncate text-sm text-teks">{{ item.file.name }}</span>
+            <button
+              type="button"
+              class="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-teks-lembut hover:bg-permukaan disabled:opacity-60 lg:size-8"
+              :disabled="sending"
+              :aria-label="`Hapus ${item.file.name}`"
+              @click="discardPending(item.id)"
+            >
+              <AppIcon :icon="Close" />
+            </button>
+          </li>
+        </ul>
         <div class="mx-auto flex max-w-3xl items-end gap-2">
+          <input
+            ref="fileInput"
+            type="file"
+            multiple
+            :accept="CHAT_ACCEPT"
+            class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
+            @change="onPick"
+          >
+          <button
+            type="button"
+            class="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-garis-kuat bg-permukaan text-tautan transition-colors duration-150 hover:bg-primer-lembut disabled:cursor-not-allowed disabled:opacity-60"
+            :disabled="sending"
+            aria-label="Lampirkan file"
+            title="Lampirkan gambar atau file"
+            @click="fileInput.click()"
+          >
+            <AppIcon :icon="Attachment" />
+          </button>
           <label
             for="kolom-balasan"
             class="sr-only"
@@ -322,11 +467,12 @@ async function markHandled() {
             :aria-describedby="replyError ? 'galat-balasan' : undefined"
             class="max-h-40 min-h-11 w-full resize-none rounded-md border border-garis-kuat bg-permukaan px-3 py-2.5 text-base text-teks transition-colors duration-150 aria-invalid:border-bahaya"
             @keydown="onKeydown"
+            @paste="onPaste"
           />
           <button
             type="submit"
             class="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primer text-di-primer transition-colors duration-150 hover:bg-primer-hover disabled:cursor-not-allowed disabled:opacity-60"
-            :disabled="sending || !reply.trim()"
+            :disabled="!canSend"
             aria-label="Kirim"
           >
             <AppIcon :icon="Send" />

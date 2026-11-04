@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate, authorize } from '../../middleware/auth.js';
+import { singleFile } from '../../middleware/upload.js';
 import { validate } from '../../middleware/validate.js';
 import { success, successList } from '../../utils/api-response.js';
 import { asyncHandler } from '../../utils/async-handler.js';
@@ -26,8 +27,8 @@ institutionMessagesRouter.use(authenticate, authorize('pemohon'));
 institutionMessagesRouter.get('/stream', stream);
 institutionMessagesRouter.get('/unread', asyncHandler(async (req, res) => success(res, await service.unread(req.user))));
 institutionMessagesRouter.get('/', asyncHandler(async (req, res) => success(res, await service.mine(req.user))));
-institutionMessagesRouter.post('/', validate({ body: schema.messageBody }),
-  asyncHandler(async (req, res) => success(res, await service.send(req.body.isi, req.user), 'Pesan terkirim.', 201)));
+institutionMessagesRouter.post('/', singleFile('file'), validate({ body: schema.messageBody }),
+  asyncHandler(async (req, res) => success(res, await service.send(req.body.isi, req.user, req.file), 'Pesan terkirim.', 201)));
 
 export const staffMessagesRouter = Router();
 staffMessagesRouter.use(authenticate, authorize('admin', 'hrd'));
@@ -39,7 +40,7 @@ staffMessagesRouter.get('/', validate({ query: schema.listThreadsQuery }), async
 staffMessagesRouter.get('/stream', stream);
 staffMessagesRouter.get('/unread', asyncHandler(async (req, res) => success(res, await service.unread(req.user))));
 staffMessagesRouter.get('/:id', validate(byId), asyncHandler(async (req, res) => success(res, await service.get(req.params.id, req.user))));
-staffMessagesRouter.post('/:id/replies', validate({ ...byId, body: schema.messageBody }),
-  asyncHandler(async (req, res) => success(res, await service.reply(req.params.id, req.body.isi, req.user), 'Balasan terkirim.', 201)));
+staffMessagesRouter.post('/:id/replies', singleFile('file'), validate({ ...byId, body: schema.messageBody }),
+  asyncHandler(async (req, res) => success(res, await service.reply(req.params.id, req.body.isi, req.user, req.file), 'Balasan terkirim.', 201)));
 staffMessagesRouter.post('/:id/handled', validate(byId),
   asyncHandler(async (req, res) => success(res, await service.markHandled(req.params.id, req.user), 'Percakapan ditandai ditangani.')));

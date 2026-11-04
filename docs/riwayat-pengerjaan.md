@@ -30,6 +30,59 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-04: Notifikasi untuk superadmin dan PDF terbuka di modal
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna meminta superadmin ikut mendapat notifikasi, dan PDF di chat terbuka di modal karena harus mengunduh menyusahkan pengguna.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261104130000_baca_admin/migration.sql`: kolom `message_threads.admin_read_at`. Pesan yang sudah ada dianggap terbaca, supaya admin hanya diberi tahu pesan baru.
+- `backend/src/modules/messages/messages.service.js`, `backend/tests/messages.test.js`: admin menghitung chat belum dibaca sendiri, tanpa mengubah hitungan HRD atau centang instansi.
+- `frontend/src/lib/use-chat-notifications.js`, `.test.js`: pemberitahuan aktif untuk peran admin, termasuk superadmin.
+- `frontend/src/components/ChatAttachment.vue`, `.test.js`: PDF terbuka di modal dengan penampil bawaan browser dan tombol Unduh; browser tanpa penampil mendapat penjelasan dan Unduh.
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`, `docs/api.md`: aturan baru.
+
+**Verifikasi:** backend `npx vitest run`: 211 lulus, 0 gagal. Frontend `npx vitest run`: 137 lulus, 0 gagal. `eslint src` bersih di keduanya; `vite build` berhasil. Di lingkungan uji terpisah dengan tiga browser: toast superadmin sekitar 198 ms, membuka chat mengosongkan angka superadmin tanpa mengubah angka HRD, centang instansi tetap satu sampai HRD membuka, dan PDF asli tampil di modal tanpa unduhan otomatis. Endpoint chat diperiksa langsung di server yang berjalan lewat tunnel.
+
+**Catatan:** berlaku untuk semua akun berperan admin, karena superadmin adalah peran admin. Word dan Excel tetap diunduh karena browser tidak bisa menampilkannya.
+
+## 2026-11-04: Lampiran gambar dan file di chat
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna meminta chat bisa mengirim gambar dan file seperti aplikasi pesan pada umumnya.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261104120000_lampiran_chat/migration.sql`: kolom `messages.file_id`.
+- `backend/src/modules/messages/messages.service.js`, `messages.routes.js`, `messages.schema.js`: pesan menerima file multipart, isi boleh kosong bila ada file, dan file ikut di detail, daftar, serta chat belum dibaca.
+- `backend/src/modules/files/files.service.js`, `files.repository.js`: `CHAT_EXTRA_MIMES` (WEBP, Word, Excel) khusus chat, dan akses file chat untuk semua akun instansi di chat itu.
+- `backend/tests/messages.test.js`: test lampiran, termasuk akses lintas instansi, id file dari browser, jenis berbahaya, dan batas ukuran.
+- `frontend/src/lib/chat-files.js`, `.test.js`: aturan jenis file di browser dan teks pratinjau.
+- `frontend/src/components/ChatAttachment.vue`, `.test.js`: pratinjau gambar, lightbox, dan kartu dokumen.
+- `frontend/src/views/pesan/MessageThreadView.vue`, `.test.js`: pilih file, seret, tempel, antrean sebelum dikirim, pengiriman per file, dan chat tetap di paling bawah saat gambar selesai dimuat.
+- `frontend/src/views/pesan/MessageThreadsView.vue`, `frontend/src/lib/use-chat-notifications.js`, `frontend/src/api/files.js`, `frontend/src/api/messages.js`: pratinjau dan pengiriman.
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`, `docs/api.md`, `docs/openapi.json`: model data, aturan, dan kontrak baru.
+
+**Verifikasi:** backend `npx vitest run`: 209 lulus, 0 gagal. Frontend `npx vitest run`: 128 lulus, 0 gagal. `eslint src` bersih di keduanya; `vite build` berhasil. Di lingkungan uji terpisah dengan dua browser: gambar, PDF, dan Excel terkirim dan sampai tanpa muat ulang, keterangan menempel di file pertama, lightbox dan unduhan berjalan di kedua pihak, exe dan file 6 MB ditolak, tempel dan seret berjalan, tanpa overflow di HP, dan tampilan gelap dicek. Migration sudah diterapkan ke database dev.
+
+**Catatan:** file chat memakai batas `upload_max_size_mb` yang saat ini 5 MB. Migration perlu `npm run prisma:deploy` di lingkungan lain.
+
+## 2026-11-04: Notifikasi tetap benar setelah Ganti akun
+
+**Ruang lingkup:** frontend
+
+**Alasan:** pengguna melihat pesan belum dibaca di Pesan instansi tanpa notifikasi. Akar masalah: pemberitahuan hanya dimulai ulang saat berubah dari tidak aktif ke aktif. Ganti akun dari instansi ke HRD sama-sama aktif, jadi jumlah tetap milik akun lama dan stream tetap di kanal instansi sampai halaman dimuat ulang. Backend tidak bermasalah.
+
+**Perubahan:**
+
+- `frontend/src/lib/use-chat-notifications.js`, `.test.js`: pemberitahuan mengikuti id akun.
+- `frontend/src/lib/chat-events.js`, `chat-events.test.js`: opsi `restart` supaya koneksi lama yang masih dipakai panel lain ikut berganti.
+
+**Verifikasi:** alur dicoba ulang di lingkungan uji terpisah: instansi ke HRD lewat Ganti akun, angka langsung 1, stream berpindah ke kanal HRD, pesan baru memunculkan toast sekitar 183 ms, juga saat pindah langsung dari halaman chat. Frontend `npx vitest run`: 95 lulus, 0 gagal; `eslint src` bersih; `vite build` berhasil. Mengembalikan bug dan melepas `restart` masing-masing menggagalkan test.
+
 ## 2026-11-04: Notifikasi pesan masuk di aplikasi, chat tanpa email
 
 **Ruang lingkup:** backend | frontend | docs

@@ -9,7 +9,11 @@ import * as settings from '../references/settings.service.js';
 import * as repository from './files.repository.js';
 import { isSchoolMouFile } from '../schools/mou.repository.js';
 
-const mimeLabels = { 'application/pdf': 'PDF', 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WEBP' };
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+// Jenis tambahan khusus chat. Unggahan lain tetap mengikuti settings.upload_allowed_mimes.
+export const CHAT_EXTRA_MIMES = ['image/webp', DOCX, XLSX];
+const mimeLabels = { 'application/pdf': 'PDF', 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WEBP', [DOCX]: 'Word', [XLSX]: 'Excel' };
 
 const toPublic = (file) => ({ id: file.id, originalName: file.originalName, mime: file.mime, size: file.size, category: file.category, createdAt: file.createdAt });
 
@@ -20,9 +24,9 @@ export function resolveStoredPath(storedPath) {
 }
 
 // Tipe ditentukan dari isi file (magic bytes), bukan dari nama atau header yang dikirim browser.
-export async function store({ buffer, originalName, category, uploadedBy = null }, db = prisma) {
+export async function store({ buffer, originalName, category, uploadedBy = null, extraMimes = [] }, db = prisma) {
   if (!buffer?.length) throw new AppError('Pilih file yang akan diunggah.', 400, 'FILE_REQUIRED');
-  const allowed = await settings.get('upload_allowed_mimes');
+  const allowed = [...await settings.get('upload_allowed_mimes'), ...extraMimes];
   const detected = await fileTypeFromBuffer(buffer);
   if (!detected || !allowed.includes(detected.mime)) {
     const accepted = allowed.map((mime) => mimeLabels[mime] ?? mime).join(', ');
@@ -84,6 +88,8 @@ export async function getForDownload(id, user) {
   if (!file) throw new AppError('File tidak ditemukan.', 404, 'NOT_FOUND');
   // File MOU instansi boleh diunduh semua akun instansi itu, siapa pun yang mengunggahnya.
   const ownMou = user.role === 'pemohon' && file.category === 'mou' && user.schoolId && await isSchoolMouFile(file.id, user.schoolId);
-  if (!ownMou && !canAccess(user, file)) throw new AppError('Anda tidak memiliki akses ke file ini.', 403, 'FORBIDDEN');
+  // File chat boleh dibuka semua akun instansi yang berada di chat itu, termasuk file kiriman HRD.
+  const ownChat = user.role === 'pemohon' && file.category === 'chat' && user.schoolId && await repository.isSchoolChatFile(file.id, user.schoolId);
+  if (!ownMou && !ownChat && !canAccess(user, file)) throw new AppError('Anda tidak memiliki akses ke file ini.', 403, 'FORBIDDEN');
   return { file, absolutePath: resolveStoredPath(file.storedPath) };
 }

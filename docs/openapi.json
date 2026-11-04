@@ -3250,19 +3250,21 @@
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
                 "type": "object",
                 "properties": {
                   "isi": {
+                    "default": "",
                     "type": "string",
-                    "minLength": 1,
                     "maxLength": 4000
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
                   }
                 },
-                "required": [
-                  "isi"
-                ]
+                "required": []
               }
             }
           }
@@ -5340,19 +5342,21 @@
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
                 "type": "object",
                 "properties": {
                   "isi": {
+                    "default": "",
                     "type": "string",
-                    "minLength": 1,
                     "maxLength": 4000
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
                   }
                 },
-                "required": [
-                  "isi"
-                ]
+                "required": []
               }
             }
           }

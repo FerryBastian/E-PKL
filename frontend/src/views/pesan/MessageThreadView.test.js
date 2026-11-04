@@ -1,14 +1,19 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getMyChat, getThread } from '../../api/messages';
+import { reactive } from 'vue';
+import { fileObjectUrl } from '../../api/files';
+import { getMyChat, getThread, sendMyMessage } from '../../api/messages';
 import { subscribeChat } from '../../lib/chat-events';
 import { useAuthStore } from '../../stores/auth';
 import MessageThreadView from './MessageThreadView.vue';
 
-vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: 7 } }) }));
+const route = reactive({ params: { id: 7 } });
+vi.mock('vue-router', () => ({ useRoute: () => route }));
+vi.mock('../../api/files');
 vi.mock('../../api/messages');
 vi.mock('../../lib/chat-events');
+vi.mock('../../lib/upload-rules', () => ({ loadUploadRules: () => Promise.resolve({ maxSizeMb: 5 }), formatSize: (n) => `${n} B` }));
 
 const hrd = { id: 1, name: 'Bu HRD', role: 'hrd' };
 const guru = { id: 2, name: 'Pak Guru', role: 'pemohon' };
@@ -152,5 +157,147 @@ describe('pembaruan lewat SSE', () => {
     await open(hrd);
     mounted.splice(0).forEach((wrapper) => wrapper.unmount());
     expect(stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('lampiran di chat', () => {
+  const png = (name = 'foto.png') => new File(['x'], name, { type: 'image/png' });
+  const pdf = (name = 'surat.pdf') => new File(['x'], name, { type: 'application/pdf' });
+  const pick = async (wrapper, files) => {
+    const input = wrapper.find('input[type=file]');
+    Object.defineProperty(input.element, 'files', { value: files, configurable: true });
+    await input.trigger('change');
+    await flushPromises();
+  };
+  const sendButton = (wrapper) => wrapper.find('button[aria-label="Kirim"]');
+  beforeEach(() => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:uji'), revokeObjectURL: vi.fn() }));
+    getMyChat.mockResolvedValue(chat());
+    sendMyMessage.mockImplementation(async () => chat());
+  });
+  afterEach(() => {
+    mounted.splice(0).forEach((wrapper) => wrapper.unmount());
+    route.params.id = 7;
+    vi.resetAllMocks();
+  });
+
+  it('tombol Kirim aktif untuk file tanpa teks', async () => {
+    const wrapper = await open(guru);
+    expect(sendButton(wrapper).attributes('disabled')).toBeDefined();
+    await pick(wrapper, [png()]);
+    expect(wrapper.text()).toContain('foto.png');
+    expect(sendButton(wrapper).attributes('disabled')).toBeUndefined();
+  });
+
+  it('beberapa file terkirim berurutan sebagai pesan sendiri, dengan keterangan di file pertama', async () => {
+    const wrapper = await open(guru);
+    const [a, b] = [png(), pdf()];
+    await pick(wrapper, [a, b]);
+    await wrapper.find('#kolom-balasan').setValue('Ini berkasnya');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(sendMyMessage.mock.calls).toEqual([['Ini berkasnya', a], ['', b]]);
+    expect(wrapper.find('#kolom-balasan').element.value).toBe('');
+    expect(wrapper.text()).not.toContain('surat.pdf');
+  });
+
+  it('teks tanpa file tetap terkirim seperti biasa', async () => {
+    const wrapper = await open(guru);
+    await wrapper.find('#kolom-balasan').setValue('Halo');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(sendMyMessage.mock.calls).toEqual([['Halo', undefined]]);
+  });
+
+  it('file yang gagal terkirim tetap menunggu bersama pesan galatnya, yang sudah terkirim tidak diulang', async () => {
+    const wrapper = await open(guru);
+    const [a, b] = [png(), pdf()];
+    sendMyMessage.mockResolvedValueOnce(chat()).mockRejectedValueOnce(new Error('Ukuran file melebihi batas yang diizinkan.'));
+    await pick(wrapper, [a, b]);
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Ukuran file melebihi batas');
+    expect(wrapper.text()).toContain('surat.pdf');
+    sendMyMessage.mockResolvedValue(chat());
+    sendMyMessage.mockClear();
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(sendMyMessage.mock.calls).toEqual([['', b]]);
+  });
+
+  it('jenis file yang tidak didukung ditolak sebelum dikirim', async () => {
+    const wrapper = await open(guru);
+    await pick(wrapper, [new File(['x'], 'skrip.exe', { type: 'application/x-msdownload' })]);
+    expect(wrapper.text()).toContain('skrip.exe tidak bisa dikirim');
+    expect(sendButton(wrapper).attributes('disabled')).toBeDefined();
+  });
+
+  it('paling banyak lima file sekali kirim', async () => {
+    const wrapper = await open(guru);
+    await pick(wrapper, Array.from({ length: 6 }, (_, i) => png(`f${i}.png`)));
+    expect(wrapper.text()).toContain('Maksimal 5 file');
+    expect(wrapper.text()).toContain('f4.png');
+    expect(wrapper.text()).not.toContain('f5.png');
+  });
+
+  it('file yang menunggu bisa dibatalkan', async () => {
+    const wrapper = await open(guru);
+    await pick(wrapper, [png()]);
+    await wrapper.find('button[aria-label="Hapus foto.png"]').trigger('click');
+    expect(wrapper.text()).not.toContain('foto.png');
+  });
+
+  it('gambar yang ditempel masuk sebagai lampiran, teks biasa tidak', async () => {
+    const wrapper = await open(guru);
+    const area = wrapper.find('#kolom-balasan');
+    await area.trigger('paste', { clipboardData: { files: [] } });
+    await area.trigger('paste', { clipboardData: { files: [png('tempel.png')] } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('tempel.png');
+  });
+
+  describe('gambar yang selesai dimuat', () => {
+    const withImage = () => chat({ messages: [{ id: 10, isi: '', createdAt: '2026-11-04T01:00:00.000Z', author: guru, file: { id: 5, originalName: 'a.png', mime: 'image/png', size: 10 } }] });
+    const size = (el, top) => Object.defineProperties(el, { scrollHeight: { value: 900, configurable: true }, clientHeight: { value: 100, configurable: true }, scrollTop: { value: top, writable: true, configurable: true } });
+    async function setup() {
+      fileObjectUrl.mockResolvedValue('blob:a');
+      getMyChat.mockResolvedValue(withImage());
+      const wrapper = await open(guru);
+      return { wrapper, log: wrapper.find('[role=log]') };
+    }
+
+    it('chat yang sedang di paling bawah tetap di paling bawah', async () => {
+      const { wrapper, log } = await setup();
+      size(log.element, 300);
+      await wrapper.find('article img').trigger('load');
+      await flushPromises();
+      expect(log.element.scrollTop).toBe(900);
+    });
+
+    it('pengguna yang sedang membaca pesan lama tidak ditarik ke bawah', async () => {
+      const { wrapper, log } = await setup();
+      size(log.element, 100);
+      await log.trigger('scroll');
+      await wrapper.find('article img').trigger('load');
+      await flushPromises();
+      expect(log.element.scrollTop).toBe(100);
+    });
+  });
+
+  it('file yang menunggu dibuang saat berpindah ke instansi lain', async () => {
+    getThread.mockResolvedValue(chat());
+    const wrapper = await open(hrd);
+    await pick(wrapper, [pdf('rahasia.pdf')]);
+    expect(wrapper.text()).toContain('rahasia.pdf');
+    route.params.id = 8;
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('rahasia.pdf');
+  });
+
+  it('file yang diseret ke chat masuk sebagai lampiran', async () => {
+    const wrapper = await open(guru);
+    await wrapper.find('[data-area-chat]').trigger('drop', { dataTransfer: { files: [pdf('seret.pdf')] } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('seret.pdf');
   });
 });

@@ -5,20 +5,21 @@ import { useAuthStore } from '../stores/auth';
 import { useChatInboxStore } from '../stores/chat-inbox';
 import { useToastStore } from '../stores/toast';
 import { subscribeChat } from './chat-events';
+import { chatPreview } from './chat-files';
 
 const COUNT_PREFIX = /^\(\d+\) /;
 
 // Pemberitahuan pesan masuk di seluruh aplikasi, dipasang di kerangka aplikasi. Setiap event chat memuat ulang chat yang
 // belum dibaca. Angkanya menghitung pengirim, jadi tidak naik pada pesan kedua dari pengirim yang sama; pesan baru dikenali
 // dari id pesan terakhir yang lebih besar dari sebelumnya, sehingga tanda baca dan pembukaan halaman tidak ikut
-// memberi tahu. Admin tidak dipasangi karena membuka chat tidak mengurangi jumlah milik HRD, jadi penandanya tidak hilang.
+// memberi tahu. Admin dan HRD menghitung sendiri-sendiri, jadi penanda masing-masing hilang saat chat dibuka pihak itu.
 export function useChatNotifications() {
   const route = useRoute();
   const auth = useAuthStore();
   const inbox = useChatInboxStore();
   const toast = useToastStore();
 
-  const isStaff = computed(() => auth.hasRole('hrd'));
+  const isStaff = computed(() => auth.hasRole('admin', 'hrd'));
   const enabled = computed(() => isStaff.value || (auth.hasRole('pemohon') && Boolean(auth.user?.school)));
   const inChat = (latest) => (isStaff.value
     ? route.name === 'pesan-instansi-detail' && Number(route.params.id) === latest.threadId
@@ -27,7 +28,7 @@ export function useChatNotifications() {
   function announce(latest) {
     toast.notify({
       message: `Pesan baru dari ${isStaff.value ? latest.schoolName : 'HRD'}`,
-      detail: latest.isi,
+      detail: chatPreview(latest),
       to: isStaff.value ? { name: 'pesan-instansi-detail', params: { id: latest.threadId } } : { name: 'pesan-hrd' },
     });
   }
@@ -60,13 +61,14 @@ export function useChatNotifications() {
     lastSeenId = 0;
     inbox.count = 0;
   }
-  watch(enabled, (value) => {
-    if (!value) {
-      stop();
-      return;
-    }
+  // Mengikuti id akun, bukan sekadar aktif atau tidak: Ganti akun dari instansi ke HRD tetap aktif, tetapi jumlah dan
+  // kanal stream-nya milik akun lain.
+  const subscriber = computed(() => (enabled.value ? auth.user.id : null));
+  watch(subscriber, (id) => {
+    stop();
+    if (id === null) return;
     refresh();
-    stopEvents = subscribeChat(isStaff.value, refresh);
+    stopEvents = subscribeChat(isStaff.value, refresh, { restart: true });
   }, { immediate: true });
 
   function syncTitle() {

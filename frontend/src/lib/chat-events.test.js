@@ -142,6 +142,32 @@ describe('subscribeChat', () => {
     expect(openChatStream).toHaveBeenCalledTimes(1);
   });
 
+  it('restart mengganti koneksi yang masih dipakai panel lain dengan milik akun baru', async () => {
+    openChatStream.mockResolvedValue(fakeStream().response);
+    const oldStop = subscribeChat(false, vi.fn());
+    stops.push(oldStop);
+    await settle();
+    const oldSignal = openChatStream.mock.calls[0][1];
+
+    stops.push(subscribeChat(true, vi.fn(), { restart: true }));
+    await settle();
+    expect(oldSignal.aborted).toBe(true);
+    expect(openChatStream).toHaveBeenCalledTimes(2);
+    expect(openChatStream.mock.calls[1][0]).toBe(true);
+    oldStop();
+    await settle();
+    expect(openChatStream.mock.calls[1][1].aborted).toBe(false);
+    expect(openChatStream).toHaveBeenCalledTimes(2);
+  });
+
+  it('tanpa restart, pelanggan baru memakai koneksi yang ada', async () => {
+    openChatStream.mockResolvedValue(fakeStream().response);
+    subscribe(vi.fn());
+    subscribe(vi.fn());
+    await settle();
+    expect(openChatStream).toHaveBeenCalledTimes(1);
+  });
+
   it('ditolak server (4xx): berhenti mencoba', async () => {
     openChatStream.mockRejectedValue(Object.assign(new Error('Belum terhubung'), { status: 409 }));
     subscribe(vi.fn());

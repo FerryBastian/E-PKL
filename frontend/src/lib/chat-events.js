@@ -79,9 +79,12 @@ async function connect(isStaff, signal) {
   }
 }
 
-export function subscribeChat(isStaff, listener) {
+// `restart` untuk akun yang berganti tanpa muat ulang halaman (Ganti akun): koneksi lama masih berada di kanal akun sebelumnya
+// walau ada panel yang masih memakainya.
+export function subscribeChat(isStaff, listener, { restart = false } = {}) {
   listeners.add(listener);
-  if (!controller) {
+  if (restart) controller?.abort();
+  if (!controller || restart) {
     controller = new AbortController();
     window.addEventListener('online', onOnline);
     connect(isStaff, controller.signal);

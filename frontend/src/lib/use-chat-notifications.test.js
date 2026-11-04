@@ -136,8 +136,16 @@ describe('useChatNotifications', () => {
     expect(document.title).toBe('(2) Surat | E-PKL');
   });
 
-  it('admin tidak berlangganan, karena membuka chat tidak mengurangi jumlahnya', async () => {
+  it('admin dan superadmin mendapat pemberitahuan seperti HRD', async () => {
     await start({ id: 3, role: 'admin' });
+    expect(subscribeChat).toHaveBeenCalledWith(true, expect.any(Function), { restart: true });
+    await event({ count: 1, latest });
+    expect(useChatInboxStore().count).toBe(1);
+    expect(useToastStore().items[0]).toMatchObject({ message: 'Pesan baru dari SMK Contoh', to: { name: 'pesan-instansi-detail', params: { id: 7 } } });
+  });
+
+  it('peran lain tidak berlangganan', async () => {
+    await start({ id: 4, role: 'divisi' });
     expect(subscribeChat).not.toHaveBeenCalled();
     expect(getChatUnread).not.toHaveBeenCalled();
   });
@@ -146,6 +154,56 @@ describe('useChatNotifications', () => {
     await start({ id: 2, role: 'pemohon', school: null });
     expect(subscribeChat).not.toHaveBeenCalled();
     useAuthStore().user = guru;
+    await flushPromises();
+    expect(subscribeChat).toHaveBeenCalledTimes(1);
+  });
+
+  it('Ganti akun dari instansi ke HRD memuat jumlah dan stream milik akun baru', async () => {
+    await start(guru);
+    const oldStop = subscribeChat.mock.results.at(-1).value;
+    getChatUnread.mockClear();
+    getChatUnread.mockResolvedValue({ count: 1, latest });
+
+    useAuthStore().user = hrd;
+    await flushPromises();
+
+    expect(oldStop).toHaveBeenCalledTimes(1);
+    expect(getChatUnread).toHaveBeenCalledWith(true);
+    expect(subscribeChat).toHaveBeenLastCalledWith(true, expect.any(Function), { restart: true });
+    expect(useChatInboxStore().count).toBe(1);
+    expect(useToastStore().items).toEqual([]);
+  });
+
+  it('Ganti akun antarinstansi juga berganti, karena kanalnya berbeda', async () => {
+    await start(guru, { count: 1, latest });
+    useAuthStore().user = { id: 9, role: 'pemohon', school: { id: 4 } };
+    getChatUnread.mockResolvedValue({ count: 0, latest: null });
+    await flushPromises();
+    expect(subscribeChat).toHaveBeenCalledTimes(2);
+    expect(useChatInboxStore().count).toBe(0);
+  });
+
+  it('Ganti akun dari HRD ke Divisi menutup penanda', async () => {
+    await start(hrd, { count: 2, latest });
+    const oldStop = subscribeChat.mock.results.at(-1).value;
+    useAuthStore().user = { id: 4, role: 'divisi' };
+    await flushPromises();
+    expect(oldStop).toHaveBeenCalledTimes(1);
+    expect(useChatInboxStore().count).toBe(0);
+  });
+
+  it('Ganti akun dari superadmin ke HRD memuat hitungan milik HRD', async () => {
+    await start({ id: 3, role: 'admin' }, { count: 0, latest: null });
+    getChatUnread.mockResolvedValue({ count: 2, latest });
+    useAuthStore().user = hrd;
+    await flushPromises();
+    expect(subscribeChat).toHaveBeenCalledTimes(2);
+    expect(useChatInboxStore().count).toBe(2);
+  });
+
+  it('memuat ulang profil akun yang sama tidak membuka koneksi baru', async () => {
+    await start(guru);
+    useAuthStore().user = { ...guru, name: 'Nama baru' };
     await flushPromises();
     expect(subscribeChat).toHaveBeenCalledTimes(1);
   });
