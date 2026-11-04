@@ -199,8 +199,8 @@ async function markHandled() {
           </h2>
           <p class="truncate text-sm text-teks-lembut">
             {{ isStaff
-              ? 'Semua akun instansi ini melihat chat yang sama dan menerima balasan lewat email.'
-              : `Semua akun ${t.school.name} melihat chat ini. Balasan HRD juga dikirim ke email.` }}
+              ? 'Semua akun instansi ini melihat chat yang sama.'
+              : `Semua akun ${t.school.name} melihat chat ini.` }}
           </p>
         </div>
         <BaseButton

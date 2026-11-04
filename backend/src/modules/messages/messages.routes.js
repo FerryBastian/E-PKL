@@ -24,6 +24,7 @@ function stream(req, res) {
 export const institutionMessagesRouter = Router();
 institutionMessagesRouter.use(authenticate, authorize('pemohon'));
 institutionMessagesRouter.get('/stream', stream);
+institutionMessagesRouter.get('/unread', asyncHandler(async (req, res) => success(res, await service.unread(req.user))));
 institutionMessagesRouter.get('/', asyncHandler(async (req, res) => success(res, await service.mine(req.user))));
 institutionMessagesRouter.post('/', validate({ body: schema.messageBody }),
   asyncHandler(async (req, res) => success(res, await service.send(req.body.isi, req.user), 'Pesan terkirim.', 201)));
@@ -36,6 +37,7 @@ staffMessagesRouter.get('/', validate({ query: schema.listThreadsQuery }), async
   return successList(res, items, meta);
 }));
 staffMessagesRouter.get('/stream', stream);
+staffMessagesRouter.get('/unread', asyncHandler(async (req, res) => success(res, await service.unread(req.user))));
 staffMessagesRouter.get('/:id', validate(byId), asyncHandler(async (req, res) => success(res, await service.get(req.params.id, req.user))));
 staffMessagesRouter.post('/:id/replies', validate({ ...byId, body: schema.messageBody }),
   asyncHandler(async (req, res) => success(res, await service.reply(req.params.id, req.body.isi, req.user), 'Balasan terkirim.', 201)));

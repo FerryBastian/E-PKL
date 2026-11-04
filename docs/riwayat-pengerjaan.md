@@ -30,6 +30,28 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-04: Notifikasi pesan masuk di aplikasi, chat tanpa email
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna meminta notifikasi saat ada pesan masuk. Angkanya menghitung pengirim, bukan pesan, jadi dua instansi tetap tampil dua. Ikon email di bilah atas diminta dihilangkan supaya penandanya tidak ganda, dan chat tidak lagi dikirim ke email karena pesannya sudah ada di sistem.
+
+**Perubahan:**
+
+- `backend/src/modules/messages/messages.service.js`, `messages.routes.js`: `GET /my/messages/unread` dan `GET /institution-messages/unread`; pengiriman email chat dihapus.
+- `backend/src/modules/notifications/templates/pesan-instansi.txt`, `balasan-hrd.txt`: dihapus.
+- `backend/tests/messages.test.js`: test chat belum dibaca dan chat tanpa email.
+- `frontend/src/lib/use-chat-notifications.js`, `.test.js`, `frontend/src/stores/chat-inbox.js`: pemberitahuan di seluruh aplikasi lewat SSE; pesan baru dikenali dari id pesan terakhir.
+- `frontend/src/stores/toast.js`, `toast.test.js`, `frontend/src/components/ToastRegion.vue`: toast pesan masuk dengan cuplikan dan Buka chat; pesan beruntun dari chat yang sama memperbarui satu toast.
+- `frontend/src/components/ChatAlert.vue`, `.test.js`, `SidebarNav.vue`, `frontend/src/layouts/AppLayout.vue`: penanda di bilah atas, menu, dan tombol Menu.
+- `frontend/src/components/OutboxAlert.vue`, `frontend/src/stores/outbox.js`: dihapus; `frontend/src/views/admin/NotificationsView.vue` disesuaikan. Pesan gagal tetap ada di Beranda dan Pesan keluar.
+- `frontend/src/api/messages.js`, `frontend/src/views/pesan/MessageThreadView.vue`, `MessageThreadsView.vue`: API dan teks yang menjanjikan balasan lewat email.
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`, `docs/api.md`, `docs/openapi.json`: aturan dan kontrak baru.
+
+**Verifikasi:** backend `npx vitest run`: 201 lulus, 0 gagal. Frontend `npx vitest run`: 89 lulus, 0 gagal. `eslint src` bersih di keduanya; `vite build` berhasil. Di lingkungan uji terpisah dengan tiga browser: lima pesan dari satu instansi menampilkan 1, instansi kedua menampilkan 2, membuka chat menurunkan angka sampai hilang, instansi yang menerima tiga balasan menampilkan 1, dan toast muncul sekitar 175 ms. Jumlah baris outbox tetap 232 sebelum dan sesudah chat. Pesan keluar dan kirim ulang tetap berjalan.
+
+**Catatan:** penerima yang tidak sedang membuka E-PKL tidak mendapat pemberitahuan sampai masuk lagi. Admin tidak mendapat penanda, karena membuka chat tidak mengurangi jumlah milik HRD. Setiap tab aplikasi kini memakai satu koneksi SSE; di server HTTP/1.1 browser membatasi enam koneksi per situs, jadi produksi sebaiknya memakai HTTP/2.
+
 ## 2026-11-04: Uji aksi menulis, chat dua akun, dan perbaikan sambung ulang SSE
 
 **Ruang lingkup:** frontend | docs

@@ -5,14 +5,18 @@ import Close from '@carbon/icons/es/close/20';
 import Menu from '@carbon/icons/es/menu/20';
 import AppIcon from '../components/AppIcon';
 import BackButton from '../components/BackButton.vue';
-import OutboxAlert from '../components/OutboxAlert.vue';
+import ChatAlert from '../components/ChatAlert.vue';
 import RoleSwitcher from '../components/RoleSwitcher.vue';
 import SidebarNav from '../components/SidebarNav.vue';
 import UserMenu from '../components/UserMenu.vue';
+import { useChatNotifications } from '../lib/use-chat-notifications';
 import { useAuthStore } from '../stores/auth';
+import { useChatInboxStore } from '../stores/chat-inbox';
 
 const route = useRoute();
 const auth = useAuthStore();
+const inbox = useChatInboxStore();
+useChatNotifications();
 const title = computed(() => route.meta.title || 'E-PKL');
 // Beranda tiap peran adalah titik awal, jadi tidak diberi tombol Kembali.
 const showBack = computed(() => !['beranda', 'pengajuan-saya'].includes(route.name));
@@ -61,6 +65,12 @@ watch(() => route.fullPath, closeDrawer);
         >
           <AppIcon :icon="Menu" />
           Menu
+          <span
+            v-if="inbox.count"
+            class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primer px-1 text-xs font-bold tabular-nums text-di-primer"
+          >
+            {{ inbox.count > 99 ? '99+' : inbox.count }}<span class="sr-only"> chat belum dibaca</span>
+          </span>
         </button>
         <BackButton
           v-if="showBack"
@@ -70,7 +80,7 @@ watch(() => route.fullPath, closeDrawer);
         <h1 class="min-w-0 flex-1 text-lg font-bold leading-tight max-md:line-clamp-2 md:truncate md:text-2xl">
           {{ title }}
         </h1>
-        <OutboxAlert v-if="auth.hasRole('admin', 'hrd')" />
+        <ChatAlert />
         <RoleSwitcher
           v-if="auth.user?.roleSwitch"
           :key="auth.user.roleSwitch.actor.id"

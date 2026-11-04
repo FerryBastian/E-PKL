@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
-// Toast hanya untuk konfirmasi berhasil. Kesalahan ditampilkan di halaman (DESIGN.md bagian 6).
+// Toast untuk konfirmasi berhasil dan pemberitahuan pesan masuk. Kesalahan ditampilkan di halaman (DESIGN.md bagian 6).
 export const useToastStore = defineStore('toast', () => {
   const items = ref([]);
   let nextId = 1;
@@ -16,5 +16,19 @@ export const useToastStore = defineStore('toast', () => {
     setTimeout(() => dismiss(id), 6000);
   }
 
-  return { items, success, dismiss };
+  // Pesan masuk bertahan lebih lama karena pengguna tidak sedang menunggunya. Satu tujuan satu toast: pesan beruntun dari
+  // chat yang sama memperbarui toast yang ada, bukan menumpuk.
+  function notify({ message, detail, to }) {
+    const key = JSON.stringify(to);
+    const existing = items.value.find((item) => item.key === key);
+    if (existing) {
+      existing.detail = detail;
+      return;
+    }
+    const id = nextId++;
+    items.value.push({ id, key, kind: 'message', message, detail, to });
+    setTimeout(() => dismiss(id), 10000);
+  }
+
+  return { items, success, notify, dismiss };
 });

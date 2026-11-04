@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { menuGroupsFor } from '../lib/navigation';
 import { useAuthStore } from '../stores/auth';
+import { useChatInboxStore } from '../stores/chat-inbox';
 import { useCompanyStore } from '../stores/company';
 import AppIcon from './AppIcon';
 import BrandLogo from './BrandLogo.vue';
@@ -10,10 +11,13 @@ import BrandLogo from './BrandLogo.vue';
 defineEmits(['navigate']);
 const auth = useAuthStore();
 const company = useCompanyStore();
+const inbox = useChatInboxStore();
 const route = useRoute();
 const groups = computed(() => menuGroupsFor(auth.user?.role));
 // Halaman detail (mis. /sekolah/12) menandai menu induknya lewat meta.menu.
 const isActive = (item) => (route.meta.menu ?? route.name) === item.to.name;
+const chatMenus = ['pesan-hrd', 'pesan-instansi'];
+const unreadOf = (item) => (chatMenus.includes(item.to.name) ? inbox.count : 0);
 </script>
 
 <template>
@@ -51,6 +55,12 @@ const isActive = (item) => (route.meta.menu ?? route.name) === item.to.name;
             >
               <AppIcon :icon="item.icon" />
               {{ item.label }}
+              <span
+                v-if="unreadOf(item)"
+                class="ml-auto inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-nav-sorot px-1.5 text-xs font-bold tabular-nums text-nav"
+              >
+                {{ unreadOf(item) > 99 ? '99+' : unreadOf(item) }}<span class="sr-only"> chat belum dibaca</span>
+              </span>
             </RouterLink>
           </li>
         </ul>

@@ -17,7 +17,6 @@ async function setup() {
     lain: await loginAs('pemohon', { schoolId: otherSchool.id }),
   };
 }
-const outbox = (template) => prisma.notificationOutbox.findMany({ where: { payload: { path: ['template'], equals: template } }, orderBy: { id: 'asc' } });
 const send = (who, isi) => api().post('/api/v1/my/messages').set(auth(who.token)).send({ isi });
 
 describe('chat instansi dengan HRD', () => {
@@ -47,15 +46,11 @@ describe('chat instansi dengan HRD', () => {
     expect((await api().get('/api/v1/my/messages').set(auth(noSchool.token))).status).toBe(409);
   });
 
-  it('status dan email mengikuti giliran: beberapa pesan beruntun hanya satu email', async () => {
+  it('status mengikuti giliran, dan chat tidak mengirim email ke pihak mana pun', async () => {
     const ctx = await setup();
     const { body } = await send(ctx.guru, 'Halo HRD.');
     const id = body.data.id;
     await send(ctx.guru, 'MOU kami berakhir bulan depan.');
-    const toHrd = await outbox('pesan-instansi');
-    expect(toHrd.map((m) => m.recipient)).toEqual([ctx.hrd.user.email]);
-    expect(toHrd[0]).toMatchObject({ subject: 'Pesan baru dari SMK Pesan di E-PKL' });
-    expect(toHrd[0].body).toContain('Halo HRD.');
 
     const waiting = await api().get('/api/v1/institution-messages?status=menunggu_hrd').set(auth(ctx.hrd.token));
     expect(waiting.body.data.map((t) => t.id)).toEqual([id]);
@@ -64,17 +59,16 @@ describe('chat instansi dengan HRD', () => {
     const replied = await api().post(`/api/v1/institution-messages/${id}/replies`).set(auth(ctx.hrd.token)).send({ isi: 'Silakan unggah draf MOU baru.' });
     expect(replied.status).toBe(201);
     expect(replied.body.data.status).toBe('ditangani');
-    await api().post(`/api/v1/institution-messages/${id}/replies`).set(auth(ctx.hrd.token)).send({ isi: 'Lewat menu Identitas instansi.' });
-    expect((await outbox('balasan-hrd')).map((m) => m.recipient).sort()).toEqual([ctx.guru.user.email, ctx.rekan.user.email].sort());
     expect((await api().post(`/api/v1/institution-messages/${id}/handled`).set(auth(ctx.hrd.token))).status).toBe(409);
 
     await send(ctx.rekan, 'Terima kasih.');
-    expect(await outbox('pesan-instansi')).toHaveLength(2);
     const handled = await api().post(`/api/v1/institution-messages/${id}/handled`).set(auth(ctx.hrd.token));
     expect(handled.body.data).toMatchObject({ status: 'ditangani', handler: { id: ctx.hrd.user.id } });
-    expect(handled.body.data.messages).toHaveLength(5);
+    expect(handled.body.data.messages).toHaveLength(4);
     expect(await prisma.auditLog.count({ where: { entity: 'message_threads' } })).toBe(2);
     expect((await api().get('/api/v1/institution-messages/999').set(auth(ctx.hrd.token))).status).toBe(404);
+
+    expect(await prisma.notificationOutbox.count()).toBe(0);
   });
 
   it('status terbaca per pihak: satu akun cukup, admin tidak dihitung, dan pesan baru belum terbaca sampai dibuka', async () => {
@@ -112,6 +106,71 @@ describe('chat instansi dengan HRD', () => {
     const { updatedAt } = await prisma.messageThread.findUnique({ where: { id: body.data.id } });
     await open();
     expect((await prisma.messageThread.findUnique({ where: { id: body.data.id } })).updatedAt).toEqual(updatedAt);
+  });
+});
+
+describe('chat belum dibaca', () => {
+  const unreadInstansi = async (who) => (await api().get('/api/v1/my/messages/unread').set(auth(who.token))).body.data;
+  const unreadHrd = async (who) => (await api().get('/api/v1/institution-messages/unread').set(auth(who.token))).body.data;
+  const reply = (who, id, isi) => api().post(`/api/v1/institution-messages/${id}/replies`).set(auth(who.token)).send({ isi });
+
+  it('HRD: yang dihitung instansinya, bukan pesannya, sampai HRD membuka chat itu', async () => {
+    const ctx = await setup();
+    expect(await unreadHrd(ctx.hrd)).toEqual({ count: 0, latest: null });
+    const { body } = await send(ctx.guru, 'Halo HRD.');
+    await send(ctx.rekan, 'Mau tanya MOU.');
+
+    const { messages } = (await api().get('/api/v1/my/messages').set(auth(ctx.guru.token))).body.data;
+    expect(await unreadHrd(ctx.hrd)).toEqual({
+      count: 1,
+      latest: { id: messages[1].id, threadId: body.data.id, schoolName: 'SMK Pesan', authorName: ctx.rekan.user.name, isi: 'Mau tanya MOU.' },
+    });
+
+    const other = await send(ctx.lain, 'Salam dari SMK Lain.');
+    expect((await unreadHrd(ctx.hrd)).count).toBe(2);
+    await api().get(`/api/v1/institution-messages/${other.body.data.id}`).set(auth(ctx.hrd.token));
+    expect((await unreadHrd(ctx.hrd)).count).toBe(1);
+
+    await api().get(`/api/v1/institution-messages/${body.data.id}`).set(auth(ctx.hrd.token));
+    expect(await unreadHrd(ctx.hrd)).toEqual({ count: 0, latest: null });
+  });
+
+  it('admin membuka chat tidak mengurangi jumlah milik HRD', async () => {
+    const ctx = await setup();
+    const admin = await loginAs('admin');
+    const { body } = await send(ctx.guru, 'Halo HRD.');
+    await api().get(`/api/v1/institution-messages/${body.data.id}`).set(auth(admin.token));
+    expect((await unreadHrd(ctx.hrd)).count).toBe(1);
+  });
+
+  it('instansi: hanya balasan HRD yang terhitung, bukan pesan rekan satu instansi', async () => {
+    const ctx = await setup();
+    const { body } = await send(ctx.guru, 'Halo HRD.');
+    await send(ctx.rekan, 'Saya juga ikut.');
+    expect((await unreadInstansi(ctx.guru)).count).toBe(0);
+
+    await reply(ctx.hrd, body.data.id, 'Silakan.');
+    await reply(ctx.hrd, body.data.id, 'Lewat menu Identitas instansi.');
+    expect(await unreadInstansi(ctx.rekan)).toMatchObject({
+      count: 1,
+      latest: { threadId: body.data.id, schoolName: 'SMK Pesan', authorName: ctx.hrd.user.name, isi: 'Lewat menu Identitas instansi.' },
+    });
+    expect((await unreadInstansi(ctx.lain)).count).toBe(0);
+
+    await api().get('/api/v1/my/messages').set(auth(ctx.guru.token));
+    expect((await unreadInstansi(ctx.rekan)).count).toBe(0);
+  });
+
+  it('akun instansi tanpa identitas instansi mendapat nol, bukan galat, karena dipanggil dari kerangka aplikasi', async () => {
+    const noSchool = await loginAs('pemohon');
+    expect(await unreadInstansi(noSchool)).toEqual({ count: 0, latest: null });
+  });
+
+  it('hak akses mengikuti peran', async () => {
+    const ctx = await setup();
+    expect((await api().get('/api/v1/institution-messages/unread').set(auth(ctx.guru.token))).status).toBe(403);
+    expect((await api().get('/api/v1/my/messages/unread').set(auth(ctx.hrd.token))).status).toBe(403);
+    expect((await api().get('/api/v1/my/messages/unread')).status).toBe(401);
   });
 });
 

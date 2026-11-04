@@ -211,7 +211,7 @@ function when(value) {
             aria-hidden="true"
           ><AppIcon :icon="Chat" /></span>
           <p class="max-w-sm text-base text-teks-lembut">
-            Pilih instansi untuk membaca dan membalas pesannya. Instansi juga menerima balasan Anda lewat email.
+            Pilih instansi untuk membaca dan membalas pesannya.
           </p>
         </div>
       </RouterView>

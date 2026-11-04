@@ -15,7 +15,6 @@ import TextInput from '../../components/TextInput.vue';
 import { formatDateTime, formatNumber } from '../../lib/format';
 import { statusLabel } from '../../lib/status';
 import { useAuthStore } from '../../stores/auth';
-import { useOutboxStore } from '../../stores/outbox';
 import { useToastStore } from '../../stores/toast';
 
 const LIMIT = 20;
@@ -24,7 +23,6 @@ const statusOptions = statusValues.map((value) => ({ value, label: statusLabel(v
 
 const auth = useAuthStore();
 const toast = useToastStore();
-const outbox = useOutboxStore();
 const route = useRoute();
 const router = useRouter();
 
@@ -68,7 +66,7 @@ async function retry(item) {
   try {
     await retryNotification(item.id);
     toast.success(`Pesan ke ${item.recipient} dijadwalkan untuk dikirim ulang.`);
-    await Promise.all([load(), outbox.refresh()]);
+    await load();
   } catch (error) {
     actionError.value = error.message;
   } finally {
