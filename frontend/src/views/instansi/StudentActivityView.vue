@@ -33,8 +33,10 @@ async function load() {
   }
 }
 const selectedDate = ref(null);
+const selectedTile = ref(null);
 watch(() => [route.params.id, route.query.bulan], () => {
   selectedDate.value = null;
+  selectedTile.value = null;
   load();
 }, { immediate: true });
 
@@ -59,12 +61,12 @@ const tiles = computed(() => {
   const s = data.value?.summary;
   if (!s) return [];
   return [
-    { label: 'Kehadiran', value: s.persentaseKehadiran === null ? '–' : `${s.persentaseKehadiran}%`, hint: `${s.hadir + s.terlambat + s.pulangAwal} dari ${s.hariKerja} hari kerja`, tone: 'text-teks' },
-    { label: 'Hadir tepat waktu', value: formatNumber(s.hadir), hint: 'hari', tone: 'text-sukses' },
-    { label: 'Terlambat, pulang awal', value: formatNumber(s.terlambat + s.pulangAwal), hint: `${s.terlambat} terlambat, ${s.pulangAwal} pulang awal`, tone: 'text-warn' },
-    { label: 'Izin, sakit, kegiatan', value: formatNumber(s.izin + s.sakit + s.kegiatanSekolah + s.cuti), hint: `${s.izin} izin, ${s.sakit} sakit, ${s.kegiatanSekolah} kegiatan sekolah`, tone: 'text-info' },
-    { label: 'Alfa', value: formatNumber(s.alfa), hint: 'hari tanpa keterangan', tone: 'text-bahaya' },
-    { label: 'Worktime', value: duration(s.totalMenit), hint: `${duration(s.worktimeMenit)} terjadwal − ${duration(s.lostTimeMenit)} lost time`, tone: 'text-teks' },
+    { key: 'kehadiran', label: 'Kehadiran', value: s.persentaseKehadiran === null ? '–' : `${s.persentaseKehadiran}%`, hint: `${s.hadir + s.terlambat + s.pulangAwal} dari ${s.hariKerja} hari kerja`, tone: 'text-teks' },
+    { key: 'hadir', label: 'Hadir tepat waktu', value: formatNumber(s.hadir), hint: 'hari', tone: 'text-sukses' },
+    { key: 'telat', label: 'Terlambat, pulang awal', value: formatNumber(s.terlambat + s.pulangAwal), hint: `${s.terlambat} terlambat, ${s.pulangAwal} pulang awal`, tone: 'text-warn' },
+    { key: 'izin', label: 'Izin, sakit, kegiatan', value: formatNumber(s.izin + s.sakit + s.kegiatanSekolah + s.cuti), hint: `${s.izin} izin, ${s.sakit} sakit, ${s.kegiatanSekolah} kegiatan sekolah`, tone: 'text-info' },
+    { key: 'alfa', label: 'Alfa', value: formatNumber(s.alfa), hint: 'hari tanpa keterangan', tone: 'text-bahaya' },
+    { key: 'worktime', label: 'Worktime', value: duration(s.totalMenit), hint: `${duration(s.worktimeMenit)} terjadwal − ${duration(s.lostTimeMenit)} lost time`, tone: 'text-teks' },
   ];
 });
 
@@ -107,13 +109,40 @@ const cellLabel = (c) => {
 };
 
 // Rincian harian hanya untuk tanggal yang ditekan. Pilihan dilepas saat bulan atau siswa berganti, lihat watcher di atas.
-// Kartunya bisa berada di bawah batas modal, jadi rincian dibawa ke layar supaya tekanan pengguna terlihat hasilnya.
+// Hasil tekanan bisa berada di bawah batas modal, jadi dibawa ke layar: kartu rekap menandai tanggal, sehingga yang dibawa
+// kalendernya; tanggal membuka rincian, sehingga yang dibawa kartu Absensi harian.
+const calendarCard = ref(null);
 const dayCard = ref(null);
-watch(selectedDate, async (date) => {
-  if (!date) return;
+watch([selectedDate, selectedTile], async ([date, tile]) => {
+  if (!date && !tile) return;
   await nextTick();
-  dayCard.value?.scrollIntoView?.({ block: 'nearest' });
+  (tile ? calendarCard : dayCard).value?.scrollIntoView?.({ block: 'nearest' });
 });
+function pickDate(date) {
+  selectedTile.value = null;
+  selectedDate.value = selectedDate.value === date ? null : date;
+}
+function pickTile(key) {
+  selectedDate.value = null;
+  selectedTile.value = selectedTile.value === key ? null : key;
+}
+// Kartu rekap membuka hari yang dihitungnya, dengan status yang sama seperti rekap dari API, jadi jumlahnya selalu cocok.
+const hasStatus = (...statuses) => (a) => statuses.includes(a.status);
+const TILE_DAYS = {
+  kehadiran: { title: 'Hari masuk', match: hasStatus('hadir', 'terlambat', 'pulang_awal') },
+  hadir: { title: 'Hadir tepat waktu', match: hasStatus('hadir') },
+  telat: { title: 'Terlambat, pulang awal', match: hasStatus('terlambat', 'pulang_awal') },
+  izin: { title: 'Izin, sakit, kegiatan', match: hasStatus('izin', 'sakit', 'kegiatan_sekolah', 'cuti') },
+  alfa: { title: 'Alfa', match: hasStatus('alfa') },
+  worktime: { title: 'Lost time', match: (a) => a.lostTimeMenit > 0 },
+};
+const selectedList = computed(() => {
+  const tile = TILE_DAYS[selectedTile.value];
+  if (!tile) return null;
+  return { title: tile.title, days: (data.value?.attendance ?? []).filter(tile.match).reverse() };
+});
+const markedDates = computed(() => new Set(selectedList.value?.days.map((a) => a.tanggal)));
+const isPressed = (c) => selectedDate.value === c.date || markedDates.value.has(c.date);
 const selected = computed(() => weeks.value.flat().find((c) => c?.date === selectedDate.value) ?? null);
 const selectedDetail = computed(() => {
   const r = selected.value?.record;
@@ -286,15 +315,22 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
         <ul class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           <li
             v-for="t in tiles"
-            :key="t.label"
-            class="flex flex-col gap-1 rounded-lg border border-garis bg-permukaan p-4"
+            :key="t.key"
           >
-            <span class="text-sm text-teks-lembut">{{ t.label }}</span>
-            <span
-              class="text-2xl font-semibold tabular-nums"
-              :class="t.tone"
-            >{{ t.value }}</span>
-            <span class="text-sm text-teks-samar">{{ t.hint }}</span>
+            <button
+              type="button"
+              class="flex size-full cursor-pointer flex-col gap-1 rounded-lg border bg-permukaan p-4 text-left transition-colors duration-150"
+              :class="selectedTile === t.key ? 'border-tautan ring-1 ring-tautan' : 'border-garis hover:border-garis-kuat'"
+              :aria-pressed="selectedTile === t.key ? 'true' : 'false'"
+              @click="pickTile(t.key)"
+            >
+              <span class="text-sm text-teks-lembut">{{ t.label }}</span>
+              <span
+                class="text-2xl font-semibold tabular-nums"
+                :class="t.tone"
+              >{{ t.value }}</span>
+              <span class="text-sm text-teks-samar">{{ t.hint }}</span>
+            </button>
           </li>
         </ul>
       </section>
@@ -303,6 +339,7 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
         <div class="flex min-w-0 flex-col gap-4 lg:gap-6">
           <!-- Kalender kehadiran: warna dan singkatan bersama-sama, tidak hanya warna. -->
           <section
+            ref="calendarCard"
             aria-labelledby="judul-kalender"
             class="rounded-lg border border-garis bg-permukaan"
           >
@@ -348,10 +385,10 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
                         class="block h-14 w-full cursor-pointer rounded-md p-1 text-left transition-shadow duration-150 hover:ring-2 hover:ring-inset hover:ring-garis-kuat md:h-16 md:p-1.5"
                         :class="[
                           c.record ? TONE_CELL[c.record.status] : c.weekend ? 'bg-permukaan-2/60 text-teks-samar' : 'text-teks-samar',
-                          selectedDate === c.date ? 'ring-[3px] ring-inset ring-teks hover:ring-teks' : c.isToday ? 'ring-2 ring-inset ring-tautan' : '',
+                          isPressed(c) ? 'ring-[3px] ring-inset ring-teks hover:ring-teks' : c.isToday ? 'ring-2 ring-inset ring-tautan' : '',
                         ]"
-                        :aria-pressed="selectedDate === c.date ? 'true' : 'false'"
-                        @click="selectedDate = selectedDate === c.date ? null : c.date"
+                        :aria-pressed="isPressed(c) ? 'true' : 'false'"
+                        @click="pickDate(c.date)"
                       >
                         <span class="sr-only">{{ cellLabel(c) }}</span>
                         <span
@@ -396,11 +433,11 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
             </div>
           </section>
 
-          <!-- Rincian satu hari yang ditekan di kalender, karena kalender sudah menunjukkan status semua hari. -->
+          <!-- Rincian hari yang ditekan di kalender atau kartu rekap, karena kalender sudah menunjukkan status semua hari. -->
           <section
             ref="dayCard"
             aria-labelledby="judul-absensi"
-            class="scroll-mb-4 rounded-lg border border-garis bg-permukaan"
+            class="rounded-lg border border-garis bg-permukaan"
           >
             <h2
               id="judul-absensi"
@@ -445,11 +482,89 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
                   {{ selected.note }}
                 </p>
               </div>
+              <template v-else-if="selectedList">
+                <p class="px-4 py-3 text-base font-medium text-teks md:px-6">
+                  {{ selectedList.title }}: {{ selectedList.days.length }} hari
+                </p>
+                <p
+                  v-if="!selectedList.days.length"
+                  class="px-4 pb-4 text-base text-teks-lembut md:px-6"
+                >
+                  Tidak ada hari dalam kategori ini di bulan ini.
+                </p>
+                <div
+                  v-else
+                  class="max-h-[28rem] overflow-y-auto"
+                >
+                  <table class="w-full text-sm">
+                    <thead class="sticky top-0 bg-permukaan-2 text-left text-teks-lembut">
+                      <tr>
+                        <th
+                          scope="col"
+                          class="px-4 py-2 font-medium md:px-6"
+                        >
+                          Tanggal
+                        </th>
+                        <th
+                          scope="col"
+                          class="px-2 py-2 font-medium"
+                        >
+                          Status
+                        </th>
+                        <th
+                          scope="col"
+                          class="px-2 py-2 font-medium max-sm:hidden"
+                        >
+                          Masuk
+                        </th>
+                        <th
+                          scope="col"
+                          class="px-2 py-2 font-medium max-sm:hidden"
+                        >
+                          Pulang
+                        </th>
+                        <th
+                          scope="col"
+                          class="px-4 py-2 text-right font-medium md:px-6"
+                        >
+                          Lost time
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-garis">
+                      <tr
+                        v-for="a in selectedList.days"
+                        :key="a.tanggal"
+                      >
+                        <td class="px-4 py-2.5 md:px-6">
+                          {{ longDate(a.tanggal) }}
+                          <span class="block tabular-nums text-teks-lembut sm:hidden">{{ a.jamMasuk ? `${clock(a.jamMasuk)}–${clock(a.jamPulang)}` : '' }}</span>
+                        </td>
+                        <td class="px-2 py-2.5">
+                          <StatusChip :value="a.status" />
+                        </td>
+                        <td class="px-2 py-2.5 tabular-nums max-sm:hidden">
+                          {{ clock(a.jamMasuk) }}
+                        </td>
+                        <td class="px-2 py-2.5 tabular-nums max-sm:hidden">
+                          {{ clock(a.jamPulang) }}
+                        </td>
+                        <td
+                          class="px-4 py-2.5 text-right tabular-nums md:px-6"
+                          :class="a.lostTimeMenit ? 'text-teks' : 'text-teks-samar'"
+                        >
+                          {{ a.lostTimeMenit ? duration(a.lostTimeMenit) : '–' }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </template>
               <p
                 v-else
                 class="px-4 py-4 text-base text-teks-lembut md:px-6"
               >
-                {{ data.attendance.length ? 'Tekan tanggal di kalender untuk melihat jam masuk, jam pulang, dan lost time.' : 'Belum ada catatan absensi di bulan ini.' }}
+                {{ data.attendance.length ? 'Tekan tanggal di kalender atau kartu rekap di atas untuk melihat rinciannya.' : 'Belum ada catatan absensi di bulan ini.' }}
               </p>
             </div>
           </section>

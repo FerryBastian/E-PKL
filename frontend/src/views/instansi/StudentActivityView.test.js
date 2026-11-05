@@ -23,6 +23,7 @@ const activity = {
   attendance: [
     { tanggal: '2026-10-13', status: 'hadir', jamMasuk: '07:46', jamPulang: '16:19', lostTimeMenit: 0 },
     { tanggal: '2026-10-14', status: 'terlambat', jamMasuk: '08:25', jamPulang: '16:10', lostTimeMenit: 85 },
+    { tanggal: '2026-10-15', status: 'izin', jamMasuk: null, jamPulang: null, lostTimeMenit: 420 },
   ],
   leaves: [],
   scores: { evaluations: [] },
@@ -36,6 +37,7 @@ const open = async () => {
 };
 const day = (wrapper, n) => wrapper.findAll('table button').find((b) => b.find('[aria-hidden="true"] span').text() === String(n));
 const card = (wrapper) => wrapper.find('section[aria-labelledby="judul-absensi"]');
+const tile = (wrapper, label) => wrapper.findAll('section[aria-labelledby="judul-rekap"] button').find((b) => b.text().startsWith(label));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -121,5 +123,119 @@ describe('absensi harian lewat kalender', () => {
     const wrapper = await open();
     expect(getParticipantActivity).toHaveBeenCalled();
     expect(card(wrapper).text()).toContain('Tekan tanggal di kalender');
+  });
+});
+
+describe('kartu rekap bisa ditekan', () => {
+  it('keenam kartu berupa tombol yang belum terpilih', async () => {
+    const buttons = (await open()).findAll('section[aria-labelledby="judul-rekap"] button');
+    expect(buttons).toHaveLength(6);
+    expect(buttons.every((b) => b.attributes('aria-pressed') === 'false')).toBe(true);
+  });
+
+  it.each([
+    ['Kehadiran', ['13 Oktober', '14 Oktober'], ['15 Oktober']],
+    ['Hadir tepat waktu', ['13 Oktober'], ['14 Oktober', '15 Oktober']],
+    ['Terlambat, pulang awal', ['14 Oktober'], ['13 Oktober', '15 Oktober']],
+    ['Izin, sakit, kegiatan', ['15 Oktober'], ['13 Oktober', '14 Oktober']],
+    ['Worktime', ['14 Oktober', '15 Oktober'], ['13 Oktober']],
+  ])('%s menampilkan hari yang dihitungnya saja', async (label, shown, hidden) => {
+    const wrapper = await open();
+    await tile(wrapper, label).trigger('click');
+    const text = card(wrapper).text();
+    for (const date of shown) expect(text).toContain(date);
+    for (const date of hidden) expect(text).not.toContain(date);
+    expect(text).toContain(`${shown.length} hari`);
+  });
+
+  it('daftar hari memuat jam masuk, jam pulang, dan lost time', async () => {
+    const wrapper = await open();
+    await tile(wrapper, 'Terlambat').trigger('click');
+    const text = card(wrapper).text();
+    expect(text).toContain('08.25');
+    expect(text).toContain('16.10');
+    expect(text).toContain('1 jam 25 menit');
+  });
+
+  it('kartu tanpa hari menjelaskan bahwa kosong', async () => {
+    const wrapper = await open();
+    await tile(wrapper, 'Alfa').trigger('click');
+    expect(card(wrapper).text()).toContain('Alfa: 0 hari');
+    expect(card(wrapper).text()).toContain('Tidak ada hari dalam kategori ini di bulan ini.');
+  });
+
+  it('menekan kartu yang sama menutup daftarnya', async () => {
+    const wrapper = await open();
+    await tile(wrapper, 'Alfa').trigger('click');
+    expect(tile(wrapper, 'Alfa').attributes('aria-pressed')).toBe('true');
+    await tile(wrapper, 'Alfa').trigger('click');
+    expect(tile(wrapper, 'Alfa').attributes('aria-pressed')).toBe('false');
+    expect(card(wrapper).text()).toContain('Tekan tanggal di kalender');
+  });
+
+  it('kartu dan tanggal saling menggantikan', async () => {
+    const wrapper = await open();
+    await tile(wrapper, 'Terlambat').trigger('click');
+    await day(wrapper, 13).trigger('click');
+    expect(tile(wrapper, 'Terlambat').attributes('aria-pressed')).toBe('false');
+    expect(card(wrapper).text()).toContain('13 Oktober');
+    expect(card(wrapper).text()).not.toContain('14 Oktober');
+
+    await tile(wrapper, 'Terlambat').trigger('click');
+    expect(day(wrapper, 13).attributes('aria-pressed')).toBe('false');
+    expect(card(wrapper).text()).toContain('14 Oktober');
+  });
+
+  it('pilihan kartu dilepas saat pindah bulan', async () => {
+    const wrapper = await open();
+    await tile(wrapper, 'Terlambat').trigger('click');
+    route.query = { bulan: '2026-09' };
+    await flushPromises();
+    expect(tile(wrapper, 'Terlambat').attributes('aria-pressed')).toBe('false');
+    expect(card(wrapper).text()).toContain('Tekan tanggal di kalender');
+  });
+
+  it('kalender dibawa ke layar saat kartu ditekan, karena tanggalnya yang ingin dilihat', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const wrapper = await open();
+    await tile(wrapper, 'Terlambat').trigger('click');
+    await flushPromises();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.contexts[0]).toBe(wrapper.find('section[aria-labelledby="judul-kalender"]').element);
+    delete Element.prototype.scrollIntoView;
+  });
+
+  it.each([
+    ['Izin, sakit, kegiatan', [15]],
+    ['Terlambat, pulang awal', [14]],
+    ['Kehadiran', [13, 14]],
+    ['Worktime', [14, 15]],
+    ['Alfa', []],
+  ])('%s ikut menandai tanggalnya di kalender', async (label, dates) => {
+    const wrapper = await open();
+    await tile(wrapper, label).trigger('click');
+    for (const n of [13, 14, 15, 16]) {
+      const pressed = dates.includes(n);
+      expect(day(wrapper, n).attributes('aria-pressed'), `tanggal ${n}`).toBe(String(pressed));
+      expect(day(wrapper, n).classes().includes('ring-teks'), `tanggal ${n}`).toBe(pressed);
+    }
+  });
+
+  it('menutup kartu melepas tanda di kalender', async () => {
+    const wrapper = await open();
+    await tile(wrapper, 'Terlambat').trigger('click');
+    await tile(wrapper, 'Terlambat').trigger('click');
+    expect(day(wrapper, 14).attributes('aria-pressed')).toBe('false');
+  });
+
+  it('menekan tanggal yang tertandai membuka rincian hari itu saja', async () => {
+    const wrapper = await open();
+    await tile(wrapper, 'Worktime').trigger('click');
+    await day(wrapper, 14).trigger('click');
+    expect(day(wrapper, 14).attributes('aria-pressed')).toBe('true');
+    expect(day(wrapper, 15).attributes('aria-pressed')).toBe('false');
+    expect(card(wrapper).text()).toContain('14 Oktober');
+    expect(card(wrapper).text()).not.toContain('15 Oktober');
   });
 });

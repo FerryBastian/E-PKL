@@ -30,6 +30,34 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-05: Kartu rekap menandai tanggalnya di kalender
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: saat kartu rekap ditekan, tanggal di kalender ikut tertekan, supaya terlihat hari apa saja siswa absen atau izin.
+
+**Perubahan:**
+
+- `frontend/src/views/instansi/StudentActivityView.vue` dan testnya: tanggal yang dihitung kartu terpilih memakai cincin dan `aria-pressed` yang sama dengan tanggal terpilih. Menekan salah satunya membuka rincian hari itu. Saat kartu ditekan yang dibawa ke layar kini kalender, bukan daftar di bawahnya, sedangkan saat tanggal ditekan tetap kartu Absensi harian.
+- `docs/DESIGN.md`: aturan tanda di kalender.
+
+**Verifikasi:** `npm test` frontend: 293 lulus, 0 gagal (7 test baru dan 1 test diubah; 5 di antaranya gagal dulu sebelum diterapkan, sisanya mengunci perilaku yang sudah benar); `eslint` bersih; `vite build` berhasil. Backend tidak berubah. Uji browser di salinan database pada Oktober 2026: Izin menandai tanggal 28, Terlambat tanggal 14, Alfa tidak menandai apa pun, Hadir tepat waktu 25 tanggal, Kehadiran 26 tanggal, dan Worktime tanggal 14 dan 28. Menekan tanggal tertanda membuka rincian hari itu. Akun HRD menandai 2 tanggal lewat kartu Worktime, sama dengan jumlah di daftarnya. Sesudah kartu ditekan, kalender utuh terlihat di 1920x1080, 1366x768, 1024x700, dan 375x740 tanpa kepala modal bergeser, termasuk tema gelap di 1366 dan 375px. Di 320x568 kalender 20px lebih tinggi dari ruang tampil, jadi bagian bawahnya perlu digulir. Tidak ada respons 5xx; error konsol hanya 401 yang wajar di halaman Masuk.
+
+## 2026-11-05: Kartu rekap di Aktivitas siswa bisa ditekan
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: kartu rekap di atas kalender juga harus bisa ditekan, melanjutkan perubahan Absensi harian per tanggal.
+
+**Perubahan:**
+
+- `frontend/src/views/instansi/StudentActivityView.vue` dan testnya: keenam kartu rekap menjadi tombol. Menekan kartu menampilkan tabel hari yang dihitung kartu itu di kartu Absensi harian: Kehadiran untuk hari masuk, Hadir tepat waktu, Terlambat dan pulang awal, Izin, sakit, dan kegiatan, Alfa, serta Worktime untuk hari yang punya lost time. Kartu rekap dan tanggal saling menggantikan, dan pilihan dilepas saat bulan atau siswa berganti.
+- `docs/DESIGN.md`: aturan kartu rekap.
+
+**Verifikasi:** `npm test` frontend: 286 lulus, 0 gagal (12 test baru, gagal dulu sebelum diterapkan); `eslint` bersih; `vite build` berhasil. Backend tidak berubah. Uji browser di salinan database dengan akun instansi pada Oktober 2026: Kehadiran 26 baris, Hadir tepat waktu 25, Terlambat 1, Izin 1, Alfa 0 dengan penjelasan kosong, dan Worktime 2 hari dengan jumlah lost time sama dengan kartu (7 jam 28 menit). Menekan lagi menutup, Enter dan Spasi berjalan, dan tanggal menggantikan kartu. Di 1366 sampai 320px tanpa overflow atau geser, termasuk tema gelap di 1366 dan 375px. Kepala modal tetap di tempatnya dari 1920x1080 sampai 320x480. Tidak ada error konsol atau respons 5xx.
+
+**Catatan:** uji pada 320x568 menemukan modal bergeser 16px karena margin gulir di kartu Absensi harian; marginnya dihapus. Uji kartu rekap hanya memakai akun instansi. Akun staf memakai komponen yang sama, jadi HRD, admin, dan Divisi kini bisa membuka daftar per kategori dari kartu rekap.
+
 ## 2026-11-05: Absensi harian tampil per tanggal yang ditekan
 
 **Ruang lingkup:** frontend | docs
