@@ -30,6 +30,22 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-05: Surat yang perlu ditindak di urutan teratas
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: surat yang harus disetujui berada paling atas supaya halaman Surat rapi dan mudah digunakan. Sebelumnya surat urut tanggal dibuat, jadi Draft bercampur dengan Terkirim.
+
+**Perubahan:**
+
+- `backend/src/modules/letters/letters.service.js`, `letters.schema.js`, `backend/tests/selection.test.js`: `GET /letters` menerima `sort=antrean`: Draft, Diperiksa, Disetujui, lalu Terkirim, dan terbaru lebih dulu di tiap status.
+- `frontend/src/views/surat/LettersView.vue` dan testnya: halaman Surat memakai urutan itu.
+- `docs/api.md`, `docs/DESIGN.md`: disesuaikan.
+
+**Verifikasi:** `npm test` backend: 236 lulus, 0 gagal; `npm test` frontend: 294 lulus, 0 gagal (masing-masing 1 test baru, gagal dulu sebelum diterapkan); `eslint` bersih di kedua sisi; `vite build` berhasil. Uji browser di salinan database dengan akun HRD: keempat Draft di urutan teratas halaman pertama, surat yang disetujui turun ke bawah Draft, dan surat yang dikirim masuk ke kelompok Terkirim sesuai tanggalnya. Halaman kedua, filter Asal surat, dan tab Terkirim tetap benar. Tidak ada error konsol atau respons 5xx.
+
+**Catatan:** urutan status memakai urutan nilai enum `letter_status` di database, jadi tidak ada migration. Bila enum itu kelak disusun ulang, urutan ini ikut berubah.
+
 ## 2026-11-05: Kartu rekap menandai tanggalnya di kalender
 
 **Ruang lingkup:** frontend | docs

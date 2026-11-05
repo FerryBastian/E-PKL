@@ -27,7 +27,7 @@ const toast = useToastStore();
 const statusOptions = [{ value: 'draft', label: 'Draft' }, { value: 'disetujui', label: 'Disetujui' }, { value: 'terkirim', label: 'Terkirim' }];
 const originOptions = Object.entries(letterOrigins).map(([value, { label }]) => ({ value, label }));
 const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
-  ({ type, status, search, page, limit }) => listLetters({ type, status, search, page, limit, sort: '-createdAt' }),
+  ({ type, status, search, page, limit }) => listLetters({ type, status, search, page, limit, sort: 'antrean' }),
   { params: { type: 'jenis', status: 'status', search: 'cari' } },
 );
 

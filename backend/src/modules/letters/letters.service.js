@@ -77,6 +77,12 @@ async function withDeliveryStatus(letter) {
   };
 }
 
+// Urutan antrean: surat yang masih perlu ditindak di atas, mengikuti urutan status di enum (Draft, Diperiksa, Disetujui,
+// Terkirim), lalu yang terbaru. Dikerjakan di database supaya semua yang menunggu ada di halaman pertama.
+const pageOf = (query) => (query.sort === 'antrean'
+  ? { ...toPrismaPage(query), orderBy: [{ status: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }] }
+  : toPrismaPage(query));
+
 export async function list(query) {
   const where = {};
   if (query.type) where.type = query.type;
@@ -92,7 +98,7 @@ export async function list(query) {
   const otherFilters = { ...where };
   delete otherFilters.type;
   const [[items, total], counts, typeCounts] = await Promise.all([
-    repository.findMany(where, toPrismaPage(query)), statusCounts(prisma.letter, where), repository.countByType(otherFilters),
+    repository.findMany(where, pageOf(query)), statusCounts(prisma.letter, where), repository.countByType(otherFilters),
   ]);
   return { items: await Promise.all(items.map(withDeliveryStatus)), meta: { ...pageMeta(query, total), statusCounts: counts, typeCounts } };
 }

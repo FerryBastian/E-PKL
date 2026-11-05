@@ -193,6 +193,24 @@ describe('penerimaan', () => {
     expect(other.body.meta).toMatchObject({ total: 0, typeCounts: { balasan: 2 } });
   });
 
+  it('urutan antrean menaruh surat yang masih perlu ditindak di atas, lintas halaman', async () => {
+    const ctx = await setup({ jumlah: 3, applicants: 3 });
+    const nomor = [];
+    for (const s of ctx.students) {
+      await schedule(ctx, s.id);
+      nomor.push((await accept(ctx, s.id)).body.data.letters[0].nomor);
+    }
+    const [lama, tengah, baru] = nomor;
+    await prisma.letter.update({ where: { nomor: lama }, data: { status: 'disetujui' } });
+    await prisma.letter.update({ where: { nomor: tengah }, data: { status: 'draft' } });
+
+    const list = async (query) => (await api().get(`/api/v1/letters?${query}`).set(auth(ctx.hrd.token))).body.data.map((l) => l.nomor);
+    expect(await list('sort=antrean')).toEqual([tengah, lama, baru]);
+    expect(await list('sort=antrean&limit=2')).toEqual([tengah, lama]);
+    expect(await list('sort=antrean&limit=2&page=2')).toEqual([baru]);
+    expect(await list('sort=-createdAt')).toEqual([baru, tengah, lama]);
+  });
+
   it('worker mengirim surat balasan sebagai lampiran PDF', async () => {
     const ctx = await setup();
     await schedule(ctx, ctx.students[0].id);

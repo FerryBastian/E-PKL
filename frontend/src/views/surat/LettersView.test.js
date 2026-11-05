@@ -41,6 +41,13 @@ beforeEach(() => {
   });
 });
 
+describe('urutan surat', () => {
+  it('surat yang perlu ditindak diminta di atas', async () => {
+    await open();
+    expect(listLetters).toHaveBeenCalledWith(expect.objectContaining({ sort: 'antrean' }));
+  });
+});
+
 describe('asal surat', () => {
   it('setiap surat menyebut dari mana asalnya', async () => {
     expect(asal(await open())).toEqual([
