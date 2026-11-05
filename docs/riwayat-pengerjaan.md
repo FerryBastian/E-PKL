@@ -30,6 +30,21 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-05: Absensi harian tampil per tanggal yang ditekan
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: di Aktivitas siswa semua tanggal langsung terlihat di tabel Absensi harian. Seharusnya rincian baru muncul saat salah satu tanggal ditekan.
+
+**Perubahan:**
+
+- `frontend/src/views/instansi/StudentActivityView.vue`, `StudentActivityView.test.js` (baru): setiap tanggal di Kalender kehadiran menjadi tombol, dan kartu Absensi harian hanya berisi tanggal, status, jam masuk, jam pulang, dan lost time hari yang ditekan. Sebelum ditekan kartu berisi petunjuk, dan tanggal tanpa catatan menjelaskan sebabnya. Menekan tanggal yang sama menutupnya, pilihan dilepas saat bulan atau siswa berganti, dan kartu dibawa ke layar seperlunya.
+- `docs/DESIGN.md`: aturan Kalender kehadiran dan Absensi harian.
+
+**Verifikasi:** `npm test` frontend: 274 lulus, 0 gagal (8 test baru, dibuktikan gagal terhadap versi lama); `eslint` bersih; `vite build` berhasil. Backend tidak berubah. Uji browser di salinan database dengan akun instansi dan HRD: tanggal Telat, Izin, Hadir, dan Libur menampilkan rinciannya masing-masing, menekan lagi menutupnya, Enter dan Spasi berjalan, dan ganti bulan melepas pilihan. Sesudah tanggal ditekan kartu terlihat utuh di 1920x1080, 1366x768, dan 375x740. Di 1366 sampai 320px tanpa overflow atau geser, termasuk tema gelap di 1366 dan 375px. Tidak ada respons 5xx; error konsol hanya 401 yang wajar di halaman Masuk.
+
+**Catatan:** tampilan ini dipakai bersama, jadi HRD, admin, dan Divisi di Rekap absensi ikut berubah dan tidak lagi melihat daftar semua hari sekaligus. Tombol tanggal di HP lebih sempit dari 44px (42px di 375px dan 34px di 320px) karena kalender tujuh kolom, tetapi tingginya 56px dan bersela 4px.
+
 ## 2026-11-05: Pengajuan PKL instansi menjadi tabel bernomor
 
 **Ruang lingkup:** frontend | docs

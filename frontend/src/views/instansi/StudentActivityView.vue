@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ChevronLeft from '@carbon/icons/es/chevron--left/20';
 import ChevronRight from '@carbon/icons/es/chevron--right/20';
@@ -32,7 +32,11 @@ async function load() {
     page.value = { state: error.status === 404 ? 'missing' : 'error', data: page.value.data, message: error.message };
   }
 }
-watch(() => [route.params.id, route.query.bulan], load, { immediate: true });
+const selectedDate = ref(null);
+watch(() => [route.params.id, route.query.bulan], () => {
+  selectedDate.value = null;
+  load();
+}, { immediate: true });
 
 const data = computed(() => page.value.data);
 const student = computed(() => data.value?.student);
@@ -101,6 +105,25 @@ const cellLabel = (c) => {
   const times = r.jamMasuk ? `, masuk ${clock(r.jamMasuk)}, pulang ${clock(r.jamPulang)}` : '';
   return `${longDate(c.date)}: ${statusLabel(r.status)}${times}`;
 };
+
+// Rincian harian hanya untuk tanggal yang ditekan. Pilihan dilepas saat bulan atau siswa berganti, lihat watcher di atas.
+// Kartunya bisa berada di bawah batas modal, jadi rincian dibawa ke layar supaya tekanan pengguna terlihat hasilnya.
+const dayCard = ref(null);
+watch(selectedDate, async (date) => {
+  if (!date) return;
+  await nextTick();
+  dayCard.value?.scrollIntoView?.({ block: 'nearest' });
+});
+const selected = computed(() => weeks.value.flat().find((c) => c?.date === selectedDate.value) ?? null);
+const selectedDetail = computed(() => {
+  const r = selected.value?.record;
+  if (!r) return [];
+  return [
+    { label: 'Masuk', value: clock(r.jamMasuk) },
+    { label: 'Pulang', value: clock(r.jamPulang) },
+    { label: 'Lost time', value: r.lostTimeMenit ? duration(r.lostTimeMenit) : '–' },
+  ];
+});
 
 const leaves = computed(() => [...(data.value?.leaves ?? [])].sort((a, b) => b.mulai.localeCompare(a.mulai)));
 const leaveDates = (l) => (l.mulai === l.selesai ? formatDate(l.mulai) : formatPeriod(l.mulai, l.selesai));
@@ -317,13 +340,19 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
                     <td
                       v-for="(c, j) in week"
                       :key="j"
-                      class="h-14 rounded-md p-1 align-top md:h-16 md:p-1.5"
-                      :class="[
-                        !c ? '' : c.record ? TONE_CELL[c.record.status] : c.weekend ? 'bg-permukaan-2/60 text-teks-samar' : 'text-teks-samar',
-                        c?.isToday ? 'ring-2 ring-inset ring-tautan' : '',
-                      ]"
+                      class="p-0 align-top"
                     >
-                      <template v-if="c">
+                      <button
+                        v-if="c"
+                        type="button"
+                        class="block h-14 w-full cursor-pointer rounded-md p-1 text-left transition-shadow duration-150 hover:ring-2 hover:ring-inset hover:ring-garis-kuat md:h-16 md:p-1.5"
+                        :class="[
+                          c.record ? TONE_CELL[c.record.status] : c.weekend ? 'bg-permukaan-2/60 text-teks-samar' : 'text-teks-samar',
+                          selectedDate === c.date ? 'ring-[3px] ring-inset ring-teks hover:ring-teks' : c.isToday ? 'ring-2 ring-inset ring-tautan' : '',
+                        ]"
+                        :aria-pressed="selectedDate === c.date ? 'true' : 'false'"
+                        @click="selectedDate = selectedDate === c.date ? null : c.date"
+                      >
                         <span class="sr-only">{{ cellLabel(c) }}</span>
                         <span
                           aria-hidden="true"
@@ -335,7 +364,7 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
                             class="truncate text-xs font-semibold"
                           >{{ SHORT[c.record.status] }}</span>
                         </span>
-                      </template>
+                      </button>
                     </td>
                   </tr>
                 </tbody>
@@ -367,10 +396,11 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
             </div>
           </section>
 
-          <!-- Rincian absensi harian, terbaru di atas. -->
+          <!-- Rincian satu hari yang ditekan di kalender, karena kalender sudah menunjukkan status semua hari. -->
           <section
+            ref="dayCard"
             aria-labelledby="judul-absensi"
-            class="rounded-lg border border-garis bg-permukaan"
+            class="scroll-mb-4 rounded-lg border border-garis bg-permukaan"
           >
             <h2
               id="judul-absensi"
@@ -378,78 +408,49 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
             >
               Absensi harian
             </h2>
-            <p
-              v-if="!data.attendance.length"
-              class="px-4 py-4 text-base text-teks-lembut md:px-6"
-            >
-              Belum ada catatan absensi di bulan ini.
-            </p>
-            <div
-              v-else
-              class="max-h-[28rem] overflow-y-auto"
-            >
-              <table class="w-full text-sm">
-                <thead class="sticky top-0 bg-permukaan-2 text-left text-teks-lembut">
-                  <tr>
-                    <th
-                      scope="col"
-                      class="px-4 py-2 font-medium md:px-6"
-                    >
-                      Tanggal
-                    </th>
-                    <th
-                      scope="col"
-                      class="px-2 py-2 font-medium"
-                    >
-                      Status
-                    </th>
-                    <th
-                      scope="col"
-                      class="px-2 py-2 font-medium max-sm:hidden"
-                    >
-                      Masuk
-                    </th>
-                    <th
-                      scope="col"
-                      class="px-2 py-2 font-medium max-sm:hidden"
-                    >
-                      Pulang
-                    </th>
-                    <th
-                      scope="col"
-                      class="px-4 py-2 text-right font-medium md:px-6"
-                    >
-                      Lost time
-                    </th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-garis">
-                  <tr
-                    v-for="a in [...data.attendance].reverse()"
-                    :key="a.tanggal"
+            <div aria-live="polite">
+              <div
+                v-if="selected"
+                class="flex flex-col gap-3 px-4 py-4 md:px-6"
+              >
+                <div class="flex flex-wrap items-center gap-3">
+                  <p class="text-base font-medium text-teks">
+                    {{ longDate(selected.date) }}
+                  </p>
+                  <StatusChip
+                    v-if="selected.record"
+                    :value="selected.record.status"
+                  />
+                </div>
+                <dl
+                  v-if="selected.record"
+                  class="grid grid-cols-3 gap-4"
+                >
+                  <div
+                    v-for="item in selectedDetail"
+                    :key="item.label"
                   >
-                    <td class="px-4 py-2.5 md:px-6">
-                      {{ longDate(a.tanggal) }}
-                      <span class="block tabular-nums text-teks-lembut sm:hidden">{{ a.jamMasuk ? `${clock(a.jamMasuk)}–${clock(a.jamPulang)}` : '' }}</span>
-                    </td>
-                    <td class="px-2 py-2.5">
-                      <StatusChip :value="a.status" />
-                    </td>
-                    <td class="px-2 py-2.5 tabular-nums max-sm:hidden">
-                      {{ clock(a.jamMasuk) }}
-                    </td>
-                    <td class="px-2 py-2.5 tabular-nums max-sm:hidden">
-                      {{ clock(a.jamPulang) }}
-                    </td>
-                    <td
-                      class="px-4 py-2.5 text-right tabular-nums md:px-6"
-                      :class="a.lostTimeMenit ? 'text-teks' : 'text-teks-samar'"
-                    >
-                      {{ a.lostTimeMenit ? duration(a.lostTimeMenit) : '–' }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                    <dt class="text-sm text-teks-lembut">
+                      {{ item.label }}
+                    </dt>
+                    <dd class="text-base tabular-nums text-teks">
+                      {{ item.value }}
+                    </dd>
+                  </div>
+                </dl>
+                <p
+                  v-else
+                  class="text-base text-teks-lembut"
+                >
+                  {{ selected.note }}
+                </p>
+              </div>
+              <p
+                v-else
+                class="px-4 py-4 text-base text-teks-lembut md:px-6"
+              >
+                {{ data.attendance.length ? 'Tekan tanggal di kalender untuk melihat jam masuk, jam pulang, dan lost time.' : 'Belum ada catatan absensi di bulan ini.' }}
+              </p>
             </div>
           </section>
         </div>

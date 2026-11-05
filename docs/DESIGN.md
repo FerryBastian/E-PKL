@@ -264,10 +264,10 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
     - Di bawahnya dua kolom mulai 1280px (3:2). Kiri: Kalender kehadiran dan Absensi harian. Kanan: Penilaian dan Izin dan sakit.
   - Kalender kehadiran:
     - Tabel bulan dengan minggu mulai Senin. Sel hari berlatar pasangan warna status (hadir `sukses`, terlambat `warn`, tidak hadir `bahaya`, izin/sakit/cuti `info`) dan selalu memuat singkatan teks (Hadir, Telat, Absen, Izin, Sakit, Cuti), jadi warna bukan satu-satunya penanda.
-    - Akhir pekan `permukaan-2`; hari ini diberi cincin `tautan`.
+    - Akhir pekan `permukaan-2`; hari ini diberi cincin `tautan`. Setiap tanggal berupa tombol; tanggal terpilih diberi cincin `teks` 3px.
     - Setiap sel punya teks pembaca layar lengkap ("Senin, 3 November: Terlambat, masuk 08.25, pulang 16.10").
     - Keterangan warna di bawah tabel.
-  - Absensi harian: tabel terbaru di atas, digulir di dalam kartu (maks. 448px), kepala tabel menempel. Di HP kolom Masuk/Pulang dilipat ke bawah tanggal.
+  - Absensi harian (keputusan pengguna, 2026-11-05): kalender sudah menunjukkan status semua hari, jadi kartu ini hanya berisi rincian satu hari yang ditekan: tanggal, status, jam masuk, jam pulang, dan lost time. Tanggal tanpa catatan menjelaskan sebabnya. Sebelum ada yang ditekan, kartu berisi petunjuk. Menekan tanggal yang sama menutupnya, dan pilihan dilepas saat bulan atau siswa berganti. Saat tanggal ditekan, kartu dibawa ke layar seperlunya, karena bisa berada di bawah batas modal. Berlaku juga di Rekap absensi untuk HRD, admin, dan Divisi.
   - Penilaian: nilai akhir di kotak `permukaan-2` ("Keluar setelah PKL selesai" bila belum ada), aspek penilaian terakhir dengan batang nilai, lalu rata-rata tiap penilaian sebelumnya.
   - Izin dan sakit: daftar tanggal, alasan, status persetujuan, dan chip jenis.
   - Keadaan: memuat ("Mengambil data siswa dari DBIS…"), DBIS gagal (pesan dan Coba lagi; data bulan sebelumnya tetap terlihat), belum tersambung di mode manual (InlineAlert info), dan siswa tidak ditemukan.
