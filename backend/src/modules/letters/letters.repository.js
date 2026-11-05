@@ -19,6 +19,11 @@ export const findMany = async (where, page) => {
   const [rows, total] = await prisma.$transaction([prisma.letter.findMany({ where, ...page, include }), prisma.letter.count({ where })]);
   return [rows.map(toLetter), total];
 };
+// Jumlah per jenis untuk filter Asal surat. Setiap jenis punya satu asal, jadi tidak perlu kolom asal tersendiri.
+export const countByType = async (where) => {
+  const rows = await prisma.letter.groupBy({ by: ['type'], where, _count: { _all: true } });
+  return Object.fromEntries(rows.map((row) => [row.type, row._count._all]));
+};
 export const findByParticipant = async (participantId) => (await prisma.letter.findMany({ where: { participantId }, include, orderBy: { id: 'asc' } })).map(toLetter);
 // Status pengiriman dibaca dari outbox, karena worker yang benar-benar mengirim.
 export const outboxStatus = (ids) => prisma.notificationOutbox.findMany({ where: { id: { in: ids } }, select: { id: true, status: true, sentAt: true, lastError: true } });

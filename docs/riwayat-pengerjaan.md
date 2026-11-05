@@ -30,6 +30,36 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-05: Pengajuan PKL instansi menjadi tabel bernomor
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** laporan pengguna: halaman Pengajuan PKL seharusnya berbentuk tabel dan belum punya nomor. Halaman ini satu-satunya daftar pengajuan yang masih memakai daftar baris tanpa nomor, padahal DESIGN mewajibkan nomor baris di semua daftar.
+
+**Perubahan:**
+
+- `frontend/src/views/instansi/InstitutionApplicationsView.vue`, `InstitutionApplicationsView.test.js` (baru): mulai 768px berupa tabel dengan kolom No, Nomor, Penempatan, Siswa, Status siswa, dan Diajukan, dengan nama pengaju di bawah tanggal supaya tabel tidak perlu digeser di lebar laptop. Di HP berupa kartu bernomor. Nomor berlanjut antarhalaman, dan menekan baris membuka detail. Selnya lebih lega dari tabel HRD (`py-4 px-4`, teks `text-base`) setelah pengguna menilai tabelnya terlalu sempit, karena pengguna instansi tidak perlu kepadatan seperti HRD.
+- `docs/DESIGN.md`: Pengajuan PKL masuk daftar nomor baris, isi tabnya disesuaikan, dan ukuran sel tabel lega ditambahkan.
+
+**Verifikasi:** `npm test` frontend: 266 lulus, 0 gagal (5 test baru, gagal dulu sebelum diterapkan); `eslint` bersih; `vite build` berhasil. Backend tidak berubah. Uji browser di salinan database dengan akun instansi: 3 pengajuan tampil dengan nomor 1 sampai 3, menekan baris membuka modal detail, Escape menutupnya, Enter pada nomor registrasi membuka detail, dan pencarian kosong dengan Hapus pencarian berjalan. Di 1920 sampai 768px tabel enam kolom tanpa geser dengan tinggi baris 77 sampai 89px, di 767 sampai 320px kartu, tanpa overflow, termasuk tema gelap di 1024 dan 375px. Tidak ada error konsol atau respons 5xx. Nomor di halaman kedua hanya diuji lewat test otomatis, karena data dev belum sampai dua halaman.
+
+## 2026-11-05: Asal surat di halaman Surat
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: halaman Surat perlu menunjukkan surat itu berasal dari mana, misalnya dari pendaftaran atau yang lain, supaya pengguna tidak bingung.
+
+**Perubahan:**
+
+- `frontend/src/lib/status.js`: `letterOrigins`, peta jenis surat ke asalnya.
+- `frontend/src/views/surat/LettersView.vue`, `LettersView.test.js` (baru): filter Asal surat berisi jumlahnya (Pendaftaran, Perpanjangan, Pengembalian peserta, Detail peserta, Permohonan HRD) menggantikan dropdown Jenis surat, dan setiap baris menyebut asalnya. Surat dari pendaftaran menyertakan nomor registrasi. Kolom kiri baris boleh menyusut dan tombol Lihat PDF tidak, supaya tombol tetap satu baris.
+- `backend/src/modules/letters/letters.service.js`, `letters.repository.js`, `backend/tests/selection.test.js`: `GET /letters` menambah `meta.typeCounts`.
+- `docs/DESIGN.md`, `docs/api.md`: disesuaikan.
+
+**Verifikasi:** `npm test` backend: 235 lulus, 0 gagal (1 test diperluas, gagal dulu sebelum diterapkan); `npm test` frontend: 261 lulus, 0 gagal (4 test baru, dibuktikan gagal terhadap versi lama `LettersView.vue`); `eslint` bersih di kedua sisi; `vite build` berhasil. Uji browser di salinan database: kelima asal menyaring `jenis` yang benar dengan jumlah baris sama dengan jumlah di tab, jumlah asal mengikuti filter status, pencarian kosong dan Hapus filter berjalan, dan Enter di tab berjalan. Di 1440 sampai 320px tanpa overflow halaman, nomor registrasi tidak terpatah, dan Lihat PDF tetap satu baris; tema gelap dicek di 1024 dan 375px. Tidak ada error konsol atau respons 5xx.
+
+**Catatan:** tidak ada migration. Setiap jenis surat punya satu asal, jadi filter Asal tetap memakai query `jenis`. Bila kelak satu jenis surat bisa datang dari dua jalur, perlu kolom asal tersendiri. Baris Asal belum menjadi tautan ke sumbernya.
+
 ## 2026-11-05: Pita ringkasan di beranda Divisi
 
 **Ruang lingkup:** frontend | docs

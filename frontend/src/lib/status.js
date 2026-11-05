@@ -83,6 +83,14 @@ export const proposalSteps = ['draft', 'review_internal', 'dikirim', 'direspons'
 export const letterTypeLabels = {
   permohonan: 'Permohonan', balasan: 'Balasan', pengembalian: 'Pengembalian', keterangan_pkl: 'Keterangan PKL', perpanjangan: 'Perpanjangan',
 };
+// Setiap jenis surat punya satu asal. Urutannya mengikuti alur: pendaftaran, masa PKL, lalu surat yang dibuat HRD.
+export const letterOrigins = {
+  balasan: { label: 'Pendaftaran', note: 'otomatis saat pelamar diterima' },
+  perpanjangan: { label: 'Perpanjangan', note: 'otomatis saat perpanjangan disetujui' },
+  pengembalian: { label: 'Pengembalian peserta', note: 'draft otomatis saat peserta dikembalikan' },
+  keterangan_pkl: { label: 'Detail peserta', note: 'dibuat HRD' },
+  permohonan: { label: 'Permohonan HRD', note: 'dibuat HRD di halaman ini' },
+};
 export const sourceLabels = { sekolah: 'Diajukan sekolah', siswa: 'Siswa mandiri' };
 
 export const requestTypeLabels = { rutin: 'Rutin', tambahan: 'Tambahan' };

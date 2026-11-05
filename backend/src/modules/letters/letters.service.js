@@ -89,8 +89,12 @@ export async function list(query) {
       { school: { name: { contains: query.search, mode: 'insensitive' } } },
     ];
   }
-  const [[items, total], counts] = await Promise.all([repository.findMany(where, toPrismaPage(query)), statusCounts(prisma.letter, where)]);
-  return { items: await Promise.all(items.map(withDeliveryStatus)), meta: { ...pageMeta(query, total), statusCounts: counts } };
+  const otherFilters = { ...where };
+  delete otherFilters.type;
+  const [[items, total], counts, typeCounts] = await Promise.all([
+    repository.findMany(where, toPrismaPage(query)), statusCounts(prisma.letter, where), repository.countByType(otherFilters),
+  ]);
+  return { items: await Promise.all(items.map(withDeliveryStatus)), meta: { ...pageMeta(query, total), statusCounts: counts, typeCounts } };
 }
 
 export async function get(id) {

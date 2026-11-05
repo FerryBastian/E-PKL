@@ -185,6 +185,12 @@ describe('penerimaan', () => {
     const letters = await api().get('/api/v1/letters?type=balasan').set(auth(ctx.hrd.token));
     expect(letters.body.meta.total).toBe(2);
     expect(letters.body.data[0].deliveries[0].status).toBe('pending');
+    // Jumlah per jenis untuk filter Asal surat: mengabaikan filter jenis, tetapi mengikuti filter lain.
+    expect(letters.body.meta.typeCounts).toEqual({ balasan: 2 });
+    const drafts = await api().get('/api/v1/letters?status=draft').set(auth(ctx.hrd.token));
+    expect(drafts.body.meta.typeCounts).toEqual({});
+    const other = await api().get('/api/v1/letters?type=permohonan').set(auth(ctx.hrd.token));
+    expect(other.body.meta).toMatchObject({ total: 0, typeCounts: { balasan: 2 } });
   });
 
   it('worker mengirim surat balasan sebagai lampiran PDF', async () => {

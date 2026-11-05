@@ -1,4 +1,5 @@
 <script setup>
+import { useRouter } from 'vue-router';
 import { listApplications } from '../../api/applications';
 import ApplicationTabs from '../../components/ApplicationTabs.vue';
 import DetailOutlet from '../../components/DetailOutlet.vue';
@@ -10,14 +11,18 @@ import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate } from '../../lib/format';
+import { openRow } from '../../lib/row-link';
 import { useUrlList } from '../../lib/use-url-list';
 
 // Pengajuan PKL milik instansi akun ini (instruksi bagian 4). Semua akun dari instansi yang sama melihat daftar yang
 // sama. Pengajuan baru dibuat dari tab Lowongan dibuka (tombol Daftar), bukan dari daftar ini.
-const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
+const router = useRouter();
+const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ search, page, limit, sort }) => listApplications({ search, page, limit, sort }),
   { params: { search: 'cari' }, sort: '-submittedAt' },
 );
+
+const place = (app) => [app.request.division.name, app.request.workshop?.name].filter(Boolean).join(', ');
 
 // Ringkasan status siswa dalam satu pengajuan, mis. "2 Pengajuan Masuk, 1 Interview".
 function statusCounts(students) {
@@ -79,21 +84,25 @@ function statusCounts(students) {
         </RouterLink>
       </StateMessage>
       <template v-else>
-        <ul class="divide-y divide-garis">
+        <ul class="divide-y divide-garis md:hidden">
           <li
-            v-for="app in list.items"
+            v-for="(app, i) in list.items"
             :key="app.id"
           >
             <RouterLink
               :to="{ name: 'pendaftaran-detail', params: { id: app.id } }"
-              class="flex flex-col gap-2 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:gap-4 md:px-6"
+              class="relative flex flex-col gap-2 py-4 pr-4 pl-12 hover:bg-permukaan-2"
             >
-              <span class="flex-1">
+              <span
+                class="absolute left-4 top-4 text-sm tabular-nums text-teks-samar"
+                aria-hidden="true"
+              >{{ offset + i + 1 }}</span>
+              <span>
                 <span class="block font-mono text-sm text-tautan">{{ app.noRegistrasi }}</span>
-                <span class="block font-medium text-teks">{{ app.request.division.name }}<template v-if="app.request.workshop">, {{ app.request.workshop.name }}</template></span>
+                <span class="block font-medium text-teks">{{ place(app) }}</span>
                 <span class="block text-sm tabular-nums text-teks-lembut">{{ app.students.length }} siswa, diajukan {{ formatDate(app.submittedAt) }} oleh {{ app.contactName }}</span>
               </span>
-              <span class="flex flex-wrap gap-2 md:justify-end">
+              <span class="flex flex-wrap gap-2">
                 <span
                   v-for="[status, count] in statusCounts(app.students)"
                   :key="status"
@@ -105,6 +114,92 @@ function statusCounts(students) {
             </RouterLink>
           </li>
         </ul>
+
+        <div class="hidden overflow-x-auto md:block">
+          <table class="w-full text-left text-base">
+            <thead class="bg-permukaan-2 text-sm text-teks-lembut">
+              <tr>
+                <th
+                  scope="col"
+                  class="w-16 py-3 pl-6 pr-4 text-right font-medium"
+                >
+                  No
+                </th>
+                <th
+                  scope="col"
+                  class="px-4 py-3 font-medium"
+                >
+                  Nomor
+                </th>
+                <th
+                  scope="col"
+                  class="px-4 py-3 font-medium"
+                >
+                  Penempatan
+                </th>
+                <th
+                  scope="col"
+                  class="px-4 py-3 text-right font-medium"
+                >
+                  Siswa
+                </th>
+                <th
+                  scope="col"
+                  class="px-4 py-3 font-medium"
+                >
+                  Status siswa
+                </th>
+                <th
+                  scope="col"
+                  class="py-3 pl-4 pr-6 font-medium"
+                >
+                  Diajukan
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-garis">
+              <tr
+                v-for="(app, i) in list.items"
+                :key="app.id"
+                class="cursor-pointer align-top hover:bg-permukaan-2"
+                @click="openRow($event, () => router.push({ name: 'pendaftaran-detail', params: { id: app.id } }))"
+              >
+                <td class="py-4 pl-6 pr-4 text-right tabular-nums text-teks-lembut">
+                  {{ offset + i + 1 }}
+                </td>
+                <td class="whitespace-nowrap px-4 py-4">
+                  <RouterLink
+                    :to="{ name: 'pendaftaran-detail', params: { id: app.id } }"
+                    class="font-mono text-tautan underline-offset-2 hover:underline"
+                  >
+                    {{ app.noRegistrasi }}
+                  </RouterLink>
+                </td>
+                <td class="px-4 py-4 text-teks">
+                  {{ place(app) }}
+                </td>
+                <td class="px-4 py-4 text-right tabular-nums text-teks">
+                  {{ app.students.length }}
+                </td>
+                <td class="px-4 py-4">
+                  <span class="flex flex-wrap gap-2">
+                    <span
+                      v-for="[status, count] in statusCounts(app.students)"
+                      :key="status"
+                      class="inline-flex items-center gap-1 tabular-nums text-teks-lembut"
+                    >
+                      {{ count }} <StatusChip :value="status" />
+                    </span>
+                  </span>
+                </td>
+                <td class="py-4 pl-4 pr-6">
+                  <span class="block whitespace-nowrap tabular-nums text-teks">{{ formatDate(app.submittedAt) }}</span>
+                  <span class="block text-sm text-teks-lembut">{{ app.contactName }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <ListPager
           :page="filters.page"
           :page-count="pageCount"

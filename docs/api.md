@@ -162,7 +162,7 @@ Tautan data diri dikirim otomatis saat pelamar diterima (`settings.data_form_ttl
 | `POST /letters/bulk/approve-send` | admin, hrd | Body `{ ids (1-50, unik) }`. Draft disetujui lalu dikirim; Disetujui langsung dikirim. Tiap surat diproses terpisah; Draft yang gagal dikirim tetap Disetujui. Respons `{ berhasil: [id], gagal: [{ id, nomor, message }] }` |
 | `POST /letters/:id/approve` | admin, hrd | Draft → Disetujui |
 | `POST /letters/:id/send` | admin, hrd | Disetujui → Terkirim. Penerima: kontak sekolah (permohonan); peserta dan kontak sekolah/pemohon (surat tentang peserta). Tanpa email kontak → `NO_RECIPIENT` |
-| `GET /letters` | admin, hrd | Filter tambahan `status, participantId` |
+| `GET /letters` | admin, hrd | Filter tambahan `status, participantId`. `meta.typeCounts` berisi jumlah per jenis dengan filter yang sama, kecuali filter jenis, untuk filter Asal surat |
 
 ## Endpoint Fase 8
 

@@ -20,19 +20,16 @@ import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
 import { formatDate } from '../../lib/format';
-import { letterTypeLabels } from '../../lib/status';
+import { letterOrigins, letterTypeLabels } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 
 const toast = useToastStore();
 const statusOptions = [{ value: 'draft', label: 'Draft' }, { value: 'disetujui', label: 'Disetujui' }, { value: 'terkirim', label: 'Terkirim' }];
-const typeOptions = [{ value: '', label: 'Semua jenis' }, ...Object.entries(letterTypeLabels).map(([value, label]) => ({ value, label }))];
+const originOptions = Object.entries(letterOrigins).map(([value, { label }]) => ({ value, label }));
 const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ type, status, search, page, limit }) => listLetters({ type, status, search, page, limit, sort: '-createdAt' }),
   { params: { type: 'jenis', status: 'status', search: 'cari' } },
 );
-const activeFilters = computed(() => (filters.value.type
-  ? [{ key: 'type', label: letterTypeLabels[filters.value.type] ?? 'Jenis surat terpilih' }]
-  : []));
 
 // Setujui dan kirim beberapa surat sekaligus. Hanya Draft dan Disetujui yang bisa dicentang; pilihan dilepas saat
 // barisnya tidak tampil lagi (pindah halaman, filter, atau surat sudah terkirim).
@@ -144,34 +141,33 @@ const files = useFilePreviewStore();
       aria-label="Daftar surat"
       class="rounded-lg border border-garis bg-permukaan"
     >
-      <StatusTabs
-        :model-value="filters.status"
-        :options="statusOptions"
-        :counts="list.meta?.statusCounts"
-        label="Saring menurut status"
-        class="border-b border-garis"
-        @update:model-value="apply({ status: $event })"
-      />
+      <div class="flex flex-col border-b border-garis sm:flex-row sm:items-center">
+        <span class="px-4 pt-2 text-sm text-teks-lembut sm:w-24 sm:shrink-0 sm:pr-0 sm:pt-0 md:pl-6">Status</span>
+        <StatusTabs
+          :model-value="filters.status"
+          :options="statusOptions"
+          :counts="list.meta?.statusCounts"
+          label="Saring menurut status"
+          class="min-w-0 flex-1"
+          @update:model-value="apply({ status: $event })"
+        />
+      </div>
+      <div class="flex flex-col border-b border-garis sm:flex-row sm:items-center">
+        <span class="px-4 pt-2 text-sm text-teks-lembut sm:w-24 sm:shrink-0 sm:pr-0 sm:pt-0 md:pl-6">Asal surat</span>
+        <StatusTabs
+          :model-value="filters.type"
+          :options="originOptions"
+          :counts="list.meta?.typeCounts"
+          label="Saring menurut asal surat"
+          class="min-w-0 flex-1 md:flex-wrap"
+          @update:model-value="apply({ type: $event })"
+        />
+      </div>
       <ListToolbar
         :search="filters.search"
         search-label="Cari nomor, peserta, atau sekolah"
-        :active="activeFilters"
         @update:search="apply({ search: $event })"
-        @remove="apply({ [$event]: '' })"
-        @clear="apply({ type: '' })"
-      >
-        <BaseField
-          v-slot="field"
-          label="Jenis surat"
-        >
-          <SelectInput
-            :id="field.id"
-            :model-value="filters.type"
-            :options="typeOptions"
-            @update:model-value="apply({ type: $event })"
-          />
-        </BaseField>
-      </ListToolbar>
+      />
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
@@ -257,10 +253,17 @@ const files = useFilePreviewStore();
               :class="pendingRows.length ? 'left-12 md:left-14' : 'left-4 md:left-6'"
               aria-hidden="true"
             >{{ offset + i + 1 }}</span>
-            <div class="flex flex-1 flex-col gap-0.5">
+            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="font-mono text-sm text-teks">{{ letter.nomor }}</span>
               <span class="text-sm text-teks">
                 {{ letterTypeLabels[letter.type] }}<template v-if="letter.participant">, {{ letter.participant.nama }} ({{ letter.participant.kodePeserta }})</template>
+              </span>
+              <span
+                data-asal
+                class="text-sm text-teks-lembut"
+              >
+                <!-- Surat dari pendaftaran menyebut nomor registrasinya, nomor yang dipakai HRD dan sekolah saat saling menghubungi. -->
+                Asal: {{ letterOrigins[letter.type].label }}<template v-if="letter.application">{{ ' ' }}<span class="whitespace-nowrap font-mono">{{ letter.application.noRegistrasi }}</span></template>, {{ letterOrigins[letter.type].note }}
               </span>
               <span class="text-sm tabular-nums text-teks-lembut">{{ letter.school?.name }}, {{ formatDate(letter.tanggal) }}</span>
             </div>
@@ -297,6 +300,7 @@ const files = useFilePreviewStore();
             <BaseButton
               variant="secondary"
               compact
+              class="shrink-0"
               @click="files.openFile(letter.file)"
             >
               <AppIcon :icon="View" />
