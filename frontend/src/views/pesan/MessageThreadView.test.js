@@ -87,6 +87,21 @@ describe('centang status di chat', () => {
   });
 });
 
+describe('catatan ditandai ditangani', () => {
+  afterEach(() => vi.resetAllMocks());
+  const marked = { handledAt: '2026-11-04T02:00:00.000Z', handler: hrd };
+
+  it('tampil selama percakapan masih ditangani', async () => {
+    getThread.mockResolvedValue(chat({ ...marked, status: 'ditangani' }));
+    expect((await open(hrd)).text()).toContain('Ditandai ditangani oleh Bu HRD');
+  });
+
+  it('hilang saat instansi mengirim pesan baru, walau waktu tandanya tetap tersimpan', async () => {
+    getThread.mockResolvedValue(chat({ ...marked, status: 'menunggu_hrd' }));
+    expect((await open(hrd)).text()).not.toContain('Ditandai ditangani');
+  });
+});
+
 describe('pembaruan lewat SSE', () => {
   afterEach(() => {
     setVisibility('visible');

@@ -475,7 +475,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
       >
         <p class="text-base text-teks">
           Undangan berisi tanggal, jam, dan tautan Zoom dikirim ke {{ a?.email }}.<template v-if="scheduled">
-            Jadwal sebelumnya ditandai Dijadwal Ulang.
+            Jadwal sebelumnya ditutup.
           </template>
         </p>
         <InlineAlert

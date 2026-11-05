@@ -520,7 +520,7 @@ async function markHandled() {
             </span>
           </div>
           <p
-            v-if="isStaff && t.handledAt"
+            v-if="isStaff && t.status === 'ditangani' && t.handledAt"
             class="mt-4 self-center rounded-sm bg-permukaan-2 px-2.5 py-1 text-center text-xs text-teks-lembut"
           >
             Ditandai ditangani oleh {{ t.handler?.name ?? 'HRD' }}, {{ formatDateTime(t.handledAt) }}.

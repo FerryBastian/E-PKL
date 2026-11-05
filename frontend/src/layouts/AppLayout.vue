@@ -24,6 +24,8 @@ const title = computed(() => route.meta.title || 'E-PKL');
 const showBack = computed(() => showsBack(route, auth.user?.role, arrivedFromPage.value));
 // Mulai 1024px daftar dan chat tampil berdampingan, jadi chat yang dibuka dari daftarnya tidak perlu kembali ke mana pun.
 const backOnNarrowOnly = computed(() => route.name === 'pesan-instansi-detail' && !arrivedFromPage.value);
+// Di layar sempit tombol Kembali dan pengalih peran menyisakan terlalu sedikit lebar untuk judul, jadi kata Menu mengalah.
+const crowded = computed(() => showBack.value || Boolean(auth.user?.roleSwitch));
 
 // Laci memakai <dialog> supaya fokus terkunci, Escape menutup, dan fokus kembali ke tombol Menu.
 const drawer = ref(null);
@@ -67,14 +69,14 @@ watch(() => route.fullPath, closeDrawer);
       class="transition-[padding] duration-150 motion-reduce:transition-none"
       :class="sidebar.collapsed ? 'lg:pl-18' : 'lg:pl-64'"
     >
-      <header class="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-garis bg-permukaan px-2 md:px-4 lg:px-8">
+      <header class="sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-garis bg-permukaan px-2 sm:gap-2 md:px-4 lg:px-8">
         <button
           type="button"
           class="inline-flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-teks hover:bg-permukaan-2 lg:hidden"
           @click="openDrawer"
         >
           <AppIcon :icon="Menu" />
-          Menu
+          <span :class="{ 'max-sm:sr-only': crowded }">Menu</span>
           <span
             v-if="inbox.count"
             class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primer px-1 text-xs font-bold tabular-nums text-di-primer"
@@ -88,7 +90,7 @@ watch(() => route.fullPath, closeDrawer);
           :class="{ 'lg:hidden': backOnNarrowOnly }"
         />
         <!-- Di HP bilah atas memuat Menu, Kembali, dan beberapa ikon, jadi judul boleh dua baris alih-alih terpotong. -->
-        <h1 class="min-w-0 flex-1 text-lg font-bold leading-tight max-md:line-clamp-2 md:truncate md:text-2xl">
+        <h1 class="min-w-0 flex-1 text-lg font-bold leading-tight max-md:line-clamp-2 max-md:wrap-anywhere md:truncate md:text-2xl">
           {{ title }}
         </h1>
         <ChatAlert />

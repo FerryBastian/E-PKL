@@ -17,4 +17,8 @@ describe('status', () => {
     expect(statusTone('draft')).toBe('netral');
     expect(statusLabel('tidak_dikenal')).toBe('tidak_dikenal');
   });
+
+  it('jadwal interview yang tidak terpakai ditulis ditutup, karena tidak selalu berarti diganti', () => {
+    expect([statusLabel('dijadwal_ulang'), statusTone('dijadwal_ulang')]).toEqual(['Jadwal Ditutup', 'netral']);
+  });
 });

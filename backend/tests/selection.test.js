@@ -97,6 +97,16 @@ describe('interview', () => {
 });
 
 describe('penerimaan', () => {
+  it('kehadiran interview yang sudah dicatat tidak berubah saat pelamar diterima', async () => {
+    const ctx = await setup();
+    const id = ctx.students[0].id;
+    const { body } = await schedule(ctx, id);
+    await api().patch(`/api/v1/interviews/${body.data.interviews[0].id}`).set(auth(ctx.hrd.token)).send({ status: 'hadir' });
+
+    const res = await accept(ctx, id);
+    expect(res.body.data.interviews.map((i) => i.status)).toEqual(['hadir']);
+  });
+
   it('membuat peserta, menandai kuota terpenuhi, dan mengirim surat balasan bernomor', async () => {
     const ctx = await setup({ jumlah: 1 });
     const id = ctx.students[0].id;
@@ -113,6 +123,9 @@ describe('penerimaan', () => {
     // Lowongan yang sudah terisi penuh hilang dari portal publik, termasuk halaman detailnya.
     expect((await api().get('/api/v1/public/quotas')).body.data.map((q) => q.id)).not.toContain(ctx.quota.id);
     expect((await api().get(`/api/v1/public/quotas/${ctx.quota.id}`)).status).toBe(404);
+
+    // Jadwal yang belum dicatat kehadirannya tidak boleh tetap terbuka setelah pelamar diterima.
+    expect(res.body.data.interviews.map((i) => i.status)).toEqual(['dijadwal_ulang']);
 
     const [letter] = res.body.data.letters;
     expect(letter).toMatchObject({ type: 'balasan', nomor: `001/BLS/PKL-HRD/${ROMAN}/${YEAR}`, status: 'terkirim' });

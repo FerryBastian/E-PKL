@@ -30,6 +30,81 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-05: Label jadwal interview yang ditutup dan data Yoga Mahendra dirapikan
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** keputusan diserahkan pengguna. Status `dijadwal_ulang` kini juga dipakai untuk pelamar yang diterima atau ditolak, jadi label "Dijadwal Ulang" menyesatkan, dan data lama perlu mengikuti perbaikan penerimaan pelamar.
+
+**Perubahan:**
+
+- `frontend/src/lib/status.js` dan testnya: label `dijadwal_ulang` menjadi Jadwal Ditutup dengan nada netral. Nilai di database dan API tidak berubah.
+- `frontend/src/views/seleksi/ApplicantDetailView.vue`: kalimat di dialog jadwal ulang disesuaikan.
+- Database dev `pkl_db`: interview id 16 milik Yoga Mahendra (Diterima) dari `dijadwalkan` menjadi `dijadwal_ulang`, langsung lewat SQL sehingga tidak tercatat di Audit log.
+
+**Verifikasi:** `npm test` frontend: 249 lulus, 0 gagal (1 test baru, gagal dulu sebelum diterapkan); `eslint` bersih; `vite build` berhasil. Query baca sesudahnya: satu-satunya jadwal `dijadwalkan` adalah id 20 milik pelamar yang masih Interview. Label belum dicek lewat browser.
+
+**Catatan:** untuk mengembalikan data, ubah status interview id 16 menjadi `dijadwalkan`.
+
+## 2026-11-05: Catatan ditangani, jadwal interview saat diterima, dan judul di HP
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** butir 3, 4, dan 5 dari audit 2026-11-04, atas persetujuan pengguna. Butir 1 dan 2 dibatalkan pengguna: chat dan pelamar yang dicurigai sebagai data uji adalah percakapan pengguna dengan klien, jadi tidak disentuh.
+
+**Perubahan:**
+
+- `frontend/src/views/pesan/MessageThreadView.vue` dan testnya: catatan "Ditandai ditangani" hanya tampil selama percakapan berstatus `ditangani`.
+- `backend/src/modules/applications/applicants.service.js`, `backend/tests/selection.test.js`: menerima pelamar mengubah jadwal yang masih `dijadwalkan` menjadi `dijadwal_ulang`, sama seperti saat ditolak. Kehadiran yang sudah dicatat tidak berubah.
+- `frontend/src/layouts/AppLayout.vue`, `frontend/src/components/UserMenu.vue`: di bawah 640px jarak antartombol dirapatkan, panah Akun tidak tampil, dan kata Menu hanya untuk pembaca layar saat ada tombol Kembali atau pengalih peran. Kata judul yang tetap tidak muat dipatahkan, bukan dipotong.
+- `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/api.md`: disesuaikan.
+
+**Verifikasi:** `npm test` backend: 235 lulus, 0 gagal (1 test baru, 1 test diperluas); `npm test` frontend: 248 lulus, 0 gagal (2 test baru); test yang mengunci kedua bug gagal dulu sebelum diterapkan; `eslint` bersih di kedua sisi; `vite build` berhasil. Uji browser di salinan database, tanpa SMTP dan job: catatan hilang saat instansi mengirim pesan dan muncul lagi saat pesan itu ditarik, tanpa muat ulang. Pelamar diterima lewat API: jadwal menjadi `dijadwal_ulang` dan tombol Catat hadir hilang. Judul diukur untuk HRD dan superadmin di lebar 430, 375, 360, dan 320px pada 6 halaman: sebelumnya lebar judul superadmin di 320px hanya 46px dan terpotong di semua halaman yang diukur, sesudahnya 48 pengukuran tanpa judul terpotong atau overflow. Lebar terkecil 83px. Menu membuka laci, Escape menutupnya, Akun membuka panel, Kembali berjalan, dan semua target setinggi 44px. Tidak ada error konsol atau respons 5xx.
+
+**Catatan:** perbaikan judul tidak punya test otomatis karena jsdom tidak mengukur tata letak. Audit menyarankan `send` mengosongkan `handledAt`, tetapi itu merusak aturan "tanda ditangani yang lebih baru tetap berlaku" saat instansi menarik pesan barunya, jadi perbaikan dilakukan di tampilan dan `handledAt` tetap tersimpan. Label `dijadwal_ulang` kurang tepat untuk pelamar yang diterima dan ditolak, karena jadwalnya ditutup, bukan diganti. Data lama seperti Yoga Mahendra tetap Dijadwalkan sampai dirapikan terpisah.
+
+## 2026-11-04: Audit sebelum demo klien dan daftar lanjutan
+
+**Ruang lingkup:** docs
+
+**Alasan:** permintaan pengguna: sistem dicek sebelum ditunjukkan ke klien, dan hasilnya dicatat supaya pekerjaan bisa dilanjutkan di sesi berikutnya. Demo dijadwalkan 2026-11-05.
+
+**Perubahan:**
+
+- `docs/riwayat-pengerjaan.md`: hasil audit dan daftar lanjutan. Tidak ada perubahan kode atau data.
+
+**Verifikasi:** penjelajahan otomatis 109 tampilan halaman di salinan database untuk HRD, admin, Divisi, dan instansi, di desktop dan HP: tidak ada error, tampilan meluber, atau teks `undefined`. Halaman publik, halaman salah alamat, dan tautan kedaluwarsa aman. 12 akun demo bisa login. Alur mendaftar, interview, terima, dan surat balasan berjalan. Formulir data diri terbuka di HP dan validasinya berjalan. Query baca di database dev: tidak ada kuota berlebih, status yang tidak cocok dengan tanggal, atau file hilang dari 88 file. Test terakhir: backend 234 lulus, frontend 246 lulus. Belum diuji: mengirim formulir data diri sampai berhasil, login Google, pengiriman email sungguhan, HP asli, serta tombol aksi Divisi, Penilaian, Perpanjangan, dan Rolling lewat browser.
+
+**Catatan:** daftar di bawah belum dikerjakan.
+
+Menunggu persetujuan pengguna, dikerjakan lebih dulu:
+
+1. Bersihkan data uji di database dev. Buat cadangan database dulu, karena penghapusan permanen dan termasuk chat pengguna sendiri. Isinya: chat Institut Teknologi Del (54 pesan santai), pesan "pelit" dan "Gamau diperpanjang" di chat SMK Negeri 2 Sukamaju, dan pelamar `wr3qwerweqr` dengan interview 2026-11-05 pukul 09.00. Ganti dengan percakapan yang wajar.
+2. Siapkan satu pelamar yang bisa diterima lewat akun `sekolah@epkl.test` ke lowongan yang dibuka. Saat ini tidak ada: empat pelamar ada di kuota REQ-2026-0005 yang penuh, dan `wr3qwerweqr` instansinya tanpa MOU aktif.
+3. Perbaiki bug: catatan "Ditandai ditangani" tetap tampil setelah instansi mengirim pesan baru, karena `send` di `messages.service.js` tidak mengosongkan `handledAt`.
+4. Perbaiki bug: menerima pelamar tidak menutup jadwal interview. Contohnya Yoga Mahendra, Diterima tetapi interviewnya masih Dijadwalkan.
+5. Perbaiki tampilan: judul "Pesan instansi" terpotong di HP saat ada angka notifikasi.
+
+Catatan untuk demo:
+
+- Klien melihat halaman peringatan ngrok saat pertama membuka tautan. Laptop dan `npm run online` harus tetap menyala.
+- Absensi masih data contoh karena `DBIS_MODE` kosong (`mock`).
+- Pesan keluar dan Monitoring menampilkan 3 pesan gagal dari data contoh tanggal 2 November.
+- Email benar-benar terkirim, jadi pakai alamat asli saat mendaftarkan siswa.
+- Demokan PDF dari laptop, karena HP Android umumnya tidak punya penampil PDF di dalam modal.
+
+Keputusan yang masih terbuka:
+
+- Push ke `main`: tertinggal 4 commit dari `fondasi`, ditambah catatan ini yang belum di-commit.
+- Status Selesai ikut dikunci. Perlu dipastikan apakah HRD masih perlu mengoreksi tanggal peserta Selesai.
+- Cek di Audit log apakah ada peserta berstatus akhir yang terlanjur diubah penempatannya sebelum perbaikan.
+- Cara menyambungkan DBIS sebelum rilis: API asli atau mode `manual`. Perlu ditanyakan ke klien.
+- Tambahkan tahap verifikasi HRD di Alur pendaftaran halaman publik.
+- Konfirmasi ke klien alur perpanjangan, karena dokumen workflow hanya menyebut suratnya.
+- Fitur opsional: jumlah hadir dan alfa di kartu Monitoring siswa, sedang mengetik di daftar Pesan instansi, kamera di form data diri, dan PDF.js untuk HP.
+- Koneksi SSH ke GitHub tidak stabil: push sering ditolak atau habis waktu sebelum berhasil. Penyebab belum diketahui; cek jaringan atau VPN.
+- Sebelum produksi: server sekarang `NODE_ENV=development` sehingga respons error API menampilkan stack trace, dan akun demo memakai kata sandi yang sama.
+
 ## 2026-11-04: Penempatan peserta berstatus akhir dikunci
 
 **Ruang lingkup:** backend | frontend | docs

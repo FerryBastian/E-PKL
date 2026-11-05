@@ -215,6 +215,7 @@ export async function accept(id, body, user) {
 
     const { count } = await repository.updateStatusIf(id, ['interview'], { status: 'diterima' }, tx);
     if (!count) throw new AppError('Status pelamar baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
+    await repository.supersedeScheduled(id, tx);
     const participant = await participants.create({
       kodePeserta: await nextDocumentNumber(tx, 'PKL'),
       applicationStudentId: id,

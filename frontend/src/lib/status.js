@@ -24,7 +24,7 @@ export const statuses = {
   izin: { label: 'Izin', tone: 'info' },
   sakit: { label: 'Sakit', tone: 'info' },
   cuti: { label: 'Cuti', tone: 'info' },
-  dijadwal_ulang: { label: 'Dijadwal Ulang', tone: 'warn' },
+  dijadwal_ulang: { label: 'Jadwal Ditutup', tone: 'netral' },
 
   menunggu_data: { label: 'Menunggu Data', tone: 'warn' },
   data_lengkap: { label: 'Data Lengkap', tone: 'sukses' },

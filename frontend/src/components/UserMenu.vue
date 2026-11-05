@@ -68,7 +68,7 @@ async function logout() {
       <span class="font-medium text-teks sm:hidden">Akun</span>
       <AppIcon
         :icon="ChevronDown"
-        class="text-teks-lembut"
+        class="text-teks-lembut max-sm:hidden"
       />
     </button>
 

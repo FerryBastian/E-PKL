@@ -314,7 +314,7 @@ Tabel A di dokumen workflow memakai "Menunggu Review". Itu disamakan dengan **Di
 | Dari | Ke | Catatan |
 |---|---|---|
 | `pengajuan_masuk` | `interview` | Undangan email terkirim |
-| `interview` | `diterima` | Cek kuota (lihat 7.1), buat record `participants`, kirim surat balasan |
+| `interview` | `diterima` | Cek kuota (lihat 7.1), buat record `participants`, kirim surat balasan. Jadwal interview yang belum dicatat kehadirannya menjadi `dijadwal_ulang`, sama seperti saat ditolak |
 | `interview` | `ditolak` | Alasan wajib, email pemberitahuan |
 | `pengajuan_masuk` | `ditolak` | Boleh ditolak tanpa interview |
 
