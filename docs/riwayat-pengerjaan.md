@@ -30,6 +30,22 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-05: Pita ringkasan di beranda Divisi
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** laporan pengguna: beranda Divisi terlihat kosong, dan sebaiknya diisi kartu yang perlu atau dihapus. Antreannya berguna saat ada tugas, jadi beranda tidak dihapus. Masalahnya, saat antrean kosong tidak ada apa pun selain kartu Semua beres, padahal HRD punya pita ringkasan.
+
+**Perubahan:**
+
+- `frontend/src/views/HomeView.vue` dan `HomeView.test.js` (baru): pita ringkasan untuk Divisi dengan tiga angka: Sedang PKL, Akan masuk, dan Kebutuhan berjalan, ditambah tanggal dan nama divisi. Kalimat sapaan lama digantikan pita ini.
+- `frontend/src/views/divisi/DivisionParticipantsView.vue` dan `DivisionParticipantsView.test.js` (baru): `tahap` di alamat ikut membuka kelompok tujuannya.
+- `docs/DESIGN.md`: aturan pita Divisi.
+
+**Verifikasi:** `npm test` frontend: 257 lulus, 0 gagal (8 test baru; 6 di antaranya gagal dulu sebelum diterapkan, 2 mengunci perilaku lama); `eslint` bersih; `vite build` berhasil. Backend tidak berubah. Uji browser di salinan database dengan keempat akun Divisi: angka sama dengan query database per divisi. Sedang PKL membuka `/peserta-divisi`, Akan masuk membuka `/peserta-divisi?tahap=akan_masuk` dengan kelompoknya terbuka, Kebutuhan berjalan membuka `/kebutuhan`, dan Enter di kartu berjalan. Lebar 1024 dan 768px tiga kolom, 375 dan 320px satu kolom, tanpa overflow, termasuk tema gelap di 375px. Tidak ada error konsol atau respons 5xx dari beranda; satu-satunya error adalah 401 yang wajar di halaman Masuk sebelum login.
+
+**Catatan:** tidak ada endpoint baru. Angka memakai `GET /participants/stages` dan `meta.statusCounts` dari `GET /requests`, jadi pembatasan datanya sama dengan daftar yang dituju.
+
 ## 2026-11-05: Label jadwal interview yang ditutup dan data Yoga Mahendra dirapikan
 
 **Ruang lingkup:** frontend | docs

@@ -93,7 +93,7 @@ const applySearch = (cari) => router.push({ query: cari ? { cari } : {} });
             :stage="stage"
             :count="counts.data[stage]"
             :search="search"
-            :default-open="OPEN_BY_DEFAULT.includes(stage)"
+            :default-open="OPEN_BY_DEFAULT.includes(stage) || route.query.tahap === stage"
             :refresh-key="refreshKey"
           />
         </li>

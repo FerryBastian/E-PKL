@@ -186,7 +186,7 @@ Semua halaman daftar memakai susunan yang sama supaya kiri dan kanannya sejajar:
 Bukan deretan kartu angka. Beranda menjawab satu pertanyaan: **apa yang menunggu saya?**
 
 - HRD: antrean pengajuan Diajukan, pelamar yang perlu dijadwalkan interview, dokumen yang menunggu verifikasi, MOU hampir habis, notifikasi gagal. Setiap baris langsung bisa dibuka.
-- Divisi: pengajuan yang Perlu Revisi, peserta yang akan selesai dalam 14 hari, perpanjangan yang menunggu persetujuan, peserta menunggu nilai akhir, dan nilai yang perlu diperbaiki.
+- Divisi: pengajuan yang Perlu Revisi, peserta yang akan selesai dalam 14 hari, perpanjangan yang menunggu persetujuan, peserta menunggu nilai akhir, dan nilai yang perlu diperbaiki. Di atas antrean ada pita ringkasan seperti HRD (keputusan pengguna, 2026-11-05) berisi tiga angka divisinya: Sedang PKL, Akan masuk, dan Kebutuhan berjalan. Pita ini tetap tampil saat antrean kosong, karena Divisi perlu melihat keadaan divisinya walau tidak ada tugas. Angkanya memakai hitungan dari daftar yang dituju, dan kartu Akan masuk membuka kelompok itu di Peserta divisi (`tahap=akan_masuk`).
 - HRD juga: nilai akhir menunggu verifikasi dan MOU dari instansi menunggu validasi. Halaman Monitoring punya kartu Penilaian dan sertifikat (belum dinilai, menunggu verifikasi, perlu perbaikan, siap diunduh).
 - Pemohon (instansi): tidak punya beranda antrean; berandanya halaman Pengajuan PKL berisi semua pengajuan instansinya. Akun yang belum menautkan instansi selalu diarahkan ke halaman Identitas instansi.
 

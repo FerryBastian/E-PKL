@@ -3,7 +3,7 @@ import { listApplicants } from '../api/applicants';
 import { dashboardSummary } from '../api/dashboard';
 import { listExtensions } from '../api/extensions';
 import { listOutbox } from '../api/notifications';
-import { listParticipants } from '../api/participants';
+import { listParticipants, participantStages } from '../api/participants';
 import { listRequests } from '../api/requests';
 import { expiringMou, pendingMou } from '../api/schools';
 import { listEvaluations } from '../api/evaluations';
@@ -29,6 +29,7 @@ import TaskApproved from '@carbon/icons/es/task--approved/20';
 import QueueCard from '../components/QueueCard.vue';
 import { messagePreview } from '../lib/chat-files';
 import { formatDate, formatDateLong, formatDateTime, formatNumber } from '../lib/format';
+import { today } from '../lib/today';
 import { useAuthStore } from '../stores/auth';
 
 // Beranda menjawab "apa yang menunggu saya?" (DESIGN.md bagian 5). Antrean lain menyusul sesuai fase.
@@ -92,13 +93,17 @@ const loadEndingSoon = async () => {
 };
 const requestTitle = (r) => [r.division.name, r.workshop?.name].filter(Boolean).join(', ');
 
-// Contoh ENERGY 2 untuk HRD/admin: pita ringkasan berlatar nav dengan empat angka kunci dari /dashboard/summary.
-// Setiap angka menaut ke daftar yang sudah tersaring.
+// Contoh ENERGY 2: pita ringkasan berlatar nav. HRD/admin memakai /dashboard/summary. Divisi memakai hitungan dari daftarnya
+// sendiri, jadi pembatasan datanya sama dan angkanya selalu cocok dengan daftar yang dituju. Setiap angka menaut ke daftarnya.
 const overview = ref({ state: 'loading', data: null });
+const loadDivisionOverview = async () => {
+  const [stages, requests] = await Promise.all([participantStages(), listRequests({ limit: 1 })]);
+  return { tanggal: today(), stages, requests: requests.meta.statusCounts };
+};
 onMounted(async () => {
-  if (!isStaff) return;
+  if (!isStaff && !isDivisi) return;
   try {
-    overview.value = { state: 'ready', data: await dashboardSummary() };
+    overview.value = { state: 'ready', data: await (isStaff ? dashboardSummary() : loadDivisionOverview()) };
   } catch {
     overview.value = { state: 'error', data: null };
   }
@@ -107,6 +112,15 @@ const countOf = (rows, status) => rows.find((r) => r.status === status)?.total ?
 const metrics = computed(() => {
   const d = overview.value.data;
   if (!d) return [];
+  if (isDivisi) {
+    const { segera_selesai: segera, berjalan, akan_masuk: akanMasuk } = d.stages;
+    const { dibuka = 0, diajukan = 0, disetujui = 0 } = d.requests;
+    return [
+      { label: 'Sedang PKL', value: segera + berjalan, hint: `${segera} selesai dalam 30 hari`, to: { name: 'peserta-divisi' } },
+      { label: 'Akan masuk', value: akanMasuk, hint: 'Persiapannya diurus HRD', to: { name: 'peserta-divisi', query: { tahap: 'akan_masuk' } } },
+      { label: 'Kebutuhan berjalan', value: dibuka + diajukan + disetujui, hint: `${dibuka} dibuka, ${diajukan + disetujui} diproses HRD`, to: { name: 'kebutuhan' } },
+    ];
+  }
   const masuk = countOf(d.pelamar, 'pengajuan_masuk');
   const interview = countOf(d.pelamar, 'interview');
   return [
@@ -140,7 +154,7 @@ const summary = computed(() => {
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
     <section
-      v-if="isStaff"
+      v-if="isStaff || isDivisi"
       class="on-nav rounded-lg bg-nav p-5 text-nav-teks md:p-7"
       aria-labelledby="judul-ringkasan"
     >
@@ -150,7 +164,7 @@ const summary = computed(() => {
             v-if="overview.data"
             class="text-sm text-nav-lembut"
           >
-            {{ formatDateLong(overview.data.tanggal) }}
+            {{ formatDateLong(overview.data.tanggal) }}{{ auth.user.division ? `, Divisi ${auth.user.division.name}` : '' }}
           </p>
           <h2
             id="judul-ringkasan"
@@ -174,7 +188,8 @@ const summary = computed(() => {
       </p>
       <ul
         v-else
-        class="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4"
+        class="mt-6 grid gap-3"
+        :class="isDivisi ? 'sm:grid-cols-3' : 'grid-cols-2 xl:grid-cols-4'"
       >
         <li
           v-for="m in metrics"
@@ -197,12 +212,6 @@ const summary = computed(() => {
         </li>
       </ul>
     </section>
-    <p
-      v-else
-      class="text-base text-teks-lembut"
-    >
-      Halo, {{ auth.user.name }}.{{ summary ? ` ${summary}` : '' }}
-    </p>
 
     <StateMessage
       v-if="queueCount && !allDone"
