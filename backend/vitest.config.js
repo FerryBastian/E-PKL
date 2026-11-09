@@ -17,6 +17,10 @@ export default defineConfig({
       DATABASE_URL: testUrl.toString(),
       JOBS_ENABLED: 'false',
       SMTP_HOST: '',
+      // Test tidak boleh memakai GOWA dari .env: nomor contoh di test bisa milik orang sungguhan.
+      GOWA_BASE_URL: '',
+      GOWA_BASIC_AUTH: '',
+      GOWA_DEVICE_ID: '',
       STORAGE_PATH: path.join(os.tmpdir(), `epkl-test-storage-${process.pid}`),
       JWT_SECRET: 'test-secret-yang-panjangnya-lebih-dari-tiga-puluh-dua-karakter',
       DATA_ENCRYPTION_KEY: 'kunci-enkripsi-uji-yang-panjangnya-lebih-dari-32-karakter',

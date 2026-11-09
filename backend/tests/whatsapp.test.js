@@ -62,7 +62,15 @@ describe('mencari nomor penerima dari email', () => {
     expect(number).toBe('6284444444444');
   });
 
-  it('akun instansi memakai nomor kontak instansinya', async () => {
+  it('nomor dari pengajuan terbaru mengalahkan kontak instansi, karena pengajunya bisa sudah berganti', async () => {
+    const number = await findWhatsappNumber(db({
+      user: { findFirst: async () => ({ phone: null, school: { contactPhone: '0855-5555-5555' } }) },
+      application: { findFirst: async () => ({ contactPhone: '0866-6666-6666' }) },
+    }), 'a@uji.test');
+    expect(number).toBe('6286666666666');
+  });
+
+  it('akun instansi tanpa pengajuan memakai nomor kontak instansinya', async () => {
     const school = await createSchool({ contactPhone: '0855-5555-5555' });
     await createUser('pemohon', { email: 'hubin@uji.test', schoolId: school.id });
     expect(await findWhatsappNumber(prisma, 'HUBIN@uji.test')).toBe('6285555555555');

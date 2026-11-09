@@ -42,6 +42,21 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 **Verifikasi:** `grep` di `gowa/src` untuk `WHATSAPP_CHAT_STORAGE` dan `chat_storage` hanya menemukan `CHAT_STORAGE_MAX_OPEN_CONNS`. `gowa/src/.env` tidak diubah.
 
+## 2026-11-09: WhatsApp instansi memakai nomor dari pengajuan terbaru, test tidak memakai GOWA dari .env
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** keputusan pengguna: nomor WhatsApp instansi diambil dari nomor kontak di formulir Pengajuan PKL, tanpa isian baru di formulir instansi, karena pengaju dari satu instansi bisa berganti orang. Ternyata pengajuan mengisi email kontak dengan email akun, sehingga pencarian menemukan akun itu dulu dan memakai kontak instansi yang diisi HRD (terjadi di 4 dari 7 akun instansi). Saat menguji, dua test WhatsApp gagal karena membaca `GOWA_BASE_URL` dari `backend/.env` yang kini terisi, sehingga test berisiko mengirim WhatsApp sungguhan.
+
+**Perubahan:**
+
+- `backend/src/modules/notifications/notifications.repository.js`: di `findWhatsappNumber`, nomor kontak pengajuan terbaru kini dicari sebelum kontak instansi akun.
+- `backend/tests/whatsapp.test.js`: test baru untuk urutan itu (gagal dulu sebelum diperbaiki).
+- `backend/vitest.config.js`: `GOWA_BASE_URL`, `GOWA_BASIC_AUTH`, dan `GOWA_DEVICE_ID` dikosongkan untuk test, sama seperti `SMTP_HOST`.
+- `docs/instruksi-alur-pengeerjaan.md`: urutan pencarian nomor dan alasannya.
+
+**Verifikasi:** `npm test` backend: 282 lulus, 0 gagal. `eslint src tests` bersih. Penyimpanan chat GOWA diperiksa: tidak ada pesan yang dikirim oleh test.
+
 ## 2026-11-09: GOWA dinyalakan di mesin pengembangan, panduan menutup isian bawaan yang berbahaya
 
 **Ruang lingkup:** infra | docs

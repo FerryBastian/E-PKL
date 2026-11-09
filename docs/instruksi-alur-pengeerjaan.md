@@ -486,7 +486,7 @@ Semua pengiriman lewat tabel `notification_outbox`, bukan dikirim langsung di da
 **WhatsApp** mendampingi email lewat `enqueue`, jadi pemanggil notifikasi tidak perlu tahu channel ini:
 
 - Setiap baris email membuat baris `whatsapp` dengan judul tebal dan isi yang sama. Penerima tanpa nomor tetap mendapat email, dan email uji coba serta notifikasi channel `dbis` tidak ikut.
-- Nomor dicari dari email penerima (`findWhatsappNumber`), berurutan: nomor di akun, nomor peserta, nomor siswa saat didaftarkan, kontak instansi akun itu, kontak pengajuan, lalu kontak sekolah. Hanya nomor HP Indonesia yang dipakai; nomor kantor dilewati.
+- Nomor dicari dari email penerima (`findWhatsappNumber`), berurutan: nomor di akun, nomor peserta, nomor siswa saat didaftarkan, nomor kontak di pengajuan terbaru, kontak instansi akun itu, lalu kontak sekolah. Nomor pengajuan didahulukan karena pengaju dari satu instansi bisa berganti orang, sedangkan kontak instansi diisi HRD. Hanya nomor HP Indonesia yang dipakai; nomor kantor dilewati.
 - Lampiran menjadi baris sendiri, jadi coba ulang tidak mengirim teksnya dua kali.
 - Isi bertautan token dihapus dari outbox setelah terkirim, sama seperti email.
 - Pengiriman diberi jeda (`GOWA_SEND_DELAY_MS`, bawaan 3 detik, ditambah acak) supaya nomor tidak dianggap spam.

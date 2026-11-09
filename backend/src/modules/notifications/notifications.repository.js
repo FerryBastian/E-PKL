@@ -7,7 +7,8 @@ const listSelect = {
 };
 
 // Notifikasi ditujukan ke email, jadi nomor WhatsApp dicari dari data pemilik email itu, berurutan dari nomor pribadi
-// sampai nomor kontak. Nomor kantor dilewati karena tidak punya WhatsApp.
+// sampai nomor kontak. Nomor kantor dilewati karena tidak punya WhatsApp. Nomor dari pengajuan terbaru mendahului kontak
+// instansi, karena pengaju dari satu instansi bisa berganti orang, sedangkan kontak instansi diisi HRD dan bisa sudah lama.
 export async function findWhatsappNumber(db, email) {
   const match = { equals: email, mode: 'insensitive' };
   const latest = { orderBy: { id: 'desc' } };
@@ -16,8 +17,8 @@ export async function findWhatsappNumber(db, email) {
     () => user?.phone,
     async () => (await db.participant.findFirst({ where: { email: match, phone: { not: null } }, select: { phone: true }, ...latest }))?.phone,
     async () => (await db.applicationStudent.findFirst({ where: { email: match }, select: { phone: true }, ...latest }))?.phone,
-    () => user?.school?.contactPhone,
     async () => (await db.application.findFirst({ where: { contactEmail: match }, select: { contactPhone: true }, ...latest }))?.contactPhone,
+    () => user?.school?.contactPhone,
     async () => (await db.school.findFirst({ where: { contactEmail: match, contactPhone: { not: null } }, select: { contactPhone: true }, ...latest }))?.contactPhone,
   ];
   for (const source of sources) {
