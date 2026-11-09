@@ -1,11 +1,17 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import Catalog from '@carbon/icons/es/catalog/20';
+import Flow from '@carbon/icons/es/flow/20';
+import Help from '@carbon/icons/es/help/20';
+import Home from '@carbon/icons/es/home/20';
 import Laptop from '@carbon/icons/es/laptop/20';
+import Login from '@carbon/icons/es/login/20';
 import Moon from '@carbon/icons/es/moon/20';
 import Sun from '@carbon/icons/es/sun/20';
 import AppIcon from '../components/AppIcon';
 import BrandLogo from '../components/BrandLogo.vue';
+import MobileTabBar from '../components/MobileTabBar.vue';
 import { useAuthStore } from '../stores/auth';
 import { useCompanyStore } from '../stores/company';
 import { themeOptions, useThemeStore } from '../stores/theme';
@@ -96,6 +102,29 @@ async function watchSections() {
   }
 }
 watch(() => route.name, watchSections);
+
+// Bilah bawah HP. Tautan bagian menyala mengikuti bagian yang sedang terbaca; bagian lain tetap menandai Beranda.
+const onHome = computed(() => route.name === 'beranda-publik');
+const tabs = computed(() => {
+  const sectionTab = (key, label, icon, hash) => ({ key, label, icon, to: sectionLink(hash), active: onHome.value && activeHash.value === hash });
+  const onQuotas = route.name === 'kuota' || activeHash.value === '#lowongan';
+  const signedIn = auth.isAuthenticated;
+  return [
+    {
+      key: 'beranda',
+      label: 'Beranda',
+      icon: Home,
+      to: { name: 'beranda-publik' },
+      active: onHome.value && !['#lowongan', '#alur', '#tanya'].includes(activeHash.value),
+      // Di beranda tautan ini tidak berpindah halaman, jadi menekannya kembali ke puncak.
+      onPress: () => { if (onHome.value) window.scrollTo({ top: 0, behavior: 'smooth' }); },
+    },
+    { key: 'lowongan', label: 'Lowongan', icon: Catalog, to: { name: 'kuota' }, active: onQuotas },
+    sectionTab('alur', 'Alur', Flow, '#alur'),
+    sectionTab('tanya', 'Tanya', Help, '#tanya'),
+    { key: 'masuk', label: signedIn ? 'E-PKL' : 'Masuk', icon: Login, to: { name: signedIn ? 'beranda' : 'masuk' } },
+  ];
+});
 
 onMounted(() => {
   document.addEventListener('keydown', onKeydown);
@@ -230,8 +259,8 @@ const themeButton = 'inline-flex size-11 shrink-0 items-center justify-center ro
     </main>
 
     <footer class="on-nav bg-nav text-nav-teks">
-      <div class="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:grid-cols-[1.4fr_1fr_1fr] md:px-6 lg:px-8">
-        <div>
+      <div class="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-10 pb-[calc(2.5rem+var(--bilah-bawah))] md:grid-cols-[1.4fr_1fr_1fr] md:px-6 lg:px-8">
+        <div class="max-md:col-span-2">
           <BrandLogo
             tagline
             height-class="h-9"
@@ -293,5 +322,11 @@ const themeButton = 'inline-flex size-11 shrink-0 items-center justify-center ro
         </nav>
       </div>
     </footer>
+
+    <MobileTabBar
+      v-if="!route.meta.noTabBar"
+      :items="tabs"
+      label="Menu utama"
+    />
   </div>
 </template>

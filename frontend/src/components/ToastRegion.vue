@@ -11,7 +11,7 @@ const toast = useToastStore();
 <template>
   <div
     aria-live="polite"
-    class="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2 md:inset-x-auto md:right-6 md:items-end"
+    class="pointer-events-none fixed inset-x-4 bottom-[calc(1rem+var(--bilah-bawah))] z-50 flex flex-col items-center gap-2 md:inset-x-auto md:right-6 md:items-end"
   >
     <div
       v-for="item in toast.items"

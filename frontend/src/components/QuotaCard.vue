@@ -88,13 +88,14 @@ const detailRoute = computed(() => ({ name: isInstitution.value ? 'lowongan-sisw
     <div class="mt-auto flex flex-wrap gap-2 border-t border-garis px-5 py-4 md:px-6">
       <BaseButton
         v-if="isInstitution"
+        class="max-md:flex-1"
         @click="$emit('apply', quota)"
       >
         Daftar
       </BaseButton>
       <RouterLink
         :to="detailRoute"
-        :class="buttonClasses(isInstitution ? 'secondary' : 'primary')"
+        :class="[buttonClasses(isInstitution ? 'secondary' : 'primary'), 'max-md:flex-1']"
       >
         Lihat detail
       </RouterLink>

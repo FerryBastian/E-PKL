@@ -62,7 +62,8 @@ function onClose() {
 }
 
 const sizeClasses = {
-  md: 'max-w-lg',
+  // Di HP dialog kecil menempel ke bawah layar, supaya tombolnya terjangkau jempol.
+  md: 'max-w-lg epkl-lembar max-md:mb-0 max-md:mt-auto max-md:w-full max-md:max-w-none max-md:rounded-b-none',
   lg: 'max-w-3xl max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none',
   xl: 'max-w-6xl md:h-[calc(100dvh-4rem)] max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none',
 };
@@ -129,7 +130,7 @@ const sizeClasses = {
     </div>
     <div
       v-if="$slots.footer"
-      class="shrink-0 border-t border-garis px-4 py-3 md:px-6"
+      class="shrink-0 border-t border-garis px-4 py-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-6"
     >
       <slot name="footer" />
     </div>
@@ -143,5 +144,14 @@ const sizeClasses = {
 @keyframes epkl-fade {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+@media (width < 48rem) {
+  .epkl-lembar[open] {
+    animation: epkl-naik 200ms ease-out;
+  }
+}
+@keyframes epkl-naik {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
 }
 </style>

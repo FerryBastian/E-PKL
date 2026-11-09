@@ -5,6 +5,7 @@ import { authOptions, googleLoginUrl } from '../../api/auth';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
+import PasswordInput from '../../components/PasswordInput.vue';
 import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { useAuthStore } from '../../stores/auth';
@@ -113,10 +114,9 @@ async function submit() {
           label="Kata sandi"
           :error="fieldErrors.password"
         >
-          <TextInput
+          <PasswordInput
             :id="field.id"
             v-model="form.password"
-            type="password"
             autocomplete="current-password"
             :invalid="field.invalid"
             :described-by="field.describedBy"

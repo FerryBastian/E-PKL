@@ -53,7 +53,7 @@ const activeFilters = computed(() => [
 <template>
   <div
     class="flex flex-col gap-4 lg:gap-6"
-    :class="inApp ? '' : 'mx-auto w-full max-w-6xl px-4 py-8 md:px-6 lg:px-8 lg:py-12'"
+    :class="inApp ? '' : 'mx-auto w-full max-w-6xl px-4 py-8 max-md:pt-3 md:px-6 lg:px-8 lg:py-12'"
   >
     <ApplicationTabs
       v-if="inApp"
@@ -61,7 +61,7 @@ const activeFilters = computed(() => [
     />
     <header
       v-if="!inApp"
-      class="flex flex-col gap-3"
+      class="flex flex-col gap-3 max-md:gap-1.5"
     >
       <RouterLink
         :to="{ name: 'beranda-publik' }"
@@ -69,7 +69,7 @@ const activeFilters = computed(() => [
       >
         Beranda
       </RouterLink>
-      <h1 class="text-3xl font-extrabold leading-tight lg:text-5xl">
+      <h1 class="text-3xl font-extrabold leading-tight max-md:text-2xl lg:text-5xl">
         Semua lowongan PKL
       </h1>
       <p

@@ -155,7 +155,7 @@ const summary = computed(() => {
   <div class="flex flex-col gap-4 lg:gap-6">
     <section
       v-if="isStaff || isDivisi"
-      class="on-nav rounded-lg bg-nav p-5 text-nav-teks md:p-7"
+      class="on-nav rounded-lg bg-nav p-5 text-nav-teks max-md:p-4 md:p-7"
       aria-labelledby="judul-ringkasan"
     >
       <div class="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
@@ -188,7 +188,7 @@ const summary = computed(() => {
       </p>
       <ul
         v-else
-        class="mt-6 grid gap-3"
+        class="mt-6 grid gap-3 max-md:mt-4 max-md:gap-2"
         :class="isDivisi ? 'sm:grid-cols-3' : 'grid-cols-2 xl:grid-cols-4'"
       >
         <li
@@ -198,10 +198,12 @@ const summary = computed(() => {
           <RouterLink
             :to="m.to"
             class="flex h-full flex-col gap-1 rounded-md bg-nav-panel p-3 transition-colors md:p-4 duration-150 hover:ring-1 hover:ring-nav-lembut"
+            :class="isDivisi ? 'max-sm:min-h-11 max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:py-1.5' : ''"
           >
             <span class="text-sm text-nav-lembut">{{ m.label }}</span>
             <span class="text-2xl font-semibold tabular-nums text-white md:text-3xl">{{ formatNumber(m.value) }}</span>
-            <span class="text-sm text-nav-lembut">{{ m.hint }}</span>
+            <!-- Keterangan rinci disimpan di layar lebar; di HP layar pertama diprioritaskan untuk antrean. -->
+            <span class="text-sm text-nav-lembut max-md:hidden">{{ m.hint }}</span>
           </RouterLink>
         </li>
         <li

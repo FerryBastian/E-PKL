@@ -87,6 +87,23 @@
   mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
 }
 
+/* Bilah bawah HP. Nilainya 0 di luar HP dan di halaman tanpa bilah, jadi kelas yang memakainya tidak mengubah layar lebar.
+   Saat keyboard terbuka bilah disembunyikan, supaya ruang yang tersisa dipakai untuk isian. */
+:root {
+  --bilah-bawah: 0px;
+}
+@media (width < 48rem) {
+  :root:has(.bilah-bawah) {
+    --bilah-bawah: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+  :root:has(input:not([type='checkbox'], [type='radio'], [type='file'], [type='button'], [type='submit']):focus, textarea:focus) {
+    --bilah-bawah: 0px;
+  }
+  :root:has(input:not([type='checkbox'], [type='radio'], [type='file'], [type='button'], [type='submit']):focus, textarea:focus) .bilah-bawah {
+    display: none;
+  }
+}
+
 /* Beranda publik: di layar lebar guliran menempel ke awal section terdekat (kelas dipasang PublicHomeView). */
 @media (min-width: 1024px) {
   html.snap-sections {
@@ -187,6 +204,16 @@
     30% {
       opacity: 1;
       transform: translateY(-3px);
+    }
+  }
+
+  /* Layar sentuh tidak punya hover, jadi tekanan jari ditandai dengan redupnya kontrol. */
+  @media (width < 48rem) and (hover: none) {
+    a, button, summary, label {
+      -webkit-tap-highlight-color: transparent;
+    }
+    :is(a, button, summary):active:not(:disabled) {
+      opacity: 0.7;
     }
   }
 

@@ -1,7 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import Share from '@carbon/icons/es/share/20';
 import { getQuota, listPublicDivisions } from '../../api/public';
+import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import SeatMeter from '../../components/SeatMeter.vue';
 import SchoolApplicationDialog from '../../components/SchoolApplicationDialog.vue';
@@ -58,10 +60,23 @@ async function copyLink() {
     copyError.value = `Tautan tidak dapat disalin otomatis. Salin tautan ini: ${publicUrl()}`;
   }
 }
+
+// Di HP siswa biasanya meneruskan lowongan ke guru lewat aplikasi chat, jadi lembar bagikan bawaan HP lebih tepat daripada salin.
+// Browser tanpa lembar bagikan menyalin tautannya, dan toast memberi tahu hasilnya.
+const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+async function shareLink() {
+  if (!canShare) return copyLink();
+  try {
+    await navigator.share({ title: `Lowongan PKL ${placeLabel(quota.value)}`, url: publicUrl() });
+  } catch (error) {
+    if (error.name !== 'AbortError') await copyLink();
+  }
+  return undefined;
+}
 </script>
 
 <template>
-  <div :class="inApp ? '' : 'mx-auto max-w-6xl px-4 py-8 md:px-6 lg:px-8 lg:py-12'">
+  <div :class="inApp ? 'max-md:pb-20' : 'mx-auto max-w-6xl px-4 py-8 max-md:pb-24 max-md:pt-4 md:px-6 lg:px-8 lg:py-12'">
     <RouterLink
       v-if="!inApp"
       :to="listRoute"
@@ -130,7 +145,7 @@ async function copyLink() {
         </div>
         <BaseButton
           variant="secondary"
-          class="self-start md:self-auto"
+          class="self-start max-md:hidden md:self-auto"
           @click="copyLink"
         >
           Salin tautan
@@ -165,7 +180,7 @@ async function copyLink() {
               :sisa="quota.sisa"
               :jumlah="quota.jumlah"
             />
-            <dl class="mt-5 grid gap-x-6 gap-y-3 text-base sm:grid-cols-[10rem_1fr]">
+            <dl class="mt-5 grid gap-x-6 gap-y-3 text-base max-sm:grid-cols-[6.5rem_minmax(0,1fr)] max-sm:gap-x-3 sm:grid-cols-[10rem_1fr]">
               <dt class="text-teks-lembut">
                 Jurusan
               </dt>
@@ -302,6 +317,31 @@ async function copyLink() {
             >Buka di Google Maps</a>
           </div>
         </aside>
+      </div>
+      <!-- Aksi tetap terjangkau di HP tanpa menggulir sampai kartu Cara mendaftar di bawah. -->
+      <div class="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-garis bg-permukaan px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 print:hidden md:hidden">
+        <BaseButton
+          variant="secondary"
+          class="shrink-0 px-4"
+          @click="shareLink"
+        >
+          <AppIcon :icon="Share" />
+          Bagikan
+        </BaseButton>
+        <BaseButton
+          v-if="auth.hasRole('pemohon')"
+          class="min-w-0 flex-1 px-3"
+          @click="applyOpen = true"
+        >
+          Daftar PKL ini
+        </BaseButton>
+        <RouterLink
+          v-else
+          :to="{ name: 'masuk', query: { redirect: `/lowongan/${quota.id}?daftar=1` } }"
+          :class="[buttonClasses('primary'), 'min-w-0 flex-1 px-3']"
+        >
+          Masuk sebagai instansi
+        </RouterLink>
       </div>
     </template>
     <SchoolApplicationDialog

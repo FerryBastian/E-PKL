@@ -1,7 +1,9 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
+import Checkmark from '@carbon/icons/es/checkmark/16';
 import { getDataForm, submitDataForm } from '../../api/public';
+import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ErrorSummary from '../../components/ErrorSummary.vue';
@@ -12,6 +14,7 @@ import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
+import { dataFormProgress } from '../../lib/data-form-progress';
 import { formatPeriod } from '../../lib/format';
 
 const route = useRoute();
@@ -42,6 +45,23 @@ const isMinor = computed(() => {
 });
 const bankOptions = computed(() => page.value.data?.banks.map((b) => ({ value: b, label: b })) ?? []);
 const savedAccount = computed(() => page.value.data?.data.noRekeningTersimpan);
+
+// Penanda kemajuan di HP: memakai keadaan Jejak Tahap (selesai, sekarang, berikutnya) dan menempel saat formulir digulir.
+const progress = computed(() => {
+  const sections = dataFormProgress({ form, documents, docs: page.value.data?.documents ?? [], savedAccount: savedAccount.value, isMinor: isMinor.value });
+  const current = sections.findIndex((section) => !section.done);
+  return sections.map((section, i) => ({ ...section, state: section.done ? 'selesai' : i === current ? 'sekarang' : 'berikutnya' }));
+});
+const progressMarker = {
+  selesai: 'border-garis-kuat bg-permukaan text-teks-lembut',
+  sekarang: 'border-tautan bg-primer',
+  berikutnya: 'border-garis-kuat bg-permukaan',
+};
+const progressLabel = { selesai: 'text-teks-lembut', sekarang: 'font-semibold text-teks', berikutnya: 'text-teks-samar' };
+function goToSection(id) {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+}
 
 const ids = {
   tempatLahir: 'd-tempat', tanggalLahir: 'd-tanggal', alamat: 'd-alamat', phone: 'd-hp', phoneWali: 'd-wali', bankName: 'd-bank', noRekening: 'd-rekening',
@@ -101,6 +121,37 @@ async function submit() {
       novalidate
       @submit.prevent="submit"
     >
+      <nav
+        aria-label="Bagian formulir"
+        class="sticky top-0 z-10 -mx-4 -mt-1 border-b border-garis bg-dasar px-4 py-1 md:hidden"
+      >
+        <ol class="grid grid-cols-4">
+          <li
+            v-for="section in progress"
+            :key="section.id"
+          >
+            <button
+              type="button"
+              class="flex min-h-11 w-full flex-col items-center justify-center gap-0.5 text-xs"
+              :class="progressLabel[section.state]"
+              @click="goToSection(section.id)"
+            >
+              <span
+                class="flex size-5 items-center justify-center rounded-full border-2"
+                :class="progressMarker[section.state]"
+                aria-hidden="true"
+              >
+                <AppIcon
+                  v-if="section.done"
+                  :icon="Checkmark"
+                />
+              </span>
+              <span>{{ section.label }}<span class="sr-only">{{ section.done ? ' (lengkap)' : ' (belum lengkap)' }}</span></span>
+            </button>
+          </li>
+        </ol>
+      </nav>
+
       <section class="flex flex-col gap-1 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
         <p class="font-mono text-sm text-teks-lembut">
           {{ page.data.kodePeserta }}
@@ -128,7 +179,10 @@ async function submit() {
         {{ formError }}
       </InlineAlert>
 
-      <section class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
+      <section
+        id="bagian-identitas"
+        class="flex scroll-mt-16 flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+      >
         <h2 class="text-lg font-semibold">
           Identitas
         </h2>
@@ -178,7 +232,10 @@ async function submit() {
         </BaseField>
       </section>
 
-      <section class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
+      <section
+        id="bagian-kontak"
+        class="flex scroll-mt-16 flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+      >
         <h2 class="text-lg font-semibold">
           Kontak
         </h2>
@@ -222,7 +279,10 @@ async function submit() {
         </BaseField>
       </section>
 
-      <section class="flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
+      <section
+        id="bagian-rekening"
+        class="flex scroll-mt-16 flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+      >
         <h2 class="text-lg font-semibold">
           Rekening
         </h2>
@@ -310,7 +370,10 @@ async function submit() {
         </fieldset>
       </section>
 
-      <section class="flex flex-col gap-5 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
+      <section
+        id="bagian-dokumen"
+        class="flex scroll-mt-16 flex-col gap-5 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+      >
         <h2 class="text-lg font-semibold">
           Dokumen
         </h2>

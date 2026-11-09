@@ -6,10 +6,12 @@ import Menu from '@carbon/icons/es/menu/20';
 import AppIcon from '../components/AppIcon';
 import BackButton from '../components/BackButton.vue';
 import ChatAlert from '../components/ChatAlert.vue';
+import MobileTabBar from '../components/MobileTabBar.vue';
 import RoleSwitcher from '../components/RoleSwitcher.vue';
 import SidebarNav from '../components/SidebarNav.vue';
 import UserMenu from '../components/UserMenu.vue';
 import { arrivedFromPage, showsBack } from '../lib/back-navigation';
+import { chatMenus, hasMoreMenu, isMenuActive, menuLink, tabsFor } from '../lib/navigation';
 import { useChatNotifications } from '../lib/use-chat-notifications';
 import { useAuthStore } from '../stores/auth';
 import { useChatInboxStore } from '../stores/chat-inbox';
@@ -35,6 +37,22 @@ const onBackdropClick = (event) => {
   if (event.target === drawer.value) closeDrawer();
 };
 watch(() => route.fullPath, closeDrawer);
+
+// Bilah bawah HP. Halaman di luar empat tujuannya menandai Menu, karena dari situlah halaman itu dibuka.
+const tabs = computed(() => {
+  const role = auth.user?.role;
+  const items = tabsFor(role).map((tab) => ({
+    key: tab.to.name,
+    label: tab.label,
+    icon: tab.icon,
+    to: menuLink(tab),
+    active: isMenuActive(tab, route),
+    badge: chatMenus.includes(tab.to.name) ? inbox.count : 0,
+    badgeLabel: 'chat belum dibaca',
+  }));
+  if (!hasMoreMenu(role)) return items;
+  return [...items, { key: 'menu', label: 'Menu', icon: Menu, active: !items.some((item) => item.active), onPress: openDrawer }];
+});
 </script>
 
 <template>
@@ -69,10 +87,10 @@ watch(() => route.fullPath, closeDrawer);
       class="transition-[padding] duration-150 motion-reduce:transition-none"
       :class="sidebar.collapsed ? 'lg:pl-18' : 'lg:pl-64'"
     >
-      <header class="sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-garis bg-permukaan px-2 sm:gap-2 md:px-4 lg:px-8">
+      <header class="sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-garis bg-permukaan px-2 max-md:pl-4 sm:gap-2 md:px-4 lg:px-8">
         <button
           type="button"
-          class="inline-flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-teks hover:bg-permukaan-2 lg:hidden"
+          class="inline-flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-teks hover:bg-permukaan-2 max-md:hidden lg:hidden"
           @click="openDrawer"
         >
           <AppIcon :icon="Menu" />
@@ -100,10 +118,16 @@ watch(() => route.fullPath, closeDrawer);
         />
         <UserMenu />
       </header>
-      <main class="px-4 py-6 md:px-6 lg:px-8">
+      <main class="px-4 py-6 pb-[calc(1.5rem+var(--bilah-bawah))] md:px-6 lg:px-8">
         <slot />
       </main>
     </div>
+
+    <MobileTabBar
+      v-if="!route.meta.noTabBar"
+      :items="tabs"
+      label="Menu utama"
+    />
   </div>
 </template>
 

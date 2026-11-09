@@ -13,7 +13,7 @@ const routes = [
     path: '/lowongan/:id(\\d+)',
     name: 'lowongan-detail',
     component: () => import('../views/public/QuotaDetailView.vue'),
-    meta: { layout: 'public-home', title: 'Lowongan PKL' },
+    meta: { layout: 'public-home', title: 'Lowongan PKL', noTabBar: true },
   },
   { path: '/masuk', name: 'masuk', component: LoginView, meta: { layout: 'auth', guestOnly: true, title: 'Masuk ke E-PKL' } },
   {
@@ -93,7 +93,7 @@ const routes = [
     path: '/cari-lowongan/:id(\\d+)',
     name: 'lowongan-siswa-detail',
     component: () => import('../views/public/QuotaDetailView.vue'),
-    meta: { layout: 'app', roles: ['pemohon'], title: 'Lowongan PKL', menu: 'pengajuan-saya', parent: 'lowongan-siswa' },
+    meta: { layout: 'app', roles: ['pemohon'], title: 'Lowongan PKL', menu: 'pengajuan-saya', parent: 'lowongan-siswa', noTabBar: true },
   },
   // Registrasi dan verifikasi akun sekolah sudah tidak ada: semua pemohon masuk dengan Google (instruksi bagian 4).
   // Tautan lama dari email diarahkan ke halaman masuk.
@@ -243,7 +243,7 @@ const routes = [
         path: '/pesan-instansi/:id(\\d+)',
         name: 'pesan-instansi-detail',
         component: () => import('../views/pesan/MessageThreadView.vue'),
-        meta: { roles: ['admin', 'hrd'], menu: 'pesan-instansi' },
+        meta: { roles: ['admin', 'hrd'], menu: 'pesan-instansi', noTabBar: true },
       },
     ],
   },
@@ -373,7 +373,9 @@ const router = createRouter({
     if (savedPosition) return savedPosition;
     if (to.hash) {
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      return { el: to.hash, top: 0, behavior: to.path === from.path && !reduce ? 'smooth' : 'auto' };
+      // Di HP judul bagian tidak boleh tertutup header yang muncul lagi saat menggulir naik.
+      const top = window.matchMedia('(width < 48rem)').matches ? 24 : 0;
+      return { el: to.hash, top, behavior: to.path === from.path && !reduce ? 'smooth' : 'auto' };
     }
     // Membuka atau menutup modal detail tidak menggulir daftar di belakangnya.
     if (to.matched[0] && to.matched[0] === from.matched[0]) return false;

@@ -53,6 +53,19 @@ export const menuItems = [
 
 export const menuFor = (role) => menuItems.filter((item) => item.roles.includes(role));
 
+// Bilah bawah di HP: paling banyak empat tujuan harian per peran dengan label pendek. Sisanya tetap di laci Menu.
+const TABS = {
+  admin: [['beranda', 'Beranda'], ['seleksi', 'Seleksi'], ['peserta', 'Peserta'], ['pesan-instansi', 'Pesan']],
+  hrd: [['beranda', 'Beranda'], ['seleksi', 'Seleksi'], ['peserta', 'Peserta'], ['pesan-instansi', 'Pesan']],
+  divisi: [['beranda', 'Beranda'], ['kebutuhan', 'Kebutuhan'], ['peserta-divisi', 'Peserta'], ['penilaian', 'Penilaian']],
+  pemohon: [['pengajuan-saya', 'Pengajuan'], ['monitoring-siswa', 'Monitoring'], ['identitas-instansi', 'Instansi'], ['pesan-hrd', 'Chat']],
+};
+export function tabsFor(role) {
+  const items = menuFor(role);
+  return (TABS[role] ?? []).map(([name, label]) => ({ ...items.find((item) => item.to.name === name), label }));
+}
+export const hasMoreMenu = (role) => menuFor(role).length > tabsFor(role).length;
+
 // Ikon grup di sidebar kecil.
 const GROUP_ICONS = { Rekrutmen: UserFollow, Peserta: Group, 'Mitra sekolah': Partnership, Pengaturan: Settings };
 

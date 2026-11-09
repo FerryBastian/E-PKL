@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
-import TextInput from '../../components/TextInput.vue';
+import PasswordInput from '../../components/PasswordInput.vue';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 
@@ -82,10 +82,9 @@ async function submit() {
         hint="Minimal 8 karakter."
         :error="errors.password"
       >
-        <TextInput
+        <PasswordInput
           :id="field.id"
           v-model="form.password"
-          type="password"
           autocomplete="new-password"
           :invalid="field.invalid"
           :described-by="field.describedBy"
@@ -96,10 +95,9 @@ async function submit() {
         label="Ulangi kata sandi baru"
         :error="errors.confirm"
       >
-        <TextInput
+        <PasswordInput
           :id="field.id"
           v-model="form.confirm"
-          type="password"
           autocomplete="new-password"
           :invalid="field.invalid"
           :described-by="field.describedBy"

@@ -49,7 +49,7 @@ function closePanel() {
       class="flex flex-wrap items-center gap-2 px-4 py-3 md:px-6"
       @submit.prevent="commit"
     >
-      <div class="relative min-w-0 flex-1 basis-56">
+      <div class="relative min-w-0 flex-1 basis-56 max-md:min-w-36 max-md:basis-0">
         <label
           for="cari-daftar"
           class="sr-only"

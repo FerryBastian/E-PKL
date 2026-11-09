@@ -112,7 +112,7 @@ const nextStep = {
       </section>
 
       <section class="rounded-lg border border-garis bg-permukaan p-4 md:p-6">
-        <dl class="grid gap-x-6 gap-y-2 text-base sm:grid-cols-[10rem_1fr]">
+        <dl class="grid gap-x-6 gap-y-2 text-base max-sm:grid-cols-[6.5rem_minmax(0,1fr)] max-sm:gap-x-3 sm:grid-cols-[10rem_1fr]">
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
             Penempatan
           </dt>

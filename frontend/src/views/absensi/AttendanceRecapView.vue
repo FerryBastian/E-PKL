@@ -66,6 +66,7 @@ const periodOptions = computed(() => {
 const goPeriode = (periode) => apply({ periode, divisionId: filters.value.divisionId, search: filters.value.search });
 
 // Kode sel mengikuti daftar kode absensi workflow bagian 10; warna selalu disertai huruf kodenya.
+const legendOpen = ref(false);
 const CODES = {
   hadir: { short: 'H', label: 'Hadir', cls: 'bg-sukses-latar text-sukses' },
   terlambat: { short: 'T', label: 'Terlambat', cls: 'bg-warn-latar text-warn' },
@@ -236,8 +237,20 @@ async function validate() {
               Validasi rekap periode ini
             </BaseButton>
           </div>
+          <!-- Keterangan kode dilipat di HP, karena memakan satu layar sebelum tabelnya terlihat. -->
+          <button
+            type="button"
+            class="inline-flex min-h-11 items-center self-start text-sm font-semibold text-tautan md:hidden"
+            :aria-expanded="legendOpen ? 'true' : 'false'"
+            aria-controls="keterangan-kode"
+            @click="legendOpen = !legendOpen"
+          >
+            {{ legendOpen ? 'Sembunyikan keterangan kode' : 'Lihat keterangan kode' }}
+          </button>
           <ul
+            id="keterangan-kode"
             class="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-teks-lembut"
+            :class="legendOpen ? '' : 'max-md:hidden'"
             aria-label="Keterangan kode"
           >
             <li
@@ -275,13 +288,13 @@ async function validate() {
               <tr>
                 <th
                   scope="col"
-                  class="sticky left-0 z-10 w-12 border-b border-garis bg-permukaan-2 px-3 py-2 text-right font-medium"
+                  class="sticky left-0 z-10 w-12 border-b border-garis bg-permukaan-2 px-3 py-2 text-right font-medium max-md:hidden"
                 >
                   No
                 </th>
                 <th
                   scope="col"
-                  class="sticky left-12 z-10 min-w-48 border-b border-r border-garis bg-permukaan-2 px-3 py-2 font-medium"
+                  class="sticky left-12 z-10 min-w-48 border-b border-r border-garis bg-permukaan-2 px-3 py-2 font-medium max-md:left-0 max-md:min-w-0 max-md:w-36"
                 >
                   Nama
                 </th>
@@ -340,12 +353,12 @@ async function validate() {
                 class="cursor-pointer align-middle"
                 @click="openRow($event, () => router.push({ name: 'absensi-detail', params: { id: row.id } }))"
               >
-                <td class="sticky left-0 z-10 border-b border-garis bg-permukaan px-3 py-2 text-right tabular-nums text-teks-lembut">
+                <td class="sticky left-0 z-10 border-b border-garis bg-permukaan px-3 py-2 text-right tabular-nums text-teks-lembut max-md:hidden">
                   {{ offset + i + 1 }}
                 </td>
                 <th
                   scope="row"
-                  class="sticky left-12 z-10 border-b border-r border-garis bg-permukaan px-3 py-2 text-left font-normal"
+                  class="sticky left-12 z-10 border-b border-r border-garis bg-permukaan px-3 py-2 text-left font-normal max-md:left-0 max-md:w-36 max-md:px-2.5"
                 >
                   <RouterLink
                     :to="{ name: 'absensi-detail', params: { id: row.id } }"

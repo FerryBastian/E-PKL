@@ -71,6 +71,35 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 **Catatan:** belum ada integrasi. `docs/instruksi-alur-pengeerjaan.md` bagian 1.1 masih menulis notifikasi hanya lewat DBIS dan email, tanpa WhatsApp, jadi perlu diperbarui saat integrasi dikerjakan. Mesin ini belum punya Go maupun Docker, dan GOWA butuh salah satunya untuk berjalan (`src/go.mod` meminta Go 1.26). Tautan repo tidak tertulis di permintaan, jadi repo dipilih dari nama GOWA dan perlu dikonfirmasi.
 
+## 2026-11-07: Pengalaman di HP untuk semua halaman, terutama halaman publik
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: memperbaiki pengalaman saat sistem dibuka dari HP, terutama halaman publik, tanpa mengubah tampilan desktop. Audit awal di 375px menemukan tidak ada halaman yang rusak, tetapi layar pertama tidak langsung berguna, navigasi jauh dari jempol, dan beranda publik sepanjang 8.445px. Di tengah pengerjaan pengguna memutuskan slider lowongan tidak dipakai di HP, sedangkan di desktop tetap.
+
+**Perubahan:**
+
+- `frontend/src/components/MobileTabBar.vue` dan testnya: bilah bawah di bawah 768px untuk aplikasi internal dan halaman publik.
+- `frontend/src/lib/navigation.js` dan testnya: `tabsFor` (paling banyak empat tujuan per peran) dan `hasMoreMenu`.
+- `frontend/src/assets/main.css`: variabel `--bilah-bawah`, bilah disembunyikan saat mengetik, dan tanda tekan di layar sentuh.
+- `frontend/index.html`: `viewport-fit`, `interactive-widget=resizes-content`, dan `theme-color`.
+- `frontend/src/layouts/AppLayout.vue`, `SiteLayout.vue`, `AuthLayout.vue`, `PublicLayout.vue`: bilah bawah, kepala HP satu baris, dan kaki publik dua kolom.
+- `frontend/src/components/QuotaList.vue` dan testnya: daftar lowongan pengganti slider di HP.
+- `frontend/src/views/public/PublicHomeView.vue` dan testnya: hero ringkas dengan dua angka, pilihan panel siapa mendaftar, filter terlipat, daftar lowongan dengan Tampilkan N lainnya, panel divisi tanpa gulir ganda, tabel ketentuan menjadi blok berlabel, dan jarak bagian lebih rapat.
+- `frontend/src/views/public/QuotaDetailView.vue`: bilah aksi menempel dengan Bagikan (lembar bagikan bawaan HP, atau salin tautan) dan aksi utama.
+- `frontend/src/views/public/DataFormView.vue`, `frontend/src/lib/data-form-progress.js` dan testnya: penanda kemajuan empat bagian yang menempel di formulir siswa.
+- `frontend/src/components/PasswordInput.vue` dan testnya, `LoginView.vue`, `ResetPasswordView.vue`: tombol tampilkan kata sandi di HP.
+- `frontend/src/components/BaseDialog.vue`: dialog kecil menjadi lembar dari bawah di HP.
+- `frontend/src/components/SelectionBar.vue`, `ToastRegion.vue`, `ListToolbar.vue`, `QuotaCard.vue`: tidak tertutup bilah bawah, pencarian dan Filter sebaris, tombol kartu selebar baris.
+- `frontend/src/views/HomeView.vue`, `views/absensi/AttendanceRecapView.vue`, `views/surat/LettersView.vue`, `views/public/QuotasView.vue`, `ApplicationStatusView.vue`: pita ringkasan padat, kolom menempel lebih sempit dan keterangan kode terlipat, tombol surat sebaris, jarak dan label yang lebih padat.
+- `frontend/src/views/pesan/InstitutionChatView.vue`, `MessageThreadsView.vue`: chat selebar layar dan mengikuti tinggi keyboard.
+- `frontend/src/router/index.js`: `meta.noTabBar` dan jarak gulir tautan bagian di HP.
+- `docs/DESIGN.md`: semua aturan di atas.
+
+**Verifikasi:** `npm test` frontend: 320 lulus, 0 gagal (26 test baru; test logika baru gagal dulu sebelum diterapkan); `eslint` bersih; `vite build` berhasil. Backend tidak berubah. Uji browser di salinan database dengan email log-only dan DBIS mock. Desktop dan tablet dibandingkan per piksel dengan foto sebelum perubahan: 1366px 49 dari 52 halaman sama persis, 768px 50 dari 52, dan semua sisanya hanya berbeda pada jam (waktu login terakhir dan waktu ambil DBIS), diperiksa lewat potongan gambar. Foto pembanding diambil sebelum perbaikan kecil terakhir pada label `MobileTabBar`, yang hanya tampil di bawah 768px. Uji sentuh di 375px: 61 cek lulus, 0 gagal, tanpa error browser atau respons 5xx, mencakup bilah bawah tiap peran, laci Menu, daftar lowongan, filter, pencarian kosong, Bagikan, tampilkan kata sandi, penanda kemajuan, bilah pilihan massal, lembar dialog, dan isi terakhir halaman yang tidak tertutup. Sapuan 170 tampilan di 320, 360, 414, 600, dan 767px tanpa overflow halaman; label bilah bawah yang terpotong di 320px diperbaiki lalu diuji ulang (71 label, 0 terpotong). Tema gelap diperiksa pada lima layar di 375px. Panjang beranda publik di 375px turun dari 8.445px sesudah slider diganti daftar; angka pastinya mengikuti jumlah lowongan.
+
+**Catatan:** belum diuji di HP asli, jadi lembar bagikan bawaan HP, keyboard sungguhan, area aman layar berponi, dan `interactive-widget` belum terbukti di perangkat; `interactive-widget` belum didukung Safari iOS, jadi perilaku kolom ketik chat di iPhone perlu dicek. Bagian Segera ditutup di hero dan daftar lowongan di HP menampilkan tiga lowongan teratas yang sama. Salinan database `pkl_db_uji` sudah dihapus.
+
 ## 2026-11-05: Surat yang perlu ditindak di urutan teratas
 
 **Ruang lingkup:** backend | frontend | docs

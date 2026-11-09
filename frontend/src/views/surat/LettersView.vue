@@ -273,39 +273,41 @@ const files = useFilePreviewStore();
                 {{ letter.deliveries.filter((x) => x.status === 'sent').length }} dari {{ letter.deliveries.length }} email terkirim
               </span>
             </div>
-            <div class="flex flex-col gap-2 sm:flex-row">
+            <div class="flex gap-2 max-md:[&>*]:flex-1 md:contents">
+              <div class="flex flex-col gap-2 max-md:empty:hidden sm:flex-row">
+                <BaseButton
+                  v-if="letter.status === 'draft'"
+                  variant="secondary"
+                  compact
+                  :loading="busy === `a${letter.id}`"
+                  loading-text="Menyimpan…"
+                  :aria-label="`Setujui surat ${letter.nomor}`"
+                  @click="act(`a${letter.id}`, () => approveLetter(letter.id), 'Surat disetujui.')"
+                >
+                  Setujui
+                </BaseButton>
+                <BaseButton
+                  v-if="letter.status === 'disetujui'"
+                  variant="secondary"
+                  compact
+                  :loading="busy === `s${letter.id}`"
+                  loading-text="Mengirim…"
+                  :aria-label="`Kirim surat ${letter.nomor}`"
+                  @click="act(`s${letter.id}`, () => sendLetter(letter.id), 'Surat dikirim ke penerima.')"
+                >
+                  Kirim
+                </BaseButton>
+              </div>
               <BaseButton
-                v-if="letter.status === 'draft'"
                 variant="secondary"
                 compact
-                :loading="busy === `a${letter.id}`"
-                loading-text="Menyimpan…"
-                :aria-label="`Setujui surat ${letter.nomor}`"
-                @click="act(`a${letter.id}`, () => approveLetter(letter.id), 'Surat disetujui.')"
+                class="shrink-0"
+                @click="files.openFile(letter.file)"
               >
-                Setujui
-              </BaseButton>
-              <BaseButton
-                v-if="letter.status === 'disetujui'"
-                variant="secondary"
-                compact
-                :loading="busy === `s${letter.id}`"
-                loading-text="Mengirim…"
-                :aria-label="`Kirim surat ${letter.nomor}`"
-                @click="act(`s${letter.id}`, () => sendLetter(letter.id), 'Surat dikirim ke penerima.')"
-              >
-                Kirim
+                <AppIcon :icon="View" />
+                Lihat PDF
               </BaseButton>
             </div>
-            <BaseButton
-              variant="secondary"
-              compact
-              class="shrink-0"
-              @click="files.openFile(letter.file)"
-            >
-              <AppIcon :icon="View" />
-              Lihat PDF
-            </BaseButton>
           </li>
         </ul>
         <ListPager
