@@ -49,3 +49,10 @@ export const createAttendee = (data, db) => db.orientationAttendee.upsert({
 });
 export const findAttendee = (sessionId, participantId, db = prisma) => db.orientationAttendee.findUnique({ where: { sessionId_participantId: { sessionId, participantId } } });
 export const setAttendance = (id, kehadiran, db) => db.orientationAttendee.update({ where: { id }, data: { kehadiran } });
+export const update = async (id, { tanggal, ...data }, db) => toSession(await db.orientationSession.update({
+  where: { id }, data: { ...data, ...(tanggal ? { tanggal: fromDateString(tanggal) } : {}) },
+}));
+export const remove = async (id, db) => {
+  await db.orientationAttendee.deleteMany({ where: { sessionId: id } });
+  await db.orientationSession.delete({ where: { id } });
+};

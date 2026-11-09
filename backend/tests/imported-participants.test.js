@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { prisma } from '../src/config/prisma.js';
+import { addDays, today } from '../src/utils/dates.js';
+import { encrypt } from '../src/utils/crypto.js';
+import { api, auth, createSchool, loginAs, resetDb } from './helpers.js';
+
+// Peserta hasil impor spreadsheet PKL (scripts/impor-sheet-pkl.js) tidak punya pengajuan, kuota, jurusan,
+// NISN, maupun email. Alur sesudah masuk tetap harus jalan tanpa galat dan tanpa mengirim ke alamat kosong.
+const T = today();
+const d = (s) => new Date(`${s}T00:00:00Z`);
+beforeEach(resetDb);
+
+async function setup() {
+  const division = await prisma.division.create({ data: { name: 'Produksi' } });
+  const school = await createSchool({ name: 'SMK Impor' });
+  const imported = (data) => prisma.participant.create({
+    data: {
+      nama: 'Budi Impor', schoolId: school.id, divisionId: division.id, phone: '081200000000', importedAt: new Date(),
+      namaKtp: 'BUDI IMPOR SANTOSO', nik: encrypt('3201010101010001'), statusBpjs: 'Sudah terdaftar', suratPernyataan: true, pic: 'Pak Joko',
+      ...data,
+    },
+  });
+  const divisi = await loginAs('divisi', { divisionId: division.id });
+  const hrd = await loginAs('hrd');
+  return { division, imported, divisi, hrd };
+}
+const outboxTo = (recipient) => prisma.notificationOutbox.count({ where: { recipient } });
+
+describe('peserta hasil impor spreadsheet', () => {
+  it('HRD melihat NIK terbuka dan kolom impor; Divisi hanya data kerja dengan PIC', async () => {
+    const ctx = await setup();
+    const p = await ctx.imported({ kodePeserta: 'PKL-2099-0001', tanggalMasuk: d(addDays(T, -10)), tanggalSelesai: d(addDays(T, 60)), status: 'aktif' });
+    const hrd = await api().get(`/api/v1/participants/${p.id}`).set(auth(ctx.hrd.token));
+    expect(hrd.status).toBe(200);
+    expect(hrd.body.data).toMatchObject({
+      nik: '3201010101010001', namaKtp: 'BUDI IMPOR SANTOSO', statusBpjs: 'Sudah terdaftar', suratPernyataan: true, pic: 'Pak Joko',
+      major: null, applicant: null, email: null, nisnNim: null,
+    });
+    expect(hrd.body.data.importedAt).toBeTruthy();
+    const divisi = await api().get(`/api/v1/participants/${p.id}`).set(auth(ctx.divisi.token));
+    expect(divisi.body.data.pic).toBe('Pak Joko');
+    expect(divisi.body.data).not.toHaveProperty('nik');
+    expect(divisi.body.data).not.toHaveProperty('namaKtp');
+    const list = await api().get('/api/v1/participants').set(auth(ctx.hrd.token));
+    expect(list.status).toBe(200);
+    expect(JSON.stringify(list.body.data)).not.toContain('3201010101010001');
+  });
+
+  it('surat keterangan PKL dibuat, disetujui, dan dikirim tanpa alamat email kosong di outbox', async () => {
+    const ctx = await setup();
+    const p = await ctx.imported({ kodePeserta: 'PKL-2099-0002', tanggalMasuk: d(addDays(T, -90)), tanggalSelesai: d(addDays(T, -1)), status: 'selesai' });
+    const gen = await api().post('/api/v1/letters/generate').set(auth(ctx.hrd.token)).send({ type: 'keterangan_pkl', participantId: p.id });
+    expect(gen.status).toBe(201);
+    const id = gen.body.data.id;
+    expect((await api().post(`/api/v1/letters/${id}/approve`).set(auth(ctx.hrd.token))).status).toBe(200);
+    const send = () => api().post(`/api/v1/letters/${id}/send`).set(auth(ctx.hrd.token));
+    // Sekolah hasil impor belum punya email kontak: surat tertahan dengan pesan yang jelas, bukan galat.
+    expect((await send()).body.error.code).toBe('NO_RECIPIENT');
+    await prisma.school.update({ where: { id: p.schoolId }, data: { contactEmail: 'tu@smkimpor.test' } });
+    expect((await send()).status).toBe(200);
+    expect(await outboxTo('')).toBe(0);
+    expect(await prisma.letterDelivery.count({ where: { letterId: id, recipient: '' } })).toBe(0);
+  });
+
+  it('penilaian diverifikasi dan sertifikat terbit walau peserta tidak punya email', async () => {
+    const ctx = await setup();
+    const p = await ctx.imported({ kodePeserta: 'PKL-2099-0003', tanggalMasuk: d(addDays(T, -180)), tanggalSelesai: d(addDays(T, -1)), status: 'selesai' });
+    const ASPEK = ['Kedisiplinan', 'Keterampilan teknis', 'Kerja sama', 'Inisiatif', 'Keselamatan kerja (K3)'];
+    const saved = await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token)).send({ aspek: ASPEK.map((nama) => ({ nama, nilai: 85 })), catatan: 'Baik.' });
+    expect(saved.status).toBe(200);
+    const verified = await api().post(`/api/v1/evaluations/${p.id}/verify`).set(auth(ctx.hrd.token));
+    expect(verified.status).toBe(200);
+    expect(verified.body.data.evaluation.certificateNumber).toMatch(/SERT/);
+    expect(await outboxTo('')).toBe(0);
+  });
+
+  it('perpanjangan diajukan Divisi dan disetujui HRD tanpa kuota pengajuan', async () => {
+    const ctx = await setup();
+    const p = await ctx.imported({ kodePeserta: 'PKL-2099-0004', tanggalMasuk: d(addDays(T, -30)), tanggalSelesai: d(addDays(T, 10)), status: 'aktif' });
+    const created = await api().post('/api/v1/extension-requests').set(auth(ctx.divisi.token)).send({ participantId: p.id, alasan: 'Proyek belum selesai.', tanggalSelesaiBaru: addDays(T, 40) });
+    expect(created.status).toBe(201);
+    await prisma.school.update({ where: { id: p.schoolId }, data: { contactEmail: 'tu@smkimpor.test' } });
+    const approved = await api().post(`/api/v1/extension-requests/${created.body.data.id}/approve`).set(auth(ctx.hrd.token));
+    expect(approved.status).toBe(200);
+    expect((await prisma.participant.findUnique({ where: { id: p.id } })).tanggalSelesai.toISOString().slice(0, 10)).toBe(addDays(T, 40));
+  });
+
+  it('laporan PKL berjalan memuat peserta impor dengan jurusan kosong', async () => {
+    const ctx = await setup();
+    await ctx.imported({ kodePeserta: 'PKL-2099-0005', tanggalMasuk: d(addDays(T, -5)), tanggalSelesai: d(addDays(T, 30)), status: 'aktif' });
+    const year = T.slice(0, 4);
+    const json = await api().get(`/api/v1/reports/pkl-berjalan?year=${year}`).set(auth(ctx.hrd.token));
+    expect(json.status).toBe(200);
+    expect(json.body.data.map((r) => r.nama)).toContain('Budi Impor');
+    const xlsx = await api().get(`/api/v1/reports/pkl-berjalan?year=${year}&format=xlsx`).set(auth(ctx.hrd.token));
+    expect(xlsx.status).toBe(200);
+  });
+});

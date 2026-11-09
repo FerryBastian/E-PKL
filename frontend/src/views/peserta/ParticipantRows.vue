@@ -113,7 +113,7 @@ const docProgress = (p) => {
           </td>
           <td class="px-3 py-2 text-teks">
             {{ p.school.name }}
-            <span class="block text-teks-lembut">{{ p.major.name }}</span>
+            <span class="block text-teks-lembut">{{ p.major?.name ?? 'Jurusan belum diisi' }}</span>
           </td>
           <td class="px-3 py-2 text-teks">
             {{ place(p) }}

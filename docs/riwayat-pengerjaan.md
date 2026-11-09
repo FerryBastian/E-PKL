@@ -30,6 +30,180 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-09: Dua perusahaan tahap 5: impor peserta berjalan dari sheet DTECH dan BMI
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** review klien butir 17 dan tahap 5 `docs/multi-perusahaan.md`. Pengguna meminta peserta di sheet klien diimpor dan sistem disesuaikan dengan datanya. Keputusan pengguna: hanya peserta yang masih berjalan beserta data diri, impor langsung tanpa tahap uji terpisah, NIK dan rekening dienkripsi, berkas sheet tidak masuk repo. "Kampus" di sheet adalah jenis instansi, bukan perusahaan.
+
+**Perubahan:**
+
+- `backend/prisma/migrations/20261109090000_peserta_impor_sheet/`, `backend/prisma/schema.prisma`: `application_student_id`, `request_id`, `major_id`, `nisn_nim`, dan `email` di `participants` boleh kosong (relasi tetap `RESTRICT`). Kolom baru `nik` (terenkripsi), `nama_ktp`, `status_bpjs`, `surat_pernyataan`, `pic`, `imported_at`.
+- `backend/scripts/impor-sheet-pkl.js` (baru): membaca sheet DTECH dan BMI, mengambil satu baris per orang (periode terbaru), menentukan perusahaan, membuat divisi, workshop, sekolah, dan jurusan yang belum ada, mengenkripsi NIK dan rekening, dan mencatat audit `import`. Tanpa `--terapkan` hanya melaporkan ringkasan tanpa data pribadi. Jalan ulang melewati peserta yang sudah ada.
+- `backend/src/modules/notifications/notifications.service.js`: `enqueue` melewati penerima kosong.
+- `backend/src/modules/letters/letters.service.js`, `evaluations/evaluations.service.js`, `participants/extensions.service.js`, `participants/participants.service.js`, `reports/reports.service.js`: aman untuk peserta tanpa pengajuan, kuota, jurusan, atau email. `resendDataLink` menolak dengan `NO_EMAIL`. Detail HRD membuka NIK; data kerja Divisi memuat `pic`.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: penanda data impor, NIK tersamar dengan tombol Tampilkan, nama sesuai KTP/KK, status BPJS, surat pernyataan, PIC di Penempatan, pengajuan "Tidak ada, data impor", riwayat "Diimpor dari spreadsheet PKL", dan isian kosong tampil "Belum diisi".
+- `frontend/src/views/peserta/ParticipantRows.vue`, `views/divisi/DivisionStage.vue`, `views/divisi/DivisionParticipantDetailView.vue`: jurusan kosong tidak membuat halaman galat.
+- `backend/tests/imported-participants.test.js` (baru): detail HRD dan Divisi, surat keterangan, sertifikat, perpanjangan, dan laporan untuk peserta impor. `backend/tests/participants.test.js`: data kerja Divisi memuat `pic`.
+- `docs/multi-perusahaan.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/keamanan.md`, `docs/api.md`: catatan tahap 5, model data `participants`, perlakuan NIK, dan bentuk respons detail peserta.
+
+**Verifikasi:** backend `npx vitest run`: 318 lulus (31 berkas), `npx eslint .` bersih. Frontend `npx vitest run`: 338 lulus, `npx eslint src` bersih, `npm run build` berhasil. Impor di database lokal: 141 peserta (DTECH 100, BMI 41), 33 divisi, 38 workshop, 26 sekolah, 5 jurusan; jalan ulang melewati 141 peserta. NIK (14) dan rekening (56) tersimpan berawalan `v1:`. Dicek di browser sebagai superadmin: detail peserta impor DTECH dan BMI, tema merah BMI, PIC tampil.
+
+**Catatan:** impor belum dijalankan di server; cadangkan dulu dengan `pg_dump`. Dari 27 sekolah peserta impor baru 1 yang punya email kontak, jadi surat ke sekolah tertahan (`NO_RECIPIENT`) sampai emailnya diisi. Dokumen peserta tidak ikut diimpor. Berkas sheet berisi data pribadi siswa dan tidak boleh masuk repo.
+
+## 2026-11-09: Dua perusahaan tahap 4: surat dan sertifikat memakai identitas perusahaannya
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** tahap 4 dari `docs/multi-perusahaan.md`: surat BMI masih berkop DTECH karena kop dan penanda tangan diambil dari satu pengaturan `company_profile`. Identitas BMI belum diterima, jadi superadmin perlu tempat untuk mengisinya.
+
+**Perubahan:**
+
+- `backend/src/modules/companies/companies.service.js`: `getActive`, `letterProfile`, `updateActive` (dengan audit). `companies.routes.js` (baru): `GET /companies/active` (admin, hrd), `PATCH /companies/active` (admin). `backend/src/routes.js`: mount `/companies`.
+- `backend/src/modules/letters/letters.service.js`, `evaluations/evaluations.service.js`: kop dan penanda tangan dari perusahaan pemilik surat; token `{perusahaan}` di format nomor surat dan sertifikat.
+- `backend/src/config/settings-definitions.js`: `company_profile` dihapus; deskripsi format nomor menyebut `{perusahaan}` dan kode jenis PGL, PBH.
+- `backend/tests/companies.test.js`: 2 test tahap 4.
+- `frontend/src/views/admin/CompanyProfileSection.vue` (baru) dan testnya, `api/companies.js` (baru): bagian Identitas di Pengaturan, dengan peringatan isian sementara. `views/admin/SettingsView.vue`: parameter `company_profile` dihapus, grup menjadi Surat dan kontak.
+- `docs/api.md`, `docs/DESIGN.md`, `docs/multi-perusahaan.md`, `docs/openapi.json`.
+
+**Verifikasi:** `npm test` backend: 313 lulus, 0 gagal. `npm test` frontend: 338 lulus, 0 gagal; `eslint` keduanya bersih; `vite build` berhasil. Di browser lokal, superadmin dengan BMI aktif melihat Identitas BMI berisi isian sementara dan peringatannya.
+
+**Catatan:** identitas BMI di database lokal masih isian sementara sampai diisi di Pengaturan. Kop surat belum memakai logo. Baris `company_profile` lama di tabel `settings` dibiarkan dan tidak dipakai.
+
+## 2026-11-09: Dua perusahaan tahap 3: portal pilih perusahaan, /dtech dan /bmi, serta MOU dan Chat HRD per perusahaan
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** tahap 3 dari `docs/multi-perusahaan.md`: pengunjung memilih DTECH atau BMI dulu seperti portal Nala Dinamika (permintaan pengguna), lowongan BMI tampil merah, dan akun instansi berurusan dengan HRD masing-masing perusahaan.
+
+**Perubahan:**
+
+- `backend/src/modules/public/`: `?perusahaan=` menyaring lowongan, filter, divisi, dan identitas; `GET /public/companies` (jumlah lowongan dibuka per perusahaan); lowongan publik dan `/public/company` membawa perusahaan.
+- `applications.service.js`, `applications.repository.js`, `participants.service.js`: status pengajuan, form data diri, dan daftar pengajuan instansi membawa perusahaan. `companies.service.js`: `cardById`.
+- `backend/src/middleware/auth.js`: akun instansi boleh memilih perusahaan lewat `X-Company`; `messages.service.js` dan `schools/mou.service.js` memakainya, menggantikan perusahaan bawaan sementara dari tahap 1.
+- `backend/tests/companies.test.js`: 3 test tahap 3; `tests/openapi.test.js` dan `tests/requests.test.js` disesuaikan dengan endpoint dan kolom baru.
+- `frontend/src/views/public/CompanyPickerView.vue` (baru) dan testnya; `frontend/src/lib/companies.js` (baru); `router/index.js`: `/` pilih perusahaan, `/:perusahaan`, `/:perusahaan/lowongan`, `/:perusahaan/lowongan/:id`, alamat lama dialihkan, perusahaan portal dipasang di `beforeResolve`; `router/index.test.js` ditulis ulang.
+- `frontend/src/stores/company.js` (ditulis ulang), `api/public.js`: perusahaan portal dan `?perusahaan=` otomatis. `App.vue`: tema dari perusahaan akun di aplikasi, dari alamat atau pengajuan di halaman publik. `assets/main.css`: token BMI juga berlaku per elemen.
+- `layouts/SiteLayout.vue`, `AuthLayout.vue`, `PublicLayout.vue`, `views/public/PublicHomeView.vue` (foto hanya untuk DTECH), `QuotasView.vue` (saringan Perusahaan untuk instansi), `QuotaDetailView.vue` (alamat lama dan perusahaan yang tidak cocok dialihkan), `ApplicationStatusView.vue`, `DataFormView.vue`, `components/QuotaCard.vue`, `QuotaList.vue`, `SchoolApplicationDialog.vue`, `views/kebutuhan/RequestDetailView.vue`.
+- `frontend/src/views/pesan/InstitutionChatView.vue`: tab HRD DTECH dan HRD BMI; `api/messages.js`: `X-Company` untuk chat instansi. `components/InstitutionMouSection.vue`, `views/instansi/InstitutionView.vue`, `api/my.js`: satu bagian MOU per perusahaan.
+- `docs/DESIGN.md`, `docs/api.md`, `docs/multi-perusahaan.md`, `docs/openapi.json`.
+
+**Verifikasi:** `npm test` backend: 311 lulus, 0 gagal. `npm test` frontend: 336 lulus, 0 gagal; `eslint` keduanya bersih; `vite build` berhasil. Di browser lokal: `/` menampilkan panel DTECH (biru, 5 lowongan) dan BMI (marun, belum ada lowongan); `/bmi` bertema merah tanpa foto DTECH; `/lowongan/6` dan `/bmi/lowongan/6` pindah ke `/dtech/lowongan/6`; `/dtech/lowongan` berjudul Lowongan PKL DTECH dengan 5 lowongan; sebagai akun instansi demo: Chat HRD punya tab DTECH (percakapan lama) dan BMI (kosong), Identitas instansi menampilkan MOU dengan DTECH dan MOU dengan BMI, tab Lowongan menyebut perusahaan dan punya saringan Perusahaan; konsol tanpa galat selain 401 refresh saat belum masuk.
+
+**Catatan:** identitas dan foto BMI masih menunggu data dari pengguna; kepala percakapan Chat HRD masih bertuliskan "HRD" tanpa nama perusahaan (tab di atasnya sudah menyebutnya).
+
+## 2026-11-09: Dua perusahaan tahap 2: pemilih perusahaan, tema merah BMI, dan pemisahan outbox, audit, serta berkas
+
+**Ruang lingkup:** frontend | backend | docs
+
+**Alasan:** tahap 2 dari `docs/multi-perusahaan.md`: aplikasi internal mengikuti perusahaan aktif dan tema BMI berwarna merah (permintaan pengguna). Saat diperiksa di browser, Beranda BMI menampilkan 13 email gagal milik DTECH, jadi outbox, audit log, dan unduh berkas ikut dipisah.
+
+**Perubahan:**
+
+- `frontend/src/assets/main.css`: token tema BMI (terang, gelap, ikuti sistem) di bawah `[data-perusahaan="bmi"]`; kontras dihitung untuk semua pasangan dan lolos.
+- `frontend/src/lib/active-company.js` (baru), `frontend/src/stores/auth.js`: perusahaan aktif (akun untuk HRD/Divisi, pilihan tersimpan untuk superadmin), atribut `data-perusahaan`, warna `theme-color`, dan `chooseCompany`. `frontend/src/api/client.js`: header `X-Company` untuk superadmin.
+- `frontend/src/components/CompanySwitcher.vue` (baru) di `layouts/AppLayout.vue`; `components/SidebarNav.vue`: nama perusahaan aktif; `views/admin/UsersView.vue`: keterangan perusahaan untuk akun HRD dan Divisi.
+- `frontend/src/stores/auth.company.test.js` (baru, 3 test).
+- `backend/src/modules/auth/auth.service.js`: daftar `companies` superadmin di setiap profil (login, refresh, me).
+- `backend/prisma/schema.prisma`, migration `20261109080000_outbox_audit_per_perusahaan`: `company_id` boleh kosong di `notification_outbox` dan `audit_logs`, baris lama milik DTECH. `backend/src/config/prisma.js`, `utils/company-context.js`, `middleware/auth.js`: keduanya diisi dan disaring per perusahaan; superadmin juga melihat catatan tanpa perusahaan.
+- `backend/src/modules/files/files.service.js`: HRD hanya mengunduh berkas yang tertaut ke data perusahaannya atau unggahannya sendiri. `backend/tests/files.test.js` disesuaikan; `tests/companies.test.js`: test outbox, audit, dan berkas.
+- `docs/warna.md` (bagian 7 baru), `docs/DESIGN.md` (bagian 9), `docs/api.md`, `docs/keamanan.md`, `docs/multi-perusahaan.md`, `docs/openapi.json`.
+
+**Verifikasi:** `npm test` backend: 308 lulus, 0 gagal; `npm test` frontend: 333 lulus, 0 gagal; `eslint` keduanya bersih; `vite build` berhasil. Di browser lokal (superadmin demo): pilih BMI → sidebar dan pita beranda marun, angka 0 dan tanpa email DTECH; mode gelap BMI terbaca; di 390px pemilih muat tanpa gulir mendatar; kembali ke DTECH → biru dengan data DTECH; konsol tanpa galat.
+
+**Catatan:** identitas BMI di sidebar masih isian sementara `[NAMA PT BMI]`, dan warna merahnya belum dicocokkan dengan logo resmi BMI. Kata sandi admin lokal tidak sama dengan `SEED_ADMIN_PASSWORD`; pemeriksaan browser memakai akun superadmin demo.
+
+## 2026-11-09: Dua perusahaan tahap 1: fondasi backend pemisahan data DTECH dan BMI
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** keputusan pengguna: E-PKL dipakai DTECH dan BMI dengan data terpisah, lowongan per perusahaan masuk ke HRD perusahaan itu, dan tema BMI merah. Rancangan disetujui pengguna (`docs/multi-perusahaan.md`); ini tahap 1 dari 5.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, migration `20261109060000_multi_perusahaan`: tabel `companies` (DTECH dari pengaturan `company_profile`, BMI isian sementara bertanda [ ]), kolom `company_id` di `users`, `divisions`, `placement_requests`, `applications`, `participants`, `letters`, `mou`, `mou_proposals`, `message_threads`, `orientation_sessions`, `worktime_validations`; data lama diisi DTECH. Kunci unik nama divisi, nomor surat, chat per instansi, dan periode validasi menjadi per perusahaan.
+- Migration `20261109070000_urutan_nomor_per_perusahaan`: urutan nomor surat dan sertifikat yang sudah berjalan menjadi milik DTECH.
+- `backend/src/utils/company-context.js` (baru), `backend/src/config/prisma.js`: perusahaan aktif per request dan ekstensi Prisma yang menyaring baca, ubah, hapus, serta mengisi perusahaan saat membuat data. Tabel turunan disaring lewat induknya.
+- `backend/src/middleware/auth.js`: perusahaan aktif dari akun (HRD, Divisi) atau header `X-Company` (superadmin); HRD atau Divisi tanpa perusahaan ditolak `NO_COMPANY`.
+- `backend/src/modules/companies/companies.service.js` (baru); `auth`: `GET /auth/me` memuat `company`, `activeCompany`, dan `companies` untuk superadmin; `users`: daftar dan pembuatan HRD/Divisi per perusahaan aktif, `findActiveByRole` hanya HRD perusahaan aktif.
+- `applications.service.js`: pengajuan instansi dibuat di perusahaan pemilik lowongan. `schools/mou.service.js` dan `messages.service.js`: MOU dan chat dari instansi memakai DTECH sampai tahap 3. `placement-changes.service.js`: penerima HRD per perusahaan.
+- `backend/src/jobs/index.js`: job harian dijalankan per perusahaan, kecuali outbox. `backend/src/utils/document-number.js`: `nextCompanySequence` untuk nomor surat dan sertifikat.
+- `backend/tests/companies.test.js` (baru, 8 test); `tests/helpers.js`: HRD dan Divisi bawaan DTECH, tabel `companies` tidak dikosongkan; penyesuaian kecil di `attendance` dan `selection`.
+- `docs/multi-perusahaan.md`, `docs/api.md`, `docs/keamanan.md`, `docs/openapi.json`.
+
+**Verifikasi:** `npm test` backend: 306 lulus, 0 gagal; `eslint` bersih. Migration dijalankan di database lokal: 2 perusahaan, semua data lama milik DTECH, 5 akun HRD/Divisi mendapat DTECH, `prisma migrate diff` kosong. Backend yang berjalan sehat (`/health` 200).
+
+**Catatan:** frontend belum berubah; superadmin tanpa header tetap bekerja di DTECH, jadi aplikasi berjalan seperti sebelumnya. Migration pertama sempat gagal karena SQL yang saya susun terpotong; tidak ada perubahan yang masuk, migration ditandai rolled back lalu dijalankan ulang setelah diperbaiki. Di lingkungan test, data yang dibuat test tanpa perusahaan aktif menjadi DTECH; alur aplikasi tanpa perusahaan aktif diuji dengan BMI supaya cadangan ini tidak menutupi bug.
+
+## 2026-11-09: Antrean laporan nurturing di Beranda HRD
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna, lanjutan fitur nurturing: HRD melihat laporan dari Divisi yang belum dijadwalkan langsung di Beranda, tidak hanya dari email dan menu Nurturing.
+
+**Perubahan:**
+
+- `frontend/src/views/HomeView.vue`: kartu **Laporan nurturing menunggu dijadwalkan** untuk HRD dan admin, setelah kartu perpanjangan. Isinya laporan berstatus Dilaporkan, yang terlama di atas, dan setiap baris membuka detail nurturing. Jumlah antrean staf menjadi 15.
+- `frontend/src/views/HomeView.test.js`: mock `api/nurturings`.
+- `docs/DESIGN.md`: antrean HRD di bagian Halaman beranda per peran.
+
+**Verifikasi:** `npm test` frontend: 330 lulus, 0 gagal; `eslint` bersih. Jumlah kartu antrean staf di template dihitung 15, sama dengan `queueCount`.
+
+## 2026-11-09: Nurturing di E-PKL: laporan pelanggaran, panggilan siswa, hasil, dan tampil di Monitoring instansi
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** keputusan pengguna (review klien butir 6 dan 12): nurturing dibuat di E-PKL, menggantikan keputusan 2026-11-02 bahwa laporan pelanggaran lewat DBIS. Jawaban pengguna: Divisi melapor dan HRD menindaklanjuti; hasil berupa tingkat (pembinaan, SP 1-3, dikembalikan) dengan catatan, sedangkan SP tetap diajukan di DBIS; panggilan dikirim ke siswa; instansi melihat tanggal, kategori, hasil, dan catatan HRD tanpa kronologi.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, migration `20261109050000_nurturing`: tabel `nurturings` dan enum `nurturing_status`, `nurturing_category`, `nurturing_result`.
+- `backend/src/modules/nurturings/` (baru): `GET /nurturings`, `GET /nurturings/candidates`, `POST /nurturings`, `GET /nurturings/:id`, `POST /nurturings/:id/schedule`, `/complete`, `/cancel`. Divisi hanya divisinya dan hanya melapor; HRD menjadwalkan, mencatat hasil, dan membatalkan. Semua langkah tercatat di audit log. `backend/src/routes.js`: mount `/nurturings`.
+- `backend/src/modules/notifications/templates/`: `laporan-nurturing.txt` (ke HRD), `panggilan-nurturing.txt` dan `pembatalan-nurturing.txt` (ke siswa, ikut WhatsApp bila GOWA aktif).
+- `backend/src/modules/student-monitoring/student-monitoring.service.js`: aktivitas siswa untuk instansi membawa `nurturing` (yang selesai, tanpa kronologi).
+- `backend/tests/nurturing.test.js` (baru): 6 test, gagal dulu sebelum modul dibuat.
+- `frontend/src/views/nurturing/NurturingsView.vue` dan `NurturingDetailView.vue` (baru) beserta test detailnya: daftar dengan tab status dan pencarian, dialog **Laporkan pelanggaran**, detail dengan jejak tahap, **Jadwalkan panggilan**, **Ubah jadwal**, **Catat hasil**, dan **Batalkan laporan**. Hasil Dikembalikan mengarahkan HRD ke Akhiri PKL selama peserta masih Aktif.
+- `frontend/src/router/index.js`, `frontend/src/lib/navigation.js`: menu **Nurturing** di kelompok Peserta untuk admin, HRD, dan Divisi. `frontend/src/lib/status.js`: status Dilaporkan dan Dibatalkan, label kategori dan hasil. `frontend/src/api/nurturings.js` (baru).
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: bagian **Nurturing** berisi riwayat dan tombol **Laporkan pelanggaran** untuk peserta Aktif.
+- `frontend/src/views/instansi/StudentActivityView.vue` dan testnya: bagian **Nurturing** untuk instansi, tetap tampil walau DBIS belum tersambung.
+- `docs/instruksi-alur-pengeerjaan.md` (bagian 1.3, 4, 5.7, 7.7 baru, 9, A18), `docs/api.md`, `docs/openapi.json`.
+
+**Verifikasi:** `npm test` backend: 298 lulus, 0 gagal. `npm test` frontend: 330 lulus, 0 gagal; `eslint` frontend dan backend bersih. Migration dijalankan di database lokal dan `prisma migrate diff` terhadap database lokal kosong.
+
+**Catatan:** belum dicoba di browser. Beranda HRD belum punya antrean "laporan nurturing menunggu dijadwalkan"; HRD melihatnya lewat menu Nurturing dan email. Hasil Dikembalikan tidak otomatis mengakhiri PKL, supaya jenis surat pengembaliannya tetap dipilih HRD di Akhiri PKL.
+
+## 2026-11-09: Review klien bagian 1: pengingat H-30, ubah dan hapus sesi pembekalan, unduh rekap absensi instansi, dan template surat klien
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** review klien (`docs/Review E-PKL.xlsx`, 19 butir). Dikerjakan butir yang tidak menunggu keputusan: 5 (edit dan hapus sesi pembekalan), 9 (template surat sesuai dokumen Google Docs "SURAT PKL"), 13 (unduh Excel rekap absensi di Monitoring instansi), dan 14 (notifikasi Divisi 1 bulan sebelum PKL selesai). Keputusan pengguna di sesi: template surat ditanam di kode dan dihapus dari halaman Pengaturan.
+
+**Perubahan:**
+
+- Butir 14, `backend/src/config/settings-definitions.js`, migration `20261109030000_pengingat_h30`: `reminder_days_before_end` bawaan 30 (sebelumnya 14). Migration hanya mengganti nilai 14 yang belum diubah admin. Pengaturan ini mengatur pengingat kebutuhan pengganti, pengingat penilaian, dan dibukanya penilaian.
+- Butir 14, `backend/src/modules/evaluations/evaluations.service.js`: `hariSebelumSelesai` di `GET /evaluations` (meta), `GET /evaluations/groups` (meta), dan detail, serta pesan galat memakai nilai pengaturan. `frontend/src/views/penilaian/EvaluationsView.vue`, `EvaluationDetailView.vue`, `kebutuhan/RequestFormDialog.vue`: teks "14 hari" diganti nilai dari API atau "sebulan".
+- Butir 5, `backend/src/modules/orientations/`: `PATCH /orientations/:id` dan `DELETE /orientations/:id`, hanya selama kehadiran belum dicatat. Perubahan tanggal, jam, atau lokasi memberi tahu peserta yang diundang; hapus membatalkan undangan dan memberi tahu peserta. Template email baru `perubahan-pembekalan.txt` dan `pembatalan-pembekalan.txt`.
+- Butir 5, `frontend/src/views/pembekalan/OrientationFormDialog.vue` (baru) dan testnya: formulir sesi dipakai untuk buat dan ubah, hanya mengirim isian yang berubah. `OrientationsView.vue` memakai komponen ini; `OrientationDetailView.vue` mendapat **Ubah sesi** dan bagian **Hapus sesi** dengan dialog konfirmasi. `frontend/src/api/orientations.js`: `updateOrientation`, `deleteOrientation`.
+- Butir 13, `backend/src/modules/attendance/attendance.xlsx.js` (baru), `attendance.service.js` (`recapForSchool`), `student-monitoring/`: `GET /my/students/rekap-absensi?periode=` mengembalikan Excel satu periode cut-off untuk semua siswa instansi; `meta.periodeBerjalan` di `GET /my/students`.
+- Butir 13, `frontend/src/views/instansi/StudentsMonitoringView.vue` dan testnya, `frontend/src/api/my.js`: tombol **Unduh rekap absensi** dengan pilihan periode berjalan dan lima periode sebelumnya.
+- Butir 9, `backend/src/config/letter-templates.js`: ditulis ulang sebagai template di kode mengikuti dokumen klien (balasan, permohonan, perpanjangan, pengembalian ditarik instansi, pengembalian pelanggaran, pemberhentian, surat keterangan). `letters.pdf.js`: tabel bernomor bergaris, "Kepada ... Di tempat", judul di tengah untuk surat keterangan, dan "Hormat Kami" dengan nama perusahaan. `letters.service.js`: `generate` memakai template kode, `kepadaFor` (Kepala Sekolah atau Kaprodi), dan `letterDate`.
+- Butir 9, `backend/prisma/schema.prisma`, migration `20261109040000_jenis_surat_klien`: jenis surat `pengembalian_pelanggaran` dan `pemberhentian` (kode nomor PGL dan PBH). `POST /participants/:id/end` menerima `jenis` (`ditarik_instansi`, `pelanggaran`, `dikeluarkan`) yang wajib untuk Dikembalikan.
+- Butir 9, dihapus: `letter-templates.service.js`, `GET/PUT /letters/templates`, seed template, tab **Template surat** di `frontend/src/views/admin/SettingsView.vue`, dan fungsi API-nya. Tabel `letter_templates` dibiarkan untuk rujukan surat lama.
+- Butir 9, `frontend/src/views/peserta/ParticipantDetailView.vue`: dialog **Akhiri PKL** memilih ditarik instansi, pelanggaran, dikeluarkan, atau mengundurkan diri; label alasan mengikuti pilihan. `frontend/src/lib/status.js`: label dan asal dua jenis surat baru.
+- Test backend: `evaluations`, `orientations`, `student-monitoring`, `monitoring`, `settings-audit` (test template API diganti test template kode).
+- `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/openapi.json`: semua perubahan di atas.
+- `.gitignore`: `docs/Review E-PKL.xlsx`, karena berisi tautan ke sheet data pribadi siswa.
+
+**Verifikasi:** `npm test` backend: 292 lulus, 0 gagal (test baru gagal dulu sebelum diterapkan). `npm test` frontend: 325 lulus, 0 gagal; `eslint` frontend dan backend bersih. Ketujuh jenis surat dirender ke PDF lalu diperiksa sebagai gambar. Migration dijalankan di database lokal dan `prisma migrate diff` terhadap database lokal kosong.
+
+**Catatan:**
+
+- Penanda tangan surat masih `[NAMA PENANDA TANGAN]` dari profil perusahaan. Template klien ditandatangani HRD General Manager; isi nama dan jabatannya di Pengaturan, Profil perusahaan, di setiap server.
+- Format nomor surat belum diubah. Contoh di dokumen klien `11.054/DTECH-HRD/X/2026` dan `15.052/DTECH-HRD/X/2026`; arti kode 11 dan 15 serta cara urutannya perlu dikonfirmasi.
+- Penyesuaian dari dokumen klien: istilah "Magang Kerja" dan "Kerja Praktek" disamakan menjadi Praktik Kerja Lapangan; surat permohonan tetap menyebut batas pendaftaran lewat portal E-PKL; surat pengembalian pelanggaran mendapat kolom Pelanggaran; kalimat khusus pelanggaran absensi dibuat umum.
+- Surat keterangan belum memuat daftar kompetensi dan predikat seperti di template klien, karena menunggu keputusan butir 11 (kompetensi per keahlian dan aturan predikat).
+- Status peserta untuk ketiga jenis pengembalian tetap `dikembalikan`; jenisnya tercatat di audit log dan jenis surat.
+
 ## 2026-11-09: Panduan GOWA mencatat bahwa penyimpanan chat tidak bisa dimatikan
 
 **Ruang lingkup:** docs

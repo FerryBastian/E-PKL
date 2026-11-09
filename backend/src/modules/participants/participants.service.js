@@ -14,6 +14,7 @@ import * as letters from '../letters/letters.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as references from '../references/references.repository.js';
 import * as settings from '../references/settings.service.js';
+import * as companies from '../companies/companies.service.js';
 import * as repository from './participants.repository.js';
 
 // State machine instruksi 6.3. Nilai adalah pihak yang menjalankan; status lanjutan (A8) disiapkan untuk HRD.
@@ -51,11 +52,11 @@ function present(participant, user) {
   const work = {
     id: participant.id, kodePeserta: participant.kodePeserta, nama: participant.nama, status: participant.status,
     school: participant.school, major: participant.major, division: participant.division, workshop: participant.workshop,
-    tanggalMasuk: participant.tanggalMasuk, tanggalSelesai: participant.tanggalSelesai,
+    tanggalMasuk: participant.tanggalMasuk, tanggalSelesai: participant.tanggalSelesai, pic: participant.pic,
   };
   if (!isStaff(user)) return work;
-  const { noRekening, ...rest } = participant;
-  return { ...rest, noRekening: decrypt(noRekening) };
+  const { noRekening, nik, ...rest } = participant;
+  return { ...rest, noRekening: decrypt(noRekening), nik: decrypt(nik) };
 }
 
 async function getScoped(id, user, db) {
@@ -257,6 +258,7 @@ export async function sendDataLink(tx, participant, createdBy = null) {
 export async function resendDataLink(id, user) {
   const participant = await getScoped(id, user);
   if (participant.status !== 'menunggu_data') throw new AppError('Tautan data diri hanya untuk peserta berstatus Menunggu Data.', 409, 'INVALID_STATE');
+  if (!participant.email) throw new AppError('Peserta ini belum punya email. Isi email peserta dulu, lalu kirim tautannya.', 409, 'NO_EMAIL');
   await prisma.$transaction((tx) => sendDataLink(tx, participant, user.id));
 }
 
@@ -279,6 +281,7 @@ export async function getForm(rawToken) {
   const docSettings = await settings.get('participant_documents');
   const documentTypes = [...docSettings.wajib.map((t) => ({ type: t, required: true })), ...docSettings.opsional.map((t) => ({ type: t, required: false }))];
   return {
+    company: await companies.cardById(participant.companyId),
     kodePeserta: participant.kodePeserta,
     nama: participant.nama,
     nisnNim: participant.nisnNim,
@@ -394,9 +397,12 @@ export async function setDbisActivation(id, value, user) {
   return get(id, user);
 }
 
+// Jenis surat untuk peserta yang dikembalikan. Alasan HRD ditulis di surat pelanggaran dan pemberhentian.
+const END_LETTERS = { ditarik_instansi: 'pengembalian', pelanggaran: 'pengembalian_pelanggaran', dikeluarkan: 'pemberhentian' };
+
 // Mengakhiri PKL sebelum waktunya (A8): Dikembalikan ke sekolah atau Mengundurkan Diri, alasan wajib.
-// Dikembalikan membuat surat pengembalian berstatus draft untuk diperiksa HRD sebelum dikirim.
-export async function endParticipation(id, { status, alasan }, user) {
+// Dikembalikan membuat surat (pengembalian atau pemberhentian, sesuai `jenis`) berstatus draft untuk diperiksa HRD.
+export async function endParticipation(id, { status, jenis, alasan }, user) {
   await prisma.$transaction(async (tx) => {
     const participant = await getScoped(id, user, tx);
     if (TRANSITIONS[participant.status]?.[status] !== 'hrd') {
@@ -404,11 +410,13 @@ export async function endParticipation(id, { status, alasan }, user) {
     }
     const { count } = await repository.updateStatusIf(id, participant.status, { status }, tx);
     if (!count) throw new AppError('Status peserta baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
-    await audit.log(tx, { entity: 'participants', entityId: id, action: 'status', oldValue: { status: participant.status }, newValue: { status }, reason: alasan, userId: user.id });
+    await audit.log(tx, {
+      entity: 'participants', entityId: id, action: 'status', oldValue: { status: participant.status }, newValue: { status, ...(jenis ? { jenis } : {}) }, reason: alasan, userId: user.id,
+    });
     if (status === 'dikembalikan') {
       await letters.generate(tx, {
-        type: 'pengembalian', status: 'draft', schoolId: participant.schoolId, participantId: id, createdBy: user.id,
-        kepada: [`Kepala ${participant.school.name}`], values: { sekolah: participant.school.name, alasan }, table: letters.participantTable(participant),
+        type: END_LETTERS[jenis], status: 'draft', schoolId: participant.schoolId, participantId: id, createdBy: user.id, jurusan: participant.major?.name ?? null,
+        data: { peserta: [{ nama: participant.nama, divisi: participant.division.name, pelanggaran: alasan }], sejak: letters.letterDate(today()) },
       });
     }
   });

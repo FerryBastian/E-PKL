@@ -29,7 +29,7 @@ export const logout = async (req, res) => {
   noContent(res);
 };
 
-export const me = async (req, res) => success(res, await service.me(req.user.id, req.actor));
+export const me = async (req, res) => success(res, await service.me(req.user.id, req.actor, req.company));
 
 // Superadmin demo memakai id aslinya walau sedang memegang sesi akun lain.
 export const switchTargets = async (req, res) => success(res, await service.switchTargets(req.actor?.id ?? req.user.id));

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { getInstitution, saveInstitution, searchInstitutions } from '../../api/my';
+import { listPublicCompanies } from '../../api/public';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ErrorSummary from '../../components/ErrorSummary.vue';
@@ -35,6 +36,15 @@ async function load() {
   }
 }
 onMounted(load);
+// Perusahaan pemakai E-PKL: satu bagian MOU per perusahaan (docs/multi-perusahaan.md).
+const companies = ref([]);
+onMounted(async () => {
+  try {
+    companies.value = await listPublicCompanies();
+  } catch {
+    companies.value = [];
+  }
+});
 
 // Dua jenis instansi yang ditanyakan ke pengguna; sekaligus menentukan sumber saran nama (data sekolah atau kampus).
 // Jenis rinci yang disimpan (smk/sma/universitas/politeknik/lainnya, dipakai HRD) disimpulkan dari saran atau nama.
@@ -267,8 +277,14 @@ async function submit() {
           </p>
         </div>
       </section>
-      <!-- Status, unggah, dan riwayat MOU instansi; tampil setelah instansi tersimpan. -->
-      <InstitutionMouSection v-if="page.school && !editing" />
+      <!-- Status, unggah, dan riwayat MOU instansi per perusahaan; tampil setelah instansi tersimpan. -->
+      <template v-if="page.school && !editing">
+        <InstitutionMouSection
+          v-for="c in companies"
+          :key="c.kode"
+          :company="c"
+        />
+      </template>
 
       <form
         v-else

@@ -1,5 +1,7 @@
 import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
+import { currentCompanyId, runWithCompany } from '../../utils/company-context.js';
+import { defaultCompanyId } from '../companies/companies.service.js';
 import { AppError } from '../../utils/app-error.js';
 import { addDays, daysBetween, today } from '../../utils/dates.js';
 import { pageMeta } from '../../utils/pagination.js';
@@ -57,10 +59,12 @@ export async function listBySchool(schoolId) {
 
 // MOU diunggah akun instansi (keputusan pengguna 2026-11-02): file, nomor, dan masa berlaku wajib. Tersimpan sebagai
 // draft unggahan instansi sampai HRD memvalidasi atau menolaknya; hanya satu yang boleh menunggu dalam satu waktu.
+// MOU dari instansi menjadi milik perusahaan yang dipilih di halaman Identitas instansi (header X-Company), atau perusahaan
+// pertama; pembuatan dan notifikasi HRD berjalan di dalam konteks perusahaan itu (docs/multi-perusahaan.md).
 export async function submitByInstitution(user, body) {
   if (!user.schoolId) throw new AppError('Akun Anda belum terhubung ke instansi. Isi identitas instansi dulu.', 409, 'INVALID_STATE');
   checkDates(body);
-  return prisma.$transaction(async (tx) => {
+  return runWithCompany(currentCompanyId() ?? await defaultCompanyId(), () => prisma.$transaction(async (tx) => {
     const file = await repository.findFile(body.fileId, tx);
     if (!file || file.uploadedBy !== user.id || file.category !== 'mou') {
       throw invalid([{ field: 'fileId', message: 'File tidak ditemukan. Unggah ulang file MOU.' }]);
@@ -83,7 +87,7 @@ export async function submitByInstitution(user, body) {
       });
     }
     return mou;
-  });
+  }));
 }
 
 // Halaman Identitas instansi: semua MOU instansi akun ini, terbaru di atas, beserta apakah sedang menunggu HRD.

@@ -1,7 +1,7 @@
 import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
-import { fromDateString, today } from '../../utils/dates.js';
+import { addDays, fromDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import * as audit from '../audit/audit.service.js';
 import * as letters from '../letters/letters.service.js';
@@ -47,8 +47,9 @@ export async function create({ participantId, alasan, tanggalSelesaiBaru }, user
       ...(byDivisi ? { divisiApprovedBy: user.id, divisiApprovedAt: new Date() } : {}),
     }, tx);
     await audit.log(tx, { entity: 'extension_requests', entityId: row.id, action: 'create', newValue: { participantId, tanggalSelesaiBaru }, reason: alasan, userId: user.id });
-    const pic = (await getScoped(row.id, user, tx)).participant.request.pic;
-    if (!byDivisi && pic.isActive) {
+    // Peserta hasil impor tidak punya kuota, jadi tidak punya PIC kuota yang perlu diberi tahu.
+    const pic = (await getScoped(row.id, user, tx)).participant.request?.pic;
+    if (!byDivisi && pic?.isActive) {
       await notifications.enqueue(tx, {
         recipient: pic.email, template: 'perpanjangan-menunggu',
         data: { name: pic.name, nama: participant.nama, kodePeserta: participant.kodePeserta, alasan, url: `${env.appBaseUrl}/perpanjangan` },
@@ -84,9 +85,13 @@ export async function approve(id, user) {
       oldValue: { tanggalSelesai: ext.tanggalSelesaiLama }, newValue: { tanggalSelesai: ext.tanggalSelesaiBaru }, reason: `Perpanjangan disetujui: ${ext.alasan}`, userId: user.id,
     });
     const participant = await repository.findById(ext.participantId, tx);
+    // Periode di surat adalah masa tambahannya: sehari setelah tanggal selesai lama sampai tanggal selesai baru.
     const letter = await letters.generate(tx, {
-      type: 'perpanjangan', schoolId: participant.schoolId, participantId: participant.id, createdBy: user.id, kepada: [`Kepala ${participant.school.name}`],
-      values: { sekolah: participant.school.name, alasan: ext.alasan }, table: letters.participantTable(participant),
+      type: 'perpanjangan', schoolId: participant.schoolId, participantId: participant.id, createdBy: user.id, jurusan: participant.major?.name ?? null,
+      data: {
+        peserta: [{ nama: participant.nama, divisi: participant.division.name }],
+        mulai: letters.letterDate(addDays(ext.tanggalSelesaiLama, 1)), selesai: letters.letterDate(ext.tanggalSelesaiBaru),
+      },
     });
     await extensions.update(id, { letterId: letter.id }, tx);
     await letters.sendInTx(tx, letter, user.id);

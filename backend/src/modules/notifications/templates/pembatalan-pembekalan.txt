@@ -1,0 +1,7 @@
+Subjek: Pembekalan dibatalkan: {{tanggal}}
+
+Halo {{name}},
+
+Pembekalan pada {{tanggal}} pukul {{waktu}} WIB untuk peserta PKL dengan kode {{kodePeserta}} dibatalkan. Anda tidak perlu datang pada jadwal tersebut.
+
+HRD akan mengirim undangan pembekalan baru. Bila ada pertanyaan, hubungi {{kontak}}.

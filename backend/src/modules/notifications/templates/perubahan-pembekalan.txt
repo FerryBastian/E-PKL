@@ -1,0 +1,14 @@
+Subjek: Jadwal pembekalan berubah: {{tanggal}}
+
+Halo {{name}},
+
+Jadwal pembekalan untuk peserta PKL dengan kode {{kodePeserta}} berubah. Mohon datang sesuai jadwal baru berikut.
+
+Hari dan tanggal: {{tanggal}}
+Jam: {{waktu}} WIB
+Lokasi: {{lokasi}}
+Kontak HRD: {{kontak}}
+
+Jadwal sebelumnya ({{jadwalLama}}) tidak berlaku lagi.
+
+{{catatan}}

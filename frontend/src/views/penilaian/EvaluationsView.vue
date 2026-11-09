@@ -13,7 +13,8 @@ import { useAuthStore } from '../../stores/auth';
 import EvaluationDivision from './EvaluationDivision.vue';
 import EvaluationRows from './EvaluationRows.vue';
 
-// Penilaian akhir dan sertifikat (workflow bagian 11). Peserta masuk daftar sejak 14 hari sebelum tanggal selesai.
+// Penilaian akhir dan sertifikat (workflow bagian 11). Peserta masuk daftar sejak H-n tanggal selesai; n dari pengaturan
+// dan dikirim API di meta.hariSebelumSelesai.
 // Divisi mengisi nilai peserta divisinya; HRD memverifikasi lalu sertifikat terbit, atau mengembalikan untuk diperbaiki.
 const auth = useAuthStore();
 const isDivisi = auth.hasRole('divisi');
@@ -40,9 +41,12 @@ const statusOptions = [
   { value: 'perlu_perbaikan', label: 'Perlu Perbaikan' },
   { value: 'siap_diunduh', label: 'Siap Diunduh' },
 ];
-const emptyMessage = computed(() => (hasFilter.value
-  ? 'Tidak ada peserta yang cocok dengan filter ini.'
-  : 'Belum ada peserta yang perlu dinilai. Peserta muncul di sini 14 hari sebelum tanggal selesai PKL.'));
+const days = computed(() => list.value.meta?.hariSebelumSelesai);
+const emptyMessage = computed(() => {
+  if (hasFilter.value) return 'Tidak ada peserta yang cocok dengan filter ini.';
+  const when = days.value ? `${days.value} hari sebelum tanggal selesai PKL` : 'menjelang tanggal selesai PKL';
+  return `Belum ada peserta yang perlu dinilai. Peserta muncul di sini ${when}.`;
+});
 </script>
 
 <template>

@@ -21,10 +21,13 @@ const title = computed(() => route.meta.title || 'E-PKL');
           <RouterLink
             :to="{ name: 'beranda-publik' }"
             class="inline-flex min-h-11 items-center gap-3 self-start text-sm max-md:self-center"
-            :aria-label="`E-PKL ${company.profile.name}, ke beranda`"
+            :aria-label="company.profile.name ? `E-PKL ${company.profile.name}, ke beranda` : 'E-PKL, ke beranda'"
           >
             <BrandLogo height-class="h-6" />
-            <span class="border-l border-nav-lembut pl-3 text-nav-lembut max-[22rem]:hidden">{{ company.profile.name }}</span>
+            <span
+              v-if="company.profile.name"
+              class="border-l border-nav-lembut pl-3 text-nav-lembut max-[22rem]:hidden"
+            >{{ company.profile.name }}</span>
           </RouterLink>
           <div class="-ml-3 mt-2 max-md:order-first max-md:ml-0 max-md:mt-0">
             <BackButton

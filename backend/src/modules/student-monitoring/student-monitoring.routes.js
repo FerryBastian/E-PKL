@@ -13,6 +13,15 @@ router.get('/', validate({ query: schema.listStudentsQuery }), asyncHandler(asyn
   const { items, meta } = await service.list(req.validatedQuery, req.user);
   return successList(res, items, meta);
 }));
+router.get('/rekap-absensi', validate({ query: schema.recapQuery }), asyncHandler(async (req, res) => {
+  const { periode, buffer } = await service.recapFile(req.validatedQuery, req.user);
+  res.set({
+    'Cache-Control': 'private, no-store',
+    'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition': `attachment; filename="Rekap-absensi-${periode}.xlsx"`,
+  });
+  res.send(buffer);
+}));
 router.get('/:id/activity', validate({ params: schema.idParams, query: schema.activityQuery }),
   asyncHandler(async (req, res) => success(res, await service.activity(req.params.id, req.validatedQuery, req.user))));
 export default router;

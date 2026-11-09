@@ -4,6 +4,7 @@ import { AppError } from '../../utils/app-error.js';
 import { fromDateString, toDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
+import { currentCompanyId } from '../../utils/company-context.js';
 import * as audit from '../audit/audit.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 
@@ -73,7 +74,7 @@ export async function candidates({ jenis, search }, user) {
 }
 
 const pics = (divisionId, db) => db.user.findMany({ where: { role: 'divisi', divisionId, isActive: true }, select: { name: true, email: true } });
-const hrds = (db) => db.user.findMany({ where: { role: 'hrd', isActive: true }, select: { name: true, email: true } });
+const hrds = (db) => db.user.findMany({ where: { role: 'hrd', isActive: true, ...(currentCompanyId() ? { companyId: currentCompanyId() } : {}) }, select: { name: true, email: true } });
 async function notify(tx, change, recipients, keterangan) {
   const tujuan = [change.toDivision.name, change.toWorkshop?.name].filter(Boolean).join(', ');
   const periode = change.tanggalSelesai ? `${longDate(change.tanggalMulai)} sampai ${longDate(change.tanggalSelesai)}` : `mulai ${longDate(change.tanggalMulai)}`;

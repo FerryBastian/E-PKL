@@ -53,7 +53,7 @@ describe('asal surat', () => {
     expect(asal(await open())).toEqual([
       'Asal: Pendaftaran REG-2026-0002, otomatis saat pelamar diterima',
       'Asal: Perpanjangan, otomatis saat perpanjangan disetujui',
-      'Asal: Pengembalian peserta, draft otomatis saat peserta dikembalikan',
+      'Asal: Pengembalian (ditarik), draft otomatis saat peserta ditarik instansinya',
       'Asal: Detail peserta, dibuat HRD',
       'Asal: Permohonan HRD, dibuat HRD di halaman ini',
     ]);
@@ -61,7 +61,7 @@ describe('asal surat', () => {
 
   it('filter asal menampilkan jumlah per asal dan totalnya', async () => {
     const buttons = originGroup(await open()).findAll('button').map((b) => b.text());
-    expect(buttons).toEqual(['Semua 24', 'Pendaftaran 17', 'Perpanjangan 1', 'Pengembalian peserta 1', 'Detail peserta 3', 'Permohonan HRD 2']);
+    expect(buttons).toEqual(['Semua 24', 'Pendaftaran 17', 'Perpanjangan 1', 'Pengembalian (ditarik) 1', 'Pengembalian (pelanggaran) 0', 'Pemberhentian 0', 'Detail peserta 3', 'Permohonan HRD 2']);
   });
 
   it('memilih asal menyaring menurut jenis surat', async () => {

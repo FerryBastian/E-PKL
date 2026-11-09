@@ -1,0 +1,153 @@
+<script setup>
+import { computed, onMounted, reactive, ref, useId } from 'vue';
+import { getActiveCompany, updateActiveCompany } from '../../api/companies';
+import BaseButton from '../../components/BaseButton.vue';
+import BaseField from '../../components/BaseField.vue';
+import InlineAlert from '../../components/InlineAlert.vue';
+import StateMessage from '../../components/StateMessage.vue';
+import TextInput from '../../components/TextInput.vue';
+import { useAuthStore } from '../../stores/auth';
+import { useToastStore } from '../../stores/toast';
+
+// Identitas perusahaan aktif (docs/multi-perusahaan.md): kop surat, "Hormat Kami", penanda tangan, sertifikat, dan portal
+// publik memakai isian ini. Berlaku untuk perusahaan yang sedang dipilih di kepala aplikasi; menggantikan parameter
+// company_profile yang dulu berlaku untuk satu perusahaan.
+const auth = useAuthStore();
+const toast = useToastStore();
+const titleId = useId();
+const FIELDS = [
+  { key: 'nama', label: 'Nama perusahaan', hint: 'Seperti tertulis di kop surat, mis. PT DTech Inovasi Indonesia.' },
+  { key: 'namaSingkat', label: 'Nama singkat', hint: 'Dipakai di pilihan perusahaan, tab, dan {perusahaan} pada format nomor surat.' },
+  { key: 'alamat', label: 'Alamat' },
+  { key: 'kota', label: 'Kota', hint: 'Ditulis sebelum tanggal surat.' },
+  { key: 'mapsUrl', label: 'Tautan peta', optional: true, type: 'url' },
+  { key: 'penandaTangan', label: 'Nama penanda tangan surat' },
+  { key: 'jabatanPenandaTangan', label: 'Jabatan penanda tangan' },
+];
+const page = ref({ state: 'loading', company: null });
+const form = reactive({});
+const errors = ref({});
+const formError = ref('');
+const saving = ref(false);
+const fill = (company) => FIELDS.forEach(({ key }) => { form[key] = company[key] ?? ''; });
+async function load() {
+  page.value = { state: 'loading', company: null };
+  try {
+    const company = await getActiveCompany();
+    fill(company);
+    page.value = { state: 'ready', company };
+  } catch {
+    page.value = { state: 'error', company: null };
+  }
+}
+onMounted(load);
+const changed = computed(() => page.value.company && FIELDS.some(({ key }) => (form[key] ?? '') !== (page.value.company[key] ?? '')));
+// Isian sementara dari migration ditandai kurung siku, mis. [NAMA PT BMI].
+const placeholder = computed(() => page.value.company && FIELDS.some(({ key }) => /^\[.*\]$/.test(page.value.company[key] ?? '')));
+
+async function save() {
+  errors.value = {};
+  formError.value = '';
+  saving.value = true;
+  try {
+    const body = Object.fromEntries(FIELDS.map(({ key }) => [key, key === 'mapsUrl' ? (form.mapsUrl.trim() || null) : form[key]]));
+    const company = await updateActiveCompany(body);
+    fill(company);
+    page.value = { state: 'ready', company };
+    toast.success('Identitas perusahaan disimpan. Surat dan sertifikat berikutnya memakai isian ini.');
+    // Nama di sidebar dan pemilih perusahaan berasal dari profil sesi.
+    await auth.reloadProfile().catch(() => {});
+  } catch (error) {
+    if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
+    else formError.value = error.message;
+  } finally {
+    saving.value = false;
+  }
+}
+</script>
+
+<template>
+  <section
+    :aria-labelledby="titleId"
+    class="rounded-lg border border-garis bg-permukaan"
+  >
+    <div class="flex flex-col gap-1 border-b border-garis px-4 py-3 md:px-6">
+      <h2
+        :id="titleId"
+        class="text-lg font-semibold"
+      >
+        Identitas {{ auth.activeCompany?.namaSingkat ?? 'perusahaan' }}
+      </h2>
+      <p class="text-sm text-teks-lembut">
+        Dipakai di kop surat, sertifikat, dan portal publik perusahaan ini. Untuk mengubah perusahaan lain, pilih perusahaannya di kepala aplikasi.
+      </p>
+    </div>
+    <StateMessage
+      v-if="page.state === 'loading'"
+      kind="loading"
+      message="Memuat identitas perusahaan…"
+    />
+    <StateMessage
+      v-else-if="page.state === 'error'"
+      kind="error"
+      message="Identitas perusahaan tidak dapat dimuat. Periksa koneksi lalu coba lagi."
+    >
+      <BaseButton
+        variant="secondary"
+        @click="load"
+      >
+        Coba lagi
+      </BaseButton>
+    </StateMessage>
+    <form
+      v-else
+      class="flex flex-col gap-4 px-4 py-4 md:px-6"
+      novalidate
+      @submit.prevent="save"
+    >
+      <InlineAlert
+        v-if="placeholder"
+        tone="warn"
+      >
+        Masih ada isian sementara bertanda kurung siku. Ganti dengan data asli sebelum surat perusahaan ini dikirim.
+      </InlineAlert>
+      <InlineAlert
+        v-if="formError"
+        tone="bahaya"
+      >
+        {{ formError }}
+      </InlineAlert>
+      <div class="grid gap-4 md:grid-cols-2">
+        <BaseField
+          v-for="f in FIELDS"
+          :key="f.key"
+          v-slot="field"
+          :label="f.label"
+          :hint="f.hint"
+          :optional="f.optional"
+          :error="errors[f.key]"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form[f.key]"
+            :type="f.type ?? 'text'"
+            autocomplete="off"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+      </div>
+      <div class="flex justify-end">
+        <BaseButton
+          type="submit"
+          variant="secondary"
+          :disabled="!changed"
+          :loading="saving"
+          loading-text="Menyimpan…"
+        >
+          Simpan identitas
+        </BaseButton>
+      </div>
+    </form>
+  </section>
+</template>

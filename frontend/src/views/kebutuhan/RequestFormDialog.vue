@@ -222,7 +222,7 @@ async function save(andSubmit) {
               value="rutin"
               class="mt-1 size-4 accent-tautan"
             >
-            <span>Rutin <span class="block text-sm text-teks-lembut">Kebutuhan berulang. PIC diingatkan 14 hari sebelum peserta selesai agar pengganti direkrut tepat waktu.</span></span>
+            <span>Rutin <span class="block text-sm text-teks-lembut">Kebutuhan berulang. PIC diingatkan sebulan sebelum peserta selesai agar pengganti direkrut tepat waktu.</span></span>
           </label>
           <label class="flex min-h-11 items-start gap-3 py-2 text-base text-teks">
             <input

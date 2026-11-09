@@ -100,7 +100,18 @@ describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
     expect((await api().put(`/api/v1/evaluations/${far.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80, 80]))).status).toBe(409);
   });
 
-  it('pengingat H-14 dan setelah tanggal selesai dikirim sekali ke PIC divisi', async () => {
+  it('penilaian dibuka 30 hari sebelum tanggal selesai, dan jaraknya ikut dikirim ke tampilan', async () => {
+    const ctx = await setup();
+    const soon = await ctx.participant({ nama: 'Sebulan Lagi', masuk: addDays(T, -150), selesai: addDays(T, 25) });
+    await ctx.participant({ nama: 'Masih Jauh', masuk: addDays(T, -10), selesai: addDays(T, 40) });
+    const list = await api().get('/api/v1/evaluations').set(auth(ctx.divisi.token));
+    expect(list.body.data.map((p) => p.nama)).toEqual(['Sebulan Lagi']);
+    expect(list.body.meta.hariSebelumSelesai).toBe(30);
+    const detail = await api().get(`/api/v1/evaluations/${soon.id}`).set(auth(ctx.divisi.token));
+    expect(detail.body.data).toMatchObject({ bisaDinilai: true, hariSebelumSelesai: 30 });
+  });
+
+  it('pengingat H-30 dan setelah tanggal selesai dikirim sekali ke PIC divisi', async () => {
     const ctx = await setup();
     await ctx.participant({ nama: 'Segera', masuk: addDays(T, -170), selesai: addDays(T, 10) });
     await ctx.participant({ nama: 'Lewat', masuk: addDays(T, -200), selesai: addDays(T, -2), status: 'selesai' });

@@ -21,6 +21,8 @@ import institutionsRoutes from './modules/institutions/institutions.routes.js';
 import evaluationsRoutes from './modules/evaluations/evaluations.routes.js';
 import attendanceRoutes from './modules/attendance/attendance.routes.js';
 import placementChangesRoutes from './modules/placement-changes/placement-changes.routes.js';
+import nurturingsRoutes from './modules/nurturings/nurturings.routes.js';
+import companiesRoutes from './modules/companies/companies.routes.js';
 import studentMonitoringRoutes from './modules/student-monitoring/student-monitoring.routes.js';
 import { institutionMessagesRouter, staffMessagesRouter } from './modules/messages/messages.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
@@ -57,6 +59,8 @@ export const mounts = [
   ['/evaluations', evaluationsRoutes],
   ['/attendance', attendanceRoutes],
   ['/placement-changes', placementChangesRoutes],
+  ['/nurturings', nurturingsRoutes],
+  ['/companies', companiesRoutes],
   ['/institution-messages', staffMessagesRouter],
   // Harus sebelum '/my' supaya tidak tertangkap router identitas instansi.
   ['/my/students', studentMonitoringRoutes],

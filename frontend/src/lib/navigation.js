@@ -20,6 +20,7 @@ import Group from '@carbon/icons/es/group/20';
 import Partnership from '@carbon/icons/es/partnership/20';
 import UserFollow from '@carbon/icons/es/user--follow/20';
 import Chat from '@carbon/icons/es/chat/20';
+import UserFeedback from '@carbon/icons/es/user--feedback/20';
 import UserMultiple from '@carbon/icons/es/user--multiple/20';
 import DocumentAdd from '@carbon/icons/es/document--add/20';
 
@@ -41,6 +42,7 @@ export const menuItems = [
   { group: 'Peserta', to: { name: 'penilaian' }, label: 'Penilaian dan sertifikat', icon: Certificate, roles: ['admin', 'hrd', 'divisi'] },
   { group: 'Peserta', to: { name: 'rolling' }, label: 'Rolling dan perbantuan', icon: ArrowsHorizontal, roles: ['admin', 'hrd', 'divisi'] },
   { group: 'Peserta', to: { name: 'perpanjangan' }, label: 'Perpanjangan', icon: Calendar, roles: ['admin', 'hrd', 'divisi'] },
+  { group: 'Peserta', to: { name: 'nurturing' }, label: 'Nurturing', icon: UserFeedback, roles: ['admin', 'hrd', 'divisi'] },
   { group: 'Peserta', to: { name: 'surat' }, label: 'Surat', icon: DocumentPdf, roles: ['admin', 'hrd'] },
   { group: 'Mitra sekolah', to: { name: 'sekolah' }, label: 'Sekolah dan MOU', icon: Education, roles: ['admin', 'hrd'] },
   { group: 'Mitra sekolah', to: { name: 'proposal-mou' }, label: 'Proposal MOU', icon: DocumentTasks, roles: ['admin', 'hrd'] },

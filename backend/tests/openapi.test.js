@@ -28,6 +28,7 @@ describe('dokumentasi OpenAPI', () => {
       'GET /auth/google/callback',
       'GET /auth/options',
       'GET /health',
+      'GET /public/companies',
       'GET /public/company',
       'GET /public/divisions',
       'GET /public/participant-form/{token}',

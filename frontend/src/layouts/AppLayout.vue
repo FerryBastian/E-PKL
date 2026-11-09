@@ -7,6 +7,7 @@ import AppIcon from '../components/AppIcon';
 import BackButton from '../components/BackButton.vue';
 import ChatAlert from '../components/ChatAlert.vue';
 import MobileTabBar from '../components/MobileTabBar.vue';
+import CompanySwitcher from '../components/CompanySwitcher.vue';
 import RoleSwitcher from '../components/RoleSwitcher.vue';
 import SidebarNav from '../components/SidebarNav.vue';
 import UserMenu from '../components/UserMenu.vue';
@@ -112,6 +113,7 @@ const tabs = computed(() => {
           {{ title }}
         </h1>
         <ChatAlert />
+        <CompanySwitcher />
         <RoleSwitcher
           v-if="auth.user?.roleSwitch"
           :key="auth.user.roleSwitch.actor.id"

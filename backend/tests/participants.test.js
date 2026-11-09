@@ -136,7 +136,7 @@ describe('Master Data dan verifikasi HRD', () => {
     const divisi = await loginAs('divisi', { divisionId: ctx.division.id });
     const seen = await api().get(`/api/v1/participants/${ctx.participant.id}`).set(auth(divisi.token));
     expect(Object.keys(seen.body.data).sort()).toEqual([
-      'division', 'id', 'kodePeserta', 'major', 'nama', 'school', 'status', 'tanggalMasuk', 'tanggalSelesai', 'workshop',
+      'division', 'id', 'kodePeserta', 'major', 'nama', 'pic', 'school', 'status', 'tanggalMasuk', 'tanggalSelesai', 'workshop',
     ]);
     const otherDivisi = await loginAs('divisi', { divisionId: ctx.other.id });
     expect((await api().get(`/api/v1/participants/${ctx.participant.id}`).set(auth(otherDivisi.token))).status).toBe(404);

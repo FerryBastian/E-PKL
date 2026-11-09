@@ -17,7 +17,7 @@ defineProps({ items: { type: Array, required: true } });
       :key="quota.id"
     >
       <RouterLink
-        :to="{ name: 'lowongan-detail', params: { id: quota.id } }"
+        :to="{ name: 'lowongan-detail', params: { perusahaan: quota.company?.kode, id: quota.id } }"
         class="flex items-center gap-2 py-3.5 pl-4 pr-3 transition-colors duration-150 active:bg-permukaan-2"
       >
         <span class="grid min-w-0 flex-1 gap-2">

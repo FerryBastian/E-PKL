@@ -8,3 +8,6 @@ export const listStudentsQuery = listQuery(['nama', 'tanggalMasuk', 'tanggalSele
 export const activityQuery = z.object({
   bulan: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { error: 'Bulan harus berformat YYYY-MM.' }).optional(),
 });
+export const recapQuery = z.object({
+  periode: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { error: 'Periode harus berformat YYYY-MM.' }).optional(),
+});

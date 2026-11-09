@@ -192,7 +192,7 @@ Semua halaman daftar memakai susunan yang sama supaya kiri dan kanannya sejajar:
 
 Bukan deretan kartu angka. Beranda menjawab satu pertanyaan: **apa yang menunggu saya?**
 
-- HRD: antrean pengajuan Diajukan, pelamar yang perlu dijadwalkan interview, dokumen yang menunggu verifikasi, MOU hampir habis, notifikasi gagal. Setiap baris langsung bisa dibuka.
+- HRD: antrean pengajuan Diajukan, pelamar yang perlu dijadwalkan interview, dokumen yang menunggu verifikasi, laporan nurturing yang menunggu dijadwalkan (yang terlama di atas), MOU hampir habis, notifikasi gagal. Setiap baris langsung bisa dibuka.
 - Divisi: pengajuan yang Perlu Revisi, peserta yang akan selesai dalam 14 hari, perpanjangan yang menunggu persetujuan, peserta menunggu nilai akhir, dan nilai yang perlu diperbaiki. Di atas antrean ada pita ringkasan seperti HRD (keputusan pengguna, 2026-11-05) berisi tiga angka divisinya: Sedang PKL, Akan masuk, dan Kebutuhan berjalan. Pita ini tetap tampil saat antrean kosong, karena Divisi perlu melihat keadaan divisinya walau tidak ada tugas. Angkanya memakai hitungan dari daftar yang dituju, dan kartu Akan masuk membuka kelompok itu di Peserta divisi (`tahap=akan_masuk`).
 - HRD juga: nilai akhir menunggu verifikasi dan MOU dari instansi menunggu validasi. Halaman Monitoring punya kartu Penilaian dan sertifikat (belum dinilai, menunggu verifikasi, perlu perbaikan, siap diunduh).
 - Pemohon (instansi): tidak punya beranda antrean; berandanya halaman Pengajuan PKL berisi semua pengajuan instansinya. Akun yang belum menautkan instansi selalu diarahkan ke halaman Identitas instansi.
@@ -281,6 +281,10 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
 - Identitas instansi: kolom tunggal 672px yang ditengahkan. Kartu form dibagi dua bagian berjudul (Instansi, Alamat instansi) dengan garis pemisah dan footer tombol. **Jenis instansi** ditanyakan sekali sebagai dua pilihan radio berbingkai, **SMK sederajat** dan **Perguruan tinggi**. Pilihan ini menentukan sumber saran nama (sekolah atau kampus), label isian nama ("Nama sekolah" atau "Nama kampus"), dan NPSN yang hanya tampil untuk SMK sederajat. Jenis rinci yang disimpan untuk HRD (smk, sma, universitas, politeknik, lainnya) disimpulkan dari saran yang dipilih atau dari nama. Isian nama adalah combobox: setelah 3 huruf (ditunda 350 ms) muncul daftar **nama saja**, diurutkan menurut relevansi, bisa dipilih dengan klik atau panah dan Enter, ditutup dengan Escape. Memilih saran hanya mengisi nama, dan nama di luar daftar tetap bisa diketik. Alamat lengkap memakai textarea dua baris, kab/kota diketik, dan provinsi dipilih dari 38 provinsi. Ringkasan galat menyebut nama isiannya sesuai urutan form, dan galat sebuah isian hilang begitu isian itu diubah. Setelah tersimpan, halaman menampilkan ringkasan instansi dengan status MOU dan tombol Ganti instansi yang nonaktif setelah akun mengirim pengajuan.
 
 ### Portal publik dan tautan siswa
+
+**Portal per perusahaan** (docs/multi-perusahaan.md, keputusan pengguna 2026-11-09). `/` adalah halaman pilih perusahaan: judul, satu kalimat siapa yang mendaftar, lalu satu panel per perusahaan (nama singkat, nama PT, kota, jumlah lowongan dibuka, tombol **Lihat lowongan DTECH** atau **Lihat lowongan BMI**). Setiap panel berwarna perusahaannya sendiri (atribut `data-perusahaan` di panel). Beranda, daftar, dan detail lowongan yang dijelaskan di bawah berada di `/dtech` dan `/bmi` (`/dtech/lowongan`, `/dtech/lowongan/:id`), dengan tema dan nama perusahaan itu. Alamat lama `/lowongan/:id` mencari perusahaan lowongannya lalu pindah ke alamat baru; `/lowongan` dan `/kuota` ke halaman pilih perusahaan. Foto latar beranda adalah aset DTECH, jadi beranda perusahaan lain tampil tanpa foto sampai fotonya tersedia. Halaman status pengajuan dan form data diri memakai tema perusahaan pemilik pengajuannya.
+
+Akun instansi: tab Lowongan memuat lowongan semua perusahaan, setiap kartu menyebut perusahaannya, dan panel Filter punya pilihan Perusahaan. Chat HRD punya tab per perusahaan (HRD DTECH, HRD BMI; `?perusahaan=` di alamat), dan Identitas instansi menampilkan satu bagian "MOU dengan …" per perusahaan.
 
 **Beranda publik (`/`)** untuk pengunjung yang belum masuk; pengguna yang sudah masuk diarahkan ke `/beranda`. Header menempel berisi merek, tautan ke bagian halaman, tombol ikon tema (matahari = Terang, bulan = Gelap, laptop = Ikuti sistem; sekali tekan berganti ke tema berikutnya, label tema sekarang dan berikutnya ada di `aria-label` dan tooltip; di HP tampil di samping tombol Menu), dan Masuk (tidak ada lagi Daftar akun sekolah; semua pemohon masuk dengan Google). Urutan bagian:
 
@@ -444,6 +448,9 @@ Tidak ada animasi berulang, animasi saat menggulir, atau gerak dekoratif. Semua 
 - Tiga pilihan di menu pengguna: **Terang**, **Gelap**, **Ikuti sistem** (bawaan). HRD memakai aplikasi seharian, dan warna.md sudah menyiapkan kedua mode.
 - Kedua mode wajib lolos kontras (warna.md bagian 5) dan diuji pada setiap layar.
 - Pilihan tema disimpan di perangkat pengguna.
+- **Tema per perusahaan** (docs/multi-perusahaan.md): DTECH biru, BMI merah (warna.md bagian 7). Aplikasi internal memakai tema perusahaan akun; superadmin memakai tema perusahaan yang sedang dipilih. Terang, gelap, dan ikuti sistem berlaku untuk keduanya, dan nama perusahaan aktif tampil di bawah logo sidebar.
+- **Identitas perusahaan** di halaman Pengaturan (bagian pertama, "Identitas DTECH" atau "Identitas BMI"): nama, nama singkat, alamat, kota, tautan peta, penanda tangan dan jabatannya, untuk perusahaan yang sedang dipilih. Isian sementara bertanda kurung siku memunculkan peringatan `warn`. Kode dan tema perusahaan tidak bisa diubah dari sini.
+- **Pemilih perusahaan** hanya untuk superadmin, berupa select bertanda "Perusahaan aktif" di kepala aplikasi sebelum menu akun, berisi nama singkat perusahaan (DTECH, BMI). Memilih perusahaan lain memuat ulang halaman, karena semua data di layar milik perusahaan sebelumnya. Pilihannya disimpan di perangkat.
 
 ---
 
@@ -461,7 +468,7 @@ Tidak ada animasi berulang, animasi saat menggulir, atau gerak dekoratif. Semua 
 | Hal | Sikap sementara |
 |---|---|
 | Logo | Sudah diberikan pemilik: logo E-PKL (huruf putih, P biru `#009FE3` dengan lengan bawah terpisah, tagline "Praktik \| Kerja \| Lapangan"). Digambar ulang sebagai SVG di `BrandLogo.vue`, dipakai di atas latar `nav` (header situs, footer, layout publik, sidebar). Ikon tab browser memakai huruf P-nya (`public/favicon.svg`). Biru logo hanya untuk logo, bukan warna antarmuka. |
-| Nama perusahaan di portal dan surat | DTech Engineering (dikonfirmasi pemilik). Alamat, kota, dan penanda tangan surat masih placeholder di `settings.company_profile`. |
+| Nama perusahaan di portal dan surat | Per perusahaan di tabel `companies`, diubah superadmin di Pengaturan, bagian Identitas (docs/multi-perusahaan.md). Identitas BMI dan penanda tangan surat masih isian sementara bertanda kurung siku. |
 | Pustaka ikon | Sudah diputuskan: Carbon (bagian 6) |
 | Foto atau ilustrasi | Foto asli perusahaan dari pemilik (workshop, mesin CNC, desain CAD, kegiatan) dipakai sebagai latar transparan section beranda publik lewat `SectionPhoto` (berkas di `frontend/public/foto/`). Foto ditutup gradasi warna latar dari sudut judul; kontras teks diuji dengan gambar garis hitam-putih terburuk (terendah 5,38:1). Tidak memakai foto stok atau ilustrasi buatan. |
 

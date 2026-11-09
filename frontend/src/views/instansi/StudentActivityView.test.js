@@ -239,3 +239,26 @@ describe('kartu rekap bisa ditekan', () => {
     expect(card(wrapper).text()).not.toContain('15 Oktober');
   });
 });
+
+describe('nurturing di Monitoring siswa', () => {
+  const section = (wrapper) => wrapper.find('section[aria-labelledby="judul-nurturing"]');
+
+  it('instansi melihat tanggal, kategori, hasil, dan catatan HRD', async () => {
+    getStudentActivity.mockResolvedValue({
+      ...activity,
+      nurturing: [{ id: 3, tanggal: '2026-10-20', kategori: 'absensi', hasil: 'sp1', catatan: 'Siswa berjanji hadir tepat waktu.' }],
+    });
+    const text = section(await open()).text();
+    expect(text).toContain('20 Okt 2026');
+    expect(text).toContain('Absensi');
+    expect(text).toContain('SP 1');
+    expect(text).toContain('Siswa berjanji hadir tepat waktu.');
+  });
+
+  it('tanpa riwayat menampilkan keterangan; respons untuk staf tidak memuat bagian ini', async () => {
+    getStudentActivity.mockResolvedValue({ ...activity, nurturing: [] });
+    expect(section(await open()).text()).toContain('Belum ada nurturing untuk siswa ini.');
+    getStudentActivity.mockResolvedValue(activity);
+    expect(section(await open()).exists()).toBe(false);
+  });
+});

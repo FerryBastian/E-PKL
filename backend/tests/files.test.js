@@ -63,10 +63,15 @@ describe('GET /files/:id', () => {
     expect(own.headers['cache-control']).toBe('private, no-store');
     expect(Buffer.compare(own.body, png)).toBe(0);
 
-    for (const role of ['hrd', 'admin']) {
-      const { token } = await loginAs(role);
-      expect((await api().get(`/api/v1/files/${fileId}`).set('Authorization', `Bearer ${token}`)).status).toBe(200);
-    }
+    // Berkas yang belum tertaut ke data perusahaan mana pun: superadmin bisa membuka, HRD tidak (docs/multi-perusahaan.md).
+    const admin = await loginAs('admin');
+    expect((await api().get(`/api/v1/files/${fileId}`).set('Authorization', `Bearer ${admin.token}`)).status).toBe(200);
+    const hrd = await loginAs('hrd');
+    expect((await api().get(`/api/v1/files/${fileId}`).set('Authorization', `Bearer ${hrd.token}`)).status).toBe(404);
+    // Setelah tertaut ke MOU perusahaan HRD itu, HRD bisa membukanya.
+    const school = await prisma.school.create({ data: { name: 'SMK Berkas', type: 'smk' } });
+    await prisma.mou.create({ data: { schoolId: school.id, status: 'draft', fileId } });
+    expect((await api().get(`/api/v1/files/${fileId}`).set('Authorization', `Bearer ${hrd.token}`)).status).toBe(200);
     for (const role of ['divisi', 'pemohon']) {
       const { token } = await loginAs(role);
       expect((await api().get(`/api/v1/files/${fileId}`).set('Authorization', `Bearer ${token}`)).status).toBe(403);

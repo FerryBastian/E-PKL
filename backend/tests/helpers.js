@@ -10,15 +10,20 @@ const passwordHash = argon2.hash(PASSWORD);
 export async function resetDb() {
   const [{ db }] = await prisma.$queryRaw`SELECT current_database() AS db`;
   if (!db.endsWith('_test')) throw new Error(`Refusing to truncate non-test database: ${db}`);
+  // Tabel companies berisi DTECH dan BMI dari migration dan tidak dikosongkan.
   const tables = await prisma.$queryRaw`
-    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('_prisma_migrations', 'companies')`;
   const list = tables.map(({ tablename }) => `"${tablename}"`).join(', ');
   await prisma.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
 }
 
 let counter = 0;
+export const companyId = async (kode = 'dtech') => (await prisma.company.findUnique({ where: { kode }, select: { id: true } })).id;
+
+// HRD dan Divisi selalu milik satu perusahaan; bawaannya DTECH.
 export async function createUser(role, data = {}) {
   counter += 1;
+  const company = ['hrd', 'divisi'].includes(role) && !('companyId' in data) ? { companyId: await companyId() } : {};
   return prisma.user.create({
     data: {
       name: `Pengguna ${role} ${counter}`,
@@ -27,6 +32,7 @@ export async function createUser(role, data = {}) {
       passwordHash: await passwordHash,
       emailVerifiedAt: new Date(),
       approvedAt: new Date(),
+      ...company,
       ...data,
     },
   });

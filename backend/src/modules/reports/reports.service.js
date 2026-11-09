@@ -32,7 +32,7 @@ function filters(query, user) {
 }
 
 const flatten = (p) => ({
-  kodePeserta: p.kodePeserta, nama: p.nama, sekolah: p.school.name, jurusan: p.major.name, tanggalMasuk: p.tanggalMasuk, tanggalSelesai: p.tanggalSelesai,
+  kodePeserta: p.kodePeserta, nama: p.nama, sekolah: p.school.name, jurusan: p.major?.name ?? '', tanggalMasuk: p.tanggalMasuk, tanggalSelesai: p.tanggalSelesai,
   divisi: p.division.name, workshop: p.workshop?.name ?? '', status: STATUS_LABELS[p.status],
 });
 

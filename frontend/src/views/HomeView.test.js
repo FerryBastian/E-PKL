@@ -13,6 +13,7 @@ vi.mock('../api/dashboard');
 vi.mock('../api/evaluations');
 vi.mock('../api/extensions');
 vi.mock('../api/messages');
+vi.mock('../api/nurturings');
 vi.mock('../api/notifications');
 vi.mock('../api/participants');
 vi.mock('../api/placement-changes');

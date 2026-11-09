@@ -75,11 +75,23 @@ export async function purge(id, db) {
   return () => unlink(resolveStoredPath(storedPath)).catch((error) => logger.error('stored file not removed', { id, error: error.message }));
 }
 
-// HRD dan admin melihat semua file, termasuk dokumen peserta yang diunggah lewat form tanpa login.
+// HRD dan admin melihat file staf, termasuk dokumen peserta yang diunggah lewat form tanpa login.
 // Pengguna lain (sekolah, divisi) hanya file unggahannya sendiri.
 export function canAccess(user, file) {
   if (user.role === 'admin' || user.role === 'hrd') return true;
   return file.uploadedBy === user.id;
+}
+
+// HRD hanya file yang tertaut ke data perusahaannya (docs/multi-perusahaan.md). Kueri di bawah otomatis tersaring perusahaan
+// aktif, jadi file milik perusahaan lain tidak ditemukan. File unggahan sendiri yang belum tertaut tetap boleh dibuka.
+async function linkedToActiveCompany(fileId) {
+  const checks = [
+    prisma.mou.count({ where: { fileId } }), prisma.mouProposal.count({ where: { fileId } }),
+    prisma.application.count({ where: { suratPengajuanFileId: fileId } }), prisma.letter.count({ where: { fileId } }),
+    prisma.participantDocument.count({ where: { fileId } }), prisma.participantEvaluation.count({ where: { certificateFileId: fileId } }),
+    prisma.message.count({ where: { fileId } }),
+  ];
+  return (await Promise.all(checks)).some(Boolean);
 }
 
 export const findActive = (id) => repository.findActiveById(id);
@@ -99,5 +111,6 @@ export async function getForDownload(id, user) {
   // File chat boleh dibuka semua akun instansi yang berada di chat itu, termasuk file kiriman HRD.
   const ownChat = user.role === 'pemohon' && file.category === 'chat' && user.schoolId && await repository.isSchoolChatFile(file.id, user.schoolId);
   if (!ownMou && !ownChat && !canAccess(user, file)) throw new AppError('Anda tidak memiliki akses ke file ini.', 403, 'FORBIDDEN');
+  if (user.role === 'hrd' && file.uploadedBy !== user.id && !await linkedToActiveCompany(file.id)) throw new AppError('File tidak ditemukan.', 404, 'NOT_FOUND');
   return { file, absolutePath: resolveStoredPath(file.storedPath) };
 }

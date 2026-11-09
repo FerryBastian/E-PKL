@@ -1,22 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import router from './index';
 
-describe('halaman daftar lowongan', () => {
-  it('/lowongan terbuka tanpa login dan memakai kerangka situs publik', () => {
-    const route = router.resolve('/lowongan');
-    expect(route.name).toBe('kuota');
-    expect(route.meta.layout).toBe('public-home');
-    expect(route.meta.roles).toBeUndefined();
+describe('portal per perusahaan (docs/multi-perusahaan.md)', () => {
+  it('/ memilih perusahaan; beranda, lowongan, dan detailnya di bawah /dtech dan /bmi', () => {
+    expect(router.resolve('/').name).toBe('beranda-publik');
+    expect(router.resolve('/bmi')).toMatchObject({ name: 'beranda-perusahaan', params: { perusahaan: 'bmi' } });
+    const list = router.resolve('/dtech/lowongan');
+    expect(list).toMatchObject({ name: 'kuota', params: { perusahaan: 'dtech' } });
+    expect(list.meta.layout).toBe('public-home');
+    expect(list.meta.roles).toBeUndefined();
+    expect(router.resolve('/bmi/lowongan/7')).toMatchObject({ name: 'lowongan-detail', params: { perusahaan: 'bmi', id: '7' } });
   });
 
-  it('/lowongan/:id tetap membuka detail, bukan daftar', () => {
-    expect(router.resolve('/lowongan/7').name).toBe('lowongan-detail');
+  it('alamat lain tidak tertangkap sebagai nama perusahaan', () => {
+    expect(router.resolve('/masuk').name).toBe('masuk');
+    expect(router.resolve('/beranda').name).toBe('beranda');
+    expect(router.resolve('/perusahaan-lain').name).not.toBe('beranda-perusahaan');
   });
 
-  it('tautan lama /kuota dialihkan beserta filternya', () => {
-    const old = router.resolve('/kuota?jurusan=3&cari=mesin');
-    const target = old.matched[0].redirect(old);
-    expect(router.resolve(target).fullPath).toBe('/lowongan?jurusan=3&cari=mesin');
+  it('alamat lama tetap hidup: detail lowongan mencari perusahaannya, daftar lowongan ke pilihan perusahaan', () => {
+    expect(router.resolve('/lowongan/7').name).toBe('lowongan-detail-lama');
+    for (const path of ['/lowongan', '/kuota?jurusan=3']) {
+      const old = router.resolve(path);
+      expect(old.matched[0].redirect).toEqual({ name: 'beranda-publik' });
+    }
   });
 });
 

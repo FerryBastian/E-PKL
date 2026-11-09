@@ -1,10 +1,12 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import ErrorFilled from '@carbon/icons/es/error--filled/16';
 import View from '@carbon/icons/es/view/16';
 import * as participantsApi from '../../api/participants';
 import { setDbisActivation } from '../../api/dbis';
 import { approveLetter, generateLetter, listLetters, sendLetter } from '../../api/letters';
+import { listNurturings } from '../../api/nurturings';
 import { listDivisions } from '../../api/references';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
@@ -20,7 +22,7 @@ import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatDateTime, formatPeriod } from '../../lib/format';
-import { documentLabels, letterTypeLabels, ownerLabels, participantSteps, statusLabel } from '../../lib/status';
+import { documentLabels, letterTypeLabels, nurturingCategoryLabels, nurturingResultLabels, ownerLabels, participantSteps, statusLabel } from '../../lib/status';
 import { today } from '../../lib/today';
 import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
@@ -42,6 +44,10 @@ async function load() {
 }
 watch(id, load, { immediate: true });
 const p = computed(() => page.value.p);
+// NIK disamarkan sampai HRD memintanya, supaya tidak terbaca orang di sekitar layar.
+const showNik = ref(false);
+watch(id, () => { showNik.value = false; });
+const maskNik = (nik) => `${'•'.repeat(Math.max(nik.length - 4, 0))}${nik.slice(-4)}`;
 const place = computed(() => [p.value.division.name, p.value.workshop?.name].filter(Boolean).join(', '));
 const stopped = computed(() => (['mengundurkan_diri', 'dikembalikan'].includes(p.value.status) ? { label: statusLabel(p.value.status) } : null));
 async function refresh(updated) {
@@ -141,7 +147,7 @@ const nameOf = (field, value) => {
   if (/^tanggal/.test(field)) return formatDate(value);
   return String(value);
 };
-const actionLabels = { dbis: 'Status akun DBIS diubah', create: 'Peserta tercatat', data_diri: 'Peserta mengirim data diri', update: 'Data diri diubah HRD', update_penempatan: 'Penempatan atau tanggal diubah', status: 'Status diubah' };
+const actionLabels = { dbis: 'Status akun DBIS diubah', create: 'Peserta tercatat', data_diri: 'Peserta mengirim data diri', update: 'Data diri diubah HRD', update_penempatan: 'Penempatan atau tanggal diubah', status: 'Status diubah', import: 'Diimpor dari spreadsheet PKL' };
 function describe(entry) {
   const changes = Object.keys(entry.newValue ?? {})
     .filter((f) => fieldLabels[f] && entry.oldValue && f in entry.oldValue)
@@ -158,6 +164,22 @@ async function loadLetters() {
   letterList.value = (await listLetters({ participantId: id.value, limit: 50, sort: '-createdAt' }).catch(() => ({ items: [] }))).items;
 }
 watch(id, loadLetters, { immediate: true });
+
+// Riwayat nurturing peserta ini (review klien butir 6).
+const nurturingList = ref({ state: 'loading', items: [] });
+async function loadNurturing() {
+  try {
+    nurturingList.value = { state: 'ready', items: (await listNurturings({ participantId: id.value, limit: 50, sort: '-createdAt' })).items };
+  } catch {
+    nurturingList.value = { state: 'error', items: [] };
+  }
+}
+watch(id, loadNurturing, { immediate: true });
+function nurturingSummary(n) {
+  if (n.status === 'selesai') return `Hasil: ${nurturingResultLabels[n.hasil]}`;
+  if (n.status === 'dijadwalkan') return `Dipanggil ${formatDate(n.tanggal)}, ${n.waktu} WIB`;
+  return n.status === 'dilaporkan' ? 'Menunggu dijadwalkan' : 'Dibatalkan';
+}
 // Selesai, Mengundurkan Diri, dan Dikembalikan adalah status akhir: penempatan dan tanggalnya menjadi riwayat.
 const ongoing = computed(() => ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'].includes(p.value.status));
 const canExtend = computed(() => ongoing.value && p.value.tanggalSelesai >= today());
@@ -180,20 +202,35 @@ const sendOne = (letter) => letterAction(`send-${letter.id}`, () => sendLetter(l
 
 const extDialog = ref(false);
 
+// Akhiri PKL: tiga jenis pengembalian (masing-masing dengan suratnya sendiri, template klien) atau mengundurkan diri.
+const END_KINDS = [
+  { value: 'ditarik_instansi', label: 'Dikembalikan, ditarik instansi', note: 'Surat pengembalian karena penarikan oleh instansi.', reason: 'Alasan', hint: 'Dicatat di audit log, tidak ditulis di surat.' },
+  { value: 'pelanggaran', label: 'Dikembalikan karena pelanggaran', note: 'Surat pengembalian yang menyebut pelanggarannya.', reason: 'Pelanggaran', hint: 'Ditulis di surat untuk instansi.' },
+  { value: 'dikeluarkan', label: 'Dikeluarkan dari PKL', note: 'Surat pemberhentian siswa PKL.', reason: 'Kategori pelanggaran', hint: 'Ditulis di surat untuk instansi.' },
+  { value: 'mengundurkan_diri', label: 'Mengundurkan diri', note: 'Tanpa surat.', reason: 'Alasan', hint: 'Dicatat di audit log.' },
+];
 const endDialog = ref(false);
-const ending = reactive({ status: 'dikembalikan', alasan: '', saving: false, error: '', fieldError: '' });
+const ending = reactive({ kind: '', alasan: '', saving: false, error: '', kindError: '', fieldError: '' });
+const endKind = computed(() => END_KINDS.find((k) => k.value === ending.kind));
 function openEnd() {
-  Object.assign(ending, { status: 'dikembalikan', alasan: '', saving: false, error: '', fieldError: '' });
+  Object.assign(ending, { kind: '', alasan: '', saving: false, error: '', kindError: '', fieldError: '' });
   endDialog.value = true;
 }
 async function saveEnd() {
-  ending.saving = true;
   ending.error = '';
+  ending.kindError = '';
   ending.fieldError = '';
+  if (!ending.kind) {
+    ending.kindError = 'Pilih cara PKL berakhir.';
+    return;
+  }
+  ending.saving = true;
+  const resigned = ending.kind === 'mengundurkan_diri';
   try {
-    await refresh(await participantsApi.endParticipation(id.value, { status: ending.status, alasan: ending.alasan }));
+    const body = resigned ? { status: 'mengundurkan_diri', alasan: ending.alasan } : { status: 'dikembalikan', jenis: ending.kind, alasan: ending.alasan };
+    await refresh(await participantsApi.endParticipation(id.value, body));
     await loadLetters();
-    toast.success(ending.status === 'dikembalikan' ? 'Peserta dikembalikan. Periksa surat pengembalian lalu kirim.' : 'Peserta dicatat mengundurkan diri.');
+    toast.success(resigned ? 'Peserta dicatat mengundurkan diri.' : 'PKL peserta diakhiri. Periksa suratnya lalu kirim.');
     endDialog.value = false;
   } catch (error) {
     if (error.details) ending.fieldError = error.details.find((d) => d.field === 'alasan')?.message ?? error.details[0].message;
@@ -246,9 +283,16 @@ async function saveEnd() {
           {{ p.nama }}
         </h2>
         <p class="text-base text-teks-lembut">
-          {{ p.school.name }}, {{ p.major.name }}
+          {{ [p.school.name, p.major?.name].filter(Boolean).join(', ') }}
         </p>
       </header>
+
+      <InlineAlert
+        v-if="p.importedAt"
+        tone="info"
+      >
+        Data peserta ini diimpor dari spreadsheet PKL pada {{ formatDate(p.importedAt) }}, bukan dari pengajuan di sistem. Isian yang tidak ada di spreadsheet tampil sebagai Belum diisi.
+      </InlineAlert>
 
       <InlineAlert
         v-if="p.isMinor"
@@ -316,7 +360,7 @@ async function saveEnd() {
               v-if="!p.documents.length"
               class="px-4 py-4 text-base text-teks-lembut md:px-6"
             >
-              Peserta belum mengirim data diri dan dokumen.
+              {{ p.importedAt ? 'Dokumen tidak ikut diimpor dari spreadsheet.' : 'Peserta belum mengirim data diri dan dokumen.' }}
             </p>
             <ul
               v-else
@@ -380,8 +424,34 @@ async function saveEnd() {
               <dt class="text-sm text-teks-lembut sm:pt-0.5">
                 NISN/NIM
               </dt>
-              <dd class="font-mono text-teks">
-                {{ p.nisnNim }}
+              <dd :class="p.nisnNim ? 'font-mono text-teks' : 'text-teks'">
+                {{ p.nisnNim || 'Belum diisi' }}
+              </dd>
+              <template v-if="p.namaKtp && p.namaKtp !== p.nama">
+                <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                  Nama sesuai KTP/KK
+                </dt>
+                <dd class="text-teks">
+                  {{ p.namaKtp }}
+                </dd>
+              </template>
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                NIK
+              </dt>
+              <dd class="flex flex-wrap items-center gap-3 text-teks">
+                <template v-if="p.nik">
+                  <span class="font-mono">{{ showNik ? p.nik : maskNik(p.nik) }}</span>
+                  <BaseButton
+                    variant="text"
+                    compact
+                    @click="showNik = !showNik"
+                  >
+                    {{ showNik ? 'Sembunyikan' : 'Tampilkan' }}
+                  </BaseButton>
+                </template>
+                <template v-else>
+                  Belum diisi
+                </template>
               </dd>
               <dt class="text-sm text-teks-lembut sm:pt-0.5">
                 Tempat, tanggal lahir
@@ -399,7 +469,7 @@ async function saveEnd() {
                 Kontak
               </dt>
               <dd class="break-all text-teks">
-                {{ [p.email, p.phone].filter(Boolean).join(', ') }}
+                {{ [p.email, p.phone].filter(Boolean).join(', ') || 'Belum diisi' }}
                 <span
                   v-if="p.phoneWali"
                   class="block text-teks-lembut"
@@ -411,12 +481,26 @@ async function saveEnd() {
               <dd class="text-teks">
                 <template v-if="p.noRekening">
                   {{ p.bankName }}, <span class="font-mono">{{ p.noRekening }}</span>
-                  <span class="block text-teks-lembut">a.n. {{ p.namaPemilikRekening }} ({{ ownerLabels[p.hubunganPemilik] }})</span>
+                  <span class="block text-teks-lembut">a.n. {{ p.namaPemilikRekening }}<template v-if="p.hubunganPemilik"> ({{ ownerLabels[p.hubunganPemilik] }})</template></span>
                 </template>
                 <template v-else>
                   Belum diisi
                 </template>
               </dd>
+              <template v-if="p.statusBpjs || p.suratPernyataan !== null">
+                <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                  Status BPJS
+                </dt>
+                <dd class="text-teks">
+                  {{ p.statusBpjs || 'Belum diisi' }}
+                </dd>
+                <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                  Surat pernyataan
+                </dt>
+                <dd class="text-teks">
+                  {{ p.suratPernyataan === null ? 'Belum diisi' : p.suratPernyataan ? 'Sudah diserahkan' : 'Belum diserahkan' }}
+                </dd>
+              </template>
               <dt class="text-sm text-teks-lembut sm:pt-0.5">
                 Akun DBIS
               </dt>
@@ -444,11 +528,16 @@ async function saveEnd() {
               </dt>
               <dd>
                 <RouterLink
+                  v-if="p.applicant"
                   :to="{ name: 'seleksi-detail', params: { id: p.applicant.id } }"
                   class="inline-flex min-h-11 items-center font-mono text-sm text-tautan underline-offset-2 hover:underline md:min-h-0"
                 >
                   {{ p.applicant.noRegistrasiPeserta }}
                 </RouterLink>
+                <span
+                  v-else
+                  class="text-teks"
+                >Tidak ada, data impor</span>
               </dd>
             </dl>
           </section>
@@ -551,6 +640,60 @@ async function saveEnd() {
               </li>
             </ul>
           </section>
+
+          <section
+            aria-labelledby="judul-nurturing"
+            class="max-xl:order-2 rounded-lg border border-garis bg-permukaan"
+          >
+            <div class="flex flex-col gap-3 border-b border-garis px-4 py-3 md:px-6 @3xl:flex-row @3xl:items-center @3xl:justify-between">
+              <h3
+                id="judul-nurturing"
+                class="text-lg font-semibold"
+              >
+                Nurturing
+              </h3>
+              <RouterLink
+                v-if="p.status === 'aktif'"
+                :to="{ name: 'nurturing', query: { lapor: p.id } }"
+                :class="buttonClasses('secondary', { compact: true })"
+              >
+                Laporkan pelanggaran
+              </RouterLink>
+            </div>
+            <p
+              v-if="nurturingList.state === 'error'"
+              class="px-4 py-4 text-base text-teks-lembut md:px-6"
+            >
+              Riwayat nurturing tidak dapat dimuat. Muat ulang halaman untuk mencoba lagi.
+            </p>
+            <p
+              v-else-if="nurturingList.state === 'ready' && !nurturingList.items.length"
+              class="px-4 py-4 text-base text-teks-lembut md:px-6"
+            >
+              Belum ada laporan nurturing untuk peserta ini.
+            </p>
+            <ul
+              v-else
+              class="divide-y divide-garis"
+            >
+              <li
+                v-for="n in nurturingList.items"
+                :key="n.id"
+              >
+                <RouterLink
+                  :to="{ name: 'nurturing-detail', params: { id: n.id } }"
+                  class="flex flex-col gap-1 px-4 py-3 hover:bg-permukaan-2 md:px-6"
+                >
+                  <span class="flex flex-wrap items-center gap-2">
+                    <StatusChip :value="n.status" />
+                    <span class="text-sm font-medium text-tautan">{{ nurturingCategoryLabels[n.kategori] }}</span>
+                    <span class="text-sm tabular-nums text-teks-lembut">kejadian {{ formatDate(n.tanggalKejadian) }}</span>
+                  </span>
+                  <span class="text-sm tabular-nums text-teks-lembut">{{ nurturingSummary(n) }}</span>
+                </RouterLink>
+              </li>
+            </ul>
+          </section>
         </div>
         <div class="contents xl:@container xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
           <section class="max-xl:order-1 flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
@@ -580,6 +723,14 @@ async function saveEnd() {
               <dd class="tabular-nums text-teks">
                 {{ formatPeriod(p.tanggalMasuk, p.tanggalSelesai) }}
               </dd>
+              <template v-if="p.pic">
+                <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                  PIC
+                </dt>
+                <dd class="text-teks">
+                  {{ p.pic }}
+                </dd>
+              </template>
             </dl>
           </section>
 
@@ -781,32 +932,42 @@ async function saveEnd() {
         >
           {{ ending.error }}
         </InlineAlert>
-        <fieldset class="flex flex-col">
+        <fieldset
+          class="flex flex-col"
+          :aria-describedby="ending.kindError ? 'akhiri-galat' : undefined"
+        >
           <legend class="mb-1.5 text-sm font-medium text-teks-lembut">
-            Status akhir
+            Cara PKL berakhir
           </legend>
-          <label class="flex min-h-11 items-start gap-3 py-2 text-base text-teks">
+          <label
+            v-for="k in END_KINDS"
+            :key="k.value"
+            class="flex min-h-11 items-start gap-3 py-2 text-base text-teks"
+          >
             <input
-              v-model="ending.status"
+              v-model="ending.kind"
               type="radio"
-              value="dikembalikan"
+              :value="k.value"
               class="mt-1 size-4 accent-tautan"
             >
-            <span>Dikembalikan ke sekolah <span class="block text-sm text-teks-lembut">Surat pengembalian dibuat sebagai draft untuk diperiksa lalu dikirim.</span></span>
+            <span>{{ k.label }} <span class="block text-sm text-teks-lembut">{{ k.note }}{{ k.value === 'mengundurkan_diri' ? '' : ' Dibuat sebagai draft untuk diperiksa lalu dikirim.' }}</span></span>
           </label>
-          <label class="flex min-h-11 items-start gap-3 py-2 text-base text-teks">
-            <input
-              v-model="ending.status"
-              type="radio"
-              value="mengundurkan_diri"
-              class="mt-1 size-4 accent-tautan"
-            >
-            <span>Mengundurkan diri</span>
-          </label>
+          <p
+            v-if="ending.kindError"
+            id="akhiri-galat"
+            class="mt-1 flex items-start gap-1.5 text-sm text-bahaya"
+          >
+            <AppIcon
+              :icon="ErrorFilled"
+              class="mt-0.5"
+            />
+            <span>{{ ending.kindError }}</span>
+          </p>
         </fieldset>
         <BaseField
           v-slot="field"
-          label="Alasan"
+          :label="endKind?.reason ?? 'Alasan'"
+          :hint="endKind?.hint"
           :error="ending.fieldError"
         >
           <TextArea

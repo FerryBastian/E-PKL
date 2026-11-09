@@ -1,7 +1,6 @@
 import 'dotenv/config';
 import argon2 from 'argon2';
 import { PrismaClient } from '@prisma/client';
-import { defaultLetterTemplates } from '../src/config/letter-templates.js';
 import { settingDefinitions } from '../src/config/settings-definitions.js';
 
 const prisma = new PrismaClient();
@@ -42,14 +41,6 @@ async function seedSettings() {
   }
 }
 
-async function seedLetterTemplates() {
-  for (const [type, template] of Object.entries(defaultLetterTemplates)) {
-    // Template yang sudah ada (mungkin sudah diubah admin) tidak ditimpa.
-    if (await prisma.letterTemplate.findFirst({ where: { type } })) continue;
-    await prisma.letterTemplate.create({ data: { type, ...template } });
-  }
-}
-
 async function seedUser({ email, name, role, password, divisionId = null, schoolId = null, canSwitchRole = false }) {
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) return existing;
@@ -87,7 +78,6 @@ async function seedSampleReferences() {
 
 async function main() {
   await seedSettings();
-  await seedLetterTemplates();
 
   const adminPassword = process.env.SEED_ADMIN_PASSWORD;
   if (!adminPassword || adminPassword.length < 12) throw new Error('SEED_ADMIN_PASSWORD must be set (at least 12 characters)');

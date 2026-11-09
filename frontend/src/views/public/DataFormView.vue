@@ -15,9 +15,11 @@ import StatusChip from '../../components/StatusChip.vue';
 import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { dataFormProgress } from '../../lib/data-form-progress';
+import { useCompanyStore } from '../../stores/company';
 import { formatPeriod } from '../../lib/format';
 
 const route = useRoute();
+const company = useCompanyStore();
 const token = String(route.params.token);
 const page = ref({ state: 'loading', data: null, message: '' });
 const form = reactive({
@@ -28,6 +30,8 @@ const documents = reactive({});
 onMounted(async () => {
   try {
     const data = await getDataForm(token);
+    // Tema dan identitas mengikuti perusahaan tempat siswa PKL (docs/multi-perusahaan.md).
+    company.use(data.company?.kode ?? null);
     for (const key of Object.keys(form)) if (data.data[key]) form[key] = data.data[key];
     page.value = { state: 'ready', data, message: '' };
   } catch (error) {

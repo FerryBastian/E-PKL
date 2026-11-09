@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import * as authApi from '../api/auth';
-import { setAccessToken } from '../api/client';
+import { setAccessToken, setCompanyHeader } from '../api/client';
+import { readStoredCompany, storeCompany } from '../lib/active-company';
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(null);
@@ -81,5 +82,27 @@ export const useAuthStore = defineStore('auth', () => {
 
   const hasRole = (...roles) => Boolean(user.value && roles.includes(user.value.role));
 
-  return { user, ready, isAuthenticated, init, login, resetPassword, reloadProfile, logout, switchAccount, refreshSession, hasRole };
+  // Perusahaan aktif (docs/multi-perusahaan.md): HRD dan Divisi memakai perusahaan akunnya; superadmin memakai pilihan yang
+  // disimpan di perangkat, atau perusahaan pertama. Akun instansi tidak punya perusahaan aktif.
+  const companies = computed(() => user.value?.companies ?? []);
+  const activeCompany = computed(() => {
+    if (!user.value) return null;
+    if (user.value.role === 'admin') return companies.value.find((c) => c.kode === readStoredCompany()) ?? companies.value[0] ?? null;
+    return user.value.company ?? null;
+  });
+  // flush 'sync': header terpasang sebelum request pertama setelah sesi dipulihkan. Tema diatur App.vue, karena halaman
+  // publik memakai perusahaan dari alamatnya.
+  watch(activeCompany, (company) => {
+    setCompanyHeader(user.value?.role === 'admin' ? company?.kode ?? null : null);
+  }, { immediate: true, flush: 'sync' });
+  // Superadmin berganti perusahaan: semua data di layar milik perusahaan sebelumnya, jadi halaman dimuat ulang.
+  function chooseCompany(kode) {
+    if (kode === activeCompany.value?.kode) return;
+    storeCompany(kode);
+    window.location.reload();
+  }
+
+  return {
+    user, ready, isAuthenticated, init, login, resetPassword, reloadProfile, logout, switchAccount, refreshSession, hasRole, companies, activeCompany, chooseCompany,
+  };
 });

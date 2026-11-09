@@ -29,7 +29,12 @@ export const listParticipantsQuery = listQuery(['createdAt', 'updatedAt', 'nama'
 export const participantStagesQuery = z.object({ search: z.string().trim().max(100).optional() });
 // Urutan angkatan sudah tetap (lihat service.groups), jadi `sort` diabaikan.
 export const participantGroupsQuery = listQuery(['tanggalMasuk'], 'tanggalMasuk').extend(listFilters);
-export const endBody = z.object({ status: z.enum(['dikembalikan', 'mengundurkan_diri']), alasan: z.string().trim().min(1).max(1000) });
+// Dikembalikan wajib memilih jenis surat (template klien): ditarik instansi, pelanggaran, atau dikeluarkan (pemberhentian).
+export const endBody = z.object({
+  status: z.enum(['dikembalikan', 'mengundurkan_diri']),
+  jenis: z.enum(['ditarik_instansi', 'pelanggaran', 'dikeluarkan']).optional(),
+  alasan: z.string().trim().min(1).max(1000),
+}).refine((body) => body.status !== 'dikembalikan' || body.jenis, { path: ['jenis'], message: 'Pilih alasan pengembalian.' });
 export const extensionListQuery = listQuery(['createdAt', 'updatedAt'], '-createdAt').extend({
   status: z.enum(['diajukan', 'disetujui_divisi', 'disetujui', 'ditolak']).optional(),
   participantId: id.optional(),

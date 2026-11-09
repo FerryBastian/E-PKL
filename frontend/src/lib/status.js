@@ -14,6 +14,9 @@ export const statuses = {
   interview: { label: 'Interview', tone: 'info' },
   diterima: { label: 'Diterima', tone: 'sukses' },
   dijadwalkan: { label: 'Dijadwalkan', tone: 'info' },
+  // Nurturing (review klien butir 6): laporan menunggu dijadwalkan HRD.
+  dilaporkan: { label: 'Dilaporkan', tone: 'warn' },
+  dibatalkan: { label: 'Dibatalkan', tone: 'netral' },
   hadir: { label: 'Hadir', tone: 'sukses' },
   tidak_hadir: { label: 'Tidak Hadir', tone: 'bahaya' },
   // Absensi dan izin dari DBIS (monitoring siswa instansi).
@@ -81,16 +84,22 @@ export const proposalSteps = ['draft', 'review_internal', 'dikirim', 'direspons'
   .map((key) => ({ key, label: statuses[key].label }));
 
 export const letterTypeLabels = {
-  permohonan: 'Permohonan', balasan: 'Balasan', pengembalian: 'Pengembalian', keterangan_pkl: 'Keterangan PKL', perpanjangan: 'Perpanjangan',
+  permohonan: 'Permohonan', balasan: 'Balasan', pengembalian: 'Pengembalian', pengembalian_pelanggaran: 'Pengembalian (pelanggaran)',
+  pemberhentian: 'Pemberhentian', keterangan_pkl: 'Keterangan PKL', perpanjangan: 'Perpanjangan',
 };
 // Setiap jenis surat punya satu asal. Urutannya mengikuti alur: pendaftaran, masa PKL, lalu surat yang dibuat HRD.
 export const letterOrigins = {
   balasan: { label: 'Pendaftaran', note: 'otomatis saat pelamar diterima' },
   perpanjangan: { label: 'Perpanjangan', note: 'otomatis saat perpanjangan disetujui' },
-  pengembalian: { label: 'Pengembalian peserta', note: 'draft otomatis saat peserta dikembalikan' },
+  pengembalian: { label: 'Pengembalian (ditarik)', note: 'draft otomatis saat peserta ditarik instansinya' },
+  pengembalian_pelanggaran: { label: 'Pengembalian (pelanggaran)', note: 'draft otomatis saat peserta dikembalikan karena pelanggaran' },
+  pemberhentian: { label: 'Pemberhentian', note: 'draft otomatis saat PKL peserta dihentikan perusahaan' },
   keterangan_pkl: { label: 'Detail peserta', note: 'dibuat HRD' },
   permohonan: { label: 'Permohonan HRD', note: 'dibuat HRD di halaman ini' },
 };
+// Nurturing: kategori pelanggaran dan hasil. SP diajukan di DBIS; E-PKL hanya mencatat tingkatnya.
+export const nurturingCategoryLabels = { absensi: 'Absensi', kedisiplinan: 'Kedisiplinan', sikap_etika: 'Sikap dan etika', k3: 'Keselamatan kerja (K3)', lainnya: 'Lainnya' };
+export const nurturingResultLabels = { pembinaan: 'Pembinaan', sp1: 'SP 1', sp2: 'SP 2', sp3: 'SP 3', dikembalikan: 'Dikembalikan ke instansi' };
 export const sourceLabels = { sekolah: 'Diajukan sekolah', siswa: 'Siswa mandiri' };
 
 export const requestTypeLabels = { rutin: 'Rutin', tambahan: 'Tambahan' };

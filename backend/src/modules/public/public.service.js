@@ -3,16 +3,25 @@ import { fromDateString, today } from '../../utils/dates.js';
 import { pageMeta } from '../../utils/pagination.js';
 import * as participants from '../participants/participants.repository.js';
 import * as references from '../references/references.repository.js';
-import * as settings from '../references/settings.service.js';
 import * as requests from '../requests/requests.repository.js';
+import { currentCompanyId, runWithCompany } from '../../utils/company-context.js';
+import { prisma } from '../../config/prisma.js';
+import * as companies from '../companies/companies.service.js';
 
 const openWhere = () => ({ status: 'dibuka', batasPendaftaran: { gte: fromDateString(today()) } });
 
 const countFilled = (requestIds) => participants.countByRequests(requestIds);
 
 // Hanya field aman untuk publik (instruksi bagian 4): tanpa nomor internal, PIC, alasan, atau catatan review.
-const toPublic = (request, filled) => ({
+// Perusahaan pemilik lowongan ikut dikirim (docs/multi-perusahaan.md), supaya portal dan tab Lowongan instansi bisa
+// menandai dan mewarnainya.
+const companyCard = (c) => c && { kode: c.kode, nama: c.nama, namaSingkat: c.namaSingkat, tema: c.tema };
+async function companiesById() {
+  return new Map((await companies.listActive()).map((c) => [c.id, companyCard(c)]));
+}
+const toPublic = (request, filled, byId) => ({
   id: request.id,
+  company: byId.get(request.companyId) ?? null,
   division: { name: request.division.name },
   workshop: request.workshop ? { name: request.workshop.name } : null,
   majors: request.majors,
@@ -42,7 +51,8 @@ export async function listQuotas(query) {
   const filled = await countFilled(rows.map((r) => r.id));
   const available = rows.filter((r) => (filled.get(r.id) ?? 0) < r.jumlah);
   const start = (query.page - 1) * query.limit;
-  return { items: available.slice(start, start + query.limit).map((r) => toPublic(r, filled)), meta: pageMeta(query, available.length) };
+  const byId = await companiesById();
+  return { items: available.slice(start, start + query.limit).map((r) => toPublic(r, filled, byId)), meta: pageMeta(query, available.length) };
 }
 
 export async function getQuota(id) {
@@ -53,7 +63,7 @@ export async function getQuota(id) {
   }
   const filled = await countFilled([id]);
   if ((filled.get(id) ?? 0) >= request.jumlah) throw new AppError('Kuota ini sudah terpenuhi.', 404, 'NOT_FOUND');
-  return toPublic(request, filled);
+  return toPublic(request, filled, await companiesById());
 }
 
 // Pilihan filter portal: hanya divisi dan jurusan yang sedang punya kuota dibuka.
@@ -83,8 +93,19 @@ export async function listDivisions() {
   }));
 }
 
-// Identitas perusahaan untuk portal publik; penanda tangan surat tidak ikut.
+// Identitas perusahaan untuk portal publik: perusahaan di alamat portal (?perusahaan=), atau perusahaan pertama. Penanda
+// tangan surat tidak ikut. Kunci lama (name, address, city, mapsUrl) dipertahankan untuk halaman yang sudah memakainya.
 export async function companyProfile() {
-  const { name, address, city, mapsUrl = null } = await settings.get('company_profile');
-  return { name, address, city, mapsUrl };
+  const id = currentCompanyId() ?? await companies.defaultCompanyId();
+  const c = await prisma.company.findUnique({ where: { id } });
+  return { kode: c.kode, namaSingkat: c.namaSingkat, tema: c.tema, name: c.nama, address: c.alamat, city: c.kota, mapsUrl: c.mapsUrl };
+}
+
+// Pilihan perusahaan di beranda portal (/): identitas singkat dan jumlah lowongan yang sedang dibuka.
+export async function listCompanies() {
+  const rows = await companies.listActive();
+  return Promise.all(rows.map(async (c) => ({
+    ...companyCard(c), kota: c.kota,
+    lowonganDibuka: await runWithCompany(c.id, async () => (await listQuotas({ page: 1, limit: 1 })).meta.total),
+  })));
 }

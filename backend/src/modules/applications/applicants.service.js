@@ -247,12 +247,11 @@ export async function accept(id, body, user) {
     const school = applicant.application.school;
     const letter = await letters.generate(tx, {
       type: 'balasan',
-      values: { sekolah: school.name, no_registrasi: applicant.application.noRegistrasi },
-      table: [
-        ['Nama', applicant.nama], ['NISN/NIM', applicant.nisnNim], ['Jurusan', applicant.major.name], ['Kode peserta', participant.kodePeserta],
-        ['Penempatan', penempatan], ['Periode PKL', periode],
-      ],
-      kepada: [`Kepala ${school.name}`],
+      data: {
+        peserta: [{ nama: applicant.nama, jurusan: applicant.major.name }],
+        mulai: letters.letterDate(body.tanggalMasuk), selesai: letters.letterDate(body.tanggalSelesai),
+      },
+      jurusan: applicant.major.name,
       schoolId: school.id,
       participantId: participant.id,
       applicationId: applicant.application.id,

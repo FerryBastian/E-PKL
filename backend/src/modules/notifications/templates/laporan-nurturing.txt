@@ -1,0 +1,14 @@
+Subjek: Laporan nurturing: {{nama}}
+
+Halo {{name}},
+
+{{pelapor}} melaporkan pelanggaran peserta PKL berikut untuk ditindaklanjuti dengan nurturing.
+
+Peserta: {{nama}} ({{kodePeserta}}), {{divisi}}
+Kategori: {{kategori}}
+Tanggal kejadian: {{tanggalKejadian}}
+
+Kronologi:
+{{kronologi}}
+
+Jadwalkan pemanggilan siswa di {{url}}

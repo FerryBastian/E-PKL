@@ -11,6 +11,8 @@ import SeatMeter from './SeatMeter.vue';
 const props = defineProps({
   quota: { type: Object, required: true },
   description: { type: String, default: null },
+  // Tab Lowongan akun instansi memuat lowongan semua perusahaan, jadi kartunya menyebut perusahaannya.
+  showCompany: { type: Boolean, default: false },
 });
 // Akun instansi yang sudah masuk mendaftar lewat dialog di halaman pemakai kartu ini.
 defineEmits(['apply']);
@@ -18,7 +20,9 @@ const soon = computed(() => closingSoon(props.quota.batasPendaftaran));
 // Hanya instansi yang mendaftar; pengunjung membuka detail lowongan yang berisi ajakan masuk sebagai instansi.
 const auth = useAuthStore();
 const isInstitution = computed(() => auth.hasRole('pemohon'));
-const detailRoute = computed(() => ({ name: isInstitution.value ? 'lowongan-siswa-detail' : 'lowongan-detail', params: { id: props.quota.id } }));
+const detailRoute = computed(() => (isInstitution.value
+  ? { name: 'lowongan-siswa-detail', params: { id: props.quota.id } }
+  : { name: 'lowongan-detail', params: { perusahaan: props.quota.company?.kode, id: props.quota.id } }));
 </script>
 
 <template>
@@ -28,6 +32,12 @@ const detailRoute = computed(() => ({ name: isInstitution.value ? 'lowongan-sisw
     class="flex flex-col rounded-lg border border-garis bg-permukaan"
   >
     <div class="flex flex-col gap-4 p-5 md:p-6">
+      <p
+        v-if="showCompany && quota.company"
+        class="-mb-2 text-sm font-semibold text-teks-lembut"
+      >
+        {{ quota.company.namaSingkat }}
+      </p>
       <h3
         :id="`judul-lowongan-${quota.id}`"
         class="text-xl font-semibold leading-snug"

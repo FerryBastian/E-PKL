@@ -12,3 +12,5 @@ backend/storage/
 .taste-skill/
 # Layanan WhatsApp GOWA: repo terpisah, diperbarui lewat git di foldernya sendiri
 gowa/
+# Berkas review klien: berisi tautan ke sheet data pribadi siswa, jangan masuk repo (docs/keamanan.md)
+docs/Review E-PKL.xlsx

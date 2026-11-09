@@ -1,0 +1,7 @@
+Subjek: Nurturing dibatalkan: {{tanggal}}
+
+Halo {{name}},
+
+Panggilan nurturing pada {{tanggal}} pukul {{waktu}} WIB untuk peserta PKL dengan kode {{kodePeserta}} dibatalkan. Anda tidak perlu datang pada jadwal tersebut.
+
+Bila ada pertanyaan, hubungi {{kontak}}.

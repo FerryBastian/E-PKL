@@ -63,6 +63,38 @@ enum EvaluationStatus {
 }
 
 // Rolling (pindah penempatan) dan perbantuan (dipinjam sementara) peserta, workflow bagian 1.
+// Nurturing (keputusan pengguna 2026-11-09, review klien butir 6): Divisi atau HRD melaporkan pelanggaran, HRD memanggil
+// siswa, lalu mencatat hasilnya. Hasil yang selesai tampil di Monitoring siswa milik instansi.
+enum NurturingStatus {
+  dilaporkan
+  dijadwalkan
+  selesai
+  dibatalkan
+
+  @@map("nurturing_status")
+}
+
+enum NurturingCategory {
+  absensi
+  kedisiplinan
+  sikap_etika
+  k3
+  lainnya
+
+  @@map("nurturing_category")
+}
+
+// Hasil nurturing. Surat peringatan (SP) tetap diajukan di DBIS; E-PKL hanya mencatat tingkatnya.
+enum NurturingResult {
+  pembinaan
+  sp1
+  sp2
+  sp3
+  dikembalikan
+
+  @@map("nurturing_result")
+}
+
 enum PlacementChangeType {
   rolling
   perbantuan
@@ -178,6 +210,8 @@ enum LetterType {
   permohonan
   balasan
   pengembalian
+  pengembalian_pelanggaran
+  pemberhentian
   keterangan_pkl
   perpanjangan
 
@@ -234,6 +268,41 @@ enum ExtensionStatus {
   @@map("extension_status")
 }
 
+// Perusahaan pemakai E-PKL (keputusan pengguna 2026-11-09): DTECH dan BMI, dengan data terpisah. `kode` dipakai di alamat
+// portal (/dtech, /bmi) dan header X-Company superadmin. Identitas di sini menggantikan pengaturan company_profile.
+model Company {
+  id                   Int      @id @default(autoincrement())
+  kode                 String   @unique
+  nama                 String
+  namaSingkat          String   @map("nama_singkat")
+  alamat               String
+  kota                 String
+  mapsUrl              String?  @map("maps_url")
+  logoFileId           Int?     @map("logo_file_id")
+  tema                 String   @default("biru")
+  penandaTangan        String   @map("penanda_tangan")
+  jabatanPenandaTangan String   @map("jabatan_penanda_tangan")
+  isActive             Boolean  @default(true) @map("is_active")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  users               User[]
+  divisions           Division[]
+  placementRequests   PlacementRequest[]
+  applications        Application[]
+  participants        Participant[]
+  letters             Letter[]
+  mous                Mou[]
+  mouProposals        MouProposal[]
+  messageThreads      MessageThread[]
+  orientationSessions OrientationSession[]
+  worktimeValidations WorktimeValidation[]
+  notifications       NotificationOutbox[]
+  auditLogs           AuditLog[]
+
+  @@map("companies")
+}
+
 model User {
   id              Int       @id @default(autoincrement())
   name            String
@@ -265,6 +334,9 @@ model User {
   evaluations                      ParticipantEvaluation[] @relation("EvaluationEvaluator")
   verifiedEvaluations              ParticipantEvaluation[] @relation("EvaluationVerifier")
   worktimeValidations              WorktimeValidation[]    @relation("WorktimeValidator")
+  reportedNurturings               Nurturing[]             @relation("NurturingReporter")
+  scheduledNurturings              Nurturing[]             @relation("NurturingScheduler")
+  completedNurturings              Nurturing[]             @relation("NurturingCompleter")
   requestedPlacementChanges        PlacementChange[]       @relation("PlacementChangeRequester")
   divisionApprovedPlacementChanges PlacementChange[]       @relation("PlacementChangeDivisionApprover")
   hrdApprovedPlacementChanges      PlacementChange[]       @relation("PlacementChangeHrdApprover")
@@ -279,7 +351,12 @@ model User {
   handledThreads                   MessageThread[]         @relation("MessageThreadHandler")
   messages                         Message[]
 
+  // Perusahaan akun HRD dan Divisi; kosong untuk superadmin dan akun instansi (docs/multi-perusahaan.md).
+  companyId Int?     @map("company_id")
+  company   Company? @relation(fields: [companyId], references: [id])
+
   @@index([role])
+  @@index([companyId])
   @@map("users")
 }
 
@@ -303,7 +380,7 @@ model RefreshToken {
 
 model Division {
   id        Int      @id @default(autoincrement())
-  name      String   @unique
+  name      String
   isActive  Boolean  @default(true) @map("is_active")
   // Penjelasan singkat divisi untuk beranda publik.
   deskripsi String?
@@ -318,6 +395,12 @@ model Division {
   requests             PlacementRequest[]
   participants         Participant[]
 
+  // Perusahaan pemilik data (docs/multi-perusahaan.md).
+  companyId Int     @map("company_id")
+  company   Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, name])
+  @@index([companyId])
   @@map("divisions")
 }
 
@@ -378,13 +461,13 @@ model School {
   createdBy      Int?       @map("created_by")
   deletedAt      DateTime?  @map("deleted_at") @db.Timestamptz(6)
 
-  users         User[]
-  mous          Mou[]
-  mouProposals  MouProposal[]
-  applications  Application[]
-  participants  Participant[]
-  letters       Letter[]
-  messageThread MessageThread?
+  users          User[]
+  mous           Mou[]
+  mouProposals   MouProposal[]
+  applications   Application[]
+  participants   Participant[]
+  letters        Letter[]
+  messageThreads MessageThread[]
 
   @@map("schools")
 }
@@ -452,8 +535,13 @@ model AuditLog {
 
   user User? @relation(fields: [userId], references: [id])
 
+  // Perusahaan pemilik; kosong untuk kejadian di luar perusahaan (akun, identitas instansi). docs/multi-perusahaan.md.
+  companyId Int?     @map("company_id")
+  company   Company? @relation(fields: [companyId], references: [id])
+
   @@index([entity, entityId])
   @@index([createdAt])
+  @@index([companyId])
   @@map("audit_logs")
 }
 
@@ -476,8 +564,13 @@ model NotificationOutbox {
   updatedAt     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy     Int?                @map("created_by")
 
+  // Perusahaan pemilik; kosong untuk kejadian di luar perusahaan (akun, identitas instansi). docs/multi-perusahaan.md.
+  companyId Int?     @map("company_id")
+  company   Company? @relation(fields: [companyId], references: [id])
+
   @@index([status])
   @@index([status, nextAttemptAt])
+  @@index([companyId])
   @@map("notification_outbox")
 }
 
@@ -505,8 +598,13 @@ model Mou {
   validator User?         @relation("MouValidator", fields: [validatedBy], references: [id])
   proposals MouProposal[]
 
+  // Perusahaan pemilik data (docs/multi-perusahaan.md).
+  companyId Int     @map("company_id")
+  company   Company @relation(fields: [companyId], references: [id])
+
   @@index([schoolId, status])
   @@index([status, tanggalBerakhir])
+  @@index([companyId])
   @@map("mou")
 }
 
@@ -528,7 +626,12 @@ model MouProposal {
   mou    Mou?             @relation(fields: [mouId], references: [id])
   logs   MouProposalLog[]
 
+  // Perusahaan pemilik data (docs/multi-perusahaan.md).
+  companyId Int     @map("company_id")
+  company   Company @relation(fields: [companyId], references: [id])
+
   @@index([status])
+  @@index([companyId])
   @@map("mou_proposals")
 }
 
@@ -592,8 +695,13 @@ model PlacementRequest {
   applications Application[]
   participants Participant[]
 
+  // Perusahaan pemilik data (docs/multi-perusahaan.md).
+  companyId Int     @map("company_id")
+  company   Company @relation(fields: [companyId], references: [id])
+
   @@index([status])
   @@index([divisionId])
+  @@index([companyId])
   @@map("placement_requests")
 }
 
@@ -639,8 +747,13 @@ model Application {
   students    ApplicationStudent[]
   letters     Letter[]
 
+  // Perusahaan pemilik data (docs/multi-perusahaan.md).
+  companyId Int     @map("company_id")
+  company   Company @relation(fields: [companyId], references: [id])
+
   @@index([requestId])
   @@index([schoolId])
+  @@index([companyId])
   @@map("applications")
 }
 
@@ -691,18 +804,19 @@ model Interview {
 model Participant {
   id                   Int               @id @default(autoincrement())
   kodePeserta          String            @unique @map("kode_peserta")
-  applicationStudentId Int               @unique @map("application_student_id")
-  requestId            Int               @map("request_id")
+  // Kosong untuk peserta hasil impor sheet (importedAt terisi): mereka tidak melalui pengajuan dan kuota di E-PKL.
+  applicationStudentId Int?              @unique @map("application_student_id")
+  requestId            Int?              @map("request_id")
   nama                 String
   schoolId             Int               @map("school_id")
-  majorId              Int               @map("major_id")
-  nisnNim              String            @map("nisn_nim")
+  majorId              Int?              @map("major_id")
+  nisnNim              String?           @map("nisn_nim")
   tempatLahir          String?           @map("tempat_lahir")
   tanggalLahir         DateTime?         @map("tanggal_lahir") @db.Date
   alamat               String?
   phone                String?
   phoneWali            String?           @map("phone_wali")
-  email                String
+  email                String?
   tanggalMasuk         DateTime          @map("tanggal_masuk") @db.Date
   tanggalSelesai       DateTime          @map("tanggal_selesai") @db.Date
   divisionId           Int               @map("division_id")
@@ -718,6 +832,15 @@ model Participant {
   persetujuanWaliAt    DateTime?         @map("persetujuan_wali_at") @db.Timestamptz(6)
   emailVerifiedAt      DateTime?         @map("email_verified_at") @db.Timestamptz(6)
   // Akun DBIS melekat pada peserta (bukan per sesi pembekalan), karena peserta bisa diundang ke lebih dari satu sesi.
+  // Data dari sheet klien (review 2026-11-09, docs/multi-perusahaan.md tahap 5). NIK terenkripsi seperti nomor rekening.
+  nik                  String?
+  namaKtp              String?           @map("nama_ktp")
+  // Isi kolom BPJS sheet apa adanya: penanggung (DTECH, nama sekolah, MANDIRI) atau SUDAH.
+  statusBpjs           String?           @map("status_bpjs")
+  suratPernyataan      Boolean?          @map("surat_pernyataan")
+  // PIC atau penanggung jawab lapangan, nama bebas dari sheet.
+  pic                  String?
+  importedAt           DateTime?         @map("imported_at") @db.Timestamptz(6)
   dbisStatus           DbisStatus        @default(belum) @map("dbis_status")
   dbisActivatedAt      DateTime?         @map("dbis_activated_at") @db.Timestamptz(6)
   createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -725,10 +848,10 @@ model Participant {
   createdBy            Int?              @map("created_by")
   deletedAt            DateTime?         @map("deleted_at") @db.Timestamptz(6)
 
-  applicant        ApplicationStudent     @relation(fields: [applicationStudentId], references: [id])
-  request          PlacementRequest       @relation(fields: [requestId], references: [id])
+  applicant        ApplicationStudent?    @relation(fields: [applicationStudentId], references: [id], onDelete: Restrict)
+  request          PlacementRequest?      @relation(fields: [requestId], references: [id], onDelete: Restrict)
   school           School                 @relation(fields: [schoolId], references: [id])
-  major            Major                  @relation(fields: [majorId], references: [id])
+  major            Major?                 @relation(fields: [majorId], references: [id], onDelete: Restrict)
   division         Division               @relation(fields: [divisionId], references: [id])
   workshop         Workshop?              @relation(fields: [workshopId], references: [id])
   letters          Letter[]
@@ -737,18 +860,25 @@ model Participant {
   extensions       ExtensionRequest[]
   evaluation       ParticipantEvaluation?
   placementChanges PlacementChange[]
+  nurturings       Nurturing[]
+
+  // Perusahaan pemilik data (docs/multi-perusahaan.md).
+  companyId Int     @map("company_id")
+  company   Company @relation(fields: [companyId], references: [id])
 
   @@index([tanggalMasuk, tanggalSelesai])
   @@index([divisionId])
   @@index([requestId])
+  @@index([companyId])
   @@map("participants")
 }
 
+// Tidak dipakai lagi sejak 2026-11-09: template surat ditanam di config/letter-templates.js. Tabel dibiarkan supaya
+// surat lama tetap merujuk versi template yang dipakai saat dibuat.
 model LetterTemplate {
   id        Int        @id @default(autoincrement())
   type      LetterType
   name      String
-  // Paragraf dipisah baris kosong; {{nama_variabel}} diganti saat surat dibuat (lihat config/letter-templates.js).
   body      String
   perihal   String
   variables Json
@@ -767,7 +897,7 @@ model LetterTemplate {
 model Letter {
   id            Int          @id @default(autoincrement())
   type          LetterType
-  nomor         String       @unique
+  nomor         String
   tanggal       DateTime     @db.Date
   templateId    Int?         @map("template_id")
   schoolId      Int?         @map("school_id")
@@ -789,7 +919,13 @@ model Letter {
   file        File             @relation(fields: [fileId], references: [id])
   deliveries  LetterDelivery[]
 
+  // Perusahaan pemilik data (docs/multi-perusahaan.md).
+  companyId Int     @map("company_id")
+  company   Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, nomor])
   @@index([type, status])
+  @@index([companyId])
   @@map("letters")
 }
 
@@ -844,7 +980,12 @@ model OrientationSession {
 
   attendees OrientationAttendee[]
 
+  // Perusahaan pemilik data (docs/multi-perusahaan.md).
+  companyId Int     @map("company_id")
+  company   Company @relation(fields: [companyId], references: [id])
+
   @@index([tanggal])
+  @@index([companyId])
   @@map("orientation_sessions")
 }
 
@@ -938,7 +1079,7 @@ model ParticipantEvaluation {
 model WorktimeValidation {
   id          Int      @id @default(autoincrement())
   // Bulan akhir periode cut-off, "YYYY-MM" (26 bulan sebelumnya sampai 25 bulan ini).
-  periode     String   @unique
+  periode     String
   dari        DateTime @db.Date
   sampai      DateTime @db.Date
   // [{ participantId, kodePeserta, nama, worktimeMenit, lostTimeMenit, totalMenit }]
@@ -948,6 +1089,12 @@ model WorktimeValidation {
 
   validator User @relation("WorktimeValidator", fields: [validatedBy], references: [id])
 
+  // Perusahaan pemilik data (docs/multi-perusahaan.md).
+  companyId Int     @map("company_id")
+  company   Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, periode])
+  @@index([companyId])
   @@map("worktime_validations")
 }
 
@@ -992,11 +1139,46 @@ model PlacementChange {
   @@map("placement_changes")
 }
 
+model Nurturing {
+  id              Int               @id @default(autoincrement())
+  participantId   Int               @map("participant_id")
+  kategori        NurturingCategory
+  tanggalKejadian DateTime          @map("tanggal_kejadian") @db.Date
+  // Kronologi dari pelapor; hanya untuk HRD dan Divisi, tidak tampil ke instansi.
+  kronologi       String
+  status          NurturingStatus   @default(dilaporkan)
+  reportedBy      Int               @map("reported_by")
+  // Jadwal pemanggilan: tanggal, jam mulai "HH:mm" WIB, tempat, dan kontak HRD.
+  tanggal         DateTime?         @db.Date
+  waktu           String?
+  lokasi          String?
+  kontakHrd       String?           @map("kontak_hrd")
+  scheduledBy     Int?              @map("scheduled_by")
+  scheduledAt     DateTime?         @map("scheduled_at") @db.Timestamptz(6)
+  hasil           NurturingResult?
+  // Catatan hasil dari HRD; tampil ke instansi bersama tanggal, kategori, dan hasil.
+  catatan         String?
+  completedBy     Int?              @map("completed_by")
+  completedAt     DateTime?         @map("completed_at") @db.Timestamptz(6)
+  cancelReason    String?           @map("cancel_reason")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  participant Participant @relation(fields: [participantId], references: [id])
+  reporter    User        @relation("NurturingReporter", fields: [reportedBy], references: [id])
+  scheduler   User?       @relation("NurturingScheduler", fields: [scheduledBy], references: [id])
+  completer   User?       @relation("NurturingCompleter", fields: [completedBy], references: [id])
+
+  @@index([status])
+  @@index([participantId])
+  @@map("nurturings")
+}
+
 // Chat instansi dengan HRD (keputusan pengguna 2026-11-03): satu percakapan berkelanjutan per instansi, seperti chat
 // biasa. Semua akun instansi itu melihat dan menulis di percakapan yang sama; HRD melihat semua instansi.
 model MessageThread {
   id             Int                 @id @default(autoincrement())
-  schoolId       Int                 @unique @map("school_id")
+  schoolId       Int                 @map("school_id")
   status         MessageThreadStatus @default(menunggu_hrd)
   lastMessageAt  DateTime            @default(now()) @map("last_message_at") @db.Timestamptz(6)
   // HRD yang terakhir menandai percakapan ditangani tanpa membalas.
@@ -1014,7 +1196,13 @@ model MessageThread {
   handler  User?     @relation("MessageThreadHandler", fields: [handledBy], references: [id], onDelete: SetNull)
   messages Message[]
 
+  // Perusahaan pemilik data (docs/multi-perusahaan.md).
+  companyId Int     @map("company_id")
+  company   Company @relation(fields: [companyId], references: [id])
+
+  @@unique([schoolId, companyId])
   @@index([status])
+  @@index([companyId])
   @@map("message_threads")
 }
 

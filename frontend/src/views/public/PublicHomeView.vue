@@ -21,6 +21,8 @@ import { useCompanyStore } from '../../stores/company';
 // Beranda publik (DESIGN.md bagian 5): siapa yang mendaftar, lowongan yang dibuka, divisi dan kegiatannya, alur, dan ketentuan PKL.
 // Semua isi berasal dari API publik atau dokumen workflow; tidak ada angka atau kegiatan karangan.
 const company = useCompanyStore();
+// Foto latar beranda adalah aset DTECH (docs/multi-perusahaan.md); perusahaan lain tampil tanpa foto sampai fotonya tersedia.
+const dtechPhotos = computed(() => company.kode === 'dtech');
 const quotas = ref({ state: 'loading', items: [] });
 const activeTab = ref(0);
 // Khusus HP: panel siapa mendaftar ditampilkan satu per satu, dan filter lowongan dilipat supaya kartunya cepat terlihat.
@@ -218,6 +220,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     aria-labelledby="judul-hero"
   >
     <SectionPhoto
+      v-if="dtechPhotos"
       src="/foto/mesin-cnc.jpg"
       tone="nav"
     />
@@ -276,13 +279,13 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         </p>
         <div class="mt-7 flex flex-wrap gap-3 max-md:mt-4 max-md:grid max-md:grid-cols-2 max-md:gap-2">
           <RouterLink
-            :to="{ name: 'beranda-publik', hash: '#lowongan' }"
+            :to="{ name: 'beranda-perusahaan', hash: '#lowongan' }"
             class="inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover max-md:justify-center max-md:px-3"
           >
             Lihat lowongan
           </RouterLink>
           <RouterLink
-            :to="{ name: 'beranda-publik', hash: '#alur' }"
+            :to="{ name: 'beranda-perusahaan', hash: '#alur' }"
             class="inline-flex h-12 items-center rounded-full border border-nav-lembut px-6 text-base font-semibold transition-colors duration-150 hover:bg-white/10 max-md:justify-center max-md:px-3"
           >
             Cara mendaftar
@@ -347,6 +350,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     aria-labelledby="judul-jalur"
   >
     <SectionPhoto
+      v-if="dtechPhotos"
       src="/foto/kunjungan-lab.jpg"
       tone="permukaan"
     />
@@ -416,7 +420,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           </ul>
           <div class="mt-auto pt-2 lg:pt-4">
             <RouterLink
-              :to="{ name: 'beranda-publik', hash: '#lowongan' }"
+              :to="{ name: 'beranda-perusahaan', hash: '#lowongan' }"
               :class="buttonClasses('secondary')"
             >
               Lihat lowongan
@@ -433,6 +437,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     aria-labelledby="judul-lowongan"
   >
     <SectionPhoto
+      v-if="dtechPhotos"
       src="/foto/siswa-akademi.jpg"
       tone="dasar"
     />
@@ -601,6 +606,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     aria-labelledby="judul-divisi"
   >
     <SectionPhoto
+      v-if="dtechPhotos"
       src="/foto/demo-mesin.jpg"
       tone="permukaan"
     />
@@ -773,6 +779,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     aria-labelledby="judul-alur"
   >
     <SectionPhoto
+      v-if="dtechPhotos"
       src="/foto/kunjungan-workshop.jpg"
       tone="dasar"
     />
@@ -823,6 +830,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     aria-labelledby="judul-ketentuan"
   >
     <SectionPhoto
+      v-if="dtechPhotos"
       src="/foto/hangar-pesawat.jpg"
       tone="permukaan"
     />
@@ -939,6 +947,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     aria-labelledby="judul-tanya"
   >
     <SectionPhoto
+      v-if="dtechPhotos"
       src="/foto/demo-mesin.jpg"
       tone="dasar"
     />

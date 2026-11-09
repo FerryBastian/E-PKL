@@ -79,7 +79,7 @@ describe('rekap absensi dan worktime per periode cut-off (workflow bagian 8–10
     const ok = await api().post(`/api/v1/attendance/recap/${periode}/validate`).set(auth(ctx.hrd.token));
     expect(ok.status).toBe(200);
     expect(ok.body.data).toMatchObject({ periode, peserta: 1 });
-    const saved = await prisma.worktimeValidation.findUnique({ where: { periode } });
+    const saved = await prisma.worktimeValidation.findFirst({ where: { periode } });
     expect(saved.totals[0]).toMatchObject({ nama: 'Andi' });
     expect(saved.totals[0].totalMenit).toBe(saved.totals[0].worktimeMenit - saved.totals[0].lostTimeMenit);
     const recap = await api().get(`/api/v1/attendance/recap?periode=${periode}`).set(auth(ctx.hrd.token));

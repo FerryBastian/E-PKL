@@ -137,7 +137,7 @@ export async function recap(query, user) {
   const [rows, total, validation] = await Promise.all([
     prisma.participant.findMany({ where, select: participantSelect, orderBy: { nama: 'asc' }, skip: (query.page - 1) * query.limit, take: query.limit }),
     prisma.participant.count({ where }),
-    prisma.worktimeValidation.findUnique({ where: { periode }, include: { validator: { select: { id: true, name: true } } } }),
+    prisma.worktimeValidation.findUnique({ where: { companyId_periode: { companyId: user.companyId, periode } }, include: { validator: { select: { id: true, name: true } } } }),
   ]);
   const base = {
     periode, dari, sampai, dates,
@@ -148,6 +148,25 @@ export async function recap(query, user) {
   const date = today();
   try {
     return { ...base, available: true, items: await Promise.all(rows.map((r) => recapRow(r, dari, sampai, date))), meta: pageMeta(query, total) };
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError('Data dari DBIS sedang tidak dapat diambil. Coba lagi beberapa saat lagi.', 503, 'DBIS_UNAVAILABLE');
+  }
+}
+
+// Rekap satu periode untuk semua siswa satu instansi (unduhan Excel di Monitoring siswa). Tanpa halaman, karena
+// berkasnya memuat semua siswa yang PKL pada periode itu.
+export async function recapForSchool(schoolId, periode) {
+  if (!dbis.supportsActivity()) throw new AppError('Data absensi belum tersambung ke DBIS, jadi rekap belum bisa diunduh.', 409, 'DBIS_NOT_CONNECTED');
+  const chosen = periode ?? await currentPeriode();
+  const { dari, sampai } = await cutoffRange(chosen);
+  const rows = await prisma.participant.findMany({
+    where: { ...overlapWhere(dari, sampai, { role: 'pemohon' }, {}), schoolId: schoolId ?? -1 }, select: participantSelect, orderBy: { nama: 'asc' },
+  });
+  if (!rows.length) throw new AppError('Tidak ada siswa yang PKL pada periode ini.', 404, 'NOT_FOUND');
+  const date = today();
+  try {
+    return { periode: chosen, dari, sampai, items: await Promise.all(rows.map((r) => recapRow(r, dari, sampai, date))) };
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw new AppError('Data dari DBIS sedang tidak dapat diambil. Coba lagi beberapa saat lagi.', 503, 'DBIS_UNAVAILABLE');
@@ -186,9 +205,10 @@ export async function validatePeriode(periode, user) {
   }
   const totals = items.map((r) => ({ participantId: r.id, kodePeserta: r.kodePeserta, nama: r.nama, worktimeMenit: r.worktimeMenit, lostTimeMenit: r.lostTimeMenit, totalMenit: r.totalMenit }));
   return prisma.$transaction(async (tx) => {
-    const before = await tx.worktimeValidation.findUnique({ where: { periode } });
+    const key = { companyId_periode: { companyId: user.companyId, periode } };
+    const before = await tx.worktimeValidation.findUnique({ where: key });
     const data = { dari: fromDateString(dari), sampai: fromDateString(sampai), totals, validatedBy: user.id, validatedAt: new Date() };
-    const saved = await tx.worktimeValidation.upsert({ where: { periode }, create: { periode, ...data }, update: data });
+    const saved = await tx.worktimeValidation.upsert({ where: key, create: { periode, ...data }, update: data });
     await audit.log(tx, {
       entity: 'worktime_validations', entityId: saved.id, action: before ? 'validasi_ulang' : 'validate',
       newValue: { periode, peserta: totals.length, totalMenit: totals.reduce((s, t) => s + t.totalMenit, 0) }, userId: user.id,

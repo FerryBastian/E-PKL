@@ -10,6 +10,7 @@ import { listEvaluations } from '../api/evaluations';
 import { apiList } from '../api/client';
 import { listPlacementChanges } from '../api/placement-changes';
 import { listThreads } from '../api/messages';
+import { listNurturings } from '../api/nurturings';
 import Chat from '@carbon/icons/es/chat/20';
 import ArrowsHorizontal from '@carbon/icons/es/arrows--horizontal/20';
 import CalendarHeatMap from '@carbon/icons/es/calendar--heat-map/20';
@@ -26,9 +27,11 @@ import ListChecked from '@carbon/icons/es/list--checked/20';
 import Email from '@carbon/icons/es/email/20';
 import Report from '@carbon/icons/es/report/20';
 import TaskApproved from '@carbon/icons/es/task--approved/20';
+import UserFeedback from '@carbon/icons/es/user--feedback/20';
 import QueueCard from '../components/QueueCard.vue';
 import { messagePreview } from '../lib/chat-files';
 import { formatDate, formatDateLong, formatDateTime, formatNumber } from '../lib/format';
+import { nurturingCategoryLabels } from '../lib/status';
 import { today } from '../lib/today';
 import { useAuthStore } from '../stores/auth';
 
@@ -87,6 +90,11 @@ const extensionsWith = (status) => async () => {
   const { items, meta } = await listExtensions({ status, limit: 5, sort: 'createdAt' });
   return { items, total: meta.total };
 };
+// Laporan nurturing dari Divisi yang belum dijadwalkan HRD, yang terlama di atas.
+const loadNurturingReports = async () => {
+  const { items, meta } = await listNurturings({ status: 'dilaporkan', limit: 5, sort: 'createdAt' });
+  return { items, total: meta.total };
+};
 const loadEndingSoon = async () => {
   const { items, meta } = await listParticipants({ selesaiDalam: 14, limit: 5, sort: 'tanggalMasuk' });
   return { items, total: meta.total };
@@ -134,7 +142,7 @@ const metrics = computed(() => {
 // Beranda hanya berisi antrean yang ada isinya (antrean kosong tidak dirender). Daftar baru ditampilkan setelah semua
 // antrean selesai dimuat atau gagal, supaya kartu tidak muncul lalu hilang. Angka harus sama dengan jumlah QueueCard per
 // peran di template; bila lebih, beranda tertahan di keadaan memuat.
-const queueCount = isStaff ? 14 : isDivisi ? 7 : 0;
+const queueCount = isStaff ? 15 : isDivisi ? 7 : 0;
 const totals = reactive({});
 const failed = reactive({});
 const onLoaded = (key, total) => { totals[key] = total; };
@@ -264,6 +272,28 @@ const summary = computed(() => {
             >
               <span class="text-sm font-medium text-tautan">{{ item.participant.nama }}, {{ item.participant.division.name }}</span>
               <span class="text-sm tabular-nums text-teks-lembut">Sampai {{ formatDate(item.tanggalSelesaiBaru) }}</span>
+            </RouterLink>
+          </template>
+        </QueueCard>
+
+        <QueueCard
+          title="Laporan nurturing menunggu dijadwalkan"
+          tone="warn"
+          :icon="UserFeedback"
+          :load="loadNurturingReports"
+          :to="{ name: 'nurturing', query: { status: 'dilaporkan' } }"
+          link-label="Buka Nurturing"
+          loading-message="Memuat laporan nurturing…"
+          @loaded="onLoaded('Laporan nurturing menunggu dijadwalkan', $event)"
+          @failed="onFailed('Laporan nurturing menunggu dijadwalkan')"
+        >
+          <template #item="{ item }">
+            <RouterLink
+              :to="{ name: 'nurturing-detail', params: { id: item.id } }"
+              class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+            >
+              <span class="text-sm font-medium text-tautan">{{ item.participant.nama }}, {{ item.participant.division.name }}</span>
+              <span class="text-sm tabular-nums text-teks-lembut">{{ nurturingCategoryLabels[item.kategori] }}, dilaporkan {{ formatDate(item.createdAt) }}</span>
             </RouterLink>
           </template>
         </QueueCard>

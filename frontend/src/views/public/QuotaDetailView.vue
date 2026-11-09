@@ -24,7 +24,12 @@ const applyOpen = ref(false);
 // Siswa membuka halaman ini di dalam layout aplikasi: judul halaman sudah ada di bilah atas dan tombol Kembali
 // sudah tersedia, jadi pembungkus dan tautan Semua lowongan versi publik tidak dipakai.
 const inApp = computed(() => route.meta.layout === 'app');
-const listRoute = computed(() => (inApp.value ? { name: 'lowongan-siswa' } : { name: 'kuota' }));
+// Perusahaan pemilik lowongan (docs/multi-perusahaan.md): dari alamat, atau dari lowongannya saat dibuka lewat alamat lama.
+const companyKode = computed(() => route.params.perusahaan ?? page.value.quota?.company?.kode ?? null);
+const listRoute = computed(() => {
+  if (inApp.value) return { name: 'lowongan-siswa' };
+  return companyKode.value ? { name: 'kuota', params: { perusahaan: companyKode.value } } : { name: 'beranda-publik' };
+});
 const id = computed(() => Number(route.params.id));
 
 const page = ref({ state: 'loading', quota: null, division: null });
@@ -34,6 +39,11 @@ async function load() {
     const [quota, divisions] = await Promise.all([getQuota(id.value), listPublicDivisions().catch(() => [])]);
     page.value = { state: 'ready', quota, division: divisions.find((d) => d.name === quota.division.name) ?? null };
     document.title = `${placeLabel(quota)} | Lowongan PKL | E-PKL`;
+    // Alamat lama (/lowongan/:id) atau perusahaan di alamat tidak cocok: pindah ke alamat lowongan di perusahaannya.
+    if (!inApp.value && quota.company && route.params.perusahaan !== quota.company.kode) {
+      router.replace({ name: 'lowongan-detail', params: { perusahaan: quota.company.kode, id: quota.id }, query: route.query, hash: route.hash });
+      return;
+    }
     // Tautan /daftar/:id milik siswa yang sudah masuk dialihkan ke sini dengan ?daftar=1 (router).
     if (route.query.daftar === '1') {
       router.replace({ query: {} });
@@ -49,7 +59,7 @@ const quota = computed(() => page.value.quota);
 const workshop = computed(() => page.value.division?.workshops.find((w) => w.name === quota.value?.workshop?.name) ?? null);
 
 const copyError = ref('');
-const publicUrl = () => new URL(router.resolve({ name: 'lowongan-detail', params: { id: id.value } }).href, window.location.origin).href;
+const publicUrl = () => new URL(router.resolve({ name: 'lowongan-detail', params: { perusahaan: companyKode.value, id: id.value } }).href, window.location.origin).href;
 async function copyLink() {
   copyError.value = '';
   try {
@@ -290,7 +300,7 @@ async function shareLink() {
             </p>
           </template>
           <RouterLink
-            :to="{ name: 'beranda-publik', hash: '#alur' }"
+            :to="companyKode ? { name: 'beranda-perusahaan', params: { perusahaan: companyKode }, hash: '#alur' } : { name: 'beranda-publik' }"
             class="inline-flex min-h-11 items-center text-sm text-tautan underline-offset-2 hover:underline"
           >
             Lihat alur pendaftaran

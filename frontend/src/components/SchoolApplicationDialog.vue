@@ -29,7 +29,8 @@ const formId = useId();
 const dialog = ref(null);
 
 const quotas = ref({ state: 'loading', items: [], school: null });
-const quotaLabel = (q) => `${q.division.name}${q.workshop ? `, ${q.workshop.name}` : ''} (${q.majors.map((m) => m.name).join(', ')})`;
+// Lowongan kedua perusahaan tampil bersama, jadi labelnya diawali nama perusahaan (docs/multi-perusahaan.md).
+const quotaLabel = (q) => `${q.company ? `${q.company.namaSingkat}: ` : ''}${q.division.name}${q.workshop ? `, ${q.workshop.name}` : ''} (${q.majors.map((m) => m.name).join(', ')})`;
 const quotaOptions = computed(() => quotas.value.items.map((q) => ({ value: q.id, label: quotaLabel(q) })));
 
 // `key` hanya untuk v-for; tidak dikirim ke API.

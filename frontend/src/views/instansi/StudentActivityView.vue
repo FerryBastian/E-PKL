@@ -12,7 +12,7 @@ import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { formatDate, formatDateTime, formatNumber, formatPeriod } from '../../lib/format';
-import { statusLabel } from '../../lib/status';
+import { nurturingCategoryLabels, nurturingResultLabels, statusLabel } from '../../lib/status';
 import { today } from '../../lib/today';
 
 // Aktivitas satu peserta (DESIGN.md bagian 5): absensi, izin, worktime/lost time, dan penilaian per bulan, dibaca langsung
@@ -696,5 +696,42 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
         </div>
       </div>
     </template>
+
+    <!-- Riwayat nurturing yang sudah selesai (review klien butir 6). Hanya ada di respons untuk instansi. -->
+    <section
+      v-if="data.nurturing"
+      aria-labelledby="judul-nurturing"
+      class="rounded-lg border border-garis bg-permukaan"
+    >
+      <h2
+        id="judul-nurturing"
+        class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
+      >
+        Nurturing
+      </h2>
+      <p
+        v-if="!data.nurturing.length"
+        class="px-4 py-4 text-base text-teks-lembut md:px-6"
+      >
+        Belum ada nurturing untuk siswa ini. Bila HRD memanggil siswa untuk pembinaan, hasilnya tampil di sini.
+      </p>
+      <ul
+        v-else
+        class="divide-y divide-garis"
+      >
+        <li
+          v-for="n in data.nurturing"
+          :key="n.id"
+          class="flex flex-col gap-1 px-4 py-3 md:px-6"
+        >
+          <span class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span class="text-sm font-medium tabular-nums text-teks">{{ formatDate(n.tanggal) }}</span>
+            <span class="text-sm text-teks-lembut">{{ nurturingCategoryLabels[n.kategori] }}</span>
+            <span class="text-sm font-semibold text-teks">{{ nurturingResultLabels[n.hasil] }}</span>
+          </span>
+          <span class="whitespace-pre-line text-base text-teks">{{ n.catatan }}</span>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>

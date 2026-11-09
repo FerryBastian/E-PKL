@@ -41,7 +41,7 @@ const logoAttrs = computed(() => {
       <span
         v-if="!small"
         class="block max-w-full truncate text-xs leading-none text-nav-lembut"
-      >{{ company.profile.name }}</span>
+      >{{ auth.activeCompany?.nama ?? company.profile.name }}</span>
     </component>
     <SidebarRail v-if="small" />
     <nav

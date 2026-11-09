@@ -1,24 +1,20 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { listLetterTemplates, listSettings, updateLetterTemplate, updateSetting } from '../../api/settings';
+import { listSettings, updateSetting } from '../../api/settings';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
-import InlineAlert from '../../components/InlineAlert.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { formatDateTime } from '../../lib/format';
+import CompanyProfileSection from './CompanyProfileSection.vue';
 import { useToastStore } from '../../stores/toast';
 
 // Pengaturan sistem untuk administrator (workflow bagian C): parameter cut-off, periode pengingat, dokumen, unggahan,
-// masa berlaku tautan, format nomor, aspek penilaian, profil perusahaan, dan template surat. Setiap parameter disimpan
-// sendiri-sendiri dan tercatat di Audit log; template surat disimpan sebagai versi baru.
-const route = useRoute();
-const router = useRouter();
+// masa berlaku tautan, format nomor, aspek penilaian, dan profil perusahaan. Setiap parameter disimpan sendiri-sendiri dan
+// tercatat di Audit log. Template surat tidak diatur di sini: isinya ditanam di kode (keputusan pengguna 2026-11-09).
 const toast = useToastStore();
-const tab = computed(() => (route.query.tab === 'template' ? 'template' : 'parameter'));
 
 // Bentuk editor dan label per kunci; kunci yang tidak dikenal tampil sebagai teks JSON.
 const GROUPS = [
@@ -28,7 +24,7 @@ const GROUPS = [
   { title: 'Dokumen dan unggahan', keys: ['participant_documents', 'upload_max_size_mb', 'upload_allowed_mimes'] },
   { title: 'Kuota dan data', keys: ['monthly_cap', 'data_retention_days'] },
   { title: 'Masa berlaku tautan', keys: ['reset_password_ttl_minutes', 'account_invite_ttl_hours', 'status_link_ttl_days', 'data_form_ttl_days'] },
-  { title: 'Surat dan perusahaan', keys: ['letter_number_format', 'company_profile', 'hrd_contact'] },
+  { title: 'Surat dan kontak', keys: ['letter_number_format', 'hrd_contact'] },
 ];
 const META = {
   cutoff_start_day: { label: 'Tanggal awal cut-off (bulan sebelumnya)', kind: 'number', suffix: 'tanggal' },
@@ -47,10 +43,6 @@ const META = {
   status_link_ttl_days: { label: 'Tautan cek status siswa', kind: 'number', suffix: 'hari' },
   data_form_ttl_days: { label: 'Tautan form data diri', kind: 'number', suffix: 'hari' },
   letter_number_format: { label: 'Format nomor surat', kind: 'text', mono: true },
-  company_profile: {
-    label: 'Profil perusahaan (kop surat dan sertifikat)', kind: 'object',
-    fields: { name: 'Nama perusahaan', address: 'Alamat', city: 'Kota', mapsUrl: 'Tautan peta', signerName: 'Nama penanda tangan', signerTitle: 'Jabatan penanda tangan' },
-  },
   hrd_contact: { label: 'Kontak HRD', kind: 'object', fields: { email: 'Email', phone: 'Telepon' } },
 };
 const DOCS = { kartu_pelajar: 'Kartu pelajar/KTM', kk: 'Kartu Keluarga', ktp: 'KTP', bpjs_tk: 'BPJS Ketenagakerjaan' };
@@ -122,88 +114,35 @@ async function save(item) {
   }
 }
 
-// Template surat.
-const templates = ref({ state: 'idle', items: [] });
-const templateDrafts = reactive({});
-const templateErrors = reactive({});
-const LETTER_LABELS = { permohonan: 'Permohonan ke sekolah', balasan: 'Surat balasan', pengembalian: 'Pengembalian peserta', keterangan_pkl: 'Keterangan pelaksanaan PKL', perpanjangan: 'Perpanjangan PKL' };
-async function loadTemplates() {
-  templates.value = { state: 'loading', items: [] };
-  try {
-    const list = await listLetterTemplates();
-    for (const t of list) templateDrafts[t.type] = { perihal: t.perihal, body: t.body };
-    templates.value = { state: 'ready', items: list };
-  } catch {
-    templates.value = { state: 'error', items: [] };
-  }
-}
-function switchTab(next) {
-  router.replace({ query: next === 'template' ? { tab: 'template' } : {} });
-  if (next === 'template' && templates.value.state === 'idle') loadTemplates();
-}
-onMounted(() => { if (tab.value === 'template') loadTemplates(); });
-const templateChanged = (t) => templateDrafts[t.type] && (templateDrafts[t.type].perihal !== t.perihal || templateDrafts[t.type].body !== t.body);
-async function saveTemplate(t) {
-  templateErrors[t.type] = '';
-  saving.value = `template-${t.type}`;
-  try {
-    const updated = await updateLetterTemplate(t.type, templateDrafts[t.type]);
-    Object.assign(t, updated);
-    toast.success(`Template ${LETTER_LABELS[t.type].toLowerCase()} disimpan sebagai versi ${updated.version}.`);
-  } catch (error) {
-    templateErrors[t.type] = error.details?.map((d) => d.message).join(' ') || error.message;
-  } finally {
-    saving.value = '';
-  }
-}
 </script>
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
     <p class="max-w-prose text-base text-teks-lembut">
-      Parameter yang dipakai seluruh sistem dan template surat. Setiap perubahan tercatat di Audit log.
+      Parameter yang dipakai seluruh sistem. Setiap perubahan tercatat di Audit log.
     </p>
 
-    <div
-      role="tablist"
-      aria-label="Bagian pengaturan"
-      class="flex gap-1 border-b border-garis"
+    <StateMessage
+      v-if="page.state === 'loading'"
+      kind="loading"
+      message="Memuat pengaturan…"
+    />
+    <StateMessage
+      v-else-if="page.state === 'error'"
+      kind="error"
+      message="Pengaturan tidak dapat dimuat. Periksa koneksi lalu coba lagi."
     >
-      <button
-        v-for="t in [{ key: 'parameter', label: 'Parameter' }, { key: 'template', label: 'Template surat' }]"
-        :key="t.key"
-        type="button"
-        role="tab"
-        :aria-selected="tab === t.key ? 'true' : 'false'"
-        class="-mb-px inline-flex h-11 items-center border-b-2 px-4 text-sm font-medium"
-        :class="tab === t.key ? 'border-tautan text-tautan' : 'border-transparent text-teks-lembut hover:text-teks'"
-        @click="switchTab(t.key)"
+      <BaseButton
+        variant="secondary"
+        @click="load"
       >
-        {{ t.label }}
-      </button>
-    </div>
-
-    <template v-if="tab === 'parameter'">
-      <StateMessage
-        v-if="page.state === 'loading'"
-        kind="loading"
-        message="Memuat pengaturan…"
-      />
-      <StateMessage
-        v-else-if="page.state === 'error'"
-        kind="error"
-        message="Pengaturan tidak dapat dimuat. Periksa koneksi lalu coba lagi."
-      >
-        <BaseButton
-          variant="secondary"
-          @click="load"
-        >
-          Coba lagi
-        </BaseButton>
-      </StateMessage>
+        Coba lagi
+      </BaseButton>
+    </StateMessage>
+    <template v-else>
+      <CompanyProfileSection />
       <section
         v-for="group in groups"
-        v-else
         :key="group.title"
         :aria-labelledby="`grup-${group.title}`"
         class="rounded-lg border border-garis bg-permukaan"
@@ -362,88 +301,6 @@ async function saveTemplate(t) {
           </li>
         </ul>
       </section>
-    </template>
-
-    <template v-else>
-      <StateMessage
-        v-if="templates.state === 'loading' || templates.state === 'idle'"
-        kind="loading"
-        message="Memuat template surat…"
-      />
-      <StateMessage
-        v-else-if="templates.state === 'error'"
-        kind="error"
-        message="Template surat tidak dapat dimuat. Periksa koneksi lalu coba lagi."
-      >
-        <BaseButton
-          variant="secondary"
-          @click="loadTemplates"
-        >
-          Coba lagi
-        </BaseButton>
-      </StateMessage>
-      <template v-else>
-        <InlineAlert tone="info">
-          Paragraf dipisah satu baris kosong. Baris <span class="font-mono">{{ '{' + '{tabel_peserta}' + '}' }}</span> diganti tabel data peserta. Surat yang sudah terbit tidak berubah; template baru dipakai untuk surat berikutnya.
-        </InlineAlert>
-        <section
-          v-for="t in templates.items"
-          :key="t.type"
-          :aria-labelledby="`tpl-${t.type}`"
-          class="rounded-lg border border-garis bg-permukaan"
-        >
-          <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-garis px-4 py-3 md:px-6">
-            <h2
-              :id="`tpl-${t.type}`"
-              class="text-lg font-semibold"
-            >
-              {{ LETTER_LABELS[t.type] }}
-            </h2>
-            <span class="text-sm tabular-nums text-teks-lembut">{{ t.bawaan ? 'Template bawaan' : `Versi ${t.version}, diubah ${formatDateTime(t.updatedAt)}` }}</span>
-          </div>
-          <form
-            class="flex flex-col gap-4 px-4 py-4 md:px-6"
-            novalidate
-            @submit.prevent="saveTemplate(t)"
-          >
-            <BaseField
-              v-slot="field"
-              label="Perihal"
-            >
-              <TextInput
-                :id="field.id"
-                v-model="templateDrafts[t.type].perihal"
-                :described-by="field.describedBy"
-              />
-            </BaseField>
-            <BaseField
-              v-slot="field"
-              label="Isi surat"
-              :hint="`Variabel yang tersedia: ${t.variables.map((v) => `{{${v}}}`).join(', ')}`"
-              :error="templateErrors[t.type]"
-            >
-              <TextArea
-                :id="field.id"
-                v-model="templateDrafts[t.type].body"
-                :rows="12"
-                class="font-mono text-sm"
-                :invalid="field.invalid"
-                :described-by="field.describedBy"
-              />
-            </BaseField>
-            <BaseButton
-              type="submit"
-              variant="secondary"
-              class="self-start"
-              :disabled="!templateChanged(t)"
-              :loading="saving === `template-${t.type}`"
-              loading-text="Menyimpan…"
-            >
-              Simpan sebagai versi baru
-            </BaseButton>
-          </form>
-        </section>
-      </template>
     </template>
   </div>
 </template>

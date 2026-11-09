@@ -1,0 +1,12 @@
+Subjek: Panggilan nurturing: {{tanggal}}
+
+Halo {{name}},
+
+Sebagai peserta PKL dengan kode {{kodePeserta}}, Anda dipanggil HRD untuk mengikuti nurturing (pembinaan) terkait {{kategori}}.
+
+Hari dan tanggal: {{tanggal}}
+Jam: {{waktu}} WIB
+Tempat: {{lokasi}}
+Kontak HRD: {{kontak}}
+
+Mohon datang tepat waktu. Bila berhalangan, segera hubungi kontak HRD di atas.

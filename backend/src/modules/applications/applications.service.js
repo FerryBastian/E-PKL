@@ -1,5 +1,6 @@
 import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
+import { runWithCompany } from '../../utils/company-context.js';
 import { AppError } from '../../utils/app-error.js';
 import { today } from '../../utils/dates.js';
 import { nextDocumentNumber } from '../../utils/document-number.js';
@@ -14,6 +15,7 @@ import * as settings from '../references/settings.service.js';
 import * as requests from '../requests/requests.repository.js';
 import { hasActiveMou } from '../schools/mou.service.js';
 import * as schools from '../schools/schools.repository.js';
+import * as companies from '../companies/companies.service.js';
 import * as repository from './applications.repository.js';
 
 const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
@@ -64,9 +66,12 @@ async function validateApplication({ requestId, schoolId, students }) {
   return { quota, school };
 }
 
+// Pengajuan menjadi milik perusahaan pemilik lowongannya (docs/multi-perusahaan.md). Akun instansi tidak punya perusahaan
+// aktif, jadi pengajuan dan notifikasinya dijalankan di dalam konteks perusahaan lowongan itu.
 async function createInTransaction({ quota, school, source, user, contact, students, suratFileId }) {
   const ttlDays = await settings.get('status_link_ttl_days');
-  return prisma.$transaction(async (tx) => {
+  const { companyId } = await prisma.placementRequest.findUniqueOrThrow({ where: { id: quota.id }, select: { companyId: true } });
+  return runWithCompany(companyId, () => prisma.$transaction(async (tx) => {
     const noRegistrasi = await nextDocumentNumber(tx, 'REG');
     const application = await repository.create({
       noRegistrasi,
@@ -118,7 +123,7 @@ async function createInTransaction({ quota, school, source, user, contact, stude
       newValue: { noRegistrasi, requestId: quota.id, schoolId: school.id, source, students: application.students.length }, userId: user?.id ?? null,
     });
     return application.id;
-  });
+  }));
 }
 
 // Hanya instansi yang mendaftarkan PKL (instruksi bagian 4): pemohon mendaftarkan banyak siswa dari instansi yang
@@ -184,6 +189,7 @@ export async function statusByToken(rawToken) {
   if (!student) throw new AppError('Pengajuan tidak ditemukan.', 404, 'NOT_FOUND');
   const { application } = student;
   return {
+    company: await companies.cardById(application.companyId),
     noRegistrasi: application.noRegistrasi,
     noRegistrasiPeserta: student.noRegistrasiPeserta,
     nama: student.nama,

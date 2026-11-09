@@ -119,7 +119,7 @@ function go(next) {
               <span class="text-sm tabular-nums text-teks">{{ note(p) }}</span>
             </span>
             <span class="font-medium text-tautan">{{ p.nama }}</span>
-            <span class="text-sm text-teks-lembut">{{ p.school.name }}, {{ p.major.name }}</span>
+            <span class="text-sm text-teks-lembut">{{ [p.school.name, p.major?.name].filter(Boolean).join(', ') }}</span>
             <span class="text-sm tabular-nums text-teks-lembut">{{ p.workshop?.name ?? 'Workshop belum ditentukan' }}, {{ formatPeriod(p.tanggalMasuk, p.tanggalSelesai) }}</span>
           </RouterLink>
         </li>
@@ -187,7 +187,7 @@ function go(next) {
               </td>
               <td class="px-3 py-2 text-teks">
                 {{ p.school.name }}
-                <span class="block text-teks-lembut">{{ p.major.name }}</span>
+                <span class="block text-teks-lembut">{{ p.major?.name ?? 'Jurusan belum diisi' }}</span>
               </td>
               <td class="px-3 py-2 text-teks">
                 {{ p.workshop?.name ?? '' }}

@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { prisma } from '../src/config/prisma.js';
+import { addDays, today } from '../src/utils/dates.js';
+import { api, auth, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+
+const T = today();
+const d = (s) => new Date(`${s}T00:00:00Z`);
+beforeEach(resetDb);
+
+let seq = 0;
+async function setup() {
+  const division = await prisma.division.create({ data: { name: 'Produksi' } });
+  const other = await prisma.division.create({ data: { name: 'Maintenance' } });
+  const pic = await createUser('divisi', { divisionId: division.id, email: 'pic@uji.test' });
+  await createUser('hrd', { email: 'hrd@uji.test' });
+  const major = await prisma.major.create({ data: { name: 'Teknik Mesin' } });
+  const school = await createSchool({ name: 'SMK Nurturing' });
+  const surat = await createFile('surat_pengajuan');
+  const quota = await prisma.placementRequest.create({ data: { nomor: 'REQ-2099-7', divisionId: division.id, picUserId: pic.id, jumlah: 9, jenis: 'rutin', status: 'dibuka', alasan: 'x' } });
+  async function participant({ status = 'aktif', divisionId = division.id, nama = 'Peserta' } = {}) {
+    seq += 1;
+    const app = await prisma.application.create({
+      data: {
+        noRegistrasi: `REG-2099-${seq}`, requestId: quota.id, schoolId: school.id, source: 'sekolah', contactName: 'Guru', contactEmail: 'guru@smk.test', contactPhone: '0812', suratPengajuanFileId: surat.id,
+        students: { create: [{ noRegistrasiPeserta: `REG-2099-${seq}-01`, nama, majorId: major.id, nisnNim: `00${seq}`, email: `p${seq}@uji.test`, phone: '0812', status: 'diterima' }] },
+      },
+      include: { students: true },
+    });
+    return prisma.participant.create({
+      data: {
+        kodePeserta: `PKL-2099-${String(seq).padStart(4, '0')}`, applicationStudentId: app.students[0].id, requestId: quota.id, nama, schoolId: school.id, majorId: major.id,
+        nisnNim: `00${seq}`, email: `p${seq}@uji.test`, tanggalMasuk: d(addDays(T, -30)), tanggalSelesai: d(addDays(T, 60)), divisionId, status,
+      },
+    });
+  }
+  const divisi = await loginAs('divisi', { divisionId: division.id });
+  const hrd = await loginAs('hrd');
+  const pemohon = await loginAs('pemohon', { schoolId: school.id });
+  return { division, other, participant, divisi, hrd, pemohon };
+}
+
+const laporan = { kategori: 'absensi', tanggalKejadian: T, kronologi: 'Tidak hadir tiga hari berturut-turut tanpa izin ke pembimbing.' };
+const jadwal = { tanggal: addDays(T, 2), waktu: '09:00', lokasi: 'Ruang HRD Gedung A', kontakHrd: 'Bu Ani, 0812-0000-1111' };
+const report = (ctx, token, body) => api().post('/api/v1/nurturings').set(auth(token)).send(body);
+const act = (ctx, id, action, body = {}) => api().post(`/api/v1/nurturings/${id}/${action}`).set(auth(ctx.hrd.token)).send(body);
+const outbox = (recipient, subject) => prisma.notificationOutbox.findMany({ where: { recipient, subject: { contains: subject }, channel: 'email' } });
+
+describe('nurturing (review klien butir 6)', () => {
+  it('Divisi melaporkan pelanggaran peserta Aktif di divisinya, dan HRD diberi tahu', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant({ nama: 'Andi' });
+    const lain = await ctx.participant({ divisionId: ctx.other.id });
+    const belum = await ctx.participant({ status: 'data_lengkap' });
+
+    expect((await report(ctx, ctx.divisi.token, { ...laporan, participantId: lain.id })).body.error.details[0].field).toBe('participantId');
+    expect((await report(ctx, ctx.divisi.token, { ...laporan, participantId: belum.id })).body.error.details[0].field).toBe('participantId');
+    expect((await report(ctx, ctx.divisi.token, { ...laporan, participantId: p.id, tanggalKejadian: addDays(T, 1) })).body.error.details[0].field).toBe('tanggalKejadian');
+
+    const res = await report(ctx, ctx.divisi.token, { ...laporan, participantId: p.id });
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ status: 'dilaporkan', kategori: 'absensi', participant: { nama: 'Andi' }, reporter: { role: 'divisi' } });
+    const [mail] = await outbox('hrd@uji.test', 'Laporan nurturing');
+    expect(mail.body).toContain('Andi');
+    expect(mail.body).toContain(`/nurturing/${res.body.data.id}`);
+  });
+
+  it('HRD memanggil siswa, mencatat hasil, dan hanya HRD yang bisa menindaklanjuti', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant({ nama: 'Budi' });
+    const { id } = (await report(ctx, ctx.hrd.token, { ...laporan, participantId: p.id })).body.data;
+
+    expect((await api().post(`/api/v1/nurturings/${id}/schedule`).set(auth(ctx.divisi.token)).send(jadwal)).status).toBe(403);
+    expect((await act(ctx, id, 'complete', { hasil: 'sp1', catatan: 'Belum dipanggil.' })).status).toBe(409);
+    expect((await act(ctx, id, 'schedule', { ...jadwal, tanggal: addDays(T, -1) })).body.error.details[0].field).toBe('tanggal');
+
+    const scheduled = await act(ctx, id, 'schedule', jadwal);
+    expect(scheduled.body.data).toMatchObject({ status: 'dijadwalkan', tanggal: jadwal.tanggal, waktu: '09:00', lokasi: 'Ruang HRD Gedung A' });
+    const [call] = await outbox(p.email, 'Panggilan nurturing');
+    expect(call.body).toContain('09:00');
+    expect(call.body).toContain('Ruang HRD Gedung A');
+    await act(ctx, id, 'schedule', { ...jadwal, waktu: '13:30' });
+    expect(await outbox(p.email, 'Panggilan nurturing')).toHaveLength(2);
+
+    expect((await act(ctx, id, 'complete', { catatan: 'Tanpa hasil.' })).body.error.details[0].field).toBe('hasil');
+    const done = await act(ctx, id, 'complete', { hasil: 'sp1', catatan: 'Siswa berjanji hadir tepat waktu. SP 1 diajukan di DBIS.' });
+    expect(done.body.data).toMatchObject({ status: 'selesai', hasil: 'sp1', completer: { id: ctx.hrd.user.id } });
+    expect(await prisma.auditLog.count({ where: { entity: 'nurturings', entityId: id } })).toBe(4);
+    expect((await act(ctx, id, 'cancel', { alasan: 'Salah peserta.' })).status).toBe(409);
+  });
+
+  it('membatalkan laporan yang sudah dijadwalkan memberi tahu siswa', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant();
+    const { id } = (await report(ctx, ctx.divisi.token, { ...laporan, participantId: p.id })).body.data;
+    await act(ctx, id, 'schedule', jadwal);
+    expect((await act(ctx, id, 'cancel', {})).body.error.details[0].field).toBe('alasan');
+    const cancelled = await act(ctx, id, 'cancel', { alasan: 'Ternyata izin sudah disetujui pembimbing.' });
+    expect(cancelled.body.data).toMatchObject({ status: 'dibatalkan', cancelReason: 'Ternyata izin sudah disetujui pembimbing.' });
+    expect(await outbox(p.email, 'Nurturing dibatalkan')).toHaveLength(1);
+  });
+
+  it('Divisi hanya melihat nurturing divisinya; daftar membawa jumlah per status', async () => {
+    const ctx = await setup();
+    const mine = await ctx.participant({ nama: 'Milik Divisi' });
+    const theirs = await ctx.participant({ nama: 'Divisi Lain', divisionId: ctx.other.id });
+    await report(ctx, ctx.hrd.token, { ...laporan, participantId: mine.id });
+    const other = (await report(ctx, ctx.hrd.token, { ...laporan, participantId: theirs.id })).body.data;
+    await act(ctx, other.id, 'schedule', jadwal);
+
+    const forDivisi = await api().get('/api/v1/nurturings').set(auth(ctx.divisi.token));
+    expect(forDivisi.body.data.map((n) => n.participant.nama)).toEqual(['Milik Divisi']);
+    expect((await api().get(`/api/v1/nurturings/${other.id}`).set(auth(ctx.divisi.token))).status).toBe(404);
+    const forHrd = await api().get('/api/v1/nurturings').set(auth(ctx.hrd.token));
+    expect(forHrd.body.meta.statusCounts).toMatchObject({ dilaporkan: 1, dijadwalkan: 1 });
+    expect((await api().get('/api/v1/nurturings?status=dijadwalkan').set(auth(ctx.hrd.token))).body.data).toHaveLength(1);
+    expect((await api().get('/api/v1/nurturings').set(auth(ctx.pemohon.token))).status).toBe(403);
+  });
+
+  it('instansi melihat nurturing yang selesai di Monitoring siswa, tanpa kronologi', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant({ nama: 'Cici' });
+    const { id } = (await report(ctx, ctx.divisi.token, { ...laporan, participantId: p.id })).body.data;
+    await report(ctx, ctx.divisi.token, { ...laporan, kategori: 'k3', participantId: p.id });
+    await act(ctx, id, 'schedule', jadwal);
+    await act(ctx, id, 'complete', { hasil: 'pembinaan', catatan: 'Sudah dibina, absensi membaik.' });
+
+    const res = await api().get(`/api/v1/my/students/${p.id}/activity`).set(auth(ctx.pemohon.token));
+    expect(res.status).toBe(200);
+    expect(res.body.data.nurturing).toEqual([{ id, tanggal: jadwal.tanggal, kategori: 'absensi', hasil: 'pembinaan', catatan: 'Sudah dibina, absensi membaik.' }]);
+    expect(JSON.stringify(res.body.data)).not.toContain('Tidak hadir tiga hari');
+  });
+
+  it('kandidat laporan: Divisi hanya peserta Aktif di divisinya', async () => {
+    const ctx = await setup();
+    await ctx.participant({ nama: 'Aktif Sendiri' });
+    await ctx.participant({ nama: 'Aktif Lain', divisionId: ctx.other.id });
+    await ctx.participant({ nama: 'Belum Mulai', status: 'siap_mulai' });
+    const res = await api().get('/api/v1/nurturings/candidates').set(auth(ctx.divisi.token));
+    expect(res.body.data.map((p) => p.nama)).toEqual(['Aktif Sendiri']);
+    expect((await api().get('/api/v1/nurturings/candidates?search=lain').set(auth(ctx.hrd.token))).body.data.map((p) => p.nama)).toEqual(['Aktif Lain']);
+  });
+});

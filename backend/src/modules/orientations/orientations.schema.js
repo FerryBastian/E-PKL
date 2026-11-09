@@ -15,6 +15,9 @@ export const createBody = z.object({
   kontakHrd: z.string().trim().min(1).max(200),
   catatan: z.string().trim().max(1000).optional(),
 });
+// Ubah sesi: semua isian opsional, minimal satu. Catatan kosong menghapus catatan.
+export const updateBody = createBody.extend({ catatan: z.string().trim().max(1000).optional() }).partial()
+  .refine((body) => Object.keys(body).length > 0, { message: 'Isi minimal satu perubahan.' });
 export const inviteBody = z.object({ participantIds: z.array(id).min(1).max(100).transform((ids) => [...new Set(ids)]) });
 export const attendanceBody = z.object({
   items: z.array(z.object({ participantId: id, kehadiran: z.enum(['hadir', 'tidak_hadir']) })).min(1).max(100),

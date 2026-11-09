@@ -9,9 +9,11 @@ import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { formatDateTime, formatPeriod } from '../../lib/format';
 import { applicantSteps } from '../../lib/status';
+import { useCompanyStore } from '../../stores/company';
 import { useFilePreviewStore } from '../../stores/file-preview';
 
 const route = useRoute();
+const company = useCompanyStore();
 const page = ref({ state: 'loading', data: null, message: '' });
 const files = useFilePreviewStore();
 const openCertificate = () => files.open({
@@ -23,6 +25,8 @@ const openCertificate = () => files.open({
 onMounted(async () => {
   try {
     page.value = { state: 'ready', data: await statusByToken(String(route.params.token)), message: '' };
+    // Tema dan identitas mengikuti perusahaan pemilik pengajuan (docs/multi-perusahaan.md).
+    company.use(page.value.data.company?.kode ?? null);
   } catch (error) {
     page.value = { state: 'error', data: null, message: error.status === 404 ? error.message : 'Status tidak dapat dimuat. Periksa koneksi lalu muat ulang halaman.' };
   }

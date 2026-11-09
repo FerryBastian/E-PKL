@@ -140,6 +140,65 @@
   }
 }
 
+/* Tema BMI (docs/multi-perusahaan.md, warna.md bagian 7): merah anggur dan marun, dipasang lewat data-perusahaan="bmi" di
+   <html>, atau di satu elemen (panel BMI di halaman pilih perusahaan). Hanya warna identitas dan netral yang diganti; warna status sama untuk kedua perusahaan. */
+[data-perusahaan="bmi"] {
+  --color-dasar: #F8F4F4;
+  --color-permukaan: #FFFFFF;
+  --color-permukaan-2: #F4EAEB;
+  --color-teks: #2B1A1E;
+  --color-teks-lembut: #5B4246;
+  --color-teks-samar: #6E5559;
+  --color-garis: #E8D8DA;
+  --color-garis-kuat: #977479;
+  --color-primer: #A31D35;
+  --color-primer-hover: #86172B;
+  --color-di-primer: #FFFFFF;
+  --color-primer-lembut: #FBE9EC;
+  --color-tautan: #A31D35;
+  --color-nav: #4A1520;
+  --color-nav-teks: #FBE4E8;
+  --color-aksen-nav: #FF8B9C;
+  --color-nav-lembut: #E5BDC3;
+  --color-nav-panel: #5F1D2A;
+}
+:root[data-theme="dark"][data-perusahaan="bmi"],
+:root[data-theme="dark"] [data-perusahaan="bmi"] {
+  --color-dasar: #221619;
+  --color-permukaan: #2D1D21;
+  --color-permukaan-2: #3A262B;
+  --color-teks: #F7ECEE;
+  --color-teks-lembut: #E3CBCF;
+  --color-teks-samar: #CBAFB4;
+  --color-garis: #4A3237;
+  --color-garis-kuat: #A0797F;
+  --color-primer: #FF8FA0;
+  --color-primer-hover: #FFABB7;
+  --color-di-primer: #221619;
+  --color-primer-lembut: #40202A;
+  --color-tautan: #FF8FA0;
+  --color-aksen-nav: #FF8B9C;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"][data-perusahaan="bmi"],
+  :root[data-theme="system"] [data-perusahaan="bmi"] {
+    --color-dasar: #221619;
+    --color-permukaan: #2D1D21;
+    --color-permukaan-2: #3A262B;
+    --color-teks: #F7ECEE;
+    --color-teks-lembut: #E3CBCF;
+    --color-teks-samar: #CBAFB4;
+    --color-garis: #4A3237;
+    --color-garis-kuat: #A0797F;
+    --color-primer: #FF8FA0;
+    --color-primer-hover: #FFABB7;
+    --color-di-primer: #221619;
+    --color-primer-lembut: #40202A;
+    --color-tautan: #FF8FA0;
+    --color-aksen-nav: #FF8B9C;
+  }
+}
+
 @layer base {
   :root {
     color-scheme: light;

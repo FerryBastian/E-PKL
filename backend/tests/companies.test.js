@@ -1,0 +1,267 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { prisma } from '../src/config/prisma.js';
+import { runWithCompany } from '../src/utils/company-context.js';
+import { addDays, today } from '../src/utils/dates.js';
+import { api, auth, companyId, createFile, createMou, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+
+// Pemisahan data DTECH dan BMI (docs/multi-perusahaan.md, tahap 1).
+const T = today();
+const d = (s) => new Date(`${s}T00:00:00Z`);
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+beforeEach(resetDb);
+
+// Satu perusahaan lengkap: divisi, PIC, HRD, lowongan dibuka, dan satu peserta Aktif.
+async function company(kode, prefix) {
+  const id = await companyId(kode);
+  return runWithCompany(id, async () => {
+    const division = await prisma.division.create({ data: { name: 'Produksi' } });
+    const pic = await createUser('divisi', { divisionId: division.id, companyId: id, email: `pic-${kode}@uji.test` });
+    await createUser('hrd', { companyId: id, email: `hrd-${kode}@uji.test` });
+    const major = await prisma.major.upsert({ where: { name: 'Teknik Mesin' }, create: { name: 'Teknik Mesin' }, update: {} });
+    const quota = await prisma.placementRequest.create({
+      data: {
+        nomor: `REQ-${prefix}`, divisionId: division.id, picUserId: pic.id, jumlah: 5, jenis: 'rutin', status: 'dibuka', alasan: 'x',
+        periodeMulai: d(addDays(T, 30)), periodeSelesai: d(addDays(T, 200)), batasPendaftaran: d(addDays(T, 10)), majors: { create: [{ majorId: major.id }] },
+      },
+    });
+    const school = await createSchool({ name: `SMK ${prefix}` });
+    const app = await prisma.application.create({
+      data: {
+        noRegistrasi: `REG-${prefix}`, requestId: quota.id, schoolId: school.id, source: 'sekolah', contactName: 'Guru', contactEmail: `guru-${kode}@smk.test`, contactPhone: '0812',
+        suratPengajuanFileId: (await createFile('surat_pengajuan')).id,
+        students: { create: [{ noRegistrasiPeserta: `REG-${prefix}-01`, nama: `Peserta ${prefix}`, majorId: major.id, nisnNim: `00${prefix}`, email: `p-${kode}@uji.test`, phone: '0812', status: 'diterima' }] },
+      },
+      include: { students: true },
+    });
+    const participant = await prisma.participant.create({
+      data: {
+        kodePeserta: `PKL-${prefix}`, applicationStudentId: app.students[0].id, requestId: quota.id, nama: `Peserta ${prefix}`, schoolId: school.id, majorId: major.id,
+        nisnNim: `00${prefix}`, email: `p-${kode}@uji.test`, tanggalMasuk: d(addDays(T, -20)), tanggalSelesai: d(addDays(T, 60)), divisionId: division.id, status: 'aktif',
+      },
+    });
+    const hrd = await loginAs('hrd', { companyId: id });
+    const divisi = await loginAs('divisi', { companyId: id, divisionId: division.id });
+    return { id, division, quota, major, school, participant, hrd, divisi };
+  });
+}
+
+describe('pemisahan data per perusahaan', () => {
+  it('HRD dan Divisi hanya melihat data perusahaannya; data perusahaan lain menjawab 404', async () => {
+    const dtech = await company('dtech', 'DT');
+    const bmi = await company('bmi', 'BM');
+    const names = async (token, path) => (await api().get(path).set(auth(token))).body.data.map((x) => x.nama ?? x.participant?.nama);
+
+    expect(await names(dtech.hrd.token, '/api/v1/participants')).toEqual(['Peserta DT']);
+    expect(await names(bmi.hrd.token, '/api/v1/participants')).toEqual(['Peserta BM']);
+    expect((await api().get(`/api/v1/participants/${bmi.participant.id}`).set(auth(dtech.hrd.token))).status).toBe(404);
+    expect((await api().get(`/api/v1/requests/${dtech.quota.id}`).set(auth(bmi.divisi.token))).status).toBe(404);
+    const requests = await api().get('/api/v1/requests').set(auth(bmi.hrd.token));
+    expect(requests.body.data.map((r) => r.nomor)).toEqual(['REQ-BM']);
+    const summary = await api().get('/api/v1/dashboard/summary').set(auth(bmi.hrd.token));
+    expect(summary.status).toBe(200);
+    expect(summary.body.data.kuota.pengajuan).toBe(1);
+  });
+
+  it('superadmin memilih perusahaan lewat X-Company; bawaannya perusahaan pertama', async () => {
+    await company('dtech', 'DT');
+    await company('bmi', 'BM');
+    const admin = await loginAs('admin');
+    const list = (kode) => api().get('/api/v1/participants').set({ ...auth(admin.token), ...(kode ? { 'X-Company': kode } : {}) });
+    expect((await list()).body.data.map((p) => p.nama)).toEqual(['Peserta DT']);
+    expect((await list('bmi')).body.data.map((p) => p.nama)).toEqual(['Peserta BM']);
+    expect((await list('tidak-ada')).status).toBe(400);
+  });
+
+  it('HRD tanpa perusahaan ditolak dengan pesan jelas', async () => {
+    const orphan = await loginAs('hrd', { companyId: null });
+    const res = await api().get('/api/v1/participants').set(auth(orphan.token));
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('NO_COMPANY');
+  });
+
+  it('pengajuan instansi ke lowongan BMI menjadi milik BMI, dan hanya HRD BMI yang menerimanya', async () => {
+    await company('dtech', 'DT');
+    const bmi = await company('bmi', 'BM');
+    const pemohon = await loginAs('pemohon', { schoolId: bmi.school.id });
+    const file = await api().post('/api/v1/files').set(auth(pemohon.token)).field('category', 'surat_pengajuan').attach('file', png, 'surat.png');
+    const res = await api().post('/api/v1/applications').set(auth(pemohon.token)).send({
+      requestId: bmi.quota.id, contactName: 'Bu Guru', contactEmail: 'guru@smk.test', contactPhone: '0811111111', suratFileId: file.body.data.id,
+      students: [{ nama: 'Budi', majorId: bmi.major.id, nisnNim: '0099887766', email: 'budi@uji.test', phone: '081234567890' }],
+    });
+    expect(res.status).toBe(201);
+    expect((await prisma.application.findUnique({ where: { id: res.body.data.id } })).companyId).toBe(bmi.id);
+
+    const forBmi = await api().get('/api/v1/application-students').set(auth(bmi.hrd.token));
+    expect(forBmi.body.data.map((a) => a.nama)).toContain('Budi');
+    const forDtech = await api().get('/api/v1/application-students').set(auth((await loginAs('hrd')).token));
+    expect(forDtech.body.data.map((a) => a.nama)).not.toContain('Budi');
+  });
+
+  it('notifikasi ke HRD hanya untuk HRD perusahaan yang bersangkutan', async () => {
+    await company('dtech', 'DT');
+    const bmi = await company('bmi', 'BM');
+    await api().post('/api/v1/nurturings').set(auth(bmi.divisi.token))
+      .send({ participantId: bmi.participant.id, kategori: 'absensi', tanggalKejadian: T, kronologi: 'Tidak hadir tiga hari tanpa izin.' });
+    const recipients = (await prisma.notificationOutbox.findMany({ where: { subject: { contains: 'Laporan nurturing' }, channel: 'email' } })).map((r) => r.recipient);
+    expect(recipients).toContain('hrd-bmi@uji.test');
+    expect(recipients).not.toContain('hrd-dtech@uji.test');
+  });
+
+  it('nomor surat diurutkan per perusahaan', async () => {
+    const dtech = await company('dtech', 'DT');
+    const bmi = await company('bmi', 'BM');
+    await runWithCompany(bmi.id, () => createMou(bmi.school.id, { tanggalMulai: addDays(T, -10), tanggalBerakhir: addDays(T, 300) }));
+    const gen = (ctx) => api().post('/api/v1/letters/generate').set(auth(ctx.hrd.token)).send({ type: 'keterangan_pkl', participantId: ctx.participant.id });
+    const first = (await gen(dtech)).body.data;
+    const second = (await gen(dtech)).body.data;
+    const bmiFirst = (await gen(bmi)).body.data;
+    expect(first.nomor).toMatch(/^001\//);
+    expect(second.nomor).toMatch(/^002\//);
+    expect(bmiFirst.nomor).toMatch(/^001\//);
+    expect(bmiFirst.companyId).toBe(bmi.id);
+  });
+
+  it('superadmin yang memilih BMI membuat akun HRD milik BMI; daftar pengguna memuat staf BMI saja', async () => {
+    await company('dtech', 'DT');
+    const bmi = await company('bmi', 'BM');
+    const admin = await loginAs('admin');
+    const asBmi = { ...auth(admin.token), 'X-Company': 'bmi' };
+    const created = await api().post('/api/v1/users').set(asBmi).send({ name: 'HRD Baru', email: 'hrd-baru@uji.test', role: 'hrd' });
+    expect(created.status).toBe(201);
+    expect((await prisma.user.findUnique({ where: { email: 'hrd-baru@uji.test' } })).companyId).toBe(bmi.id);
+    const emails = (await api().get('/api/v1/users?limit=100').set(asBmi)).body.data.map((u) => u.email);
+    expect(emails).toContain('hrd-baru@uji.test');
+    expect(emails).toContain('hrd-bmi@uji.test');
+    expect(emails).not.toContain('hrd-dtech@uji.test');
+  });
+});
+
+describe('profil akun membawa perusahaan', () => {
+  it('HRD melihat perusahaannya; superadmin melihat perusahaan aktif dan daftar pilihannya', async () => {
+    const bmiId = await companyId('bmi');
+    const hrd = await loginAs('hrd', { companyId: bmiId });
+    const me = (await api().get('/api/v1/auth/me').set(auth(hrd.token))).body.data;
+    expect(me).toMatchObject({ company: { kode: 'bmi', tema: 'merah' }, activeCompany: { kode: 'bmi' } });
+    expect(me.companies).toBeUndefined();
+    const admin = await loginAs('admin');
+    const asAdmin = (await api().get('/api/v1/auth/me').set({ ...auth(admin.token), 'X-Company': 'bmi' })).body.data;
+    expect(asAdmin.activeCompany.kode).toBe('bmi');
+    expect(asAdmin.companies.map((c) => c.kode)).toEqual(['dtech', 'bmi']);
+  });
+});
+
+describe('pesan keluar dan audit log per perusahaan', () => {
+  it('HRD hanya melihat email dan audit perusahaannya; superadmin juga melihat catatan tanpa perusahaan', async () => {
+    const dtech = await company('dtech', 'DT');
+    const bmi = await company('bmi', 'BM');
+    await api().post('/api/v1/nurturings').set(auth(dtech.divisi.token))
+      .send({ participantId: dtech.participant.id, kategori: 'absensi', tanggalKejadian: T, kronologi: 'Tidak hadir tiga hari tanpa izin.' });
+    // Lupa kata sandi tidak terjadi di dalam perusahaan mana pun.
+    await api().post('/api/v1/auth/forgot-password').send({ email: 'hrd-bmi@uji.test' });
+
+    const outbox = async (headers) => (await api().get('/api/v1/notifications/outbox?limit=100').set(headers)).body.data.map((r) => r.recipient);
+    const forBmi = await outbox(auth(bmi.hrd.token));
+    expect(forBmi).not.toContain('hrd-dtech@uji.test');
+    expect(forBmi).not.toContain('hrd-bmi@uji.test');
+    expect(await outbox(auth(dtech.hrd.token))).toContain('hrd-dtech@uji.test');
+    const admin = await loginAs('admin');
+    const forAdminBmi = await outbox({ ...auth(admin.token), 'X-Company': 'bmi' });
+    expect(forAdminBmi).toContain('hrd-bmi@uji.test');
+    expect(forAdminBmi).not.toContain('hrd-dtech@uji.test');
+
+    const audits = async (token) => (await api().get('/api/v1/audit-logs?entity=nurturings').set(auth(token))).body.meta.total;
+    expect(await audits(dtech.hrd.token)).toBe(1);
+    expect(await audits(bmi.hrd.token)).toBe(0);
+  });
+});
+
+describe('berkas per perusahaan', () => {
+  it('HRD tidak bisa mengunduh berkas milik perusahaan lain; superadmin bisa', async () => {
+    await company('dtech', 'DT');
+    const bmi = await company('bmi', 'BM');
+    const app = await prisma.application.findFirst({ where: { noRegistrasi: 'REG-BM' } });
+    const path = `/api/v1/files/${app.suratPengajuanFileId}`;
+    expect((await api().get(path).set(auth((await loginAs('hrd')).token))).status).toBe(404);
+    expect((await api().get(path).set(auth(bmi.hrd.token))).status).not.toBe(404);
+    const admin = await loginAs('admin');
+    expect((await api().get(path).set(auth(admin.token))).status).not.toBe(404);
+  });
+});
+
+describe('portal publik dan akun instansi per perusahaan (tahap 3)', () => {
+  it('portal menyaring lowongan per perusahaan; daftar perusahaan membawa jumlah lowongan dibuka', async () => {
+    const dtech = await company('dtech', 'DT');
+    const bmi = await company('bmi', 'BM');
+    const companies = (await api().get('/api/v1/public/companies')).body.data;
+    expect(companies.map((c) => [c.kode, c.lowonganDibuka])).toEqual([['dtech', 1], ['bmi', 1]]);
+    const forBmi = (await api().get('/api/v1/public/quotas?perusahaan=bmi')).body.data;
+    expect(forBmi.map((q) => q.id)).toEqual([bmi.quota.id]);
+    expect(forBmi[0].company).toMatchObject({ kode: 'bmi', namaSingkat: 'BMI', tema: 'merah' });
+    expect((await api().get('/api/v1/public/quotas')).body.data).toHaveLength(2);
+    expect((await api().get('/api/v1/public/company?perusahaan=bmi')).body.data).toMatchObject({ kode: 'bmi', tema: 'merah' });
+    expect((await api().get(`/api/v1/public/quotas/${dtech.quota.id}`)).body.data.company.kode).toBe('dtech');
+    expect((await api().get('/api/v1/public/quotas?perusahaan=tidak-ada')).status).toBe(404);
+  });
+
+  it('instansi mengunggah MOU dan chat ke perusahaan yang dipilih; HRD perusahaan lain tidak melihatnya', async () => {
+    const dtech = await company('dtech', 'DT');
+    const bmi = await company('bmi', 'BM');
+    const pemohon = await loginAs('pemohon', { schoolId: bmi.school.id });
+    const asBmi = { ...auth(pemohon.token), 'X-Company': 'bmi' };
+    await api().post('/api/v1/my/messages').set(asBmi).send({ isi: 'Halo HRD BMI.' });
+    await api().post('/api/v1/my/messages').set(auth(pemohon.token)).send({ isi: 'Halo HRD DTECH.' });
+    const threads = await prisma.messageThread.findMany({ where: { schoolId: bmi.school.id }, orderBy: { companyId: 'asc' } });
+    expect(threads.map((t) => t.companyId)).toEqual([dtech.id, bmi.id]);
+    const inbox = (token) => api().get('/api/v1/institution-messages').set(auth(token));
+    const bmiInbox = (await inbox(bmi.hrd.token)).body.data;
+    expect(bmiInbox.map((t) => t.id)).toEqual([threads[1].id]);
+    expect((await inbox(dtech.hrd.token)).body.data.map((t) => t.id)).toEqual([threads[0].id]);
+    expect((await api().get('/api/v1/my/messages').set(asBmi)).body.data.messages.map((m) => m.isi)).toEqual(['Halo HRD BMI.']);
+
+    const file = await api().post('/api/v1/files').set(auth(pemohon.token)).field('category', 'mou').attach('file', png, 'mou.png');
+    const mou = await api().post('/api/v1/my/mou').set(asBmi).send({ fileId: file.body.data.id, nomor: 'MOU/BMI/1', tanggalMulai: T, tanggalBerakhir: addDays(T, 365) });
+    expect(mou.status).toBe(201);
+    expect((await prisma.mou.findFirst({ where: { nomor: 'MOU/BMI/1' } })).companyId).toBe(bmi.id);
+    expect((await api().get('/api/v1/my/mou').set(asBmi)).body.data.items.map((m) => m.nomor)).toEqual(['MOU/BMI/1']);
+    expect((await api().get('/api/v1/my/mou').set({ ...auth(pemohon.token), 'X-Company': 'dtech' })).body.data.items).toEqual([]);
+  });
+
+  it('status pengajuan dan daftar pengajuan instansi membawa perusahaannya', async () => {
+    const bmi = await company('bmi', 'BM');
+    const pemohon = await loginAs('pemohon', { schoolId: bmi.school.id });
+    const list = await api().get('/api/v1/applications').set(auth(pemohon.token));
+    expect(list.body.data[0].company).toMatchObject({ kode: 'bmi', namaSingkat: 'BMI' });
+  });
+});
+
+describe('surat dan identitas per perusahaan (tahap 4)', () => {
+  it('superadmin mengubah identitas perusahaan aktif; HRD hanya membaca; tercatat di audit log', async () => {
+    await company('bmi', 'BM');
+    const admin = await loginAs('admin');
+    const asBmi = { ...auth(admin.token), 'X-Company': 'bmi' };
+    const body = {
+      nama: 'PT Contoh BMI', namaSingkat: 'BMI', alamat: 'Jl Contoh 1, Semarang', kota: 'Semarang', mapsUrl: null,
+      penandaTangan: 'Penanda Tangan Contoh', jabatanPenandaTangan: 'HRD Manager',
+    };
+    const saved = await api().patch('/api/v1/companies/active').set(asBmi).send(body);
+    expect(saved.status).toBe(200);
+    expect(saved.body.data).toMatchObject({ kode: 'bmi', nama: 'PT Contoh BMI', kota: 'Semarang' });
+    expect((await prisma.company.findUnique({ where: { kode: 'dtech' } })).nama).not.toBe('PT Contoh BMI');
+    expect(await prisma.auditLog.count({ where: { entity: 'companies', action: 'update' } })).toBe(1);
+
+    const hrd = await loginAs('hrd', { companyId: await companyId('bmi') });
+    expect((await api().get('/api/v1/companies/active').set(auth(hrd.token))).body.data.nama).toBe('PT Contoh BMI');
+    expect((await api().patch('/api/v1/companies/active').set(auth(hrd.token)).send(body)).status).toBe(403);
+    expect((await api().patch('/api/v1/companies/active').set(asBmi).send({ ...body, nama: '' })).body.error.details[0].field).toBe('nama');
+  });
+
+  it('surat memakai identitas perusahaan pemiliknya, dan format nomor mengenal {perusahaan}', async () => {
+    const bmi = await company('bmi', 'BM');
+    await prisma.company.update({ where: { kode: 'bmi' }, data: { nama: 'PT Contoh BMI', kota: 'Semarang', penandaTangan: 'Penanda Tangan BMI' } });
+    await prisma.setting.create({ data: { key: 'letter_number_format', value: '{nomor}/{perusahaan}/{jenis}/{tahun}' } });
+    const res = await api().post('/api/v1/letters/generate').set(auth(bmi.hrd.token)).send({ type: 'keterangan_pkl', participantId: bmi.participant.id });
+    expect(res.status).toBe(201);
+    expect(res.body.data.nomor).toBe(`001/BMI/KET/${T.slice(0, 4)}`);
+    expect(res.body.data.companyId).toBe(bmi.id);
+  });
+});

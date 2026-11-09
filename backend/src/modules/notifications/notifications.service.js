@@ -33,6 +33,8 @@ async function enqueueWhatsapp(db, { recipient, subject, text, template, sensiti
 export async function enqueue(db, {
   channel = 'email', recipient, template, data = {}, relatedType = null, relatedId = null, createdBy = null, sensitive = false, attachments = [],
 }) {
+  // Peserta hasil impor sheet bisa belum punya email; tanpa penerima tidak ada yang diantrekan.
+  if (!recipient) return null;
   const { subject, text, html } = render(template, data);
   const related = { relatedType, relatedId, createdBy };
   const row = await repository.create(db, {

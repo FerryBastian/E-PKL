@@ -32,7 +32,7 @@ export async function updateDailyStatuses(date = today()) {
 
 const shortDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
 
-// Pengingat kebutuhan rutin H-14 (instruksi 7.6a): rentang BETWEEN supaya tidak terlewat bila job sempat mati,
+// Pengingat kebutuhan rutin H-30 (instruksi 7.6a, pengaturan reminder_days_before_end): rentang BETWEEN supaya tidak terlewat bila job sempat mati,
 // satu pesan per PIC, dicegah ganda oleh reminder_logs, dan kebutuhan tambahan tidak diingatkan.
 export async function sendRoutineReminders(date = today()) {
   const days = await settings.get('reminder_days_before_end');

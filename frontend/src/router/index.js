@@ -4,14 +4,31 @@ import { useAuthStore } from '../stores/auth';
 import HomeView from '../views/HomeView.vue';
 import PublicHomeView from '../views/public/PublicHomeView.vue';
 import LoginView from '../views/public/LoginView.vue';
+import { companyParam } from '../lib/companies';
+import { useCompanyStore } from '../stores/company';
 
 // meta.layout: 'public' (halaman formulir tanpa login; meta.width sm/md menyamakan lebar kepala dan isi), 'public-home' (situs publik: beranda dan detail lowongan), atau 'app' (sidebar).
 // meta.roles kosong berarti semua peran yang sudah masuk.
 const routes = [
-  { path: '/', name: 'beranda-publik', component: PublicHomeView, meta: { layout: 'public-home', title: 'Lowongan PKL' } },
+  // Portal per perusahaan (docs/multi-perusahaan.md): / memilih perusahaan, lalu beranda, lowongan, dan detailnya di bawah
+  // /dtech dan /bmi. Tautan bernama di dalam halaman perusahaan mewarisi parameter perusahaan dari alamat yang sedang dibuka.
+  {
+    path: '/',
+    name: 'beranda-publik',
+    component: () => import('../views/public/CompanyPickerView.vue'),
+    meta: { layout: 'public-home', title: 'Lowongan PKL' },
+  },
+  { path: `/${companyParam}`, name: 'beranda-perusahaan', component: PublicHomeView, meta: { layout: 'public-home', title: 'Lowongan PKL' } },
+  {
+    path: `/${companyParam}/lowongan/:id(\\d+)`,
+    name: 'lowongan-detail',
+    component: () => import('../views/public/QuotaDetailView.vue'),
+    meta: { layout: 'public-home', title: 'Lowongan PKL', noTabBar: true },
+  },
+  // Alamat lama detail lowongan (email dan tautan tersebar): halaman detail mencari perusahaannya lalu pindah ke alamat baru.
   {
     path: '/lowongan/:id(\\d+)',
-    name: 'lowongan-detail',
+    name: 'lowongan-detail-lama',
     component: () => import('../views/public/QuotaDetailView.vue'),
     meta: { layout: 'public-home', title: 'Lowongan PKL', noTabBar: true },
   },
@@ -29,13 +46,14 @@ const routes = [
     meta: { layout: 'auth', title: 'Buat kata sandi baru' },
   },
   {
-    path: '/lowongan',
+    path: `/${companyParam}/lowongan`,
     name: 'kuota',
     component: () => import('../views/public/QuotasView.vue'),
     meta: { layout: 'public-home', title: 'Lowongan PKL' },
   },
-  // Alamat lama daftar lowongan, tetap hidup untuk tautan yang sudah tersebar.
-  { path: '/kuota', redirect: (to) => ({ name: 'kuota', query: to.query }) },
+  // Alamat lama daftar lowongan, tetap hidup untuk tautan yang sudah tersebar: pengunjung memilih perusahaan dulu.
+  { path: '/lowongan', redirect: { name: 'beranda-publik' } },
+  { path: '/kuota', redirect: { name: 'beranda-publik' } },
   {
     path: '/beranda',
     name: 'beranda',
@@ -100,7 +118,7 @@ const routes = [
   { path: '/daftar-sekolah', redirect: { name: 'masuk' } },
   { path: '/verifikasi-email', redirect: { name: 'masuk' } },
   // Jalur daftar mandiri siswa sudah tidak ada (hanya instansi yang mendaftar); tautan lama diarahkan ke lowongannya.
-  { path: '/daftar/:id(\\d+)', redirect: (to) => ({ name: 'lowongan-detail', params: { id: to.params.id } }) },
+  { path: '/daftar/:id(\\d+)', redirect: (to) => ({ name: 'lowongan-detail-lama', params: { id: to.params.id } }) },
   {
     path: '/status/:token',
     name: 'status-pengajuan',
@@ -118,7 +136,7 @@ const routes = [
   { path: '/pendaftaran', redirect: { name: 'beranda' } },
   {
     path: '/pendaftaran/baru',
-    redirect: (to) => (to.query.kuota ? { name: 'lowongan-detail', params: { id: to.query.kuota }, query: { daftar: '1' } } : { name: 'kuota' }),
+    redirect: (to) => (to.query.kuota ? { name: 'lowongan-detail-lama', params: { id: to.query.kuota }, query: { daftar: '1' } } : { name: 'beranda-publik' }),
   },
   {
     path: '/seleksi',
@@ -195,6 +213,21 @@ const routes = [
     name: 'perpanjangan',
     component: () => import('../views/perpanjangan/ExtensionsView.vue'),
     meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi'], title: 'Perpanjangan PKL' },
+  },
+  {
+    path: '/nurturing',
+    name: 'nurturing',
+    component: () => import('../views/nurturing/NurturingsView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd', 'divisi'], title: 'Nurturing' },
+    // Detail dibuka sebagai modal di atas daftar ini (DetailOutlet); tautan email HRD membuka alamat ini.
+    children: [
+      {
+        path: '/nurturing/:id(\\d+)',
+        name: 'nurturing-detail',
+        component: () => import('../views/nurturing/NurturingDetailView.vue'),
+        meta: { roles: ['admin', 'hrd', 'divisi'], modalTitle: 'Detail nurturing', menu: 'nurturing' },
+      },
+    ],
   },
   {
     path: '/pembekalan',
@@ -385,14 +418,20 @@ const router = createRouter({
 });
 
 // Halaman yang punya versi khusus instansi; alamat rekap absensi lama tetap sampai ke absensi siswanya di Monitoring siswa.
-const siswaRoutes = { kuota: 'lowongan-siswa', 'lowongan-detail': 'lowongan-siswa-detail', absensi: 'monitoring-siswa', 'absensi-detail': 'monitoring-siswa-detail' };
+const siswaRoutes = {
+  kuota: 'lowongan-siswa', 'lowongan-detail': 'lowongan-siswa-detail', 'lowongan-detail-lama': 'lowongan-siswa-detail', absensi: 'monitoring-siswa', 'absensi-detail': 'monitoring-siswa-detail',
+};
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
   await auth.init();
   // Pemohon yang sudah masuk melihat lowongan di dalam aplikasi, bukan di halaman publik tanpa sidebar.
   // Pengalihan absensi hanya berlaku saat masih masuk, jadi tamu tetap diarahkan ke halaman masuk lebih dulu.
-  if (auth.hasRole('pemohon') && siswaRoutes[to.name]) return { name: siswaRoutes[to.name], params: to.params, query: to.query, hash: to.hash };
+  if (auth.hasRole('pemohon') && siswaRoutes[to.name]) {
+    // Perusahaan dari alamat portal menjadi saringan di tab Lowongan aplikasi.
+    const { perusahaan, ...params } = to.params;
+    return { name: siswaRoutes[to.name], params, query: perusahaan ? { ...to.query, perusahaan } : to.query, hash: to.hash };
+  }
   // Beranda publik untuk pengunjung; pengguna yang sudah masuk langsung ke beranda aplikasi.
   if (to.meta.layout === 'public-home') return to.name === 'beranda-publik' && auth.isAuthenticated ? { name: 'beranda' } : true;
   // Halaman akun (layout auth) diperlakukan sama dengan halaman publik.
@@ -410,6 +449,12 @@ router.beforeEach(async (to) => {
   if (to.name === 'pendaftaran-detail' && auth.hasRole('admin', 'hrd')) return { name: 'seleksi-pendaftaran', params: to.params };
   if (to.meta.roles && !auth.hasRole(...to.meta.roles)) return { name: 'tanpa-akses', query: { peran: to.meta.roles.join(',') } };
   return true;
+});
+
+// Perusahaan portal mengikuti alamat, dipasang sebelum halaman memuat datanya. Halaman tautan siswa (status, data diri)
+// mengisinya sendiri setelah pengajuannya dimuat.
+router.beforeResolve((to) => {
+  useCompanyStore().use(to.params.perusahaan ?? null);
 });
 
 router.afterEach((to, from, failure) => {

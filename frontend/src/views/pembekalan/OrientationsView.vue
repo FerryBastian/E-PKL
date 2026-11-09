@@ -1,22 +1,19 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { dbisStatus, downloadDbisExport, importDbisCsv } from '../../api/dbis';
-import { createOrientation, listOrientations } from '../../api/orientations';
+import { listOrientations } from '../../api/orientations';
 import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
-import BaseDialog from '../../components/BaseDialog.vue';
-import BaseField from '../../components/BaseField.vue';
 import PageIntro from '../../components/PageIntro.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
 import StateMessage from '../../components/StateMessage.vue';
-import TextArea from '../../components/TextArea.vue';
-import TextInput from '../../components/TextInput.vue';
 import { formatDateLong } from '../../lib/format';
 import { useUrlList } from '../../lib/use-url-list';
 import { useToastStore } from '../../stores/toast';
+import OrientationFormDialog from './OrientationFormDialog.vue';
 
 const router = useRouter();
 const toast = useToastStore();
@@ -26,31 +23,12 @@ const { filters, list, pageCount, offset, load, apply } = useUrlList(
 );
 
 const dialog = ref(false);
-const form = reactive({ tanggal: '', waktu: '08:00', lokasi: '', kontakHrd: '', catatan: '' });
-const errors = ref({});
-const formError = ref('');
-const saving = ref(false);
 function openCreate() {
-  Object.assign(form, { tanggal: '', waktu: '08:00', lokasi: '', kontakHrd: '', catatan: '' });
-  errors.value = {};
-  formError.value = '';
   dialog.value = true;
 }
-async function save() {
-  errors.value = {};
-  formError.value = '';
-  saving.value = true;
-  try {
-    const session = await createOrientation({ ...form, catatan: form.catatan || undefined });
-    toast.success('Sesi pembekalan dibuat. Undang peserta yang datanya sudah lengkap.');
-    dialog.value = false;
-    router.push({ name: 'pembekalan-detail', params: { id: session.id } });
-  } catch (error) {
-    if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
-    else formError.value = error.message;
-  } finally {
-    saving.value = false;
-  }
+function created(session) {
+  toast.success('Sesi pembekalan dibuat. Undang peserta yang datanya sudah lengkap.');
+  router.push({ name: 'pembekalan-detail', params: { id: session.id } });
 }
 
 // Panel DBIS: mode adapter; ekspor/impor CSV hanya relevan di mode manual.
@@ -252,106 +230,10 @@ async function onImport(event) {
       </section>
     </div>
 
-    <BaseDialog
+    <OrientationFormDialog
       v-model:open="dialog"
-      title="Buat sesi pembekalan"
-    >
-      <form
-        class="flex flex-col gap-4"
-        novalidate
-        @submit.prevent="save"
-      >
-        <InlineAlert
-          v-if="formError"
-          tone="bahaya"
-        >
-          {{ formError }}
-        </InlineAlert>
-        <div class="grid gap-4 md:grid-cols-2">
-          <BaseField
-            v-slot="field"
-            label="Tanggal"
-            :error="errors.tanggal"
-          >
-            <TextInput
-              :id="field.id"
-              v-model="form.tanggal"
-              type="date"
-              :invalid="field.invalid"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
-          <BaseField
-            v-slot="field"
-            label="Jam mulai (WIB)"
-            :error="errors.waktu"
-          >
-            <TextInput
-              :id="field.id"
-              v-model="form.waktu"
-              type="time"
-              :invalid="field.invalid"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
-        </div>
-        <BaseField
-          v-slot="field"
-          label="Lokasi"
-          :error="errors.lokasi"
-        >
-          <TextInput
-            :id="field.id"
-            v-model="form.lokasi"
-            autocomplete="off"
-            :invalid="field.invalid"
-            :described-by="field.describedBy"
-          />
-        </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Kontak HRD"
-          hint="Nama dan nomor yang bisa dihubungi peserta."
-          :error="errors.kontakHrd"
-        >
-          <TextInput
-            :id="field.id"
-            v-model="form.kontakHrd"
-            autocomplete="off"
-            :invalid="field.invalid"
-            :described-by="field.describedBy"
-          />
-        </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Catatan untuk peserta"
-          optional
-          :error="errors.catatan"
-        >
-          <TextArea
-            :id="field.id"
-            v-model="form.catatan"
-            :rows="3"
-            :described-by="field.describedBy"
-          />
-        </BaseField>
-        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
-          <BaseButton
-            variant="text"
-            @click="dialog = false"
-          >
-            Batal
-          </BaseButton>
-          <BaseButton
-            type="submit"
-            :loading="saving"
-            loading-text="Menyimpan…"
-          >
-            Buat sesi
-          </BaseButton>
-        </div>
-      </form>
-    </BaseDialog>
+      @saved="created"
+    />
     <DetailOutlet
       list="pembekalan"
       @closed="load"

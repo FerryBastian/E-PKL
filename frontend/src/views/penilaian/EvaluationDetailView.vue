@@ -162,7 +162,7 @@ const files = useFilePreviewStore();
       v-if="!p.bisaDinilai"
       tone="info"
     >
-      Penilaian dibuka 14 hari sebelum tanggal selesai PKL.
+      Penilaian dibuka {{ p.hariSebelumSelesai }} hari sebelum tanggal selesai PKL.
     </InlineAlert>
 
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">

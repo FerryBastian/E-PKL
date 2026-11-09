@@ -35,6 +35,74 @@ export async function create(body, user) {
   return repository.create({ ...body, catatan: body.catatan || null, createdBy: user.id });
 }
 
+// Sesi hanya bisa diubah atau dihapus sebelum kehadiran dicatat: setelah itu kehadiran dan status DBIS peserta sudah
+// bergantung pada sesi ini.
+function assertEditable(session) {
+  if (session.attendees.some((a) => a.kehadiran !== 'diundang')) {
+    throw new AppError('Kehadiran di sesi ini sudah dicatat, jadi sesinya tidak bisa diubah atau dihapus lagi.', 409, 'INVALID_STATE');
+  }
+}
+
+const SCHEDULE = ['tanggal', 'waktu', 'lokasi'];
+
+// Mengubah sesi (antisipasi salah tanggal atau lokasi). Peserta yang sudah diundang diberi tahu bila jadwal atau
+// tempatnya berubah; perubahan kontak atau catatan saja tidak mengirim pesan.
+export async function update(id, body, user) {
+  const session = await getOr404(id);
+  assertEditable(session);
+  if (body.tanggal && body.tanggal < today()) throw invalid([{ field: 'tanggal', message: 'Pilih tanggal hari ini atau yang akan datang.' }]);
+  const data = { ...body, ...(body.catatan !== undefined ? { catatan: body.catatan || null } : {}) };
+  const changed = Object.keys(data).filter((key) => data[key] !== session[key]);
+  if (!changed.length) return session;
+  await prisma.$transaction(async (tx) => {
+    const updated = await repository.update(id, data, tx);
+    await audit.log(tx, {
+      entity: 'orientation_sessions', entityId: id, action: 'update',
+      oldValue: Object.fromEntries(changed.map((key) => [key, session[key]])), newValue: Object.fromEntries(changed.map((key) => [key, updated[key]])), userId: user.id,
+    });
+    if (!changed.some((key) => SCHEDULE.includes(key))) return;
+    for (const { participant } of session.attendees) {
+      await notifications.enqueue(tx, {
+        recipient: participant.email,
+        template: 'perubahan-pembekalan',
+        data: {
+          name: participant.nama, kodePeserta: participant.kodePeserta, tanggal: longDate(updated.tanggal), waktu: updated.waktu, lokasi: updated.lokasi,
+          kontak: updated.kontakHrd, jadwalLama: `${longDate(session.tanggal)} pukul ${session.waktu} WIB di ${session.lokasi}`,
+          catatan: updated.catatan ? `Catatan: ${updated.catatan}` : 'Bawa kartu pelajar atau KTM.',
+        },
+        relatedType: 'orientation',
+        relatedId: id,
+        createdBy: user.id,
+      });
+    }
+  });
+  return get(id);
+}
+
+// Menghapus sesi yang belum berjalan. Undangannya ikut terhapus, jadi peserta kembali bisa diundang ke sesi lain.
+export async function remove(id, user) {
+  const session = await getOr404(id);
+  assertEditable(session);
+  await prisma.$transaction(async (tx) => {
+    for (const { participant } of session.attendees) {
+      await notifications.enqueue(tx, {
+        recipient: participant.email,
+        template: 'pembatalan-pembekalan',
+        data: { name: participant.nama, kodePeserta: participant.kodePeserta, tanggal: longDate(session.tanggal), waktu: session.waktu, kontak: session.kontakHrd },
+        relatedType: 'orientation',
+        relatedId: id,
+        createdBy: user.id,
+      });
+    }
+    await repository.remove(id, tx);
+    await audit.log(tx, {
+      entity: 'orientation_sessions', entityId: id, action: 'delete',
+      oldValue: { tanggal: session.tanggal, waktu: session.waktu, lokasi: session.lokasi, peserta: session.attendees.map((a) => a.participant.id) }, userId: user.id,
+    });
+  });
+  return { dibatalkan: session.attendees.length };
+}
+
 // Mengundang peserta Data Lengkap. Peserta yang masih punya undangan aktif di sesi lain ditolak supaya tidak dobel.
 export async function invite(sessionId, participantIds, user) {
   const session = await getOr404(sessionId);

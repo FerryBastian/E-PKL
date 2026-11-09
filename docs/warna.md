@@ -204,3 +204,109 @@ Dihitung dengan formula WCAG 2.x, bukan diperkirakan dengan mata. Ambang:
 1. Ubah nilai di `frontend/src/assets/main.css` dan di tabel bagian 2 sekaligus.
 2. Hitung ulang setiap pasangan yang memakai token tersebut, misalnya dengan `python3 ~/.claude/skills/antislop-human/contrast-check.py <hex1> <hex2>`.
 3. Perbarui tabel bagian 5. Jika ada pasangan teks di bawah 4.5:1 atau batas komponen di bawah 3:1, cari nilai lain. Jangan menurunkan ambang.
+
+---
+
+## 7. Tema BMI
+
+E-PKL dipakai DTECH dan BMI (docs/multi-perusahaan.md). Akun BMI, dan superadmin yang memilih BMI, memakai tema merah lewat atribut `data-perusahaan="bmi"` di `<html>`; blok tokennya ada di `frontend/src/assets/main.css` tepat sebelum `@layer base`. Hanya token identitas dan netral yang diganti. **Warna status (bagian 3) sama untuk kedua perusahaan.** Kode warna resmi BMI belum diterima; palet ini dipilih sendiri dan perlu dicocokkan dengan logo BMI.
+
+| Token | Terang | Gelap |
+|---|---|---|
+| `dasar` | `#F8F4F4` | `#221619` |
+| `permukaan` | `#FFFFFF` | `#2D1D21` |
+| `permukaan-2` | `#F4EAEB` | `#3A262B` |
+| `teks` | `#2B1A1E` | `#F7ECEE` |
+| `teks-lembut` | `#5B4246` | `#E3CBCF` |
+| `teks-samar` | `#6E5559` | `#CBAFB4` |
+| `garis` | `#E8D8DA` | `#4A3237` |
+| `garis-kuat` | `#977479` | `#A0797F` |
+| `primer`, `tautan` | `#A31D35` | `#FF8FA0` |
+| `primer-hover` | `#86172B` | `#FFABB7` |
+| `di-primer` | `#FFFFFF` | `#221619` |
+| `primer-lembut` | `#FBE9EC` | `#40202A` |
+| `nav` | `#4A1520` | `#4A1520` |
+| `nav-teks` | `#FBE4E8` | `#FBE4E8` |
+| `aksen-nav` | `#FF8B9C` | `#FF8B9C` |
+| `nav-lembut` | `#E5BDC3` | `#E5BDC3` |
+| `nav-panel` | `#5F1D2A` | `#5F1D2A` |
+
+**Merah BMI dan `bahaya`.** `primer` BMI (`#A31D35`, merah anggur) dan `bahaya` (`#B42332`) hanya berbeda 1.16:1 dalam terang-gelap; pembedanya rona dan aturan yang sudah ada: tombol bahaya selalu lewat dialog konfirmasi dan berlabel kata kerja, dan status selalu punya label teks (aturan 3).
+
+### Verifikasi kontras BMI, mode terang
+
+| Pasangan | Rasio | Hasil |
+|---|---:|:---:|
+| `teks #2B1A1E` / `permukaan #FFFFFF` | 16.55 | PASS |
+| `teks #2B1A1E` / `dasar #F8F4F4` | 15.16 | PASS |
+| `teks #2B1A1E` / `permukaan-2 #F4EAEB` | 14.04 | PASS |
+| `teks #2B1A1E` / `primer-lembut #FBE9EC` | 14.16 | PASS |
+| `teks-lembut #5B4246` / `permukaan #FFFFFF` | 9.08 | PASS |
+| `teks-lembut #5B4246` / `dasar #F8F4F4` | 8.32 | PASS |
+| `teks-lembut #5B4246` / `permukaan-2 #F4EAEB` | 7.70 | PASS |
+| `teks-samar #6E5559` / `permukaan #FFFFFF` | 6.76 | PASS |
+| `teks-samar #6E5559` / `dasar #F8F4F4` | 6.19 | PASS |
+| `teks-samar #6E5559` / `permukaan-2 #F4EAEB` | 5.73 | PASS |
+| `tautan #A31D35` / `permukaan #FFFFFF` | 7.54 | PASS |
+| `tautan #A31D35` / `dasar #F8F4F4` | 6.91 | PASS |
+| `tautan #A31D35` / `permukaan-2 #F4EAEB` | 6.40 | PASS |
+| `tautan #A31D35` / `primer-lembut #FBE9EC` | 6.45 | PASS |
+| `di-primer #FFFFFF` / `primer #A31D35` | 7.54 | PASS |
+| `di-primer #FFFFFF` / `primer-hover #86172B` | 9.67 | PASS |
+| `nav-teks #FBE4E8` / `nav #4A1520` | 12.23 | PASS |
+| `aksen-nav #FF8B9C` / `nav #4A1520` | 6.64 | PASS |
+| `nav #4A1520` / `nav-teks #FBE4E8` | 12.23 | PASS |
+| `nav-teks #FBE4E8` / `nav-panel #5F1D2A` | 10.24 | PASS |
+| `nav-lembut #E5BDC3` / `nav #4A1520` | 8.74 | PASS |
+| `nav-lembut #E5BDC3` / `nav-panel #5F1D2A` | 7.31 | PASS |
+| `nav-sorot #F2C66D` / `nav #4A1520` | 9.21 | PASS |
+| `nav-sorot #F2C66D` / `nav-panel #5F1D2A` | 7.71 | PASS |
+| `sukses #176B43` / `permukaan #FFFFFF` | 6.52 | PASS |
+| `warn #8A5700` / `permukaan #FFFFFF` | 6.10 | PASS |
+| `info #245FC7` / `permukaan #FFFFFF` | 5.94 | PASS |
+| `bahaya #B42332` / `permukaan #FFFFFF` | 6.51 | PASS |
+| `garis-kuat #977479` / `permukaan #FFFFFF` (3:1) | 4.13 | PASS |
+| `garis-kuat #977479` / `dasar #F8F4F4` (3:1) | 3.78 | PASS |
+| `garis-kuat #977479` / `permukaan-2 #F4EAEB` (3:1) | 3.50 | PASS |
+| `tautan #A31D35` / `permukaan #FFFFFF` (3:1) | 7.54 | PASS |
+| `aksen-nav #FF8B9C` / `nav #4A1520` (3:1) | 6.64 | PASS |
+| `aksen-nav #FF8B9C` / `nav-panel #5F1D2A` (3:1) | 5.56 | PASS |
+
+### Verifikasi kontras BMI, mode gelap
+
+| Pasangan | Rasio | Hasil |
+|---|---:|:---:|
+| `teks #F7ECEE` / `permukaan #2D1D21` | 13.89 | PASS |
+| `teks #F7ECEE` / `dasar #221619` | 15.20 | PASS |
+| `teks #F7ECEE` / `permukaan-2 #3A262B` | 12.19 | PASS |
+| `teks #F7ECEE` / `primer-lembut #40202A` | 12.47 | PASS |
+| `teks-lembut #E3CBCF` / `permukaan #2D1D21` | 10.47 | PASS |
+| `teks-lembut #E3CBCF` / `dasar #221619` | 11.46 | PASS |
+| `teks-lembut #E3CBCF` / `permukaan-2 #3A262B` | 9.19 | PASS |
+| `teks-samar #CBAFB4` / `permukaan #2D1D21` | 7.89 | PASS |
+| `teks-samar #CBAFB4` / `dasar #221619` | 8.63 | PASS |
+| `teks-samar #CBAFB4` / `permukaan-2 #3A262B` | 6.92 | PASS |
+| `tautan #FF8FA0` / `permukaan #2D1D21` | 7.40 | PASS |
+| `tautan #FF8FA0` / `dasar #221619` | 8.10 | PASS |
+| `tautan #FF8FA0` / `permukaan-2 #3A262B` | 6.49 | PASS |
+| `tautan #FF8FA0` / `primer-lembut #40202A` | 6.64 | PASS |
+| `di-primer #221619` / `primer #FF8FA0` | 8.10 | PASS |
+| `di-primer #221619` / `primer-hover #FFABB7` | 9.83 | PASS |
+| `nav-teks #FBE4E8` / `nav #4A1520` | 12.23 | PASS |
+| `aksen-nav #FF8B9C` / `nav #4A1520` | 6.64 | PASS |
+| `nav #4A1520` / `nav-teks #FBE4E8` | 12.23 | PASS |
+| `nav-teks #FBE4E8` / `nav-panel #5F1D2A` | 10.24 | PASS |
+| `nav-lembut #E5BDC3` / `nav #4A1520` | 8.74 | PASS |
+| `nav-lembut #E5BDC3` / `nav-panel #5F1D2A` | 7.31 | PASS |
+| `nav-sorot #F2C66D` / `nav #4A1520` | 9.21 | PASS |
+| `nav-sorot #F2C66D` / `nav-panel #5F1D2A` | 7.71 | PASS |
+| `sukses #65D69A` / `permukaan #2D1D21` | 8.89 | PASS |
+| `warn #F2C66D` / `permukaan #2D1D21` | 9.99 | PASS |
+| `info #8AB4FF` / `permukaan #2D1D21` | 7.68 | PASS |
+| `bahaya #FF8D96` / `permukaan #2D1D21` | 7.26 | PASS |
+| `garis-kuat #A0797F` / `permukaan #2D1D21` (3:1) | 4.23 | PASS |
+| `garis-kuat #A0797F` / `dasar #221619` (3:1) | 4.63 | PASS |
+| `garis-kuat #A0797F` / `permukaan-2 #3A262B` (3:1) | 3.71 | PASS |
+| `tautan #FF8FA0` / `permukaan #2D1D21` (3:1) | 7.40 | PASS |
+| `aksen-nav #FF8B9C` / `nav #4A1520` (3:1) | 6.64 | PASS |
+| `aksen-nav #FF8B9C` / `nav-panel #5F1D2A` (3:1) | 5.56 | PASS |

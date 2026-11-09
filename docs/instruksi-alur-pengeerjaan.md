@@ -21,7 +21,7 @@
 | Notifikasi | Lewat **DBIS, email, dan WhatsApp**. WhatsApp memakai GOWA dan mendampingi email, bukan menggantikannya: semua notifikasi email ikut dikirim ke WhatsApp bila nomor penerima diketahui (keputusan pengguna, 2026-11-07). Nomor pengirim ditentukan oleh HP yang ditautkan ke GOWA, jadi tidak tersimpan di repo. Panduan ada di [whatsapp-gowa.md](whatsapp-gowa.md). |
 | WS | Singkatan dari **Workshop**. |
 | Periode PKL | Bervariasi per peserta (tanggal masuk dan selesai berbeda-beda). |
-| Kebutuhan rutin | Pengingat ke PIC Divisi **H-14** sebelum tanggal selesai peserta, agar membuat request peserta PKL baru. |
+| Kebutuhan rutin | Pengingat ke PIC Divisi **H-30** (sebulan) sebelum tanggal selesai peserta, agar membuat request peserta PKL pengganti. Semula H-14, diubah atas permintaan klien (review 2026-11-09). |
 | Rolling dan perbantuan | Dipisah dari formulir kebutuhan. Menunggu update dari client **[DITUNDA]**. |
 
 ### 1.2 Dikerjakan di sistem ini
@@ -32,9 +32,9 @@
 4. Seleksi, jadwal interview (Zoom), dan status penerimaan
 5. Surat balasan otomatis dan fitur surat-menyurat
 6. Master Data PKL (data diri, rekening, dokumen) dan verifikasi HRD
-7. Undangan pembekalan, pencatatan kehadiran, dan status aktivasi DBIS
+7. Undangan pembekalan, ubah atau hapus sesi selama kehadiran belum dicatat, pencatatan kehadiran, dan status aktivasi DBIS
 8. Data PKL Berjalan dan Data PKL Kunci (tampilan turunan dari Master Data), plus periode cut-off
-9. Pengingat otomatis (kebutuhan rutin H-14, MOU hampir habis)
+9. Pengingat otomatis (kebutuhan rutin dan penilaian H-30, MOU hampir habis)
 10. Dashboard monitoring, audit log, dan monitoring notifikasi
 
 ### 1.3 Tidak dikerjakan di sistem ini
@@ -46,13 +46,13 @@
 | Surat pernyataan digital | Ada di DBIS |
 | Chat HR untuk siswa | Ada di DBIS. Akun instansi tidak masuk DBIS, jadi chat instansi dengan HRD ada di E-PKL (menu Chat HRD, keputusan pengguna 2026-11-03) |
 | Perhitungan dan pembayaran uang saku, pemotongan e-meterai | Belum ada aturan dan tarif **[DITUNDA]** |
-| Laporan pelanggaran untuk nurturing dan pesan siswa ke layanan HRD | Lewat DBIS (keputusan pengguna 2026-11-02) |
+| Pesan siswa ke layanan HRD | Lewat DBIS (keputusan pengguna 2026-11-02). Laporan pelanggaran dan nurturing kini dibangun di E-PKL (keputusan pengguna 2026-11-09, lihat bagian 7.7) |
 
 **Ditambahkan 2026-11-02 setelah pencocokan peran dengan dokumen workflow (keputusan pengguna):**
-- **Penilaian akhir dan sertifikat**: Divisi mengisi nilai, dengan pengingat H-14 dan setelah tanggal selesai. HRD memverifikasi atau mengembalikan, sertifikat PDF terbit, dan siswa mengunduhnya lewat tautan status.
+- **Penilaian akhir dan sertifikat**: Divisi mengisi nilai, dengan pengingat H-30 dan setelah tanggal selesai. HRD memverifikasi atau mengembalikan, sertifikat PDF terbit, dan siswa mengunduhnya lewat tautan status.
 - **Rekap absensi dan worktime**: per periode cut-off 26–25 dengan kode workflow. Worktime Senin–Jumat 7 jam dan Sabtu 5 jam, total = worktime − lost time. HRD memvalidasi rekapnya.
 - **Rolling dan perbantuan**: disetujui Divisi tertuju lalu HRD; rolling mengubah penempatan pada tanggal efektif.
-- **Pengaturan sistem dan template surat**: dikelola administrator.
+- **Pengaturan sistem**: dikelola administrator. Template surat ditanam di kode mengikuti template klien dan tidak diatur dari aplikasi (keputusan pengguna 2026-11-09).
 
 ---
 
@@ -174,9 +174,9 @@ Pola per modul backend: `routes -> controller -> service -> repository`. Aturan 
 
 | Peran | Autentikasi | Hak utama |
 |---|---|---|
-| `admin` | Akun | Kelola pengguna, peran, template, parameter (settings), lihat audit log |
-| `hrd` | Akun | Review kuota, seleksi, penempatan, master data, pembekalan, MOU, surat, monitoring |
-| `divisi` | Akun | Ajukan kebutuhan, lihat peserta divisinya sendiri di menu **Peserta divisi** (per tahap: segera selesai, sedang PKL, akan masuk, sudah selesai; hanya data kerja), ajukan dan setujui perpanjangan, usulkan rolling/perbantuan, isi nilai akhir. Data PKL (laporan Berjalan/Kunci) hanya untuk HRD dan admin (keputusan pengguna 2026-11-03) |
+| `admin` | Akun | Kelola pengguna, peran, parameter (settings), lihat audit log |
+| `hrd` | Akun | Review kuota, seleksi, penempatan, master data, pembekalan, nurturing (panggil siswa dan catat hasil), MOU, surat, monitoring |
+| `divisi` | Akun | Ajukan kebutuhan, lihat peserta divisinya sendiri di menu **Peserta divisi** (per tahap: segera selesai, sedang PKL, akan masuk, sudah selesai; hanya data kerja), ajukan dan setujui perpanjangan, usulkan rolling/perbantuan, laporkan pelanggaran untuk nurturing, isi nilai akhir. Data PKL (laporan Berjalan/Kunci) hanya untuk HRD dan admin (keputusan pengguna 2026-11-03) |
 | `pemohon` | Akun perwakilan instansi lewat **Masuk dengan Google** (atau email dan kata sandi), tanpa persetujuan HRD, lalu mengisi **identitas instansi** sekali | Guru, BKK, atau bagian kerja sama. Sebelum memakai aplikasi wajib menautkan akun ke satu sekolah/kampus (dicari dari sumber data sekolah/kampus atau diisi manual). Mendaftarkan siswa dari instansinya ke lowongan (banyak siswa, satu surat resmi). Mengunggah MOU instansinya untuk divalidasi HRD (halaman Identitas instansi). Semua akun dari instansi yang sama melihat seluruh pengajuan instansi itu di menu Pengajuan PKL, yang sekaligus memuat tab Lowongan dibuka untuk mendaftarkan siswa, dan memantau siswanya yang sedang atau sudah PKL di menu **Monitoring siswa** (absensi, izin, lost time, dan penilaian dari DBIS). Bertanya atau memberi kabar ke HRD lewat menu **Chat HRD** |
 
 Aturan:
@@ -250,7 +250,7 @@ Status `aktif` dianggap valid hanya jika hari ini berada di antara `tanggal_mula
 
 | Tabel | Kolom pokok |
 |---|---|
-| `participants` | kode_peserta (unik), application_student_id (unik), request_id, nama, school_id, nisn_nim, tempat_lahir, tanggal_lahir, alamat, phone, phone_wali, email, tanggal_masuk, tanggal_selesai, division_id, workshop_id, bank_name, no_rekening, nama_pemilik_rekening, hubungan_pemilik (`sendiri`/`orang_tua`), status, is_minor, email_verified_at |
+| `participants` | kode_peserta (unik), application_student_id (unik, kosong untuk peserta impor), request_id (kosong untuk peserta impor), nama, nama_ktp, nik (terenkripsi), school_id, major_id (boleh kosong), nisn_nim (boleh kosong), tempat_lahir, tanggal_lahir, alamat, phone, phone_wali, email, tanggal_masuk, tanggal_selesai, division_id, workshop_id, bank_name, no_rekening, nama_pemilik_rekening, hubungan_pemilik (`sendiri`/`orang_tua`), status, is_minor, email_verified_at, status_bpjs, surat_pernyataan, pic, imported_at (diisi bila peserta berasal dari impor sheet) |
 | `participant_documents` | participant_id, type (`kartu_pelajar`/`kk`/`ktp`/`bpjs_tk`), file_id, status (`diunggah`/`terverifikasi`/`ditolak`), verified_by, verified_at, note |
 | `secure_tokens` | token_hash, purpose, subject_type, subject_id, expires_at, used_at |
 | `orientation_sessions` | tanggal, waktu, lokasi, kontak_hrd, catatan |
@@ -268,13 +268,13 @@ Status peserta: `menunggu_data`, `data_lengkap`, `siap_mulai`, `aktif`, `selesai
 
 | Tabel | Kolom pokok |
 |---|---|
-| `letter_templates` | type, name, body_html, variables (jsonb), version, is_active |
+| `letter_templates` | Tidak dipakai lagi sejak 2026-11-09; dibiarkan untuk rujukan surat lama. Isi surat ada di `backend/src/config/letter-templates.js` |
 | `letter_sequences` | type, year, last_number |
 | `letters` | type, nomor, tanggal, template_id, school_id?, participant_id?, application_id?, file_id, version, status (`draft`/`diperiksa`/`disetujui`/`terkirim`), created_by, checked_by, approved_by |
 | `letter_deliveries` | letter_id, channel, recipient, sent_at, status |
 | `extension_requests` | participant_id, alasan, tanggal_selesai_baru, status, divisi_approved_by/at, hrd_approved_by/at |
 
-Jenis surat: `permohonan`, `balasan`, `pengembalian`, `keterangan_pkl`, `perpanjangan`.
+Jenis surat: `permohonan`, `balasan`, `pengembalian` (ditarik instansi), `pengembalian_pelanggaran`, `pemberhentian` (PKL dikeluarkan), `keterangan_pkl`, `perpanjangan`. Isi dan tata letaknya mengikuti dokumen "SURAT PKL" dari klien (review 2026-11-09): tujuan "Kepala Sekolah" atau "Kaprodi <jurusan>" untuk kampus, tabel bernomor, dan "Hormat Kami" dengan nama perusahaan. Surat keterangan memakai judul di tengah tanpa tujuan.
 
 ### 5.7 Sistem
 
@@ -284,6 +284,7 @@ Jenis surat: `permohonan`, `balasan`, `pengembalian`, `keterangan_pkl`, `perpanj
 | `reminder_logs` | type, entity_id, scheduled_for (date), sent_at. Constraint `UNIQUE(type, entity_id, scheduled_for)` untuk mencegah pengingat ganda |
 | `audit_logs` | entity, entity_id, action, old_value (jsonb), new_value (jsonb), reason, user_id, created_at |
 | `dbis_sync_logs` | direction, entity, entity_id, status, request, response, created_at |
+| `nurturings` | participant_id, kategori (`absensi`/`kedisiplinan`/`sikap_etika`/`k3`/`lainnya`), tanggal_kejadian, kronologi, status (`dilaporkan`/`dijadwalkan`/`selesai`/`dibatalkan`), reported_by, tanggal, waktu, lokasi, kontak_hrd, scheduled_by/at, hasil (`pembinaan`/`sp1`/`sp2`/`sp3`/`dikembalikan`), catatan, completed_by/at, cancel_reason |
 
 Index minimal: `participants(tanggal_masuk, tanggal_selesai)`, `participants(division_id)`, `application_students(status)`, `placement_requests(status)`, `mou(school_id, status)`, `notification_outbox(status)`.
 
@@ -321,6 +322,8 @@ Tabel A di dokumen workflow memakai "Menunggu Review". Itu disamakan dengan **Di
 ### 6.3 Peserta (`participants.status`)
 
 `menunggu_data` -> `data_lengkap` (setelah HRD memverifikasi data dan dokumen) -> `siap_mulai` (pembekalan hadir dan DBIS aktif) -> `aktif` (otomatis pada `tanggal_masuk`) -> `selesai` (otomatis setelah `tanggal_selesai`). Job harian menjalankan dua perubahan otomatis tersebut.
+
+HRD mengakhiri PKL sebelum waktunya dengan status `mengundurkan_diri` (tanpa surat) atau `dikembalikan` beserta jenisnya: ditarik instansi (surat pengembalian), pelanggaran (surat pengembalian yang menyebut pelanggarannya), atau dikeluarkan (surat pemberhentian). Status peserta untuk ketiga jenis tetap `dikembalikan`.
 
 `selesai`, `mengundurkan_diri`, dan `dikembalikan` adalah status akhir (keputusan pengguna, 2026-11-04): penempatan dan tanggal PKL menjadi riwayat dan tidak bisa diubah, baik langsung, lewat perpanjangan, maupun lewat rolling. Pengajuan perpanjangan atau usulan rolling dan perbantuan yang masih menunggu saat peserta berhenti tidak bisa disetujui, hanya bisa ditolak, dan rolling yang sudah disetujui tidak dijalankan job harian. Data kontak peserta tetap boleh dibetulkan.
 
@@ -406,7 +409,7 @@ Kolom tampilan: nama, asal sekolah, tanggal masuk, tanggal selesai, divisi, work
 
 ### 7.6a Pengingat otomatis (cron harian)
 
-**Kebutuhan rutin H-14.** Job berjalan tiap hari pada jam tetap (mis. 07:00 WIB):
+**Kebutuhan rutin H-30.** Jaraknya diatur `settings.reminder_days_before_end` (bawaan 30). Job berjalan tiap hari pada jam tetap (mis. 07:00 WIB):
 
 ```sql
 SELECT p.id, p.nama, p.tanggal_selesai, r.pic_user_id, r.division_id
@@ -414,16 +417,28 @@ FROM participants p
 JOIN placement_requests r ON r.id = p.request_id
 WHERE r.jenis = 'rutin'
   AND p.status IN ('siap_mulai','aktif')
-  AND p.tanggal_selesai BETWEEN CURRENT_DATE AND CURRENT_DATE + 14;
+  AND p.tanggal_selesai BETWEEN CURRENT_DATE AND CURRENT_DATE + 30;
 ```
 
-Kirim ke PIC Divisi lewat email dan DBIS (via outbox), digabung per PIC dalam satu pesan berisi daftar peserta dan tautan ke formulir kebutuhan baru. Gunakan `BETWEEN` (bukan sama dengan hari ke-14) supaya tidak terlewat jika job sempat mati, dan cegah duplikat lewat `reminder_logs`. Kebutuhan berjenis `tambahan` **tidak** diingatkan. Sistem hanya mengirim notifikasi, tidak membuat draft request otomatis.
+Kirim ke PIC Divisi lewat email dan DBIS (via outbox), digabung per PIC dalam satu pesan berisi daftar peserta dan tautan ke formulir kebutuhan baru. Gunakan `BETWEEN` (bukan sama dengan hari ke-30) supaya tidak terlewat jika job sempat mati, dan cegah duplikat lewat `reminder_logs`. Kebutuhan berjenis `tambahan` **tidak** diingatkan. Sistem hanya mengirim notifikasi, tidak membuat draft request otomatis.
 
 **MOU hampir habis.** Kirim ke HRD pada H-90, H-60, H-30 (nilai dari `settings`) **[ASUMSI]**. Peserta yang sedang aktif tetap berjalan sampai selesai meski MOU kedaluwarsa.
 
-**Pengingat penilaian H-14** diasumsikan menjadi tugas DBIS karena penilaian ada di sana **[ASUMSI]**.
+**Pengingat penilaian H-30** ke PIC Divisi memakai jarak yang sama, dan penilaian di E-PKL dibuka sejak hari itu. Pengingat kedua dikirim setelah tanggal selesai bila nilai belum ada atau perlu diperbaiki.
 
 ---
+
+### 7.7 Nurturing
+
+Keputusan pengguna 2026-11-09 (review klien butir 6 dan 12), menggantikan keputusan 2026-11-02 bahwa laporan pelanggaran lewat DBIS.
+
+1. **Laporan.** Divisi melaporkan pelanggaran peserta Aktif di divisinya; HRD juga boleh mencatat sendiri. Isi: kategori (absensi, kedisiplinan, sikap dan etika, K3, lainnya), tanggal kejadian (tidak setelah hari ini), dan kronologi. Status `dilaporkan`; HRD diberi tahu lewat email.
+2. **Panggilan.** HRD menjadwalkan tanggal, jam, tempat, dan kontak HRD. Status `dijadwalkan`; siswa menerima panggilan lewat email dan WhatsApp. Mengubah jadwal mengirim panggilan baru.
+3. **Hasil.** Setelah nurturing, HRD mencatat hasil (Pembinaan, SP 1, SP 2, SP 3, atau Dikembalikan) dan catatan untuk instansi. Status `selesai`. Surat peringatan tetap diajukan di DBIS; E-PKL hanya mencatat tingkatnya. Hasil Dikembalikan tidak mengubah status peserta: HRD melanjutkan dengan Akhiri PKL di detail peserta supaya suratnya terbuat.
+4. **Batal.** HRD bisa membatalkan laporan yang belum selesai dengan alasan; bila sudah dijadwalkan, siswa diberi tahu.
+5. **Instansi.** Monitoring siswa menampilkan nurturing yang `selesai`: tanggal panggilan, kategori, hasil, dan catatan HRD. Kronologi pelapor tidak ditampilkan ke instansi.
+
+Divisi hanya melihat nurturing peserta divisinya dan tidak bisa menjadwalkan, mencatat hasil, atau membatalkan.
 
 ## 8. Integrasi DBIS
 
@@ -471,6 +486,7 @@ Aturan:
   - Pemberitahuan di aplikasi (keputusan pengguna, 2026-11-04): toast, penanda di menu dan bilah atas, serta jumlah di judul tab, untuk HRD, admin termasuk superadmin, dan instansi. Angkanya menghitung pengirim, bukan pesan. Admin memakai `admin_read_at`, jadi membuka chat hanya mengosongkan penanda admin; centang di sisi instansi tetap mengikuti HRD.
   - Pembaruan chat memakai SSE (keputusan pengguna, 2026-11-04), bukan polling. Event hanya berisi `threadId`; browser mengambil datanya lewat GET biasa, jadi hak akses dan tanda baca tetap di satu tempat, dan tab di latar belakang tidak dihitung membaca. Stream dibaca lewat `fetch` karena `EventSource` tidak bisa mengirim header `Authorization`, dan token tidak boleh ditaruh di URL. Pengumuman disimpan di memori proses, jadi backend harus berjalan **satu proses**; bila kelak lebih dari satu, ganti dengan LISTEN/NOTIFY PostgreSQL. Proxy di depan backend tidak boleh menahan respons (`X-Accel-Buffering: no` sudah dikirim untuk nginx). Saat browser kembali online, stream langsung tersambung ulang dan data diambil sekali, supaya pesan yang terlewat tidak menunggu batas diam 60 detik.
 - **Rekap absensi untuk instansi dihapus (keputusan pengguna, 2026-11-04):** menggantikan keputusan 2026-11-03. Absensi siswa sudah ada di Monitoring siswa, jadi menu dan endpoint `GET /attendance/recap` hanya untuk HRD, admin, dan Divisi. Instansi tidak lagi melihat tabel semua siswa per periode cut-off; alamat lama `/absensi` dialihkan ke Monitoring siswa.
+- **Unduh rekap absensi untuk instansi (permintaan klien, review 2026-11-09):** Monitoring siswa mendapat tombol **Unduh rekap absensi**: berkas Excel satu periode cut-off untuk semua siswa instansi itu (`GET /my/students/rekap-absensi`), berisi kode per tanggal, jumlah per jenis kehadiran, worktime, lost time, dan total. Tabel rekap di aplikasi tetap hanya untuk HRD, admin, dan Divisi.
 - **Rencana (keputusan pengguna, 2026-11-02):** DBIS memiliki data karyawan beserta divisi dan workshopnya. Setelah tersambung, divisi dan workshop akun PIC Divisi diisi dari data karyawan itu, sehingga form kebutuhan PKL terisi otomatis. Sampai saat itu admin mengisi `users.division_id` dan `users.workshop_id` di menu Pengguna. Form kebutuhan sudah memakai kedua kolom ini, jadi sinkronisasi DBIS nanti cukup mengisi kolomnya.
 
 ---
@@ -502,8 +518,11 @@ Template email disimpan sebagai file/tabel template terpisah, bukan string di da
 | Diterima / ditolak + surat balasan | Pemohon dan siswa | Email |
 | Tautan form data diri | Siswa | Email |
 | Undangan pembekalan | Siswa | Email |
+| Perubahan jadwal dan pembatalan pembekalan | Siswa yang sudah diundang | Email |
+| Laporan nurturing baru | HRD | Email |
+| Panggilan nurturing (juga saat jadwal diubah) dan pembatalannya | Siswa | Email |
 | Status kuota (revisi/disetujui/ditolak) | PIC Divisi | Email dan DBIS |
-| Pengingat kebutuhan rutin H-14 | PIC Divisi | Email dan DBIS |
+| Pengingat kebutuhan rutin H-30 | PIC Divisi | Email dan DBIS |
 | MOU hampir habis | HRD | Email |
 | MOU diunggah instansi | HRD | Email |
 | MOU divalidasi atau ditolak (dengan alasan) | Akun instansi yang mengunggah | Email |
@@ -584,11 +603,11 @@ Kerjakan berurutan. Setiap fase dianggap selesai jika kriteria "Selesai bila" te
 
 ### Fase 7: Monitoring Data, Pengingat, dan Surat Lanjutan
 
-**Backend:** halaman/endpoint Data PKL Berjalan dan Data PKL Kunci (7.5 dan 7.6) beserta export. Job harian: ubah status `aktif`/`selesai`, pengingat H-14 kebutuhan rutin (7.6a). Surat lain: permohonan perusahaan ke sekolah, pengembalian, keterangan pelaksanaan PKL, perpanjangan (`extension_requests` dengan persetujuan Divisi dan HRD, lalu `tanggal_selesai` diperbarui dengan audit).
+**Backend:** halaman/endpoint Data PKL Berjalan dan Data PKL Kunci (7.5 dan 7.6) beserta export. Job harian: ubah status `aktif`/`selesai`, pengingat H-30 kebutuhan rutin (7.6a). Surat lain: permohonan perusahaan ke sekolah, pengembalian, keterangan pelaksanaan PKL, perpanjangan (`extension_requests` dengan persetujuan Divisi dan HRD, lalu `tanggal_selesai` diperbarui dengan audit).
 
 **Frontend:** tabel PKL Berjalan dan PKL Kunci dengan filter dan export, formulir perpanjangan, daftar surat.
 
-**Selesai bila:** unit test cut-off lulus, pengingat H-14 tidak mengirim ganda, perpanjangan mengubah tanggal selesai dan tercatat di audit log.
+**Selesai bila:** unit test cut-off lulus, pengingat H-30 tidak mengirim ganda, perpanjangan mengubah tanggal selesai dan tercatat di audit log.
 
 ### Fase 8: Dashboard dan Hardening
 
@@ -621,7 +640,7 @@ Semua di bawah `/api/v1`. `(P)` berarti publik tanpa login, `(T)` berarti memaka
 | Pendaftaran | `POST /applications` (pemohon, instansi dari akun), `GET /applications`, `GET /applications/:id` |
 | Seleksi | `POST /application-students/:id/interviews`, `PATCH /interviews/:id`, `POST /application-students/:id/accept`, `/reject` |
 | Peserta | `GET /participants`, `GET/PATCH /participants/:id`, `GET/POST /public/participant-form/:token` (T), `POST /participants/:id/documents/:type/verify`, `GET /files/:id` |
-| Pembekalan | `POST /orientations`, `POST /orientations/:id/invite`, `PATCH /orientations/:id/attendance`, `PATCH /participants/:id/dbis-activation`, `GET /dbis/export`, `POST /dbis/import` |
+| Pembekalan | `POST /orientations`, `PATCH /orientations/:id`, `DELETE /orientations/:id`, `POST /orientations/:id/invite`, `PATCH /orientations/:id/attendance`, `PATCH /participants/:id/dbis-activation`, `GET /dbis/export`, `POST /dbis/import` |
 | Laporan | `GET /reports/pkl-berjalan?year=`, `GET /reports/pkl-kunci?period=YYYY-MM`, parameter `format=csv\|xlsx` |
 | Surat | `GET /letter-templates`, `POST /letters/generate`, `GET /letters`, `POST /letters/:id/approve`, `POST /letters/:id/send`, `POST /extension-requests`, `POST /extension-requests/:id/approve` |
 | Sistem | `GET /dashboard/summary`, `GET /notifications/outbox`, `POST /notifications/:id/retry`, `GET /audit-logs` |
@@ -653,7 +672,7 @@ Peserta sering berusia di bawah 18 tahun dan datanya mencakup KK, KTP, dan reken
 - Logika kuota dan konkurensi penerimaan
 - Fungsi cut-off 26-25 (kasus pergantian bulan dan tahun)
 - Query PKL Berjalan lintas tahun dan PKL Kunci
-- Pengingat H-14: tepat sasaran, tidak ganda, tidak mengirim kebutuhan `tambahan`
+- Pengingat H-30: tepat sasaran, tidak ganda, tidak mengirim kebutuhan `tambahan`
 - Hak akses per peran dan scoping data (Divisi dan sekolah tidak bisa melihat data pihak lain)
 - Validasi rekening (e-wallet ditolak) dan validasi jurusan
 
@@ -686,12 +705,12 @@ Peserta sering berusia di bawah 18 tahun dan datanya mencakup KK, KTP, dan reken
 | A10 | Masa simpan data pribadi | Parameter disiapkan, belum ada job penghapusan | Legal / HRD |
 | A11 | MOU kedaluwarsa saat peserta aktif | Peserta lanjut sampai selesai, HRD menerima peringatan H-90/60/30 | HRD |
 | A12 | Verifikasi email siswa | Dianggap terverifikasi saat tautan data diri dipakai, saat kata sandi akun dibuat lewat tautan email, atau saat masuk dengan Google | HRD |
-| A13 | Pengingat penilaian H-14 | Tanggung jawab DBIS | Tim DBIS |
+| A13 | Pengingat penilaian H-30 | Dikirim E-PKL ke PIC Divisi (penilaian akhir diisi di E-PKL) | Selesai |
 | A14 | Dokumen wajib/opsional | Wajib: kartu pelajar, KK. Opsional: KTP, BPJS TK (diatur di `settings`) | HRD / Legal |
 | A15 | Jumlah pelamar melebihi kuota | Boleh, yang dibatasi adalah penerimaan | HRD |
 | A16 | Rolling dan perbantuan | Ditunda, tidak ada tabel/endpoint pada fase ini | Client |
 | A17 | Format nomor surat resmi | Dapat diatur lewat `settings` | HRD |
-| A18 | Alur pelanggaran dan nurturing (Divisi melaporkan pelanggaran) | Belum dibangun, tidak ada di fase 0-8 | HRD |
+| A18 | Alur pelanggaran dan nurturing (Divisi melaporkan pelanggaran) | Dibangun di E-PKL (keputusan pengguna 2026-11-09, bagian 7.7) | Selesai |
 
 ### Hal yang belum diatur di workflow (catat untuk pembahasan berikutnya)
 

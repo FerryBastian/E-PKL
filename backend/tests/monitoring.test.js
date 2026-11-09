@@ -121,8 +121,8 @@ describe('pengingat kebutuhan rutin H-14', () => {
     const ctx = await base();
     const tambahan = await ctx.quota('tambahan');
     await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, 5), nama: 'Rutin 5 hari' });
-    await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, 14), nama: 'Rutin 14 hari', status: 'siap_mulai' });
-    await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, 15), nama: 'Rutin 15 hari' });
+    await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, 30), nama: 'Rutin 30 hari', status: 'siap_mulai' });
+    await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, 31), nama: 'Rutin 31 hari' });
     await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, 5), nama: 'Tambahan', request: tambahan });
     await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, 5), nama: 'Belum siap', status: 'data_lengkap' });
 
@@ -132,8 +132,8 @@ describe('pengingat kebutuhan rutin H-14', () => {
     const email = rows.find((r) => r.channel === 'email');
     expect(email.subject).toBe('2 peserta PKL di Produksi segera selesai');
     expect(email.body).toContain('Rutin 5 hari');
-    expect(email.body).toContain('Rutin 14 hari');
-    expect(email.body).not.toMatch(/Rutin 15 hari|Tambahan|Belum siap/);
+    expect(email.body).toContain('Rutin 30 hari');
+    expect(email.body).not.toMatch(/Rutin 31 hari|Tambahan|Belum siap/);
     expect(email.body).toContain('/kebutuhan/baru');
 
     expect(await sendRoutineReminders(T)).toEqual({ reminded: 0 });
@@ -265,13 +265,30 @@ describe('surat lanjutan dan akhiri PKL', () => {
     const a = await ctx.participant({ masuk: addDays(T, -10), selesai: addDays(T, 30) });
     const b = await ctx.participant({ masuk: addDays(T, -10), selesai: addDays(T, 30) });
     const end = (p, body) => api().post(`/api/v1/participants/${p.id}/end`).set(auth(ctx.hrd.token)).send(body);
-    expect((await end(a, { status: 'dikembalikan' })).status).toBe(400);
-    expect((await end(a, { status: 'dikembalikan', alasan: 'Melanggar tata tertib berulang.' })).body.data.status).toBe('dikembalikan');
-    expect((await prisma.letter.findFirst({ where: { participantId: a.id } }))).toMatchObject({ type: 'pengembalian', status: 'draft' });
+    expect((await end(a, { status: 'dikembalikan', jenis: 'pelanggaran' })).status).toBe(400);
+    const noKind = await end(a, { status: 'dikembalikan', alasan: 'Melanggar tata tertib berulang.' });
+    expect(noKind.body.error.details[0].field).toBe('jenis');
+    expect((await end(a, { status: 'dikembalikan', jenis: 'pelanggaran', alasan: 'Melanggar tata tertib berulang.' })).body.data.status).toBe('dikembalikan');
+    expect((await prisma.letter.findFirst({ where: { participantId: a.id } }))).toMatchObject({ type: 'pengembalian_pelanggaran', status: 'draft' });
     expect((await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: a.id, action: 'status' } })).reason).toBe('Melanggar tata tertib berulang.');
     expect((await end(a, { status: 'mengundurkan_diri', alasan: 'x' })).status).toBe(409);
     await end(b, { status: 'mengundurkan_diri', alasan: 'Pindah sekolah.' });
     expect(await prisma.letter.count({ where: { participantId: b.id } })).toBe(0);
+  });
+
+  it('jenis pengembalian menentukan suratnya: ditarik instansi atau dikeluarkan', async () => {
+    const ctx = await base();
+    const end = (p, body) => api().post(`/api/v1/participants/${p.id}/end`).set(auth(ctx.hrd.token)).send(body);
+    const ditarik = await ctx.participant({ masuk: addDays(T, -10), selesai: addDays(T, 30) });
+    const keluar = await ctx.participant({ masuk: addDays(T, -10), selesai: addDays(T, 30) });
+    await end(ditarik, { status: 'dikembalikan', jenis: 'ditarik_instansi', alasan: 'Ditarik sekolah untuk ujian.' });
+    await end(keluar, { status: 'dikembalikan', jenis: 'dikeluarkan', alasan: 'Tidak hadir dua minggu tanpa keterangan.' });
+    expect((await prisma.letter.findFirst({ where: { participantId: ditarik.id } })).type).toBe('pengembalian');
+    const letter = await prisma.letter.findFirst({ where: { participantId: keluar.id } });
+    expect(letter).toMatchObject({ type: 'pemberhentian', status: 'draft' });
+    expect(letter.nomor).toMatch(/^001\/PBH\//);
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: keluar.id, action: 'status' } });
+    expect(log.newValue).toEqual({ status: 'dikembalikan', jenis: 'dikeluarkan' });
   });
 
   it('nomor surat tidak bentrok antarjenis, dengan atau tanpa {jenis} di format', async () => {

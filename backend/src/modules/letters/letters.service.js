@@ -1,7 +1,7 @@
-import { defaultLetterTemplates } from '../../config/letter-templates.js';
+import { letterTemplates } from '../../config/letter-templates.js';
 import { AppError } from '../../utils/app-error.js';
 import { today } from '../../utils/dates.js';
-import { nextSequence } from '../../utils/document-number.js';
+import { nextCompanySequence } from '../../utils/document-number.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import { prisma } from '../../config/prisma.js';
@@ -13,59 +13,66 @@ import * as schools from '../schools/schools.repository.js';
 import * as files from '../files/files.service.js';
 import * as settings from '../references/settings.service.js';
 import { renderLetterPdf } from './letters.pdf.js';
+import * as companies from '../companies/companies.service.js';
 import * as repository from './letters.repository.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-const longDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+export const letterDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   .format(new Date(`${value}T00:00:00Z`));
 
-const TYPE_CODES = { balasan: 'BLS', permohonan: 'PMH', keterangan_pkl: 'KET', pengembalian: 'PGB', perpanjangan: 'PPJ' };
+const TYPE_CODES = {
+  balasan: 'BLS', permohonan: 'PMH', keterangan_pkl: 'KET', pengembalian: 'PGB', pengembalian_pelanggaran: 'PGL', pemberhentian: 'PBH', perpanjangan: 'PPJ',
+};
 
 // Nomor surat resmi mengikuti settings.letter_number_format (A17). Jika format memuat {jenis}, urutan dihitung per
 // jenis per tahun; jika tidak, semua jenis memakai satu urutan bersama supaya nomor tidak bentrok antarjenis.
 export async function nextLetterNumber(tx, type, date = today()) {
   const year = Number(date.slice(0, 4));
   const format = await settings.get('letter_number_format', tx);
-  const number = await nextSequence(tx, format.includes('{jenis}') ? `SURAT-${type}` : 'SURAT', year);
+  const number = await nextCompanySequence(tx, format.includes('{jenis}') ? `SURAT-${type}` : 'SURAT', year);
+  const { namaSingkat } = await companies.letterProfile(tx);
   return format
     .replaceAll('{nomor}', String(number).padStart(3, '0'))
+    .replaceAll('{perusahaan}', namaSingkat)
     .replaceAll('{jenis}', TYPE_CODES[type])
     .replaceAll('{bulan_romawi}', ROMAN[Number(date.slice(5, 7)) - 1])
     .replaceAll('{tahun}', String(year));
 }
 
-async function templateFor(type, tx) {
-  const stored = await repository.findActiveTemplate(type, tx);
-  if (stored) return stored;
-  if (!defaultLetterTemplates[type]) throw new Error(`No letter template for type ${type}`);
-  return { id: null, ...defaultLetterTemplates[type] };
+// Tujuan surat mengikuti template klien: "Kepala Sekolah" untuk sekolah, "Kaprodi <jurusan>" untuk kampus.
+export function kepadaFor(school, jurusan = null) {
+  if (!school) return null;
+  const campus = ['universitas', 'politeknik'].includes(school.type);
+  return [campus ? (jurusan ? `Kaprodi ${jurusan}` : 'Ketua Program Studi') : 'Kepala Sekolah', school.name];
 }
 
-function fill(text, values) {
-  return text.replace(/\{\{(\w+)\}\}/g, (match, key) => (values[key] === undefined ? match : String(values[key])));
-}
-
-// Membuat surat (nomor, PDF, file, baris letters) di dalam transaksi pemanggil. Status awal `disetujui`
-// karena surat otomatis tidak melewati pemeriksaan manual; pemanggil menandai `terkirim` setelah email masuk antrean.
+// Membuat surat (nomor, PDF, file, baris letters) di dalam transaksi pemanggil dari template di config/letter-templates.js.
+// `data` berisi isian khusus jenis surat; nama perusahaan, instansi, dan penanda tangan diisi di sini. Status awal
+// `disetujui` karena surat otomatis tidak melewati pemeriksaan manual; pemanggil menandai `terkirim` setelah email masuk antrean.
 export async function generate(tx, {
-  type, values, table, kepada, schoolId = null, participantId = null, applicationId = null, createdBy = null, status = 'disetujui',
+  type, data = {}, jurusan = null, schoolId = null, participantId = null, applicationId = null, createdBy = null, status = 'disetujui',
 }) {
-  const template = await templateFor(type, tx);
+  const template = letterTemplates[type];
+  if (!template) throw new Error(`No letter template for type ${type}`);
   const date = today();
   const nomor = await nextLetterNumber(tx, type, date);
-  const company = await settings.get('company_profile', tx);
-  const paragraphs = template.body.split(/\n{2,}/).map((p) => (p.trim() === '{{tabel_peserta}}' ? { table } : fill(p.trim(), values)));
-  const pdf = await renderLetterPdf({ company, nomor, tanggal: longDate(date), perihal: template.perihal, kepada, paragraphs });
+  const company = await companies.letterProfile(tx);
+  const school = schoolId ? await tx.school.findUnique({ where: { id: schoolId }, select: { name: true, type: true } }) : null;
+  const values = { perusahaan: company.name, instansi: school?.name, penandaTangan: company.signerName, jabatan: company.signerTitle, ...data };
+  const pdf = await renderLetterPdf({
+    company, nomor, tanggal: letterDate(date), perihal: template.perihal, title: template.title ?? null,
+    kepada: template.kepada === false ? null : kepadaFor(school, jurusan), paragraphs: template.body(values),
+  });
   const safeName = nomor.replace(/[^\w.-]+/g, '-');
   const file = await files.storeGenerated({ buffer: pdf, originalName: `Surat-${type}-${safeName}.pdf`, mime: 'application/pdf', ext: 'pdf', category: 'surat', uploadedBy: createdBy }, tx);
   return repository.create({
-    type, nomor, tanggal: date, templateId: template.id, schoolId, participantId, applicationId, fileId: file.id, status, createdBy,
+    type, nomor, tanggal: date, templateId: null, schoolId, participantId, applicationId, fileId: file.id, status, createdBy,
     approvedBy: status === 'disetujui' ? createdBy : null,
   }, tx);
 }
 
 export async function recordDeliveries(tx, letterId, outboxRows) {
-  for (const row of outboxRows) await repository.addDelivery({ letterId, channel: 'email', recipient: row.recipient, outboxId: row.id }, tx);
+  for (const row of outboxRows.filter(Boolean)) await repository.addDelivery({ letterId, channel: 'email', recipient: row.recipient, outboxId: row.id }, tx);
   await repository.setStatus(letterId, 'terkirim', tx);
 }
 
@@ -113,13 +120,10 @@ export const forParticipant = async (participantId) => Promise.all((await reposi
 
 const PERIHAL = {
   permohonan: 'Permohonan peserta PKL', balasan: 'Surat balasan PKL', pengembalian: 'Pengembalian peserta PKL',
+  pengembalian_pelanggaran: 'Pengembalian peserta PKL', pemberhentian: 'Pemberhentian peserta PKL',
   keterangan_pkl: 'Keterangan pelaksanaan PKL', perpanjangan: 'Perpanjangan masa PKL',
 };
-const period = (start, end) => `${longDate(start)} sampai ${longDate(end)}`;
-export const participantTable = (p) => [
-  ['Nama', p.nama], ['NISN/NIM', p.nisnNim], ['Jurusan', p.major.name], ['Kode peserta', p.kodePeserta],
-  ['Penempatan', [p.division.name, p.workshop?.name].filter(Boolean).join(', ')], ['Periode PKL', period(p.tanggalMasuk, p.tanggalSelesai)],
-];
+const placement = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(', ');
 
 // Surat yang dibuat HRD dari halaman Surat atau detail peserta; mulai sebagai draft dan harus disetujui sebelum dikirim.
 export async function generateManual(body, user) {
@@ -130,12 +134,12 @@ export async function generateManual(body, user) {
       if (!school) throw new AppError('Sekolah tidak ditemukan.', 404, 'NOT_FOUND');
       if (!quota || !['disetujui', 'dibuka'].includes(quota.status)) throw new AppError('Pilih kuota yang sudah disetujui atau dibuka.', 409, 'INVALID_STATE');
       return generate(tx, {
-        type: 'permohonan', status: 'draft', schoolId: school.id, createdBy: user.id, kepada: [`Kepala ${school.name}`],
-        values: { sekolah: school.name, batas: quota.batasPendaftaran ? longDate(quota.batasPendaftaran) : 'batas yang diumumkan di portal' },
-        table: [
-          ['Penempatan', [quota.division.name, quota.workshop?.name].filter(Boolean).join(', ')], ['Jurusan', quota.majors.map((m) => m.name).join(', ')],
-          ['Jumlah peserta', `${quota.jumlah} orang`], ['Periode PKL', period(quota.periodeMulai, quota.periodeSelesai)],
-        ],
+        type: 'permohonan', status: 'draft', schoolId: school.id, createdBy: user.id,
+        data: {
+          batas: quota.batasPendaftaran ? letterDate(quota.batasPendaftaran) : 'batas yang diumumkan di portal',
+          mulai: letterDate(quota.periodeMulai), selesai: letterDate(quota.periodeSelesai),
+          kebutuhan: [{ divisi: placement(quota), jumlah: `${quota.jumlah} orang`, jurusan: quota.majors.map((m) => m.name).join(', ') }],
+        },
       });
     }
     const participant = await participants.findById(body.participantId, tx);
@@ -143,7 +147,7 @@ export async function generateManual(body, user) {
     if (!['aktif', 'selesai'].includes(participant.status)) throw new AppError('Surat keterangan hanya untuk peserta berstatus Aktif atau Selesai.', 409, 'INVALID_STATE');
     return generate(tx, {
       type: 'keterangan_pkl', status: 'draft', schoolId: participant.schoolId, participantId: participant.id, createdBy: user.id,
-      kepada: [`Kepala ${participant.school.name}`], values: { sekolah: participant.school.name }, table: participantTable(participant),
+      data: { nama: participant.nama, divisi: placement(participant), mulai: letterDate(participant.tanggalMasuk), selesai: letterDate(participant.tanggalSelesai) },
     });
   });
   return get(letter.id);
@@ -165,8 +169,9 @@ async function recipientsFor(letter, tx) {
   const school = letter.schoolId ? await schools.findActiveById(letter.schoolId, tx) : null;
   if (letter.participantId) {
     const participant = await participants.findById(letter.participantId, tx);
-    list.push({ email: participant.email, name: participant.nama });
-    const contact = school?.contactEmail ?? (await repository.applicationContact(participant.applicationStudentId, tx));
+    if (participant.email) list.push({ email: participant.email, name: participant.nama });
+    // Peserta hasil impor tidak punya pengajuan; kontaknya hanya dari data sekolah.
+    const contact = school?.contactEmail ?? (participant.applicationStudentId ? await repository.applicationContact(participant.applicationStudentId, tx) : null);
     if (contact) list.push({ email: contact, name: school?.contactName ?? school?.name ?? 'Bapak/Ibu' });
   } else if (school?.contactEmail) {
     list.push({ email: school.contactEmail, name: school.contactName ?? school.name });

@@ -201,8 +201,8 @@ describe('penerimaan', () => {
       nomor.push((await accept(ctx, s.id)).body.data.letters[0].nomor);
     }
     const [lama, tengah, baru] = nomor;
-    await prisma.letter.update({ where: { nomor: lama }, data: { status: 'disetujui' } });
-    await prisma.letter.update({ where: { nomor: tengah }, data: { status: 'draft' } });
+    await prisma.letter.updateMany({ where: { nomor: lama }, data: { status: 'disetujui' } });
+    await prisma.letter.updateMany({ where: { nomor: tengah }, data: { status: 'draft' } });
 
     const list = async (query) => (await api().get(`/api/v1/letters?${query}`).set(auth(ctx.hrd.token))).body.data.map((l) => l.nomor);
     expect(await list('sort=antrean')).toEqual([tengah, lama, baru]);

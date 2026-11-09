@@ -4,6 +4,10 @@ let accessToken = null;
 let refreshSession = null;
 
 export const setAccessToken = (token) => { accessToken = token; };
+// Perusahaan aktif pilihan superadmin (docs/multi-perusahaan.md), dikirim sebagai header X-Company. HRD dan Divisi tidak
+// memakainya karena perusahaannya ditentukan akunnya.
+let companyKode = null;
+export const setCompanyHeader = (kode) => { companyKode = kode; };
 // Dipasang oleh store auth: dipanggil sekali saat API membalas 401, mengembalikan true jika sesi berhasil diperbarui.
 export const setRefreshHandler = (handler) => { refreshSession = handler; };
 
@@ -24,6 +28,7 @@ async function request(path, options = {}, canRetry = true) {
   const headers = {
     ...(isForm || fetchOptions.body === undefined ? {} : { 'Content-Type': 'application/json' }),
     ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    ...(companyKode ? { 'X-Company': companyKode } : {}),
     ...(fetchOptions.headers || {}),
   };
   const body = isForm || typeof fetchOptions.body === 'string' || fetchOptions.body === undefined

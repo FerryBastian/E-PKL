@@ -3,6 +3,8 @@ import { toDateString } from '../../utils/dates.js';
 
 const include = {
   school: { select: { id: true, name: true } },
+  // Akun instansi melihat pengajuan ke kedua perusahaan; perusahaannya ditandai di daftar (docs/multi-perusahaan.md).
+  company: { select: { kode: true, namaSingkat: true, tema: true } },
   request: {
     select: {
       id: true, nomor: true, periodeMulai: true, periodeSelesai: true,

@@ -17,14 +17,17 @@ import TextInput from './TextInput.vue';
 // MOU instansi di halaman Identitas instansi (keputusan pengguna 2026-11-02): instansi mengunggah MOU yang sudah
 // ditandatangani beserta nomor dan masa berlakunya, lalu HRD memvalidasi atau menolak dengan alasan. Selama satu MOU
 // menunggu pemeriksaan, form unggah disembunyikan; setelah ditolak, form tampil lagi untuk unggah ulang.
+// Satu bagian per perusahaan (docs/multi-perusahaan.md): MOU adalah hubungan instansi dengan DTECH atau BMI.
+const props = defineProps({ company: { type: Object, required: true } });
 const toast = useToastStore();
 const formId = useId();
+const titleId = useId();
 const state = ref({ status: 'loading', items: [], mouAktif: false, menunggu: false });
 
 async function load() {
   state.value = { ...state.value, status: 'loading' };
   try {
-    state.value = { status: 'ready', ...(await getMyMou()) };
+    state.value = { status: 'ready', ...(await getMyMou(props.company.kode)) };
   } catch {
     state.value = { ...state.value, status: 'error' };
   }
@@ -49,7 +52,7 @@ async function submit() {
   formError.value = '';
   saving.value = true;
   try {
-    await submitMyMou({ ...form, nomor: form.nomor.trim() });
+    await submitMyMou({ ...form, nomor: form.nomor.trim() }, props.company.kode);
     toast.success('MOU dikirim ke HRD. Anda menerima email setelah HRD memeriksanya.');
     Object.assign(form, { fileId: null, nomor: '', tanggalMulai: '', tanggalBerakhir: '' });
     formOpen.value = false;
@@ -67,18 +70,18 @@ const files = useFilePreviewStore();
 
 <template>
   <section
-    aria-labelledby="judul-mou-instansi"
+    :aria-labelledby="titleId"
     class="flex flex-col rounded-lg border border-garis bg-permukaan"
   >
     <div class="flex flex-col gap-1 border-b border-garis px-5 py-4 md:px-8">
       <h2
-        id="judul-mou-instansi"
+        :id="titleId"
         class="text-lg font-semibold"
       >
-        MOU dengan perusahaan
+        MOU dengan {{ company.namaSingkat }}
       </h2>
       <p class="text-sm text-teks-lembut">
-        Siswa bisa didaftarkan kapan saja. Peserta baru bisa diterima setelah MOU instansi ini divalidasi HRD.
+        Siswa bisa didaftarkan ke lowongan {{ company.namaSingkat }} kapan saja. Peserta baru bisa diterima setelah MOU dengan {{ company.namaSingkat }} divalidasi HRD-nya.
       </p>
     </div>
 

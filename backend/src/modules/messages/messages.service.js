@@ -1,10 +1,16 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
+import { defaultCompanyId } from '../companies/companies.service.js';
+import { currentCompanyId } from '../../utils/company-context.js';
 import { AppError } from '../../utils/app-error.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import * as audit from '../audit/audit.service.js';
 import { CHAT_EXTRA_MIMES, purge as purgeFile, store as storeFile } from '../files/files.service.js';
+
+// Chat akun instansi: satu percakapan per instansi per perusahaan (docs/multi-perusahaan.md). Perusahaannya dipilih di
+// halaman Chat HRD (header X-Company); tanpa pilihan, perusahaan pertama.
+const myThreadKey = async (user, db) => ({ schoolId_companyId: { schoolId: user.schoolId, companyId: currentCompanyId() ?? await defaultCompanyId(db) } });
 import * as events from './messages.events.js';
 
 // Chat instansi dengan HRD (keputusan pengguna 2026-11-03): satu percakapan berkelanjutan per instansi, tanpa topik atau
@@ -102,7 +108,7 @@ export function subscribe(user, listener) {
 // Chat milik instansi akun ini. Sebelum pesan pertama, percakapan belum ada: dikembalikan kosong dengan id null.
 export async function mine(user) {
   requireSchool(user);
-  const row = await prisma.messageThread.findUnique({ where: { schoolId: user.schoolId }, include: detailInclude });
+  const row = await prisma.messageThread.findUnique({ where: await myThreadKey(user), include: detailInclude });
   if (row) return markRead(row, 'instansiReadAt');
   return { id: null, status: null, school: await prisma.school.findUnique({ where: { id: user.schoolId }, ...school }), handler: null, messages: [] };
 }
@@ -111,11 +117,12 @@ export async function send(isi, user, upload) {
   requireSchool(user);
   requireContent(isi, upload);
   return prisma.$transaction(async (tx) => {
-    const before = await tx.messageThread.findUnique({ where: { schoolId: user.schoolId } });
+    const key = await myThreadKey(user, tx);
+    const before = await tx.messageThread.findUnique({ where: key });
     const now = new Date();
     const thread = before
       ? await tx.messageThread.update({ where: { id: before.id }, data: { status: 'menunggu_hrd', lastMessageAt: now } })
-      : await tx.messageThread.create({ data: { schoolId: user.schoolId, lastMessageAt: now, createdAt: now } });
+      : await tx.messageThread.create({ data: { ...key.schoolId_companyId, lastMessageAt: now, createdAt: now } });
     await tx.message.create({ data: { threadId: thread.id, authorId: user.id, isi, fileId: await storeAttachment(upload, user, tx), createdAt: now } });
     if (!before) await audit.log(tx, { entity: 'message_threads', entityId: thread.id, action: 'create', newValue: { schoolId: thread.schoolId }, userId: user.id });
     return tx.messageThread.findUnique({ where: { id: thread.id }, include: detailInclude });
@@ -168,7 +175,7 @@ export async function removeMessage(id, user) {
 const threadKeys = { id: true, schoolId: true };
 export async function signalMyTyping(user, active) {
   requireSchool(user);
-  const thread = await prisma.messageThread.findUnique({ where: { schoolId: user.schoolId }, select: threadKeys });
+  const thread = await prisma.messageThread.findUnique({ where: await myThreadKey(user), select: threadKeys });
   if (thread) events.publishTyping(thread, user, active);
 }
 export async function signalThreadTyping(id, user, active) {

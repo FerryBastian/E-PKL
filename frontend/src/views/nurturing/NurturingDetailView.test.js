@@ -1,0 +1,70 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { reactive } from 'vue';
+import { completeNurturing, getNurturing } from '../../api/nurturings';
+import { useAuthStore } from '../../stores/auth';
+import NurturingDetailView from './NurturingDetailView.vue';
+
+const route = reactive({ name: 'nurturing-detail', params: { id: '5' }, query: {} });
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('../../api/nurturings');
+
+const nurturing = (patch = {}) => ({
+  id: 5, status: 'dilaporkan', kategori: 'absensi', tanggalKejadian: '2026-11-02', kronologi: 'Tidak hadir tiga hari.', createdAt: '2026-11-03T01:00:00.000Z',
+  tanggal: null, waktu: null, lokasi: null, kontakHrd: null, hasil: null, catatan: null, cancelReason: null,
+  reporter: { id: 2, name: 'PIC Produksi', role: 'divisi' }, completer: null,
+  participant: { id: 9, nama: 'Andi', kodePeserta: 'PKL-2026-0009', status: 'aktif', school: { name: 'SMK Contoh' }, division: { name: 'Produksi' }, workshop: null },
+  ...patch,
+});
+const open = async (role) => {
+  setActivePinia(createPinia());
+  useAuthStore().user = { id: 1, name: 'Akun', role, division: role === 'divisi' ? { id: 3, name: 'Produksi' } : null };
+  const wrapper = mount(NurturingDetailView, { attachTo: document.body, global: { stubs: { RouterLink: { props: ['to'], template: '<a><slot /></a>' } } } });
+  await flushPromises();
+  return wrapper;
+};
+const buttons = (wrapper) => wrapper.findAll('button').map((b) => b.text()).filter(Boolean);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  HTMLDialogElement.prototype.showModal = vi.fn(function show() { this.open = true; });
+  HTMLDialogElement.prototype.close = vi.fn(function hide() { this.open = false; });
+});
+
+describe('detail nurturing', () => {
+  it('HRD menjadwalkan laporan baru; Divisi hanya membaca', async () => {
+    getNurturing.mockResolvedValue(nurturing());
+    expect(buttons(await open('hrd'))).toEqual(expect.arrayContaining(['Jadwalkan panggilan', 'Batalkan laporan']));
+    const divisi = await open('divisi');
+    expect(buttons(divisi)).not.toContain('Jadwalkan panggilan');
+    expect(divisi.text()).toContain('Menunggu HRD menjadwalkan panggilan siswa.');
+  });
+
+  it('mencatat hasil wajib memilih hasil, lalu mengirim hasil dan catatan', async () => {
+    getNurturing.mockResolvedValue(nurturing({ status: 'dijadwalkan', tanggal: '2026-11-12', waktu: '09:00', lokasi: 'Ruang HRD', kontakHrd: 'Bu Ani' }));
+    completeNurturing.mockRejectedValueOnce(Object.assign(new Error('Periksa kembali isian Anda.'), { details: [{ field: 'hasil', message: 'Pilih hasil nurturing.' }] }));
+    const wrapper = await open('hrd');
+    expect(buttons(wrapper)).toEqual(expect.arrayContaining(['Catat hasil', 'Ubah jadwal']));
+    await wrapper.findAll('button').find((b) => b.text() === 'Catat hasil').trigger('click');
+    const form = wrapper.findAll('dialog form').find((f) => f.text().includes('Catatan untuk instansi'));
+    await form.find('textarea').setValue('Sudah dibina.');
+    await form.trigger('submit');
+    await flushPromises();
+    expect(form.text()).toContain('Pilih hasil nurturing.');
+
+    completeNurturing.mockResolvedValueOnce(nurturing({ status: 'selesai', hasil: 'sp1', catatan: 'Sudah dibina.' }));
+    await form.find('input[value="sp1"]').setValue(true);
+    await form.trigger('submit');
+    await flushPromises();
+    expect(completeNurturing).toHaveBeenLastCalledWith(5, { hasil: 'sp1', catatan: 'Sudah dibina.' });
+    expect(wrapper.text()).toContain('SP 1');
+  });
+
+  it('hasil Dikembalikan mengarahkan HRD ke Akhiri PKL selama peserta masih Aktif', async () => {
+    getNurturing.mockResolvedValue(nurturing({ status: 'selesai', hasil: 'dikembalikan', catatan: 'Pelanggaran berulang.', tanggal: '2026-11-12', waktu: '09:00', lokasi: 'Ruang HRD', kontakHrd: 'Bu Ani', completer: { name: 'HRD' }, completedAt: '2026-11-12T03:00:00.000Z' }));
+    const wrapper = await open('hrd');
+    expect(wrapper.text()).toContain('lalu pilih Akhiri PKL');
+    expect(buttons(wrapper)).not.toContain('Catat hasil');
+  });
+});

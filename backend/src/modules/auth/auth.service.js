@@ -9,6 +9,7 @@ import * as audit from '../audit/audit.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as settings from '../references/settings.service.js';
 import * as users from '../users/users.repository.js';
+import * as companies from '../companies/companies.service.js';
 import * as repository from './auth.repository.js';
 
 // Permintaan refresh yang datang bersamaan (dua tab) memakai token lama yang baru saja dirotasi.
@@ -35,7 +36,9 @@ async function profileFor(userId, actor, db) {
   if (!profile) return null;
   const owner = actor ?? profile;
   const roleSwitch = canSwitchAccounts(owner) ? { actor: { id: owner.id, name: owner.name }, active: Boolean(actor) } : null;
-  return { ...users.toProfile(profile), roleSwitch };
+  // Superadmin memilih perusahaan aktif sendiri, jadi daftar perusahaannya ikut di setiap profil (docs/multi-perusahaan.md).
+  const extra = profile.role === 'admin' ? { companies: await companies.listActive() } : {};
+  return { ...users.toProfile(profile), roleSwitch, ...extra };
 }
 
 async function issueSession(user, meta, db, actor = null) {
@@ -91,10 +94,12 @@ export async function logout(rawToken) {
   if (stored && !stored.revokedAt) await repository.revokeRefreshToken(stored.id);
 }
 
-export async function me(userId, actor = null) {
+// `activeCompany`: perusahaan yang sedang dipakai (perusahaan akun, atau pilihan superadmin). Superadmin juga menerima
+// daftar perusahaan untuk pilihan di kepala aplikasi (docs/multi-perusahaan.md).
+export async function me(userId, actor = null, activeCompany = null) {
   const profile = await profileFor(userId, actor ? await users.findById(actor.id) : null);
   if (!profile) throw sessionExpired();
-  return profile;
+  return { ...profile, activeCompany };
 }
 
 // Akun demo: daftar akun yang bisa dipakai superadmin, dikelompokkan per peran. Akun pemohon baru masuk daftar setelah

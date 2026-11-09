@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { env } from '../src/config/env.js';
 import { prisma } from '../src/config/prisma.js';
@@ -107,5 +108,41 @@ describe('monitoring siswa untuk akun instansi', () => {
     const down = await api().get(`/api/v1/my/students/${own.id}/activity`).set(auth(ctx.pemohon.token));
     expect(down.status).toBe(503);
     expect(down.body.error.code).toBe('DBIS_UNAVAILABLE');
+  });
+
+  it('rekap absensi satu periode cut-off bisa diunduh sebagai Excel, hanya siswa instansinya', async () => {
+    const ctx = await setup();
+    await ctx.participant({ nama: 'Andi Aktif', masuk: addDays(T, -40), selesai: addDays(T, 60) });
+    await ctx.participant({ nama: 'Lain Sekolah', masuk: addDays(T, -40), selesai: addDays(T, 60), schoolId: ctx.otherSchool.id });
+    const download = () => api().get('/api/v1/my/students/rekap-absensi').set(auth(ctx.pemohon.token))
+      .buffer(true).parse((res, cb) => { const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks))); });
+
+    const list = await api().get('/api/v1/my/students').set(auth(ctx.pemohon.token));
+    expect(list.body.meta.periodeBerjalan).toMatch(/^\d{4}-\d{2}$/);
+    const res = await download();
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('spreadsheetml');
+    expect(res.headers['content-disposition']).toMatch(/attachment; filename="Rekap-absensi-\d{4}-\d{2}\.xlsx"/);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(res.body);
+    const sheet = book.worksheets[0];
+    const text = sheet.getSheetValues().flat().filter((v) => typeof v === 'string').join('|');
+    expect(text).toContain('SMK Pemantau');
+    expect(text).toContain('Andi Aktif');
+    expect(text).not.toContain('Lain Sekolah');
+    expect(text).toContain('Hadir');
+    expect(text).toContain('Lost time (jam)');
+
+    env.dbis.mode = 'manual';
+    const manual = await api().get('/api/v1/my/students/rekap-absensi').set(auth(ctx.pemohon.token));
+    expect(manual.status).toBe(409);
+    expect(manual.body.error.code).toBe('DBIS_NOT_CONNECTED');
+  });
+
+  it('periode tanpa siswa PKL menjawab 404 dengan pesan, bukan file kosong', async () => {
+    const ctx = await setup();
+    const res = await api().get('/api/v1/my/students/rekap-absensi?periode=2020-01').set(auth(ctx.pemohon.token));
+    expect(res.status).toBe(404);
+    expect(res.body.message).toContain('Tidak ada siswa');
   });
 });

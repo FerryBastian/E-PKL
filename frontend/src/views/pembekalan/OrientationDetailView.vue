@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { setDbisActivation } from '../../api/dbis';
-import { getOrientation, inviteParticipants, recordOrientationAttendance } from '../../api/orientations';
+import { deleteOrientation, getOrientation, inviteParticipants, recordOrientationAttendance } from '../../api/orientations';
 import { listParticipants } from '../../api/participants';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
@@ -13,8 +13,10 @@ import { buttonClasses } from '../../components/button-classes';
 import { formatDateLong, formatPeriod } from '../../lib/format';
 import { today as todayString } from '../../lib/today';
 import { useToastStore } from '../../stores/toast';
+import OrientationFormDialog from './OrientationFormDialog.vue';
 
 const route = useRoute();
+const router = useRouter();
 const toast = useToastStore();
 const id = computed(() => Number(route.params.id));
 const page = ref({ state: 'loading', session: null });
@@ -28,6 +30,32 @@ async function load() {
 watch(id, load, { immediate: true });
 const session = computed(() => page.value.session);
 const upcoming = computed(() => session.value && session.value.tanggal >= todayString());
+// Sesi bisa diubah atau dihapus selama kehadiran belum dicatat (aturan yang sama dengan backend).
+const editable = computed(() => session.value?.attendees.every((a) => a.kehadiran === 'diundang'));
+
+const editDialog = ref(false);
+function edited(updated) {
+  page.value.session = updated;
+  toast.success('Sesi pembekalan diperbarui.');
+}
+
+const deleteDialog = ref(false);
+const deleting = ref({ saving: false, error: '' });
+function openDelete() {
+  deleting.value = { saving: false, error: '' };
+  deleteDialog.value = true;
+}
+async function removeSession() {
+  deleting.value = { saving: true, error: '' };
+  try {
+    const { message } = await deleteOrientation(id.value);
+    deleteDialog.value = false;
+    toast.success(message);
+    router.push({ name: 'pembekalan' });
+  } catch (error) {
+    deleting.value = { saving: false, error: error.message };
+  }
+}
 
 const actionError = ref('');
 const busy = ref('');
@@ -131,9 +159,19 @@ async function sendInvites() {
 
     <template v-else>
       <header class="flex flex-col gap-1">
-        <h2 class="text-xl font-semibold md:text-2xl">
-          {{ formatDateLong(session.tanggal) }}, {{ session.waktu }} WIB
-        </h2>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <h2 class="text-xl font-semibold md:text-2xl">
+            {{ formatDateLong(session.tanggal) }}, {{ session.waktu }} WIB
+          </h2>
+          <BaseButton
+            v-if="editable"
+            variant="secondary"
+            class="shrink-0 max-sm:w-full"
+            @click="editDialog = true"
+          >
+            Ubah sesi
+          </BaseButton>
+        </div>
         <p class="text-base text-teks">
           {{ session.lokasi }}
         </p>
@@ -249,7 +287,65 @@ async function sendInvites() {
           </li>
         </ul>
       </section>
+
+      <section
+        v-if="editable"
+        class="flex flex-col gap-3 rounded-lg border border-garis bg-permukaan p-4 md:flex-row md:items-center md:justify-between md:p-6"
+      >
+        <p class="max-w-prose text-base text-teks-lembut">
+          Hapus sesi bila jadwal ini batal. Peserta yang sudah diundang menerima pemberitahuan pembatalan dan bisa diundang ke sesi lain.
+        </p>
+        <BaseButton
+          variant="danger"
+          class="shrink-0"
+          @click="openDelete"
+        >
+          Hapus sesi
+        </BaseButton>
+      </section>
     </template>
+
+    <OrientationFormDialog
+      v-model:open="editDialog"
+      :session="session"
+      @saved="edited"
+    />
+
+    <BaseDialog
+      v-model:open="deleteDialog"
+      title="Hapus sesi pembekalan"
+    >
+      <div class="flex flex-col gap-4">
+        <p class="text-base text-teks">
+          Sesi {{ session ? `${formatDateLong(session.tanggal)}, ${session.waktu} WIB` : '' }} akan dihapus.
+          <template v-if="session?.attendees.length">
+            {{ session.attendees.length }} peserta yang sudah diundang menerima pemberitahuan pembatalan, lalu bisa diundang ke sesi lain.
+          </template>
+        </p>
+        <InlineAlert
+          v-if="deleting.error"
+          tone="bahaya"
+        >
+          {{ deleting.error }}
+        </InlineAlert>
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="deleteDialog = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            variant="danger"
+            :loading="deleting.saving"
+            loading-text="Menghapus…"
+            @click="removeSession"
+          >
+            Hapus sesi
+          </BaseButton>
+        </div>
+      </div>
+    </BaseDialog>
 
     <BaseDialog
       v-model:open="inviteDialog"

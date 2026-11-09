@@ -208,7 +208,7 @@ describe('portal publik kuota', () => {
     expect(res.body.data).toHaveLength(1);
     const quota = res.body.data[0];
     expect(Object.keys(quota).sort()).toEqual([
-      'batasPendaftaran', 'division', 'id', 'jumlah', 'majors', 'periodeMulai', 'periodeSelesai', 'persyaratan', 'sisa', 'workshop',
+      'batasPendaftaran', 'company', 'division', 'id', 'jumlah', 'majors', 'periodeMulai', 'periodeSelesai', 'persyaratan', 'sisa', 'workshop',
     ]);
     expect(quota).toMatchObject({ id: open, division: { name: 'Produksi' }, workshop: { name: 'WS Perakitan' }, jumlah: 3, sisa: 3 });
     expect(JSON.stringify(res.body)).not.toMatch(/REQ-|alasan|pic|Pengganti peserta/);
@@ -270,7 +270,7 @@ describe('portal publik kuota', () => {
   it('identitas perusahaan publik tanpa data penanda tangan', async () => {
     const res = await api().get('/api/v1/public/company');
     expect(res.status).toBe(200);
-    expect(Object.keys(res.body.data).sort()).toEqual(['address', 'city', 'mapsUrl', 'name']);
+    expect(Object.keys(res.body.data).sort()).toEqual(['address', 'city', 'kode', 'mapsUrl', 'namaSingkat', 'name', 'tema']);
     expect(res.body.data.name).toBe('PT DTech Inovasi Indonesia');
   });
 

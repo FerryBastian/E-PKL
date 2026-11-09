@@ -1,14 +1,18 @@
 <script setup>
-import { computed } from 'vue';
-import { listMyStudents } from '../../api/my';
+import { computed, ref } from 'vue';
+import { downloadMyRecap, listMyStudents } from '../../api/my';
 import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
+import BaseDialog from '../../components/BaseDialog.vue';
+import BaseField from '../../components/BaseField.vue';
+import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
 import ListToolbar from '../../components/ListToolbar.vue';
 import PageIntro from '../../components/PageIntro.vue';
+import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
-import { formatDate, formatPeriod } from '../../lib/format';
+import { formatDate, formatMonth, formatPeriod } from '../../lib/format';
 import { today } from '../../lib/today';
 import { useUrlList } from '../../lib/use-url-list';
 
@@ -36,11 +40,50 @@ const emptyMessage = computed(() => {
     ? 'Belum ada siswa yang sedang PKL. Siswa tampil di sini setelah diterima dan mulai PKL.'
     : 'Belum ada siswa yang menyelesaikan PKL.';
 });
+
+// Unduh rekap absensi (permintaan klien, review 2026-11-09): satu periode cut-off untuk semua siswa instansi ini.
+// Pilihan dimulai dari periode berjalan menurut server, lalu lima periode sebelumnya.
+function previousMonth(value) {
+  const [y, m] = value.split('-').map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+const periodOptions = computed(() => {
+  const first = list.value.meta?.periodeBerjalan;
+  if (!first) return [];
+  const months = [first];
+  while (months.length < 6) months.push(previousMonth(months.at(-1)));
+  return months.map((value, i) => ({ value, label: i === 0 ? `${formatMonth(value)} (berjalan)` : formatMonth(value) }));
+});
+const recapDialog = ref(false);
+const recap = ref({ periode: '', saving: false, error: '' });
+function openRecap() {
+  recap.value = { periode: periodOptions.value[0]?.value ?? '', saving: false, error: '' };
+  recapDialog.value = true;
+}
+async function downloadRecap() {
+  recap.value = { ...recap.value, saving: true, error: '' };
+  try {
+    await downloadMyRecap(recap.value.periode);
+    recapDialog.value = false;
+  } catch (error) {
+    recap.value = { ...recap.value, error: error.message };
+  } finally {
+    recap.value = { ...recap.value, saving: false };
+  }
+}
 </script>
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro description="Buka siswa untuk melihat absensi, izin, lost time, dan penilaian." />
+    <PageIntro description="Buka siswa untuk melihat absensi, izin, lost time, dan penilaian.">
+      <BaseButton
+        v-if="periodOptions.length"
+        variant="secondary"
+        @click="openRecap"
+      >
+        Unduh rekap absensi
+      </BaseButton>
+    </PageIntro>
 
     <section
       aria-label="Siswa PKL"
@@ -156,5 +199,52 @@ const emptyMessage = computed(() => {
       list="monitoring-siswa"
       @closed="load"
     />
+
+    <BaseDialog
+      v-model:open="recapDialog"
+      title="Unduh rekap absensi"
+    >
+      <form
+        class="flex flex-col gap-4"
+        novalidate
+        @submit.prevent="downloadRecap"
+      >
+        <p class="text-base text-teks">
+          Berkas Excel berisi absensi harian semua siswa instansi Anda pada satu periode cut-off, beserta jumlah hadir, izin, sakit, alfa, worktime, dan lost time. Rentang tanggal periode tertulis di dalam berkas.
+        </p>
+        <InlineAlert
+          v-if="recap.error"
+          tone="bahaya"
+        >
+          {{ recap.error }}
+        </InlineAlert>
+        <BaseField
+          v-slot="field"
+          label="Periode"
+        >
+          <SelectInput
+            :id="field.id"
+            v-model="recap.periode"
+            :options="periodOptions"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="recapDialog = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            type="submit"
+            :loading="recap.saving"
+            loading-text="Menyiapkan berkas…"
+          >
+            Unduh Excel
+          </BaseButton>
+        </div>
+      </form>
+    </BaseDialog>
   </div>
 </template>

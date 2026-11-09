@@ -10,7 +10,6 @@ const include = {
 };
 const toLetter = (row) => row && { ...row, tanggal: toDateString(row.tanggal) };
 
-export const findActiveTemplate = (type, db = prisma) => db.letterTemplate.findFirst({ where: { type, isActive: true }, orderBy: { version: 'desc' } });
 export const create = async ({ tanggal, ...data }, db) => toLetter(await db.letter.create({ data: { ...data, tanggal: fromDateString(tanggal) }, include }));
 export const setStatus = (id, status, db) => db.letter.update({ where: { id }, data: { status } });
 export const addDelivery = (data, db) => db.letterDelivery.create({ data });

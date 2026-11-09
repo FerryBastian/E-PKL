@@ -246,10 +246,10 @@ async function confirmPublish() {
           </BaseButton>
           <RouterLink
             v-if="request.status === 'dibuka' && !request.pendaftaranDitutup"
-            :to="{ name: 'kuota' }"
+            :to="{ name: 'lowongan-detail', params: { perusahaan: auth.activeCompany?.kode ?? 'dtech', id: request.id } }"
             :class="buttonClasses('secondary')"
           >
-            Lihat di portal kuota
+            Lihat di portal lowongan
           </RouterLink>
         </div>
       </section>

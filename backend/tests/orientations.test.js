@@ -78,6 +78,55 @@ describe('sesi dan undangan pembekalan', () => {
 });
 
 describe('kehadiran dan DBIS mode mock', () => {
+  it('mengubah sesi memberi tahu peserta yang diundang bila jadwal berubah, dan tercatat di audit log', async () => {
+    const ctx = await setup();
+    const session = (await createSession(ctx)).body.data;
+    const p = await makeParticipant(ctx);
+    await invite(ctx, session.id, [p.id]);
+    const edit = (body) => api().patch(`/api/v1/orientations/${session.id}`).set(auth(ctx.hrd.token)).send(body);
+
+    expect((await edit({ tanggal: addDays(T, -1) })).body.error.details[0].field).toBe('tanggal');
+    const onlyNote = await edit({ catatan: 'Bawa alat tulis.' });
+    expect(onlyNote.status).toBe(200);
+    expect(onlyNote.body.data.catatan).toBe('Bawa alat tulis.');
+    expect(await prisma.notificationOutbox.count({ where: { recipient: p.email, subject: { contains: 'Jadwal pembekalan berubah' } } })).toBe(0);
+
+    const moved = await edit({ tanggal: addDays(T, 9), waktu: '13:00', lokasi: 'Aula Gedung B' });
+    expect(moved.body.data).toMatchObject({ tanggal: addDays(T, 9), waktu: '13:00', lokasi: 'Aula Gedung B', catatan: 'Bawa alat tulis.' });
+    const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: p.email, subject: { contains: 'Jadwal pembekalan berubah' } } });
+    expect(mail.body).toContain('13:00');
+    expect(mail.body).toContain('Aula Gedung B');
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'orientation_sessions', entityId: session.id, action: 'update' }, orderBy: { id: 'desc' } });
+    expect(log).toMatchObject({ oldValue: { tanggal: addDays(T, 7), waktu: '08:30', lokasi: 'Ruang Training Gedung A' }, newValue: { tanggal: addDays(T, 9), waktu: '13:00', lokasi: 'Aula Gedung B' } });
+  });
+
+  it('menghapus sesi membatalkan undangan, memberi tahu peserta, dan peserta bisa diundang lagi', async () => {
+    const ctx = await setup();
+    const session = (await createSession(ctx)).body.data;
+    const p = await makeParticipant(ctx);
+    await invite(ctx, session.id, [p.id]);
+
+    const removed = await api().delete(`/api/v1/orientations/${session.id}`).set(auth(ctx.hrd.token));
+    expect(removed.status).toBe(200);
+    expect(await prisma.orientationSession.count({ where: { id: session.id } })).toBe(0);
+    expect(await prisma.notificationOutbox.count({ where: { recipient: p.email, subject: { contains: 'Pembekalan dibatalkan' } } })).toBe(1);
+    expect(await prisma.auditLog.count({ where: { entity: 'orientation_sessions', entityId: session.id, action: 'delete' } })).toBe(1);
+    const next = (await createSession(ctx, { tanggal: addDays(T, 10) })).body.data;
+    expect((await invite(ctx, next.id, [p.id])).status).toBe(200);
+  });
+
+  it('sesi yang kehadirannya sudah dicatat tidak bisa diubah atau dihapus', async () => {
+    const ctx = await setup();
+    const session = (await createSession(ctx)).body.data;
+    const p = await makeParticipant(ctx);
+    await invite(ctx, session.id, [p.id]);
+    await attend(ctx, session.id, [{ participantId: p.id, kehadiran: 'tidak_hadir' }]);
+    expect((await api().patch(`/api/v1/orientations/${session.id}`).set(auth(ctx.hrd.token)).send({ lokasi: 'Lain' })).status).toBe(409);
+    expect((await api().delete(`/api/v1/orientations/${session.id}`).set(auth(ctx.hrd.token))).status).toBe(409);
+    const divisi = await loginAs('divisi', { divisionId: ctx.division.id });
+    expect((await api().delete(`/api/v1/orientations/${session.id}`).set(auth(divisi.token))).status).toBe(403);
+  });
+
   it('hadir mendaftarkan akun DBIS, mencatat log, dan menaikkan status ke Siap Mulai', async () => {
     const ctx = await setup();
     const session = (await createSession(ctx)).body.data;

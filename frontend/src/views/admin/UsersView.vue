@@ -129,7 +129,7 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
       {{ actionError }}
     </InlineAlert>
 
-    <PageIntro>
+    <PageIntro :description="auth.activeCompany ? `Akun HRD dan Divisi di daftar ini milik ${auth.activeCompany.namaSingkat}. Akun admin dan instansi dipakai bersama semua perusahaan.` : ''">
       <BaseButton
         @click="openCreate"
       >
@@ -397,7 +397,7 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
         <BaseField
           v-slot="field"
           label="Peran"
-          :hint="isSelf ? 'Peran akun Anda sendiri tidak bisa diubah.' : isApplicant ? 'Peran akun pemohon tidak bisa diubah karena pengajuannya tertaut ke akun ini.' : ''"
+          :hint="isSelf ? 'Peran akun Anda sendiri tidak bisa diubah.' : isApplicant ? 'Peran akun pemohon tidak bisa diubah karena pengajuannya tertaut ke akun ini.' : ['hrd', 'divisi'].includes(form.role) && !editing ? `Akun ${form.role === 'hrd' ? 'HRD' : 'Divisi'} dibuat untuk ${auth.activeCompany?.namaSingkat ?? 'perusahaan aktif'}.` : ''"
           :error="errors.role"
         >
           <SelectInput

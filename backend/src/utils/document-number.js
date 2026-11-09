@@ -1,3 +1,4 @@
+import { currentCompanyId } from './company-context.js';
 import { today } from './dates.js';
 
 // Urutan per jenis per tahun. INSERT ... ON CONFLICT menaikkan angka secara atomik,
@@ -14,4 +15,12 @@ export async function nextSequence(tx, type, year = Number(today().slice(0, 4)))
 export async function nextDocumentNumber(tx, prefix, year = Number(today().slice(0, 4))) {
   const number = await nextSequence(tx, prefix, year);
   return `${prefix}-${year}-${String(number).padStart(4, '0')}`;
+}
+
+// Urutan milik satu perusahaan (nomor surat dan sertifikat, docs/multi-perusahaan.md): kuncinya diawali id perusahaan aktif,
+// jadi DTECH dan BMI masing-masing mulai dari 001. Kode peserta, registrasi, dan kebutuhan tetap satu urutan bersama.
+export function nextCompanySequence(tx, type, year) {
+  const companyId = currentCompanyId();
+  if (!companyId) throw new Error(`Company sequence ${type} needs an active company`);
+  return nextSequence(tx, `c${companyId}:${type}`, year);
 }

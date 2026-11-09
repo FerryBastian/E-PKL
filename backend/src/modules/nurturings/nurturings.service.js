@@ -1,0 +1,152 @@
+import { env } from '../../config/env.js';
+import { prisma } from '../../config/prisma.js';
+import { AppError } from '../../utils/app-error.js';
+import { fromDateString, toDateString, today } from '../../utils/dates.js';
+import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
+import { statusCounts } from '../../utils/status-counts.js';
+import * as audit from '../audit/audit.service.js';
+import * as notifications from '../notifications/notifications.service.js';
+import * as users from '../users/users.repository.js';
+
+// Nurturing (keputusan pengguna 2026-11-09, review klien butir 6). Alur: Divisi atau HRD melaporkan pelanggaran peserta
+// Aktif (dilaporkan), HRD memanggil siswa lewat email dan WhatsApp (dijadwalkan), lalu mencatat hasil: pembinaan, SP 1-3,
+// atau dikembalikan, dengan catatan untuk instansi (selesai). SP-nya sendiri tetap diajukan di DBIS. HRD bisa membatalkan
+// laporan yang belum selesai. Kronologi dari pelapor hanya untuk staf; instansi melihat tanggal, kategori, hasil, catatan.
+const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
+const notFound = () => new AppError('Nurturing tidak ditemukan.', 404, 'NOT_FOUND');
+const isStaff = (user) => user.role === 'admin' || user.role === 'hrd';
+export const CATEGORY_LABELS = { absensi: 'absensi', kedisiplinan: 'kedisiplinan', sikap_etika: 'sikap dan etika', k3: 'keselamatan kerja (K3)', lainnya: 'pelanggaran lain' };
+const longDate = (value) => new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  .format(new Date(`${value}T00:00:00Z`));
+
+const person = { select: { id: true, name: true, role: true } };
+const include = {
+  participant: {
+    select: {
+      id: true, kodePeserta: true, nama: true, email: true, status: true, divisionId: true,
+      school: { select: { name: true } }, division: { select: { id: true, name: true } }, workshop: { select: { id: true, name: true } },
+    },
+  },
+  reporter: person, scheduler: person, completer: person,
+};
+const toNurturing = (row) => row && { ...row, tanggalKejadian: toDateString(row.tanggalKejadian), tanggal: row.tanggal ? toDateString(row.tanggal) : null };
+const scope = (user) => (isStaff(user) ? {} : { participant: { divisionId: user.divisionId ?? -1 } });
+
+export async function list(query, user) {
+  const where = { ...scope(user) };
+  if (query.participantId) where.participantId = query.participantId;
+  if (query.search) where.participant = { ...where.participant, OR: [{ nama: { contains: query.search, mode: 'insensitive' } }, { kodePeserta: { contains: query.search, mode: 'insensitive' } }] };
+  const filtered = query.status ? { ...where, status: query.status } : where;
+  const [[rows, total], counts] = await Promise.all([
+    prisma.$transaction([prisma.nurturing.findMany({ where: filtered, ...toPrismaPage(query), include }), prisma.nurturing.count({ where: filtered })]),
+    statusCounts(prisma.nurturing, where),
+  ]);
+  return { items: rows.map(toNurturing), meta: { ...pageMeta(query, total), statusCounts: counts } };
+}
+
+async function getScoped(id, user, db = prisma) {
+  const row = await db.nurturing.findFirst({ where: { id, ...scope(user) }, include });
+  if (!row) throw notFound();
+  return toNurturing(row);
+}
+export const get = (id, user) => getScoped(id, user);
+
+// Peserta yang bisa dilaporkan: berstatus Aktif; Divisi hanya divisinya.
+export async function candidates({ search }, user) {
+  const where = { deletedAt: null, status: 'aktif', ...(isStaff(user) ? {} : { divisionId: user.divisionId ?? -1 }) };
+  if (search) where.OR = [{ nama: { contains: search, mode: 'insensitive' } }, { kodePeserta: { contains: search, mode: 'insensitive' } }];
+  return prisma.participant.findMany({
+    where, take: 50, orderBy: { nama: 'asc' },
+    select: { id: true, kodePeserta: true, nama: true, school: { select: { name: true } }, division: { select: { id: true, name: true } } },
+  });
+}
+
+export async function create(body, user) {
+  if (body.tanggalKejadian > today()) throw invalid([{ field: 'tanggalKejadian', message: 'Tanggal kejadian tidak boleh setelah hari ini.' }]);
+  const id = await prisma.$transaction(async (tx) => {
+    const p = await tx.participant.findFirst({ where: { id: body.participantId, deletedAt: null }, include: { division: true } });
+    if (!p || p.status !== 'aktif') throw invalid([{ field: 'participantId', message: 'Pilih peserta yang sedang PKL (status Aktif).' }]);
+    if (!isStaff(user) && p.divisionId !== user.divisionId) throw invalid([{ field: 'participantId', message: 'Laporkan peserta di divisi Anda.' }]);
+    const row = await tx.nurturing.create({
+      data: { participantId: p.id, kategori: body.kategori, tanggalKejadian: fromDateString(body.tanggalKejadian), kronologi: body.kronologi, reportedBy: user.id },
+    });
+    await audit.log(tx, { entity: 'nurturings', entityId: row.id, action: 'create', newValue: { participantId: p.id, kategori: body.kategori }, userId: user.id });
+    for (const hrd of await users.findActiveByRole('hrd', tx)) {
+      if (hrd.id === user.id) continue;
+      await notifications.enqueue(tx, {
+        recipient: hrd.email, template: 'laporan-nurturing',
+        data: {
+          name: hrd.name, pelapor: user.role === 'divisi' ? `Divisi ${p.division.name}` : 'HRD', nama: p.nama, kodePeserta: p.kodePeserta, divisi: p.division.name,
+          kategori: CATEGORY_LABELS[body.kategori], tanggalKejadian: longDate(body.tanggalKejadian), kronologi: body.kronologi, url: `${env.appBaseUrl}/nurturing/${row.id}`,
+        },
+        relatedType: 'nurturing', relatedId: row.id, createdBy: user.id,
+      });
+    }
+    return row.id;
+  });
+  return getScoped(id, user);
+}
+
+const assertStatus = (row, allowed, message) => {
+  if (!allowed.includes(row.status)) throw new AppError(message, 409, 'INVALID_STATE');
+};
+
+// Menjadwalkan atau mengubah jadwal. Setiap penyimpanan mengirim panggilan ke siswa (email, dan WhatsApp bila nomornya ada).
+export async function schedule(id, body, user) {
+  if (body.tanggal < today()) throw invalid([{ field: 'tanggal', message: 'Pilih tanggal hari ini atau yang akan datang.' }]);
+  await prisma.$transaction(async (tx) => {
+    const row = await getScoped(id, user, tx);
+    assertStatus(row, ['dilaporkan', 'dijadwalkan'], 'Nurturing ini sudah selesai atau dibatalkan.');
+    await tx.nurturing.update({
+      where: { id }, data: { ...body, tanggal: fromDateString(body.tanggal), status: 'dijadwalkan', scheduledBy: user.id, scheduledAt: new Date() },
+    });
+    await audit.log(tx, {
+      entity: 'nurturings', entityId: id, action: 'schedule',
+      oldValue: row.tanggal ? { tanggal: row.tanggal, waktu: row.waktu, lokasi: row.lokasi } : null, newValue: { tanggal: body.tanggal, waktu: body.waktu, lokasi: body.lokasi }, userId: user.id,
+    });
+    await notifications.enqueue(tx, {
+      recipient: row.participant.email, template: 'panggilan-nurturing',
+      data: {
+        name: row.participant.nama, kodePeserta: row.participant.kodePeserta, kategori: CATEGORY_LABELS[row.kategori],
+        tanggal: longDate(body.tanggal), waktu: body.waktu, lokasi: body.lokasi, kontak: body.kontakHrd,
+      },
+      relatedType: 'nurturing', relatedId: id, createdBy: user.id,
+    });
+  });
+  return getScoped(id, user);
+}
+
+export async function complete(id, { hasil, catatan }, user) {
+  await prisma.$transaction(async (tx) => {
+    const row = await getScoped(id, user, tx);
+    assertStatus(row, ['dijadwalkan'], 'Hasil dicatat setelah nurturing dijadwalkan.');
+    await tx.nurturing.update({ where: { id }, data: { status: 'selesai', hasil, catatan, completedBy: user.id, completedAt: new Date() } });
+    await audit.log(tx, { entity: 'nurturings', entityId: id, action: 'complete', newValue: { hasil }, reason: catatan, userId: user.id });
+  });
+  return getScoped(id, user);
+}
+
+export async function cancel(id, alasan, user) {
+  await prisma.$transaction(async (tx) => {
+    const row = await getScoped(id, user, tx);
+    assertStatus(row, ['dilaporkan', 'dijadwalkan'], 'Nurturing yang sudah selesai atau dibatalkan tidak bisa dibatalkan lagi.');
+    await tx.nurturing.update({ where: { id }, data: { status: 'dibatalkan', cancelReason: alasan } });
+    await audit.log(tx, { entity: 'nurturings', entityId: id, action: 'cancel', oldValue: { status: row.status }, reason: alasan, userId: user.id });
+    if (row.status !== 'dijadwalkan') return;
+    await notifications.enqueue(tx, {
+      recipient: row.participant.email, template: 'pembatalan-nurturing',
+      data: { name: row.participant.nama, kodePeserta: row.participant.kodePeserta, tanggal: longDate(row.tanggal), waktu: row.waktu, kontak: row.kontakHrd },
+      relatedType: 'nurturing', relatedId: id, createdBy: user.id,
+    });
+  });
+  return getScoped(id, user);
+}
+
+// Riwayat untuk instansi (Monitoring siswa): hanya yang selesai, tanpa kronologi pelapor.
+export async function finishedForParticipant(participantId) {
+  const rows = await prisma.nurturing.findMany({
+    where: { participantId, status: 'selesai' }, orderBy: [{ tanggal: 'desc' }, { id: 'desc' }],
+    select: { id: true, tanggal: true, kategori: true, hasil: true, catatan: true },
+  });
+  return rows.map((r) => ({ ...r, tanggal: toDateString(r.tanggal) }));
+}

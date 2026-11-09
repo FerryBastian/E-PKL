@@ -88,7 +88,7 @@ const extDialog = ref(false);
           {{ p.nama }}
         </h2>
         <p class="text-base text-teks-lembut">
-          {{ p.school.name }}, {{ p.major.name }}
+          {{ [p.school.name, p.major?.name].filter(Boolean).join(', ') }}
         </p>
       </header>
 

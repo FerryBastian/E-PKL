@@ -3,6 +3,7 @@ import { env } from '../config/env.js';
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/app-error.js';
 import { asyncHandler } from '../utils/async-handler.js';
+import { enterCompany } from '../utils/company-context.js';
 
 export const canSwitchAccounts = (user) => Boolean(env.roleSwitchEnabled && user?.isActive && user.canSwitchRole);
 
@@ -27,9 +28,38 @@ export const authenticate = asyncHandler(async (req, res, next) => {
     if (!canSwitchAccounts(actor)) throw unauthorized();
     req.actor = { id: actor.id, name: actor.name };
   }
-  req.user = { id: user.id, name: user.name, email: user.email, role: user.role, divisionId: user.divisionId, schoolId: user.schoolId };
+  const company = await activeCompany(user, req.get('x-company'));
+  req.user = {
+    id: user.id, name: user.name, email: user.email, role: user.role, divisionId: user.divisionId, schoolId: user.schoolId, companyId: company?.id ?? null,
+  };
+  req.company = company;
+  if (company) enterCompany(company.id, { includeShared: user.role === 'admin' });
   next();
 });
+
+// Perusahaan aktif (docs/multi-perusahaan.md): HRD dan Divisi selalu perusahaan akunnya; superadmin memilih lewat header
+// X-Company (kode perusahaan), bawaannya perusahaan pertama. Akun instansi memakai X-Company hanya untuk MOU dan chat.
+const companySelect = { id: true, kode: true, nama: true, namaSingkat: true, tema: true };
+async function activeCompany(user, kode) {
+  if (['hrd', 'divisi'].includes(user.role)) {
+    if (!user.companyId) throw new AppError('Akun ini belum terhubung ke perusahaan. Hubungi administrator.', 403, 'NO_COMPANY');
+    return prisma.company.findUnique({ where: { id: user.companyId }, select: companySelect });
+  }
+  // Akun instansi: perusahaan dipilih per halaman (MOU dan Chat HRD) lewat X-Company; tanpa header, lintas perusahaan.
+  if (user.role === 'pemohon') {
+    if (!kode) return null;
+    const chosen = await prisma.company.findFirst({ where: { kode, isActive: true }, select: companySelect });
+    if (!chosen) throw new AppError('Perusahaan tidak dikenal.', 400, 'UNKNOWN_COMPANY');
+    return chosen;
+  }
+  if (user.role !== 'admin') return null;
+  if (kode) {
+    const chosen = await prisma.company.findFirst({ where: { kode, isActive: true }, select: companySelect });
+    if (!chosen) throw new AppError('Perusahaan tidak dikenal.', 400, 'UNKNOWN_COMPANY');
+    return chosen;
+  }
+  return prisma.company.findFirst({ where: { isActive: true }, orderBy: { id: 'asc' }, select: companySelect });
+}
 
 export const authorize = (...roles) => Object.assign((req, res, next) => {
   if (!req.user) return next(unauthorized());
