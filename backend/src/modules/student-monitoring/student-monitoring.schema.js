@@ -9,5 +9,6 @@ export const activityQuery = z.object({
   bulan: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { error: 'Bulan harus berformat YYYY-MM.' }).optional(),
 });
 export const recapQuery = z.object({
-  periode: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { error: 'Periode harus berformat YYYY-MM.' }).optional(),
+  // `semua`: seluruh periode sejak siswa instansi pertama kali PKL sampai periode berjalan.
+  periode: z.union([z.literal('semua'), z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { error: 'Periode harus berformat YYYY-MM atau semua.' })]).optional(),
 });

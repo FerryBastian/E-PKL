@@ -33,13 +33,17 @@ const statusOptions = [
 ];
 
 const actionError = ref('');
+// Surat perpanjangan yang tertahan (sekolah tanpa email kontak) perlu ditindak HRD, jadi pesannya tetap di halaman.
+const letterNotice = ref('');
 const busy = ref(null);
 async function approve(ext) {
   actionError.value = '';
+  letterNotice.value = '';
   busy.value = ext.id;
   try {
-    const { message } = await approveExtension(ext.id);
-    toast.success(message);
+    const { data, message } = await approveExtension(ext.id);
+    if (data?.suratTertunda) letterNotice.value = message;
+    else toast.success(message);
     await load();
   } catch (error) {
     actionError.value = error.message;
@@ -77,6 +81,16 @@ async function saveReject() {
       tone="bahaya"
     >
       {{ actionError }}
+    </InlineAlert>
+    <InlineAlert
+      v-if="letterNotice"
+      tone="warn"
+    >
+      {{ letterNotice }}
+      <RouterLink
+        :to="{ name: 'surat' }"
+        class="ml-1 font-medium underline underline-offset-2"
+      >Buka menu Surat</RouterLink>
     </InlineAlert>
 
     <section

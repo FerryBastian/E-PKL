@@ -30,6 +30,26 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-09: Perpanjangan dari HRD terhubung ke Divisi dan instansi; rekap absensi instansi semua periode
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** review klien butir 15 ("HRD bisa mengajukan perpanjangan periode PKL terhubung kepada instansi dan divisi"). Alurnya sudah ada, tetapi pemeriksaan menemukan tiga celah yang diminta pengguna diperbaiki: Divisi tidak diberi tahu untuk peserta tanpa kuota (hasil impor), persetujuan akhir gagal bila sekolah belum punya email kontak, dan instansi tidak melihat surat perpanjangan di aplikasi. Di sesi yang sama pengguna meminta unduhan rekap absensi instansi bisa semua periode atau bulan tertentu, bukan hanya enam bulan terakhir satu per satu.
+
+**Perubahan:**
+
+- `backend/src/modules/participants/extensions.service.js`: pengajuan oleh HRD memberi tahu PIC kuota, atau semua akun Divisi aktif di divisi peserta bila tidak ada. Persetujuan akhir tetap jalan bila sekolah belum punya email kontak; surat perpanjangan tertahan berstatus Disetujui dan respons membawa `suratTertunda`.
+- `backend/src/modules/letters/letters.service.js`: `hasSchoolContact`. `participants.controller.js`: pesan yang meminta HRD mengisi email sekolah lalu mengirim dari menu Surat.
+- `frontend/src/views/perpanjangan/ExtensionsView.vue`: pesan surat tertahan tetap di halaman, dengan tautan ke menu Surat.
+- `backend/src/modules/student-monitoring/student-monitoring.service.js`: detail siswa untuk instansi memuat `surat` (surat tentang siswa yang sudah dikirim). `files/files.service.js`, `files.repository.js`: akun instansi boleh membuka berkas surat itu; instansi lain ditolak.
+- `frontend/src/views/instansi/StudentActivityView.vue`: bagian **Surat** dengan tombol **Lihat surat** (pratinjau).
+- `backend/src/modules/student-monitoring/`: `periode=semua` dan `meta.periodePertama`. `attendance/attendance.xlsx.js`: `recapAllWorkbook` (sheet Ringkasan lalu satu sheet per periode, urut naik); `attendance.service.js`: `nextMonth` diekspor.
+- `frontend/src/views/instansi/StudentsMonitoringView.vue`: pilihan **Semua periode (n bulan)** sebagai bawaan, lalu setiap bulan dari periode berjalan sampai bulan pertama siswa PKL (paling banyak 36), dengan keterangan isi berkas.
+- Test: `backend/tests/imported-participants.test.js` (alur HRD sampai instansi membuka surat), `student-monitoring.test.js` (semua periode), `frontend/src/views/instansi/StudentActivityView.test.js`, `StudentsMonitoringView.test.js`.
+- `docs/api.md`, `docs/openapi.json`.
+
+**Verifikasi:** backend `npx vitest run`: 325 lulus (32 berkas), `npx eslint .` bersih. Frontend `npx vitest run`: 353 lulus (49 berkas), `npx eslint src` bersih, `npm run build` berhasil. Di browser sebagai `sekolah@epkl.test`: dialog rekap menawarkan Semua periode lalu November, Oktober, September 2026; unduhan semua periode berisi sheet Ringkasan, Sep 2026, Okt 2026, Nov 2026 dengan total per siswa.
+
 ## 2026-11-09: Data PKL 20 baris per halaman, isi angkatan Master Data mengikuti semua filter
 
 **Ruang lingkup:** backend | frontend | docs

@@ -139,6 +139,35 @@ describe('monitoring siswa untuk akun instansi', () => {
     expect(manual.body.error.code).toBe('DBIS_NOT_CONNECTED');
   });
 
+  it('semua periode: sheet Ringkasan lalu satu sheet per periode sejak siswa pertama masuk, urut naik', async () => {
+    const ctx = await setup();
+    await ctx.participant({ nama: 'Andi Aktif', masuk: addDays(T, -70), selesai: addDays(T, 60) });
+    await ctx.participant({ nama: 'Budi Aktif', masuk: addDays(T, -10), selesai: addDays(T, 60) });
+    await ctx.participant({ nama: 'Lain Sekolah', masuk: addDays(T, -300), selesai: addDays(T, 60), schoolId: ctx.otherSchool.id });
+    const list = await api().get('/api/v1/my/students').set(auth(ctx.pemohon.token));
+    const { periodePertama, periodeBerjalan } = list.body.meta;
+    expect(periodePertama <= periodeBerjalan).toBe(true);
+
+    const res = await api().get('/api/v1/my/students/rekap-absensi?periode=semua').set(auth(ctx.pemohon.token))
+      .buffer(true).parse((r, cb) => { const chunks = []; r.on('data', (c) => chunks.push(c)); r.on('end', () => cb(null, Buffer.concat(chunks))); });
+    expect(res.status).toBe(200);
+    expect(res.headers['content-disposition']).toContain('Rekap-absensi-semua.xlsx');
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(res.body);
+    const names = book.worksheets.map((w) => w.name);
+    expect(names[0]).toBe('Ringkasan');
+    // Siswa sekolah lain yang masuk jauh lebih awal tidak menambah periode.
+    const months = [];
+    for (let p = periodePertama; p <= periodeBerjalan; p = p.endsWith('-12') ? `${Number(p.slice(0, 4)) + 1}-01` : `${p.slice(0, 5)}${String(Number(p.slice(5)) + 1).padStart(2, '0')}`) months.push(p);
+    expect(names.length - 1).toBe(months.length);
+    const summary = book.getWorksheet('Ringkasan').getSheetValues().flat().filter((v) => typeof v === 'string').join('|');
+    expect(summary).toContain('semua periode');
+    expect(summary).toContain('Andi Aktif');
+    expect(summary).toContain('Budi Aktif');
+    expect(summary).not.toContain('Lain Sekolah');
+    expect(summary).toContain('Jumlah periode');
+  });
+
   it('periode tanpa siswa PKL menjawab 404 dengan pesan, bukan file kosong', async () => {
     const ctx = await setup();
     const res = await api().get('/api/v1/my/students/rekap-absensi?periode=2020-01').set(auth(ctx.pemohon.token));

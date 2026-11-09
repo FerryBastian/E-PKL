@@ -85,6 +85,41 @@ describe('peserta hasil impor spreadsheet', () => {
     expect((await prisma.participant.findUnique({ where: { id: p.id } })).tanggalSelesai.toISOString().slice(0, 10)).toBe(addDays(T, 40));
   });
 
+  it('HRD mengajukan perpanjangan: Divisi diberi tahu walau tanpa kuota; sekolah tanpa email menahan surat, bukan persetujuan', async () => {
+    const ctx = await setup();
+    const p = await ctx.imported({ kodePeserta: 'PKL-2099-0006', tanggalMasuk: d(addDays(T, -30)), tanggalSelesai: d(addDays(T, 10)), status: 'aktif' });
+    const created = await api().post('/api/v1/extension-requests').set(auth(ctx.hrd.token)).send({ participantId: p.id, alasan: 'Sekolah meminta tambahan waktu.', tanggalSelesaiBaru: addDays(T, 40) });
+    expect(created.status).toBe(201);
+    // Peserta impor tidak punya PIC kuota: akun Divisi di divisinya yang diberi tahu.
+    const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: ctx.divisi.user.email, subject: { startsWith: 'Perpanjangan PKL menunggu persetujuan' } } });
+    expect(mail).toBeTruthy();
+
+    const id = created.body.data.id;
+    expect((await api().post(`/api/v1/extension-requests/${id}/approve`).set(auth(ctx.divisi.token))).status).toBe(200);
+    const approved = await api().post(`/api/v1/extension-requests/${id}/approve`).set(auth(ctx.hrd.token));
+    expect(approved.status).toBe(200);
+    expect(approved.body.data).toMatchObject({ status: 'disetujui', suratTertunda: true });
+    expect(approved.body.message).toMatch(/belum terkirim karena sekolah belum punya email kontak/);
+    expect((await prisma.participant.findUnique({ where: { id: p.id } })).tanggalSelesai.toISOString().slice(0, 10)).toBe(addDays(T, 40));
+    const letter = await prisma.letter.findFirst({ where: { type: 'perpanjangan', participantId: p.id }, include: { deliveries: true } });
+    expect(letter).toMatchObject({ status: 'disetujui', deliveries: [] });
+
+    // Instansi belum melihat surat yang belum dikirim; setelah email sekolah diisi dan HRD mengirim, surat tampil dan bisa dibuka.
+    const pemohon = await loginAs('pemohon', { schoolId: p.schoolId });
+    const activity = () => api().get(`/api/v1/my/students/${p.id}/activity`).set(auth(pemohon.token));
+    expect((await activity()).body.data.surat).toEqual([]);
+    expect((await api().get(`/api/v1/files/${letter.fileId}`).set(auth(pemohon.token))).status).toBe(403);
+
+    await prisma.school.update({ where: { id: p.schoolId }, data: { contactEmail: 'tu@smkimpor.test' } });
+    expect((await api().post(`/api/v1/letters/${letter.id}/send`).set(auth(ctx.hrd.token))).status).toBe(200);
+    expect((await activity()).body.data.surat).toEqual([{ id: letter.id, type: 'perpanjangan', nomor: letter.nomor, tanggal: T, file: { id: letter.fileId, originalName: expect.any(String) } }]);
+    expect((await api().get(`/api/v1/files/${letter.fileId}`).set(auth(pemohon.token))).status).toBe(200);
+    // Instansi lain tidak bisa membuka surat itu.
+    const other = await createSchool({ name: 'SMK Lain' });
+    const lain = await loginAs('pemohon', { schoolId: other.id });
+    expect((await api().get(`/api/v1/files/${letter.fileId}`).set(auth(lain.token))).status).toBe(403);
+  });
+
   it('laporan PKL berjalan memuat peserta impor dengan jurusan kosong', async () => {
     const ctx = await setup();
     await ctx.imported({ kodePeserta: 'PKL-2099-0005', tanggalMasuk: d(addDays(T, -5)), tanggalSelesai: d(addDays(T, 30)), status: 'aktif' });

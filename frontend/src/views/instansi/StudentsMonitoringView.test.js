@@ -19,17 +19,28 @@ beforeEach(() => {
   vi.clearAllMocks();
   HTMLDialogElement.prototype.showModal = vi.fn(function show() { this.open = true; });
   HTMLDialogElement.prototype.close = vi.fn(function hide() { this.open = false; });
-  listMyStudents.mockResolvedValue({ items: [], meta: { total: 0, statusCounts: { aktif: 0, selesai: 0 }, periodeBerjalan: '2026-01' } });
+  listMyStudents.mockResolvedValue({ items: [], meta: { total: 0, statusCounts: { aktif: 0, selesai: 0 }, periodeBerjalan: '2026-01', periodePertama: '2025-03' } });
 });
 
 describe('unduh rekap absensi di Monitoring siswa', () => {
-  it('pilihan periode dimulai dari periode berjalan menurut server, lalu lima periode sebelumnya', async () => {
+  it('pilihan: semua periode (bawaan), lalu setiap bulan dari periode berjalan sampai bulan pertama siswa PKL', async () => {
     const wrapper = await open();
     await button(wrapper, 'Unduh rekap absensi').trigger('click');
     const options = wrapper.findAll('dialog option').map((o) => o.text());
-    expect(options).toHaveLength(6);
-    expect(options[0]).toBe('Januari 2026 (berjalan)');
-    expect(options[1]).toBe('Desember 2025');
+    expect(options).toHaveLength(1 + 11);
+    expect(options[0]).toBe('Semua periode (11 bulan)');
+    expect(options[1]).toBe('Januari 2026 (berjalan)');
+    expect(options.at(-1)).toBe('Maret 2025');
+    expect(wrapper.find('dialog select').element.value).toBe('semua');
+    expect(wrapper.find('dialog').text()).toContain('Maret 2025 sampai Januari 2026. Satu berkas berisi sheet Ringkasan');
+  });
+
+  it('mengunduh semua periode tanpa mengganti pilihan', async () => {
+    const wrapper = await open();
+    await button(wrapper, 'Unduh rekap absensi').trigger('click');
+    await wrapper.find('dialog form').trigger('submit');
+    await flushPromises();
+    expect(downloadMyRecap).toHaveBeenCalledWith('semua');
   });
 
   it('mengunduh periode yang dipilih, dan pesan galat dari server tampil di dialog', async () => {

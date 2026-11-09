@@ -1,8 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { getParticipantActivity } from '../../api/attendance';
 import { getStudentActivity } from '../../api/my';
+import { useFilePreviewStore } from '../../stores/file-preview';
 import StudentActivityView from './StudentActivityView.vue';
 
 const route = reactive({ name: 'monitoring-siswa-detail', params: { id: '7' }, query: {} });
@@ -31,6 +33,7 @@ const activity = {
   progress: { hariKe: 30, totalHari: 90 },
 };
 const open = async () => {
+  setActivePinia(createPinia());
   const wrapper = mount(StudentActivityView, { global: { stubs: { RouterLink: true } } });
   await flushPromises();
   return wrapper;
@@ -258,6 +261,30 @@ describe('nurturing di Monitoring siswa', () => {
   it('tanpa riwayat menampilkan keterangan; respons untuk staf tidak memuat bagian ini', async () => {
     getStudentActivity.mockResolvedValue({ ...activity, nurturing: [] });
     expect(section(await open()).text()).toContain('Belum ada nurturing untuk siswa ini.');
+    getStudentActivity.mockResolvedValue(activity);
+    expect(section(await open()).exists()).toBe(false);
+  });
+});
+
+describe('surat siswa di Monitoring siswa', () => {
+  const section = (wrapper) => wrapper.find('section[aria-labelledby="judul-surat-siswa"]');
+
+  it('instansi melihat surat yang sudah dikirim dan membukanya di pratinjau', async () => {
+    getStudentActivity.mockResolvedValue({
+      ...activity,
+      surat: [{ id: 4, type: 'perpanjangan', nomor: '001/PPJ/PKL-HRD/XI/2026', tanggal: '2026-11-09', file: { id: 12, originalName: 'Surat-perpanjangan.pdf' } }],
+    });
+    const wrapper = await open();
+    const text = section(wrapper).text();
+    expect(text).toContain('Perpanjangan');
+    expect(text).toContain('001/PPJ/PKL-HRD/XI/2026, 9 Nov 2026');
+    await section(wrapper).find('button').trigger('click');
+    expect(useFilePreviewStore().target).toMatchObject({ key: 12, name: 'Surat-perpanjangan.pdf' });
+  });
+
+  it('tanpa surat menampilkan keterangan; respons untuk staf tidak memuat bagian ini', async () => {
+    getStudentActivity.mockResolvedValue({ ...activity, surat: [] });
+    expect(section(await open()).text()).toContain('Belum ada surat untuk siswa ini.');
     getStudentActivity.mockResolvedValue(activity);
     expect(section(await open()).exists()).toBe(false);
   });

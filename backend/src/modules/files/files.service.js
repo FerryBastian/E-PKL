@@ -110,7 +110,9 @@ export async function getForDownload(id, user) {
   const ownMou = user.role === 'pemohon' && file.category === 'mou' && user.schoolId && await isSchoolMouFile(file.id, user.schoolId);
   // File chat boleh dibuka semua akun instansi yang berada di chat itu, termasuk file kiriman HRD.
   const ownChat = user.role === 'pemohon' && file.category === 'chat' && user.schoolId && await repository.isSchoolChatFile(file.id, user.schoolId);
-  if (!ownMou && !ownChat && !canAccess(user, file)) throw new AppError('Anda tidak memiliki akses ke file ini.', 403, 'FORBIDDEN');
+  // Surat yang sudah dikirim ke instansi boleh dibuka akun instansi itu dari Monitoring siswa.
+  const ownLetter = user.role === 'pemohon' && file.category === 'surat' && user.schoolId && await repository.isSchoolLetterFile(file.id, user.schoolId);
+  if (!ownMou && !ownChat && !ownLetter && !canAccess(user, file)) throw new AppError('Anda tidak memiliki akses ke file ini.', 403, 'FORBIDDEN');
   if (user.role === 'hrd' && file.uploadedBy !== user.id && !await linkedToActiveCompany(file.id)) throw new AppError('File tidak ditemukan.', 404, 'NOT_FOUND');
   return { file, absolutePath: resolveStoredPath(file.storedPath) };
 }

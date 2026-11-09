@@ -52,6 +52,12 @@ export const listExtensions = async (req, res) => {
 export const createExtension = async (req, res) => success(res, await extensions.create(req.body, req.user), 'Pengajuan perpanjangan dibuat.', 201);
 export const approveExtension = async (req, res) => {
   const result = await extensions.approve(req.params.id, req.user);
-  success(res, result, result.status === 'disetujui' ? 'Perpanjangan disetujui. Tanggal selesai diperbarui dan surat dikirim.' : 'Perpanjangan disetujui Divisi dan menunggu persetujuan HRD.');
+  let message = 'Perpanjangan disetujui Divisi dan menunggu persetujuan HRD.';
+  if (result.status === 'disetujui') {
+    message = result.suratTertunda
+      ? 'Perpanjangan disetujui dan tanggal selesai diperbarui. Surat perpanjangan belum terkirim karena sekolah belum punya email kontak. Isi email kontak di Sekolah dan MOU, lalu kirim suratnya dari menu Surat.'
+      : 'Perpanjangan disetujui. Tanggal selesai diperbarui dan surat dikirim.';
+  }
+  success(res, result, message);
 };
 export const rejectExtension = async (req, res) => success(res, await extensions.reject(req.params.id, req.body.alasan, req.user), 'Perpanjangan ditolak.');

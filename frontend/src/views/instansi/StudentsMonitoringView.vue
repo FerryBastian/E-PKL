@@ -41,23 +41,27 @@ const emptyMessage = computed(() => {
     : 'Belum ada siswa yang menyelesaikan PKL.';
 });
 
-// Unduh rekap absensi (permintaan klien, review 2026-11-09): satu periode cut-off untuk semua siswa instansi ini.
-// Pilihan dimulai dari periode berjalan menurut server, lalu lima periode sebelumnya.
+// Unduh rekap absensi (permintaan klien, review 2026-11-09) untuk semua siswa instansi ini: semua periode sekaligus, atau
+// satu periode cut-off mana pun sejak siswa instansi ini pertama kali PKL (periodePertama) sampai periode berjalan.
 function previousMonth(value) {
   const [y, m] = value.split('-').map(Number);
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
 }
 const periodOptions = computed(() => {
-  const first = list.value.meta?.periodeBerjalan;
-  if (!first) return [];
-  const months = [first];
-  while (months.length < 6) months.push(previousMonth(months.at(-1)));
-  return months.map((value, i) => ({ value, label: i === 0 ? `${formatMonth(value)} (berjalan)` : formatMonth(value) }));
+  const current = list.value.meta?.periodeBerjalan;
+  if (!current) return [];
+  const first = list.value.meta?.periodePertama ?? current;
+  const months = [current];
+  while (months.at(-1) > first && months.length < 36) months.push(previousMonth(months.at(-1)));
+  return [
+    { value: 'semua', label: `Semua periode (${months.length} bulan)`, range: months.length > 1 ? `${formatMonth(months.at(-1))} sampai ${formatMonth(current)}` : formatMonth(current) },
+    ...months.map((value, i) => ({ value, label: i === 0 ? `${formatMonth(value)} (berjalan)` : formatMonth(value) })),
+  ];
 });
 const recapDialog = ref(false);
 const recap = ref({ periode: '', saving: false, error: '' });
 function openRecap() {
-  recap.value = { periode: periodOptions.value[0]?.value ?? '', saving: false, error: '' };
+  recap.value = { periode: 'semua', saving: false, error: '' };
   recapDialog.value = true;
 }
 async function downloadRecap() {
@@ -210,7 +214,7 @@ async function downloadRecap() {
         @submit.prevent="downloadRecap"
       >
         <p class="text-base text-teks">
-          Berkas Excel berisi absensi harian semua siswa instansi Anda pada satu periode cut-off, beserta jumlah hadir, izin, sakit, alfa, worktime, dan lost time. Rentang tanggal periode tertulis di dalam berkas.
+          Berkas Excel berisi absensi harian semua siswa instansi Anda, beserta jumlah hadir, izin, sakit, alfa, worktime, dan lost time. Pilih semua periode, atau satu bulan tertentu.
         </p>
         <InlineAlert
           v-if="recap.error"
@@ -229,6 +233,11 @@ async function downloadRecap() {
             :described-by="field.describedBy"
           />
         </BaseField>
+        <p class="-mt-2 text-sm text-teks-lembut">
+          {{ recap.periode === 'semua'
+            ? `${periodOptions[0]?.range}. Satu berkas berisi sheet Ringkasan (total per siswa) dan satu sheet untuk setiap bulan.`
+            : 'Satu sheet untuk bulan ini. Rentang tanggal periode cut-off tertulis di dalam berkas.' }}
+        </p>
         <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
           <BaseButton
             variant="text"

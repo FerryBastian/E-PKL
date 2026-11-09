@@ -180,6 +180,15 @@ async function recipientsFor(letter, tx) {
   return [...new Map(list.map((r) => [r.email.toLowerCase(), r])).values()];
 }
 
+// Kontak instansi untuk surat tentang peserta: email kontak sekolah, atau kontak di pengajuannya.
+export async function hasSchoolContact(tx, letter) {
+  const school = letter.schoolId ? await schools.findActiveById(letter.schoolId, tx) : null;
+  if (school?.contactEmail) return true;
+  if (!letter.participantId) return false;
+  const participant = await participants.findById(letter.participantId, tx);
+  return Boolean(participant.applicationStudentId && await repository.applicationContact(participant.applicationStudentId, tx));
+}
+
 // Dipakai juga oleh alur otomatis (perpanjangan, pengembalian) di transaksi pemanggil.
 export async function sendInTx(tx, letter, userId) {
   const recipients = await recipientsFor(letter, tx);

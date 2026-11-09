@@ -47,21 +47,30 @@ export async function create({ participantId, alasan, tanggalSelesaiBaru }, user
       ...(byDivisi ? { divisiApprovedBy: user.id, divisiApprovedAt: new Date() } : {}),
     }, tx);
     await audit.log(tx, { entity: 'extension_requests', entityId: row.id, action: 'create', newValue: { participantId, tanggalSelesaiBaru }, reason: alasan, userId: user.id });
-    // Peserta hasil impor tidak punya kuota, jadi tidak punya PIC kuota yang perlu diberi tahu.
-    const pic = (await getScoped(row.id, user, tx)).participant.request?.pic;
-    if (!byDivisi && pic?.isActive) {
-      await notifications.enqueue(tx, {
-        recipient: pic.email, template: 'perpanjangan-menunggu',
-        data: { name: pic.name, nama: participant.nama, kodePeserta: participant.kodePeserta, alasan, url: `${env.appBaseUrl}/perpanjangan` },
-        relatedType: 'extension_request', relatedId: row.id, createdBy: user.id,
+    // Divisi yang diberi tahu: PIC kuota peserta; bila tidak ada (peserta hasil impor, atau PIC sudah nonaktif), semua akun
+    // Divisi aktif di divisi peserta.
+    if (!byDivisi) {
+      const pic = (await getScoped(row.id, user, tx)).participant.request?.pic;
+      const recipients = pic?.isActive ? [pic] : await tx.user.findMany({
+        where: { role: 'divisi', isActive: true, divisionId: participant.divisionId }, select: { name: true, email: true },
       });
+      for (const r of recipients) {
+        await notifications.enqueue(tx, {
+          recipient: r.email, template: 'perpanjangan-menunggu',
+          data: { name: r.name, nama: participant.nama, kodePeserta: participant.kodePeserta, alasan, url: `${env.appBaseUrl}/perpanjangan` },
+          relatedType: 'extension_request', relatedId: row.id, createdBy: user.id,
+        });
+      }
     }
     return row.id;
   });
   return getScoped(id, user);
 }
 
+// Persetujuan akhir membuat surat perpanjangan untuk instansi. Bila sekolah belum punya email kontak, persetujuan tetap
+// jalan dan suratnya tertahan berstatus Disetujui di menu Surat (`suratTertunda`), untuk dikirim HRD setelah email diisi.
 export async function approve(id, user) {
+  let suratTertunda = false;
   await prisma.$transaction(async (tx) => {
     const ext = await getScoped(id, user, tx);
     const isDivisi = user.role === 'divisi';
@@ -94,9 +103,10 @@ export async function approve(id, user) {
       },
     });
     await extensions.update(id, { letterId: letter.id }, tx);
-    await letters.sendInTx(tx, letter, user.id);
+    if (await letters.hasSchoolContact(tx, letter)) await letters.sendInTx(tx, letter, user.id);
+    else suratTertunda = true;
   });
-  return getScoped(id, user);
+  return { ...await getScoped(id, user), suratTertunda };
 }
 
 export async function reject(id, alasan, user) {

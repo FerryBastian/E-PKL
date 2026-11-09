@@ -17,7 +17,7 @@ export const participantSelect = {
 export const toParticipant = (row) => ({ ...row, tanggalMasuk: toDateString(row.tanggalMasuk), tanggalSelesai: toDateString(row.tanggalSelesai) });
 
 const monthOf = (date) => date.slice(0, 7);
-function nextMonth(month) {
+export function nextMonth(month) {
   const [y, m] = month.split('-').map(Number);
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 }

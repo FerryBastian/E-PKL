@@ -12,8 +12,9 @@ import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { formatDate, formatDateTime, formatNumber, formatPeriod } from '../../lib/format';
-import { nurturingCategoryLabels, nurturingResultLabels, statusLabel } from '../../lib/status';
+import { letterTypeLabels, nurturingCategoryLabels, nurturingResultLabels, statusLabel } from '../../lib/status';
 import { today } from '../../lib/today';
+import { useFilePreviewStore } from '../../stores/file-preview';
 
 // Aktivitas satu peserta (DESIGN.md bagian 5): absensi, izin, worktime/lost time, dan penilaian per bulan, dibaca langsung
 // dari DBIS saat dibuka dan tidak disimpan. Dipakai akun instansi (Monitoring siswa, lewat endpoint siswanya sendiri) dan staf
@@ -40,6 +41,8 @@ watch(() => [route.params.id, route.query.bulan], () => {
   load();
 }, { immediate: true });
 
+// Surat tentang siswa yang sudah dikirim ke instansi (perpanjangan, keterangan PKL, pengembalian), dibuka di pratinjau.
+const filePreview = useFilePreviewStore();
 const data = computed(() => page.value.data);
 const student = computed(() => data.value?.student);
 const placement = computed(() => [student.value?.division.name, student.value?.workshop?.name].filter(Boolean).join(', '));
@@ -730,6 +733,49 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
             <span class="text-sm font-semibold text-teks">{{ nurturingResultLabels[n.hasil] }}</span>
           </span>
           <span class="whitespace-pre-line text-base text-teks">{{ n.catatan }}</span>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Hanya ada di respons untuk instansi. -->
+    <section
+      v-if="data.surat"
+      aria-labelledby="judul-surat-siswa"
+      class="rounded-lg border border-garis bg-permukaan"
+    >
+      <h2
+        id="judul-surat-siswa"
+        class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
+      >
+        Surat
+      </h2>
+      <p
+        v-if="!data.surat.length"
+        class="px-4 py-4 text-base text-teks-lembut md:px-6"
+      >
+        Belum ada surat untuk siswa ini. Surat perpanjangan, keterangan PKL, atau pengembalian tampil di sini setelah dikirim HRD.
+      </p>
+      <ul
+        v-else
+        class="divide-y divide-garis"
+      >
+        <li
+          v-for="s in data.surat"
+          :key="s.id"
+          class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:px-6"
+        >
+          <span class="flex flex-col gap-0.5">
+            <span class="text-base font-medium text-teks">{{ letterTypeLabels[s.type] ?? s.type }}</span>
+            <span class="text-sm tabular-nums text-teks-lembut">{{ s.nomor }}, {{ formatDate(s.tanggal) }}</span>
+          </span>
+          <BaseButton
+            variant="secondary"
+            compact
+            class="self-start sm:self-auto"
+            @click="filePreview.openFile(s.file)"
+          >
+            Lihat surat
+          </BaseButton>
         </li>
       </ul>
     </section>
