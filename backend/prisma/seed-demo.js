@@ -1,5 +1,6 @@
 import argon2 from 'argon2';
 import { prisma } from '../src/config/prisma.js';
+import { currentCompanyId, runWithCompany } from '../src/utils/company-context.js';
 import { addDays, fromDateString, today } from '../src/utils/dates.js';
 import { generateToken, hashToken } from '../src/utils/tokens.js';
 import * as applicants from '../src/modules/applications/applicants.service.js';
@@ -37,15 +38,19 @@ async function upload(category, originalName, perihal, uploadedBy = null) {
   return files.store({ buffer: await demoPdf(perihal, `Berkas contoh untuk ${perihal.toLowerCase()}.`), originalName, category, uploadedBy });
 }
 
+// Akun HRD dan Divisi demo milik perusahaan yang sedang diisi (DTECH, lihat seedDemoData).
 async function account(email, name, role, password, extra = {}) {
+  const companyId = ['hrd', 'divisi'].includes(role) ? currentCompanyId() : null;
   return await prisma.user.findUnique({ where: { email } }) ?? prisma.user.create({
-    data: { email, name, role, passwordHash: await argon2.hash(password), emailVerifiedAt: new Date(), approvedAt: new Date(), ...extra },
+    data: { email, name, role, companyId, passwordHash: await argon2.hash(password), emailVerifiedAt: new Date(), approvedAt: new Date(), ...extra },
   });
 }
 
 async function references() {
   const logistik = await prisma.division.upsert({
-    where: { name: 'Logistik' }, update: {}, create: { name: 'Logistik', deskripsi: 'Mengelola penerimaan, penyimpanan, dan pengeluaran barang.' },
+    where: { companyId_name: { companyId: currentCompanyId(), name: 'Logistik' } },
+    update: {},
+    create: { name: 'Logistik', deskripsi: 'Mengelola penerimaan, penyimpanan, dan pengeluaran barang.' },
   });
   await prisma.workshop.upsert({
     where: { divisionId_name: { divisionId: logistik.id, name: 'WS Gudang' } },
@@ -268,9 +273,12 @@ const profiles = {
 };
 
 // Seed memakai klien Prisma sendiri; klien aplikasi yang dipakai service di sini ditutup terpisah.
+// Data demo diisi per perusahaan: semua query lewat prisma aplikasi tersaring dan terisi perusahaan yang sedang diisi.
 export async function seedDemoData(password) {
   try {
-    await run(password);
+    const companyId = async (kode) => (await prisma.company.findUnique({ where: { kode }, select: { id: true } })).id;
+    await runWithCompany(await companyId('dtech'), () => run(password));
+    await runWithCompany(await companyId('bmi'), () => runBmi(password));
   } finally {
     await prisma.$disconnect();
   }
@@ -460,7 +468,7 @@ async function run(password) {
     .then((ext) => extensions.reject(ext.id, 'Kuota WS Perakitan periode berikutnya sudah terisi.', produksi));
 
   await participants.endParticipation(dimas.id, { status: 'mengundurkan_diri', alasan: 'Mengundurkan diri karena pindah domisili mengikuti orang tua.' }, hrd);
-  await participants.endParticipation(salsabila.id, { status: 'dikembalikan', alasan: 'Dikembalikan atas permintaan kampus untuk mengikuti ujian tengah semester.' }, hrd);
+  await participants.endParticipation(salsabila.id, { status: 'dikembalikan', jenis: 'ditarik_instansi', alasan: 'Dikembalikan atas permintaan kampus untuk mengikuti ujian tengah semester.' }, hrd);
 
   const ketHendra = await letters.generateManual({ type: 'keterangan_pkl', participantId: hendra.id }, hrd);
   await letters.approve(ketHendra.id, hrd);
@@ -499,4 +507,53 @@ async function run(password) {
   console.log(`Data demo dibuat. Akun Divisi tambahan: maintenance@epkl.test, qc@epkl.test, logistik@epkl.test; akun instansi: hubin@smkn2sukamaju.test, kerjasama@polmancendana.test, pkl@smkteknus.test, bkk@smkbhaktipersada.test (tanpa MOU) (kata sandi SEED_DEV_PASSWORD).`);
   console.log(`Form data diri (Bima Satria Wicaksono): ${appUrl}/data-diri/${bimaToken}`);
   console.log(`Cek status pengajuan (Keisha Amelia): ${appUrl}/status/${statusToken}`);
+}
+
+// Lowongan contoh BMI, supaya portal publik dan halaman HRD BMI tidak kosong. Divisi dan workshop memakai nama di sheet
+// PKL BMI (hasil impor, docs/multi-perusahaan.md tahap 5); bila belum diimpor, dibuat tanpa deskripsi dan kegiatan
+// supaya beranda publik tidak memuat kegiatan karangan. Kebutuhan PKL selalu diajukan dari akun Divisi, jadi divisi yang
+// bukan milik divisi-bmi@epkl.test mendapat akun PIC contoh sendiri.
+// [divisi, workshop, jumlah, jenis, jurusan, alasan, mulai, selesai, batas pendaftaran, alur] dalam hari dari hari ini.
+export const BMI_QUOTAS = [
+  ['PRODUKSI', 'WORKSHOP MUHASA', 3, 'rutin', ['Teknik Mesin', 'Teknik Otomasi Industri'], 'Pengganti peserta yang selesai bulan depan di lini perakitan.', 20, 200, 6, 'dibuka'],
+  ['PRODUKSI', 'WORKSHOP NOBOREJO', 2, 'tambahan', ['Teknik Mesin'], 'Tambahan tenaga bantu selama pesanan meningkat.', 30, 150, 14, 'dibuka'],
+  ['CDI', 'WORKSHOP PELITA', 2, 'rutin', ['Teknik Elektro', 'Teknik Otomasi Industri'], 'Perakitan dan pengujian modul CDI.', 25, 205, 10, 'dibuka'],
+  ['AV Moto', 'WORKSHOP NP', 2, 'rutin', ['Teknik dan Bisnis Sepeda Motor', 'Teknik Kendaraan Ringan'], 'Pemeriksaan dan perakitan komponen sepeda motor.', 35, 215, 21, 'dibuka'],
+  ['Marketing', 'WORKSHOP CANDEN', 2, 'rutin', ['Bisnis Daring dan Pemasaran', 'Akuntansi'], 'Pendamping tim penjualan untuk pencatatan pesanan dan stok etalase.', 30, 210, 18, 'dibuka'],
+  ['PRODUKSI', 'WORKSHOP BENER', 2, 'rutin', ['Teknik Mesin'], 'Pengganti peserta periode berjalan.', 45, 225, 30, 'diajukan'],
+];
+
+async function runBmi(password) {
+  if (await prisma.placementRequest.count()) {
+    console.log('Data demo BMI dilewati: BMI sudah punya pengajuan kebutuhan.');
+    return;
+  }
+  const hrd = await prisma.user.findUnique({ where: { email: 'hrd-bmi@epkl.test' } });
+  const divisiBmi = await prisma.user.findUnique({ where: { email: 'divisi-bmi@epkl.test' } });
+  if (!hrd || !divisiBmi) throw new Error('Data demo BMI butuh akun hrd-bmi@epkl.test dan divisi-bmi@epkl.test (isi SEED_DEV_PASSWORD).');
+
+  const companyId = currentCompanyId();
+  const division = (name) => prisma.division.upsert({ where: { companyId_name: { companyId, name } }, update: {}, create: { name } });
+  const workshop = (divisionId, name) => prisma.workshop.upsert({ where: { divisionId_name: { divisionId, name } }, update: {}, create: { divisionId, name } });
+  const majorId = async (name) => (await prisma.major.upsert({ where: { name }, update: {}, create: { name } })).id;
+  const picOf = async (d) => {
+    if (divisiBmi.divisionId === d.id) return divisiBmi;
+    const slug = d.name.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    return account(`${slug}-bmi@epkl.test`, `Akun Divisi ${d.name} BMI Contoh`, 'divisi', password, { divisionId: d.id });
+  };
+  const syarat = 'Siswa kelas XI/XII atau mahasiswa semester 5 ke atas. Sehat jasmani, bersedia mengikuti shift pagi atau siang.';
+
+  const pics = new Set();
+  for (const [divisi, ws, jumlah, jenis, jurusan, alasan, mulai, selesai, batas, flow] of BMI_QUOTAS) {
+    const d = await division(divisi);
+    const w = await workshop(d.id, ws);
+    const pic = await picOf(d);
+    pics.add(pic.email);
+    const body = {
+      workshopId: w.id, jumlah, jenis, periodeMulai: day(mulai), periodeSelesai: day(selesai), alasan, persyaratan: syarat,
+      majorIds: await Promise.all(jurusan.map(majorId)), batas: day(batas),
+    };
+    await request(pic, hrd, body, flow);
+  }
+  console.log(`Data demo BMI dibuat. Akun Divisi BMI yang dipakai: ${[...pics].join(', ')} (kata sandi SEED_DEV_PASSWORD).`);
 }

@@ -198,6 +198,10 @@ describe('portal publik dan akun instansi per perusahaan (tahap 3)', () => {
     expect(forBmi.map((q) => q.id)).toEqual([bmi.quota.id]);
     expect(forBmi[0].company).toMatchObject({ kode: 'bmi', namaSingkat: 'BMI', tema: 'merah' });
     expect((await api().get('/api/v1/public/quotas')).body.data).toHaveLength(2);
+    // Portal publik satu untuk semua perusahaan: divisi membawa perusahaannya, daftar perusahaan membawa alamat untuk kaki halaman.
+    const divisions = (await api().get('/api/v1/public/divisions')).body.data;
+    expect(new Set(divisions.map((d) => d.company?.kode))).toEqual(new Set(['dtech', 'bmi']));
+    expect(companies[0]).toHaveProperty('alamat');
     expect((await api().get('/api/v1/public/company?perusahaan=bmi')).body.data).toMatchObject({ kode: 'bmi', tema: 'merah' });
     expect((await api().get(`/api/v1/public/quotas/${dtech.quota.id}`)).body.data.company.kode).toBe('dtech');
     expect((await api().get('/api/v1/public/quotas?perusahaan=tidak-ada')).status).toBe(404);

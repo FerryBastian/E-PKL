@@ -61,5 +61,5 @@ export const activateMajor = (id, db) => db.major.update({ where: { id }, data: 
 
 export const findFilterRows = (where) => prisma.placementRequest.findMany({
   where,
-  select: { division: { select: { id: true, name: true } }, majors: { select: { major: { select: { id: true, name: true } } } } },
+  select: { companyId: true, division: { select: { id: true, name: true } }, majors: { select: { major: { select: { id: true, name: true } } } } },
 });

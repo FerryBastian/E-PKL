@@ -9,6 +9,7 @@ import { roleLabels } from '../lib/status';
 import { useAuthStore } from '../stores/auth';
 import { useToastStore } from '../stores/toast';
 import AppIcon from './AppIcon';
+import CompanyTag from './CompanyTag.vue';
 
 // Tombol Ganti akun di bilah atas: superadmin beralih ke akun lain tanpa keluar-masuk. Hanya tampil bila server
 // mengizinkan (profil memuat `roleSwitch`). Saat memakai akun lain, tombolnya berwarna info supaya tetap kelihatan.
@@ -176,7 +177,14 @@ const itemClass = 'flex min-h-11 w-full items-center justify-between gap-3 round
               :aria-current="u.id === auth.user.id ? 'true' : undefined"
               @click="choose(u.id)"
             >
-              <span class="truncate">{{ u.name }}</span>
+              <span class="flex min-w-0 items-center gap-2">
+                <span class="truncate">{{ u.name }}</span>
+                <!-- HRD dan Divisi milik satu perusahaan; labelnya membedakan akun DTECH dan BMI yang berperan sama. -->
+                <CompanyTag
+                  v-if="u.company && ['hrd', 'divisi'].includes(u.role)"
+                  :company="u.company"
+                />
+              </span>
               <AppIcon
                 v-if="u.id === auth.user.id"
                 :icon="Checkmark"

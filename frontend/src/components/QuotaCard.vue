@@ -4,6 +4,7 @@ import { formatDate, formatPeriod } from '../lib/format';
 import { closingSoon, dueLabel } from '../lib/public-quota';
 import { useAuthStore } from '../stores/auth';
 import BaseButton from './BaseButton.vue';
+import CompanyTag from './CompanyTag.vue';
 import { buttonClasses } from './button-classes';
 import SeatMeter from './SeatMeter.vue';
 
@@ -11,8 +12,6 @@ import SeatMeter from './SeatMeter.vue';
 const props = defineProps({
   quota: { type: Object, required: true },
   description: { type: String, default: null },
-  // Tab Lowongan akun instansi memuat lowongan semua perusahaan, jadi kartunya menyebut perusahaannya.
-  showCompany: { type: Boolean, default: false },
 });
 // Akun instansi yang sudah masuk mendaftar lewat dialog di halaman pemakai kartu ini.
 defineEmits(['apply']);
@@ -22,7 +21,7 @@ const auth = useAuthStore();
 const isInstitution = computed(() => auth.hasRole('pemohon'));
 const detailRoute = computed(() => (isInstitution.value
   ? { name: 'lowongan-siswa-detail', params: { id: props.quota.id } }
-  : { name: 'lowongan-detail', params: { perusahaan: props.quota.company?.kode, id: props.quota.id } }));
+  : { name: 'lowongan-detail', params: { id: props.quota.id } }));
 </script>
 
 <template>
@@ -32,12 +31,10 @@ const detailRoute = computed(() => (isInstitution.value
     class="flex flex-col rounded-lg border border-garis bg-permukaan"
   >
     <div class="flex flex-col gap-4 p-5 md:p-6">
-      <p
-        v-if="showCompany && quota.company"
-        class="-mb-2 text-sm font-semibold text-teks-lembut"
-      >
-        {{ quota.company.namaSingkat }}
-      </p>
+      <CompanyTag
+        :company="quota.company"
+        class="-mb-2 self-start"
+      />
       <h3
         :id="`judul-lowongan-${quota.id}`"
         class="text-xl font-semibold leading-snug"

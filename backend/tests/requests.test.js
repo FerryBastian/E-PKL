@@ -257,10 +257,11 @@ describe('portal publik kuota', () => {
 
     const res = await api().get('/api/v1/public/divisions');
     expect(res.status).toBe(200);
+    const dtech = { kode: 'dtech', nama: 'PT DTech Inovasi Indonesia', namaSingkat: 'DTECH', tema: 'biru' };
     expect(res.body.data).toEqual([
-      { id: ctx.other.id, name: 'Maintenance', deskripsi: null, kuotaDibuka: 0, workshops: [{ id: ctx.otherWorkshop.id, name: 'WS Mekanik', kegiatan: [] }] },
+      { id: ctx.other.id, company: dtech, name: 'Maintenance', deskripsi: null, kuotaDibuka: 0, workshops: [{ id: ctx.otherWorkshop.id, name: 'WS Mekanik', kegiatan: [] }] },
       {
-        id: ctx.division.id, name: 'Produksi', deskripsi: 'Merakit produk.', kuotaDibuka: 1,
+        id: ctx.division.id, company: dtech, name: 'Produksi', deskripsi: 'Merakit produk.', kuotaDibuka: 1,
         workshops: [{ id: ctx.workshop.id, name: 'WS Perakitan', kegiatan: ['Merakit rangka', 'Mencatat hasil'] }],
       },
     ]);
@@ -283,7 +284,7 @@ describe('portal publik kuota', () => {
     expect((await api().get('/api/v1/public/quotas?search=elektro')).body.meta.total).toBe(1);
     const filters = await api().get('/api/v1/public/quotas/filters');
     expect(filters.body.data).toEqual({
-      divisions: [{ id: ctx.division.id, name: 'Produksi' }],
+      divisions: [{ id: ctx.division.id, name: 'Produksi', company: 'DTECH' }],
       majors: [{ id: ctx.major2.id, name: 'Teknik Elektro' }, { id: ctx.major.id, name: 'Teknik Mesin' }],
     });
   });

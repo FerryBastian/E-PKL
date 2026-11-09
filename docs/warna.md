@@ -211,6 +211,8 @@ Dihitung dengan formula WCAG 2.x, bukan diperkirakan dengan mata. Ambang:
 
 E-PKL dipakai DTECH dan BMI (docs/multi-perusahaan.md). Akun BMI, dan superadmin yang memilih BMI, memakai tema merah lewat atribut `data-perusahaan="bmi"` di `<html>`; blok tokennya ada di `frontend/src/assets/main.css` tepat sebelum `@layer base`. Hanya token identitas dan netral yang diganti. **Warna status (bagian 3) sama untuk kedua perusahaan.** Kode warna resmi BMI belum diterima; palet ini dipilih sendiri dan perlu dicocokkan dengan logo BMI.
 
+Di portal publik halaman tetap bertema bawaan; hanya penanda perusahaan (`CompanyTag`) yang memakai token perusahaannya: `tautan` di atas `primer-lembut` (BMI 6.45 terang, 6.64 gelap; DTECH 5.19 terang, 6.28 gelap) dan `nav-teks` di atas `nav-panel` untuk penanda di atas latar nav (BMI 10.24, DTECH 7.19). Semuanya PASS.
+
 | Token | Terang | Gelap |
 |---|---|---|
 | `dasar` | `#F8F4F4` | `#221619` |

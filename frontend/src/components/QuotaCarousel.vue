@@ -125,7 +125,7 @@ const controlClass = 'inline-flex size-11 items-center justify-center rounded-md
         <QuotaCard
           class="w-full"
           :quota="quota"
-          :description="description(quota.division.name)"
+          :description="description(quota.division.name, quota.company?.kode)"
           @apply="$emit('apply', $event)"
         />
       </div>

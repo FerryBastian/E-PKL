@@ -112,7 +112,7 @@ export async function switchTargets(actorId) {
   const actor = await users.findById(actorId);
   if (!canSwitchAccounts(actor)) throw forbiddenSwitch();
   const rows = await users.findSwitchTargets(actorId);
-  return rows.filter(canBeUsed).map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, division: u.division, workshop: u.workshop ?? null, school: u.school }));
+  return rows.filter(canBeUsed).map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, division: u.division, workshop: u.workshop ?? null, school: u.school, company: u.company ?? null }));
 }
 
 // Mengganti sesi menjadi milik akun tujuan tanpa kata sandinya. `targetUserId` = superadmin sendiri berarti kembali.

@@ -1,29 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import router from './index';
 
-describe('portal per perusahaan (docs/multi-perusahaan.md)', () => {
-  it('/ memilih perusahaan; beranda, lowongan, dan detailnya di bawah /dtech dan /bmi', () => {
+describe('portal publik satu untuk semua perusahaan (docs/multi-perusahaan.md)', () => {
+  it('/ beranda gabungan; daftar dan detail lowongan tanpa kode perusahaan', () => {
     expect(router.resolve('/').name).toBe('beranda-publik');
-    expect(router.resolve('/bmi')).toMatchObject({ name: 'beranda-perusahaan', params: { perusahaan: 'bmi' } });
-    const list = router.resolve('/dtech/lowongan');
-    expect(list).toMatchObject({ name: 'kuota', params: { perusahaan: 'dtech' } });
+    const list = router.resolve('/lowongan');
+    expect(list.name).toBe('kuota');
     expect(list.meta.layout).toBe('public-home');
     expect(list.meta.roles).toBeUndefined();
-    expect(router.resolve('/bmi/lowongan/7')).toMatchObject({ name: 'lowongan-detail', params: { perusahaan: 'bmi', id: '7' } });
+    expect(router.resolve('/lowongan/7')).toMatchObject({ name: 'lowongan-detail', params: { id: '7' } });
+  });
+
+  it('alamat per perusahaan yang sempat dipakai dialihkan ke portal gabungan', () => {
+    const target = (path) => { const to = router.resolve(path); return to.matched[0].redirect(to); };
+    expect(target('/bmi/lowongan')).toEqual({ name: 'kuota', query: { perusahaan: 'bmi' } });
+    expect(target('/dtech/lowongan/7#daftar')).toMatchObject({ name: 'lowongan-detail', params: { id: '7' }, hash: '#daftar' });
+    expect(router.resolve('/bmi').matched[0].redirect).toEqual({ name: 'beranda-publik' });
+    expect(router.resolve('/kuota?jurusan=3').matched[0].path).toBe('/kuota');
   });
 
   it('alamat lain tidak tertangkap sebagai nama perusahaan', () => {
     expect(router.resolve('/masuk').name).toBe('masuk');
     expect(router.resolve('/beranda').name).toBe('beranda');
-    expect(router.resolve('/perusahaan-lain').name).not.toBe('beranda-perusahaan');
-  });
-
-  it('alamat lama tetap hidup: detail lowongan mencari perusahaannya, daftar lowongan ke pilihan perusahaan', () => {
-    expect(router.resolve('/lowongan/7').name).toBe('lowongan-detail-lama');
-    for (const path of ['/lowongan', '/kuota?jurusan=3']) {
-      const old = router.resolve(path);
-      expect(old.matched[0].redirect).toEqual({ name: 'beranda-publik' });
-    }
   });
 });
 

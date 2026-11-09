@@ -66,26 +66,30 @@ export async function getQuota(id) {
   return toPublic(request, filled, await companiesById());
 }
 
-// Pilihan filter portal: hanya divisi dan jurusan yang sedang punya kuota dibuka.
+// Pilihan filter portal: hanya divisi dan jurusan yang sedang punya kuota dibuka. Nama divisi bisa sama di dua perusahaan,
+// jadi divisi membawa nama singkat perusahaannya.
 export async function quotaFilters() {
   const rows = await requests.findFilterRows(openWhere());
+  const byId = await companiesById();
   const divisions = new Map();
   const majors = new Map();
   for (const row of rows) {
-    divisions.set(row.division.id, row.division);
+    divisions.set(row.division.id, { ...row.division, company: byId.get(row.companyId)?.namaSingkat ?? null });
     for (const { major } of row.majors) majors.set(major.id, major);
   }
   const byName = (a, b) => a.name.localeCompare(b.name, 'id');
   return { divisions: [...divisions.values()].sort(byName), majors: [...majors.values()].sort(byName) };
 }
 
-// Divisi untuk beranda publik: deskripsi, kegiatan per workshop (satu per baris), dan jumlah kuota yang dibuka.
-// Tanpa PIC atau data internal lain.
+// Divisi untuk beranda publik: deskripsi, kegiatan per workshop (satu per baris), jumlah kuota yang dibuka, dan
+// perusahaannya (portal memuat divisi semua perusahaan). Tanpa PIC atau data internal lain.
 export async function listDivisions() {
   const rows = await references.findPublicDivisions(openWhere());
+  const byId = await companiesById();
   const lines = (text) => (text ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
   return rows.map((d) => ({
     id: d.id,
+    company: byId.get(d.companyId) ?? null,
     name: d.name,
     deskripsi: d.deskripsi,
     kuotaDibuka: d._count.requests,
@@ -101,11 +105,11 @@ export async function companyProfile() {
   return { kode: c.kode, namaSingkat: c.namaSingkat, tema: c.tema, name: c.nama, address: c.alamat, city: c.kota, mapsUrl: c.mapsUrl };
 }
 
-// Pilihan perusahaan di beranda portal (/): identitas singkat dan jumlah lowongan yang sedang dibuka.
+// Perusahaan pemakai portal: penyaring lowongan, kaki halaman publik (nama dan alamat), dan jumlah lowongan dibuka.
 export async function listCompanies() {
   const rows = await companies.listActive();
   return Promise.all(rows.map(async (c) => ({
-    ...companyCard(c), kota: c.kota,
+    ...companyCard(c), kota: c.kota, alamat: c.alamat, mapsUrl: c.mapsUrl,
     lowonganDibuka: await runWithCompany(c.id, async () => (await listQuotas({ page: 1, limit: 1 })).meta.total),
   })));
 }

@@ -22,7 +22,7 @@ Status: disetujui pengguna 2026-11-09. **Tahap 1 sampai 5 selesai.** Impor tahap
 
 ### Catatan pelaksanaan tahap 3
 
-- Portal: `/` pilih perusahaan, lalu `/dtech` dan `/bmi`. Alamat lama dialihkan. Foto beranda hanya untuk DTECH karena asetnya milik DTECH.
+- Portal: `/` pilih perusahaan, lalu `/dtech` dan `/bmi`. Alamat lama dialihkan. Foto beranda hanya untuk DTECH karena asetnya milik DTECH. (Diganti kemudian oleh portal gabungan, lihat bagian Portal publik.)
 - Akun instansi: MOU dan Chat HRD per perusahaan lewat header `X-Company`, menggantikan perusahaan bawaan sementara dari tahap 1. Tab Lowongan dan dialog Daftarkan siswa menyebut perusahaan setiap lowongan.
 - Kode perusahaan untuk rute portal ada di `frontend/src/lib/companies.js`; perusahaan baru perlu ditambahkan di sana.
 
@@ -48,7 +48,7 @@ Jawaban pengguna yang menjadi dasar rancangan ini:
 |---|---|
 | Superadmin | Satu superadmin mengatur seluruh perusahaan. |
 | Akun instansi | Satu akun bisa mengajukan ke DTECH maupun BMI. |
-| Portal publik | Pilih perusahaan dulu, lalu lowongan per perusahaan. |
+| Portal publik | Satu portal untuk semua perusahaan, setiap lowongan bertanda perusahaannya (diubah dari "pilih perusahaan dulu"). |
 | Impor sheet | Peserta yang masih berjalan beserta data diri; perusahaan diambil dari kolom Keterangan. |
 | Area workshop di sheet | Menjadi Workshop di bawah divisi. |
 | Kolom tambahan | NIK dan nama sesuai KTP/KK, status BPJS, status surat pernyataan, PIC atau penanggung jawab. |
@@ -90,10 +90,13 @@ Tabel yang perusahaannya ikut induknya (misalnya dokumen peserta, penilaian, nur
 
 ## Portal publik
 
-- `/`: beranda memperkenalkan DTECH dan BMI, masing-masing dengan jumlah lowongan yang dibuka dan tombol ke lowongannya.
-- `/dtech`, `/bmi`: lowongan perusahaan itu (pengganti daftar lowongan sekarang), tampil dengan warna dan logo perusahaannya.
-- `/dtech/lowongan/:id`, `/bmi/lowongan/:id`: detail dan pendaftaran. Alamat lama dialihkan.
-- Halaman status pengajuan dan form data diri siswa memakai tema perusahaan pemilik pengajuannya.
+Diubah 2026-11-09 atas permintaan pengguna: halaman pilih perusahaan dihapus, portal disamakan dengan portal rekrutmen grup (rekrutmen.naladinamika.com).
+
+- `/`: satu beranda untuk semua perusahaan. Lowongan DTECH dan BMI tampil bersama, masing-masing dengan penanda perusahaan. Beranda tidak punya bagian daftar perusahaan; nama PT, alamat, dan peta hanya tampil di detail lowongan (blok Lokasi PKL).
+- `/lowongan`: semua lowongan, dengan penyaring Perusahaan (`?perusahaan=dtech|bmi`). `/lowongan/:id`: detail dan pendaftaran.
+- Alamat yang sempat dipakai (`/dtech`, `/bmi`, `/dtech/lowongan`, `/bmi/lowongan/:id`) dialihkan ke alamat di atas.
+- Tema perusahaan **hanya berlaku di aplikasi setelah masuk**. Halaman publik, termasuk status pengajuan dan form data diri siswa, selalu bertema bawaan. Warna perusahaan hanya dipakai pada penanda perusahaan.
+- Identitas BMI (nama, alamat, kota, tautan peta) diambil dari direktori perusahaan di portal rekrutmen grup lewat migration `20261109100000_identitas_bmi`. Penanda tangan surat BMI masih isian sementara.
 
 ## Tema
 

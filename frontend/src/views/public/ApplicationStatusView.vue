@@ -25,7 +25,7 @@ const openCertificate = () => files.open({
 onMounted(async () => {
   try {
     page.value = { state: 'ready', data: await statusByToken(String(route.params.token)), message: '' };
-    // Tema dan identitas mengikuti perusahaan pemilik pengajuan (docs/multi-perusahaan.md).
+    // Identitas di kepala halaman mengikuti perusahaan pemilik pengajuan (docs/multi-perusahaan.md); temanya tetap bawaan.
     company.use(page.value.data.company?.kode ?? null);
   } catch (error) {
     page.value = { state: 'error', data: null, message: error.status === 404 ? error.message : 'Status tidak dapat dimuat. Periksa koneksi lalu muat ulang halaman.' };

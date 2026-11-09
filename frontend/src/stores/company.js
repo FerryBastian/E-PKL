@@ -1,10 +1,10 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { getCompany, listPublicCompanies, setPublicCompany } from '../api/public';
+import { getCompany, listPublicCompanies } from '../api/public';
 
-// Perusahaan portal publik (docs/multi-perusahaan.md): dari alamat (/dtech, /bmi), atau dari pengajuan pada halaman tautan
-// siswa (status, data diri). Identitasnya dimuat sekali per perusahaan. Tanpa perusahaan (beranda pilih perusahaan,
-// halaman masuk) nama perusahaan tidak ditampilkan.
+// Perusahaan di halaman publik (docs/multi-perusahaan.md). Portal lowongan melayani semua perusahaan (daftar `companies`
+// untuk penyaring, bagian Perusahaan, dan kaki halaman); halaman tautan siswa (status, data diri) memilih perusahaan
+// pengajuannya supaya namanya tampil di kepala halaman. Tanpa perusahaan nama perusahaan tidak ditampilkan.
 const EMPTY = { name: '', address: null, city: null, mapsUrl: null, namaSingkat: '' };
 
 export const useCompanyStore = defineStore('company', () => {
@@ -26,7 +26,6 @@ export const useCompanyStore = defineStore('company', () => {
   // Dipanggil saat rute berganti dan oleh halaman tautan siswa setelah pengajuannya dimuat.
   function use(target) {
     kode.value = target ?? null;
-    setPublicCompany(kode.value);
     return load();
   }
 

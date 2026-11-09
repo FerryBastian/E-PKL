@@ -13,13 +13,11 @@ import AppIcon from '../components/AppIcon';
 import BrandLogo from '../components/BrandLogo.vue';
 import MobileTabBar from '../components/MobileTabBar.vue';
 import { useAuthStore } from '../stores/auth';
-import { useCompanyStore } from '../stores/company';
 import { themeOptions, useThemeStore } from '../stores/theme';
 
 // Kerangka beranda publik dan detail lowongan: kepala dan kaki berlatar nav, isi halaman selebar penuh.
 const route = useRoute();
 const auth = useAuthStore();
-const company = useCompanyStore();
 const theme = useThemeStore();
 
 const sections = [
@@ -30,12 +28,7 @@ const sections = [
   { hash: '#ketentuan', label: 'Ketentuan' },
   { hash: '#tanya', label: 'Tanya jawab' },
 ];
-// Portal per perusahaan (docs/multi-perusahaan.md): bagian beranda, Lowongan, dan identitas hanya ada di halaman perusahaan
-// (/dtech, /bmi). Di halaman pilih perusahaan (/) kepala hanya berisi merek, tema, dan Masuk.
-const onCompany = computed(() => Boolean(route.params.perusahaan));
-const visibleSections = computed(() => (onCompany.value ? sections : []));
-const homeLink = computed(() => (onCompany.value ? { name: 'beranda-perusahaan' } : { name: 'beranda-publik' }));
-const sectionLink = (hash) => ({ name: 'beranda-perusahaan', hash });
+const sectionLink = (hash) => ({ name: 'beranda-publik', hash });
 
 // Tombol tema berupa ikon (matahari, bulan, laptop untuk ikuti sistem); labelnya ada di aria-label dan tooltip.
 const themeIcons = { light: Sun, dark: Moon, system: Laptop };
@@ -91,7 +84,7 @@ let observer = null;
 async function watchSections() {
   observer?.disconnect();
   activeHash.value = '';
-  if (route.name !== 'beranda-perusahaan') return;
+  if (route.name !== 'beranda-publik') return;
   await nextTick();
   observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
@@ -109,19 +102,18 @@ async function watchSections() {
 watch(() => route.name, watchSections);
 
 // Bilah bawah HP. Tautan bagian menyala mengikuti bagian yang sedang terbaca; bagian lain tetap menandai Beranda.
-const onHome = computed(() => route.name === 'beranda-perusahaan');
+const onHome = computed(() => route.name === 'beranda-publik');
 const tabs = computed(() => {
   const sectionTab = (key, label, icon, hash) => ({ key, label, icon, to: sectionLink(hash), active: onHome.value && activeHash.value === hash });
   const onQuotas = route.name === 'kuota' || activeHash.value === '#lowongan';
   const signedIn = auth.isAuthenticated;
   const account = { key: 'masuk', label: signedIn ? 'E-PKL' : 'Masuk', icon: Login, to: { name: signedIn ? 'beranda' : 'masuk' } };
-  if (!onCompany.value) return [{ key: 'beranda', label: 'Beranda', icon: Home, to: { name: 'beranda-publik' }, active: true }, account];
   return [
     {
       key: 'beranda',
       label: 'Beranda',
       icon: Home,
-      to: { name: 'beranda-perusahaan' },
+      to: { name: 'beranda-publik' },
       active: onHome.value && !['#lowongan', '#alur', '#tanya'].includes(activeHash.value),
       // Di beranda tautan ini tidak berpindah halaman, jadi menekannya kembali ke puncak.
       onPress: () => { if (onHome.value) window.scrollTo({ top: 0, behavior: 'smooth' }); },
@@ -167,22 +159,18 @@ const themeButton = 'inline-flex size-11 shrink-0 items-center justify-center ro
     >
       <div class="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 md:px-6 lg:px-8">
         <RouterLink
-          :to="homeLink"
+          :to="{ name: 'beranda-publik' }"
           class="mr-auto flex flex-col gap-1 leading-tight"
-          :aria-label="company.profile.name ? `E-PKL ${company.profile.name}, ke beranda` : 'E-PKL, ke beranda'"
+          aria-label="E-PKL, ke beranda"
         >
           <BrandLogo height-class="h-6" />
-          <span
-            v-if="company.profile.name"
-            class="text-xs text-nav-lembut"
-          >{{ company.profile.name }}</span>
         </RouterLink>
         <nav
           aria-label="Bagian halaman"
           class="hidden gap-1 lg:flex"
         >
           <RouterLink
-            v-for="s in visibleSections"
+            v-for="s in sections"
             :key="s.hash"
             :to="sectionLink(s.hash)"
             class="relative inline-flex h-11 items-center rounded-md px-3 text-sm font-medium transition-colors duration-150 hover:bg-white/10"
@@ -234,7 +222,7 @@ const themeButton = 'inline-flex size-11 shrink-0 items-center justify-center ro
         class="border-t border-nav-panel px-4 pb-4 pt-2 lg:hidden"
       >
         <RouterLink
-          v-for="s in visibleSections"
+          v-for="s in sections"
           :key="s.hash"
           :to="sectionLink(s.hash)"
           class="flex h-11 items-center font-medium"
@@ -278,30 +266,14 @@ const themeButton = 'inline-flex size-11 shrink-0 items-center justify-center ro
           <p class="mt-5 max-w-sm text-sm text-nav-lembut">
             Sistem pendaftaran dan administrasi Praktik Kerja Lapangan. Pendaftaran dilakukan oleh sekolah atau kampus untuk siswa SMK dan mahasiswanya.
           </p>
-          <p
-            v-if="company.profile.name"
-            class="mt-6 font-semibold text-white"
-          >
-            {{ company.profile.name }}
-          </p>
-          <a
-            v-if="company.profile.address"
-            :href="company.profile.mapsUrl || undefined"
-            target="_blank"
-            rel="noopener"
-            class="mt-1 inline-flex min-h-11 max-w-sm items-center text-sm text-nav-lembut underline-offset-2 hover:underline"
-          >{{ company.profile.address }}</a>
         </div>
-        <nav
-          v-if="visibleSections.length"
-          aria-label="Halaman ini"
-        >
+        <nav aria-label="Halaman ini">
           <p class="mb-2 text-sm font-semibold text-white">
             Informasi
           </p>
           <ul class="grid gap-1 text-sm">
             <li
-              v-for="s in visibleSections.slice(0, 4)"
+              v-for="s in sections.slice(0, 4)"
               :key="s.hash"
             >
               <RouterLink

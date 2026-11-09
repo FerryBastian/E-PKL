@@ -30,7 +30,7 @@ const documents = reactive({});
 onMounted(async () => {
   try {
     const data = await getDataForm(token);
-    // Tema dan identitas mengikuti perusahaan tempat siswa PKL (docs/multi-perusahaan.md).
+    // Identitas di kepala halaman mengikuti perusahaan tempat siswa PKL (docs/multi-perusahaan.md); temanya tetap bawaan.
     company.use(data.company?.kode ?? null);
     for (const key of Object.keys(form)) if (data.data[key]) form[key] = data.data[key];
     page.value = { state: 'ready', data, message: '' };

@@ -8,7 +8,20 @@ vi.mock('../../api/public', () => ({
   listQuotas: vi.fn().mockResolvedValue({ items: [] }),
   listPublicDivisions: vi.fn().mockResolvedValue([]),
 }));
-vi.mock('../../stores/company', () => ({ useCompanyStore: () => ({ profile: { name: 'PT Contoh' } }) }));
+const DTECH = { kode: 'dtech', namaSingkat: 'DTECH' };
+const BMI = { kode: 'bmi', namaSingkat: 'BMI' };
+vi.mock('../../stores/company', () => ({
+  useCompanyStore: () => ({
+    companies: {
+      state: 'ready',
+      items: [
+        { ...DTECH, nama: 'PT DTech Inovasi Indonesia', alamat: 'Jl Nusantara 18', mapsUrl: null, lowonganDibuka: 2 },
+        { ...BMI, nama: 'PT Bakti Maju Inovasi', alamat: 'Jl. Hasanudin', mapsUrl: null, lowonganDibuka: 0 },
+      ],
+    },
+    loadCompanies: () => Promise.resolve(),
+  }),
+}));
 
 const RouterLink = { props: ['to'], template: '<a :data-hash="to.hash" :data-to="to.name"><slot /></a>' };
 
@@ -22,6 +35,13 @@ describe('beranda publik', () => {
   it('menjelaskan siapa yang mendaftar tepat setelah hero', async () => {
     const ids = (await render()).findAll('section[id]').map((s) => s.attributes('id'));
     expect(ids).toEqual(['jalur', 'lowongan', 'divisi', 'alur', 'ketentuan', 'tanya']);
+  });
+
+  it('satu beranda untuk semua perusahaan: judul menyebut keduanya, nama PT dan alamat hanya di detail lowongan', async () => {
+    const wrapper = await render();
+    expect(wrapper.find('#judul-hero').text()).toBe('Praktik Kerja Lapangan di DTECH dan BMI');
+    expect(wrapper.text()).not.toContain('PT Bakti Maju Inovasi');
+    expect(wrapper.text()).not.toContain('Jl. Hasanudin');
   });
 
   it('menegaskan hanya instansi yang bisa mendaftar', async () => {
@@ -47,7 +67,7 @@ describe('beranda publik', () => {
 
 describe('lowongan di HP', () => {
   const quotas = (n) => Array.from({ length: n }, (_, i) => ({
-    id: i + 1, jumlah: 2, sisa: 1, majors: [{ id: 1, name: 'Teknik Mesin' }], division: { name: i % 2 ? 'Logistik' : 'Produksi' }, workshop: null,
+    id: i + 1, company: i % 2 ? BMI : DTECH, jumlah: 2, sisa: 1, majors: [{ id: 1, name: 'Teknik Mesin' }], division: { name: i % 2 ? 'Logistik' : 'Produksi' }, workshop: null,
     periodeMulai: '2027-01-01', periodeSelesai: '2027-06-01', batasPendaftaran: '2099-12-01',
   }));
   const asPhone = (matches) => { window.matchMedia = () => ({ matches, addEventListener() {}, removeEventListener() {} }); };
@@ -85,5 +105,17 @@ describe('lowongan di HP', () => {
     const wrapper = await render();
     expect(wrapper.find('quota-carousel-stub').exists()).toBe(true);
     expect(wrapper.find('[data-daftar]').exists()).toBe(false);
+  });
+
+  it('pilihan Perusahaan hanya menyisakan lowongan perusahaan itu, dan setiap lowongan "Segera ditutup" bertanda perusahaannya', async () => {
+    asPhone(true);
+    listQuotas.mockResolvedValueOnce({ items: quotas(6) });
+    const wrapper = await render();
+    expect(wrapper.findAll('[aria-labelledby="judul-tenggat"] li').map((li) => li.find('[data-perusahaan]').text())).toEqual(['DTECH', 'BMI', 'DTECH']);
+    const choices = wrapper.findAll('#lowongan [role="group"] button');
+    expect(choices.map((c) => c.text())).toEqual(['Semua6 lowongan', 'DTECH3 lowongan', 'BMI3 lowongan']);
+    await choices[2].trigger('click');
+    expect(wrapper.find('#lowongan [role="group"] [aria-pressed="true"]').text()).toBe('BMI3 lowongan');
+    expect(wrapper.find('#lowongan [aria-live]').text()).toBe('3 dari 6 lowongan cocok dengan filter.');
   });
 });

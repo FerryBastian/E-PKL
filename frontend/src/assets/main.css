@@ -141,7 +141,7 @@
 }
 
 /* Tema BMI (docs/multi-perusahaan.md, warna.md bagian 7): merah anggur dan marun, dipasang lewat data-perusahaan="bmi" di
-   <html>, atau di satu elemen (panel BMI di halaman pilih perusahaan). Hanya warna identitas dan netral yang diganti; warna status sama untuk kedua perusahaan. */
+   <html> untuk aplikasi setelah masuk, atau di satu elemen (penanda perusahaan di portal publik). Hanya warna identitas dan netral yang diganti; warna status sama untuk kedua perusahaan. */
 [data-perusahaan="bmi"] {
   --color-dasar: #F8F4F4;
   --color-permukaan: #FFFFFF;

@@ -7,6 +7,8 @@ import { listPublicDivisions, listQuotas } from '../../api/public';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
+import CompanyFilter from '../../components/CompanyFilter.vue';
+import CompanyTag from '../../components/CompanyTag.vue';
 import QuotaCarousel from '../../components/QuotaCarousel.vue';
 import QuotaList from '../../components/QuotaList.vue';
 import SeatMeter from '../../components/SeatMeter.vue';
@@ -18,11 +20,15 @@ import { formatDate, formatDateLong, formatNumber } from '../../lib/format';
 import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
 import { useCompanyStore } from '../../stores/company';
 
-// Beranda publik (DESIGN.md bagian 5): siapa yang mendaftar, lowongan yang dibuka, divisi dan kegiatannya, alur, dan ketentuan PKL.
-// Semua isi berasal dari API publik atau dokumen workflow; tidak ada angka atau kegiatan karangan.
+// Beranda publik (DESIGN.md bagian 5): siapa yang mendaftar, lowongan yang dibuka, divisi dan kegiatannya, alur, dan
+// ketentuan PKL. Semua isi berasal dari API publik atau dokumen workflow; tidak ada angka atau kegiatan karangan.
+// Satu beranda untuk semua perusahaan (docs/multi-perusahaan.md): lowongan DTECH dan BMI tampil bersama dengan penanda
+// perusahaannya. Nama lengkap dan alamat perusahaan hanya ada di detail lowongan.
 const company = useCompanyStore();
-// Foto latar beranda adalah aset DTECH (docs/multi-perusahaan.md); perusahaan lain tampil tanpa foto sampai fotonya tersedia.
-const dtechPhotos = computed(() => company.kode === 'dtech');
+const companyNames = computed(() => {
+  const names = company.companies.items.map((c) => c.namaSingkat);
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} dan ${names.at(-1)}` : (names[0] ?? '');
+});
 const quotas = ref({ state: 'loading', items: [] });
 const activeTab = ref(0);
 // Khusus HP: panel siapa mendaftar ditampilkan satu per satu, dan filter lowongan dilipat supaya kartunya cepat terlihat.
@@ -66,7 +72,7 @@ async function loadDivisions() {
 const route = useRoute();
 onMounted(async () => {
   document.documentElement.classList.add('snap-sections');
-  await Promise.all([loadQuotas(), loadDivisions()]);
+  await Promise.all([loadQuotas(), loadDivisions(), company.loadCompanies()]);
   await nextTick();
   revealTab(activeTab.value);
   updateEdges();
@@ -81,10 +87,19 @@ onBeforeUnmount(() => {
 const seatsLeft = computed(() => quotas.value.items.reduce((sum, q) => sum + q.sisa, 0));
 const nearest = computed(() => quotas.value.items.slice(0, 3));
 
-const filters = ref({ division: '', major: '', search: '' });
+// Divisi disaring per perusahaan dan nama, karena nama divisi bisa sama di dua perusahaan.
+const filters = ref({ company: '', division: '', major: '', search: '' });
+const divisionKey = (q) => `${q.company?.kode ?? ''}:${q.division.name}`;
+// Pilihan perusahaan: semua perusahaan aktif, termasuk yang belum punya lowongan, dengan jumlah lowongannya di beranda ini.
+const companyChoices = computed(() => company.companies.items.map((c) => ({
+  kode: c.kode, namaSingkat: c.namaSingkat, count: quotas.value.items.filter((q) => q.company?.kode === c.kode).length,
+})));
 const divisionOptions = computed(() => [
   { value: '', label: 'Semua divisi' },
-  ...[...new Set(quotas.value.items.map((q) => q.division.name))].sort().map((name) => ({ value: name, label: name })),
+  ...[...new Map(quotas.value.items
+    .filter((q) => !filters.value.company || q.company?.kode === filters.value.company)
+    .map((q) => [divisionKey(q), filters.value.company || !q.company ? q.division.name : `${q.division.name} (${q.company.namaSingkat})`])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1], 'id')).map(([value, label]) => ({ value, label })),
 ]);
 const majorOptions = computed(() => [
   { value: '', label: 'Semua jurusan' },
@@ -92,14 +107,19 @@ const majorOptions = computed(() => [
     .sort((a, b) => a[1].localeCompare(b[1], 'id')).map(([value, label]) => ({ value, label })),
 ]);
 const panelFilterCount = computed(() => [filters.value.division, filters.value.major].filter(Boolean).length);
-const filtered = computed(() => Boolean(filters.value.division || filters.value.major || filters.value.search.trim()));
+const filtered = computed(() => Boolean(filters.value.company || filters.value.division || filters.value.major || filters.value.search.trim()));
+// Divisi terpilih dilepas bila perusahaannya diganti.
+watch(() => filters.value.company, (kode) => {
+  if (kode && filters.value.division && !filters.value.division.startsWith(`${kode}:`)) filters.value.division = '';
+});
 const shown = computed(() => {
   const text = filters.value.search.trim().toLowerCase();
-  return quotas.value.items.filter((q) => (!filters.value.division || q.division.name === filters.value.division)
+  return quotas.value.items.filter((q) => (!filters.value.company || q.company?.kode === filters.value.company)
+    && (!filters.value.division || divisionKey(q) === filters.value.division)
     && (!filters.value.major || q.majors.some((m) => String(m.id) === filters.value.major))
     && (!text || [placeLabel(q), ...q.majors.map((m) => m.name)].join(' ').toLowerCase().includes(text)));
 });
-const divisionDescription = (name) => divisions.value.items.find((d) => d.name === name)?.deskripsi ?? null;
+const divisionDescription = (name, kode) => divisions.value.items.find((d) => d.name === name && (!kode || d.company?.kode === kode))?.deskripsi ?? null;
 
 const listedQuotas = computed(() => (showAllQuotas.value ? shown.value : shown.value.slice(0, PHONE_QUOTAS)));
 const hiddenQuotas = computed(() => shown.value.length - listedQuotas.value.length);
@@ -112,7 +132,7 @@ async function showMoreQuotas() {
 }
 
 function clearFilters() {
-  filters.value = { division: '', major: '', search: '' };
+  filters.value = { company: '', division: '', major: '', search: '' };
 }
 
 const tabRefs = ref([]);
@@ -168,8 +188,8 @@ function onTabKey(event) {
   event.preventDefault();
   selectTab(next);
 }
-function showDivisionQuotas(name) {
-  filters.value = { division: name, major: '', search: '' };
+function showDivisionQuotas(division) {
+  filters.value = { company: '', division: `${division.company?.kode ?? ''}:${division.name}`, major: '', search: '' };
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.getElementById('lowongan')?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
 }
@@ -220,7 +240,6 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     aria-labelledby="judul-hero"
   >
     <SectionPhoto
-      v-if="dtechPhotos"
       src="/foto/mesin-cnc.jpg"
       tone="nav"
     />
@@ -230,10 +249,12 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           id="judul-hero"
           class="text-4xl font-extrabold leading-[1.08] text-white max-md:text-3xl max-md:leading-[1.12] sm:text-5xl lg:text-6xl"
         >
-          Praktik Kerja Lapangan di {{ company.profile.name }}
+          Praktik Kerja Lapangan<template v-if="companyNames">
+            di {{ companyNames }}
+          </template>
         </h1>
         <p class="mt-5 max-w-xl text-lg text-nav-lembut max-md:mt-3 max-md:text-base">
-          Untuk siswa SMK dan mahasiswa. <strong class="font-semibold text-white">Pendaftaran dilakukan oleh sekolah atau kampus</strong>, bukan oleh siswa langsung.<span class="max-md:hidden"> Lihat divisi dan workshop yang sedang menerima peserta, periode PKL, dan batas pendaftarannya.</span>
+          Untuk siswa SMK dan mahasiswa. <strong class="font-semibold text-white">Pendaftaran dilakukan oleh sekolah atau kampus</strong>, bukan oleh siswa langsung.<span class="max-md:hidden"> Setiap lowongan menyebut perusahaannya, dan pendaftaran masuk ke HRD perusahaan itu.</span>
         </p>
         <!-- Di HP dua angka ini menggantikan kalimat ringkasan di bawahnya, supaya layar pertama langsung menjawab: ada lowongan atau tidak. -->
         <dl
@@ -279,13 +300,13 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         </p>
         <div class="mt-7 flex flex-wrap gap-3 max-md:mt-4 max-md:grid max-md:grid-cols-2 max-md:gap-2">
           <RouterLink
-            :to="{ name: 'beranda-perusahaan', hash: '#lowongan' }"
+            :to="{ name: 'beranda-publik', hash: '#lowongan' }"
             class="inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover max-md:justify-center max-md:px-3"
           >
             Lihat lowongan
           </RouterLink>
           <RouterLink
-            :to="{ name: 'beranda-perusahaan', hash: '#alur' }"
+            :to="{ name: 'beranda-publik', hash: '#alur' }"
             class="inline-flex h-12 items-center rounded-full border border-nav-lembut px-6 text-base font-semibold transition-colors duration-150 hover:bg-white/10 max-md:justify-center max-md:px-3"
           >
             Cara mendaftar
@@ -319,7 +340,14 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
               class="grid gap-2 rounded-md bg-nav p-3.5 hover:ring-1 hover:ring-nav-lembut"
             >
               <span class="flex items-baseline justify-between gap-3">
-                <span class="font-semibold text-white">{{ placeLabel(q) }}</span>
+                <span class="min-w-0">
+                  <CompanyTag
+                    :company="q.company"
+                    on-nav
+                    class="mb-1"
+                  />
+                  <span class="block font-semibold text-white">{{ placeLabel(q) }}</span>
+                </span>
                 <span
                   class="whitespace-nowrap text-sm tabular-nums"
                   :class="closingSoon(q.batasPendaftaran) ? 'font-medium text-nav-sorot' : 'text-nav-lembut'"
@@ -350,7 +378,6 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     aria-labelledby="judul-jalur"
   >
     <SectionPhoto
-      v-if="dtechPhotos"
       src="/foto/kunjungan-lab.jpg"
       tone="permukaan"
     />
@@ -420,7 +447,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           </ul>
           <div class="mt-auto pt-2 lg:pt-4">
             <RouterLink
-              :to="{ name: 'beranda-perusahaan', hash: '#lowongan' }"
+              :to="{ name: 'beranda-publik', hash: '#lowongan' }"
               :class="buttonClasses('secondary')"
             >
               Lihat lowongan
@@ -437,7 +464,6 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     aria-labelledby="judul-lowongan"
   >
     <SectionPhoto
-      v-if="dtechPhotos"
       src="/foto/siswa-akademi.jpg"
       tone="dasar"
     />
@@ -452,6 +478,13 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         Sekolah atau kampus boleh mendaftarkan lebih banyak siswa dari jumlah kursi, karena HRD melakukan seleksi dan interview.
       </p>
 
+      <CompanyFilter
+        v-if="quotas.state === 'ready' && quotas.items.length && companyChoices.length > 1"
+        v-model="filters.company"
+        class="mt-6 max-md:mt-4"
+        :companies="companyChoices"
+        :total="quotas.items.length"
+      />
       <form
         v-if="quotas.state === 'ready' && quotas.items.length"
         class="mt-6 grid gap-4 max-md:mt-4 max-md:gap-3 md:grid-cols-[14rem_14rem_minmax(0,1fr)] md:items-end"
@@ -523,7 +556,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           {{ filtered ? `${shown.length} dari ${quotas.items.length} lowongan cocok dengan filter.` : `${quotas.items.length} lowongan dibuka, diurutkan dari batas pendaftaran terdekat.` }}
         </p>
         <RouterLink
-          :to="{ name: 'kuota' }"
+          :to="{ name: 'kuota', query: filters.company ? { perusahaan: filters.company } : {} }"
           :class="[buttonClasses('primary'), 'max-md:hidden']"
         >
           Lihat semua lowongan
@@ -547,7 +580,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           </BaseButton>
           <RouterLink
             v-else
-            :to="{ name: 'kuota' }"
+            :to="{ name: 'kuota', query: filters.company ? { perusahaan: filters.company } : {} }"
             :class="[buttonClasses('secondary', { block: true }), 'mt-3']"
           >
             Lihat semua lowongan
@@ -606,7 +639,6 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     aria-labelledby="judul-divisi"
   >
     <SectionPhoto
-      v-if="dtechPhotos"
       src="/foto/demo-mesin.jpg"
       tone="permukaan"
     />
@@ -678,6 +710,10 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
             :class="i === activeTab ? 'border-tautan bg-primer-lembut' : 'border-garis bg-dasar hover:bg-permukaan-2'"
             @click="selectTab(i)"
           >
+            <CompanyTag
+              :company="d.company"
+              class="justify-self-start"
+            />
             <span
               class="font-semibold lg:text-lg"
               :class="i === activeTab ? 'text-tautan' : 'text-teks'"
@@ -699,8 +735,9 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         >
           <header class="shrink-0 px-5 pb-4 pt-5 md:px-7 md:pt-6">
             <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h3 class="text-xl font-semibold lg:text-2xl">
+              <h3 class="flex flex-wrap items-center gap-2 text-xl font-semibold lg:text-2xl">
                 {{ activeDivision.name }}
+                <CompanyTag :company="activeDivision.company" />
               </h3>
               <span class="text-sm tabular-nums text-teks-lembut">{{ activeDivision.workshops.length }} workshop</span>
             </div>
@@ -763,7 +800,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
             <BaseButton
               v-if="activeDivision.kuotaDibuka"
               variant="secondary"
-              @click="showDivisionQuotas(activeDivision.name)"
+              @click="showDivisionQuotas(activeDivision)"
             >
               Lihat lowongan {{ activeDivision.name }}
             </BaseButton>
@@ -779,7 +816,6 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     aria-labelledby="judul-alur"
   >
     <SectionPhoto
-      v-if="dtechPhotos"
       src="/foto/kunjungan-workshop.jpg"
       tone="dasar"
     />
@@ -830,7 +866,6 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     aria-labelledby="judul-ketentuan"
   >
     <SectionPhoto
-      v-if="dtechPhotos"
       src="/foto/hangar-pesawat.jpg"
       tone="permukaan"
     />
@@ -947,7 +982,6 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     aria-labelledby="judul-tanya"
   >
     <SectionPhoto
-      v-if="dtechPhotos"
       src="/foto/demo-mesin.jpg"
       tone="dasar"
     />

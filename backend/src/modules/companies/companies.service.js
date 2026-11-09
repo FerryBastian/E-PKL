@@ -4,7 +4,7 @@ import { currentCompanyId } from '../../utils/company-context.js';
 import * as audit from '../audit/audit.service.js';
 
 // Perusahaan pemakai E-PKL (docs/multi-perusahaan.md).
-const publicSelect = { id: true, kode: true, nama: true, namaSingkat: true, kota: true, tema: true };
+const publicSelect = { id: true, kode: true, nama: true, namaSingkat: true, kota: true, alamat: true, mapsUrl: true, tema: true };
 
 export const listActive = () => prisma.company.findMany({ where: { isActive: true }, orderBy: { id: 'asc' }, select: publicSelect });
 

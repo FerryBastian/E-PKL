@@ -7,6 +7,7 @@ import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
 import ListToolbar from '../../components/ListToolbar.vue';
+import CompanyFilter from '../../components/CompanyFilter.vue';
 import QuotaCard from '../../components/QuotaCard.vue';
 import SchoolApplicationDialog from '../../components/SchoolApplicationDialog.vue';
 import SelectInput from '../../components/SelectInput.vue';
@@ -14,7 +15,6 @@ import StateMessage from '../../components/StateMessage.vue';
 import { formatNumber } from '../../lib/format';
 import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
-import { useCompanyStore } from '../../stores/company';
 
 // Semua lowongan yang dibuka. Pengunjung melihatnya tanpa login di kerangka situs publik; instansi yang sudah masuk melihat
 // isi yang sama sebagai tab Pengajuan PKL di dalam aplikasi (/cari-lowongan), dan pengajuan barunya langsung terlihat di tab
@@ -27,34 +27,40 @@ const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   { params: { perusahaan: 'perusahaan', majorId: 'jurusan', divisionId: 'divisi', search: 'cari' }, limit: 12 },
 );
 const auth = useAuthStore();
-const company = useCompanyStore();
-// Di aplikasi, akun instansi melihat lowongan semua perusahaan dan bisa menyaringnya (docs/multi-perusahaan.md).
-const companyOptions = ref([]);
+// Lowongan semua perusahaan tampil bersama dan bisa disaring per perusahaan (docs/multi-perusahaan.md), baik di portal
+// publik maupun di tab Lowongan akun instansi. Tautan "Lihat lowongan" di bagian Perusahaan beranda membuka halaman ini
+// dengan ?perusahaan=.
+const companies = ref([]);
+const chosenCompany = computed(() => companies.value.find((c) => c.kode === filters.value.perusahaan)?.namaSingkat ?? '');
+const companyTotal = computed(() => companies.value.reduce((sum, c) => sum + c.count, 0));
 
 const options = ref({ divisions: [], majors: [] });
 const descriptions = ref([]);
 const applying = ref({ open: false, quota: null });
 const divisionDescription = (name) => descriptions.value.find((d) => d.name === name)?.deskripsi ?? null;
 onMounted(async () => {
-  if (inApp.value) {
-    listPublicCompanies().then((items) => { companyOptions.value = items.map((c) => ({ value: c.kode, label: c.namaSingkat })); }).catch(() => {});
-  }
+  listPublicCompanies().then((items) => { companies.value = items.map((c) => ({ kode: c.kode, namaSingkat: c.namaSingkat, count: c.lowonganDibuka })); }).catch(() => {});
   listPublicDivisions().then((items) => { descriptions.value = items; }).catch(() => {});
   try {
     const data = await quotaFilters();
     options.value = {
-      divisions: data.divisions.map((d) => ({ value: String(d.id), label: d.name })),
+      // Nama divisi bisa sama di dua perusahaan, jadi perusahaannya ikut disebut.
+      divisions: data.divisions.map((d) => ({ value: String(d.id), name: d.name, company: d.company })),
       majors: data.majors.map((m) => ({ value: String(m.id), label: m.name })),
     };
   } catch {
     // Tanpa pilihan filter, daftar dan pencarian tetap bisa dipakai.
   }
 });
+// Pilihan divisi mengikuti perusahaan terpilih; tanpa pilihan perusahaan, nama divisi yang bisa sama di dua perusahaan
+// disertai nama perusahaannya.
+const divisionOptions = computed(() => options.value.divisions
+  .filter((d) => !chosenCompany.value || d.company === chosenCompany.value)
+  .map((d) => ({ value: d.value, label: chosenCompany.value || !d.company ? d.name : `${d.name} (${d.company})` })));
 const labelIn = (items, value, fallback) => items.find((o) => o.value === value)?.label ?? fallback;
 const activeFilters = computed(() => [
-  filters.value.perusahaan && { key: 'perusahaan', label: labelIn(companyOptions.value, filters.value.perusahaan, 'Perusahaan terpilih') },
   filters.value.majorId && { key: 'majorId', label: labelIn(options.value.majors, filters.value.majorId, 'Jurusan terpilih') },
-  filters.value.divisionId && { key: 'divisionId', label: labelIn(options.value.divisions, filters.value.divisionId, 'Divisi terpilih') },
+  filters.value.divisionId && { key: 'divisionId', label: labelIn(divisionOptions.value, filters.value.divisionId, 'Divisi terpilih') },
 ].filter(Boolean));
 </script>
 
@@ -72,13 +78,13 @@ const activeFilters = computed(() => [
       class="flex flex-col gap-3 max-md:gap-1.5"
     >
       <RouterLink
-        :to="{ name: 'beranda-perusahaan' }"
+        :to="{ name: 'beranda-publik' }"
         class="inline-flex min-h-11 items-center self-start text-sm text-tautan underline-offset-2 hover:underline"
       >
-        Beranda {{ company.profile.namaSingkat }}
+        Beranda
       </RouterLink>
       <h1 class="text-3xl font-extrabold leading-tight max-md:text-2xl lg:text-5xl">
-        Lowongan PKL {{ company.profile.namaSingkat }}
+        Lowongan PKL {{ chosenCompany }}
       </h1>
       <p
         v-if="!auth.isAuthenticated"
@@ -95,6 +101,13 @@ const activeFilters = computed(() => [
       </p>
     </header>
 
+    <CompanyFilter
+      v-if="companies.length > 1"
+      :model-value="filters.perusahaan ?? ''"
+      :companies="companies"
+      :total="companyTotal"
+      @update:model-value="apply({ perusahaan: $event, divisionId: '' })"
+    />
     <div class="rounded-lg border border-garis bg-permukaan">
       <ListToolbar
         class="!border-b-0"
@@ -103,20 +116,8 @@ const activeFilters = computed(() => [
         :active="activeFilters"
         @update:search="apply({ search: $event })"
         @remove="apply({ [$event]: '' })"
-        @clear="apply({ perusahaan: '', majorId: '', divisionId: '' })"
+        @clear="apply({ majorId: '', divisionId: '' })"
       >
-        <BaseField
-          v-if="inApp && companyOptions.length > 1"
-          v-slot="field"
-          label="Perusahaan"
-        >
-          <SelectInput
-            :id="field.id"
-            :model-value="filters.perusahaan"
-            :options="[{ value: '', label: 'Semua perusahaan' }, ...companyOptions]"
-            @update:model-value="apply({ perusahaan: $event })"
-          />
-        </BaseField>
         <BaseField
           v-slot="field"
           label="Jurusan"
@@ -135,7 +136,7 @@ const activeFilters = computed(() => [
           <SelectInput
             :id="field.id"
             :model-value="filters.divisionId"
-            :options="[{ value: '', label: 'Semua divisi' }, ...options.divisions]"
+            :options="[{ value: '', label: 'Semua divisi' }, ...divisionOptions]"
             @update:model-value="apply({ divisionId: $event })"
           />
         </BaseField>
@@ -187,7 +188,6 @@ const activeFilters = computed(() => [
             :key="quota.id"
             :quota="quota"
             :description="divisionDescription(quota.division.name)"
-            :show-company="inApp"
             @apply="applying = { open: true, quota: $event }"
           />
         </div>

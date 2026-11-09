@@ -30,6 +30,68 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-09: Data demo lowongan BMI
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** pengguna meminta lowongan BMI diisi supaya tampilan portal dan halaman BMI tidak kosong.
+
+**Perubahan:**
+
+- `backend/prisma/seed-demo.js`: `seedDemoData` mengisi DTECH lalu BMI, masing-masing dalam konteks perusahaannya dan dilewati bila perusahaan itu sudah punya pengajuan kebutuhan. `BMI_QUOTAS` dan `runBmi`: lima lowongan dibuka (PRODUKSI WORKSHOP MUHASA dan WORKSHOP NOBOREJO, CDI WORKSHOP PELITA, AV Moto WORKSHOP NP, Marketing WORKSHOP CANDEN) dan satu pengajuan menunggu review (PRODUKSI WORKSHOP BENER), lewat alur aplikasi (Divisi mengajukan, HRD BMI menyetujui dan membuka). Divisi dan workshop memakai nama di sheet PKL BMI, dibuat tanpa deskripsi bila belum ada. Divisi selain milik `divisi-bmi@epkl.test` mendapat akun PIC contoh (`cdi-bmi@`, `avmoto-bmi@`, `marketing-bmi@epkl.test`). Jurusan baru: Teknik dan Bisnis Sepeda Motor, Bisnis Daring dan Pemasaran.
+- `backend/prisma/seed.js`: divisi akun Divisi BMI adalah PRODUKSI (nama di sheet), dibuat bila belum ada.
+- `README.md`: isi data demo BMI dan akun PIC contohnya.
+
+**Verifikasi:** seed dengan `SEED_DEMO_DATA=true` di database baru terpisah: BMI 5 lowongan dibuka dan 1 diajukan, DTECH tetap seperti sebelumnya; seed kedua melewati keduanya; database uji dihapus. Seed di database lokal: lowongan BMI dibuat dengan nomor REQ-2026-0017 sampai 0022, `GET /public/companies` mengembalikan DTECH 5 dan BMI 5 lowongan dibuka. Notifikasi yang terbentuk (20) semuanya ke alamat `.test` akun demo, tanpa WhatsApp. Dicek di browser: "Segera ditutup" memuat lowongan BMI, pilihan BMI menampilkan 5 lowongan. `npx eslint prisma` bersih.
+
+**Catatan:** nomor pengajuan kebutuhan masih satu urutan untuk kedua perusahaan (lowongan BMI melanjutkan nomor DTECH); urutan per perusahaan baru diterapkan untuk nomor surat dan sertifikat.
+
+## 2026-11-09: Akun demo BMI dan seed yang sadar dua perusahaan
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna meminta akun demo BMI. Saat memeriksa seed ditemukan bahwa seed belum menyesuaikan diri dengan dua perusahaan: di database baru seed gagal (nama divisi unik per perusahaan) dan akun HRD serta Divisi contoh tidak punya perusahaan sehingga ditolak `NO_COMPANY`. Seed demo juga gagal sejak `jenis` pengembalian wajib.
+
+**Perubahan:**
+
+- `backend/prisma/seed.js`: perusahaan DTECH dan BMI dicari dari tabel `companies`; divisi contoh dibuat untuk DTECH; `hrd@epkl.test` dan `divisi@epkl.test` milik DTECH (akun lama tanpa perusahaan diisi). Akun baru `hrd-bmi@epkl.test` dan `divisi-bmi@epkl.test` milik BMI; Divisi BMI memakai divisi BMI pertama yang ada, atau divisi Produksi tanpa deskripsi bila belum ada.
+- `backend/prisma/seed-demo.js`: data demo dijalankan dalam konteks DTECH, akun Divisi demo milik DTECH, divisi Logistik dicari per perusahaan, dan pengembalian contoh memakai jenis `ditarik_instansi`.
+- `backend/src/modules/auth/auth.service.js`: `GET /auth/switch-targets` membawa `company`.
+- `frontend/src/components/RoleSwitcher.vue`: label DTECH atau BMI di akun HRD dan Divisi pada daftar Ganti akun.
+- `backend/tests/role-switch.test.js`: daftar akun tujuan membawa perusahaan.
+- `README.md`, `docs/api.md`: akun seed BMI, urutan migrate lalu seed, dan bentuk respons `switch-targets`.
+
+**Verifikasi:** seed dengan `SEED_DEMO_DATA=true` dijalankan di database baru terpisah (`epkl_seedcheck`, sesudah `prisma migrate deploy`) dan selesai tanpa galat: DTECH 4 divisi, 16 kebutuhan, 15 peserta, 21 surat; BMI 1 divisi. Seed kedua tidak membuat data ganda. Database uji dan folder berkasnya dihapus sesudahnya. Seed dijalankan di database lokal: akun BMI dibuat, Divisi BMI memakai divisi PRODUKSI hasil impor. Lewat API dan browser: HRD BMI bertema merah dan hanya melihat 41 peserta BMI, Divisi BMI hanya melihat 13 peserta divisinya, menu Ganti akun superadmin menampilkan label perusahaan. Backend `npx vitest run`: 318 lulus (31 berkas), `npx eslint .` bersih. Frontend `npx vitest run`: 340 lulus (46 berkas), `npx eslint src` bersih, `npm run build` berhasil.
+
+**Catatan:** nomor WhatsApp HRD BMI contoh belum diisi; bila perlu uji WA untuk BMI, isi nomor HP akunnya di menu Pengguna.
+
+## 2026-11-09: Portal publik gabungan DTECH dan BMI, seperti portal rekrutmen grup
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna meminta halaman pilih perusahaan dihapus dan portal disatukan, dengan penanda perusahaan di setiap lowongan, mengikuti rekrutmen.naladinamika.com. Tema merah BMI hanya untuk aplikasi setelah masuk, bukan halaman publik.
+
+**Perubahan:**
+
+- `frontend/src/router/index.js`: `/` langsung beranda gabungan; `/lowongan` dan `/lowongan/:id` tanpa kode perusahaan. Alamat `/dtech`, `/bmi`, `/{perusahaan}/lowongan` (menjadi `?perusahaan=`), dan `/{perusahaan}/lowongan/:id` dialihkan. Rute `lowongan-detail-lama` dan `beranda-perusahaan` dihapus.
+- `frontend/src/views/public/CompanyPickerView.vue` dan test-nya: dihapus.
+- `frontend/src/components/CompanyTag.vue` (baru): penanda nama singkat perusahaan, satu-satunya elemen publik yang memakai warna perusahaan.
+- `frontend/src/views/public/PublicHomeView.vue`: judul menyebut semua perusahaan, penanda di "Segera ditutup", kartu, dan tab divisi, penyaring Perusahaan (divisi disaring per perusahaan dan nama), foto latar dipakai lagi. Bagian daftar perusahaan sempat dibuat lalu dihapus atas permintaan pengguna: nama PT dan alamat cukup di detail lowongan.
+- `frontend/src/components/CompanyFilter.vue` (baru) dan testnya: pilihan perusahaan berupa tombol **Semua**, **DTECH**, **BMI** dengan jumlah lowongan, menggantikan menu pilihan Perusahaan di beranda dan di halaman lowongan (permintaan pengguna: filter seperti portal rekrutmen grup). Tautan **Lihat semua lowongan** di beranda membawa perusahaan terpilih.
+- `frontend/src/views/public/QuotasView.vue`: pilihan perusahaan untuk pengunjung dan akun instansi, judul mengikuti perusahaan terpilih, pilihan divisi mengikuti perusahaan terpilih.
+- `frontend/src/views/public/QuotaDetailView.vue`: penanda perusahaan di kepala, blok Lokasi PKL dari perusahaan pemilik lowongan, deskripsi divisi dicocokkan per perusahaan.
+- `frontend/src/layouts/SiteLayout.vue`: navigasi bagian selalu tampil, kepala dan kaki halaman tanpa nama atau alamat perusahaan.
+- `frontend/src/App.vue`, `stores/company.js`, `api/public.js`: tema perusahaan hanya di layout aplikasi; penyaringan perusahaan otomatis di API publik dihapus.
+- `frontend/src/components/QuotaCard.vue`, `QuotaList.vue`, `QuotaCarousel.vue`, `views/kebutuhan/RequestDetailView.vue`: tautan detail tanpa kode perusahaan, penanda perusahaan selalu tampil.
+- `backend/src/modules/public/public.service.js`, `references/references.repository.js`, `requests/requests.repository.js`, `companies/companies.service.js`: divisi publik dan pilihan divisi membawa perusahaannya; `GET /public/companies` membawa alamat dan tautan peta.
+- `backend/prisma/migrations/20261109100000_identitas_bmi/`: nama PT Bakti Maju Inovasi, alamat, kota, dan tautan peta BMI (serta tautan peta DTECH bila kosong) dari direktori perusahaan portal rekrutmen grup, hanya menimpa isian sementara.
+- Test: `frontend/src/router/index.test.js`, `views/public/PublicHomeView.test.js`, `backend/tests/companies.test.js`, `backend/tests/requests.test.js`.
+- `docs/multi-perusahaan.md`, `docs/DESIGN.md`, `docs/warna.md`, `docs/api.md`: portal gabungan, penanda perusahaan, dan bentuk respons publik.
+
+**Verifikasi:** backend `npx vitest run`: 318 lulus (31 berkas), `npx eslint .` bersih, `prisma migrate deploy` menerapkan identitas BMI di database lokal, `npm run docs:openapi` tanpa perubahan. Frontend `npx vitest run`: 340 lulus (46 berkas), `npx eslint src` bersih, `npm run build` berhasil. Dicek di browser 1440px dan 390px: beranda gabungan bertema bawaan, penanda DTECH biru dan BMI merah (lowongan BMI ditiru lewat mock jaringan karena belum ada di database lokal), tombol pilihan perusahaan di mode terang dan gelap, blok Lokasi PKL di detail lowongan, `/bmi/lowongan` ke `/lowongan?perusahaan=bmi`, `/dtech/lowongan/:id` ke `/lowongan/:id`, tanpa luapan horizontal di HP. Superadmin dengan BMI terpilih: `/beranda` bertema merah, `/lowongan` kembali bertema bawaan.
+
+**Catatan:** penanda tangan surat BMI masih isian sementara dan perlu diisi di Pengaturan, Identitas. Logo perusahaan belum dipakai karena berkasnya belum diterima.
+
 ## 2026-11-09: Dua perusahaan tahap 5: impor peserta berjalan dari sheet DTECH dan BMI
 
 **Ruang lingkup:** backend | frontend | docs

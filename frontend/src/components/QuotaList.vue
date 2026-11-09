@@ -3,6 +3,7 @@ import ChevronRight from '@carbon/icons/es/chevron--right/16';
 import { formatPeriod } from '../lib/format';
 import { closingSoon, dueLabel } from '../lib/public-quota';
 import AppIcon from './AppIcon';
+import CompanyTag from './CompanyTag.vue';
 import SeatMeter from './SeatMeter.vue';
 
 // Daftar lowongan di HP, pengganti slider di beranda publik: beberapa lowongan terlihat sekaligus sehingga bisa
@@ -17,12 +18,16 @@ defineProps({ items: { type: Array, required: true } });
       :key="quota.id"
     >
       <RouterLink
-        :to="{ name: 'lowongan-detail', params: { perusahaan: quota.company?.kode, id: quota.id } }"
+        :to="{ name: 'lowongan-detail', params: { id: quota.id } }"
         class="flex items-center gap-2 py-3.5 pl-4 pr-3 transition-colors duration-150 active:bg-permukaan-2"
       >
         <span class="grid min-w-0 flex-1 gap-2">
           <span class="flex items-start justify-between gap-3">
             <span class="min-w-0">
+              <CompanyTag
+                :company="quota.company"
+                class="mb-1"
+              />
               <span class="block font-semibold leading-snug text-teks">{{ quota.division.name }}</span>
               <span class="block text-sm text-teks-lembut">{{ quota.workshop?.name ?? 'Workshop ditentukan saat penempatan' }}</span>
             </span>

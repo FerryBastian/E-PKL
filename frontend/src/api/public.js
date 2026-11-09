@@ -3,16 +3,11 @@ import { api, apiBlob, apiList, apiWithMessage, withQuery } from './client';
 // Endpoint publik tidak butuh login dan tidak memicu refresh sesi.
 const open = { skipRefresh: true };
 
-// Perusahaan portal yang sedang dibuka (store company): lowongan, filter, dan divisi disaring ke perusahaan itu. Tanpa
-// perusahaan (tab Lowongan akun instansi) semua perusahaan tampil.
-let publicCompany = null;
-export const setPublicCompany = (kode) => { publicCompany = kode; };
-const scoped = (params = {}) => ({ ...params, perusahaan: publicCompany ?? params.perusahaan ?? undefined });
-
-export const listQuotas = (params) => apiList(withQuery('/public/quotas', scoped(params)), open);
-export const quotaFilters = () => api(withQuery('/public/quotas/filters', scoped()), open);
+// Lowongan, filter, dan divisi memuat semua perusahaan; ?perusahaan= menyaring ke satu perusahaan (docs/multi-perusahaan.md).
+export const listQuotas = (params) => apiList(withQuery('/public/quotas', params), open);
+export const quotaFilters = () => api('/public/quotas/filters', open);
 export const getQuota = (id) => api(`/public/quotas/${id}`, open);
-export const listPublicDivisions = () => api(withQuery('/public/divisions', scoped()), open);
+export const listPublicDivisions = () => api('/public/divisions', open);
 export const getCompany = (kode) => api(withQuery('/public/company', { perusahaan: kode }), open);
 export const listPublicCompanies = () => api('/public/companies', open);
 export const publicSchools = () => api('/public/schools', open);

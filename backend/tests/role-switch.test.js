@@ -34,6 +34,9 @@ describe('peralihan akun superadmin demo', () => {
     const targets = await api().get('/api/v1/auth/switch-targets').set(auth(ctx.superadmin.token));
     expect(targets.body.data.map((u) => u.name).sort()).toEqual(['Divisi Contoh', 'HRD Contoh', 'Sekolah Contoh', 'Siswa Aktif']);
     expect(targets.body.data.find((u) => u.role === 'divisi').division.name).toBe('Produksi');
+    // HRD dan Divisi membawa perusahaannya supaya akun DTECH dan BMI yang berperan sama bisa dibedakan.
+    expect(targets.body.data.find((u) => u.role === 'hrd').company).toMatchObject({ kode: 'dtech', namaSingkat: 'DTECH' });
+    expect(targets.body.data.find((u) => u.role === 'pemohon').company).toBeNull();
   });
 
   it('beralih ke Divisi: akses dan scoping ikut akun tujuan, bertahan setelah refresh, lalu kembali', async () => {

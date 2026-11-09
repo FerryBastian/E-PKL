@@ -41,11 +41,22 @@ async function seedSettings() {
   }
 }
 
-async function seedUser({ email, name, role, password, divisionId = null, schoolId = null, canSwitchRole = false }) {
+// Perusahaan dibuat oleh migration multi perusahaan (docs/multi-perusahaan.md); seed hanya mencari id-nya.
+async function companyIdOf(kode) {
+  const company = await prisma.company.findUnique({ where: { kode }, select: { id: true } });
+  if (!company) throw new Error(`Perusahaan ${kode} belum ada. Jalankan prisma migrate deploy lebih dulu.`);
+  return company.id;
+}
+
+// HRD dan Divisi wajib punya perusahaan; akun lama yang belum punya diisi tanpa mengubah isian lain.
+async function seedUser({ email, name, role, password, divisionId = null, schoolId = null, companyId = null, canSwitchRole = false }) {
   const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) return existing;
+  if (existing) {
+    if (companyId && !existing.companyId) return prisma.user.update({ where: { id: existing.id }, data: { companyId } });
+    return existing;
+  }
   return prisma.user.create({
-    data: { email, name, role, divisionId, schoolId, canSwitchRole, passwordHash: await argon2.hash(password), emailVerifiedAt: new Date(), approvedAt: new Date() },
+    data: { email, name, role, divisionId, schoolId, companyId, canSwitchRole, passwordHash: await argon2.hash(password), emailVerifiedAt: new Date(), approvedAt: new Date() },
   });
 }
 
@@ -55,10 +66,10 @@ async function seedWorkshop(email, divisionId, name) {
   if (workshop) await prisma.user.updateMany({ where: { email, workshopId: null }, data: { workshopId: workshop.id } });
 }
 
-async function seedSampleReferences() {
+async function seedSampleReferences(companyId) {
   const divisions = [];
   for (const { name, deskripsi, workshops } of sampleDivisions) {
-    const division = await prisma.division.upsert({ where: { name }, update: {}, create: { name, deskripsi } });
+    const division = await prisma.division.upsert({ where: { companyId_name: { companyId, name } }, update: {}, create: { companyId, name, deskripsi } });
     await prisma.division.updateMany({ where: { id: division.id, deskripsi: null }, data: { deskripsi } });
     for (const [workshop, kegiatan] of Object.entries(workshops)) {
       const row = await prisma.workshop.upsert({
@@ -84,15 +95,22 @@ async function main() {
   await seedUser({ email: (process.env.SEED_ADMIN_EMAIL || 'admin@epkl.test').toLowerCase(), name: 'Administrator', role: 'admin', password: adminPassword });
 
   if (isProduction) return;
-  const { divisions, school } = await seedSampleReferences();
+  const dtech = await companyIdOf('dtech');
+  const bmi = await companyIdOf('bmi');
+  const { divisions, school } = await seedSampleReferences(dtech);
   const devPassword = process.env.SEED_DEV_PASSWORD;
   if (!devPassword) {
     console.log('SEED_DEV_PASSWORD is empty, skipping sample hrd/divisi/pemohon accounts.');
     return;
   }
-  await seedUser({ email: 'hrd@epkl.test', name: 'Akun HRD Contoh', role: 'hrd', password: devPassword });
-  await seedUser({ email: 'divisi@epkl.test', name: 'Akun Divisi Contoh', role: 'divisi', password: devPassword, divisionId: divisions[0].id });
+  await seedUser({ email: 'hrd@epkl.test', name: 'Akun HRD Contoh', role: 'hrd', password: devPassword, companyId: dtech });
+  await seedUser({ email: 'divisi@epkl.test', name: 'Akun Divisi Contoh', role: 'divisi', password: devPassword, divisionId: divisions[0].id, companyId: dtech });
   await seedWorkshop('divisi@epkl.test', divisions[0].id, 'WS Perakitan');
+  // Akun contoh BMI. Divisinya PRODUKSI, nama divisi di sheet PKL BMI (dipakai juga oleh data demo BMI); bila belum
+  // diimpor, dibuat tanpa deskripsi supaya beranda publik tidak memuat kegiatan karangan.
+  const bmiDivision = await prisma.division.upsert({ where: { companyId_name: { companyId: bmi, name: 'PRODUKSI' } }, update: {}, create: { companyId: bmi, name: 'PRODUKSI' } });
+  await seedUser({ email: 'hrd-bmi@epkl.test', name: 'Akun HRD BMI Contoh', role: 'hrd', password: devPassword, companyId: bmi });
+  await seedUser({ email: 'divisi-bmi@epkl.test', name: 'Akun Divisi BMI Contoh', role: 'divisi', password: devPassword, divisionId: bmiDivision.id, companyId: bmi });
   // Pemohon contoh: perwakilan instansi SMK Contoh (hanya instansi yang mendaftarkan PKL).
   await seedUser({ email: 'sekolah@epkl.test', name: 'Akun Sekolah Contoh', role: 'pemohon', password: devPassword, schoolId: school.id });
   // Superadmin demo: berperan admin dan bisa beralih ke akun lain lewat strip Mode demo (perlu ROLE_SWITCH_ENABLED=true).

@@ -23,8 +23,8 @@ const idParams = z.object({ id: z.coerce.number().int().positive() });
 // Tanpa login; dibatasi rate limit karena terbuka untuk umum.
 const router = Router();
 router.use(publicLimiter);
-// Portal per perusahaan (docs/multi-perusahaan.md): ?perusahaan=dtech|bmi menyaring lowongan, divisi, dan identitas ke
-// perusahaan itu. Tanpa parameter, lowongan semua perusahaan tampil (tab Lowongan akun instansi).
+// Portal publik memuat lowongan dan divisi semua perusahaan (docs/multi-perusahaan.md); ?perusahaan=dtech|bmi menyaringnya
+// ke satu perusahaan, mis. saat pengunjung memilih penyaring Perusahaan.
 router.use(asyncHandler(async (req, res, next) => {
   const kode = typeof req.query.perusahaan === 'string' ? req.query.perusahaan : null;
   if (kode) enterCompany((await companies.byKode(kode)).id);

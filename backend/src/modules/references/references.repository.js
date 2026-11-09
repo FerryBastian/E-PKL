@@ -34,6 +34,7 @@ export const findPublicDivisions = (openWhere) => prisma.division.findMany({
   orderBy: { name: 'asc' },
   select: {
     id: true,
+    companyId: true,
     name: true,
     deskripsi: true,
     workshops: { where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, kegiatan: true } },

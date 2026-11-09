@@ -5,6 +5,7 @@ import Share from '@carbon/icons/es/share/20';
 import { getQuota, listPublicDivisions } from '../../api/public';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
+import CompanyTag from '../../components/CompanyTag.vue';
 import SeatMeter from '../../components/SeatMeter.vue';
 import SchoolApplicationDialog from '../../components/SchoolApplicationDialog.vue';
 import { buttonClasses } from '../../components/button-classes';
@@ -24,12 +25,10 @@ const applyOpen = ref(false);
 // Siswa membuka halaman ini di dalam layout aplikasi: judul halaman sudah ada di bilah atas dan tombol Kembali
 // sudah tersedia, jadi pembungkus dan tautan Semua lowongan versi publik tidak dipakai.
 const inApp = computed(() => route.meta.layout === 'app');
-// Perusahaan pemilik lowongan (docs/multi-perusahaan.md): dari alamat, atau dari lowongannya saat dibuka lewat alamat lama.
-const companyKode = computed(() => route.params.perusahaan ?? page.value.quota?.company?.kode ?? null);
-const listRoute = computed(() => {
-  if (inApp.value) return { name: 'lowongan-siswa' };
-  return companyKode.value ? { name: 'kuota', params: { perusahaan: companyKode.value } } : { name: 'beranda-publik' };
-});
+const listRoute = computed(() => (inApp.value ? { name: 'lowongan-siswa' } : { name: 'kuota' }));
+// Identitas perusahaan pemilik lowongan (docs/multi-perusahaan.md) untuk blok Lokasi PKL: nama, alamat, dan peta.
+company.loadCompanies();
+const owner = computed(() => company.companies.items.find((c) => c.kode === page.value.quota?.company?.kode) ?? null);
 const id = computed(() => Number(route.params.id));
 
 const page = ref({ state: 'loading', quota: null, division: null });
@@ -37,13 +36,10 @@ async function load() {
   page.value = { state: 'loading', quota: null, division: null };
   try {
     const [quota, divisions] = await Promise.all([getQuota(id.value), listPublicDivisions().catch(() => [])]);
-    page.value = { state: 'ready', quota, division: divisions.find((d) => d.name === quota.division.name) ?? null };
+    // Nama divisi bisa sama di dua perusahaan, jadi perusahaannya ikut dicocokkan.
+    const division = divisions.find((d) => d.name === quota.division.name && (!d.company || d.company.kode === quota.company?.kode));
+    page.value = { state: 'ready', quota, division: division ?? null };
     document.title = `${placeLabel(quota)} | Lowongan PKL | E-PKL`;
-    // Alamat lama (/lowongan/:id) atau perusahaan di alamat tidak cocok: pindah ke alamat lowongan di perusahaannya.
-    if (!inApp.value && quota.company && route.params.perusahaan !== quota.company.kode) {
-      router.replace({ name: 'lowongan-detail', params: { perusahaan: quota.company.kode, id: quota.id }, query: route.query, hash: route.hash });
-      return;
-    }
     // Tautan /daftar/:id milik siswa yang sudah masuk dialihkan ke sini dengan ?daftar=1 (router).
     if (route.query.daftar === '1') {
       router.replace({ query: {} });
@@ -59,7 +55,7 @@ const quota = computed(() => page.value.quota);
 const workshop = computed(() => page.value.division?.workshops.find((w) => w.name === quota.value?.workshop?.name) ?? null);
 
 const copyError = ref('');
-const publicUrl = () => new URL(router.resolve({ name: 'lowongan-detail', params: { perusahaan: companyKode.value, id: id.value } }).href, window.location.origin).href;
+const publicUrl = () => new URL(router.resolve({ name: 'lowongan-detail', params: { id: id.value } }).href, window.location.origin).href;
 async function copyLink() {
   copyError.value = '';
   try {
@@ -138,10 +134,13 @@ async function shareLink() {
         :class="inApp ? '' : 'mt-4'"
       >
         <div>
-          <span
-            class="inline-block rounded-sm px-2 py-0.5 text-xs font-medium"
-            :class="closingSoon(quota.batasPendaftaran) ? 'bg-warn-latar text-warn' : 'bg-info-latar text-info'"
-          >{{ dueLabel(quota.batasPendaftaran) }}</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <CompanyTag :company="quota.company" />
+            <span
+              class="inline-block rounded-sm px-2 py-0.5 text-xs font-medium"
+              :class="closingSoon(quota.batasPendaftaran) ? 'bg-warn-latar text-warn' : 'bg-info-latar text-info'"
+            >{{ dueLabel(quota.batasPendaftaran) }}</span>
+          </div>
           <!-- Di layout aplikasi h1 sudah dipakai judul bilah atas. -->
           <component
             :is="inApp ? 'h2' : 'h1'"
@@ -300,27 +299,27 @@ async function shareLink() {
             </p>
           </template>
           <RouterLink
-            :to="companyKode ? { name: 'beranda-perusahaan', params: { perusahaan: companyKode }, hash: '#alur' } : { name: 'beranda-publik' }"
+            :to="{ name: 'beranda-publik', hash: '#alur' }"
             class="inline-flex min-h-11 items-center text-sm text-tautan underline-offset-2 hover:underline"
           >
             Lihat alur pendaftaran
           </RouterLink>
           <div
-            v-if="company.profile.address"
+            v-if="owner?.alamat"
             class="border-t border-tautan/30 pt-4"
           >
             <h3 class="text-sm font-semibold">
               Lokasi PKL
             </h3>
             <p class="mt-1 text-sm text-teks">
-              {{ company.profile.name }}
+              {{ owner.nama }}
             </p>
             <p class="text-sm text-teks-lembut">
-              {{ company.profile.address }}
+              {{ owner.alamat }}
             </p>
             <a
-              v-if="company.profile.mapsUrl"
-              :href="company.profile.mapsUrl"
+              v-if="owner.mapsUrl"
+              :href="owner.mapsUrl"
               target="_blank"
               rel="noopener"
               class="inline-flex min-h-11 items-center text-sm text-tautan underline underline-offset-2"
