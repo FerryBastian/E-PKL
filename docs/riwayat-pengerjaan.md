@@ -30,6 +30,34 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-09: Panduan GOWA mencatat bahwa penyimpanan chat tidak bisa dimatikan
+
+**Ruang lingkup:** docs
+
+**Alasan:** saat hendak mematikan penyimpanan chat GOWA (karena nomor pengirim juga dipakai untuk chat pribadi), ternyata `WHATSAPP_CHAT_STORAGE` tidak dibaca oleh kode GOWA dan tidak ada pengaturan lain untuk mematikannya.
+
+**Perubahan:**
+
+- `docs/whatsapp-gowa.md`: risiko baru: semua chat nomor yang ditautkan tersimpan di `gowa/storages/chatstorage.db` dan tidak bisa dimatikan, jadi nomor pengirim sebaiknya tidak dipakai untuk chat pribadi.
+
+**Verifikasi:** `grep` di `gowa/src` untuk `WHATSAPP_CHAT_STORAGE` dan `chat_storage` hanya menemukan `CHAT_STORAGE_MAX_OPEN_CONNS`. `gowa/src/.env` tidak diubah.
+
+## 2026-11-09: GOWA dinyalakan di mesin pengembangan, panduan menutup isian bawaan yang berbahaya
+
+**Ruang lingkup:** infra | docs
+
+**Alasan:** permintaan pengguna: menyalakan GOWA. Saat disiapkan, contoh `.env` GOWA ternyata meneruskan setiap pesan masuk ke webhook.site milik pihak luar dan membalas otomatis semua pesan, padahal panduan menyuruh menyalinnya apa adanya.
+
+**Perubahan:**
+
+- `docs/whatsapp-gowa.md`: cara memasang Docker di Ubuntu 24.04, langkah baru untuk mengosongkan `WHATSAPP_WEBHOOK` dan `WHATSAPP_AUTO_REPLY` serta mematikan `WHATSAPP_AUTO_DOWNLOAD_MEDIA` dan `MCP_ENABLED`, `restart: unless-stopped`, dan catatan bahwa `npm run dev` tidak memantau `.env`.
+- `docs/keamanan.md`: `WHATSAPP_WEBHOOK` wajib kosong.
+- Di luar git (tidak ikut repo): Docker 29.1.3 dan Compose 2.40.3 dipasang; `gowa/src/.env` dibuat sesuai panduan dengan kata sandi acak; `gowa/docker-compose.yml` memakai `127.0.0.1:3000:3000` dan `unless-stopped`; `backend/.env` diisi `GOWA_BASE_URL` dan `GOWA_BASIC_AUTH`.
+
+**Verifikasi:** container GOWA v3.6.1 berjalan dan hanya mendengar di `127.0.0.1:3000`. Permintaan tanpa kata sandi dijawab 401. Dengan kata sandi dari `backend/.env`, `POST /send/message` dijawab `DEVICE_ID_REQUIRED`, artinya kata sandi diterima dan hanya belum ada nomor tertaut. Backend dimulai ulang dan membaca `GOWA_BASE_URL`.
+
+**Catatan:** nomor pengirim belum ditautkan (pindai QR di `http://localhost:3000`), jadi belum ada pesan WhatsApp yang benar-benar terkirim. Belum ada akun internal yang punya Nomor HP. Selama nomor belum ditautkan, setiap email baru membuat baris WhatsApp yang akan berstatus Gagal setelah tiga kali coba. Pemakai Docker perlu masuk ulang supaya grup `docker` berlaku tanpa `sudo`.
+
 ## 2026-11-07: Notifikasi email ikut dikirim lewat WhatsApp (GOWA)
 
 **Ruang lingkup:** backend | frontend | docs

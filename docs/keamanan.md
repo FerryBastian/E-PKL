@@ -89,6 +89,7 @@ Lihat [whatsapp-gowa.md](whatsapp-gowa.md).
 
 - GOWA berjalan sebagai layanan terpisah. API-nya wajib memakai Basic Auth, dan port-nya hanya dibuka untuk server sendiri (`127.0.0.1`), karena siapa pun yang bisa menghubunginya bisa mengirim pesan atas nama nomor perusahaan.
 - `GOWA_BASIC_AUTH` hanya ada di `.env`. Nomor pengirim tidak tersimpan di repo.
+- `WHATSAPP_WEBHOOK` di `gowa/src/.env` wajib kosong. Contoh bawaan GOWA berisi alamat webhook.site milik pihak luar, sehingga setiap pesan yang masuk ke nomor sistem ikut terkirim ke sana.
 - Isi pesan bertautan token dihapus dari outbox setelah terkirim, sama seperti email. Di HP penerima dan di basis data GOWA pesannya tetap tersimpan, jadi tautan token tetap dibatasi masa berlaku dan sekali pakai.
 - WhatsApp bukan API resmi, jadi pesan penting tetap dikirim lewat email.
 
