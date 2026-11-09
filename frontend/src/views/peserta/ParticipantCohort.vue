@@ -48,9 +48,11 @@ const pageCount = computed(() => Math.max(1, Math.ceil(rows.value.total / limit)
 async function load({ quiet = false } = {}) {
   if (!quiet || rows.value.state !== 'ready') rows.value = { ...rows.value, state: 'loading' };
   try {
-    const { status, divisionId, schoolId, dokumen, search } = props.filters;
+    // Semua filter halaman ikut, supaya isi angkatan sama dengan jumlah di kepalanya.
+    const { status, divisionId, workshopId, schoolId, majorId, masukDari, masukSampai, asal, dokumen, search } = props.filters;
     const { items, meta } = await listParticipants({
-      status, divisionId, schoolId, dokumen, search, tanggalMasuk: props.group.tanggalMasuk, page: page.value, limit, sort: 'nama',
+      status, divisionId, workshopId, schoolId, majorId, masukDari, masukSampai, asal, dokumen, search,
+      tanggalMasuk: props.group.tanggalMasuk, page: page.value, limit, sort: 'nama',
     });
     rows.value = { state: 'ready', items, total: meta.total };
   } catch {

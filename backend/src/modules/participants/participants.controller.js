@@ -1,10 +1,25 @@
 import { success, successList } from '../../utils/api-response.js';
+import { formatDateLong, today } from '../../utils/dates.js';
 import * as extensions from './extensions.service.js';
 import * as service from './participants.service.js';
+import { participantsWorkbook } from './participants.xlsx.js';
 
 export const list = async (req, res) => {
   const { items, meta } = await service.list(req.validatedQuery, req.user);
   successList(res, items, meta);
+};
+// Nama berkas memuat kode perusahaan aktif dan tanggal unduh, mis. master-data-pkl-dtech-2026-11-09.xlsx.
+export const exportXlsx = async (req, res) => {
+  const { rows, filters } = await service.exportRows(req.validatedQuery, req.user);
+  const date = today();
+  const company = req.company?.namaSingkat ?? '';
+  const buffer = await participantsWorkbook(rows, { judul: `Master Data PKL${company ? ` ${company}` : ''}, diunduh ${formatDateLong(date)}`, filters });
+  res.set({
+    'Cache-Control': 'private, no-store',
+    'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition': `attachment; filename="master-data-pkl-${req.company?.kode ?? 'semua'}-${date}.xlsx"`,
+  });
+  res.send(buffer);
 };
 export const stages = async (req, res) => success(res, await service.stages(req.validatedQuery, req.user));
 export const groups = async (req, res) => {

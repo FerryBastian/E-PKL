@@ -23,9 +23,15 @@ const listFilters = {
   pembekalan: z.enum(['belum']).optional(),
   selesaiDalam: z.coerce.number().int().min(1).max(90).optional(),
   tanggalMasuk: date.optional(),
+  // Rentang tanggal masuk dan asal data (pengajuan di sistem atau impor sheet) untuk filter Master Data.
+  masukDari: date.optional(),
+  masukSampai: date.optional(),
+  asal: z.enum(['pengajuan', 'impor']).optional(),
   tahap: z.enum(['akan_masuk', 'segera_selesai', 'berjalan', 'selesai']).optional(),
 };
 export const listParticipantsQuery = listQuery(['createdAt', 'updatedAt', 'nama', 'tanggalMasuk', 'tanggalSelesai', 'kodePeserta'], '-createdAt').extend(listFilters);
+// Unduhan Excel memakai filter yang sama dengan daftar Master Data, tanpa halaman.
+export const exportParticipantsQuery = z.object({ ...listFilters, search: z.string().trim().max(100).optional() });
 export const participantStagesQuery = z.object({ search: z.string().trim().max(100).optional() });
 // Urutan angkatan sudah tetap (lihat service.groups), jadi `sort` diabaikan.
 export const participantGroupsQuery = listQuery(['tanggalMasuk'], 'tanggalMasuk').extend(listFilters);

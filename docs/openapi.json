@@ -7340,6 +7340,34 @@
             }
           },
           {
+            "name": "masukDari",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "masukSampai",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "asal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pengajuan",
+                "impor"
+              ]
+            }
+          },
+          {
             "name": "tahap",
             "in": "query",
             "required": false,
@@ -7881,6 +7909,191 @@
         ]
       }
     },
+    "/api/v1/participants/export": {
+      "get": {
+        "tags": [
+          "participants"
+        ],
+        "operationId": "getParticipantsExport",
+        "description": "Perlu login. Peran: admin, hrd.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "menunggu_data",
+                "data_lengkap",
+                "siap_mulai",
+                "aktif",
+                "selesai",
+                "mengundurkan_diri",
+                "dikembalikan"
+              ]
+            }
+          },
+          {
+            "name": "divisionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "workshopId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "schoolId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "majorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "dokumen",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "menunggu"
+              ]
+            }
+          },
+          {
+            "name": "pembekalan",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "belum"
+              ]
+            }
+          },
+          {
+            "name": "selesaiDalam",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "tanggalMasuk",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "masukDari",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "masukSampai",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "asal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pengajuan",
+                "impor"
+              ]
+            }
+          },
+          {
+            "name": "tahap",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "akan_masuk",
+                "segera_selesai",
+                "berjalan",
+                "selesai"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin",
+          "hrd"
+        ]
+      }
+    },
     "/api/v1/participants/groups": {
       "get": {
         "tags": [
@@ -8024,6 +8237,34 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "masukDari",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "masukSampai",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "asal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pengajuan",
+                "impor"
+              ]
             }
           },
           {

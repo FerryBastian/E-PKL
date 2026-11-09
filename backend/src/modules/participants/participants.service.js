@@ -3,7 +3,7 @@ import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { decrypt, encrypt, maskTail } from '../../utils/crypto.js';
-import { addDays, fromDateString, toDateString, today } from '../../utils/dates.js';
+import { addDays, formatDateLong, fromDateString, toDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
@@ -89,7 +89,15 @@ function listWhere(query, user) {
       ...(isStaff(user) ? [{ nisnNim: { contains: query.search } }] : []),
     ];
   }
+  if (query.masukDari || query.masukSampai) {
+    where.tanggalMasuk = {
+      ...(query.masukDari ? { gte: fromDateString(query.masukDari) } : {}),
+      ...(query.masukSampai ? { lte: fromDateString(query.masukSampai) } : {}),
+    };
+  }
+  // Isi satu angkatan (tanggal persis) menang atas rentang; angkatan itu sendiri sudah berada di dalam rentang.
   if (query.tanggalMasuk) where.tanggalMasuk = fromDateString(query.tanggalMasuk);
+  if (query.asal) where.importedAt = query.asal === 'impor' ? { not: null } : null;
   if (query.tahap) Object.assign(where, stageWhere(query.tahap));
   return where;
 }
@@ -122,6 +130,39 @@ export async function list(query, user) {
     statusCounts(prisma.participant, { deletedAt: null, ...where }),
   ]);
   return { items: items.map((p) => (isStaff(user) ? p : present(p, user))), meta: { ...pageMeta(query, total), statusCounts: counts } };
+}
+
+// Unduhan Excel Master Data (review klien butir 1): semua status, dengan filter yang sama seperti daftar di halaman.
+// NIK dan rekening ditulis lengkap karena file ini pengganti sheet data diri HRD; setiap unduhan tercatat di audit log
+// beserta filter dan jumlah barisnya.
+const STATUS_LABELS = {
+  menunggu_data: 'Menunggu Data', data_lengkap: 'Data Lengkap', siap_mulai: 'Siap Mulai', aktif: 'Aktif', selesai: 'Selesai',
+  mengundurkan_diri: 'Mengundurkan Diri', dikembalikan: 'Dikembalikan',
+};
+async function describeFilters(query) {
+  const parts = [];
+  if (query.status) parts.push(`status ${STATUS_LABELS[query.status]}`);
+  if (query.divisionId) parts.push(`divisi ${(await prisma.division.findFirst({ where: { id: query.divisionId }, select: { name: true } }))?.name ?? query.divisionId}`);
+  if (query.workshopId) parts.push(`workshop ${(await prisma.workshop.findUnique({ where: { id: query.workshopId }, select: { name: true } }))?.name ?? query.workshopId}`);
+  if (query.schoolId) parts.push(`sekolah ${(await prisma.school.findUnique({ where: { id: query.schoolId }, select: { name: true } }))?.name ?? query.schoolId}`);
+  if (query.majorId) parts.push(`jurusan ${(await prisma.major.findUnique({ where: { id: query.majorId }, select: { name: true } }))?.name ?? query.majorId}`);
+  if (query.masukDari && query.masukSampai) parts.push(`masuk ${formatDateLong(query.masukDari)} sampai ${formatDateLong(query.masukSampai)}`);
+  else if (query.masukDari) parts.push(`masuk mulai ${formatDateLong(query.masukDari)}`);
+  else if (query.masukSampai) parts.push(`masuk sampai ${formatDateLong(query.masukSampai)}`);
+  if (query.asal) parts.push(query.asal === 'impor' ? 'data impor sheet' : 'data dari pengajuan');
+  if (query.dokumen === 'menunggu') parts.push('dokumen menunggu verifikasi');
+  if (query.search) parts.push(`pencarian "${query.search}"`);
+  return parts.join(', ');
+}
+
+export async function exportRows(query, user) {
+  const rows = (await repository.findForExport(listWhere(query, user)))
+    .map((p) => ({ ...p, nik: decrypt(p.nik), noRekening: decrypt(p.noRekening) }));
+  const filters = await describeFilters(query);
+  await audit.log(prisma, {
+    entity: 'participants', action: 'export', newValue: { format: 'xlsx', filter: filters || null, jumlah: rows.length }, userId: user.id,
+  });
+  return { rows, filters };
 }
 
 const READY = ['siap_mulai', 'aktif', 'selesai'];

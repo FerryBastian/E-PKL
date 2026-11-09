@@ -35,7 +35,7 @@ const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useU
   (f) => listReport(f.jenis || 'berjalan', {
     year: f.tahun || thisYear, period: f.periode || currentPeriod, divisionId: f.divisionId, schoolId: f.schoolId, status: f.status, search: f.search, page: f.page, limit: f.limit,
   }),
-  { params: { jenis: 'jenis', tahun: 'tahun', periode: 'periode', divisionId: 'divisi', schoolId: 'sekolah', status: 'status', search: 'cari' }, limit: 50 },
+  { params: { jenis: 'jenis', tahun: 'tahun', periode: 'periode', divisionId: 'divisi', schoolId: 'sekolah', status: 'status', search: 'cari' }, limit: 20 },
 );
 const kind = computed(() => filters.value.jenis || 'berjalan');
 const params = computed(() => ({

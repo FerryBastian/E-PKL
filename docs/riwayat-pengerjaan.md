@@ -30,6 +30,57 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-09: Data PKL 20 baris per halaman, isi angkatan Master Data mengikuti semua filter
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna meminta tabel daftar berisi 20 orang per halaman, bukan 50. Hanya halaman Data PKL yang masih 50; Master Data sudah 20. Saat memeriksa ditemukan bahwa isi angkatan yang dibuka di Master Data belum memakai filter baru (workshop, jurusan, rentang masuk, asal data), sehingga bisa memuat peserta yang seharusnya tersaring.
+
+**Perubahan:**
+
+- `frontend/src/views/laporan/ReportsView.vue`: 20 baris per halaman (sebelumnya 50).
+- `frontend/src/views/peserta/ParticipantCohort.vue`: isi angkatan meneruskan semua filter halaman.
+- `backend/src/modules/participants/participants.service.js`: tanggal angkatan (`tanggalMasuk`) menang atas rentang masuk bila keduanya dikirim.
+- Test: `frontend/src/views/peserta/ParticipantCohort.test.js` (baru), `backend/tests/participants-export.test.js` (angkatan dengan rentang masuk).
+
+**Verifikasi:** backend `npx vitest run`: 323 lulus, `npx eslint .` bersih. Frontend `npx vitest run`: 350 lulus (49 berkas), `npx eslint src` bersih, `npm run build` berhasil. Di browser sebagai HRD DTECH: Data PKL menampilkan 20 baris, "Halaman 1 dari 5, total 89 peserta".
+
+## 2026-11-09: Panel filter Master Data yang bisa dicari dan ekspor urut naik
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna meminta filter Master Data dibuat lebih bagus dan data di Excel urut naik supaya rapi. Setelah impor sheet ada lebih dari 30 divisi dan 26 sekolah, sehingga dropdown biasa sulit dipakai.
+
+**Perubahan:**
+
+- `frontend/src/components/FilterCombobox.vue` (baru) dan testnya: pilihan satu nilai yang bisa dicari dengan mengetik (pola combobox WCAG), isian kosong "Semua {nama}", tombol hapus pilihan, keterangan di kanan opsi.
+- `frontend/src/views/peserta/ParticipantsView.vue`: panel filter berisi Divisi, Workshop (mengikuti divisi; mengganti divisi melepas workshop yang bukan miliknya), Sekolah atau kampus, Jurusan, rentang Tanggal masuk, Asal data (Semua, Pengajuan, Impor), dan Dokumen menunggu verifikasi sebagai tombol pilih. Semua filter tersimpan di alamat, tampil sebagai chip, dan ikut ke unduhan Excel.
+- `backend/src/modules/participants/participants.schema.js`, `participants.service.js`: filter daftar `masukDari`, `masukSampai`, dan `asal`; kalimat filter di Excel menyebut workshop, jurusan, rentang masuk, dan asal data.
+- `backend/src/modules/participants/participants.repository.js`: Excel urut naik, tanggal masuk terlama dulu lalu nama A sampai Z.
+- Test: `backend/tests/participants-export.test.js` (urutan naik, filter baru di daftar dan ekspor), `frontend/src/views/peserta/ParticipantsView.test.js` (chip, workshop mengikuti divisi, asal data, dokumen).
+- `docs/api.md`, `docs/DESIGN.md`, `docs/openapi.json`: filter baru dan pola `FilterCombobox`.
+
+**Verifikasi:** backend `npx vitest run`: 323 lulus (32 berkas) setelah `npm run docs:openapi`, `npx eslint .` bersih. Frontend `npx vitest run`: 349 lulus (48 berkas), `npx eslint src` bersih, `npm run build` berhasil. Dicek di browser sebagai HRD DTECH: mengetik "pro" di Divisi menyaring daftar; memilih Produksi lalu Unduh Excel menghasilkan 7 peserta urut tanggal masuk lalu nama, dengan baris "Filter: divisi Produksi."; mode gelap; 390px tanpa luapan horizontal setelah tanggal masuk dibuat bertumpuk di HP.
+
+## 2026-11-09: Unduh Excel di halaman Master Data, mengikuti filter
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** review klien butir 1 ("Master Data bisa diunduh Excel secara lengkap"). Pengguna meminta unduhan ada di halaman Master Data, bukan Data PKL, supaya semua status (menunggu data, mengundurkan diri, dikembalikan, dan lainnya) ikut terlihat, dan isi file mengikuti filter yang sedang dipakai.
+
+**Perubahan:**
+
+- `backend/src/modules/participants/participants.xlsx.js` (baru): 30 kolom mengikuti sheet data diri HRD (identitas, NIK, kontak, sekolah, jurusan, penempatan, PIC, periode, rekening, BPJS, surat pernyataan, akun DBIS, status dokumen, nomor registrasi, asal data). Baris kedua menyebut filter yang dipakai; kolom No, Kode, dan Nama dibekukan, kepala tabel punya penyaring Excel.
+- `backend/src/modules/participants/participants.service.js` (`exportRows`), `participants.repository.js` (`findForExport`), `participants.controller.js` (`exportXlsx`), `participants.schema.js` (`exportParticipantsQuery`), `participants.routes.js`: `GET /participants/export` untuk HRD dan admin, memakai filter yang sama dengan daftar (`listWhere`), tanpa halaman, urut tanggal masuk terbaru lalu nama. NIK dan rekening didekripsi; setiap unduhan dicatat di audit log (`participants`, `export`, filter dan jumlah baris). Nama berkas `master-data-pkl-{perusahaan}-{tanggal}.xlsx`, `Cache-Control: no-store`.
+- `backend/src/utils/dates.js`: `formatDateLong` untuk judul berkas.
+- `frontend/src/views/peserta/ParticipantsView.vue`: tombol **Unduh Excel** di toolbar Master Data, meneruskan status, divisi, sekolah, dokumen, dan pencarian yang aktif. Di HP hanya ikon (label tetap dibacakan), sebaris dengan pilihan tampilan. Galat tampil di halaman. `frontend/src/api/participants.js`: `exportParticipants`.
+- Test: `backend/tests/participants-export.test.js` (baru: semua status, kolom, NIK dan rekening, audit log, filter, hak akses, pemisahan perusahaan), `frontend/src/views/peserta/ParticipantsView.test.js` (baru).
+- `docs/api.md`, `docs/keamanan.md`, `docs/openapi.json`: endpoint baru dan perlakuan NIK serta rekening di unduhan.
+
+**Verifikasi:** backend `npx vitest run`: 321 lulus (32 berkas), `npx eslint .` bersih, `npm run docs:openapi` diperbarui (168 operasi). Frontend `npx vitest run`: 343 lulus (47 berkas), `npx eslint src` bersih, `npm run build` berhasil. Dicek di browser sebagai HRD DTECH: tab Menunggu Data lalu Unduh Excel menghasilkan `master-data-pkl-dtech-2026-11-09.xlsx` berisi 4 peserta (sama dengan angka tab), baris kedua "4 peserta. Filter: status Menunggu Data.", 30 kolom. Tampilan 1440px dan 390px tanpa luapan; tombol ikon di HP 44px.
+
+**Catatan:** NIK dan rekening di file Excel ditulis lengkap atas keputusan sesi ini (file pengganti sheet data diri HRD). Bila perlu disamarkan, cukup ubah `exportRows`.
+
 ## 2026-11-09: Data demo lowongan BMI
 
 **Ruang lingkup:** backend | docs

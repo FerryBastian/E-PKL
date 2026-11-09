@@ -1,4 +1,5 @@
-import { api, apiList, apiWithMessage, withQuery } from './client';
+import { api, apiBlob, apiList, apiWithMessage, withQuery } from './client';
+import { saveBlob } from './files';
 
 export const listParticipants = (params) => apiList(withQuery('/participants', params));
 export const getParticipant = (id) => api(`/participants/${id}`);
@@ -12,3 +13,8 @@ export const endParticipation = (id, body) => api(`/participants/${id}/end`, { m
 export const listParticipantGroups = (params) => apiList(withQuery('/participants/groups', params));
 // Jumlah peserta per tahap (segera_selesai, berjalan, akan_masuk, selesai) untuk halaman Peserta divisi.
 export const participantStages = (params) => api(withQuery('/participants/stages', params));
+
+// Excel Master Data dengan filter yang sama seperti daftar di halaman; nama berkas sama dengan yang dikirim server.
+export async function exportParticipants(params, filename) {
+  saveBlob(await apiBlob(withQuery('/participants/export', params)), filename);
+}

@@ -24,3 +24,10 @@ export function addDays(dateString, days) {
 }
 
 export const daysBetween = (from, to) => Math.round((fromDateString(to) - fromDateString(from)) / 86400000);
+
+const MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+// "2026-11-09" menjadi "9 November 2026", untuk judul berkas unduhan.
+export function formatDateLong(dateString) {
+  const [y, m, d] = dateString.split('-').map(Number);
+  return `${d} ${MONTHS_ID[m - 1]} ${y}`;
+}

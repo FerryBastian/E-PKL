@@ -39,6 +39,16 @@ const listSelect = {
   documents: { select: { type: true, status: true } },
 };
 
+// Semua kolom untuk unduhan Excel Master Data (tanpa halaman), urut naik: tanggal masuk terlama dulu, lalu nama A sampai Z.
+export const findForExport = async (where) => (await prisma.participant.findMany({
+  where: { deletedAt: null, ...where },
+  include: {
+    school: { select: { name: true } }, major: { select: { name: true } }, division: { select: { name: true } }, workshop: { select: { name: true } },
+    applicant: { select: { noRegistrasiPeserta: true } }, documents: { select: { type: true, status: true }, orderBy: { type: 'asc' } },
+  },
+  orderBy: [{ tanggalMasuk: 'asc' }, { nama: 'asc' }, { id: 'asc' }],
+})).map(toParticipant);
+
 export const findById = async (id, db = prisma) => toParticipant(await db.participant.findFirst({ where: { id, deletedAt: null }, include: detailInclude }));
 // Baris minimal untuk mengelompokkan peserta per tanggal masuk; `documents` hanya yang menunggu verifikasi.
 export const findGroupRows = (where) => prisma.participant.findMany({
