@@ -6016,7 +6016,8 @@
               "type": "string",
               "enum": [
                 "email",
-                "dbis"
+                "dbis",
+                "whatsapp"
               ]
             }
           }
@@ -6067,6 +6068,59 @@
                     "type": "string",
                     "format": "email",
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  }
+                },
+                "required": [
+                  "recipient"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/notifications/test-whatsapp": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "operationId": "postNotificationsTestWhatsapp",
+        "description": "Perlu login. Peran: admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "recipient": {
+                    "type": "string",
+                    "maxLength": 30
                   }
                 },
                 "required": [
@@ -10012,6 +10066,17 @@
                     "format": "email",
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                   },
+                  "phone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 30
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "role": {
                     "type": "string",
                     "enum": [
@@ -10111,6 +10176,17 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
+                  },
+                  "phone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 30
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "role": {
                     "type": "string",

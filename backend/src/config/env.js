@@ -41,6 +41,15 @@ export const env = {
     from: process.env.SMTP_FROM || 'E-PKL <no-reply@localhost>',
   },
   jobsEnabled: process.env.JOBS_ENABLED !== 'false',
+  // Pengiriman WhatsApp lewat layanan GOWA. Selama GOWA_BASE_URL kosong, tidak ada pesan WhatsApp yang diantrekan.
+  whatsapp: {
+    baseUrl: (process.env.GOWA_BASE_URL || '').replace(/\/+$/, ''),
+    username: (process.env.GOWA_BASIC_AUTH || '').split(':')[0],
+    password: (process.env.GOWA_BASIC_AUTH || '').split(':').slice(1).join(':'),
+    deviceId: process.env.GOWA_DEVICE_ID || '',
+    // Jeda antarpesan, ditambah acak sampai dua kali lipat: pengiriman beruntun berisiko membuat nomor diblokir WhatsApp.
+    delayMs: Number(process.env.GOWA_SEND_DELAY_MS ?? 3000),
+  },
   roleSwitchEnabled,
   // Sumber data sekolah dan kampus untuk form identitas instansi. Tanpa key API Indonesia, sekolah dicari di API
   // komunitas gratis (bisa dimatikan dengan INSTITUTION_FREE_LOOKUP=false) dan kampus diisi manual.

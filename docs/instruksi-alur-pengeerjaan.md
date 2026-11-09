@@ -18,7 +18,7 @@
 | DBIS | Sistem yang **sudah ada** (eksternal). Dipakai untuk absensi, izin, notifikasi, surat pernyataan, chat HR, lost time, dan penilaian. |
 | Lost time | Diatur di DBIS, tidak dibangun di sistem ini. |
 | Penilaian | Dilakukan di DBIS, di luar sistem ini. |
-| Notifikasi | Hanya lewat **DBIS dan email**. Tanpa WhatsApp. |
+| Notifikasi | Lewat **DBIS, email, dan WhatsApp**. WhatsApp memakai GOWA dan mendampingi email, bukan menggantikannya: semua notifikasi email ikut dikirim ke WhatsApp bila nomor penerima diketahui (keputusan pengguna, 2026-11-07). Nomor pengirim ditentukan oleh HP yang ditautkan ke GOWA, jadi tidak tersimpan di repo. Panduan ada di [whatsapp-gowa.md](whatsapp-gowa.md). |
 | WS | Singkatan dari **Workshop**. |
 | Periode PKL | Bervariasi per peserta (tanggal masuk dan selesai berbeda-beda). |
 | Kebutuhan rutin | Pengingat ke PIC Divisi **H-14** sebelum tanggal selesai peserta, agar membuat request peserta PKL baru. |
@@ -104,7 +104,7 @@ backend/
       orientations/    # pembekalan, aktivasi DBIS
       letters/         # template, nomor surat, generate, perpanjangan
       reports/         # PKL Berjalan, PKL Kunci, export
-      notifications/   # outbox, channel email + DBIS
+      notifications/   # outbox, channel email + DBIS + WhatsApp (GOWA)
       dbis/            # adapter integrasi DBIS
       dashboard/
       audit/
@@ -280,7 +280,7 @@ Jenis surat: `permohonan`, `balasan`, `pengembalian`, `keterangan_pkl`, `perpanj
 
 | Tabel | Kolom pokok |
 |---|---|
-| `notification_outbox` | channel (`email`/`dbis`), recipient, subject, body, payload (jsonb), status (`pending`/`sent`/`failed`), attempts, last_error, related_type, related_id, sent_at |
+| `notification_outbox` | channel (`email`/`dbis`/`whatsapp`), recipient, subject, body, payload (jsonb), status (`pending`/`sent`/`failed`), attempts, last_error, related_type, related_id, sent_at |
 | `reminder_logs` | type, entity_id, scheduled_for (date), sent_at. Constraint `UNIQUE(type, entity_id, scheduled_for)` untuk mencegah pengingat ganda |
 | `audit_logs` | entity, entity_id, action, old_value (jsonb), new_value (jsonb), reason, user_id, created_at |
 | `dbis_sync_logs` | direction, entity, entity_id, status, request, response, created_at |
@@ -482,6 +482,15 @@ Semua pengiriman lewat tabel `notification_outbox`, bukan dikirim langsung di da
 1. Service menulis baris `pending` ke outbox (dalam transaksi bisnis yang sama).
 2. Worker (cron tiap menit) mengambil baris `pending`, mengirim via channel (`email` lewat nodemailer, `dbis` lewat adapter), lalu menandai `sent` atau `failed` (simpan `last_error`, naikkan `attempts`, retry maksimal 3 kali dengan jeda bertahap).
 3. HRD dapat melihat notifikasi gagal dan menekan "kirim ulang" (`GET /notifications/outbox?status=failed`, `POST /notifications/:id/retry`).
+
+**WhatsApp** mendampingi email lewat `enqueue`, jadi pemanggil notifikasi tidak perlu tahu channel ini:
+
+- Setiap baris email membuat baris `whatsapp` dengan judul tebal dan isi yang sama. Penerima tanpa nomor tetap mendapat email, dan email uji coba serta notifikasi channel `dbis` tidak ikut.
+- Nomor dicari dari email penerima (`findWhatsappNumber`), berurutan: nomor di akun, nomor peserta, nomor siswa saat didaftarkan, kontak instansi akun itu, kontak pengajuan, lalu kontak sekolah. Hanya nomor HP Indonesia yang dipakai; nomor kantor dilewati.
+- Lampiran menjadi baris sendiri, jadi coba ulang tidak mengirim teksnya dua kali.
+- Isi bertautan token dihapus dari outbox setelah terkirim, sama seperti email.
+- Pengiriman diberi jeda (`GOWA_SEND_DELAY_MS`, bawaan 3 detik, ditambah acak) supaya nomor tidak dianggap spam.
+- Selama `GOWA_BASE_URL` kosong tidak ada baris WhatsApp yang dibuat.
 
 Template email disimpan sebagai file/tabel template terpisah, bukan string di dalam kode. Peristiwa yang wajib mengirim notifikasi:
 

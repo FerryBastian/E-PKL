@@ -30,6 +30,47 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-07: Notifikasi email ikut dikirim lewat WhatsApp (GOWA)
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** keputusan pengguna: semua notifikasi email ikut dikirim ke WhatsApp memakai GOWA, mendampingi email, bukan menggantikannya.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, migration `20261107074200_whatsapp_channel`: nilai `whatsapp` di enum `notification_channel`.
+- `backend/src/config/env.js`, `backend/.env.example`: `GOWA_BASE_URL`, `GOWA_BASIC_AUTH`, `GOWA_DEVICE_ID`, `GOWA_SEND_DELAY_MS`. WhatsApp mati selama `GOWA_BASE_URL` kosong.
+- `backend/src/modules/notifications/gowa.client.js`: klien API GOWA untuk kirim teks dan file.
+- `backend/src/utils/phone.js`: `toWhatsappNumber` mengubah nomor HP Indonesia ke format `628...` dan menolak nomor kantor.
+- `backend/src/modules/notifications/notifications.service.js`: setiap baris email membuat baris `whatsapp`, lampiran menjadi baris sendiri, worker mengurutkan baris dan memberi jeda acak antarpesan WhatsApp, serta `sendTestWhatsapp`.
+- `notifications.repository.js`: `findWhatsappNumber` mencari nomor dari email penerima (akun, peserta, siswa pengajuan, kontak instansi, kontak pengajuan).
+- `notifications.channels.js`, `notifications.templates.js`, `templates/uji-coba-whatsapp.txt`: channel `whatsapp`, `toWhatsappText` dengan judul tebal dan frasa "email ini" dipadankan untuk WhatsApp.
+- `notifications.routes.js`, `notifications.controller.js`, `notifications.schema.js`: `POST /notifications/test-whatsapp` (admin) dan filter outbox `channel=whatsapp`.
+- `backend/src/modules/users/users.schema.js`, `users.service.js`: kolom nomor HP opsional saat membuat dan mengubah akun.
+- `frontend/src/api/notifications.js`, `views/admin/NotificationsView.vue`: tombol Kirim WhatsApp uji coba dan label channel di daftar outbox.
+- `frontend/src/views/admin/UsersView.vue`: isian Nomor HP di formulir akun.
+- `backend/tests/whatsapp.test.js`: 27 test baru.
+- `docs/whatsapp-gowa.md` (baru), `docs/instruksi-alur-pengeerjaan.md`, `docs/keamanan.md`, `docs/api.md`, `docs/openapi.json`: panduan menyalakan GOWA, aturan channel, dan endpoint baru.
+
+**Verifikasi:** `npm test` backend: 281 lulus, 0 gagal. `npm test` frontend: 320 lulus, 0 gagal; `eslint` bersih; `vite build` berhasil.
+
+**Catatan:** belum diuji dengan GOWA yang berjalan dan HP yang ditautkan. Migration perlu dijalankan di server (`prisma migrate deploy`). Nomor pengirim ditentukan HP yang ditautkan ke GOWA dan tidak dicatat di repo.
+
+## 2026-11-07: Repo GOWA disiapkan untuk pengiriman WhatsApp
+
+**Ruang lingkup:** infra
+
+**Alasan:** permintaan pengguna: GOWA akan dipakai untuk pengiriman WhatsApp otomatis, menambah pengiriman email yang sudah ada.
+
+**Perubahan:**
+
+- `gowa/`: clone `aldinokemal/go-whatsapp-web-multidevice` (commit `07c20ff`, lisensi MIT). Repo terpisah, tidak masuk git E-PKL.
+- `.gitignore`: menambahkan `gowa/`.
+
+**Verifikasi:** `git check-ignore gowa` mengenali foldernya dan `git status` tidak menampilkan isinya. Kode GOWA belum dijalankan.
+
+**Catatan:** belum ada integrasi. `docs/instruksi-alur-pengeerjaan.md` bagian 1.1 masih menulis notifikasi hanya lewat DBIS dan email, tanpa WhatsApp, jadi perlu diperbarui saat integrasi dikerjakan. Mesin ini belum punya Go maupun Docker, dan GOWA butuh salah satunya untuk berjalan (`src/go.mod` meminta Go 1.26). Tautan repo tidak tertulis di permintaan, jadi repo dipilih dari nama GOWA dan perlu dikonfirmasi.
+
 ## 2026-11-05: Surat yang perlu ditindak di urutan teratas
 
 **Ruang lingkup:** backend | frontend | docs

@@ -1,28 +1,50 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { logger } from '../../config/logger.js';
 import { AppError } from '../../utils/app-error.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { channels } from './notifications.channels.js';
 import * as repository from './notifications.repository.js';
-import { render } from './notifications.templates.js';
+import { render, toWhatsappText } from './notifications.templates.js';
 
 export const MAX_ATTEMPTS = 3;
 // Jeda sebelum percobaan ke-2 dan ke-3.
 const RETRY_DELAYS_MINUTES = [1, 5];
 
+// Email uji coba memeriksa SMTP untuk alamat sembarang, bukan pemberitahuan bagi pemilik alamat itu.
+const NOT_FOR_WHATSAPP = new Set(['uji-coba']);
+
+// WhatsApp mendampingi email, bukan menggantikannya: penerima tanpa nomor tetap mendapat emailnya. Setiap lampiran menjadi
+// baris sendiri, supaya kegagalan mengirim file tidak membuat teksnya terkirim dua kali saat dicoba ulang.
+async function enqueueWhatsapp(db, { recipient, subject, text, template, sensitive, attachments, ...related }) {
+  if (!env.whatsapp.baseUrl || NOT_FOR_WHATSAPP.has(template)) return;
+  const number = await repository.findWhatsappNumber(db, recipient);
+  if (!number) return;
+  const row = { channel: 'whatsapp', recipient: number, subject, ...related };
+  await repository.create(db, { ...row, body: toWhatsappText(subject, text), payload: { template, sensitive, attachments: [] } });
+  for (const id of attachments) {
+    await repository.create(db, { ...row, body: subject, payload: { template, sensitive, attachments: [id] } });
+  }
+}
+
 // Panggil dengan `tx` dari transaksi bisnis supaya notifikasi hanya tercatat jika perubahan datanya tersimpan.
-// `sensitive` untuk email berisi tautan token: isinya dihapus dari outbox setelah terkirim.
-export function enqueue(db, {
+// `sensitive` untuk pesan berisi tautan token: isinya dihapus dari outbox setelah terkirim.
+export async function enqueue(db, {
   channel = 'email', recipient, template, data = {}, relatedType = null, relatedId = null, createdBy = null, sensitive = false, attachments = [],
 }) {
   const { subject, text, html } = render(template, data);
-  return repository.create(db, {
-    channel, recipient, subject, body: text, payload: { template, html, sensitive, attachments }, relatedType, relatedId, createdBy,
+  const related = { relatedType, relatedId, createdBy };
+  const row = await repository.create(db, {
+    channel, recipient, subject, body: channel === 'whatsapp' ? toWhatsappText(subject, text) : text, payload: { template, html, sensitive, attachments }, ...related,
   });
+  if (channel === 'email') await enqueueWhatsapp(db, { recipient, subject, text, template, sensitive, attachments, ...related });
+  return row;
 }
 
 export async function processOutbox({ limit = 20 } = {}) {
-  const rows = await repository.claimDue(limit);
+  // Hasil klaim tidak berurutan; tanpa diurutkan, lampiran WhatsApp bisa tiba sebelum teks pengantarnya.
+  const rows = (await repository.claimDue(limit)).sort((a, b) => a.id - b.id);
   const result = { sent: 0, retried: 0, failed: 0 };
   for (const row of rows) {
     const attempts = row.attempts + 1;
@@ -44,6 +66,7 @@ export async function processOutbox({ limit = 20 } = {}) {
       logger.warn('notification send failed', { id: row.id, channel: row.channel, attempts, finalAttempt, error: error?.message });
       result[finalAttempt ? 'failed' : 'retried'] += 1;
     }
+    if (row.channel === 'whatsapp') await sleep(env.whatsapp.delayMs * (1 + Math.random()));
   }
   return result;
 }
@@ -67,3 +90,10 @@ export async function retry(id) {
 export const sendTestEmail = (recipient, user) => enqueue(prisma, {
   recipient, template: 'uji-coba', data: { senderName: user.name }, relatedType: 'test', createdBy: user.id,
 });
+
+export function sendTestWhatsapp(recipient, user) {
+  if (!env.whatsapp.baseUrl) throw new AppError('Pengiriman WhatsApp belum diaktifkan. Atur GOWA_BASE_URL di server lalu mulai ulang backend.', 409, 'NOT_CONFIGURED');
+  return enqueue(prisma, {
+    channel: 'whatsapp', recipient, template: 'uji-coba-whatsapp', data: { senderName: user.name }, relatedType: 'test', createdBy: user.id,
+  });
+}

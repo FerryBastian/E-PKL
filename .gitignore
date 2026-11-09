@@ -10,3 +10,5 @@ backend/storage/
 .playwright-cli/
 # Folder kerja skill design-taste-frontend
 .taste-skill/
+# Layanan WhatsApp GOWA: repo terpisah, diperbarui lewat git di foldernya sendiri
+gowa/

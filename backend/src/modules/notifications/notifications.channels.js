@@ -4,6 +4,7 @@ import { mailFrom, mailIsLogOnly, mailTransport } from '../../config/mail.js';
 import { prisma } from '../../config/prisma.js';
 import * as dbis from '../dbis/dbis.service.js';
 import { resolveStoredPath } from '../files/files.service.js';
+import * as gowa from './gowa.client.js';
 
 // Lampiran disimpan sebagai id file di payload; isi file dibaca saat dikirim, bukan disalin ke outbox.
 async function attachmentsFor(row) {
@@ -29,4 +30,11 @@ async function sendDbis(row) {
   await dbis.sendNotification(prisma, { email: row.recipient, title: row.subject, body: row.body, outboxId: row.id });
 }
 
-export const channels = { email: sendEmail, dbis: sendDbis };
+// Satu baris outbox berisi teks atau satu lampiran, supaya coba ulang tidak mengirim ulang yang sudah sampai.
+async function sendWhatsapp(row) {
+  const [file] = await attachmentsFor(row);
+  if (file) await gowa.sendFile({ number: row.recipient, caption: row.body, file });
+  else await gowa.sendText({ number: row.recipient, message: row.body });
+}
+
+export const channels = { email: sendEmail, dbis: sendDbis, whatsapp: sendWhatsapp };

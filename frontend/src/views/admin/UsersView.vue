@@ -45,7 +45,7 @@ onMounted(async () => {
 
 const dialog = ref(false);
 const editing = ref(null);
-const form = reactive({ name: '', email: '', role: 'hrd', divisionId: null, workshopId: null, isActive: true });
+const form = reactive({ name: '', email: '', phone: '', role: 'hrd', divisionId: null, workshopId: null, isActive: true });
 // Workshop tempat PIC bekerja mengisi otomatis form kebutuhan (kelak dari data karyawan DBIS). Pilihannya hanya
 // workshop di divisi terpilih; mengganti divisi melepas workshop yang tidak lagi cocok.
 const divisionWorkshops = computed(() => workshops.value.filter((w) => w.divisionId === form.divisionId));
@@ -60,7 +60,7 @@ const isApplicant = computed(() => editing.value?.role === 'pemohon');
 
 function openCreate() {
   editing.value = null;
-  Object.assign(form, { name: '', email: '', role: 'hrd', divisionId: null, workshopId: null, isActive: true });
+  Object.assign(form, { name: '', email: '', phone: '', role: 'hrd', divisionId: null, workshopId: null, isActive: true });
   errors.value = {};
   formError.value = '';
   dialog.value = true;
@@ -68,7 +68,7 @@ function openCreate() {
 
 function openEdit(user) {
   editing.value = user;
-  Object.assign(form, { name: user.name, email: user.email, role: user.role, divisionId: user.divisionId, workshopId: user.workshopId, isActive: user.isActive });
+  Object.assign(form, { name: user.name, email: user.email, phone: user.phone ?? '', role: user.role, divisionId: user.divisionId, workshopId: user.workshopId, isActive: user.isActive });
   errors.value = {};
   formError.value = '';
   dialog.value = true;
@@ -86,10 +86,10 @@ async function save() {
     if (editing.value) {
       // Peran pemohon tidak dikirim karena tidak termasuk peran yang bisa diatur admin.
       const role = isApplicant.value ? {} : { role: form.role };
-      await updateUser(editing.value.id, { name: form.name, ...role, ...assignment, isActive: form.isActive });
+      await updateUser(editing.value.id, { name: form.name, phone: form.phone, ...role, ...assignment, isActive: form.isActive });
       toast.success(`Akun ${form.name} disimpan.`);
     } else {
-      await createUser({ name: form.name, email: form.email, role: form.role, ...assignment });
+      await createUser({ name: form.name, email: form.email, phone: form.phone, role: form.role, ...assignment });
       toast.success(`Akun dibuat. Tautan untuk membuat kata sandi dikirim ke ${form.email}.`);
     }
     dialog.value = false;
@@ -373,6 +373,23 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
             type="email"
             autocomplete="off"
             :disabled="Boolean(editing)"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Nomor HP"
+          optional
+          hint="Pemberitahuan WhatsApp dikirim ke nomor ini, mendampingi email."
+          :error="errors.phone"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.phone"
+            type="tel"
+            inputmode="tel"
+            autocomplete="off"
             :invalid="field.invalid"
             :described-by="field.describedBy"
           />

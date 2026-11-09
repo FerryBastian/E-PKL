@@ -33,9 +33,10 @@ Spesifikasi OpenAPI 3.1 ada di `docs/openapi.json`, dibangkitkan dari route dan 
 | `GET /files/:id` | login | Unduh. Fase 0: admin dan HRD semua file, pengguna lain hanya file unggahannya sendiri |
 | `GET /settings` | admin, hrd | Semua parameter beserta nilai bawaan |
 | `PATCH /settings/:key` | admin | Body `{ value }`, divalidasi per kunci (`backend/src/config/settings-definitions.js`), tercatat di audit log |
-| `GET /notifications/outbox` | admin, hrd | Daftar outbox. Query `page, limit, search, sort, status, channel`. Isi email tidak ikut dikirim |
+| `GET /notifications/outbox` | admin, hrd | Daftar outbox. Query `page, limit, search, sort, status, channel` (`email`, `dbis`, `whatsapp`). Isi pesan tidak ikut dikirim |
 | `POST /notifications/:id/retry` | admin, hrd | Kirim ulang notifikasi berstatus `failed` |
 | `POST /notifications/test-email` | admin | Body `{ recipient }`. Memasukkan email uji coba ke outbox |
+| `POST /notifications/test-whatsapp` | admin | Body `{ recipient }` berisi nomor HP. Memasukkan pesan WhatsApp uji coba ke outbox. 409 bila `GOWA_BASE_URL` kosong |
 | `GET /audit-logs` | admin, hrd | Query `page, limit, search, sort, entity, entityId, userId, from, to` (`YYYY-MM-DD`, hari penuh WIB; `from`/`to` ditambahkan di Fase 8) |
 
 ## Endpoint Fase 1

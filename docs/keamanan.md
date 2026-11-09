@@ -83,6 +83,15 @@ Akun `superadmin@epkl.test` (ditambahkan setelah review Fase 8) bisa memakai aku
 - Token peralihan diperiksa ulang di setiap request. Mematikan flag atau mencabut hak superadmin langsung mengakhiri sesi peralihan.
 - Setiap peralihan tercatat di audit log (`switch_account`, `switch_back`) dengan superadmin sebagai pengubah. Tindakan selama peralihan tercatat atas nama akun yang dipakai.
 
+## Pengiriman WhatsApp
+
+Lihat [whatsapp-gowa.md](whatsapp-gowa.md).
+
+- GOWA berjalan sebagai layanan terpisah. API-nya wajib memakai Basic Auth, dan port-nya hanya dibuka untuk server sendiri (`127.0.0.1`), karena siapa pun yang bisa menghubunginya bisa mengirim pesan atas nama nomor perusahaan.
+- `GOWA_BASIC_AUTH` hanya ada di `.env`. Nomor pengirim tidak tersimpan di repo.
+- Isi pesan bertautan token dihapus dari outbox setelah terkirim, sama seperti email. Di HP penerima dan di basis data GOWA pesannya tetap tersimpan, jadi tautan token tetap dibatasi masa berlaku dan sekali pakai.
+- WhatsApp bukan API resmi, jadi pesan penting tetap dikirim lewat email.
+
 ## Belum dikerjakan (menunggu keputusan)
 
 - Job penghapusan atau anonimisasi data setelah `data_retention_days` (menunggu kebijakan HRD).

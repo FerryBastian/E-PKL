@@ -1,9 +1,31 @@
 import { prisma } from '../../config/prisma.js';
+import { toWhatsappNumber } from '../../utils/phone.js';
 
 const listSelect = {
   id: true, channel: true, recipient: true, subject: true, status: true, attempts: true, lastError: true,
   relatedType: true, relatedId: true, nextAttemptAt: true, sentAt: true, createdAt: true, updatedAt: true,
 };
+
+// Notifikasi ditujukan ke email, jadi nomor WhatsApp dicari dari data pemilik email itu, berurutan dari nomor pribadi
+// sampai nomor kontak. Nomor kantor dilewati karena tidak punya WhatsApp.
+export async function findWhatsappNumber(db, email) {
+  const match = { equals: email, mode: 'insensitive' };
+  const latest = { orderBy: { id: 'desc' } };
+  const user = await db.user.findFirst({ where: { email: match }, select: { phone: true, school: { select: { contactPhone: true } } } });
+  const sources = [
+    () => user?.phone,
+    async () => (await db.participant.findFirst({ where: { email: match, phone: { not: null } }, select: { phone: true }, ...latest }))?.phone,
+    async () => (await db.applicationStudent.findFirst({ where: { email: match }, select: { phone: true }, ...latest }))?.phone,
+    () => user?.school?.contactPhone,
+    async () => (await db.application.findFirst({ where: { contactEmail: match }, select: { contactPhone: true }, ...latest }))?.contactPhone,
+    async () => (await db.school.findFirst({ where: { contactEmail: match, contactPhone: { not: null } }, select: { contactPhone: true }, ...latest }))?.contactPhone,
+  ];
+  for (const source of sources) {
+    const number = toWhatsappNumber(await source());
+    if (number) return number;
+  }
+  return null;
+}
 
 export const create = (db, data) => db.notificationOutbox.create({ data, select: listSelect });
 export const findById = (id) => prisma.notificationOutbox.findUnique({ where: { id }, select: listSelect });

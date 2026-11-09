@@ -24,6 +24,24 @@ const paragraphHtml = (paragraph) => {
   return `<p style="margin:0 0 16px;line-height:24px;">${linked.replaceAll('\n', '<br>')}</p>`;
 };
 
+// Template ditulis untuk email. Frasa yang salah bila dibaca di WhatsApp dipadankan satu per satu, karena "email ini"
+// kadang berarti pesannya dan kadang alamatnya. Ajakan membalas dihapus: nomor sistem tidak dipantau.
+const WHATSAPP_WORDING = [
+  ['balas email ini atau hubungi HRD', 'hubungi HRD'],
+  ['Bersama email ini', 'Bersama pesan ini'],
+  ['terlampir di email ini', 'terlampir di pesan ini'],
+  ['Simpan email ini', 'Simpan pesan ini'],
+  ['abaikan email ini', 'abaikan pesan ini'],
+  ['dengan email ini', 'dengan email Anda'],
+  ['memakai email ini', 'memakai email Anda'],
+  ['pastikan email ini', 'pastikan email Anda'],
+  ['dikirim ke email ini', 'dikirim ke email Anda'],
+];
+export function toWhatsappText(subject, text) {
+  const body = WHATSAPP_WORDING.reduce((result, [from, to]) => result.replaceAll(from, to), text);
+  return `*${subject}*\n\n${body}`;
+}
+
 // Format file template: baris pertama "Subjek: ...", baris kosong, lalu isi teks. HTML dibentuk dari teks yang sama.
 export function render(name, data = {}) {
   if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`Invalid template name: ${name}`);

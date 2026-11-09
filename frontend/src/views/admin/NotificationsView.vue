@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { listOutbox, retryNotification, sendTestEmail } from '../../api/notifications';
+import { listOutbox, retryNotification, sendTestEmail, sendTestWhatsapp } from '../../api/notifications';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
@@ -74,13 +74,21 @@ async function retry(item) {
   }
 }
 
+// Dialog uji coba dipakai bersama oleh email dan WhatsApp; `testKind` menentukan isi dan tujuannya.
+const testKinds = {
+  email: { title: 'Kirim email uji coba', noun: 'Email', label: 'Email tujuan', type: 'email', inputmode: 'email', autocomplete: 'email', send: sendTestEmail },
+  whatsapp: { title: 'Kirim WhatsApp uji coba', noun: 'Pesan WhatsApp', label: 'Nomor WhatsApp tujuan', type: 'tel', inputmode: 'tel', autocomplete: 'tel', send: sendTestWhatsapp },
+};
+const channelLabels = { email: 'Email', dbis: 'DBIS', whatsapp: 'WhatsApp' };
+const testKind = ref(testKinds.email);
 const testDialog = ref(false);
 const testRecipient = ref('');
 const testError = ref('');
 const sendingTest = ref(false);
 
-function openTestDialog() {
-  testRecipient.value = auth.user.email;
+function openTestDialog(kind) {
+  testKind.value = kind;
+  testRecipient.value = kind === testKinds.email ? auth.user.email : '';
   testError.value = '';
   testDialog.value = true;
 }
@@ -89,9 +97,9 @@ async function submitTest() {
   testError.value = '';
   sendingTest.value = true;
   try {
-    await sendTestEmail(testRecipient.value);
+    await testKind.value.send(testRecipient.value);
     testDialog.value = false;
-    toast.success('Email uji coba masuk antrean dan dikirim dalam satu menit.');
+    toast.success(`${testKind.value.noun} uji coba masuk antrean dan dikirim dalam satu menit.`);
     await load();
   } catch (error) {
     testError.value = error.details?.find((d) => d.field === 'recipient')?.message ?? error.message;
@@ -101,7 +109,7 @@ async function submitTest() {
 }
 
 const emptyMessage = computed(() => {
-  if (!hasFilter.value) return 'Belum ada pesan keluar. Setiap email dan pesan DBIS yang dikirim sistem tercatat di sini beserta status pengirimannya.';
+  if (!hasFilter.value) return 'Belum ada pesan keluar. Setiap email, pesan WhatsApp, dan pesan DBIS yang dikirim sistem tercatat di sini beserta status pengirimannya.';
   const parts = [];
   if (filters.value.status) parts.push(`berstatus ${statusLabel(filters.value.status)}`);
   if (filters.value.search) parts.push(`yang cocok dengan "${filters.value.search}"`);
@@ -120,7 +128,13 @@ const emptyMessage = computed(() => {
 
     <PageIntro v-if="auth.user.role === 'admin'">
       <BaseButton
-        @click="openTestDialog"
+        variant="secondary"
+        @click="openTestDialog(testKinds.whatsapp)"
+      >
+        Kirim WhatsApp uji coba
+      </BaseButton>
+      <BaseButton
+        @click="openTestDialog(testKinds.email)"
       >
         Kirim email uji coba
       </BaseButton>
@@ -193,7 +207,7 @@ const emptyMessage = computed(() => {
               {{ item.subject }}
             </p>
             <p class="break-all text-sm text-teks-lembut">
-              {{ item.recipient }}
+              {{ channelLabels[item.channel] }}, {{ item.recipient }}
             </p>
             <p
               v-if="item.status === 'failed' && item.lastError"
@@ -275,7 +289,7 @@ const emptyMessage = computed(() => {
                   <StatusChip :value="item.status" />
                 </td>
                 <td class="break-all px-3 py-2 text-teks">
-                  {{ item.recipient }}
+                  {{ channelLabels[item.channel] }}, {{ item.recipient }}
                 </td>
                 <td class="px-3 py-2 text-teks">
                   {{ item.subject }}
@@ -339,7 +353,7 @@ const emptyMessage = computed(() => {
 
     <BaseDialog
       v-model:open="testDialog"
-      title="Kirim email uji coba"
+      :title="testKind.title"
     >
       <form
         class="flex flex-col gap-4"
@@ -347,19 +361,19 @@ const emptyMessage = computed(() => {
         @submit.prevent="submitTest"
       >
         <p class="text-base text-teks-lembut">
-          Email masuk antrean outbox dan dikirim worker dalam satu menit. Statusnya bisa dipantau di daftar ini.
+          {{ testKind.noun }} masuk antrean outbox dan dikirim worker dalam satu menit. Statusnya bisa dipantau di daftar ini.
         </p>
         <BaseField
           v-slot="field"
-          label="Email tujuan"
+          :label="testKind.label"
           :error="testError"
         >
           <TextInput
             :id="field.id"
             v-model="testRecipient"
-            type="email"
-            autocomplete="email"
-            inputmode="email"
+            :type="testKind.type"
+            :autocomplete="testKind.autocomplete"
+            :inputmode="testKind.inputmode"
             :invalid="field.invalid"
             :described-by="field.describedBy"
           />
@@ -376,7 +390,7 @@ const emptyMessage = computed(() => {
             :loading="sendingTest"
             loading-text="Mengirim…"
           >
-            Kirim email uji coba
+            {{ testKind.title }}
           </BaseButton>
         </div>
       </form>

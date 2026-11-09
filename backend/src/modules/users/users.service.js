@@ -27,7 +27,7 @@ async function normalizeAssignment({ role, divisionId, workshopId, workshopFromB
 }
 
 const auditFields = (user) => ({
-  role: user.role, divisionId: user.divisionId, workshopId: user.workshopId, schoolId: user.schoolId, isActive: user.isActive, name: user.name,
+  role: user.role, divisionId: user.divisionId, workshopId: user.workshopId, schoolId: user.schoolId, isActive: user.isActive, name: user.name, phone: user.phone,
 });
 
 export async function list(query) {
@@ -49,7 +49,7 @@ export async function create(body, actor) {
   const passwordHash = await hashPassword(randomBytes(32).toString('base64url'));
   const id = await prisma.$transaction(async (tx) => {
     const user = await repository.create({
-      name: body.name, email: body.email, role: body.role, ...assignment, passwordHash, createdBy: actor.id, approvedAt: new Date(), approvedBy: actor.id,
+      name: body.name, email: body.email, phone: body.phone ?? null, role: body.role, ...assignment, passwordHash, createdBy: actor.id, approvedAt: new Date(), approvedBy: actor.id,
     }, tx);
     await audit.log(tx, { entity: 'users', entityId: user.id, action: 'create', newValue: auditFields(user), userId: actor.id });
     await sendPasswordLink(tx, user, { template: 'akun-baru', ttlMinutes: ttlHours * 60, createdBy: actor.id });
@@ -74,6 +74,7 @@ export async function update(id, body, actor) {
   });
   const data = { ...assignment, role };
   if (body.name !== undefined) data.name = body.name;
+  if (body.phone !== undefined) data.phone = body.phone;
   if (body.isActive !== undefined) data.isActive = body.isActive;
 
   await prisma.$transaction(async (tx) => {
