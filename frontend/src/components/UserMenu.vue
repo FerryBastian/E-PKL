@@ -1,13 +1,17 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import Moon from '@carbon/icons/es/moon/20';
+import Sun from '@carbon/icons/es/sun/20';
 import { useRouter } from 'vue-router';
 import ChevronDown from '@carbon/icons/es/chevron--down/16';
 import { roleLabels } from '../lib/status';
 import { useAuthStore } from '../stores/auth';
-import { themeOptions, useThemeStore } from '../stores/theme';
+import { useThemeStore } from '../stores/theme';
 import AppIcon from './AppIcon';
 import BaseButton from './BaseButton.vue';
 
+// `themeInPanel`: di bawah 640px tombol tema bilah atas disembunyikan dan muncul di panel ini sebagai gantinya.
+defineProps({ themeInPanel: { type: Boolean, default: false } });
 const auth = useAuthStore();
 const theme = useThemeStore();
 const router = useRouter();
@@ -87,27 +91,18 @@ async function logout() {
         {{ roleLabels[auth.user.role] }}{{ auth.user.division ? `, ${auth.user.division.name}` : '' }}{{ auth.user.school ? `, ${auth.user.school.name}` : '' }}
       </p>
 
-      <div class="mt-4 border-t border-garis pt-4">
-        <fieldset>
-          <legend class="mb-1 text-sm font-medium text-teks-lembut">
-            Tema
-          </legend>
-          <label
-            v-for="option in themeOptions"
-            :key="option.value"
-            class="flex h-11 cursor-pointer items-center gap-3 rounded-md px-2 text-sm text-teks hover:bg-permukaan-2"
-          >
-            <input
-              type="radio"
-              name="tema"
-              class="size-4 accent-tautan"
-              :value="option.value"
-              :checked="theme.preference === option.value"
-              @change="theme.set(option.value)"
-            >
-            {{ option.label }}
-          </label>
-        </fieldset>
+      <div
+        v-if="themeInPanel"
+        class="mt-4 border-t border-garis pt-4 sm:hidden"
+      >
+        <button
+          type="button"
+          class="flex h-11 w-full items-center gap-3 rounded-md px-2 text-sm text-teks hover:bg-permukaan-2"
+          @click="theme.toggle()"
+        >
+          <AppIcon :icon="theme.isDark ? Sun : Moon" />
+          {{ theme.isDark ? 'Pakai mode terang' : 'Pakai mode gelap' }}
+        </button>
       </div>
 
       <div class="mt-4 border-t border-garis pt-4">

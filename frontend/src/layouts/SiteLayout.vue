@@ -5,20 +5,15 @@ import Catalog from '@carbon/icons/es/catalog/20';
 import Flow from '@carbon/icons/es/flow/20';
 import Help from '@carbon/icons/es/help/20';
 import Home from '@carbon/icons/es/home/20';
-import Laptop from '@carbon/icons/es/laptop/20';
 import Login from '@carbon/icons/es/login/20';
-import Moon from '@carbon/icons/es/moon/20';
-import Sun from '@carbon/icons/es/sun/20';
-import AppIcon from '../components/AppIcon';
 import BrandLogo from '../components/BrandLogo.vue';
 import MobileTabBar from '../components/MobileTabBar.vue';
+import ThemeToggle from '../components/ThemeToggle.vue';
 import { useAuthStore } from '../stores/auth';
-import { themeOptions, useThemeStore } from '../stores/theme';
 
 // Kerangka beranda publik dan detail lowongan: kepala dan kaki berlatar nav, isi halaman selebar penuh.
 const route = useRoute();
 const auth = useAuthStore();
-const theme = useThemeStore();
 
 const sections = [
   { hash: '#jalur', label: 'Siapa mendaftar' },
@@ -29,14 +24,6 @@ const sections = [
   { hash: '#tanya', label: 'Tanya jawab' },
 ];
 const sectionLink = (hash) => ({ name: 'beranda-publik', hash });
-
-// Tombol tema berupa ikon (matahari, bulan, laptop untuk ikuti sistem); labelnya ada di aria-label dan tooltip.
-const themeIcons = { light: Sun, dark: Moon, system: Laptop };
-const themeOrder = themeOptions.map((o) => o.value);
-const nextTheme = computed(() => themeOrder[(themeOrder.indexOf(theme.preference) + 1) % themeOrder.length]);
-const labelOf = (value) => themeOptions.find((o) => o.value === value)?.label ?? 'Ikuti sistem';
-const themeTitle = computed(() => `Tema: ${labelOf(theme.preference)}. Ganti ke ${labelOf(nextTheme.value)}`);
-const cycleTheme = () => theme.set(nextTheme.value);
 
 const menuOpen = ref(false);
 const menuButton = ref(null);
@@ -141,7 +128,6 @@ onBeforeUnmount(() => {
 const navButton = 'inline-flex h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors duration-150';
 const ghost = `${navButton} border border-nav-lembut text-nav-teks hover:bg-white/10`;
 const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
-const themeButton = 'inline-flex size-11 shrink-0 items-center justify-center rounded-md text-nav-teks hover:bg-white/10';
 </script>
 
 <template>
@@ -180,15 +166,7 @@ const themeButton = 'inline-flex size-11 shrink-0 items-center justify-center ro
             {{ s.label }}
           </RouterLink>
         </nav>
-        <button
-          type="button"
-          :class="themeButton"
-          :aria-label="themeTitle"
-          :title="themeTitle"
-          @click="cycleTheme"
-        >
-          <AppIcon :icon="themeIcons[theme.preference] ?? Laptop" />
-        </button>
+        <ThemeToggle tone="nav" />
         <div class="hidden items-center gap-2 lg:flex">
           <RouterLink
             v-if="auth.isAuthenticated"

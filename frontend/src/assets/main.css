@@ -45,7 +45,7 @@
   --radius-xl: 1.25rem;
 }
 
-/* Mode gelap dipasang dua kali: pilihan "Gelap", dan "Ikuti sistem" saat sistem memakai mode gelap. */
+/* Mode gelap dipasang dua kali: setelah tombol tema memilih gelap, dan sebelum ada pilihan bila sistem memakai mode gelap. */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --color-dasar: #14243A;

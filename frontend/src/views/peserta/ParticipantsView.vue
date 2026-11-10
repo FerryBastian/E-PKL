@@ -35,9 +35,10 @@ const FILTER_PARAMS = {
 const validPeriode = (value) => (/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(value ?? '') ? value : '');
 const pick = (source) => ({ ...Object.fromEntries(Object.keys(FILTER_PARAMS).map((key) => [key, source[key]])), periode: validPeriode(source.periode) });
 const SORTS = ['tanggalMasuk', '-tanggalMasuk', 'nama', '-nama', 'tanggalSelesai', '-tanggalSelesai'];
-const { filters, list, pageCount, offset, load, apply } = useUrlList(
+const { filters, perPage, list, pageCount, offset, load, apply, setPerPage } = useUrlList(
   ({ urut, page, limit, ...rest }) => listParticipants({ ...pick(rest), page, limit, sort: SORTS.includes(urut) ? urut : 'tanggalMasuk' }),
-  { params: { urut: 'urut', ...FILTER_PARAMS } },
+  // Bawaan 100 baris per halaman, bisa diganti 20 atau 50 (permintaan klien 2026-11-10); 100 batas terbesar server.
+  { params: { urut: 'urut', ...FILTER_PARAMS }, limit: 100, pageSizes: [20, 50, 100] },
 );
 const sort = computed(() => (SORTS.includes(filters.value.urut) ? filters.value.urut : 'tanggalMasuk'));
 const filterKeys = Object.keys(FILTER_PARAMS);
@@ -334,9 +335,12 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
         <ListPager
           :page="filters.page"
           :page-count="pageCount"
+          :per-page="perPage"
           :total="list.total"
           noun="peserta"
+          :page-sizes="[20, 50, 100]"
           @go="apply({ page: $event })"
+          @size="setPerPage"
         />
       </template>
     </section>

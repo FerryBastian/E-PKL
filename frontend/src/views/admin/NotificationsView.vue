@@ -6,13 +6,14 @@ import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
+import ListPager from '../../components/ListPager.vue';
 import ListToolbar from '../../components/ListToolbar.vue';
 import PageIntro from '../../components/PageIntro.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
 import TextInput from '../../components/TextInput.vue';
-import { formatDateTime, formatNumber } from '../../lib/format';
+import { formatDateTime } from '../../lib/format';
 import { statusLabel } from '../../lib/status';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
@@ -323,31 +324,14 @@ const emptyMessage = computed(() => {
           </table>
         </div>
 
-        <nav
-          v-if="pageCount > 1"
-          aria-label="Halaman daftar"
-          class="flex flex-wrap items-center justify-between gap-3 border-t border-garis px-4 py-3"
-        >
-          <p class="text-sm tabular-nums text-teks-lembut">
-            Halaman {{ filters.page }} dari {{ pageCount }}, total {{ formatNumber(list.total) }} pesan
-          </p>
-          <div class="flex gap-2">
-            <BaseButton
-              variant="secondary"
-              :disabled="filters.page <= 1"
-              @click="applyFilters({ page: filters.page - 1 })"
-            >
-              Sebelumnya
-            </BaseButton>
-            <BaseButton
-              variant="secondary"
-              :disabled="filters.page >= pageCount"
-              @click="applyFilters({ page: filters.page + 1 })"
-            >
-              Berikutnya
-            </BaseButton>
-          </div>
-        </nav>
+        <ListPager
+          :page="filters.page"
+          :page-count="pageCount"
+          :per-page="LIMIT"
+          :total="list.total"
+          noun="pesan"
+          @go="applyFilters({ page: $event })"
+        />
       </template>
     </section>
 

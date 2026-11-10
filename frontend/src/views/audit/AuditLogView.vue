@@ -13,7 +13,7 @@ import { roleLabels } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 
 const LIMIT = 30;
-const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
+const { filters, perPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ entity, from, to, search, page, limit }) => listAuditLogs({ entity, from, to, search, page, limit, sort: '-createdAt' }),
   { params: { entity: 'data', from: 'dari', to: 'sampai', search: 'cari' }, limit: LIMIT },
 );
@@ -224,6 +224,7 @@ const actor = (entry) => (entry.user ? `${entry.user.name} (${roleLabels[entry.u
         <ListPager
           :page="filters.page"
           :page-count="pageCount"
+          :per-page="perPage"
           :total="list.total"
           noun="catatan"
           @go="apply({ page: $event })"

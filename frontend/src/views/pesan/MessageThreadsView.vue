@@ -23,7 +23,7 @@ const router = useRouter();
 const inThread = computed(() => route.name === 'pesan-instansi-detail');
 const activeId = computed(() => (inThread.value ? Number(route.params.id) : null));
 
-const { filters, list, pageCount, load } = useUrlList(
+const { filters, perPage, list, pageCount, load } = useUrlList(
   ({ status, search, page, limit, sort }) => listThreads({ status, search, page, limit, sort }),
   { params: { status: 'status', search: 'cari' }, sort: '-lastMessageAt', limit: 30 },
 );
@@ -186,6 +186,7 @@ function when(value) {
           v-if="pageCount > 1"
           :page="filters.page"
           :page-count="pageCount"
+          :per-page="perPage"
           :total="list.total"
           noun="percakapan"
           @go="applyFilters({ page: $event })"

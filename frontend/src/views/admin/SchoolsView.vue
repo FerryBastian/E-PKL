@@ -23,7 +23,7 @@ const mouOptions = [
   { value: 'tidak_aktif', label: 'Tanpa MOU aktif' },
 ];
 
-const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
+const { filters, perPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ mou, search, page, limit, sort }) => listSchools({ mou, search, page, limit, sort }),
   { params: { mou: 'mou', search: 'cari' }, sort: 'name' },
 );
@@ -135,6 +135,7 @@ const emptyMessage = () => {
         <ListPager
           :page="filters.page"
           :page-count="pageCount"
+          :per-page="perPage"
           :total="list.total"
           noun="sekolah"
           @go="apply({ page: $event })"

@@ -23,7 +23,7 @@ const router = useRouter();
 const isDivisi = auth.hasRole('divisi');
 const statusOptions = ['draft', 'diajukan', 'perlu_revisi', 'disetujui', 'ditolak', 'dibuka', 'terpenuhi'].map((value) => ({ value, label: statusLabel(value) }));
 
-const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
+const { filters, perPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ status, search, page, limit, sort }) => listRequests({ status, search, page, limit, sort }),
   { params: { status: 'status', search: 'cari' }, sort: '-updatedAt' },
 );
@@ -228,6 +228,7 @@ const emptyMessage = computed(() => {
         <ListPager
           :page="filters.page"
           :page-count="pageCount"
+          :per-page="perPage"
           :total="list.total"
           noun="pengajuan"
           @go="apply({ page: $event })"

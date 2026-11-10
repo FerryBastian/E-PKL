@@ -166,6 +166,7 @@ async function verify() {
       <ListPager
         :page="page"
         :page-count="pageCount"
+        :per-page="limit"
         :total="rows.total"
         noun="peserta di divisi ini"
         @go="go"

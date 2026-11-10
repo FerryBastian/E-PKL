@@ -31,7 +31,7 @@ const router = useRouter();
 const isStaff = auth.hasRole('admin', 'hrd');
 const LIMIT = 20;
 
-const { filters, list, pageCount, offset, load, apply } = useUrlList(
+const { filters, perPage, list, pageCount, offset, load, apply } = useUrlList(
   async ({ periode, divisionId, search, page, limit }) => {
     const { meta, ...recap } = await getRecap({ periode: periode || undefined, divisionId: divisionId || undefined, search: search || undefined, page, limit });
     return { items: recap.items, meta: { ...meta, recap } };
@@ -464,6 +464,7 @@ async function validate() {
         <ListPager
           :page="filters.page"
           :page-count="pageCount"
+          :per-page="perPage"
           :total="list.total"
           noun="peserta"
           @go="apply({ periode: filters.periode, divisionId: filters.divisionId, search: filters.search, page: $event })"

@@ -18,7 +18,7 @@ import { useUrlList } from '../../lib/use-url-list';
 
 // Monitoring siswa untuk akun instansi (DESIGN.md bagian 5): siswa instansi ini yang sedang atau sudah PKL. Absensi,
 // izin, lost time, dan penilaian dibuka per siswa dan diambil langsung dari DBIS.
-const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
+const { filters, perPage, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   ({ status, search, page, limit, sort }) => listMyStudents({ status: status || 'aktif', search, page, limit, sort }),
   { params: { status: 'status', search: 'cari' }, sort: 'nama', limit: 24 },
 );
@@ -193,6 +193,7 @@ async function downloadRecap() {
         <ListPager
           :page="filters.page"
           :page-count="pageCount"
+          :per-page="perPage"
           :total="list.total"
           noun="siswa"
           @go="apply({ status: filters.status, search: filters.search, page: $event })"

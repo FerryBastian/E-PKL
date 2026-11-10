@@ -322,6 +322,7 @@ function done({ data, message }) {
       <ListPager
         :page="page"
         :page-count="pageCount"
+        :per-page="limit"
         :total="rows.total"
         noun="pelamar di kuota ini"
         @go="go"

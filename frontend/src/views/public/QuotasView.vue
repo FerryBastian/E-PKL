@@ -22,7 +22,7 @@ import { useAuthStore } from '../../stores/auth';
 const route = useRoute();
 const router = useRouter();
 const inApp = computed(() => route.meta.layout === 'app');
-const { filters, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
+const { filters, perPage, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   ({ perusahaan, majorId, divisionId, search, page, limit }) => listQuotas({ perusahaan, majorId, divisionId, search, page, limit }),
   { params: { perusahaan: 'perusahaan', majorId: 'jurusan', divisionId: 'divisi', search: 'cari' }, limit: 12 },
 );
@@ -195,6 +195,7 @@ const activeFilters = computed(() => [
           <ListPager
             :page="filters.page"
             :page-count="pageCount"
+            :per-page="perPage"
             :total="list.total"
             noun="lowongan"
             @go="apply({ page: $event })"

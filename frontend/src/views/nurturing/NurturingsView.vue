@@ -34,7 +34,7 @@ const router = useRouter();
 const isStaff = auth.hasRole('admin', 'hrd');
 const formId = useId();
 
-const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
+const { filters, perPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ status, search, page, limit, sort }) => listNurturings({ status, search, page, limit, sort }),
   { params: { status: 'status', search: 'cari' }, sort: '-createdAt' },
 );
@@ -278,6 +278,7 @@ async function submit() {
         <ListPager
           :page="filters.page"
           :page-count="pageCount"
+          :per-page="perPage"
           :total="list.total"
           noun="laporan"
           @go="apply({ status: filters.status, search: filters.search, page: $event })"

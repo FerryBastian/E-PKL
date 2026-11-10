@@ -25,7 +25,7 @@ const roleOptions = Object.entries(roleLabels).map(([value, label]) => ({ value,
 // Akun pemohon dibuat lewat login Google atau pendaftaran, jadi admin hanya membuat akun staf (instruksi bagian 4).
 const staffRoleOptions = roleOptions.filter((option) => option.value !== 'pemohon');
 
-const { filters, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
+const { filters, perPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ role, search, page, limit, sort }) => listUsers({ role, search, page, limit, sort }),
   { params: { role: 'peran', search: 'cari' }, sort: 'name' },
 );
@@ -326,6 +326,7 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
         <ListPager
           :page="filters.page"
           :page-count="pageCount"
+          :per-page="perPage"
           :total="list.total"
           noun="pengguna"
           @go="apply({ page: $event })"

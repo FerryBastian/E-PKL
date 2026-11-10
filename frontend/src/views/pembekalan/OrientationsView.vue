@@ -17,7 +17,7 @@ import OrientationFormDialog from './OrientationFormDialog.vue';
 
 const router = useRouter();
 const toast = useToastStore();
-const { filters, list, pageCount, offset, load, apply } = useUrlList(
+const { filters, perPage, list, pageCount, offset, load, apply } = useUrlList(
   ({ waktu, page, limit }) => listOrientations({ waktu: waktu || 'mendatang', page, limit }),
   { params: { waktu: 'waktu' } },
 );
@@ -149,6 +149,7 @@ async function onImport(event) {
           <ListPager
             :page="filters.page"
             :page-count="pageCount"
+            :per-page="perPage"
             :total="list.total"
             noun="sesi"
             @go="apply({ page: $event })"

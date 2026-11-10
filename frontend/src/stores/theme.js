@@ -1,41 +1,44 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 const STORAGE_KEY = 'epkl-tema';
-export const themeOptions = [
-  { value: 'light', label: 'Terang' },
-  { value: 'dark', label: 'Gelap' },
-  { value: 'system', label: 'Ikuti sistem' },
-];
-const valid = themeOptions.map((option) => option.value);
+const CHOICES = ['light', 'dark'];
 
-// localStorage bisa tidak tersedia (mode privat, data situs diblokir); tema tetap berfungsi, hanya tidak diingat.
+// Tanpa pilihan tersimpan, tema mengikuti mode sistem (`data-theme="system"` di main.css). Pilihan lama "system"
+// dari versi tiga opsi dibaca sebagai belum memilih. localStorage bisa tidak tersedia (mode privat, data situs
+// diblokir); tema tetap berfungsi, hanya tidak diingat.
 function readStored() {
   try {
     const value = localStorage.getItem(STORAGE_KEY);
-    return valid.includes(value) ? value : 'system';
+    return CHOICES.includes(value) ? value : null;
   } catch {
-    return 'system';
+    return null;
   }
 }
 
+const darkQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
 export const useThemeStore = defineStore('theme', () => {
-  const preference = ref(readStored());
+  const choice = ref(readStored());
+  const systemDark = ref(darkQuery?.matches ?? false);
+  darkQuery?.addEventListener?.('change', (event) => { systemDark.value = event.matches; });
+
+  const isDark = computed(() => (choice.value ? choice.value === 'dark' : systemDark.value));
 
   function apply() {
-    document.documentElement.dataset.theme = preference.value;
+    document.documentElement.dataset.theme = choice.value ?? 'system';
   }
 
-  function set(value) {
-    if (!valid.includes(value)) return;
-    preference.value = value;
+  // Satu tombol: selalu berganti ke kebalikan tema yang sedang tampil, lalu pilihan itu diingat.
+  function toggle() {
+    choice.value = isDark.value ? 'light' : 'dark';
     try {
-      localStorage.setItem(STORAGE_KEY, value);
+      localStorage.setItem(STORAGE_KEY, choice.value);
     } catch {
       // Pilihan tetap berlaku untuk sesi ini.
     }
     apply();
   }
 
-  return { preference, apply, set };
+  return { isDark, apply, toggle };
 });

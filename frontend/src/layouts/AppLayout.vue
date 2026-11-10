@@ -10,6 +10,7 @@ import MobileTabBar from '../components/MobileTabBar.vue';
 import CompanySwitcher from '../components/CompanySwitcher.vue';
 import RoleSwitcher from '../components/RoleSwitcher.vue';
 import SidebarNav from '../components/SidebarNav.vue';
+import ThemeToggle from '../components/ThemeToggle.vue';
 import UserMenu from '../components/UserMenu.vue';
 import { arrivedFromPage, showsBack } from '../lib/back-navigation';
 import { chatMenus, hasMoreMenu, isMenuActive, menuLink, tabsFor } from '../lib/navigation';
@@ -118,7 +119,9 @@ const tabs = computed(() => {
           v-if="auth.user?.roleSwitch"
           :key="auth.user.roleSwitch.actor.id"
         />
-        <UserMenu />
+        <!-- Bilah atas yang penuh di bawah 640px memindahkan tombol tema ke panel Akun, supaya judul tidak terpotong. -->
+        <ThemeToggle :class="{ 'max-sm:hidden': crowded }" />
+        <UserMenu :theme-in-panel="crowded" />
       </header>
       <main class="px-4 py-6 pb-[calc(1.5rem+var(--bilah-bawah))] md:px-6 lg:px-8">
         <slot />

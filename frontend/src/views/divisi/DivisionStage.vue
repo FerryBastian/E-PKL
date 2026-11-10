@@ -209,6 +209,7 @@ function go(next) {
       <ListPager
         :page="page"
         :page-count="pageCount"
+        :per-page="limit"
         :total="rows.total"
         noun="peserta"
         @go="go"

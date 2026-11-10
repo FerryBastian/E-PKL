@@ -30,6 +30,44 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-10: Paginasi panah dengan "Hal. x / y" di semua daftar, pilihan 20/50/100 baris di Master Data
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan klien dengan contoh tangkapan layar: kaki daftar memakai panah dan nomor halaman, bukan tombol Sebelumnya dan Berikutnya, dan Master Data punya pilihan 20, 50, atau 100 data per halaman.
+
+**Perubahan:**
+
+- `frontend/src/components/ListPager.vue`: ditulis ulang. Kiri rentang baris ("1–20 dari 72 peserta", atau total saja tanpa `perPage`); kanan `select` "N / halaman" bila `pageSizes` diisi (label tersembunyi "Baris per halaman", event `size`), panah kiri dan kanan 44px dengan `aria-label`, dan "Hal. x / y". Tetap tampil di satu halaman bila pilihan ukuran masih mengubah isi.
+- `frontend/src/lib/use-url-list.js`: opsi `pageSizes`; ukuran dibaca dari query `per` (selain bawaan), `perPage` dan `setPerPage` dikembalikan. `setPerPage` membuka halaman yang memuat baris teratas sebelumnya. `clear()` mempertahankan `per`. `perPage` tidak ikut dikirim ke fetcher.
+- `frontend/src/views/peserta/ParticipantsView.vue`: `pageSizes: [20, 50, 100]`, bawaan 100.
+- 17 daftar lain yang memakai `useUrlList` mengirim `:per-page="perPage"`; `DivisionStage.vue`, `ApplicantGroup.vue`, `EvaluationDivision.vue` mengirim `:per-page="limit"`.
+- `frontend/src/views/admin/NotificationsView.vue`: paginasi buatan sendiri diganti `ListPager`.
+- `docs/DESIGN.md`: susunan halaman daftar butir 3 (paginasi) dan Master Data.
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 386 lulus (54 berkas). Di browser sebagai HRD: Master Data awal "1–100 dari 117 peserta, Hal. 1 / 2" dengan request `limit=100`; panah berikutnya ke `?halaman=2` (17 baris); pilih 20 dari halaman 2 ke `?halaman=6&per=20` (baris 101–117 tetap terlihat); panah sebelumnya ke halaman 5; reload mempertahankan pilihan; panah bawah dari keyboard pada select ke 50 ("51–100 dari 117"). Terang dan gelap dicek lewat tangkapan layar; 320px dan 390px tanpa gulir samping, panah dan nomor halaman tetap sebaris; tanpa error halaman.
+
+## 2026-11-10: Master Data 100 baris per halaman, tema jadi satu tombol di bilah atas
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan klien: Master Data PKL menampilkan 100 peserta per halaman (sebelumnya 20), dan tema Terang/Gelap diganti satu tombol di kiri menu profil, tanpa pilihan "Ikuti sistem" karena tema awal otomatis mengikuti sistem.
+
+**Perubahan:**
+
+- `frontend/src/views/peserta/ParticipantsView.vue`: `useUrlList` memakai `limit: 100`, batas terbesar yang sudah diterima server, jadi backend tidak berubah. Daftar lain tetap 20.
+- `frontend/src/stores/theme.js`: pilihan tersimpan hanya `light` atau `dark`; tanpa pilihan (termasuk nilai lama `system`) `data-theme="system"` sehingga mengikuti sistem. `isDark` membaca `prefers-color-scheme` dan ikut berubah saat mode sistem berganti; `toggle()` berganti ke kebalikan tema yang tampil lalu menyimpannya.
+- `frontend/src/components/ThemeToggle.vue` (baru): tombol ikon 44px (bulan saat terang, matahari saat gelap) dengan `aria-label` dan tooltip "Pakai mode gelap/terang"; nada `app` dan `nav`.
+- `frontend/src/layouts/AppLayout.vue`: `ThemeToggle` di kiri `UserMenu`. Bila bilah atas penuh (Ganti akun atau Kembali) di bawah 640px, tombol disembunyikan dan muncul di panel Akun.
+- `frontend/src/components/UserMenu.vue`: tiga radio Tema dihapus; tombol tema di panel hanya untuk kondisi penuh di atas (`themeInPanel`).
+- `frontend/src/layouts/SiteLayout.vue`: tombol tema beranda publik memakai `ThemeToggle tone="nav"` (dua mode, bukan tiga).
+- `frontend/src/assets/main.css`: komentar mode gelap disesuaikan, aturan CSS tidak berubah.
+- `docs/DESIGN.md`: bilah atas, header beranda publik, bagian 9 Tema, dan Master Data (100 baris per halaman).
+
+**Verifikasi:** frontend `npx vitest run`: 386 lulus (54 berkas), `npx eslint` berkas yang diubah bersih, `npx vite build` berhasil. Backend `tests/openapi.test.js` lulus (backend tidak diubah). Di browser (Playwright, superadmin dan HRD): request Master Data `limit=100`, 100 baris di halaman 1 ("Halaman 1 dari 2, total 117 peserta"). Sistem terang tanpa pilihan: `data-theme=system`, tombol "Pakai mode gelap"; klik mengubah ke gelap dan tersimpan setelah reload; Enter dari keyboard mengganti tema. Sistem gelap: tampil gelap sejak awal, tombol "Pakai mode terang". Panel Akun tidak lagi memuat radio tema. HP 320px: HRD tombol di bilah atas (judul 195px), superadmin tombol di panel Akun (judul 107px) dan berfungsi; 640px tombol kembali di bilah atas; tanpa gulir samping dan tanpa error halaman.
+
+**Catatan:** pengguna yang sebelumnya memilih "Ikuti sistem" kembali ke perilaku bawaan (mengikuti sistem); yang memilih Terang atau Gelap tetap memakai pilihannya. `docs/instruksi-alur-pengeerjaan.md` (checklist fase, menyebut tiga pilihan tema) tidak diubah karena berupa catatan fase lama.
+
 ## 2026-11-10: HRD mengoreksi nilai dan kompetensi saat finalisasi, sebelum sertifikat terbit
 
 **Ruang lingkup:** backend | frontend | docs
