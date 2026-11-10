@@ -111,6 +111,25 @@ describe('unduh Excel Master Data', () => {
     expect(filtered.sheet.getRow(2).values[1]).toBe('1 peserta. Filter: workshop WS Perakitan, jurusan Teknik Mesin, masuk 1 November 2026 sampai 30 November 2026, data impor sheet.');
   });
 
+  it('filter area workshop memakai nama, mencakup workshop bernama sama di semua divisi', async () => {
+    const ctx = await setup();
+    const other = await prisma.division.create({ data: { name: 'BENDING' } });
+    const benerA = await prisma.workshop.create({ data: { divisionId: ctx.division.id, name: 'WORKSHOP BENER' } });
+    const benerB = await prisma.workshop.create({ data: { divisionId: other.id, name: 'WORKSHOP BENER' } });
+    const noborejo = await prisma.workshop.create({ data: { divisionId: ctx.division.id, name: 'WORKSHOP NOBOREJO' } });
+    await ctx.participant({ nama: 'Bener Satu', workshopId: benerA.id });
+    await ctx.participant({ nama: 'Bener Dua', divisionId: other.id, workshopId: benerB.id });
+    await ctx.participant({ nama: 'Noborejo', workshopId: noborejo.id });
+    await ctx.participant({ nama: 'Tanpa workshop' });
+
+    const names = async (q) => (await api().get(`/api/v1/participants?${q}`).set(auth(ctx.hrd.token))).body.data.map((p) => p.nama).sort();
+    expect(await names('area=workshop%20bener')).toEqual(['Bener Dua', 'Bener Satu']);
+    expect(await names(`area=WORKSHOP%20BENER&divisionId=${other.id}`)).toEqual(['Bener Dua']);
+    const filtered = await download('/api/v1/participants/export?area=WORKSHOP%20BENER', ctx.hrd.token);
+    expect(filtered.rows.map((r) => r.Nama).sort()).toEqual(['Bener Dua', 'Bener Satu']);
+    expect(filtered.sheet.getRow(2).values[1]).toBe('2 peserta. Filter: area WORKSHOP BENER.');
+  });
+
   it('hanya HRD dan admin; HRD hanya mendapat peserta perusahaannya', async () => {
     const ctx = await setup();
     await ctx.participant({ nama: 'Peserta DTECH' });

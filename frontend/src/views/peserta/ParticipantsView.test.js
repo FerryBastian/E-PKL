@@ -23,7 +23,7 @@ async function open() {
   return wrapper;
 }
 const exportButton = (wrapper) => wrapper.findAll('button').find((b) => b.text() === 'Unduh Excel');
-const none = { periode: '', status: '', divisionId: '', workshopId: '', schoolId: '', majorId: '', masukDari: '', masukSampai: '', asal: '', dokumen: '', search: '' };
+const none = { periode: '', status: '', divisionId: '', area: '', schoolId: '', majorId: '', masukDari: '', masukSampai: '', asal: '', dokumen: '', search: '' };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -31,8 +31,9 @@ beforeEach(() => {
   listParticipants.mockResolvedValue({ items: [], meta: { total: 0, statusCounts: {} } });
   listDivisions.mockResolvedValue({
     items: [
-      { id: 3, name: 'Produksi', workshops: [{ id: 7, name: 'WS Perakitan' }, { id: 8, name: 'WS Pengecatan' }] },
-      { id: 4, name: 'Maintenance', workshops: [{ id: 9, name: 'WS Mekanik' }] },
+      { id: 3, name: 'Produksi', workshops: [{ id: 7, name: 'WORKSHOP BENER' }, { id: 8, name: 'WORKSHOP NOBOREJO' }] },
+      { id: 4, name: 'Maintenance', workshops: [{ id: 9, name: 'WORKSHOP BENER' }] },
+      { id: 6, name: 'Design', workshops: [{ id: 10, name: 'KANTOR CANDEN' }] },
     ],
   });
   listMajors.mockResolvedValue({ items: [{ id: 5, name: 'Teknik Mesin' }] });
@@ -51,11 +52,11 @@ describe('unduh Excel Master Data', () => {
   });
 
   it('mengikuti status, filter, dan pencarian yang sedang dipakai; urutan tabel tidak ikut', async () => {
-    route.query = { status: 'menunggu_data', divisi: '3', workshop: '7', 'masuk-dari': '2026-11-01', 'masuk-sampai': '2026-11-30', asal: 'impor', cari: 'andi', urut: '-nama' };
+    route.query = { status: 'menunggu_data', divisi: '3', area: 'WORKSHOP BENER', 'masuk-dari': '2026-11-01', 'masuk-sampai': '2026-11-30', asal: 'impor', cari: 'andi', urut: '-nama' };
     const wrapper = await open();
     await exportButton(wrapper).trigger('click');
     expect(exportParticipants.mock.calls[0][0]).toEqual({
-      ...none, status: 'menunggu_data', divisionId: '3', workshopId: '7', masukDari: '2026-11-01', masukSampai: '2026-11-30', asal: 'impor', search: 'andi',
+      ...none, status: 'menunggu_data', divisionId: '3', area: 'WORKSHOP BENER', masukDari: '2026-11-01', masukSampai: '2026-11-30', asal: 'impor', search: 'andi',
     });
   });
 
@@ -69,29 +70,53 @@ describe('unduh Excel Master Data', () => {
 });
 
 describe('panel filter Master Data', () => {
-  it('chip filter aktif menyebut divisi, workshop, rentang masuk, dan asal data; chip masuk menghapus kedua tanggal', async () => {
-    route.query = { divisi: '3', workshop: '7', 'masuk-dari': '2026-11-01', 'masuk-sampai': '2026-11-30', asal: 'impor' };
+  it('chip filter aktif menyebut area, divisi, rentang masuk, dan asal data; chip masuk menghapus kedua tanggal', async () => {
+    route.query = { divisi: '3', area: 'WORKSHOP BENER', 'masuk-dari': '2026-11-01', 'masuk-sampai': '2026-11-30', asal: 'impor' };
     const wrapper = await open();
     const text = wrapper.text();
-    for (const label of ['Produksi', 'WS Perakitan', 'Masuk 1 Nov 2026 sampai 30 Nov 2026', 'Data impor sheet']) expect(text).toContain(label);
+    for (const label of ['Produksi', 'WORKSHOP BENER', 'Masuk 1 Nov 2026 sampai 30 Nov 2026', 'Data impor sheet']) expect(text).toContain(label);
     const chip = wrapper.findAll('button').find((b) => (b.attributes('aria-label') ?? '').includes('Masuk 1 Nov 2026'));
     await chip.trigger('click');
     expect(push).toHaveBeenLastCalledWith(expect.objectContaining({ query: expect.not.objectContaining({ 'masuk-dari': expect.anything() }) }));
     expect(push.mock.lastCall[0].query).not.toHaveProperty('masuk-sampai');
   });
 
-  it('pilihan Workshop mengikuti divisi terpilih; mengganti divisi melepas workshop yang bukan miliknya', async () => {
-    route.query = { divisi: '3', workshop: '7' };
+  const optionsOf = async (wrapper, placeholder) => {
+    const input = wrapper.find(`input[placeholder="${placeholder}"]`);
+    await input.trigger('focus');
+    return wrapper.findAll(`#${input.attributes('aria-controls')} [role="option"]`).map((o) => o.text());
+  };
+
+  it('Area workshop berisi nama unik tanpa nama divisi, dikirim sebagai nama area', async () => {
     const wrapper = await open();
-    const workshop = wrapper.find('input[aria-controls$="-daftar"][placeholder="Semua workshop"]');
-    await workshop.trigger('focus');
-    const names = wrapper.findAll(`#${workshop.attributes('aria-controls')} [role="option"]`).map((o) => o.text());
-    expect(names).toEqual(['Semua workshop', 'WS Pengecatan', 'WS Perakitan']);
-    const division = wrapper.find('input[placeholder="Semua divisi"]');
-    await division.setValue('maint');
-    await division.trigger('keydown', { key: 'Enter' });
-    expect(push.mock.lastCall[0].query).toMatchObject({ divisi: '4' });
-    expect(push.mock.lastCall[0].query).not.toHaveProperty('workshop');
+    expect(await optionsOf(wrapper, 'Semua area')).toEqual(['Semua area', 'KANTOR CANDEN', 'WORKSHOP BENER', 'WORKSHOP NOBOREJO']);
+    const area = wrapper.find('input[placeholder="Semua area"]');
+    await area.setValue('bener');
+    await area.trigger('keydown', { key: 'Enter' });
+    expect(push.mock.lastCall[0].query).toEqual({ area: 'WORKSHOP BENER' });
+    route.query = { area: 'WORKSHOP BENER' };
+    await open();
+    expect(listParticipants).toHaveBeenLastCalledWith(expect.objectContaining({ area: 'WORKSHOP BENER' }));
+  });
+
+  it('area dan divisi saling mempersempit', async () => {
+    route.query = { area: 'WORKSHOP BENER' };
+    const wrapper = await open();
+    expect(await optionsOf(wrapper, 'Semua divisi')).toEqual(['Semua divisi', 'Maintenance', 'Produksi']);
+    expect(wrapper.text()).toContain('Hanya divisi di WORKSHOP BENER.');
+    route.query = { divisi: '3' };
+    const byDivision = await open();
+    expect(await optionsOf(byDivision, 'Semua area')).toEqual(['Semua area', 'WORKSHOP BENER', 'WORKSHOP NOBOREJO']);
+    route.query = { divisi: '3', area: 'WORKSHOP NOBOREJO' };
+    const both = await open();
+    expect(await optionsOf(both, 'Semua divisi')).toEqual(['Semua divisi', 'Produksi']);
+    route.query = { divisi: '4' };
+    const maint = await open();
+    expect(await optionsOf(maint, 'Semua area')).toEqual(['Semua area', 'WORKSHOP BENER']);
+    const areaInput = maint.find('input[placeholder="Semua area"]');
+    await areaInput.setValue('bener');
+    await areaInput.trigger('keydown', { key: 'Enter' });
+    expect(push.mock.lastCall[0].query).toEqual({ divisi: '4', area: 'WORKSHOP BENER' });
   });
 
   it('asal data dan dokumen menunggu verifikasi berupa tombol pilih', async () => {

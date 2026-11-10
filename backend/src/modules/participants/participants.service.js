@@ -89,6 +89,7 @@ function listWhere(query, user, range = null) {
   if (query.status) where.status = query.status;
   if (query.schoolId) where.schoolId = query.schoolId;
   if (query.workshopId) where.workshopId = query.workshopId;
+  if (query.area) where.workshop = { name: { equals: query.area, mode: 'insensitive' } };
   if (query.majorId) where.majorId = query.majorId;
   if (query.dokumen === 'menunggu' && isStaff(user)) where.documents = { some: { status: 'diunggah' } };
   if (query.selesaiDalam) {
@@ -166,6 +167,7 @@ async function describeFilters(query, range) {
   if (query.status) parts.push(`status ${STATUS_LABELS[query.status]}`);
   if (query.divisionId) parts.push(`divisi ${(await prisma.division.findFirst({ where: { id: query.divisionId }, select: { name: true } }))?.name ?? query.divisionId}`);
   if (query.workshopId) parts.push(`workshop ${(await prisma.workshop.findUnique({ where: { id: query.workshopId }, select: { name: true } }))?.name ?? query.workshopId}`);
+  if (query.area) parts.push(`area ${query.area}`);
   if (query.schoolId) parts.push(`sekolah ${(await prisma.school.findUnique({ where: { id: query.schoolId }, select: { name: true } }))?.name ?? query.schoolId}`);
   if (query.majorId) parts.push(`jurusan ${(await prisma.major.findUnique({ where: { id: query.majorId }, select: { name: true } }))?.name ?? query.majorId}`);
   if (query.masukDari && query.masukSampai) parts.push(`masuk ${formatDateLong(query.masukDari)} sampai ${formatDateLong(query.masukSampai)}`);

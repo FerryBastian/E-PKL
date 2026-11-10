@@ -17,6 +17,9 @@ const listFilters = {
   status: status.optional(),
   divisionId: id.optional(),
   workshopId: id.optional(),
+  // Area workshop menurut nama (mis. WORKSHOP BENER): satu area tercatat sebagai workshop terpisah di tiap divisi,
+  // jadi filter Master Data memilih nama, bukan id workshop satu divisi.
+  area: z.string().trim().min(1).max(100).optional(),
   schoolId: id.optional(),
   majorId: id.optional(),
   dokumen: z.enum(['menunggu']).optional(),

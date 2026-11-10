@@ -30,6 +30,24 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-10: Filter Master Data memakai Area workshop bernama unik, saling mempersempit dengan Divisi
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan klien: pilihan Workshop di filter Master Data mengulang area yang sama untuk setiap divisinya (WORKSHOP BENER dengan ASSEMBLY PART, BENDING, BUBUT, …), sehingga tidak bisa memilih satu area saja. Klien juga meminta filter lain dirapikan.
+
+**Perubahan:**
+
+- `backend/src/modules/participants/participants.schema.js`, `participants.service.js`: filter `area` (nama area workshop, tidak membedakan huruf besar, mencakup workshop bernama sama di semua divisi) untuk daftar dan unduhan Excel; baris filter Excel menyebut "area …". `workshopId` tetap diterima.
+- `backend/tests/participants-export.test.js`: test filter area (dua divisi, gabungan dengan divisi, ekspor).
+- `frontend/src/views/peserta/ParticipantsView.vue`: Workshop diganti **Area workshop** (nama unik, query `area`) dan ditaruh sebelum Divisi seperti urutan kolom tabel. Area dan Divisi saling mempersempit; keterangan "Hanya divisi di {area}." Chip filter aktif berawalan jenisnya (Area, Divisi, Sekolah, Jurusan).
+- `ParticipantsView.test.js`: test area unik, saling mempersempit, dan chip.
+- `docs/api.md`, `docs/openapi.json` (175 operasi), `docs/DESIGN.md`.
+
+**Verifikasi:** backend `npx eslint src tests` bersih; `openapi`, `participants`, `participants-export`, `imported-participants`: 37 lulus. Frontend `npx eslint src` bersih, `npx vitest run`: 390 lulus. Di browser sebagai HRD: pilihan area "KANTOR CANDEN, WORKSHOP BENER, WORKSHOP NOBOREJO, WS …" tanpa nama divisi; memilih WORKSHOP BENER memberi `?area=WORKSHOP+BENER`, 41 peserta, semua berarea WORKSHOP BENER; pilihan Divisi menyusut ke 14 divisi di area itu; 375px tanpa gulir samping; tanpa error halaman.
+
+**Catatan:** data area memuat "CANDEN" dan "KANTOR CANDEN" sebagai dua nama berbeda; kalau keduanya tempat yang sama, nama workshop perlu diseragamkan di Pengaturan. Tautan lama dengan `?workshop=` tidak lagi menyaring di Master Data.
+
 ## 2026-11-10: Dialog kompetensi penilaian disederhanakan, pilihan 20/50/100 baris di setiap daftar
 
 **Ruang lingkup:** frontend | docs

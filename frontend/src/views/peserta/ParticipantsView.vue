@@ -28,7 +28,7 @@ import ParticipantRows from './ParticipantRows.vue';
 // Nama, Mulai, dan Selesai bisa diurutkan lewat kepala kolom. Filter yang sama dipakai unduhan Excel.
 // Halaman Data PKL digabung ke sini (2026-11-10): PKL Berjalan dan PKL Kunci menjadi saringan Periode PKL.
 const FILTER_PARAMS = {
-  periode: 'periode', status: 'status', divisionId: 'divisi', workshopId: 'workshop', schoolId: 'sekolah', majorId: 'jurusan',
+  periode: 'periode', status: 'status', divisionId: 'divisi', area: 'area', schoolId: 'sekolah', majorId: 'jurusan',
   masukDari: 'masuk-dari', masukSampai: 'masuk-sampai', asal: 'asal', dokumen: 'dokumen', search: 'cari',
 };
 // Periode yang tidak berbentuk YYYY atau YYYY-MM (alamat diketik tangan) diabaikan, bukan dikirim lalu ditolak server.
@@ -49,28 +49,42 @@ const clear = () => apply(Object.fromEntries(filterKeys.map((key) => [key, '']))
 // Setelah modal detail ditutup, daftar dimuat ulang diam-diam supaya posisi gulir tetap.
 const refresh = () => load({ quiet: true });
 const statusOptions = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai', 'mengundurkan_diri', 'dikembalikan'].map((v) => ({ value: v, label: statusLabel(v) }));
-// Pilihan filter. Divisi membawa workshop-nya; pilihan Workshop mengikuti divisi terpilih, atau semua workshop dengan nama
-// divisinya bila belum memilih divisi.
+// Pilihan filter. Satu area (mis. WORKSHOP BENER) tercatat sebagai workshop terpisah di tiap divisi, jadi pilihan Area
+// workshop berisi nama unik dan disaring menurut nama di server. Area dan Divisi saling mempersempit: area terpilih
+// hanya menampilkan divisi yang ada di area itu, dan sebaliknya.
 const options = ref({ divisions: [], schools: [], majors: [] });
 onMounted(async () => {
   const [divisions, schools, majors] = await Promise.allSettled([listDivisions(), listSchools({ limit: 100, sort: 'name' }), listMajors()]);
   const items = (result) => (result.status === 'fulfilled' ? result.value?.items ?? [] : []);
   const byName = (a, b) => a.label.localeCompare(b.label, 'id');
   options.value = {
-    divisions: items(divisions).map((dv) => ({ value: String(dv.id), label: dv.name, workshops: dv.workshops ?? [] })).sort(byName),
+    divisions: items(divisions).map((dv) => ({ value: String(dv.id), label: dv.name, areas: (dv.workshops ?? []).map((w) => w.name) })).sort(byName),
     schools: items(schools).map((sc) => ({ value: String(sc.id), label: sc.name, hint: sc.city ?? undefined })),
     majors: items(majors).map((m) => ({ value: String(m.id), label: m.name })).sort(byName),
   };
 });
-const workshopOptions = computed(() => {
-  const chosen = options.value.divisions.filter((dv) => !filters.value.divisionId || dv.value === filters.value.divisionId);
-  return chosen.flatMap((dv) => dv.workshops.map((w) => ({ value: String(w.id), label: w.name, hint: filters.value.divisionId ? undefined : dv.label })))
-    .sort((a, b) => a.label.localeCompare(b.label, 'id'));
+const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const hasArea = (dv, area) => dv.areas.some((name) => sameName(name, area));
+const areaOptions = computed(() => {
+  const seen = new Map();
+  const divisions = options.value.divisions.filter((dv) => !filters.value.divisionId || dv.value === filters.value.divisionId);
+  for (const name of divisions.flatMap((dv) => dv.areas)) {
+    const key = name.trim().toLowerCase();
+    if (!seen.has(key)) seen.set(key, { value: name.trim(), label: name.trim() });
+  }
+  return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label, 'id'));
 });
-// Workshop terpilih dilepas bila divisinya diganti.
+const divisionOptions = computed(() => (filters.value.area
+  ? options.value.divisions.filter((dv) => hasArea(dv, filters.value.area))
+  : options.value.divisions));
+// Pilihan yang tidak cocok dengan pasangannya dilepas, supaya daftar tidak kosong karena kombinasi yang mustahil.
 function chooseDivision(value) {
-  const keep = !filters.value.workshopId || options.value.divisions.find((dv) => dv.value === value)?.workshops.some((w) => String(w.id) === filters.value.workshopId);
-  apply({ divisionId: value, ...(value && !keep ? { workshopId: '' } : {}) });
+  const dv = options.value.divisions.find((d) => d.value === value);
+  apply({ divisionId: value, ...(value && filters.value.area && dv && !hasArea(dv, filters.value.area) ? { area: '' } : {}) });
+}
+function chooseArea(value) {
+  const dv = options.value.divisions.find((d) => d.value === filters.value.divisionId);
+  apply({ area: value, ...(value && dv && !hasArea(dv, value) ? { divisionId: '' } : {}) });
 }
 const asalOptions = [{ value: '', label: 'Semua' }, { value: 'pengajuan', label: 'Pengajuan' }, { value: 'impor', label: 'Impor' }];
 // Unduh Excel (review klien butir 1): semua status, mengikuti status, filter, dan pencarian yang sedang dipakai.
@@ -106,10 +120,11 @@ const periodeLabel = computed(() => {
 const periodeRange = computed(() => (list.value.state === 'ready' ? list.value.meta?.periode ?? null : null));
 const activeFilters = computed(() => [
   filters.value.periode && { key: 'periode', label: periodeLabel.value },
-  filters.value.divisionId && { key: 'divisionId', label: labelIn(options.value.divisions, filters.value.divisionId, 'Divisi terpilih') },
-  filters.value.workshopId && { key: 'workshopId', label: labelIn(workshopOptions.value, filters.value.workshopId, 'Workshop terpilih') },
-  filters.value.schoolId && { key: 'schoolId', label: labelIn(options.value.schools, filters.value.schoolId, 'Sekolah terpilih') },
-  filters.value.majorId && { key: 'majorId', label: labelIn(options.value.majors, filters.value.majorId, 'Jurusan terpilih') },
+  // Chip menyebut jenis filternya, karena nama area, divisi, dan sekolah bisa mirip satu sama lain.
+  filters.value.area && { key: 'area', label: `Area: ${filters.value.area}` },
+  filters.value.divisionId && { key: 'divisionId', label: `Divisi: ${labelIn(options.value.divisions, filters.value.divisionId, 'terpilih')}` },
+  filters.value.schoolId && { key: 'schoolId', label: `Sekolah: ${labelIn(options.value.schools, filters.value.schoolId, 'terpilih')}` },
+  filters.value.majorId && { key: 'majorId', label: `Jurusan: ${labelIn(options.value.majors, filters.value.majorId, 'terpilih')}` },
   (filters.value.masukDari || filters.value.masukSampai) && { key: 'masuk', label: masukLabel.value },
   filters.value.asal && { key: 'asal', label: filters.value.asal === 'impor' ? 'Data impor sheet' : 'Data dari pengajuan' },
   filters.value.dokumen && { key: 'dokumen', label: 'Dokumen menunggu verifikasi' },
@@ -158,28 +173,30 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
           :range="periodeRange"
           @update:model-value="apply({ periode: $event })"
         />
+        <!-- Urutan sama dengan kolom tabel: Area workshop lalu Divisi. -->
         <BaseField
           v-slot="field"
-          label="Divisi"
+          label="Area workshop"
         >
           <FilterCombobox
             :id="field.id"
-            :model-value="filters.divisionId"
-            :options="options.divisions"
-            noun="divisi"
-            @update:model-value="chooseDivision"
+            :model-value="filters.area"
+            :options="areaOptions"
+            noun="area"
+            @update:model-value="chooseArea"
           />
         </BaseField>
         <BaseField
           v-slot="field"
-          label="Workshop"
+          label="Divisi"
+          :hint="filters.area ? `Hanya divisi di ${filters.area}.` : ''"
         >
           <FilterCombobox
             :id="field.id"
-            :model-value="filters.workshopId"
-            :options="workshopOptions"
-            noun="workshop"
-            @update:model-value="apply({ workshopId: $event })"
+            :model-value="filters.divisionId"
+            :options="divisionOptions"
+            noun="divisi"
+            @update:model-value="chooseDivision"
           />
         </BaseField>
         <BaseField
