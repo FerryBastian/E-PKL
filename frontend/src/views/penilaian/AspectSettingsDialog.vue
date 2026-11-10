@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { getAspectSettings, saveAspectSettings } from '../../api/evaluations';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
@@ -11,9 +11,11 @@ import TextInput from '../../components/TextInput.vue';
 import { useToastStore } from '../../stores/toast';
 import AspectListEditor from './AspectListEditor.vue';
 
-// Kompetensi penilaian akhir per divisi dan per workshop (review klien butir 11). Sejak 2026-11-10 akun Divisi mengatur
-// kompetensi divisinya sendiri; HRD dan admin memilih divisi. Urutan yang berlaku: workshop, lalu divisi, lalu kompetensi
-// umum di Pengaturan. Nilai yang sudah diisi tidak berubah, karena setiap nilai menyimpan kompetensinya sendiri.
+// Kompetensi penilaian akhir per divisi dan per workshop (review klien butir 11). Akun Divisi mengatur divisinya sendiri;
+// HRD dan admin memilih divisi. Disederhanakan 2026-11-10 atas permintaan klien: satu tab untuk divisi dan satu tab per
+// workshop, daftar selalu terisi kompetensi yang berlaku (divisi tanpa daftar sendiri langsung memakai kompetensi umum),
+// dan workshop cukup satu centang "Sama dengan divisi". Nilai yang sudah diisi tidak berubah, karena setiap nilai
+// menyimpan kompetensinya sendiri.
 const props = defineProps({
   // Divisi yang langsung dibuka (mis. dari form nilai peserta).
   divisionId: { type: Number, default: null },
@@ -24,15 +26,15 @@ const toast = useToastStore();
 const page = ref({ state: 'idle', divisions: [], umum: [] });
 const chosen = ref('');
 const draft = ref(null);
+const tab = ref('divisi');
 const saving = ref(false);
 const error = ref('');
 
 let seq = 0;
 const rows = (list) => list.map((nama) => ({ uid: `k-${(seq += 1)}`, nama }));
 const names = (items) => items.map((item) => item.nama.trim()).filter(Boolean);
-const options = computed(() => page.value.divisions.map((dv) => ({
-  value: String(dv.id), label: dv.name, hint: dv.aspekPenilaian.length ? `${dv.aspekPenilaian.length} kompetensi` : undefined,
-})));
+const sameList = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const options = computed(() => page.value.divisions.map((dv) => ({ value: String(dv.id), label: dv.name })));
 const division = computed(() => page.value.divisions.find((dv) => String(dv.id) === chosen.value) ?? null);
 const single = computed(() => page.value.divisions.length === 1);
 
@@ -54,46 +56,86 @@ watch(open, (value) => {
   if (props.divisionId) chosen.value = String(props.divisionId);
   load();
 });
+
+// Divisi tanpa daftar sendiri langsung tampil dengan kompetensi umum supaya bisa dibaca dan diubah tanpa langkah tambahan.
+// Workshop "sama dengan divisi" bila belum punya daftar maupun judul sendiri.
 function reset(dv) {
+  error.value = '';
   draft.value = dv && {
-    aspek: rows(dv.aspekPenilaian),
+    followsUmum: !dv.aspekPenilaian.length,
+    aspek: rows(dv.aspekPenilaian.length ? dv.aspekPenilaian : page.value.umum),
     skill: dv.kompetensiKeahlian ?? '',
-    workshops: dv.workshops.map((w) => ({ id: w.id, name: w.name, aspek: rows(w.aspekPenilaian), skill: w.kompetensiKeahlian ?? '' })),
+    workshops: dv.workshops.map((w) => ({
+      id: w.id,
+      name: w.name,
+      same: !w.aspekPenilaian.length && !w.kompetensiKeahlian,
+      aspek: rows(w.aspekPenilaian),
+      skill: w.kompetensiKeahlian ?? '',
+    })),
   };
+  if (tab.value !== 'divisi' && !dv?.workshops.some((w) => `ws-${w.id}` === tab.value)) tab.value = 'divisi';
 }
 watch(division, reset);
 
 const divisionNames = computed(() => (draft.value ? names(draft.value.aspek) : []));
-const workshopSummary = (w) => {
-  const count = names(w.aspek).length;
-  return [w.skill.trim(), count ? `${count} kompetensi khusus` : 'Ikut kompetensi divisi'].filter(Boolean).join(', ');
-};
-const hasDuplicate = (items) => {
-  const list = names(items).map((n) => n.toLowerCase());
-  return new Set(list).size !== list.length;
-};
+const activeWorkshop = computed(() => draft.value?.workshops.find((w) => `ws-${w.id}` === tab.value) ?? null);
+const tabs = computed(() => (division.value && draft.value
+  ? [{ key: 'divisi', label: `Divisi ${division.value.name}` }, ...draft.value.workshops.map((w) => ({ key: `ws-${w.id}`, label: w.name }))]
+  : []));
+
+// Melepas centang "Sama dengan divisi" mengisi daftar workshop dengan daftar divisi sebagai titik awal.
+function setSame(w, same) {
+  w.same = same;
+  if (!same && !names(w.aspek).length) w.aspek = rows(divisionNames.value);
+}
+
+// Tab memakai pola WAI-ARIA: panah kiri/kanan, Home, dan End berpindah tab dan memindahkan fokus.
+async function onTabKey(event) {
+  const keys = tabs.value.map((t) => t.key);
+  const i = keys.indexOf(tab.value);
+  const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: keys.length - 1 }[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  tab.value = keys[(next + keys.length) % keys.length];
+  await nextTick();
+  document.getElementById(`tab-${tab.value}`)?.focus();
+}
+
+function problem(label, items) {
+  const list = names(items);
+  if (!list.length) return `Isi minimal satu kompetensi di ${label}.`;
+  const lower = list.map((n) => n.toLowerCase());
+  if (new Set(lower).size !== lower.length) return `Ada nama kompetensi yang sama di ${label}. Ubah atau hapus salah satunya.`;
+  if (list.some((n) => n.length < 2)) return `Nama kompetensi di ${label} minimal 2 huruf.`;
+  return '';
+}
 
 async function save() {
   const dv = division.value;
   if (!dv || !draft.value) return;
   error.value = '';
-  const lists = [{ label: dv.name, items: draft.value.aspek }, ...draft.value.workshops.map((w) => ({ label: w.name, items: w.aspek }))];
-  const clash = lists.find((l) => hasDuplicate(l.items));
-  if (clash) {
-    error.value = `Ada nama kompetensi yang sama di ${clash.label}. Ubah atau hapus salah satunya.`;
+  const checks = [
+    { key: 'divisi', message: problem(`divisi ${dv.name}`, draft.value.aspek) },
+    ...draft.value.workshops.filter((w) => !w.same).map((w) => ({ key: `ws-${w.id}`, message: problem(w.name, w.aspek) })),
+  ];
+  const failed = checks.find((c) => c.message);
+  if (failed) {
+    error.value = failed.message;
+    tab.value = failed.key;
     return;
   }
-  const short = lists.find((l) => names(l.items).some((n) => n.length < 2));
-  if (short) {
-    error.value = `Nama kompetensi di ${short.label} minimal 2 huruf.`;
-    return;
-  }
+  // Daftar umum yang tidak diubah tetap disimpan kosong, supaya divisi itu terus ikut bila kompetensi umum diganti.
+  const aspek = names(draft.value.aspek);
   saving.value = true;
   try {
     await saveAspectSettings(dv.id, {
-      aspekPenilaian: names(draft.value.aspek),
+      aspekPenilaian: draft.value.followsUmum && sameList(aspek, page.value.umum) ? [] : aspek,
       kompetensiKeahlian: draft.value.skill,
-      workshops: draft.value.workshops.map((w) => ({ id: w.id, aspekPenilaian: names(w.aspek), kompetensiKeahlian: w.skill })),
+      workshops: draft.value.workshops.map((w) => ({
+        id: w.id,
+        aspekPenilaian: w.same ? [] : names(w.aspek),
+        kompetensiKeahlian: w.same ? '' : w.skill,
+      })),
     });
     toast.success(`Kompetensi penilaian ${dv.name} disimpan. Berlaku untuk penilaian berikutnya.`);
     emit('saved');
@@ -109,8 +151,7 @@ async function save() {
 <template>
   <BaseDialog
     v-model:open="open"
-    :title="single && division ? `Kompetensi penilaian ${division.name}` : 'Kompetensi penilaian per divisi'"
-    size="lg"
+    :title="single && division ? `Kompetensi penilaian ${division.name}` : 'Kompetensi penilaian'"
   >
     <StateMessage
       v-if="page.state === 'loading' || page.state === 'idle'"
@@ -141,8 +182,20 @@ async function save() {
       novalidate
       @submit.prevent="save"
     >
-      <p class="max-w-prose text-base text-teks">
-        Kompetensi di sini menjadi isian nilai dan tabel Kompetensi/sub kompetensi di daftar nilai sertifikat, sesuai urutannya. Unsur kepribadian sama untuk semua divisi. Nilai yang sudah dikirim tidak berubah.
+      <BaseField
+        v-if="!single"
+        v-slot="field"
+        label="Divisi"
+      >
+        <FilterCombobox
+          :id="field.id"
+          v-model="chosen"
+          :options="options"
+          noun="divisi"
+        />
+      </BaseField>
+      <p class="text-sm text-teks-lembut">
+        Urutan kompetensi di sini sama dengan urutan di form nilai dan sertifikat. Nilai yang sudah dikirim tidak berubah.
       </p>
       <InlineAlert
         v-if="error"
@@ -150,92 +203,108 @@ async function save() {
       >
         {{ error }}
       </InlineAlert>
-      <div
-        v-if="division && draft"
-        class="grid items-start gap-6 lg:grid-cols-2 lg:gap-x-8"
-      >
-        <div class="flex min-w-0 flex-col gap-5">
-          <BaseField
-            v-if="!single"
-            v-slot="field"
-            label="Divisi"
-          >
-            <FilterCombobox
-              :id="field.id"
-              v-model="chosen"
-              :options="options"
-              noun="divisi"
-            />
-          </BaseField>
-          <BaseField
-            v-slot="field"
-            label="Kompetensi keahlian"
-            optional
-            :hint="`Judul di daftar nilai sertifikat, mis. CNC Operator. Kosong berarti memakai nama divisi (${division.name}).`"
-          >
-            <TextInput
-              :id="field.id"
-              v-model="draft.skill"
-              maxlength="80"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
-          <AspectListEditor
-            v-model="draft.aspek"
-            id-prefix="kompetensi-divisi"
-            :label="`Kompetensi divisi ${division.name}`"
-            :fallback="page.umum"
-            fallback-label="kompetensi umum"
-          />
-        </div>
-        <section
-          v-if="draft.workshops.length"
-          aria-labelledby="judul-aspek-workshop"
-          class="flex min-w-0 flex-col gap-2"
+
+      <template v-if="division && draft">
+        <div
+          v-if="tabs.length > 1"
+          role="tablist"
+          aria-label="Divisi dan workshop"
+          class="flex gap-1 overflow-x-auto border-b border-garis"
         >
-          <h3
-            id="judul-aspek-workshop"
-            class="text-sm font-medium text-teks-lembut"
+          <button
+            v-for="t in tabs"
+            :id="`tab-${t.key}`"
+            :key="t.key"
+            type="button"
+            role="tab"
+            :aria-selected="tab === t.key ? 'true' : 'false'"
+            aria-controls="panel-kompetensi"
+            :tabindex="tab === t.key ? 0 : -1"
+            class="-mb-px inline-flex h-11 shrink-0 items-center border-b-2 px-3 text-sm font-medium"
+            :class="tab === t.key ? 'border-tautan text-tautan' : 'border-transparent text-teks-lembut hover:text-teks'"
+            @click="tab = t.key"
+            @keydown="onTabKey"
           >
-            Kompetensi khusus workshop (opsional)
-          </h3>
-          <p class="text-sm text-teks-lembut">
-            Isi hanya bila peserta workshop itu dinilai dengan kompetensi berbeda dari divisinya.
-          </p>
-          <details
-            v-for="w in draft.workshops"
-            :key="w.id"
-            class="rounded-md border border-garis"
-          >
-            <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 text-base text-teks">
-              <span class="font-medium">{{ w.name }}</span>
-              <span class="text-right text-sm text-teks-lembut">{{ workshopSummary(w) }}</span>
-            </summary>
-            <div class="flex flex-col gap-4 border-t border-garis px-3 py-3">
+            {{ t.label }}
+          </button>
+        </div>
+
+        <div
+          id="panel-kompetensi"
+          :role="tabs.length > 1 ? 'tabpanel' : undefined"
+          :aria-labelledby="tabs.length > 1 ? `tab-${tab}` : undefined"
+          class="flex flex-col gap-5"
+        >
+          <template v-if="!activeWorkshop">
+            <BaseField
+              v-slot="field"
+              label="Judul di sertifikat"
+              optional
+              :hint="`Judul daftar nilai di sertifikat. Kosongkan untuk memakai nama divisi (${division.name}).`"
+            >
+              <TextInput
+                :id="field.id"
+                v-model="draft.skill"
+                maxlength="80"
+                :described-by="field.describedBy"
+              />
+            </BaseField>
+            <AspectListEditor
+              v-model="draft.aspek"
+              id-prefix="kompetensi-divisi"
+              label="Kompetensi yang dinilai"
+            />
+          </template>
+
+          <template v-else>
+            <label class="flex min-h-11 cursor-pointer items-center gap-3 text-base text-teks">
+              <input
+                type="checkbox"
+                class="size-5 accent-tautan"
+                :checked="activeWorkshop.same"
+                @change="setSame(activeWorkshop, $event.target.checked)"
+              >
+              Sama dengan divisi {{ division.name }}
+            </label>
+            <div
+              v-if="activeWorkshop.same"
+              class="rounded-md bg-permukaan-2 px-4 py-3"
+            >
+              <p class="text-sm text-teks-lembut">
+                Peserta {{ activeWorkshop.name }} dinilai dengan kompetensi divisi:
+              </p>
+              <ol class="mt-2 flex list-decimal flex-col gap-1 pl-6 text-base text-teks">
+                <li
+                  v-for="nama in divisionNames"
+                  :key="nama"
+                >
+                  {{ nama }}
+                </li>
+              </ol>
+            </div>
+            <template v-else>
               <BaseField
                 v-slot="field"
-                :label="`Kompetensi keahlian workshop ${w.name}`"
+                label="Judul di sertifikat"
                 optional
-                hint="Kosong berarti ikut kompetensi keahlian divisi."
+                :hint="`Kosongkan untuk memakai judul divisi (${draft.skill.trim() || division.name}).`"
               >
                 <TextInput
                   :id="field.id"
-                  v-model="w.skill"
+                  v-model="activeWorkshop.skill"
                   maxlength="80"
                   :described-by="field.describedBy"
                 />
               </BaseField>
               <AspectListEditor
-                v-model="w.aspek"
-                :id-prefix="`kompetensi-ws-${w.id}`"
-                :label="`Kompetensi workshop ${w.name}`"
-                :fallback="divisionNames.length ? divisionNames : page.umum"
-                :fallback-label="divisionNames.length ? 'kompetensi divisi' : 'kompetensi umum'"
+                v-model="activeWorkshop.aspek"
+                :id-prefix="`kompetensi-ws-${activeWorkshop.id}`"
+                :label="`Kompetensi yang dinilai di ${activeWorkshop.name}`"
               />
-            </div>
-          </details>
-        </section>
-      </div>
+            </template>
+          </template>
+        </div>
+      </template>
     </form>
     <template #footer>
       <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">

@@ -44,7 +44,8 @@ describe('kompetensi penilaian: akun Divisi untuk divisinya sendiri', () => {
     expect(wrapper.find('input[placeholder="Semua divisi"]').exists()).toBe(false);
     expect(wrapper.text()).toContain('Kompetensi penilaian Produksi');
     expect(rowsOf(wrapper, 'kompetensi-divisi')).toEqual(['Membaca gambar teknik', 'Merakit rangka']);
-    expect(wrapper.findAll('summary').map((s) => s.text())).toEqual(['WS PerakitanIkut kompetensi divisi', 'WS PengecatanPainter, 1 kompetensi khusus']);
+    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(['Divisi Produksi', 'WS Perakitan', 'WS Pengecatan']);
+    expect(wrapper.find('[role="tab"][aria-selected="true"]').text()).toBe('Divisi Produksi');
   });
 
   it('tambah, ubah, urutkan, dan hapus baris, lalu simpan seluruh divisi beserta workshop-nya', async () => {
@@ -76,14 +77,57 @@ describe('kompetensi penilaian: akun Divisi untuk divisinya sendiri', () => {
     expect(wrapper.find('#kompetensi-divisi-2').attributes('aria-invalid')).toBe('true');
     await submit(wrapper);
     expect(saveAspectSettings).not.toHaveBeenCalled();
-    expect(wrapper.text()).toContain('Ada nama kompetensi yang sama di Produksi.');
+    expect(wrapper.text()).toContain('Ada nama kompetensi yang sama di divisi Produksi.');
   });
 
-  it('daftar kosong menyebut kompetensi umum yang berlaku dan bisa disalin sebagai titik awal', async () => {
+  it('divisi tanpa daftar sendiri langsung terisi kompetensi umum; disimpan tanpa diubah tetap ikut umum', async () => {
     const wrapper = await openDialog([marketing]);
-    expect(wrapper.text()).toContain('Saat ini peserta dinilai dengan kompetensi umum: Keterampilan teknis, Inisiatif.');
-    await button(wrapper, 'Salin kompetensi umum untuk diubah').trigger('click');
     expect(rowsOf(wrapper, 'kompetensi-divisi')).toEqual(UMUM);
+    expect(wrapper.find('[role="tab"]').exists()).toBe(false);
+    await submit(wrapper);
+    expect(saveAspectSettings).toHaveBeenLastCalledWith(4, { aspekPenilaian: [], kompetensiKeahlian: '', workshops: [] });
+    await wrapper.find('#kompetensi-divisi-1').setValue('Presentasi produk');
+    await submit(wrapper);
+    expect(saveAspectSettings).toHaveBeenLastCalledWith(4, expect.objectContaining({ aspekPenilaian: ['Keterampilan teknis', 'Presentasi produk'] }));
+  });
+
+  it('daftar divisi kosong ditolak sebelum dikirim', async () => {
+    const wrapper = await openDialog([produksi]);
+    await wrapper.find('[aria-label="Hapus Membaca gambar teknik"]').trigger('click');
+    await wrapper.find('[aria-label="Hapus Merakit rangka"]').trigger('click');
+    await submit(wrapper);
+    expect(saveAspectSettings).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('Isi minimal satu kompetensi di divisi Produksi.');
+  });
+
+  it('tab workshop: centang Sama dengan divisi menampilkan daftar divisi; dilepas, daftar diisi dari divisi dan bisa diubah', async () => {
+    const wrapper = await openDialog([produksi]);
+    await wrapper.find('#tab-ws-7').trigger('click');
+    const same = wrapper.find('input[type="checkbox"]');
+    expect(same.element.checked).toBe(true);
+    expect(wrapper.text()).toContain('Peserta WS Perakitan dinilai dengan kompetensi divisi:');
+    expect(wrapper.findAll('ol li').map((li) => li.text())).toEqual(['Membaca gambar teknik', 'Merakit rangka']);
+    same.element.checked = false;
+    await same.trigger('change');
+    expect(rowsOf(wrapper, 'kompetensi-ws-7')).toEqual(['Membaca gambar teknik', 'Merakit rangka']);
+    await wrapper.find('#kompetensi-ws-7-1').setValue('Merakit rangka dengan jig');
+    await submit(wrapper);
+    expect(saveAspectSettings).toHaveBeenCalledWith(3, expect.objectContaining({
+      workshops: [
+        { id: 7, aspekPenilaian: ['Membaca gambar teknik', 'Merakit rangka dengan jig'], kompetensiKeahlian: '' },
+        { id: 8, aspekPenilaian: ['Persiapan permukaan'], kompetensiKeahlian: 'Painter' },
+      ],
+    }));
+  });
+
+  it('workshop berdaftar sendiri terbuka tanpa centang; panah kanan berpindah tab', async () => {
+    const wrapper = await openDialog([produksi]);
+    await wrapper.find('#tab-divisi').trigger('keydown', { key: 'End' });
+    expect(wrapper.find('[role="tab"][aria-selected="true"]').text()).toBe('WS Pengecatan');
+    expect(wrapper.find('input[type="checkbox"]').element.checked).toBe(false);
+    expect(rowsOf(wrapper, 'kompetensi-ws-8')).toEqual(['Persiapan permukaan']);
+    await wrapper.find('#tab-ws-8').trigger('keydown', { key: 'ArrowRight' });
+    expect(wrapper.find('[role="tab"][aria-selected="true"]').text()).toBe('Divisi Produksi');
   });
 
   it('galat dari server tampil di dialog', async () => {

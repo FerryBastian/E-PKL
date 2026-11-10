@@ -22,7 +22,7 @@ const isDivisi = auth.hasRole('divisi');
 // Tahap yang menunggu peran ini: Divisi menyetujui yang Diajukan, HRD menyetujui yang sudah Disetujui Divisi.
 const waitingFor = isDivisi ? 'diajukan' : 'disetujui_divisi';
 
-const { filters, perPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
+const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ status, page, limit }) => listExtensions({ status: status === 'semua' ? undefined : status || waitingFor, page, limit, sort: '-createdAt' }),
   { params: { status: 'status' } },
 );
@@ -214,9 +214,11 @@ async function saveReject() {
           :page="filters.page"
           :page-count="pageCount"
           :per-page="perPage"
+          :page-sizes="pageSizes"
           :total="list.total"
           noun="pengajuan"
           @go="apply({ page: $event })"
+          @size="setPerPage"
         />
       </template>
     </section>

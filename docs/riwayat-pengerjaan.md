@@ -30,6 +30,25 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-10: Dialog kompetensi penilaian disederhanakan, pilihan 20/50/100 baris di setiap daftar
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan klien: dialog kompetensi penilaian membingungkan (tiga lapis aturan umum/divisi/workshop, tombol "Salin kompetensi umum untuk diubah", dua istilah mirip, daftar awal kosong). Klien memilih bentuk tab per divisi dan workshop, dengan daftar yang langsung terisi kompetensi umum. Pilihan baris per halaman yang sebelumnya hanya di Master Data diminta ada di setiap halaman yang menampilkan daftar.
+
+**Perubahan:**
+
+- `frontend/src/views/penilaian/AspectSettingsDialog.vue`: ditulis ulang satu kolom (ukuran `md`). Tab "Divisi {nama}" dan satu tab per workshop (pola WAI-ARIA dengan panah, Home, End). Divisi tanpa daftar sendiri langsung terisi kompetensi umum; disimpan tanpa diubah tetap dikirim kosong supaya terus ikut kompetensi umum. "Kompetensi keahlian" diganti "Judul di sertifikat". Workshop memakai centang "Sama dengan divisi"; dilepas, daftarnya diisi dari daftar divisi. Validasi daftar kosong, nama kembar, dan nama < 2 huruf membuka tab yang bermasalah.
+- `frontend/src/views/penilaian/AspectListEditor.vue`: props `fallback`/`fallbackLabel` dan keadaan kosong berbingkai dihapus; penghitung "n dari 12" pindah ke judul daftar; di bawah 640px tombol naik/turun/hapus turun ke baris kedua.
+- `AspectSettingsDialog.test.js`, `AspectListEditor.test.js`: disesuaikan; test baru untuk isi otomatis dari kompetensi umum, daftar kosong ditolak, centang Sama dengan divisi, dan navigasi tab dengan keyboard.
+- `frontend/src/lib/use-url-list.js`: `PAGE_SIZES = [20, 50, 100]`, otomatis aktif bila `limit` salah satunya; mengembalikan `pageSizes`. Opsi `pageSizes` per pemanggil dihapus.
+- 15 halaman daftar yang memakai `useUrlList` meneruskan `:page-sizes` dan `@size` ke `ListPager`. `AuditLogView.vue`: bawaan 30 menjadi 50. `NotificationsView.vue` (Pesan keluar): query `per` dan pilihan yang sama. Lowongan publik (12), kartu siswa instansi (24), kotak pesan (30), dan daftar per kelompok tidak diubah.
+- `docs/DESIGN.md`: dialog kompetensi penilaian dan aturan pilihan baris per halaman.
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 389 lulus (54 berkas). Di browser: dialog kompetensi sebagai HRD (1440px terang) dan Divisi (1440px gelap, 375px terang) tanpa gulir samping dan tanpa error; tab workshop tercentang menampilkan daftar divisi. Pilihan 50 per halaman: Master Data (1–50 dari 117), Pesan keluar (1–50 dari 239, `?per=50`), Surat (1–26 dari 26), Sekolah (1–36 dari 36); Audit log tampil "1–50 dari 548" dengan pilihan; Pengguna, Seleksi, dan Kebutuhan hanya satu halaman sehingga kaki daftar tidak tampil.
+
+**Catatan:** pilihan ukuran tidak berlaku untuk daftar per kelompok di dalam halaman (pelamar per kuota, peserta per tahap Divisi, nilai per divisi), karena tiap kelompok punya paginasi sendiri yang tidak tersimpan di alamat.
+
 ## 2026-11-10: Paginasi panah dengan "Hal. x / y" di semua daftar, pilihan 20/50/100 baris di Master Data
 
 **Ruang lingkup:** frontend | docs

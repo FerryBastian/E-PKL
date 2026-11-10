@@ -23,7 +23,7 @@ import { useUrlList } from '../../lib/use-url-list';
 import ApplicantGroup from './ApplicantGroup.vue';
 
 // Bawaan per kuota: HRD menerima dan menolak dalam batas kursi tiap kuota. "Semua pelamar" adalah daftar datar lama.
-const { filters, perPage, list, pageCount, offset, load, apply } = useUrlList(
+const { filters, perPage, pageSizes, setPerPage, list, pageCount, offset, load, apply } = useUrlList(
   ({ view, status, requestId, schoolId, majorId, periode, search, page, limit }) => (view === 'semua' ? listApplicants : listApplicantGroups)(
     { status, requestId, schoolId, majorId, periode, search, page, limit, sort: 'submittedAt' },
   ),
@@ -202,9 +202,11 @@ const place = (a) => [a.application.request.division.name, a.application.request
           :page="filters.page"
           :page-count="pageCount"
           :per-page="perPage"
+          :page-sizes="pageSizes"
           :total="list.total"
           noun="kuota"
           @go="apply({ page: $event })"
+          @size="setPerPage"
         />
       </template>
       <template v-else>
@@ -326,9 +328,11 @@ const place = (a) => [a.application.request.division.name, a.application.request
           :page="filters.page"
           :page-count="pageCount"
           :per-page="perPage"
+          :page-sizes="pageSizes"
           :total="list.total"
           noun="pelamar"
           @go="apply({ page: $event })"
+          @size="setPerPage"
         />
       </template>
     </section>

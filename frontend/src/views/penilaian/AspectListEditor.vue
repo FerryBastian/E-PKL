@@ -8,14 +8,12 @@ import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import TextInput from '../../components/TextInput.vue';
 
-// Daftar kompetensi penilaian yang bisa ditambah, diubah, diurutkan, dan dihapus per baris (permintaan pengguna 2026-11-10,
-// menggantikan isian satu baris per kompetensi). Urutan baris = urutan di form nilai dan daftar nilai sertifikat.
-// Daftar kosong berarti ikut daftar di atasnya (`fallback`), yang bisa disalin sebagai titik awal.
+// Daftar kompetensi yang dinilai: tambah, ubah, urutkan, dan hapus per baris. Urutan baris = urutan di form nilai dan
+// daftar nilai sertifikat. Induknya selalu mengisi daftar dengan kompetensi yang berlaku, jadi tidak ada keadaan "ikut
+// daftar lain" di sini.
 const props = defineProps({
   idPrefix: { type: String, required: true },
   label: { type: String, required: true },
-  fallback: { type: Array, default: () => [] },
-  fallbackLabel: { type: String, required: true },
   max: { type: Number, default: 12 },
 });
 const items = defineModel({ type: Array, required: true });
@@ -53,34 +51,21 @@ function move(i, delta) {
   items.value = next;
   focus(`${props.idPrefix}-${delta < 0 ? 'naik' : 'turun'}-${i + delta}`);
 }
-function copyFallback() {
-  items.value = props.fallback.map((nama) => row(nama));
-  focus(inputId(0));
-}
-const fallbackText = computed(() => (props.fallback.length ? `${props.fallbackLabel}: ${props.fallback.join(', ')}` : props.fallbackLabel));
 const iconButton = 'inline-flex size-11 shrink-0 items-center justify-center rounded-md text-teks-lembut hover:bg-permukaan-2 hover:text-teks disabled:cursor-not-allowed disabled:opacity-40 lg:size-9';
 </script>
 
 <template>
   <fieldset class="flex min-w-0 flex-col gap-2">
-    <legend class="mb-1 text-sm font-medium text-teks-lembut">
+    <legend class="mb-1 flex w-full items-baseline justify-between gap-3 text-sm font-medium text-teks-lembut">
       {{ label }}
+      <span class="font-normal tabular-nums">{{ items.length }} dari {{ max }}</span>
     </legend>
-    <div
+    <p
       v-if="!items.length"
-      class="flex flex-col items-start gap-3 rounded-md border border-dashed border-garis-kuat px-3 py-3"
+      class="text-sm text-teks"
     >
-      <p class="text-sm text-teks">
-        Belum ada kompetensi khusus. Saat ini peserta dinilai dengan {{ fallbackText }}.
-      </p>
-      <BaseButton
-        v-if="fallback.length"
-        variant="secondary"
-        @click="copyFallback"
-      >
-        Salin {{ fallbackLabel }} untuk diubah
-      </BaseButton>
-    </div>
+      Belum ada kompetensi. Tambahkan minimal satu.
+    </p>
     <ol
       v-else
       class="flex flex-col gap-2"
@@ -90,7 +75,8 @@ const iconButton = 'inline-flex size-11 shrink-0 items-center justify-center rou
         :key="item.uid"
         class="flex flex-col gap-1"
       >
-        <div class="flex items-center gap-1">
+        <!-- Di bawah 640px tombol urut dan hapus turun ke baris kedua supaya nama kompetensi tidak terpotong. -->
+        <div class="flex flex-wrap items-center gap-1 sm:flex-nowrap">
           <span
             class="w-6 shrink-0 text-right text-sm tabular-nums text-teks-samar"
             aria-hidden="true"
@@ -102,36 +88,41 @@ const iconButton = 'inline-flex size-11 shrink-0 items-center justify-center rou
             :invalid="Boolean(duplicateOf[i])"
             :described-by="duplicateOf[i] ? `${inputId(i)}-galat` : undefined"
             maxlength="60"
-            class="ml-1 min-w-0 flex-1"
+            class="ml-1 min-w-0 flex-1 max-sm:basis-[calc(100%-2.25rem)]"
           />
-          <button
-            :id="`${idPrefix}-naik-${i}`"
-            type="button"
-            :class="iconButton"
-            :disabled="i === 0"
-            :aria-label="`Naikkan ${item.nama || `nomor ${i + 1}`}`"
-            @click="move(i, -1)"
-          >
-            <AppIcon :icon="ArrowUp" />
-          </button>
-          <button
-            :id="`${idPrefix}-turun-${i}`"
-            type="button"
-            :class="iconButton"
-            :disabled="i === items.length - 1"
-            :aria-label="`Turunkan ${item.nama || `nomor ${i + 1}`}`"
-            @click="move(i, 1)"
-          >
-            <AppIcon :icon="ArrowDown" />
-          </button>
-          <button
-            type="button"
-            :class="[iconButton, 'hover:text-bahaya']"
-            :aria-label="`Hapus ${item.nama || `nomor ${i + 1}`}`"
-            @click="remove(i)"
-          >
-            <AppIcon :icon="TrashCan" />
-          </button>
+          <div class="flex shrink-0 max-sm:w-full max-sm:justify-end">
+            <button
+              :id="`${idPrefix}-naik-${i}`"
+              type="button"
+              :class="iconButton"
+              :disabled="i === 0"
+              :aria-label="`Naikkan ${item.nama || `nomor ${i + 1}`}`"
+              :title="`Naikkan ${item.nama || `nomor ${i + 1}`}`"
+              @click="move(i, -1)"
+            >
+              <AppIcon :icon="ArrowUp" />
+            </button>
+            <button
+              :id="`${idPrefix}-turun-${i}`"
+              type="button"
+              :class="iconButton"
+              :disabled="i === items.length - 1"
+              :aria-label="`Turunkan ${item.nama || `nomor ${i + 1}`}`"
+              :title="`Turunkan ${item.nama || `nomor ${i + 1}`}`"
+              @click="move(i, 1)"
+            >
+              <AppIcon :icon="ArrowDown" />
+            </button>
+            <button
+              type="button"
+              :class="[iconButton, 'hover:text-bahaya']"
+              :aria-label="`Hapus ${item.nama || `nomor ${i + 1}`}`"
+              :title="`Hapus ${item.nama || `nomor ${i + 1}`}`"
+              @click="remove(i)"
+            >
+              <AppIcon :icon="TrashCan" />
+            </button>
+          </div>
         </div>
         <p
           v-if="duplicateOf[i]"
@@ -142,20 +133,15 @@ const iconButton = 'inline-flex size-11 shrink-0 items-center justify-center rou
         </p>
       </li>
     </ol>
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <BaseButton
-        :id="`${idPrefix}-tambah`"
-        variant="text"
-        :disabled="items.length >= max"
-        @click="add"
-      >
-        <AppIcon :icon="Add" />
-        Tambah kompetensi
-      </BaseButton>
-      <span
-        v-if="items.length"
-        class="text-sm tabular-nums text-teks-lembut"
-      >{{ items.length }} dari {{ max }}</span>
-    </div>
+    <BaseButton
+      :id="`${idPrefix}-tambah`"
+      variant="text"
+      class="self-start"
+      :disabled="items.length >= max"
+      @click="add"
+    >
+      <AppIcon :icon="Add" />
+      Tambah kompetensi
+    </BaseButton>
   </fieldset>
 </template>

@@ -9,7 +9,7 @@ function mountEditor(names) {
   const Host = {
     components: { AspectListEditor },
     setup: () => ({ items }),
-    template: '<AspectListEditor v-model="items" id-prefix="k" label="Kompetensi divisi Produksi" :fallback="[\'Umum A\']" fallback-label="kompetensi umum" />',
+    template: '<AspectListEditor v-model="items" id-prefix="k" label="Kompetensi yang dinilai" />',
   };
   return { wrapper: mount(Host, { attachTo: document.body }), items };
 }
@@ -44,12 +44,12 @@ describe('daftar kompetensi per baris', () => {
     wrapper.unmount();
   });
 
-  it('menghapus baris terakhir kembali ke keadaan kosong yang menyebut kompetensi yang berlaku', async () => {
+  it('menghapus baris terakhir menampilkan ajakan menambah dan memfokuskan Tambah kompetensi', async () => {
     const { wrapper, items } = mountEditor(['Satu']);
     await wrapper.find('[aria-label="Hapus Satu"]').trigger('click');
     await flushPromises();
     expect(items.value).toEqual([]);
-    expect(wrapper.text()).toContain('Saat ini peserta dinilai dengan kompetensi umum: Umum A.');
+    expect(wrapper.text()).toContain('Belum ada kompetensi. Tambahkan minimal satu.');
     expect(document.activeElement.id).toBe('k-tambah');
     wrapper.unmount();
   });

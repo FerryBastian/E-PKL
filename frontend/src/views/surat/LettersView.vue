@@ -26,7 +26,7 @@ import { useUrlList } from '../../lib/use-url-list';
 const toast = useToastStore();
 const statusOptions = [{ value: 'draft', label: 'Draft' }, { value: 'disetujui', label: 'Disetujui' }, { value: 'terkirim', label: 'Terkirim' }];
 const originOptions = Object.entries(letterOrigins).map(([value, { label }]) => ({ value, label }));
-const { filters, perPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
+const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ type, status, search, page, limit }) => listLetters({ type, status, search, page, limit, sort: 'antrean' }),
   { params: { type: 'jenis', status: 'status', search: 'cari' } },
 );
@@ -314,9 +314,11 @@ const files = useFilePreviewStore();
           :page="filters.page"
           :page-count="pageCount"
           :per-page="perPage"
+          :page-sizes="pageSizes"
           :total="list.total"
           noun="surat"
           @go="apply({ page: $event })"
+          @size="setPerPage"
         />
         <SelectionBar
           :count="selected.length"

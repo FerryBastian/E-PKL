@@ -21,7 +21,7 @@ const auth = useAuthStore();
 const isDivisi = auth.hasRole('divisi');
 // HRD dan admin melihat per divisi secara bawaan, supaya terlihat divisi mana yang menunggu verifikasi atau belum
 // menilai. Akun Divisi hanya punya satu divisi, jadi tetap daftar biasa.
-const { filters, perPage, list, pageCount, offset, load, apply } = useUrlList(
+const { filters, perPage, pageSizes, setPerPage, list, pageCount, offset, load, apply } = useUrlList(
   ({ view, status, search, page, limit, sort }) => (isDivisi || view === 'semua'
     ? listEvaluations({ status, search, page, limit, sort })
     : listEvaluationGroups({ status, search, page, limit })),
@@ -140,9 +140,11 @@ const emptyMessage = computed(() => {
           :page="filters.page"
           :page-count="pageCount"
           :per-page="perPage"
+          :page-sizes="pageSizes"
           :total="list.total"
           noun="divisi"
           @go="apply({ page: $event })"
+          @size="setPerPage"
         />
       </template>
       <template v-else>
@@ -154,9 +156,11 @@ const emptyMessage = computed(() => {
           :page="filters.page"
           :page-count="pageCount"
           :per-page="perPage"
+          :page-sizes="pageSizes"
           :total="list.total"
           noun="peserta"
           @go="apply({ page: $event })"
+          @size="setPerPage"
         />
       </template>
     </section>

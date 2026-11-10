@@ -12,8 +12,9 @@ import { formatDate, formatDateTime } from '../../lib/format';
 import { roleLabels } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 
-const LIMIT = 30;
-const { filters, perPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
+// Bawaan 50 baris (sebelumnya 30) supaya pilihan 20/50/100 berlaku di sini juga.
+const LIMIT = 50;
+const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ entity, from, to, search, page, limit }) => listAuditLogs({ entity, from, to, search, page, limit, sort: '-createdAt' }),
   { params: { entity: 'data', from: 'dari', to: 'sampai', search: 'cari' }, limit: LIMIT },
 );
@@ -225,9 +226,11 @@ const actor = (entry) => (entry.user ? `${entry.user.name} (${roleLabels[entry.u
           :page="filters.page"
           :page-count="pageCount"
           :per-page="perPage"
+          :page-sizes="pageSizes"
           :total="list.total"
           noun="catatan"
           @go="apply({ page: $event })"
+          @size="setPerPage"
         />
       </template>
     </section>

@@ -23,7 +23,7 @@ const router = useRouter();
 const isDivisi = auth.hasRole('divisi');
 const statusOptions = ['draft', 'diajukan', 'perlu_revisi', 'disetujui', 'ditolak', 'dibuka', 'terpenuhi'].map((value) => ({ value, label: statusLabel(value) }));
 
-const { filters, perPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
+const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ status, search, page, limit, sort }) => listRequests({ status, search, page, limit, sort }),
   { params: { status: 'status', search: 'cari' }, sort: '-updatedAt' },
 );
@@ -229,9 +229,11 @@ const emptyMessage = computed(() => {
           :page="filters.page"
           :page-count="pageCount"
           :per-page="perPage"
+          :page-sizes="pageSizes"
           :total="list.total"
           noun="pengajuan"
           @go="apply({ page: $event })"
+          @size="setPerPage"
         />
       </template>
     </section>

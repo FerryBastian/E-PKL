@@ -5,8 +5,13 @@ import { useRoute, useRouter } from 'vue-router';
 // `params` memetakan nama filter ke nama query, mis. { search: 'cari', status: 'status' }.
 // Detail data dibuka sebagai modal di rute anak (DetailOutlet); selama modal terbuka, filter daftar di belakangnya dibekukan
 // pada query terakhir halaman daftar, jadi daftar tidak berubah atau dimuat ulang karena query milik detail.
-// `pageSizes` (mis. [20, 50, 100]) membuat jumlah baris per halaman bisa dipilih lewat query `per`; `limit` jadi bawaannya.
-export function useUrlList(fetcher, { params, limit = 20, pageSizes = null, sort }) {
+// Pilihan baris per halaman di kaki daftar (permintaan klien 2026-11-10), disimpan di query `per`; `limit` jadi bawaannya.
+// Otomatis tersedia bila `limit` salah satu pilihan ini. Daftar dengan ukuran lain (grid lowongan 12, kartu siswa 24,
+// kotak pesan 30) tidak mendapat pilihan, karena ukurannya mengikuti susunan grid atau percakapan.
+export const PAGE_SIZES = [20, 50, 100];
+
+export function useUrlList(fetcher, { params, limit = 20, sort }) {
+  const pageSizes = PAGE_SIZES.includes(limit) ? PAGE_SIZES : null;
   const route = useRoute();
   const router = useRouter();
   const listName = route.matched[0]?.name;
@@ -59,5 +64,5 @@ export function useUrlList(fetcher, { params, limit = 20, pageSizes = null, sort
   // Ukuran halaman pilihan pengguna bukan saringan, jadi tetap dipertahankan saat saringan dikosongkan.
   const clear = () => router.push({ query: pageSizes && perPage.value !== limit ? { per: perPage.value } : {} });
 
-  return { filters, hasFilter, list, pageCount, perPage, offset, load, apply, setPerPage, clear };
+  return { filters, hasFilter, list, pageCount, perPage, pageSizes: pageSizes ?? [], offset, load, apply, setPerPage, clear };
 }

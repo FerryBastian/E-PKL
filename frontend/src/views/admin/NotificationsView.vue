@@ -14,11 +14,11 @@ import StatusChip from '../../components/StatusChip.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
 import TextInput from '../../components/TextInput.vue';
 import { formatDateTime } from '../../lib/format';
+import { PAGE_SIZES } from '../../lib/use-url-list';
 import { statusLabel } from '../../lib/status';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 
-const LIMIT = 20;
 const statusValues = ['pending', 'sent', 'failed'];
 const statusOptions = statusValues.map((value) => ({ value, label: statusLabel(value) }));
 
@@ -32,11 +32,13 @@ const filters = computed(() => ({
   status: statusValues.includes(route.query.status) ? route.query.status : '',
   search: typeof route.query.cari === 'string' ? route.query.cari : '',
   page: Math.max(1, Number(route.query.halaman) || 1),
+  // Baris per halaman (query `per`) sama dengan daftar lain; 20 bila tidak dipilih.
+  perPage: PAGE_SIZES.includes(Number(route.query.per)) ? Number(route.query.per) : 20,
 }));
 const hasFilter = computed(() => Boolean(filters.value.status || filters.value.search));
 
 const list = ref({ state: 'loading', items: [], total: 0 });
-const pageCount = computed(() => Math.max(1, Math.ceil(list.value.total / LIMIT)));
+const pageCount = computed(() => Math.max(1, Math.ceil(list.value.total / filters.value.perPage)));
 const actionError = ref('');
 const retrying = ref(null);
 
@@ -44,7 +46,7 @@ async function load() {
   list.value = { ...list.value, state: 'loading' };
   try {
     const { items, meta } = await listOutbox({
-      status: filters.value.status, search: filters.value.search, page: filters.value.page, limit: LIMIT, sort: '-createdAt',
+      status: filters.value.status, search: filters.value.search, page: filters.value.page, limit: filters.value.perPage, sort: '-createdAt',
     });
     list.value = { state: 'ready', items, total: meta.total };
   } catch {
@@ -56,10 +58,17 @@ watch(filters, () => load(), { immediate: true });
 function applyFilters(next) {
   const merged = { ...filters.value, ...next };
   router.push({
-    query: { status: merged.status || undefined, cari: merged.search || undefined, halaman: merged.page > 1 ? merged.page : undefined },
+    query: {
+      status: merged.status || undefined,
+      cari: merged.search || undefined,
+      halaman: merged.page > 1 ? merged.page : undefined,
+      per: merged.perPage !== 20 ? merged.perPage : undefined,
+    },
   });
 }
-const clearFilters = () => router.push({ query: {} });
+const clearFilters = () => applyFilters({ status: '', search: '', page: 1 });
+// Ganti ukuran tanpa kehilangan posisi: buka halaman yang memuat baris teratas sekarang.
+const setPerPage = (size) => applyFilters({ perPage: size, page: Math.floor(((filters.value.page - 1) * filters.value.perPage) / size) + 1 });
 
 async function retry(item) {
   actionError.value = '';
@@ -199,7 +208,7 @@ const emptyMessage = computed(() => {
             <span
               class="absolute left-4 top-4 text-sm tabular-nums text-teks-samar"
               aria-hidden="true"
-            >{{ (filters.page - 1) * LIMIT + i + 1 }}</span>
+            >{{ (filters.page - 1) * filters.perPage + i + 1 }}</span>
             <div class="flex items-start justify-between gap-3">
               <StatusChip :value="item.status" />
               <span class="text-xs tabular-nums text-teks-samar">{{ formatDateTime(item.updatedAt) }}</span>
@@ -284,7 +293,7 @@ const emptyMessage = computed(() => {
                 class="align-top hover:bg-permukaan-2"
               >
                 <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
-                  {{ (filters.page - 1) * LIMIT + i + 1 }}
+                  {{ (filters.page - 1) * filters.perPage + i + 1 }}
                 </td>
                 <td class="px-3 py-2">
                   <StatusChip :value="item.status" />
@@ -327,10 +336,12 @@ const emptyMessage = computed(() => {
         <ListPager
           :page="filters.page"
           :page-count="pageCount"
-          :per-page="LIMIT"
+          :per-page="filters.perPage"
+          :page-sizes="PAGE_SIZES"
           :total="list.total"
           noun="pesan"
           @go="applyFilters({ page: $event })"
+          @size="setPerPage"
         />
       </template>
     </section>

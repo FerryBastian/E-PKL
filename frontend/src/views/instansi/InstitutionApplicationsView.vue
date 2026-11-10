@@ -17,7 +17,7 @@ import { useUrlList } from '../../lib/use-url-list';
 // Pengajuan PKL milik instansi akun ini (instruksi bagian 4). Semua akun dari instansi yang sama melihat daftar yang
 // sama. Pengajuan baru dibuat dari tab Lowongan dibuka (tombol Daftar), bukan dari daftar ini.
 const router = useRouter();
-const { filters, perPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
+const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ search, page, limit, sort }) => listApplications({ search, page, limit, sort }),
   { params: { search: 'cari' }, sort: '-submittedAt' },
 );
@@ -204,9 +204,11 @@ function statusCounts(students) {
           :page="filters.page"
           :page-count="pageCount"
           :per-page="perPage"
+          :page-sizes="pageSizes"
           :total="list.total"
           noun="pengajuan"
           @go="apply({ page: $event })"
+          @size="setPerPage"
         />
       </template>
     </section>

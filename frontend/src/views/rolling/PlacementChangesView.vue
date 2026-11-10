@@ -33,7 +33,7 @@ const router = useRouter();
 const isStaff = auth.hasRole('admin', 'hrd');
 const formId = useId();
 
-const { filters, perPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
+const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ status, jenis, page, limit, sort }) => listPlacementChanges({ status, jenis, page, limit, sort }),
   { params: { status: 'status', jenis: 'jenis' }, sort: '-createdAt' },
 );
@@ -301,9 +301,11 @@ async function submit() {
           :page="filters.page"
           :page-count="pageCount"
           :per-page="perPage"
+          :page-sizes="pageSizes"
           :total="list.total"
           noun="usulan"
           @go="apply({ status: filters.status, jenis: filters.jenis, page: $event })"
+          @size="setPerPage"
         />
       </template>
     </section>
