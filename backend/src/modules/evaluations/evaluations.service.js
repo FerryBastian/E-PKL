@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
+import { Prisma } from '@prisma/client';
 import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { addDays, fromDateString, toDateString, today } from '../../utils/dates.js';
-import { nextCompanySequence } from '../../utils/document-number.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { gradeOf, predicateOf } from '../../utils/predicate.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
@@ -20,7 +20,6 @@ import { renderCertificatePdf } from './certificate.pdf.js';
 // Penilaian akhir dan sertifikat (workflow bagian 11): Divisi mengisi nilai, HRD memverifikasi atau meminta
 // perbaikan, lalu sertifikat terbit dan peserta diberi tahu. Peserta masuk daftar penilaian sejak H-n tanggal selesai
 // (pengaturan reminder_days_before_end, bawaan 30 hari).
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const longDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
 const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
 const notFound = () => new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND');
@@ -32,7 +31,7 @@ const select = {
   workshop: { select: { id: true, name: true, aspekPenilaian: true, kompetensiKeahlian: true } },
   evaluation: {
     include: {
-      evaluator: { select: { id: true, name: true } }, verifier: { select: { id: true, name: true } },
+      evaluator: { select: { id: true, name: true } }, verifier: { select: { id: true, name: true } }, corrector: { select: { id: true, name: true } },
       certificateFile: { select: { id: true, originalName: true } },
     },
   },
@@ -63,6 +62,52 @@ export async function aspectsFor({ division, workshop }, db = prisma) {
   if (ownList(workshop?.aspekPenilaian)) return { list: workshop.aspekPenilaian, sumber: 'workshop' };
   if (ownList(division?.aspekPenilaian)) return { list: division.aspekPenilaian, sumber: 'divisi' };
   return { list: await settings.get('evaluation_aspects', db), sumber: 'umum' };
+}
+
+// Pengaturan kompetensi penilaian. Divisi hanya melihat dan mengubah divisinya sendiri (permintaan pengguna 2026-11-10,
+// sebelumnya hanya HRD); HRD dan admin semua divisi aktif. Setiap perubahan tercatat di audit log.
+const aspectSelect = {
+  id: true, name: true, aspekPenilaian: true, kompetensiKeahlian: true,
+  workshops: { where: { isActive: true }, select: { id: true, name: true, aspekPenilaian: true, kompetensiKeahlian: true }, orderBy: { name: 'asc' } },
+};
+const asList = (value) => (Array.isArray(value) ? value : []);
+const presentAspects = ({ workshops, ...dv }) => ({
+  ...dv, aspekPenilaian: asList(dv.aspekPenilaian), workshops: workshops.map((w) => ({ ...w, aspekPenilaian: asList(w.aspekPenilaian) })),
+});
+// Berbentuk AND supaya tidak menimpa `id` divisi yang diminta.
+const divisionScope = (user) => (user.role === 'divisi' ? { AND: [{ id: user.divisionId ?? -1 }] } : {});
+
+export async function aspectSettings(user) {
+  const divisions = await prisma.division.findMany({ where: { isActive: true, ...divisionScope(user) }, select: aspectSelect, orderBy: { name: 'asc' } });
+  return {
+    divisions: divisions.map(presentAspects),
+    umum: await settings.get('evaluation_aspects'),
+    kepribadian: await settings.get('evaluation_personality'),
+  };
+}
+
+export async function saveAspects(divisionId, body, user) {
+  const current = await prisma.division.findFirst({ where: { id: divisionId, isActive: true, ...divisionScope(user) }, select: aspectSelect });
+  if (!current) throw new AppError('Divisi tidak ditemukan.', 404, 'NOT_FOUND');
+  const own = new Map(current.workshops.map((w) => [w.id, w]));
+  const stranger = body.workshops.findIndex((w) => !own.has(w.id));
+  if (stranger >= 0) throw invalid([{ field: `workshops.${stranger}.id`, message: 'Workshop ini bukan milik divisi tersebut.' }]);
+  const stored = (list) => (list.length ? list : Prisma.DbNull);
+  await prisma.$transaction(async (tx) => {
+    await tx.division.update({ where: { id: divisionId }, data: { aspekPenilaian: stored(body.aspekPenilaian), kompetensiKeahlian: body.kompetensiKeahlian } });
+    for (const w of body.workshops) {
+      await tx.workshop.update({ where: { id: w.id }, data: { aspekPenilaian: stored(w.aspekPenilaian), kompetensiKeahlian: w.kompetensiKeahlian } });
+    }
+    const snapshot = (dv, workshops) => ({
+      aspekPenilaian: asList(dv.aspekPenilaian), kompetensiKeahlian: dv.kompetensiKeahlian ?? null,
+      workshops: workshops.map((w) => ({ id: w.id, aspekPenilaian: asList(w.aspekPenilaian), kompetensiKeahlian: w.kompetensiKeahlian ?? null })),
+    });
+    await audit.log(tx, {
+      entity: 'divisions', entityId: divisionId, action: 'aspek_penilaian',
+      oldValue: snapshot(current, body.workshops.map((w) => own.get(w.id))), newValue: snapshot(body, body.workshops), userId: user.id,
+    });
+  });
+  return presentAspects(await prisma.division.findFirst({ where: { id: divisionId }, select: aspectSelect }));
 }
 
 async function window(date = today()) {
@@ -140,6 +185,7 @@ export async function get(participantId, user) {
     hariSebelumSelesai: days,
     ...await aspectsFor(item).then(({ list, sumber }) => ({ aspekPenilaian: list, sumberAspek: sumber })),
     aspekKepribadian: await settings.get('evaluation_personality'),
+    // Pengaturan yang berlaku untuk form Divisi; judul yang tersimpan bersama nilai ada di evaluation.kompetensiKeahlian.
     kompetensiKeahlian: skillOf(item),
   };
 }
@@ -166,7 +212,10 @@ export async function submit(participantId, body, user) {
   const aspek = expected.map((a) => ({ ...a, nilai: given.get(key(a)) }));
   const nilaiAkhir = finalScore(aspek);
   return prisma.$transaction(async (tx) => {
-    const data = { aspek, nilaiAkhir, catatan: body.catatan ?? null, status: 'menunggu_verifikasi', evaluatedBy: user.id, evaluatedAt: new Date(), reviewNote: null };
+    const data = {
+      aspek, nilaiAkhir, catatan: body.catatan ?? null, status: 'menunggu_verifikasi', evaluatedBy: user.id, evaluatedAt: new Date(), reviewNote: null,
+      kompetensiKeahlian: skillOf(item), correctedBy: null, correctedAt: null,
+    };
     const saved = await tx.participantEvaluation.upsert({ where: { participantId }, create: { participantId, ...data }, update: data });
     await audit.log(tx, {
       entity: 'participants', entityId: participantId, action: 'penilaian',
@@ -194,14 +243,7 @@ export async function returnForFix(participantId, alasan, user) {
   return get(participantId, user);
 }
 
-async function nextCertificateNumber(tx, date) {
-  const year = Number(date.slice(0, 4));
-  const format = await settings.get('certificate_number_format', tx);
-  const number = await nextCompanySequence(tx, 'SERTIFIKAT', year);
-  const { namaSingkat } = await companies.letterProfile(tx);
-  return format.replaceAll('{nomor4}', String(number).padStart(4, '0')).replaceAll('{nomor}', String(number).padStart(3, '0')).replaceAll('{perusahaan}', namaSingkat)
-    .replaceAll('{bulan_romawi}', ROMAN[Number(date.slice(5, 7)) - 1]).replaceAll('{tahun}', String(year));
-}
+const nextCertificateNumber = (tx, date) => companies.nextOfficialNumber(tx, 'sertifikat', date);
 
 // Bahan sertifikat (template klien). Penanda tangan sertifikat memakai penanda tangan surat bila belum diisi; kontak di
 // kop dari pengaturan hrd_contact. Gambar yang hilang atau rusak dilewati.
@@ -235,6 +277,41 @@ function scoreTable(aspek, kelompok, predicates) {
 
 // HRD memverifikasi: sertifikat PDF terbit setelah PKL selesai, peserta menerima email (dan DBIS bila didukung)
 // berisi tautan status baru untuk mengunduhnya.
+// Koreksi HRD saat finalisasi, sebelum sertifikat terbit (permintaan pengguna 2026-11-10): HRD boleh membetulkan nama,
+// urutan, jumlah, dan nilai kompetensi, nilai unsur kepribadian, serta kompetensi keahlian, tanpa mengembalikan ke Divisi.
+// Nama unsur kepribadian tetap seperti saat dinilai. Status tetap menunggu verifikasi; koreksi tercatat di audit log.
+export async function correct(participantId, body, user) {
+  const item = await getScoped(participantId, user);
+  if (item.statusPenilaian !== 'menunggu_verifikasi') throw new AppError('Koreksi hanya untuk nilai yang menunggu verifikasi.', 409, 'INVALID_STATE');
+  const old = item.evaluation;
+  const kompetensi = body.aspek.filter((a) => a.kelompok === 'kompetensi');
+  const kepribadian = body.aspek.filter((a) => a.kelompok === 'kepribadian');
+  const oldPersonality = old.aspek.filter((a) => a.kelompok === 'kepribadian').map((a) => a.nama);
+  const errors = [];
+  if (!kompetensi.length) errors.push({ field: 'aspek', message: 'Sisakan minimal satu kompetensi.' });
+  if (kompetensi.length > 12) errors.push({ field: 'aspek', message: 'Paling banyak 12 kompetensi.' });
+  const names = kompetensi.map((a) => a.nama.toLowerCase());
+  if (new Set(names).size !== names.length) errors.push({ field: 'aspek', message: 'Nama kompetensi tidak boleh sama.' });
+  if (kepribadian.length !== oldPersonality.length || kepribadian.some((a, i) => a.nama !== oldPersonality[i])) {
+    errors.push({ field: 'aspek', message: `Unsur kepribadian harus tetap: ${oldPersonality.join(', ') || 'tidak ada'}.` });
+  }
+  if (errors.length) throw invalid(errors);
+  const aspek = [...kompetensi, ...kepribadian].map(({ nama, kelompok, nilai }) => ({ nama, kelompok, nilai }));
+  const nilaiAkhir = finalScore(aspek);
+  const kompetensiKeahlian = body.kompetensiKeahlian || skillOf(item);
+  await prisma.$transaction(async (tx) => {
+    await tx.participantEvaluation.update({
+      where: { participantId }, data: { aspek, nilaiAkhir, kompetensiKeahlian, correctedBy: user.id, correctedAt: new Date() },
+    });
+    await audit.log(tx, {
+      entity: 'participants', entityId: participantId, action: 'koreksi_penilaian',
+      oldValue: { aspek: old.aspek, nilaiAkhir: old.nilaiAkhir, kompetensiKeahlian: old.kompetensiKeahlian || skillOf(item) },
+      newValue: { aspek, nilaiAkhir, kompetensiKeahlian }, userId: user.id,
+    });
+  });
+  return get(participantId, user);
+}
+
 export async function verify(participantId, user) {
   const item = await getScoped(participantId, user);
   if (item.statusPenilaian !== 'menunggu_verifikasi') throw new AppError('Hanya nilai yang menunggu verifikasi yang bisa diverifikasi.', 409, 'INVALID_STATE');
@@ -248,7 +325,7 @@ export async function verify(participantId, user) {
     const pdf = await renderCertificatePdf({
       company: await certificateCompany(tx), nomor, tanggal: longDate(date), predikat: item.predikat,
       peserta: {
-        nama: item.nama, nisnNim: item.nisnNim, sekolah: item.school.name, kompetensiKeahlian: skillOf(item),
+        nama: item.nama, nisnNim: item.nisnNim, sekolah: item.school.name, kompetensiKeahlian: item.evaluation.kompetensiKeahlian || skillOf(item),
         mulai: longDate(item.tanggalMasuk), selesai: longDate(item.tanggalSelesai),
       },
       kompetensi: scoreTable(item.evaluation.aspek, 'kompetensi', predicates),

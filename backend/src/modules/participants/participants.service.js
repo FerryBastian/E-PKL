@@ -3,7 +3,8 @@ import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { decrypt, encrypt, maskTail } from '../../utils/crypto.js';
-import { addDays, formatDateLong, fromDateString, toDateString, today } from '../../utils/dates.js';
+import { getCutoffRange } from '../../utils/cutoff.js';
+import { addDays, formatDateLong, fromDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
@@ -16,6 +17,7 @@ import * as references from '../references/references.repository.js';
 import * as settings from '../references/settings.service.js';
 import * as companies from '../companies/companies.service.js';
 import * as repository from './participants.repository.js';
+import { renderStatementPdf } from './statement.pdf.js';
 
 // State machine instruksi 6.3. Nilai adalah pihak yang menjalankan; status lanjutan (A8) disiapkan untuk HRD.
 export const TRANSITIONS = {
@@ -27,7 +29,9 @@ export const TRANSITIONS = {
   mengundurkan_diri: {},
   dikembalikan: {},
 };
-export const DOCUMENT_LABELS = { kartu_pelajar: 'Kartu pelajar atau KTM', kk: 'Kartu Keluarga', ktp: 'KTP', bpjs_tk: 'Kartu BPJS Ketenagakerjaan' };
+export const DOCUMENT_LABELS = {
+  kartu_pelajar: 'Kartu pelajar atau KTM', kk: 'Kartu Keluarga', ktp: 'KTP', bpjs_tk: 'Kartu BPJS Ketenagakerjaan', surat_pernyataan: 'Surat pernyataan bermaterai',
+};
 const WORK_FIELDS = ['tanggalMasuk', 'tanggalSelesai', 'divisionId', 'workshopId'];
 const PERSONAL_FIELDS = ['tempatLahir', 'tanggalLahir', 'alamat', 'phone', 'phoneWali'];
 
@@ -53,6 +57,7 @@ function present(participant, user) {
     id: participant.id, kodePeserta: participant.kodePeserta, nama: participant.nama, status: participant.status,
     school: participant.school, major: participant.major, division: participant.division, workshop: participant.workshop,
     tanggalMasuk: participant.tanggalMasuk, tanggalSelesai: participant.tanggalSelesai, pic: participant.pic,
+    ...('penanggungJawab' in participant ? { penanggungJawab: participant.penanggungJawab } : {}),
   };
   if (!isStaff(user)) return work;
   const { noRekening, nik, ...rest } = participant;
@@ -65,7 +70,19 @@ async function getScoped(id, user, db) {
   return participant;
 }
 
-function listWhere(query, user) {
+// Periode PKL (instruksi 7.6; halaman Data PKL digabung ke Master Data 2026-11-10). "2026" = PKL Berjalan tahun itu,
+// "2026-10" = PKL Kunci periode cut-off Oktober 2026 (hari awal dan akhir dari settings). Keduanya irisan tanggal, jadi
+// peserta yang masuk sebelum rentang atau selesai sesudahnya tetap ikut.
+const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+async function periodRange(periode) {
+  if (!periode) return null;
+  if (periode.length === 4) return { jenis: 'tahun', start: `${periode}-01-01`, end: `${periode}-12-31`, judul: `PKL Berjalan ${periode}` };
+  const [year, month] = periode.split('-').map(Number);
+  const range = getCutoffRange(year, month, await settings.get('cutoff_start_day'), await settings.get('cutoff_end_day'));
+  return { jenis: 'cutoff', ...range, judul: `PKL Kunci periode ${MONTHS[month - 1]} ${year}` };
+}
+
+function listWhere(query, user, range = null) {
   const where = {};
   if (user.role === 'divisi') where.divisionId = user.divisionId;
   else if (query.divisionId) where.divisionId = query.divisionId;
@@ -99,6 +116,7 @@ function listWhere(query, user) {
   if (query.tanggalMasuk) where.tanggalMasuk = fromDateString(query.tanggalMasuk);
   if (query.asal) where.importedAt = query.asal === 'impor' ? { not: null } : null;
   if (query.tahap) Object.assign(where, stageWhere(query.tahap));
+  if (range) where.AND = [{ tanggalMasuk: { lte: fromDateString(range.end) } }, { tanggalSelesai: { gte: fromDateString(range.start) } }];
   return where;
 }
 
@@ -124,12 +142,15 @@ export async function stages(query, user) {
 }
 
 export async function list(query, user) {
-  const where = listWhere(query, user);
+  const range = await periodRange(query.periode);
+  const where = listWhere(query, user, range);
   const [[items, total], counts] = await Promise.all([
-    repository.findMany(where, toPrismaPage(query)),
+    // Nama dan id sebagai pengurut kedua, supaya peserta bertanggal sama tidak berpindah antarhalaman.
+    repository.findMany(where, { ...toPrismaPage(query), orderBy: [toPrismaPage(query).orderBy, { nama: 'asc' }, { id: 'asc' }] }),
     statusCounts(prisma.participant, { deletedAt: null, ...where }),
   ]);
-  return { items: items.map((p) => (isStaff(user) ? p : present(p, user))), meta: { ...pageMeta(query, total), statusCounts: counts } };
+  const meta = { ...pageMeta(query, total), statusCounts: counts, ...(range ? { periode: range } : {}) };
+  return { items: items.map((p) => (isStaff(user) ? p : present(p, user))), meta };
 }
 
 // Unduhan Excel Master Data (review klien butir 1): semua status, dengan filter yang sama seperti daftar di halaman.
@@ -139,8 +160,9 @@ const STATUS_LABELS = {
   menunggu_data: 'Menunggu Data', data_lengkap: 'Data Lengkap', siap_mulai: 'Siap Mulai', aktif: 'Aktif', selesai: 'Selesai',
   mengundurkan_diri: 'Mengundurkan Diri', dikembalikan: 'Dikembalikan',
 };
-async function describeFilters(query) {
+async function describeFilters(query, range) {
   const parts = [];
+  if (range) parts.push(`${range.judul} (${formatDateLong(range.start)} sampai ${formatDateLong(range.end)})`);
   if (query.status) parts.push(`status ${STATUS_LABELS[query.status]}`);
   if (query.divisionId) parts.push(`divisi ${(await prisma.division.findFirst({ where: { id: query.divisionId }, select: { name: true } }))?.name ?? query.divisionId}`);
   if (query.workshopId) parts.push(`workshop ${(await prisma.workshop.findUnique({ where: { id: query.workshopId }, select: { name: true } }))?.name ?? query.workshopId}`);
@@ -156,45 +178,14 @@ async function describeFilters(query) {
 }
 
 export async function exportRows(query, user) {
-  const rows = (await repository.findForExport(listWhere(query, user)))
+  const range = await periodRange(query.periode);
+  const rows = (await repository.findForExport(listWhere(query, user, range)))
     .map((p) => ({ ...p, nik: decrypt(p.nik), noRekening: decrypt(p.noRekening) }));
-  const filters = await describeFilters(query);
+  const filters = await describeFilters(query, range);
   await audit.log(prisma, {
     entity: 'participants', action: 'export', newValue: { format: 'xlsx', filter: filters || null, jumlah: rows.length }, userId: user.id,
   });
-  return { rows, filters };
-}
-
-const READY = ['siap_mulai', 'aktif', 'selesai'];
-
-// Master Data per angkatan: satu kelompok per tanggal masuk. Angkatan yang belum masuk di atas, paling dekat lebih dulu,
-// karena data dan dokumen harus lengkap sebelum hari pertama; angkatan yang sudah masuk di bawah, terbaru lebih dulu.
-// Jumlah per status mengabaikan filter status supaya kepala kelompok selalu menunjukkan kesiapan seluruh angkatan.
-export async function groups(query, user) {
-  const where = listWhere(query, user);
-  const rest = { ...where };
-  delete rest.status;
-  const rows = await repository.findGroupRows(rest);
-  const now = today();
-  const byDate = new Map();
-  const counts = {};
-  for (const row of rows) {
-    const date = toDateString(row.tanggalMasuk);
-    const group = byDate.get(date) ?? { tanggalMasuk: date, total: 0, statusCounts: {}, dokumenMenunggu: 0, belumSiap: 0 };
-    group.statusCounts[row.status] = (group.statusCounts[row.status] ?? 0) + 1;
-    counts[row.status] = (counts[row.status] ?? 0) + 1;
-    if (!query.status || row.status === query.status) group.total += 1;
-    if (row.documents.length) group.dokumenMenunggu += 1;
-    if (!READY.includes(row.status) && !['mengundurkan_diri', 'dikembalikan'].includes(row.status)) group.belumSiap += 1;
-    byDate.set(date, group);
-  }
-  const sorted = [...byDate.values()].filter((g) => g.total > 0).sort((a, b) => {
-    const aUpcoming = a.tanggalMasuk >= now;
-    if (aUpcoming !== (b.tanggalMasuk >= now)) return aUpcoming ? -1 : 1;
-    return aUpcoming ? a.tanggalMasuk.localeCompare(b.tanggalMasuk) : b.tanggalMasuk.localeCompare(a.tanggalMasuk);
-  });
-  const items = sorted.slice((query.page - 1) * query.limit, query.page * query.limit);
-  return { items, meta: { ...pageMeta(query, sorted.length), statusCounts: counts } };
+  return { rows, filters, range };
 }
 
 export const get = async (id, user) => present(await getScoped(id, user), user);
@@ -252,6 +243,8 @@ export async function missingForComplete(participant) {
   if (!participant.bankName || !participant.noRekening || !participant.namaPemilikRekening || !participant.hubunganPemilik) missing.push('data rekening');
   for (const type of wajib) {
     const doc = participant.documents.find((d) => d.type === type);
+    // Peserta impor yang sheet-nya mencatat surat pernyataan kertas sudah diserahkan tidak perlu unggah ulang.
+    if (type === 'surat_pernyataan' && participant.suratPernyataan === true) continue;
     if (doc?.status !== 'terverifikasi') missing.push(`${DOCUMENT_LABELS[type]} terverifikasi`);
   }
   return missing;
@@ -335,6 +328,8 @@ export async function getForm(rawToken) {
       tempatLahir: participant.tempatLahir, tanggalLahir: participant.tanggalLahir, alamat: participant.alamat, phone: participant.phone, phoneWali: participant.phoneWali,
       bankName: participant.bankName, namaPemilikRekening: participant.namaPemilikRekening, hubunganPemilik: participant.hubunganPemilik,
       noRekeningTersimpan: maskTail(decrypt(participant.noRekening)),
+      namaOrangTua: participant.namaOrangTua, pekerjaanOrangTua: participant.pekerjaanOrangTua,
+      butuhUangSaku: yesNo(participant.butuhUangSaku), alasanUangSaku: participant.alasanUangSaku,
     },
     documents: documentTypes.map(({ type, required }) => {
       const doc = participant.documents.find((d) => d.type === type);
@@ -362,13 +357,18 @@ export async function submitForm(rawToken, body, uploads = {}) {
   if (isMinor && !body.persetujuanWali) details.push({ field: 'persetujuanWali', message: 'Peserta di bawah 18 tahun wajib menyatakan persetujuan orang tua atau wali.' });
 
   const { wajib, opsional } = await settings.get('participant_documents');
+  const hasDocument = (type) => Boolean(uploads[type]) || participant.documents.some((d) => d.type === type && d.status !== 'ditolak');
   for (const type of wajib) {
+    // Surat pernyataan boleh menyusul: penandatanganan bersama orang tua dan guru pembimbing bisa butuh beberapa hari.
+    if (type === STATEMENT) continue;
     const existing = participant.documents.find((d) => d.type === type);
     if (!uploads[type] && (!existing || existing.status === 'ditolak')) {
       details.push({ field: `dokumen.${type}`, message: existing ? `${DOCUMENT_LABELS[type]} ditolak HRD. Unggah ulang dokumen yang benar.` : `Unggah ${DOCUMENT_LABELS[type]}.` });
     }
   }
   if (details.length) throw invalid(details);
+
+  const statementPending = wajib.includes(STATEMENT) && !hasDocument(STATEMENT);
 
   // File disimpan setelah semua isian lolos validasi; tipe dan ukuran diperiksa oleh files.store.
   const savedFiles = {};
@@ -384,22 +384,28 @@ export async function submitForm(rawToken, body, uploads = {}) {
   await prisma.$transaction(async (tx) => {
     const fresh = await authRepository.findSecureToken(stored.tokenHash, 'data_diri', tx);
     if (fresh.usedAt) throw new AppError('Tautan ini sudah dipakai. Minta tautan baru ke HRD bila perlu mengubah data.', 409, 'TOKEN_INVALID');
-    await authRepository.markSecureTokenUsed(stored.id, tx);
+    // Selama surat pernyataan wajib belum diunggah, tautan tetap berlaku supaya siswa bisa kembali mengunggahnya.
+    if (!statementPending) await authRepository.markSecureTokenUsed(stored.id, tx);
     const data = {
       tempatLahir: body.tempatLahir, tanggalLahir: body.tanggalLahir, alamat: body.alamat, phone: body.phone, phoneWali: body.phoneWali || null,
       bankName: bank, namaPemilikRekening: body.namaPemilikRekening, hubunganPemilik: body.hubunganPemilik, isMinor,
       persetujuanWaliAt: isMinor ? new Date() : null,
       emailVerifiedAt: participant.emailVerifiedAt ?? new Date(),
+      namaOrangTua: body.namaOrangTua, pekerjaanOrangTua: body.pekerjaanOrangTua,
+      butuhUangSaku: body.butuhUangSaku === 'ya', alasanUangSaku: body.alasanUangSaku || null,
     };
     if (body.noRekening) data.noRekening = encrypt(body.noRekening);
     await repository.update(participant.id, data, tx);
     for (const [type, file] of Object.entries(savedFiles)) await repository.upsertDocument(participant.id, type, file.id, tx);
     await audit.log(tx, {
       entity: 'participants', entityId: participant.id, action: 'data_diri',
-      newValue: { ...Object.fromEntries(PERSONAL_FIELDS.map((f) => [f, data[f] ?? null])), bankName: bank, noRekening: body.noRekening ? maskTail(body.noRekening) : 'tidak diubah', persetujuanWali: isMinor, dokumen: Object.keys(savedFiles) },
+      newValue: {
+        ...Object.fromEntries(PERSONAL_FIELDS.map((f) => [f, data[f] ?? null])), bankName: bank, noRekening: body.noRekening ? maskTail(body.noRekening) : 'tidak diubah',
+        persetujuanWali: isMinor, butuhUangSaku: data.butuhUangSaku, dokumen: Object.keys(savedFiles), menungguSuratPernyataan: statementPending,
+      },
     });
   });
-  return { kodePeserta: participant.kodePeserta };
+  return { kodePeserta: participant.kodePeserta, menungguSuratPernyataan: statementPending };
 }
 
 // Siap Mulai otomatis bila Data Lengkap, hadir pembekalan, dan DBIS aktif (asumsi instruksi Fase 6).
@@ -463,3 +469,58 @@ export async function endParticipation(id, { status, jenis, alasan }, user) {
   });
   return get(id, user);
 }
+
+// Surat pernyataan PKL (review klien butir 7): PDF terisi data siswa untuk ditandatangani di atas materai bersama
+// orang tua/wali dan guru pembimbing, lalu scan-nya diunggah sebagai dokumen `surat_pernyataan`.
+const STATEMENT = 'surat_pernyataan';
+const yesNo = (value) => (value === true ? 'ya' : value === false ? 'tidak' : null);
+
+async function statementPdf(participant, isian) {
+  const company = await prisma.company.findUnique({ where: { id: participant.companyId }, select: { nama: true, kota: true, kodeFormulirPernyataan: true } });
+  const butuh = isian.butuhUangSaku ?? yesNo(participant.butuhUangSaku);
+  return renderStatementPdf({
+    company: { name: company?.nama ?? '', kota: company?.kota ?? '', formCode: company?.kodeFormulirPernyataan ?? null },
+    peserta: {
+      nama: participant.nama, kodePeserta: participant.kodePeserta, sekolah: participant.school.name,
+      tempatLahir: isian.tempatLahir ?? participant.tempatLahir,
+      tanggalLahir: (isian.tanggalLahir ?? participant.tanggalLahir) ? formatDateLong(isian.tanggalLahir ?? participant.tanggalLahir) : null,
+      alamat: isian.alamat ?? participant.alamat,
+      namaOrangTua: isian.namaOrangTua ?? participant.namaOrangTua, pekerjaanOrangTua: isian.pekerjaanOrangTua ?? participant.pekerjaanOrangTua,
+      butuhUangSaku: butuh === 'ya' ? true : butuh === 'tidak' ? false : null,
+      alasanUangSaku: isian.alasanUangSaku ?? participant.alasanUangSaku,
+      periode: `${formatDateLong(participant.tanggalMasuk)} sampai ${formatDateLong(participant.tanggalSelesai)}`,
+    },
+  });
+}
+
+// Dari form data diri: memakai isian yang sedang diketik, jadi tautan tidak terpakai dan belum ada yang disimpan.
+export async function previewStatement(rawToken, body) {
+  const { participant } = await participantFromToken(rawToken);
+  return { kodePeserta: participant.kodePeserta, buffer: await statementPdf(participant, body) };
+}
+
+// Untuk HRD: dari data tersimpan, mis. untuk dicetakkan bagi peserta yang mengisi di kertas.
+export async function statementForStaff(id, user) {
+  const participant = await getScoped(id, user);
+  return { kodePeserta: participant.kodePeserta, buffer: await statementPdf(participant, {}) };
+}
+
+// HRD mengunggah dokumen atas nama peserta (mis. scan surat pernyataan peserta lama). Dokumen dari HRD langsung
+// terverifikasi; dokumen lama dengan jenis yang sama diganti dan tercatat di audit log.
+export async function uploadDocument(id, type, upload, user) {
+  if (!upload) throw invalid([{ field: 'file', message: 'Pilih file yang akan diunggah.' }]);
+  await getScoped(id, user);
+  let file;
+  try {
+    file = await files.store({ buffer: upload.buffer, originalName: upload.originalname, category: 'dokumen_peserta' });
+  } catch (error) {
+    throw invalid([{ field: 'file', message: error.message }]);
+  }
+  await prisma.$transaction(async (tx) => {
+    const document = await repository.upsertDocument(id, type, file.id, tx);
+    await repository.updateDocument(document.id, { status: 'terverifikasi', verifiedBy: user.id, verifiedAt: new Date(), note: null }, tx);
+    await audit.log(tx, { entity: 'participant_documents', entityId: document.id, action: 'unggah_hrd', newValue: { participantId: id, type }, userId: user.id });
+  });
+  return get(id, user);
+}
+

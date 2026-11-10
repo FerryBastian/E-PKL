@@ -20,6 +20,15 @@ router.get('/pending-validations', authorize('admin', 'hrd'), asyncHandler(async
 }));
 router.post('/recap/:periode/validate', authorize('admin', 'hrd'), validate({ params: schema.periodeParams }),
   asyncHandler(async (req, res) => success(res, await service.validatePeriode(req.params.periode, req.user), 'Rekap worktime periode ini divalidasi.')));
+router.get('/recap/:periode/uang-saku', authorize('admin', 'hrd'), validate({ params: schema.periodeParams }), asyncHandler(async (req, res) => {
+  const { periode, buffer } = await service.allowanceFile(req.params.periode, req.user);
+  res.set({
+    'Cache-Control': 'private, no-store',
+    'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition': `attachment; filename="Uang-saku-${periode}.xlsx"`,
+  });
+  res.send(buffer);
+}));
 router.get('/participants/:id', authorize('admin', 'hrd', 'divisi'), validate({ params: schema.idParams, query: schema.activityQuery }),
   asyncHandler(async (req, res) => success(res, await service.activityForStaff(req.params.id, req.validatedQuery, req.user))));
 export default router;

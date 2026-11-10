@@ -75,7 +75,7 @@ export async function apiList(path, options) {
 export const apiStream = (path, signal) => request(path, { raw: true, signal });
 
 // Unduhan file terproteksi butuh header Authorization, jadi tidak bisa lewat tautan <a href> biasa.
-export async function apiBlob(path) {
-  const response = await request(path, { raw: true });
+export async function apiBlob(path, options = {}) {
+  const response = await request(path, { ...options, raw: true });
   return response.blob();
 }

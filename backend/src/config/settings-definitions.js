@@ -1,7 +1,7 @@
 import { z } from './zod.js';
 
 const day = z.number().int().min(1).max(31);
-const documentType = z.enum(['kartu_pelajar', 'kk', 'ktp', 'bpjs_tk']);
+const documentType = z.enum(['kartu_pelajar', 'kk', 'ktp', 'bpjs_tk', 'surat_pernyataan']);
 
 // Satu-satunya daftar kunci settings. Seed mengisi nilai awal dari sini, dan PATCH hanya menerima kunci yang ada di sini.
 export const settingDefinitions = {
@@ -18,7 +18,7 @@ export const settingDefinitions = {
     schema: z.array(z.number().int().min(1).max(365)).min(1).max(5),
   },
   participant_documents: {
-    value: { wajib: ['kartu_pelajar', 'kk'], opsional: ['ktp', 'bpjs_tk'] },
+    value: { wajib: ['kartu_pelajar', 'kk', 'surat_pernyataan'], opsional: ['ktp', 'bpjs_tk'] },
     description: 'Dokumen peserta yang wajib dan opsional.',
     schema: z.object({ wajib: z.array(documentType), opsional: z.array(documentType) }),
   },
@@ -53,11 +53,6 @@ export const settingDefinitions = {
     description: 'Masa berlaku tautan cek status pengajuan untuk siswa (hari).',
     schema: z.number().int().min(7).max(730),
   },
-  letter_number_format: {
-    value: '{nomor}/{jenis}/PKL-HRD/{bulan_romawi}/{tahun}',
-    description: 'Format nomor surat. {nomor} urutan 3 digit per perusahaan, {perusahaan} nama singkat perusahaan, {jenis} kode jenis surat (BLS, PMH, KET, PGB, PGL, PBH, PPJ), {bulan_romawi}, {tahun}. Tanpa {jenis}, semua jenis memakai satu urutan. Sementara, sampai HRD menetapkan format resmi (A17).',
-    schema: z.string().trim().min(5).max(80).refine((value) => value.includes('{nomor}'), { message: 'Format wajib memuat {nomor}.' }),
-  },
   evaluation_aspects: {
     value: ['Keterampilan teknis', 'Ketelitian dan mutu kerja', 'Inisiatif', 'Keselamatan kerja (K3)'],
     description: 'Kompetensi umum yang dinilai Divisi (skala 0–100) bila divisi atau workshop peserta belum punya kompetensi sendiri.',
@@ -81,10 +76,10 @@ export const settingDefinitions = {
       .refine((list) => list.every((line) => Number(line.split(/\s+/)[0]) <= 100), { message: 'Nilai minimal paling besar 100.' })
       .refine((list) => new Set(list.map((line) => Number(line.split(/\s+/)[0]))).size === list.length, { message: 'Nilai minimal tidak boleh sama.' }),
   },
-  certificate_number_format: {
-    value: '13.{nomor4}/{perusahaan}/{bulan_romawi}/{tahun}',
-    description: 'Format nomor sertifikat PKL. {nomor} urutan 3 digit atau {nomor4} urutan 4 digit per perusahaan per tahun, {perusahaan} nama singkat perusahaan, {bulan_romawi}, {tahun}.',
-    schema: z.string().trim().min(5).max(80).refine((value) => value.includes('{nomor}') || value.includes('{nomor4}'), { message: 'Format wajib memuat {nomor} atau {nomor4}.' }),
+  uang_saku_maksimal: {
+    value: 600000,
+    description: 'Uang saku maksimal per periode cut-off (rupiah). Uang saku peserta = total worktime peserta ÷ worktime periode × nilai ini.',
+    schema: z.number().int().min(0).max(100000000),
   },
   data_form_ttl_days: {
     value: 14,

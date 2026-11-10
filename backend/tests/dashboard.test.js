@@ -64,6 +64,9 @@ describe('ringkasan dashboard', () => {
     await ctx.document(tunggu1.id, 'kk', 'ditolak');
     await ctx.document(tunggu2.id, 'kartu_pelajar', 'terverifikasi');
     await ctx.document(tunggu2.id, 'kk', 'terverifikasi');
+    // Surat pernyataan juga dokumen wajib (review klien butir 7).
+    await ctx.document(tunggu1.id, 'surat_pernyataan', 'diunggah');
+    await ctx.document(tunggu2.id, 'surat_pernyataan', 'terverifikasi');
 
     await createMou(ctx.school.id, { tanggalMulai: addDays(T, -300), tanggalBerakhir: addDays(T, 45), nomor: 'MOU/45' });
     await createMou((await createSchool()).id, { tanggalMulai: addDays(T, -300), tanggalBerakhir: addDays(T, 200), nomor: 'MOU/200' });

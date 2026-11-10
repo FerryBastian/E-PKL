@@ -14,3 +14,11 @@ export function scheduledMinutes(from, to) {
   for (let date = from; date <= to; date = addDays(date, 1)) total += scheduleOf(date)?.worktimeMenit ?? 0;
   return total;
 }
+
+// Uang saku (review klien butir 16): total worktime peserta dibagi worktime periode, dikali uang saku maksimal.
+// Tidak dibulatkan ke ribuan atau ratusan (keputusan pengguna), hanya disimpan sampai sen.
+export function uangSaku(totalMenit, worktimePeriodeMenit, maksimal) {
+  if (!worktimePeriodeMenit) return 0;
+  return Math.round((totalMenit * maksimal * 100) / worktimePeriodeMenit) / 100;
+}
+

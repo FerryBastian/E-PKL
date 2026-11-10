@@ -16,7 +16,7 @@ export async function resetDb() {
   const list = tables.map(({ tablename }) => `"${tablename}"`).join(', ');
   await prisma.$executeRawUnsafe(`TRUNCATE ${list} RESTART IDENTITY CASCADE`);
   // Isian sertifikat dan gambar yang diubah test dikembalikan; id gambar menunjuk ke tabel files yang baru dikosongkan.
-  await prisma.$executeRawUnsafe(`UPDATE "companies" SET "logo_file_id" = NULL, "cap_file_id" = NULL, "tanda_tangan_file_id" = NULL,
+  await prisma.$executeRawUnsafe(`UPDATE "companies" SET "logo_file_id" = NULL, "cap_file_id" = NULL, "tanda_tangan_file_id" = NULL, "kop_file_id" = NULL,
     "penanda_tangan_sertifikat" = NULL, "jabatan_penanda_tangan_sertifikat" = NULL, "kode_formulir_sertifikat" = NULL`);
 }
 

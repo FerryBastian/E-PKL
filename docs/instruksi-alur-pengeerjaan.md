@@ -33,7 +33,7 @@
 5. Surat balasan otomatis dan fitur surat-menyurat
 6. Master Data PKL (data diri, rekening, dokumen) dan verifikasi HRD
 7. Undangan pembekalan, ubah atau hapus sesi selama kehadiran belum dicatat, pencatatan kehadiran, dan status aktivasi DBIS
-8. Data PKL Berjalan dan Data PKL Kunci (tampilan turunan dari Master Data), plus periode cut-off
+8. Data PKL Berjalan dan Data PKL Kunci sebagai saringan Periode PKL di halaman Master Data (digabung 2026-11-10), plus periode cut-off
 9. Pengingat otomatis (kebutuhan rutin dan penilaian H-30, MOU hampir habis)
 10. Dashboard monitoring, audit log, dan monitoring notifikasi
 
@@ -43,14 +43,15 @@
 |---|---|
 | Pencatatan absensi, izin, dan lost time harian | Ada di DBIS. E-PKL **menampilkannya** (Monitoring siswa untuk instansi; Rekap absensi untuk HRD dan Divisi) dan HRD **memvalidasi** rekap worktime per periode cut-off (bagian 8) |
 | Penilaian berkala oleh pembimbing | Ada di DBIS, hanya ditampilkan. **Nilai akhir** diisi Divisi di E-PKL (workflow bagian 11) |
-| Surat pernyataan digital | Ada di DBIS |
 | Chat HR untuk siswa | Ada di DBIS. Akun instansi tidak masuk DBIS, jadi chat instansi dengan HRD ada di E-PKL (menu Chat HRD, keputusan pengguna 2026-11-03) |
-| Perhitungan dan pembayaran uang saku, pemotongan e-meterai | Belum ada aturan dan tarif **[DITUNDA]** |
+| Pembayaran uang saku | Di DBIS (Tutup Buku). E-PKL hanya menghitung (lihat **Uang saku** di bawah); pengiriman otomatis ke DBIS menunggu spesifikasi API-nya |
 | Pesan siswa ke layanan HRD | Lewat DBIS (keputusan pengguna 2026-11-02). Laporan pelanggaran dan nurturing kini dibangun di E-PKL (keputusan pengguna 2026-11-09, lihat bagian 7.7) |
 
 **Ditambahkan 2026-11-02 setelah pencocokan peran dengan dokumen workflow (keputusan pengguna):**
 - **Penilaian akhir dan sertifikat**: Divisi mengisi nilai, dengan pengingat H-30 dan setelah tanggal selesai. HRD memverifikasi atau mengembalikan, sertifikat PDF terbit, dan siswa mengunduhnya lewat tautan status.
 - **Rekap absensi dan worktime**: per periode cut-off 26–25 dengan kode workflow. Worktime Senin–Jumat 7 jam dan Sabtu 5 jam, total = worktime − lost time. HRD memvalidasi rekapnya.
+- **Surat pernyataan PKL** (review klien butir 7, keputusan pengguna 2026-11-10: DBIS khusus karyawan, E-PKL untuk PKL dan magang): di form data diri siswa mengisi nama dan pekerjaan orang tua/wali serta pilihan uang saku, mengunduh PDF surat pernyataan terisi (template klien), menandatanganinya di atas materai 10.000 bersama orang tua/wali dan guru pembimbing, lalu mengunggah scan-nya sebagai dokumen wajib `surat_pernyataan`. Data diri boleh dikirim lebih dulu; tautan tetap berlaku sampai scan diunggah. HRD memverifikasinya seperti dokumen lain dan bisa mengunduh surat terisi serta mengunggah scan atas nama peserta (langsung terverifikasi). Peserta impor yang sheet-nya mencatat surat pernyataan sudah diserahkan tidak perlu unggah ulang. Pilihan uang saku hanya keterangan bagi HRD.
+- **Uang saku** (rumus klien, review 2026-11-10): total worktime peserta ÷ worktime periode × uang saku maksimal (`settings.uang_saku_maksimal`, bawaan Rp600.000). Worktime periode = worktime terjadwal seluruh periode cut-off, jadi peserta yang masuk atau selesai di tengah periode mendapat bagian proporsional. Nominal sampai sen tanpa pembulatan lain dan tanpa potongan, disimpan saat HRD memvalidasi rekap, dan diunduh sebagai Excel untuk diinput ke Tutup Buku DBIS. Hanya HRD dan admin yang melihat nominalnya.
 - **Rolling dan perbantuan**: disetujui Divisi tertuju lalu HRD; rolling mengubah penempatan pada tanggal efektif.
 - **Pengaturan sistem**: dikelola administrator. Template surat ditanam di kode mengikuti template klien dan tidak diatur dari aplikasi (keputusan pengguna 2026-11-09).
 
@@ -103,7 +104,6 @@ backend/
       participants/    # Master Data PKL, dokumen, rekening
       orientations/    # pembekalan, aktivasi DBIS
       letters/         # template, nomor surat, generate, perpanjangan
-      reports/         # PKL Berjalan, PKL Kunci, export
       notifications/   # outbox, channel email + DBIS + WhatsApp (GOWA)
       dbis/            # adapter integrasi DBIS
       dashboard/
@@ -176,7 +176,7 @@ Pola per modul backend: `routes -> controller -> service -> repository`. Aturan 
 |---|---|---|
 | `admin` | Akun | Kelola pengguna, peran, parameter (settings), lihat audit log |
 | `hrd` | Akun | Review kuota, seleksi, penempatan, master data, pembekalan, nurturing (panggil siswa dan catat hasil), MOU, surat, monitoring |
-| `divisi` | Akun | Ajukan kebutuhan, lihat peserta divisinya sendiri di menu **Peserta divisi** (per tahap: segera selesai, sedang PKL, akan masuk, sudah selesai; hanya data kerja), ajukan dan setujui perpanjangan, usulkan rolling/perbantuan, laporkan pelanggaran untuk nurturing, isi nilai akhir. Data PKL (laporan Berjalan/Kunci) hanya untuk HRD dan admin (keputusan pengguna 2026-11-03) |
+| `divisi` | Akun | Ajukan kebutuhan, lihat peserta divisinya sendiri di menu **Peserta divisi** (per tahap: segera selesai, sedang PKL, akan masuk, sudah selesai; hanya data kerja), ajukan dan setujui perpanjangan, usulkan rolling/perbantuan, laporkan pelanggaran untuk nurturing, isi nilai akhir, atur kompetensi penilaian divisinya dan workshop-nya. Master Data beserta saringan PKL Berjalan/Kunci hanya untuk HRD dan admin (keputusan pengguna 2026-11-03) |
 | `pemohon` | Akun perwakilan instansi lewat **Masuk dengan Google** (atau email dan kata sandi), tanpa persetujuan HRD, lalu mengisi **identitas instansi** sekali | Guru, BKK, atau bagian kerja sama. Sebelum memakai aplikasi wajib menautkan akun ke satu sekolah/kampus (dicari dari sumber data sekolah/kampus atau diisi manual). Mendaftarkan siswa dari instansinya ke lowongan (banyak siswa, satu surat resmi). Mengunggah MOU instansinya untuk divalidasi HRD (halaman Identitas instansi). Semua akun dari instansi yang sama melihat seluruh pengajuan instansi itu di menu Pengajuan PKL, yang sekaligus memuat tab Lowongan dibuka untuk mendaftarkan siswa, dan memantau siswanya yang sedang atau sudah PKL di menu **Monitoring siswa** (absensi, izin, lost time, dan penilaian dari DBIS). Bertanya atau memberi kabar ke HRD lewat menu **Chat HRD** |
 
 Aturan:
@@ -204,7 +204,7 @@ Gunakan `id` (`Int @default(autoincrement())`), `created_at`, `updated_at`, dan 
 | Tabel | Kolom pokok |
 |---|---|
 | `users` | name, email (unik), password_hash, role, division_id?, workshop_id? (workshop tempat PIC Divisi bekerja, harus di divisinya), school_id?, is_active, email_verified_at |
-| `divisions` | name, is_active, aspek_penilaian (JSON daftar kompetensi khusus divisi, boleh kosong), kompetensi_keahlian (judul daftar nilai sertifikat, boleh kosong) |
+| `divisions` | name, is_active, aspek_penilaian (JSON daftar kompetensi khusus divisi, boleh kosong; diatur akun Divisi untuk divisinya sendiri atau HRD/admin, sejak 2026-11-10), kompetensi_keahlian (judul daftar nilai sertifikat, boleh kosong) |
 | `workshops` | division_id, name, is_active, aspek_penilaian (JSON kompetensi khusus workshop, boleh kosong = ikut divisi), kompetensi_keahlian (boleh kosong = ikut divisi) |
 | `majors` | name |
 | `schools` | name, type (SMK/SMA/Universitas/dll), address, contact_name, contact_email, contact_phone |
@@ -256,7 +256,7 @@ Status `aktif` dianggap valid hanya jika hari ini berada di antara `tanggal_mula
 | `orientation_sessions` | tanggal, waktu, lokasi, kontak_hrd, catatan |
 | `orientation_attendees` | session_id, participant_id, kehadiran (`diundang`/`hadir`/`tidak_hadir`), dbis_status (`belum`/`aktif`), dbis_activated_at |
 
-| `participant_evaluations` | participant_id (unik), aspek (JSON nama, kelompok `kompetensi` atau `kepribadian`, dan nilai 0–100; kompetensi mengikuti workshop, divisi, atau `settings.evaluation_aspects`, kepribadian mengikuti `settings.evaluation_personality`), nilai_akhir (rata-rata dari rata-rata kedua kelompok), catatan, status (`menunggu_verifikasi`/`perlu_perbaikan`/`siap_diunduh`; tanpa baris = Belum Dinilai), evaluated_by/at, review_note, verified_by/at, certificate_number (unik), certificate_file_id |
+| `participant_evaluations` | participant_id (unik), aspek (JSON nama, kelompok `kompetensi` atau `kepribadian`, dan nilai 0–100; kompetensi mengikuti workshop, divisi, atau `settings.evaluation_aspects`, kepribadian mengikuti `settings.evaluation_personality`), nilai_akhir (rata-rata dari rata-rata kedua kelompok), catatan, status (`menunggu_verifikasi`/`perlu_perbaikan`/`siap_diunduh`; tanpa baris = Belum Dinilai), evaluated_by/at, review_note, verified_by/at, certificate_number (unik), certificate_file_id, kompetensi_keahlian (disalin saat Divisi menilai, judul daftar nilai sertifikat), corrected_by/at (koreksi HRD terakhir sebelum sertifikat terbit: nama, urutan, jumlah, dan nilai kompetensi, nilai kepribadian, kompetensi keahlian; sejak 2026-11-10) |
 | `worktime_validations` | periode (`YYYY-MM`, unik), dari, sampai, totals (JSON per peserta: worktime, lost time, total dalam menit), validated_by/at. Hanya total yang disimpan; absensi harian tetap di DBIS |
 | `message_threads` | school_id (unik: satu chat per instansi), status (`menunggu_hrd`/`ditangani`), last_message_at, handled_at/by (ditandai ditangani tanpa membalas), hrd_read_at, instansi_read_at (waktu pesan terakhir yang sudah diterima tiap pihak), admin_read_at (hanya untuk penanda admin) |
 | `messages` | thread_id, author_id, isi (kosong bila hanya berisi file atau sudah dihapus), file_id, created_at, deleted_at. Pesan tidak bisa diubah; pengirim bisa menghapusnya dan barisnya tetap ada sebagai tanda Pesan dihapus |
@@ -405,7 +405,7 @@ SELECT * FROM participants
 WHERE tanggal_masuk <= $2 AND tanggal_selesai >= $1;
 ```
 
-Kolom tampilan: nama, asal sekolah, tanggal masuk, tanggal selesai, divisi, workshop, status. Sediakan filter (periode, sekolah, divisi, workshop, jurusan, status) dan export CSV/XLSX. Rekap worktime dan lost time tidak ada di sini (data dari DBIS).
+Sejak 2026-11-10 keduanya bukan halaman tersendiri (keputusan pengguna: data PKL cukup satu halaman). Halaman Master Data punya saringan **Periode PKL**: Semua (semua waktu), Tahunan (PKL Berjalan, query `periode=YYYY`), atau Cut-off (PKL Kunci, query `periode=YYYY-MM`). Saringan ini bisa digabung dengan status, divisi, workshop, sekolah, jurusan, dan pencarian, dan `meta.periode` membawa rentang serta judulnya. Unduhan Excel Master Data mengikuti saringan yang sama; dengan periode, judulnya "Data PKL Kunci periode …" atau "Data PKL Berjalan …". Unduhan CSV tersendiri tidak ada lagi. Alamat lama `/laporan` dialihkan ke Master Data dengan saringan periodenya. Rekap worktime dan lost time tidak ada di sini (data dari DBIS).
 
 ### 7.6a Pengingat otomatis (cron harian)
 
@@ -603,9 +603,9 @@ Kerjakan berurutan. Setiap fase dianggap selesai jika kriteria "Selesai bila" te
 
 ### Fase 7: Monitoring Data, Pengingat, dan Surat Lanjutan
 
-**Backend:** halaman/endpoint Data PKL Berjalan dan Data PKL Kunci (7.5 dan 7.6) beserta export. Job harian: ubah status `aktif`/`selesai`, pengingat H-30 kebutuhan rutin (7.6a). Surat lain: permohonan perusahaan ke sekolah, pengembalian, keterangan pelaksanaan PKL, perpanjangan (`extension_requests` dengan persetujuan Divisi dan HRD, lalu `tanggal_selesai` diperbarui dengan audit).
+**Backend:** Data PKL Berjalan dan Data PKL Kunci (7.5 dan 7.6) beserta export (sejak 2026-11-10 menjadi saringan `periode` di `GET /participants` dan `/participants/export`). Job harian: ubah status `aktif`/`selesai`, pengingat H-30 kebutuhan rutin (7.6a). Surat lain: permohonan perusahaan ke sekolah, pengembalian, keterangan pelaksanaan PKL, perpanjangan (`extension_requests` dengan persetujuan Divisi dan HRD, lalu `tanggal_selesai` diperbarui dengan audit).
 
-**Frontend:** tabel PKL Berjalan dan PKL Kunci dengan filter dan export, formulir perpanjangan, daftar surat.
+**Frontend:** PKL Berjalan dan PKL Kunci dengan filter dan export (sejak 2026-11-10 saringan Periode PKL di Master Data), formulir perpanjangan, daftar surat.
 
 **Selesai bila:** unit test cut-off lulus, pengingat H-30 tidak mengirim ganda, perpanjangan mengubah tanggal selesai dan tercatat di audit log.
 
@@ -621,7 +621,7 @@ Jangan dikerjakan sebelum ada keputusan:
 
 - **Sertifikat:** apakah diterbitkan di sistem ini dan bagaimana nilai dari DBIS masuk (API atau input manual HRD).
 - **Rolling dan perbantuan:** menunggu update client. Saran awal: alur terpisah dari kebutuhan, dengan tabel riwayat penempatan (`placement_history`) dan persetujuan Divisi tujuan dan HRD.
-- **Uang saku dan e-meterai:** menunggu aturan tarif dan rumus.
+- **Uang saku ke DBIS otomatis:** menunggu spesifikasi endpoint Tutup Buku DBIS; sementara lewat unduhan Excel.
 - **Rekap worktime/lost time:** hanya jika client menginginkan tampilan baca dari data DBIS.
 
 ---
@@ -641,7 +641,7 @@ Semua di bawah `/api/v1`. `(P)` berarti publik tanpa login, `(T)` berarti memaka
 | Seleksi | `POST /application-students/:id/interviews`, `PATCH /interviews/:id`, `POST /application-students/:id/accept`, `/reject` |
 | Peserta | `GET /participants`, `GET/PATCH /participants/:id`, `GET/POST /public/participant-form/:token` (T), `POST /participants/:id/documents/:type/verify`, `GET /files/:id` |
 | Pembekalan | `POST /orientations`, `PATCH /orientations/:id`, `DELETE /orientations/:id`, `POST /orientations/:id/invite`, `PATCH /orientations/:id/attendance`, `PATCH /participants/:id/dbis-activation`, `GET /dbis/export`, `POST /dbis/import` |
-| Laporan | `GET /reports/pkl-berjalan?year=`, `GET /reports/pkl-kunci?period=YYYY-MM`, parameter `format=csv\|xlsx` |
+| Laporan | `GET /participants?periode=YYYY` (PKL Berjalan) atau `periode=YYYY-MM` (PKL Kunci), unduhan `GET /participants/export` dengan query yang sama |
 | Surat | `GET /letter-templates`, `POST /letters/generate`, `GET /letters`, `POST /letters/:id/approve`, `POST /letters/:id/send`, `POST /extension-requests`, `POST /extension-requests/:id/approve` |
 | Sistem | `GET /dashboard/summary`, `GET /notifications/outbox`, `POST /notifications/:id/retry`, `GET /audit-logs` |
 | Akun pemohon | `GET/PUT /my/institution`, `GET /my/institution/search`, `GET /my/institution/detail` |
@@ -699,17 +699,17 @@ Peserta sering berusia di bawah 18 tahun dan datanya mencakup KK, KTP, dan reken
 | A4 | Persetujuan kuota | Satu langkah oleh HRD (dokumen menyebut "pejabat pemberi persetujuan" juga) | HRD |
 | A5 | Zoom | Link diinput manual oleh HRD | HRD |
 | A6 | Sertifikat | Ditunda sampai alur nilai dari DBIS jelas | Client |
-| A7 | Uang saku dan e-meterai | Di luar cakupan sampai ada aturan | Client / Finance |
+| A7 | Uang saku | Rumus klien diterapkan (bagian 2), tanpa potongan e-meterai. Ke DBIS lewat Excel sampai API Tutup Buku tersedia | Selesai sebagian (API DBIS) |
 | A8 | Status lanjutan (mengundurkan diri, dikembalikan) | Enum disiapkan, diubah HRD dengan alasan, kuota tidak dibuka lagi otomatis | HRD |
 | A9 | Peserta di bawah 18 tahun pada shift 16.00-00.00 | Hanya menyimpan penanda `is_minor`, belum ada pembatasan | Legal / HRD |
 | A10 | Masa simpan data pribadi | Parameter disiapkan, belum ada job penghapusan | Legal / HRD |
 | A11 | MOU kedaluwarsa saat peserta aktif | Peserta lanjut sampai selesai, HRD menerima peringatan H-90/60/30 | HRD |
 | A12 | Verifikasi email siswa | Dianggap terverifikasi saat tautan data diri dipakai, saat kata sandi akun dibuat lewat tautan email, atau saat masuk dengan Google | HRD |
 | A13 | Pengingat penilaian H-30 | Dikirim E-PKL ke PIC Divisi (penilaian akhir diisi di E-PKL) | Selesai |
-| A14 | Dokumen wajib/opsional | Wajib: kartu pelajar, KK. Opsional: KTP, BPJS TK (diatur di `settings`) | HRD / Legal |
+| A14 | Dokumen wajib/opsional | Wajib: kartu pelajar, KK, surat pernyataan bermaterai (sejak 2026-11-10). Opsional: KTP, BPJS TK (diatur di `settings`) | HRD / Legal |
 | A15 | Jumlah pelamar melebihi kuota | Boleh, yang dibatasi adalah penerimaan | HRD |
 | A16 | Rolling dan perbantuan | Ditunda, tidak ada tabel/endpoint pada fase ini | Client |
-| A17 | Format nomor surat resmi | Dapat diatur lewat `settings` | HRD |
+| A17 | Format nomor surat resmi | Per perusahaan per jenis surat dan sertifikat (Pengaturan, Identitas), mengikuti nomor klien 2026-11-10; urutan direset tiap tahun. Sertifikat 4 digit (13.0001) dan BMI mengikuti pola DTECH. Format BMI untuk surat keterangan dan PKL dikeluarkan masih sementara, menunggu penjelasan klien; nomor awal tiap kode menyusul | HRD |
 | A18 | Alur pelanggaran dan nurturing (Divisi melaporkan pelanggaran) | Dibangun di E-PKL (keputusan pengguna 2026-11-09, bagian 7.7) | Selesai |
 
 ### Hal yang belum diatur di workflow (catat untuk pembahasan berikutnya)

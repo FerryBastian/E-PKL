@@ -4,7 +4,6 @@ import applicationsRoutes from './modules/applications/applications.routes.js';
 import dbisRoutes from './modules/dbis/dbis.routes.js';
 import lettersRoutes from './modules/letters/letters.routes.js';
 import orientationsRoutes from './modules/orientations/orientations.routes.js';
-import reportsRoutes from './modules/reports/reports.routes.js';
 import { extensionsRouter, participantFormRouter, participantsRouter } from './modules/participants/participants.routes.js';
 import auditRoutes from './modules/audit/audit.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
@@ -50,7 +49,6 @@ export const mounts = [
   ['/extension-requests', extensionsRouter],
   ['/orientations', orientationsRoutes],
   ['/dbis', dbisRoutes],
-  ['/reports', reportsRoutes],
   ['/public/participant-form', participantFormRouter],
   ['/public', publicRoutes],
   ['/notifications', notificationsRoutes],

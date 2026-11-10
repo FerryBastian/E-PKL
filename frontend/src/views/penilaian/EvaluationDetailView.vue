@@ -19,6 +19,8 @@ import { today } from '../../lib/today';
 import { useAuthStore } from '../../stores/auth';
 import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
+import AspectSettingsDialog from './AspectSettingsDialog.vue';
+import EvaluationCorrectionForm from './EvaluationCorrectionForm.vue';
 
 // Detail penilaian satu peserta (modal di atas daftar Penilaian). Divisi mengisi nilai per aspek 0–100; nilai akhir
 // adalah rata-ratanya. HRD memverifikasi (sertifikat terbit setelah PKL selesai) atau mengembalikan dengan alasan.
@@ -37,16 +39,22 @@ const groupsOf = (data) => [
 ].filter((g) => g.names.length);
 const fieldKey = (kelompok, nama) => `${kelompok}:${nama}`;
 const form = reactive({ nilai: {}, catatan: '' });
-async function load() {
+// HRD mengoreksi nilai di tempat sebelum menerbitkan sertifikat (permintaan pengguna 2026-11-10).
+const correcting = ref(false);
+// `keepTyped`: setelah kompetensi diubah dari form ini, nilai yang sudah diketik untuk nama yang sama tetap terisi.
+async function load({ keepTyped = false } = {}) {
+  correcting.value = false;
   try {
     const data = await getEvaluation(route.params.participantId);
     page.value = { state: 'ready', data, message: '' };
-    const current = new Map((data.evaluation?.aspek ?? []).map((a) => [fieldKey(a.kelompok ?? 'kompetensi', a.nama), a.nilai]));
+    const saved = (data.evaluation?.aspek ?? []).map((a) => [fieldKey(a.kelompok ?? 'kompetensi', a.nama), String(a.nilai)]);
+    const typed = keepTyped ? Object.entries(form.nilai).filter(([, v]) => v !== '') : [];
+    const current = new Map([...saved, ...typed]);
     form.nilai = Object.fromEntries(groupsOf(data).flatMap((g) => g.names.map((nama) => {
       const key = fieldKey(g.key, nama);
-      return [key, current.has(key) ? String(current.get(key)) : ''];
+      return [key, current.get(key) ?? ''];
     })));
-    form.catatan = data.evaluation?.catatan ?? '';
+    if (!keepTyped) form.catatan = data.evaluation?.catatan ?? '';
   } catch (error) {
     page.value = { state: error.status === 404 ? 'missing' : 'error', data: null, message: error.message };
   }
@@ -57,10 +65,12 @@ const p = computed(() => page.value.data);
 // Asal daftar aspek yang dipakai (review klien butir 11): workshop, divisi, atau aspek umum di Pengaturan.
 const sourceLabel = computed(() => {
   const { sumberAspek, workshop, division } = p.value ?? {};
-  if (sumberAspek === 'workshop') return `Aspek khusus workshop ${workshop?.name}.`;
-  if (sumberAspek === 'divisi') return `Aspek khusus divisi ${division?.name}.`;
-  return 'Aspek umum. Divisi ini belum punya aspek penilaian sendiri; HRD bisa mengaturnya di halaman Penilaian.';
+  if (sumberAspek === 'workshop') return `Kompetensi khusus workshop ${workshop?.name}.`;
+  if (sumberAspek === 'divisi') return `Kompetensi khusus divisi ${division?.name}.`;
+  return 'Kompetensi umum. Divisi ini belum punya kompetensi penilaian sendiri.';
 });
+// Divisi bisa langsung mengubah kompetensi divisinya dari sini (permintaan pengguna 2026-11-10).
+const aspectDialog = ref(false);
 const ev = computed(() => p.value?.evaluation);
 const placement = computed(() => [p.value?.division.name, p.value?.workshop?.name].filter(Boolean).join(', '));
 const canEdit = computed(() => isDivisi && p.value?.bisaDinilai && p.value.statusPenilaian !== 'siap_diunduh');
@@ -219,12 +229,22 @@ const files = useFilePreviewStore();
           </h3>
           <span class="text-sm text-teks-lembut">Skala 0–100</span>
         </div>
-        <p
+        <div
           v-if="canEdit && p.sumberAspek"
-          class="border-b border-garis px-4 py-2.5 text-sm text-teks-lembut md:px-6"
+          class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-garis px-4 py-1.5 md:px-6"
         >
-          {{ sourceLabel }}
-        </p>
+          <p class="text-sm text-teks-lembut">
+            {{ sourceLabel }}
+          </p>
+          <BaseButton
+            variant="text"
+            compact
+            class="-mx-2"
+            @click="aspectDialog = true"
+          >
+            Atur kompetensi
+          </BaseButton>
+        </div>
         <form
           v-if="canEdit"
           class="flex flex-col gap-4 px-4 py-4 md:px-6"
@@ -310,10 +330,24 @@ const files = useFilePreviewStore();
             </div>
           </div>
         </form>
+        <EvaluationCorrectionForm
+          v-else-if="correcting && ev"
+          :participant-id="p.id"
+          :evaluation="ev"
+          :fallback-skill="p.kompetensiKeahlian ?? ''"
+          @saved="load"
+          @cancel="correcting = false"
+        />
         <div
           v-else-if="ev"
           class="flex flex-col gap-4 px-4 py-4 md:px-6"
         >
+          <p
+            v-if="ev.kompetensiKeahlian"
+            class="text-sm text-teks"
+          >
+            <span class="text-teks-lembut">Kompetensi keahlian:</span> {{ ev.kompetensiKeahlian }}
+          </p>
           <section
             v-for="g in savedGroups"
             :key="g.key"
@@ -393,6 +427,14 @@ const files = useFilePreviewStore();
               {{ ev.evaluator.name }}, {{ formatDateTime(ev.evaluatedAt) }}
             </dd>
           </template>
+          <template v-if="ev?.corrector">
+            <dt class="text-teks-lembut">
+              Dikoreksi HRD
+            </dt>
+            <dd class="tabular-nums text-teks">
+              {{ ev.corrector.name }}, {{ formatDateTime(ev.correctedAt) }}
+            </dd>
+          </template>
           <template v-if="ev?.verifier && ev.status === 'siap_diunduh'">
             <dt class="text-teks-lembut">
               Diverifikasi
@@ -417,10 +459,17 @@ const files = useFilePreviewStore();
         <template v-if="isStaff && p.statusPenilaian === 'menunggu_verifikasi'">
           <p class="text-sm text-teks-lembut">
             Periksa kelengkapan nilai, periode, dan identitas peserta. {{ finished ? 'Verifikasi menerbitkan sertifikat dan mengirim email ke peserta.' : 'Sertifikat bisa diterbitkan setelah PKL selesai.' }}
+            Ada yang perlu dibetulkan? Koreksi langsung di sini, atau kembalikan ke Divisi.
           </p>
-          <div class="flex flex-col gap-2 sm:flex-row">
+          <p
+            v-if="correcting"
+            class="text-sm font-medium text-teks"
+          >
+            Simpan atau batalkan koreksi dulu sebelum menerbitkan sertifikat.
+          </p>
+          <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <BaseButton
-              :disabled="!finished"
+              :disabled="!finished || correcting"
               :loading="busy === 'verify'"
               loading-text="Menerbitkan…"
               @click="verify"
@@ -428,7 +477,15 @@ const files = useFilePreviewStore();
               Verifikasi dan terbitkan sertifikat
             </BaseButton>
             <BaseButton
+              v-if="!correcting"
               variant="secondary"
+              @click="correcting = true"
+            >
+              Koreksi nilai
+            </BaseButton>
+            <BaseButton
+              variant="secondary"
+              :disabled="correcting"
               @click="returnDialog = true; returning.alasan = ''; returning.error = ''"
             >
               Kembalikan ke Divisi
@@ -494,5 +551,11 @@ const files = useFilePreviewStore();
         </div>
       </form>
     </BaseDialog>
+    <AspectSettingsDialog
+      v-if="isDivisi"
+      v-model:open="aspectDialog"
+      :division-id="p?.division.id ?? null"
+      @saved="load({ keepTyped: true })"
+    />
   </div>
 </template>

@@ -6,7 +6,14 @@ const STATUS = {
   menunggu_data: 'Menunggu Data', data_lengkap: 'Data Lengkap', siap_mulai: 'Siap Mulai', aktif: 'Aktif', selesai: 'Selesai',
   mengundurkan_diri: 'Mengundurkan Diri', dikembalikan: 'Dikembalikan',
 };
-const DOCUMENT = { kartu_pelajar: 'Kartu pelajar', kk: 'KK', ktp: 'KTP', bpjs_tk: 'BPJS TK' };
+const DOCUMENT = { kartu_pelajar: 'Kartu pelajar', kk: 'KK', ktp: 'KTP', bpjs_tk: 'BPJS TK', surat_pernyataan: 'Surat pernyataan' };
+// Surat pernyataan: dokumen yang diunggah di E-PKL lebih dulu, lalu tanda dari sheet klien untuk peserta impor.
+function statementStatus(p) {
+  const doc = p.documents.find((d) => d.type === 'surat_pernyataan');
+  if (doc) return doc.status === 'terverifikasi' ? 'Sudah' : doc.status === 'ditolak' ? 'Ditolak' : 'Menunggu verifikasi';
+  if (p.suratPernyataan === null || p.suratPernyataan === undefined) return null;
+  return p.suratPernyataan ? 'Sudah' : 'Belum';
+}
 const DOCUMENT_STATUS = { belum: 'belum', diunggah: 'menunggu verifikasi', terverifikasi: 'terverifikasi', ditolak: 'ditolak' };
 const OWNER = { sendiri: 'Sendiri', orang_tua: 'Orang tua' };
 
@@ -36,7 +43,11 @@ export const COLUMNS = [
   { header: 'Nama pemilik rekening', width: 26, value: (p) => p.namaPemilikRekening },
   { header: 'Pemilik rekening', width: 14, value: (p) => OWNER[p.hubunganPemilik] ?? null },
   { header: 'Status BPJS', width: 16, value: (p) => p.statusBpjs },
-  { header: 'Surat pernyataan', width: 15, value: (p) => (p.suratPernyataan === null || p.suratPernyataan === undefined ? null : p.suratPernyataan ? 'Sudah' : 'Belum') },
+  { header: 'Surat pernyataan', width: 15, value: statementStatus },
+  { header: 'Nama orang tua/wali', width: 24, value: (p) => p.namaOrangTua },
+  { header: 'Pekerjaan orang tua/wali', width: 20, value: (p) => p.pekerjaanOrangTua },
+  { header: 'Pilihan uang saku', width: 18, value: (p) => (p.butuhUangSaku === true ? 'Membutuhkan' : p.butuhUangSaku === false ? 'Tidak membutuhkan' : null) },
+  { header: 'Alasan pilihan uang saku', width: 30, value: (p) => p.alasanUangSaku },
   { header: 'Akun DBIS', width: 11, value: (p) => (p.dbisStatus === 'aktif' ? 'Aktif' : 'Belum') },
   {
     header: 'Dokumen', width: 40,

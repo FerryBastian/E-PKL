@@ -11,7 +11,6 @@ import DocumentPdf from '@carbon/icons/es/document--pdf/20';
 import Events from '@carbon/icons/es/events/20';
 import Calendar from '@carbon/icons/es/calendar/20';
 import Home from '@carbon/icons/es/home/20';
-import Report from '@carbon/icons/es/report/20';
 import Identification from '@carbon/icons/es/identification/20';
 import TaskApproved from '@carbon/icons/es/task--approved/20';
 import ListChecked from '@carbon/icons/es/list--checked/20';
@@ -37,7 +36,6 @@ export const menuItems = [
   { group: 'Peserta', to: { name: 'peserta' }, label: 'Master Data', icon: Identification, roles: ['admin', 'hrd'] },
   { group: 'Peserta', to: { name: 'pembekalan' }, label: 'Pembekalan', icon: Events, roles: ['admin', 'hrd'] },
   { group: 'Peserta', to: { name: 'peserta-divisi' }, label: 'Peserta divisi', icon: Identification, roles: ['divisi'] },
-  { group: 'Peserta', to: { name: 'laporan' }, label: 'Data PKL', icon: Report, roles: ['admin', 'hrd'] },
   { group: 'Peserta', to: { name: 'absensi' }, label: 'Rekap absensi', icon: CalendarHeatMap, roles: ['admin', 'hrd', 'divisi'] },
   { group: 'Peserta', to: { name: 'penilaian' }, label: 'Penilaian dan sertifikat', icon: Certificate, roles: ['admin', 'hrd', 'divisi'] },
   { group: 'Peserta', to: { name: 'rolling' }, label: 'Rolling dan perbantuan', icon: ArrowsHorizontal, roles: ['admin', 'hrd', 'divisi'] },

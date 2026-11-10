@@ -30,6 +30,177 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-10: HRD mengoreksi nilai dan kompetensi saat finalisasi, sebelum sertifikat terbit
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: saat HRD memfinalisasi sertifikat, HRD perlu bisa membetulkan kompetensi (nama, jumlah, urutan, nilai) dan kompetensi keahlian peserta itu langsung, tanpa harus mengembalikan nilai ke Divisi.
+
+**Perubahan:**
+
+- `backend/prisma/migrations/20261110060000_koreksi_penilaian_hrd/`, `schema.prisma`: kolom `participant_evaluations.kompetensi_keahlian`, `corrected_by`, `corrected_at` (relasi `corrector` ke users).
+- `backend/src/modules/evaluations/evaluations.service.js`, `.routes.js`, `.schema.js`: `PUT /evaluations/:participantId/correction` (admin, hrd; hanya status menunggu verifikasi). Kompetensi 1–12 tanpa kembar, nama dan urutan unsur kepribadian tetap, nilai akhir dihitung ulang, audit `koreksi_penilaian` dengan nilai lama dan baru. Divisi menilai: kompetensi keahlian disalin ke nilai dan koreksi sebelumnya dikosongkan. Sertifikat memakai kompetensi keahlian yang tersimpan bersama nilai, jadi pengaturan divisi yang berubah sesudahnya tidak ikut.
+- `backend/tests/evaluations.test.js`: test koreksi (salin kompetensi keahlian, hak akses, validasi, hitung ulang, audit, terkunci setelah terbit).
+- `frontend/src/views/penilaian/EvaluationCorrectionForm.vue` (baru): form koreksi berisi kompetensi keahlian, baris kompetensi (nama, nilai, naikkan, turunkan, hapus, tambah), nilai unsur kepribadian, nilai akhir yang dihitung ulang, galat per baris.
+- `EvaluationDetailView.vue` dan testnya: tombol **Koreksi nilai** bagi HRD; selama koreksi, Verifikasi dan Kembalikan ke Divisi nonaktif; riwayat menyebut "Dikoreksi HRD"; ringkasan menyebut kompetensi keahlian tersimpan. `api/evaluations.js`: `correctEvaluation`.
+- `docs/api.md`, `docs/openapi.json` (175 operasi), `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md` (tabel `participant_evaluations`).
+
+**Verifikasi:** backend `npx vitest run`: 340 lulus (33 berkas), `npx eslint src tests` bersih; migration diterapkan ke DB dev dan `prisma migrate diff` kosong. Frontend `npx vitest run`: 386 lulus (54 berkas), `npx eslint src` bersih. Di browser sebagai HRD (tanpa menyimpan): form koreksi untuk nilai yang menunggu verifikasi tampil di 1366px dan 390px tanpa gulir samping, tombol Verifikasi tertahan selama koreksi terbuka.
+
+**Catatan:** nilai lama yang dinilai sebelum migration belum punya kompetensi keahlian tersimpan; form koreksi dan sertifikat memakai pengaturan divisi/workshop untuk nilai itu. Divisi tidak diberi tahu otomatis saat HRD mengoreksi; jejaknya ada di riwayat modal dan audit log.
+
+## 2026-11-10: Divisi mengatur sendiri kompetensi penilaian divisinya dan workshop-nya
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: kompetensi penilaian berbeda per divisi dan workshop, jadi setiap Divisi perlu bisa menambah, mengubah, dan menghapus kompetensinya sendiri. Sebelumnya hanya HRD yang bisa mengatur, lewat isian teks satu baris per kompetensi, dan form nilai Divisi hanya menyuruh menghubungi HRD.
+
+**Perubahan:**
+
+- `backend/src/modules/evaluations/evaluations.service.js`, `evaluations.routes.js`, `evaluations.schema.js`: `GET /evaluations/aspects` (divisi aktif beserta workshop, kompetensi umum, unsur kepribadian; Divisi hanya divisinya) dan `PUT /evaluations/aspects/:divisionId` (kompetensi dan kompetensi keahlian divisi beserta workshop dalam satu transaksi; Divisi lain 404, workshop milik divisi lain ditolak, nama 2–60 huruf, maks. 12, tanpa kembar). Setiap perubahan tercatat di audit log `divisions` `aspek_penilaian` dengan daftar lama dan baru.
+- `backend/src/modules/references/references.schema.js`, `references.service.js`: `aspekPenilaian` dan `kompetensiKeahlian` dilepas dari `PATCH /divisions/:id` dan `/workshops/:id`, supaya hanya ada satu jalur ubah yang tercatat di audit log.
+- `backend/tests/evaluations.test.js`: test aspek memakai endpoint baru, termasuk batas divisi, workshop asing, audit log, dan PATCH referensi yang kini menolak isian kompetensi.
+- `frontend/src/views/penilaian/AspectListEditor.vue` (baru) dan testnya: daftar bernomor dengan isian per baris, tombol naikkan, turunkan, hapus, Tambah kompetensi (maks. 12), tanda nama kembar, keadaan kosong yang menyebut kompetensi yang berlaku dengan tombol salin.
+- `frontend/src/views/penilaian/AspectSettingsDialog.vue` (ditulis ulang) dan testnya: memakai endpoint baru; Divisi langsung melihat divisinya, HRD memilih divisi; simpan sekaligus divisi dan workshop.
+- `EvaluationsView.vue`: tombol **Kompetensi penilaian** juga untuk Divisi. `EvaluationDetailView.vue` dan testnya: tombol **Atur kompetensi** di form nilai Divisi; setelah disimpan, form memuat kompetensi baru dan nilai yang sudah diketik untuk nama yang sama tetap.
+- `frontend/src/api/evaluations.js` (`getAspectSettings`, `saveAspectSettings`); `api/references.js` tanpa `updateDivision`/`updateWorkshop` (tidak dipakai lagi). `AuditLogView.vue`: label Divisi dan "Kompetensi penilaian diubah".
+- `docs/api.md`, `docs/openapi.json` (174 operasi), `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md` (peran Divisi, tabel `divisions`).
+
+**Verifikasi:** backend `npx vitest run`: 339 lulus (33 berkas), `npx eslint src tests` bersih. Frontend `npx vitest run`: 383 lulus (54 berkas), `npx eslint src` bersih. Di browser sebagai akun Divisi Maintenance (tanpa menyimpan): dialog tanpa pilihan divisi, salin kompetensi umum, tambah baris (fokus pindah ke baris baru), nama kembar ditandai, workshop menyebut kompetensi divisi yang berlaku; 1366px dua kolom, 390px satu kolom tanpa gulir samping.
+
+**Catatan:** nilai yang sudah dikirim menyimpan kompetensinya sendiri, jadi perubahan kompetensi hanya berlaku untuk penilaian berikutnya atau saat Divisi memperbaiki nilai yang dikembalikan HRD. Unsur kepribadian tetap sama untuk semua divisi dan diatur admin di Pengaturan sistem.
+
+## 2026-11-10: Halaman Data PKL digabung ke Master Data sebagai saringan Periode PKL
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: setelah Master Data berbentuk tabel seperti sheet, isi halaman Data PKL hampir sama (kolom, sumber data, pengguna). Satu-satunya yang tidak ada di Master Data adalah saringan rentang waktu PKL Berjalan (tahunan) dan PKL Kunci (cut-off). Data PKL cukup satu halaman, dengan filter yang diperbarui dan dirapikan. Unduhan cukup satu tombol Excel; CSV tidak dipertahankan.
+
+**Perubahan:**
+
+- `backend/src/modules/participants/participants.schema.js`, `participants.service.js`: query `periode` di `GET /participants` dan `/participants/export` (`YYYY` = PKL Berjalan, `YYYY-MM` = PKL Kunci dengan hari cut-off dari settings), berupa irisan tanggal masuk dan selesai yang bisa digabung dengan filter lain. `meta.periode` membawa jenis, rentang, dan judul; baris filter di Excel menyebut periode dan rentangnya.
+- `participants.controller.js`: dengan periode, judul Excel "Data PKL Kunci periode …"/"Data PKL Berjalan …" dan nama berkas memuat `pkl-kunci-YYYY-MM` atau `pkl-berjalan-YYYY`.
+- Dihapus: modul `backend/src/modules/reports/` (`/reports/pkl-berjalan`, `/reports/pkl-kunci`, unduhan CSV) dan pendaftarannya di `routes.js`.
+- `backend/tests/monitoring.test.js`, `imported-participants.test.js`: test laporan dipindah ke `/participants?periode=` (irisan lintas tahun, cut-off dari settings, gabungan filter, scoping divisi, judul dan nama berkas Excel, `/reports` sudah 404).
+- `frontend/src/views/peserta/ParticipantPeriodFilter.vue` (baru): baris pertama panel Filter berisi tombol Semua, Tahunan (PKL Berjalan), Cut-off (PKL Kunci), lalu tombol sebelum/sesudah dan select seperti Rekap absensi, rentang tanggal dari server, dan keterangan irisan.
+- `frontend/src/views/peserta/ParticipantsView.vue` dan testnya: query `periode` (nilai salah bentuk diabaikan), chip "PKL Kunci periode …", nama berkas unduhan memuat periode.
+- Dihapus: `frontend/src/views/laporan/ReportsView.vue`, `frontend/src/api/reports.js`, menu Data PKL di `lib/navigation.js`. `router/index.js`: `/laporan` dialihkan ke Master Data dengan periode dan filter lamanya (test di `router/index.test.js`). `MonitoringView.vue`: tautan "Daftar lengkap" kini ke Master Data status Aktif urut tanggal selesai.
+- `docs/instruksi-alur-pengeerjaan.md` (7.6, ruang lingkup, peran Divisi, fase, daftar endpoint), `docs/DESIGN.md`, `docs/api.md`, `docs/openapi.json` (172 operasi).
+
+**Verifikasi:** backend `npx vitest run`: 339 lulus (33 berkas), `npx eslint src tests` bersih. Frontend `npx vitest run`: 376 lulus (53 berkas), `npx eslint src` bersih. Di browser sebagai HRD DTECH: `/laporan?jenis=kunci&periode=2026-10` terbuka sebagai `/peserta?periode=2026-10` dengan chip periode dan jumlah per status di dalam periode; panel di 1366px dan 390px tanpa gulir samping halaman.
+
+**Catatan:** Divisi sejak 2026-11-03 tidak memakai Data PKL (menunya Peserta divisi), jadi tidak ada akses yang hilang. Hari awal cut-off di pemilih bawaan memakai 26 untuk menentukan periode berjalan; rentang yang tampil tetap dari settings server.
+
+## 2026-11-10: Master Data seperti spreadsheet klien, menggantikan tampilan per angkatan
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan klien lewat pengguna: tampilan per angkatan menyulitkan mencari nama siswa karena harus membuka tanggal masuk dulu, dan PIC divisi baru terlihat setelah membuka detail. Klien ingin tampilan seperti spreadsheet-nya (NAMA, ASAL SEKOLAH, MULAI MAGANG, SELESAI MAGANG, AREA WORKSHOP, DIVISI, PENANGGUNG JAWAB) supaya semua informasi langsung terlihat. Keputusan pengguna: tampilan lama dihapus (data peserta tetap), kolom sheet ditambah Status, tanpa warna baris, penanggung jawab dari PIC sheet lalu PIC kebutuhan.
+
+**Perubahan:**
+
+- `backend/src/modules/participants/participants.repository.js`: daftar membawa `penanggungJawab` (PIC dari sheet impor, atau nama PIC Divisi yang mengajukan kebutuhan). `participants.service.js`: nama dan id sebagai pengurut kedua supaya urutan stabil antarhalaman; data kerja untuk Divisi ikut membawa penanggung jawab.
+- Dihapus karena tidak dipakai lagi: `GET /participants/groups` (route, controller, service, repository, schema) beserta testnya.
+- `backend/tests/participants.test.js`: test penanggung jawab dan urutan tanggal masuk lalu nama.
+- `frontend/src/views/peserta/ParticipantRows.vue` (ditulis ulang) dan test baru: kolom No, Nama (kode peserta dan dokumen menunggu verifikasi di bawahnya), Status, Asal sekolah, Mulai, Selesai, Area workshop, Divisi, Penanggung jawab; kepala kolom Nama, Mulai, Selesai mengurutkan naik atau turun dengan `aria-sort`; kolom nama tetap terlihat saat digulir ke samping; kartu di HP berisi informasi yang sama.
+- `frontend/src/views/peserta/ParticipantsView.vue` dan testnya: tabel datar urut tanggal mulai (query `urut`), tombol Unduh Excel tanpa pilihan tampilan. Dihapus: `ParticipantCohort.vue` dan testnya, `listParticipantGroups`.
+- `docs/DESIGN.md` (aturan Master Data per angkatan diganti), `docs/api.md`, `docs/openapi.json`.
+
+**Verifikasi:** backend `npx vitest run`: 339 lulus (33 berkas), `npx eslint .` bersih. Frontend `npx vitest run`: 372 lulus (53 berkas), `npx eslint src` bersih. Di browser sebagai HRD DTECH: 1920px tabel muat tanpa gulir samping; 1366px kolom nama dan status terlihat, sisanya digulir di dalam tabel; 390px kartu tanpa gulir samping halaman.
+
+**Catatan:** dari 100 peserta impor DTECH di database lokal, hanya 13 yang punya penanggung jawab di sheet saat diimpor, jadi sebagian besar kolom itu masih "–". BMI terisi 40 dari 41. Bila sheet DTECH terbaru sudah berisi PENANGGUNG JAWAB, kolomnya bisa diisi dengan impor ulang isian PIC saja.
+
+## 2026-11-10: Nomor surat dan sertifikat per perusahaan per jenis, mengikuti nomor klien
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna memberi nomor yang biasa dipakai klien. DTECH: 11.001/DTECH-HRD/XI/2026 (balasan, permohonan, perpanjangan), 13.001/DTECH/XI/2026 (sertifikat), 69.001/DTECH/SKM/XI/2026 (surat keterangan), 15.006/DTECH-HR/XI/2026 (pengembalian dan PKL dikeluarkan). BMI: 09.001/BMI/HR/IX/2026 (balasan), 15.001/BMI/HR/VIII/2026 (permohonan, perpanjangan, pengembalian). Jawaban klien: urutan kembali ke 001 setiap tahun; satu kode dipakai bersama per kategori; sertifikat 4 digit dan BMI sama dengan DTECH; format BMI lainnya dan nomor awal tiap kode menyusul. Sebelumnya hanya ada satu format global untuk semua surat dan satu untuk sertifikat.
+
+**Perubahan:**
+
+- Migration `20261110040000_format_nomor_surat` dan `20261110050000_nomor_sertifikat_4_digit`, `backend/prisma/schema.prisma`: `companies.format_nomor` (JSON per jenis surat dan `sertifikat`) dengan format DTECH dan BMI di atas; pengaturan `letter_number_format` dan `certificate_number_format` dihapus. Format BMI untuk surat keterangan (`69.{nomor}/BMI/SKM/...`) dan PKL dikeluarkan (kode 15) masih sementara.
+- `backend/src/modules/companies/companies.service.js`: `nextOfficialNumber` (isian `{nomor}`, `{nomor4}`, `{perusahaan}`, `{jenis}`, `{bulan_romawi}`, `{tahun}`; urutan per perusahaan per format per tahun, jadi jenis dengan format sama berbagi urutan) dan `setNumberFormats`. `companies.routes.js`: `PUT /companies/active/number-formats` (admin), setiap format wajib memuat `{nomor}` atau `{nomor4}`, audit `format_nomor`.
+- `backend/src/modules/letters/letters.service.js` dan `evaluations/evaluations.service.js`: nomor surat dan sertifikat dari format perusahaan. `config/settings-definitions.js`: dua kunci lama dihapus.
+- Test backend: `companies.test.js` (format per perusahaan, endpoint baru), `monitoring.test.js` (kode 69 dan 11 berbagi urutan sesuai kategori, pengembalian dan PKL dikeluarkan berbagi kode 15), `selection.test.js`, `evaluations.test.js`; `helpers.js` mengosongkan `kop_file_id` saat reset.
+- `frontend/src/views/admin/CompanyProfileSection.vue` dan testnya: bagian **Format nomor surat dan sertifikat** di Identitas (delapan isian, contoh nomor langsung di bawah isian, disimpan terpisah); pratinjau gambar setelah unggah kini ikut memperbarui kop. `views/admin/SettingsView.vue`: dua isian format lama dihapus. `api/companies.js`: `updateNumberFormats`.
+- `docs/api.md`, `docs/openapi.json`, `docs/instruksi-alur-pengeerjaan.md` (A17).
+
+**Verifikasi:** backend `npx vitest run`: 339 lulus (33 berkas), `npx eslint .` bersih. Frontend `npx vitest run`: 369 lulus (53 berkas), `npx eslint src` bersih. Migration diterapkan di database lokal (checksum migration yang sudah diterapkan dicek tetap sama). Di browser sebagai admin: delapan format DTECH dengan contoh 11.001/DTECH-HRD/XI/2026 sampai 13.0001/DTECH/XI/2026.
+
+**Catatan:** nomor awal tiap kode belum diisi, jadi surat pertama tahun ini mulai dari 001 (sertifikat 0001) walau klien sudah memakai nomor manual (mis. 15.006). Bila nomor awal sudah dikirim klien, urutan bisa dilanjutkan dengan mengisi `document_sequences` atau lewat isian baru. Nomor surat dan sertifikat yang sudah terbit tidak berubah.
+
+## 2026-11-10: Kop surat berupa gambar per perusahaan, kop DTECH dari template klien
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna menyesuaikan kop DTECH dan kop BMI dari tautan di Excel review (butir 9). Kop DTECH adalah gambar header di semua tab dokumen Google Docs "SURAT PKL" (banner DTECH-ENGINEERING, "Value | Idea | Innovation", alamat Salatiga). Kop BMI ada di folder Google Drive klien yang belum bisa dibuka tanpa login, jadi belum dipasang.
+
+**Perubahan:**
+
+- Migration `20261110030000_kop_surat`, `backend/prisma/schema.prisma`: `companies.kop_file_id`.
+- `backend/src/modules/companies/companies.service.js`: jenis gambar `kop` di `PUT/DELETE /companies/active/images/:jenis`; `letterProfile` membawa gambar kop (gambar hilang atau rusak dilewati).
+- `backend/src/modules/letters/letters.pdf.js`: kop gambar selebar area tulis di atas surat; tanpa gambar atau gambar rusak tetap kop teks nama dan alamat.
+- `backend/tests/letters-pdf.test.js` (baru) dan `evaluations.test.js`: kop dimuat ke PDF, gambar rusak dilewati, unggah dan hapus kop.
+- `frontend/src/views/admin/CompanyProfileSection.vue`: kotak **Kop surat** di bagian "Gambar surat dan sertifikat" (empat kotak, dua kolom di tablet).
+- `docs/api.md`, `docs/openapi.json`.
+- Di luar git: gambar kop DTECH dari dokumen klien diunggah ke database dev lewat `PUT /companies/active/images/kop` sebagai admin (perusahaan `dtech`). Server lain perlu mengunggahnya sendiri di Pengaturan, Identitas.
+
+**Verifikasi:** backend `npx vitest run`: 338 lulus (33 berkas), `npx eslint .` bersih. Frontend `npx vitest run`: 368 lulus, `npx eslint src` bersih. Contoh surat balasan dengan kop DTECH dirender ke PDF dan diperiksa sebagai gambar (satu halaman, kop selebar area tulis). Migration diterapkan di database lokal; server dev dimulai ulang supaya client Prisma baru terpakai.
+
+**Catatan:** kop BMI menunggu akses folder Drive klien (dibuka untuk siapa saja yang punya tautan, atau berkasnya dikirim). Dokumen klien juga memuat gambar tanda tangan dan logo kecil; keduanya tidak dipakai karena permintaannya hanya kop. Sertifikat dan surat pernyataan tidak memakai kop ini (template klien keduanya berbeda).
+
+## 2026-11-10: Surat pernyataan PKL bermaterai di form data diri
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** review klien butir 7 ("Penambahan: Surat Pernyataan PKL, bermaterai"). Dokumen instruksi dulu mencatat surat pernyataan ada di DBIS; pengguna menjelaskan DBIS khusus karyawan dan E-PKL untuk PKL dan magang, jadi klien meminta surat ini ada di E-PKL. Template dari tautan Google Docs di Excel review ("SURAT PERNYATAAN PKL"): identitas, delapan butir pernyataan, pilihan butuh atau tidak butuh uang saku dengan alasan, tanda tangan orang tua/wali, siswa di atas materai 10.000, dan guru pembimbing, kode formulir HRD-FRM-SKM-45-2026. Keputusan pengguna: siswa mengunduh surat terisi lalu mengunggah scan; wajib terverifikasi sebelum Data Lengkap; pilihan uang saku hanya keterangan; tanda "Sudah" dari sheet impor tetap berlaku.
+
+**Perubahan:**
+
+- Migration `20261110020000_surat_pernyataan`, `backend/prisma/schema.prisma`: jenis dokumen `surat_pernyataan`; `participants.nama_orang_tua`, `pekerjaan_orang_tua`, `butuh_uang_saku`, `alasan_uang_saku`; `companies.kode_formulir_pernyataan` (DTECH diisi HRD-FRM-SKM-45-2026); `surat_pernyataan` ditambahkan ke daftar dokumen wajib tersimpan bila belum ada di daftar mana pun.
+- `backend/src/config/settings-definitions.js`: jenis dokumen baru dan bawaan dokumen wajib.
+- `backend/src/modules/participants/statement.pdf.js` (baru): PDF A4 satu halaman mengikuti template klien; kotak pilihan uang saku diberi tanda silang, tanggal dikosongkan untuk ditulis saat tanda tangan, kode peserta dan kode formulir di kaki halaman.
+- `backend/src/modules/participants/participants.service.js`, `.controller.js`, `.routes.js`, `.schema.js`: isian surat pernyataan di form data diri; `POST /public/participant-form/:token/surat-pernyataan` (pratinjau PDF dari isian yang sedang diketik, tanpa memakai tautan); data diri boleh dikirim sebelum scan ada dan tautan tetap berlaku sampai scan diunggah (`menungguSuratPernyataan`); `GET /participants/:id/surat-pernyataan` dan `POST /participants/:id/documents/:type` (HRD mengunggah dokumen, langsung terverifikasi, audit `unggah_hrd`); syarat Data Lengkap menerima tanda sheet untuk peserta impor.
+- `backend/src/modules/participants/participants.xlsx.js`: kolom Surat pernyataan Master Data membaca dokumen yang diunggah lebih dulu, lalu tanda sheet; kolom baru orang tua/wali, pekerjaan, pilihan uang saku, dan alasannya.
+- `backend/src/modules/attendance/`: pilihan uang saku sebagai keterangan di Rekap absensi (HRD dan admin) dan kolom "Pilihan di surat pernyataan" di Excel uang saku.
+- `backend/src/modules/companies/`: isian `kodeFormulirPernyataan`.
+- Test backend: `participants.test.js` (empat tes baru, tes lama disesuaikan dengan dokumen wajib ketiga), `attendance.test.js`, `dashboard.test.js` (dokumen wajib baru), `openapi.test.js` (endpoint publik baru).
+- `frontend/src/views/public/DataFormView.vue`: bagian **Surat pernyataan** (nama dan pekerjaan orang tua/wali, pilihan uang saku, alasan, **Unduh surat pernyataan (PDF)**, unggah scan) dan pesan khusus bila data tersimpan tanpa scan. `lib/data-form-progress.js` dan testnya: penanda kemajuan lima bagian.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: **Unduh surat pernyataan** dan **Unggah dokumen** (dialog jenis dan file) di kartu Dokumen; baris Orang tua/wali dan Uang saku di data diri.
+- `frontend/src/views/absensi/AttendanceRecapView.vue` dan testnya: keterangan "Memilih tidak membutuhkan" di bawah nominal.
+- `frontend/src/api/client.js` (`apiBlob` menerima opsi), `api/public.js`, `api/participants.js`, `lib/status.js`, `views/admin/SettingsView.vue`, `views/admin/CompanyProfileSection.vue`.
+- `docs/api.md`, `docs/openapi.json`, `docs/instruksi-alur-pengeerjaan.md` (ruang lingkup, A14; baris "Surat pernyataan digital: ada di DBIS" dihapus).
+
+**Verifikasi:** backend `npx vitest run`: 336 lulus (32 berkas), `npx eslint .` bersih, `npm run docs:openapi` diperbarui. Frontend `npx vitest run`: 368 lulus (53 berkas), `npx eslint src` bersih. Contoh PDF dirender dan diperiksa sebagai gambar (satu halaman). Migration diterapkan di database lokal. Di browser sebagai admin: kartu Dokumen dengan dua tombol baru, baris orang tua dan uang saku, dan unduhan surat pernyataan berhasil. Form data diri siswa tidak dicoba di browser karena membuat tautan baru mengirim email dan WhatsApp sungguhan dari database dev; alurnya diuji di test backend dan test frontend.
+
+**Catatan:** peserta berstatus Menunggu Data yang mengirim data diri sebelum perubahan ini sekarang juga perlu surat pernyataan untuk Data Lengkap; HRD bisa mengirim tautan baru atau mengunggahkan scan-nya. Kota di surat memakai kota perusahaan (Pengaturan, Identitas).
+
+## 2026-11-10: Perhitungan uang saku per periode cut-off dan unduhan Excel untuk Tutup Buku DBIS
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** review klien butir 16 ("Uang saku masuk ke Tutup Buku DBIS"). Klien memberi rumus: uang saku = (worktime PKL ÷ worktime periode bulan tersebut) × Rp600.000, dengan worktime PKL = total worktime aktual peserta dan worktime periode = total worktime efektif periode berjalan. Keputusan pengguna: ke DBIS lewat unduhan Excel dulu, nominal tidak dibulatkan, tanpa potongan e-meterai, dan hanya HRD serta admin yang melihat nominalnya.
+
+**Perubahan:**
+
+- `backend/src/utils/worktime.js`: `uangSaku(totalMenit, worktimePeriodeMenit, maksimal)`, disimpan sampai sen tanpa pembulatan lain.
+- `backend/src/config/settings-definitions.js`: pengaturan `uang_saku_maksimal` (bawaan 600000).
+- `backend/src/modules/attendance/attendance.service.js`: `GET /attendance/recap` untuk admin dan hrd membawa `uangSaku: { maksimal, worktimePeriodeMenit }` dan `uangSaku` per peserta. Worktime PKL = `totalMenit` yang sudah ada (worktime terjadwal dalam masa PKL dikurangi lost time); worktime periode = worktime terjadwal seluruh periode cut-off 26–25, jadi peserta yang masuk atau selesai di tengah periode mendapat bagian proporsional. Validasi menyimpan `worktimePeriodeMenit`, `uangSakuMaksimal`, dan `uangSaku` per peserta, dan audit mencatat total uang saku. `allowanceFile`: berkas Excel dari hasil validasi, dengan rekening terdekripsi, tercatat di audit `unduh_uang_saku`.
+- `backend/src/modules/attendance/attendance.routes.js`: `GET /attendance/recap/:periode/uang-saku` (admin, hrd), 409 bila periode belum divalidasi.
+- `backend/src/modules/attendance/attendance.xlsx.js`: `allowanceWorkbook` (judul, dasar hitung, rumus, kolom kode, nama, sekolah, divisi, bank, nomor rekening teks, worktime, lost time, total, worktime periode, uang saku, baris total).
+- `backend/tests/attendance.test.js`: tiga tes baru (nominal dan proporsional, Divisi tanpa nominal; nominal dari Pengaturan dan tersimpan saat validasi; Excel hanya setelah validasi dan hanya HRD/admin).
+- `frontend/src/views/absensi/AttendanceRecapView.vue` dan test baru `AttendanceRecapView.test.js`: kolom **Uang saku (Rp)** sampai sen untuk HRD dan admin, rumus dengan worktime periode dan nominal maksimal di keterangan, tombol **Unduh uang saku (Excel)** setelah validasi. Periode berjalan menampilkan "–" karena worktime-nya sudah menghitung hari yang belum terjadi.
+- `frontend/src/api/attendance.js`: `downloadAllowance`. `frontend/src/views/admin/SettingsView.vue`: isian **Uang saku maksimal** di grup Periode cut-off dan uang saku.
+- `docs/api.md`, `docs/openapi.json`, `docs/instruksi-alur-pengeerjaan.md` (ruang lingkup, A7).
+
+**Verifikasi:** backend `npx vitest run`: 332 lulus (32 berkas), `npx eslint .` bersih, `npm run docs:openapi` diperbarui. Frontend `npx vitest run`: 367 lulus (53 berkas), `npx eslint src` bersih. Di browser sebagai admin, Rekap absensi cut-off Oktober 2026: kolom uang saku tampil (mis. total 149,75 jam dari 165 jam = Rp544.545,45; peserta yang masuk di tengah periode 132 jam = Rp480.000,00). Validasi dan unduhan tidak dijalankan di database dev supaya data demo tidak berubah; keduanya diuji di test backend.
+
+**Catatan:**
+
+- Libur nasional dan cuti bersama belum dikurangkan dari worktime periode, karena E-PKL belum punya daftar hari libur (worktime terjadwal hanya mengenal Minggu libur). Bila DBIS mencatat hari libur sebagai lost time, peserta tidak dirugikan karena pembilang dan penyebut sama-sama terjadwal; bila tidak, perlu daftar libur.
+- Pengiriman otomatis ke Tutup Buku DBIS menunggu spesifikasi API-nya.
+- Validasi lama (sebelum fitur ini) belum menyimpan uang saku; unduhannya menghitung dari total tersimpan dan Pengaturan saat ini. Validasi ulang menyimpan angkanya.
+
 ## 2026-11-10: Formulir di modal dilebarkan dan disusun berdampingan supaya tidak perlu digulir
 
 **Ruang lingkup:** frontend | docs

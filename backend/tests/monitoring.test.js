@@ -41,16 +41,21 @@ async function base() {
   return { division, other, pic, major, school, quota, rutin, hrd, participant };
 }
 
-describe('Data PKL Berjalan dan PKL Kunci', () => {
+// Data PKL Berjalan dan PKL Kunci digabung ke Master Data sebagai saringan `periode` (2026-11-10).
+describe('Master Data: saringan periode PKL Berjalan dan PKL Kunci', () => {
+  const list = (ctx, query, token = ctx.hrd.token) => api().get(`/api/v1/participants?${query}`).set(auth(token));
+  const names = async (ctx, query) => (await list(ctx, `${query}&sort=tanggalMasuk`)).body.data.map((p) => p.nama);
+
   it('irisan tanggal: peserta lintas tahun muncul di kedua tahun', async () => {
     const ctx = await base();
     await ctx.participant({ masuk: '2026-11-01', selesai: '2027-03-31', nama: 'Lintas Tahun' });
     await ctx.participant({ masuk: '2027-06-01', selesai: '2027-08-31', nama: 'Hanya 2027' });
     await ctx.participant({ masuk: '2025-01-01', selesai: '2025-06-30', nama: 'Tahun Lalu' });
-    const names = async (year) => (await api().get(`/api/v1/reports/pkl-berjalan?year=${year}`).set(auth(ctx.hrd.token))).body.data.map((p) => p.nama);
-    expect(await names(2026)).toEqual(['Lintas Tahun']);
-    expect(await names(2027)).toEqual(['Lintas Tahun', 'Hanya 2027']);
-    expect(await names(2028)).toEqual([]);
+    expect(await names(ctx, 'periode=2026')).toEqual(['Lintas Tahun']);
+    expect(await names(ctx, 'periode=2027')).toEqual(['Lintas Tahun', 'Hanya 2027']);
+    expect(await names(ctx, 'periode=2028')).toEqual([]);
+    expect((await list(ctx, 'periode=2027')).body.meta.periode).toEqual({ jenis: 'tahun', start: '2027-01-01', end: '2027-12-31', judul: 'PKL Berjalan 2027' });
+    expect((await list(ctx, 'periode=27')).status).toBe(400);
   });
 
   it('PKL Kunci memakai rentang cut-off 26-25 dari settings', async () => {
@@ -59,40 +64,37 @@ describe('Data PKL Berjalan dan PKL Kunci', () => {
     await ctx.participant({ masuk: '2027-02-25', selesai: '2027-03-30', nama: 'Menyentuh akhir' });
     await ctx.participant({ masuk: '2027-01-01', selesai: '2027-01-25', nama: 'Sebelum periode' });
     await ctx.participant({ masuk: '2027-02-26', selesai: '2027-03-30', nama: 'Sesudah periode' });
-    const res = await api().get('/api/v1/reports/pkl-kunci?period=2027-02').set(auth(ctx.hrd.token));
-    expect(res.body.meta).toMatchObject({ start: '2027-01-26', end: '2027-02-25', judul: 'Data PKL Kunci periode Februari 2027' });
+    const res = await list(ctx, 'periode=2027-02&sort=tanggalMasuk');
+    expect(res.body.meta.periode).toEqual({ jenis: 'cutoff', start: '2027-01-26', end: '2027-02-25', judul: 'PKL Kunci periode Februari 2027' });
     expect(res.body.data.map((p) => p.nama)).toEqual(['Menyentuh awal', 'Menyentuh akhir']);
     await prisma.setting.create({ data: { key: 'cutoff_start_day', value: 21 } });
     await prisma.setting.create({ data: { key: 'cutoff_end_day', value: 20 } });
-    expect((await api().get('/api/v1/reports/pkl-kunci?period=2027-02').set(auth(ctx.hrd.token))).body.meta).toMatchObject({ start: '2027-01-21', end: '2027-02-20' });
+    expect((await list(ctx, 'periode=2027-02')).body.meta.periode).toMatchObject({ start: '2027-01-21', end: '2027-02-20' });
   });
 
-  it('filter, scoping divisi, dan ekspor CSV/XLSX', async () => {
+  it('digabung dengan filter lain, scoping divisi, dan unduhan Excel berjudul periode', async () => {
     const ctx = await base();
     await ctx.participant({ masuk: '2027-03-01', selesai: '2027-05-01', nama: '=Rumus Nama' });
     await ctx.participant({ masuk: '2027-03-01', selesai: '2027-05-01', nama: 'Divisi Lain', divisionId: ctx.other.id, status: 'selesai' });
-    expect((await api().get('/api/v1/reports/pkl-berjalan?year=2027&status=selesai').set(auth(ctx.hrd.token))).body.meta.total).toBe(1);
+    await ctx.participant({ masuk: '2026-01-05', selesai: '2026-03-01', nama: 'Tahun Lalu', status: 'selesai' });
+    expect((await list(ctx, 'periode=2027&status=selesai')).body.data.map((p) => p.nama)).toEqual(['Divisi Lain']);
+    expect((await list(ctx, 'periode=2027')).body.meta.statusCounts).toMatchObject({ selesai: 1 });
     const divisi = await loginAs('divisi', { divisionId: ctx.division.id });
-    expect((await api().get('/api/v1/reports/pkl-berjalan?year=2027').set(auth(divisi.token))).body.data.map((p) => p.nama)).toEqual(['=Rumus Nama']);
+    expect((await list(ctx, 'periode=2027', divisi.token)).body.data.map((p) => p.nama)).toEqual(['=Rumus Nama']);
 
-    const csv = await api().get('/api/v1/reports/pkl-berjalan?year=2027&format=csv').set(auth(ctx.hrd.token));
-    expect(csv.headers['content-disposition']).toContain('pkl-berjalan-2027.csv');
-    const lines = csv.text.replace(/^\uFEFF/, '').split('\r\n');
-    expect(lines[0]).toBe('Kode peserta,Nama,Asal sekolah,Jurusan,Tanggal masuk,Tanggal selesai,Divisi,Workshop,Status');
-    expect(lines.some((line) => line.includes(",'=Rumus Nama,"))).toBe(true);
-    expect(lines).toHaveLength(3);
-
-    const xlsx = await api().get('/api/v1/reports/pkl-kunci?period=2027-03&format=xlsx').set(auth(ctx.hrd.token)).buffer(true).parse((res, cb) => {
+    const xlsx = await api().get('/api/v1/participants/export?periode=2027-03').set(auth(ctx.hrd.token)).buffer(true).parse((res, cb) => {
       const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks)));
     });
+    expect(xlsx.headers['content-disposition']).toMatch(/master-data-pkl-[a-z]+-pkl-kunci-2027-03-\d{4}-\d{2}-\d{2}\.xlsx/);
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(xlsx.body);
     const sheet = book.worksheets[0];
-    expect(sheet.getCell('A1').value).toBe('Data PKL Kunci periode Maret 2027');
-    expect(sheet.getRow(4).values.slice(1, 3)).toEqual(['Kode peserta', 'Nama']);
+    expect(sheet.getCell('A1').value).toMatch(/^Data PKL Kunci periode Maret 2027/);
+    expect(sheet.getCell('A2').value).toBe('2 peserta. Filter: PKL Kunci periode Maret 2027 (26 Februari 2027 sampai 25 Maret 2027).');
     expect(sheet.rowCount).toBe(6);
     const sekolah = await loginAs('pemohon');
-    expect((await api().get('/api/v1/reports/pkl-berjalan?year=2027').set(auth(sekolah.token))).status).toBe(403);
+    expect((await list(ctx, 'periode=2027', sekolah.token)).status).toBe(403);
+    expect((await api().get('/api/v1/reports/pkl-berjalan?year=2027').set(auth(ctx.hrd.token))).status).toBe(404);
   });
 });
 
@@ -286,23 +288,25 @@ describe('surat lanjutan dan akhiri PKL', () => {
     expect((await prisma.letter.findFirst({ where: { participantId: ditarik.id } })).type).toBe('pengembalian');
     const letter = await prisma.letter.findFirst({ where: { participantId: keluar.id } });
     expect(letter).toMatchObject({ type: 'pemberhentian', status: 'draft' });
-    expect(letter.nomor).toMatch(/^001\/PBH\//);
+    // Pengembalian dan PKL dikeluarkan berbagi urutan kode 15: surat pengembalian di atas 15.001, yang ini 15.002.
+    expect((await prisma.letter.findFirst({ where: { participantId: ditarik.id } })).nomor).toMatch(/^15\.001\/DTECH-HR\//);
+    expect(letter.nomor).toMatch(/^15\.002\/DTECH-HR\//);
     const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: keluar.id, action: 'status' } });
     expect(log.newValue).toEqual({ status: 'dikembalikan', jenis: 'dikeluarkan' });
   });
 
-  it('nomor surat tidak bentrok antarjenis, dengan atau tanpa {jenis} di format', async () => {
+  it('nomor surat mengikuti format DTECH per jenis; jenis dengan format sama berbagi urutan', async () => {
     const ctx = await base();
     const done = await ctx.participant({ masuk: addDays(T, -90), selesai: addDays(T, -1), status: 'selesai' });
     const gen = () => api().post('/api/v1/letters/generate').set(auth(ctx.hrd.token)).send({ type: 'keterangan_pkl', participantId: done.id });
     const perm = () => api().post('/api/v1/letters/generate').set(auth(ctx.hrd.token)).send({ type: 'permohonan', schoolId: ctx.school.id, requestId: ctx.rutin.id });
-    const withType = [(await gen()).body.data.nomor, (await perm()).body.data.nomor];
-    expect(withType[0]).toMatch(/^001\/KET\/PKL-HRD\//);
-    expect(withType[1]).toMatch(/^001\/PMH\/PKL-HRD\//);
-    await prisma.setting.create({ data: { key: 'letter_number_format', value: '{nomor}/HRD/{tahun}' } });
-    const shared = [(await gen()).body.data.nomor, (await perm()).body.data.nomor];
-    expect(new Set(shared).size).toBe(2);
-    expect(shared).toEqual([`001/HRD/${T.slice(0, 4)}`, `002/HRD/${T.slice(0, 4)}`]);
+    const year = T.slice(0, 4);
+    const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][Number(T.slice(5, 7)) - 1];
+    expect((await gen()).body.data.nomor).toBe(`69.001/DTECH/SKM/${roman}/${year}`);
+    expect((await perm()).body.data.nomor).toBe(`11.001/DTECH-HRD/${roman}/${year}`);
+    // Permohonan memakai urutan kode 11 yang sama dengan balasan dan perpanjangan; surat keterangan punya urutan sendiri.
+    expect((await perm()).body.data.nomor).toBe(`11.002/DTECH-HRD/${roman}/${year}`);
+    expect((await gen()).body.data.nomor).toBe(`69.002/DTECH/SKM/${roman}/${year}`);
   });
 
   it('filter peserta yang akan selesai dalam N hari', async () => {

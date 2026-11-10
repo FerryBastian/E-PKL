@@ -91,3 +91,44 @@ export async function recapAllWorkbook({ instansi, recaps }) {
   for (const recap of recaps) addRecapSheet(book, { instansi, ...recap }, `${MONTHS_SHORT[Number(recap.periode.slice(5)) - 1]} ${recap.periode.slice(0, 4)}`);
   return Buffer.from(await book.xlsx.writeBuffer());
 }
+
+// Uang saku satu periode yang sudah divalidasi (review klien butir 16), untuk diinput ke Tutup Buku DBIS. Nominal ditulis
+// sampai sen tanpa pembulatan lain; nomor rekening sebagai teks supaya angka nol di depan tidak hilang.
+const ALLOWANCE_COLUMNS = [
+  ['No', 5], ['Kode peserta', 16], ['Nama', 28], ['Asal sekolah', 28], ['Divisi', 22], ['Bank', 18], ['No rekening', 20], ['Nama pemilik rekening', 26],
+  ['Worktime (jam)', 12], ['Lost time (jam)', 12], ['Total worktime (jam)', 14], ['Worktime periode (jam)', 15], ['Uang saku (Rp)', 16],
+  ['Pilihan di surat pernyataan', 24],
+];
+// Pilihan siswa di surat pernyataan hanya keterangan bagi HRD; nominal tetap dari worktime.
+const PILIHAN = { true: 'Membutuhkan', false: 'Tidak membutuhkan' };
+const rupiah = (value) => new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value);
+const dateTime = (value) => new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(value);
+
+export async function allowanceWorkbook({ perusahaan, periode, dari, sampai, rows, validator, validatedAt }) {
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet('Uang saku');
+  const first = rows[0];
+  sheet.addRow([`Uang saku PKL ${perusahaan} periode ${periodLabel(periode)}`.replace(/\s+/g, ' ')]).font = { bold: true, size: 13 };
+  sheet.addRow([
+    `Cut-off ${longDate(dari)} sampai ${longDate(sampai)}, ${rows.length} peserta.`
+    + (first ? ` Worktime periode ${hours(first.worktimePeriodeMenit)} jam, uang saku maksimal Rp${rupiah(first.uangSakuMaksimal)}.` : '')
+    + ` Divalidasi ${validator}, ${dateTime(validatedAt)} WIB.`,
+  ]);
+  sheet.addRow(['Uang saku = total worktime peserta ÷ worktime periode × uang saku maksimal. Total worktime = worktime terjadwal − lost time.']);
+  sheet.addRow([]);
+  sheet.addRow(ALLOWANCE_COLUMNS.map(([label]) => label)).font = { bold: true };
+  rows.forEach((r, index) => {
+    const row = sheet.addRow([
+      index + 1, r.kodePeserta, r.nama, r.sekolah, r.penempatan, r.bankName, r.noRekening, r.namaPemilikRekening,
+      hours(r.worktimeMenit), hours(r.lostTimeMenit), hours(r.totalMenit), hours(r.worktimePeriodeMenit), r.uangSaku,
+      PILIHAN[r.butuhUangSaku] ?? 'Belum mengisi',
+    ]);
+    row.getCell(7).numFmt = '@';
+  });
+  const total = sheet.addRow(['Total', ...Array(ALLOWANCE_COLUMNS.length - 3).fill(null), Math.round(rows.reduce((s, r) => s + r.uangSaku * 100, 0)) / 100]);
+  total.font = { bold: true };
+  ALLOWANCE_COLUMNS.forEach(([, width], i) => { sheet.getColumn(i + 1).width = width; });
+  sheet.getColumn(ALLOWANCE_COLUMNS.length - 1).numFmt = '#,##0.00';
+  sheet.views = [{ state: 'frozen', xSplit: 3, ySplit: 5 }];
+  return Buffer.from(await book.xlsx.writeBuffer());
+}

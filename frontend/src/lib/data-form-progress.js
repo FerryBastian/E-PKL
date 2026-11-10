@@ -11,6 +11,11 @@ export function dataFormProgress({ form, documents, docs, savedAccount, isMinor 
       label: 'Rekening',
       done: [form.bankName, form.namaPemilikRekening, form.hubunganPemilik].every(filled) && (filled(form.noRekening) || Boolean(savedAccount)),
     },
-    { id: 'bagian-dokumen', label: 'Dokumen', done: docs.every(documentDone) },
+    {
+      id: 'bagian-pernyataan',
+      label: 'Pernyataan',
+      done: [form.namaOrangTua, form.pekerjaanOrangTua, form.butuhUangSaku].every(filled) && docs.filter((doc) => doc.type === 'surat_pernyataan').every(documentDone),
+    },
+    { id: 'bagian-dokumen', label: 'Dokumen', done: docs.filter((doc) => doc.type !== 'surat_pernyataan').every(documentDone) },
   ];
 }

@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import ChevronLeft from '@carbon/icons/es/chevron--left/20';
 import ChevronRight from '@carbon/icons/es/chevron--right/20';
-import { getRecap, validateRecap } from '../../api/attendance';
+import { downloadAllowance, getRecap, validateRecap } from '../../api/attendance';
 import { listDivisions } from '../../api/references';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
@@ -22,7 +22,8 @@ import { useToastStore } from '../../stores/toast';
 
 // Rekap absensi dari DBIS per periode cut-off (workflow bagian 8–10): satu baris per peserta, kolom per tanggal periode
 // (26 bulan sebelumnya sampai 25), lalu worktime terjadwal, lost time, dan total. HRD memvalidasi periode yang sudah
-// berakhir sebagai acuan uang saku; Divisi hanya melihat peserta divisinya, dan instansi hanya siswanya (tanpa validasi).
+// berakhir sebagai acuan uang saku, yang dihitung untuk HRD dan admin lalu diunduh untuk Tutup Buku DBIS; Divisi hanya
+// melihat peserta divisinya tanpa nominal uang saku, dan instansi hanya siswanya (tanpa validasi).
 // Nama peserta membuka detail absensi (modal).
 const auth = useAuthStore();
 const toast = useToastStore();
@@ -86,6 +87,24 @@ const weekdayShort = (date) => new Intl.DateTimeFormat('id-ID', { weekday: 'shor
 const longDate = (date) => new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
 const rangeText = computed(() => recap.value && `${formatDate(recap.value.dari)} sampai ${formatDate(recap.value.sampai)}${recap.value.bisaDivalidasi ? '' : '. Periode berjalan; absensi terisi sampai hari ini.'}`);
 const hours = (minutes) => new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(minutes / 60);
+
+// Uang saku (review klien butir 16) hanya dikirim API untuk HRD dan admin. Ditampilkan setelah periode berakhir, karena
+// worktime periode berjalan sudah menghitung hari yang belum terjadi. Nominal sampai sen, tanpa pembulatan lain.
+const rupiah = (value) => new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+const showAllowance = computed(() => Boolean(recap.value?.uangSaku));
+const downloading = ref(false);
+const downloadError = ref('');
+async function download() {
+  downloading.value = true;
+  downloadError.value = '';
+  try {
+    await downloadAllowance(recap.value.periode);
+  } catch (error) {
+    downloadError.value = error.message;
+  } finally {
+    downloading.value = false;
+  }
+}
 
 const validating = ref(false);
 const validateError = ref('');
@@ -197,10 +216,10 @@ async function validate() {
             {{ rangeText }}
           </p>
           <InlineAlert
-            v-if="validateError"
+            v-if="validateError || downloadError"
             tone="bahaya"
           >
-            {{ validateError }}
+            {{ validateError || downloadError }}
           </InlineAlert>
           <InlineAlert
             v-if="!recap.available"
@@ -213,22 +232,34 @@ async function validate() {
             v-else-if="recap.validation"
             class="flex flex-col gap-3 rounded-md bg-sukses-latar px-4 py-3 text-sm text-sukses sm:flex-row sm:items-center sm:justify-between"
           >
-            <span>Divalidasi {{ recap.validation.validator.name }}, {{ formatDateTime(recap.validation.validatedAt) }}.</span>
-            <BaseButton
+            <span>Divalidasi {{ recap.validation.validator.name }}, {{ formatDateTime(recap.validation.validatedAt) }}.<template v-if="showAllowance"> Uang saku tersimpan dan siap diinput ke Tutup Buku DBIS.</template></span>
+            <div
               v-if="isStaff"
-              variant="secondary"
-              :loading="validating"
-              loading-text="Memvalidasi…"
-              @click="validate"
+              class="flex flex-col-reverse gap-2 sm:flex-row sm:shrink-0"
             >
-              Validasi ulang
-            </BaseButton>
+              <BaseButton
+                variant="secondary"
+                :loading="validating"
+                loading-text="Memvalidasi…"
+                @click="validate"
+              >
+                Validasi ulang
+              </BaseButton>
+              <BaseButton
+                v-if="showAllowance"
+                :loading="downloading"
+                loading-text="Mengunduh…"
+                @click="download"
+              >
+                Unduh uang saku (Excel)
+              </BaseButton>
+            </div>
           </div>
           <div
             v-else-if="recap.bisaDivalidasi && isStaff"
             class="flex flex-col gap-3 rounded-md bg-warn-latar px-4 py-3 text-sm text-warn sm:flex-row sm:items-center sm:justify-between"
           >
-            <span>Periode ini sudah berakhir dan belum divalidasi. Validasi menyimpan total worktime setiap peserta sebagai acuan uang saku.</span>
+            <span>Periode ini sudah berakhir dan belum divalidasi. Validasi menyimpan total worktime dan uang saku setiap peserta, lalu uang sakunya bisa diunduh untuk Tutup Buku DBIS.</span>
             <BaseButton
               :loading="validating"
               loading-text="Memvalidasi…"
@@ -266,6 +297,14 @@ async function validate() {
               {{ CODES[key].label }}
             </li>
             <li>Total = worktime terjadwal − lost time</li>
+            <li
+              v-if="showAllowance"
+              class="tabular-nums"
+            >
+              Uang saku = total ÷ {{ hours(recap.uangSaku.worktimePeriodeMenit) }} jam worktime periode × Rp{{ rupiah(recap.uangSaku.maksimal) }}<template v-if="!recap.bisaDivalidasi">
+                , tampil setelah periode berakhir
+              </template>
+            </li>
           </ul>
         </div>
 
@@ -344,6 +383,13 @@ async function validate() {
                 >
                   Total (jam)
                 </th>
+                <th
+                  v-if="showAllowance"
+                  scope="col"
+                  class="border-b border-l border-garis bg-permukaan-2 px-3 py-2 text-right font-medium"
+                >
+                  Uang saku (Rp)
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -399,6 +445,17 @@ async function validate() {
                 </td>
                 <td class="border-b border-garis px-3 py-2 text-right font-semibold tabular-nums text-teks">
                   {{ row.totalMenit === undefined ? '–' : hours(row.totalMenit) }}
+                </td>
+                <td
+                  v-if="showAllowance"
+                  class="whitespace-nowrap border-b border-l border-garis px-3 py-2 text-right font-semibold tabular-nums text-teks"
+                >
+                  {{ recap.bisaDivalidasi && row.uangSaku !== undefined ? rupiah(row.uangSaku) : '–' }}
+                  <!-- Pilihan di surat pernyataan hanya keterangan; nominal tetap dari worktime (keputusan pengguna). -->
+                  <span
+                    v-if="row.butuhUangSaku === false"
+                    class="block text-xs font-normal text-teks-lembut"
+                  >Memilih tidak membutuhkan</span>
                 </td>
               </tr>
             </tbody>

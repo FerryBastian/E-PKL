@@ -2,10 +2,12 @@ import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { addDays, daysBetween, fromDateString, toDateString, today } from '../../utils/dates.js';
 import { pageMeta } from '../../utils/pagination.js';
-import { scheduleOf, scheduledMinutes } from '../../utils/worktime.js';
+import { decrypt } from '../../utils/crypto.js';
+import { scheduleOf, scheduledMinutes, uangSaku } from '../../utils/worktime.js';
 import * as audit from '../audit/audit.service.js';
 import * as dbis from '../dbis/dbis.service.js';
 import * as settings from '../references/settings.service.js';
+import { allowanceWorkbook } from './attendance.xlsx.js';
 
 // Absensi, izin, worktime, dan lost time dari DBIS (workflow bagian 8–10). Data dibaca saat dibuka dan tidak disimpan;
 // HRD memvalidasi rekap per periode cut-off, dan hanya total per peserta yang disimpan sebagai acuan uang saku.
@@ -128,6 +130,11 @@ async function recapRow(row, dari, sampai, date) {
   return { ...p, days, worktimeMenit, lostTimeMenit, totalMenit: Math.max(0, worktimeMenit - lostTimeMenit) };
 }
 
+// Dasar perhitungan uang saku satu periode: worktime terjadwal seluruh periode cut-off dan nominal maksimal di Pengaturan.
+async function allowanceRule(dari, sampai) {
+  return { maksimal: await settings.get('uang_saku_maksimal'), worktimePeriodeMenit: scheduledMinutes(dari, sampai) };
+}
+
 export async function recap(query, user) {
   const periode = query.periode ?? await currentPeriode();
   const { dari, sampai } = await cutoffRange(periode);
@@ -147,7 +154,18 @@ export async function recap(query, user) {
   if (!dbis.supportsActivity()) return { ...base, available: false, items: rows.map((r) => toParticipant(r)), meta: pageMeta(query, total) };
   const date = today();
   try {
-    return { ...base, available: true, items: await Promise.all(rows.map((r) => recapRow(r, dari, sampai, date))), meta: pageMeta(query, total) };
+    const items = await Promise.all(rows.map((r) => recapRow(r, dari, sampai, date)));
+    // Nominal uang saku hanya untuk HRD dan admin (keputusan pengguna); Divisi tetap melihat worktime dan lost time.
+    if (!['admin', 'hrd'].includes(user.role)) return { ...base, available: true, items, meta: pageMeta(query, total) };
+    const aturan = await allowanceRule(dari, sampai);
+    // Pilihan di surat pernyataan hanya keterangan (keputusan pengguna); nominal tetap dari worktime.
+    const pilihan = new Map((await prisma.participant.findMany({ where: { id: { in: items.map((r) => r.id) } }, select: { id: true, butuhUangSaku: true } }))
+      .map((p) => [p.id, p.butuhUangSaku]));
+    return {
+      ...base, available: true, uangSaku: aturan,
+      items: items.map((r) => ({ ...r, uangSaku: uangSaku(r.totalMenit, aturan.worktimePeriodeMenit, aturan.maksimal), butuhUangSaku: pilihan.get(r.id) ?? null })),
+      meta: pageMeta(query, total),
+    };
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw new AppError('Data dari DBIS sedang tidak dapat diambil. Coba lagi beberapa saat lagi.', 503, 'DBIS_UNAVAILABLE');
@@ -203,7 +221,12 @@ export async function validatePeriode(periode, user) {
   } catch {
     throw new AppError('Data dari DBIS sedang tidak dapat diambil. Coba lagi beberapa saat lagi.', 503, 'DBIS_UNAVAILABLE');
   }
-  const totals = items.map((r) => ({ participantId: r.id, kodePeserta: r.kodePeserta, nama: r.nama, worktimeMenit: r.worktimeMenit, lostTimeMenit: r.lostTimeMenit, totalMenit: r.totalMenit }));
+  // Uang saku ikut disimpan bersama dasar hitungnya, supaya berkas Tutup Buku tidak berubah bila Pengaturan diganti nanti.
+  const { maksimal, worktimePeriodeMenit } = await allowanceRule(dari, sampai);
+  const totals = items.map((r) => ({
+    participantId: r.id, kodePeserta: r.kodePeserta, nama: r.nama, worktimeMenit: r.worktimeMenit, lostTimeMenit: r.lostTimeMenit, totalMenit: r.totalMenit,
+    worktimePeriodeMenit, uangSakuMaksimal: maksimal, uangSaku: uangSaku(r.totalMenit, worktimePeriodeMenit, maksimal),
+  }));
   return prisma.$transaction(async (tx) => {
     const key = { companyId_periode: { companyId: user.companyId, periode } };
     const before = await tx.worktimeValidation.findUnique({ where: key });
@@ -211,8 +234,55 @@ export async function validatePeriode(periode, user) {
     const saved = await tx.worktimeValidation.upsert({ where: key, create: { periode, ...data }, update: data });
     await audit.log(tx, {
       entity: 'worktime_validations', entityId: saved.id, action: before ? 'validasi_ulang' : 'validate',
-      newValue: { periode, peserta: totals.length, totalMenit: totals.reduce((s, t) => s + t.totalMenit, 0) }, userId: user.id,
+      newValue: {
+        periode, peserta: totals.length, totalMenit: totals.reduce((s, t) => s + t.totalMenit, 0),
+        uangSakuMaksimal: maksimal, totalUangSaku: Math.round(totals.reduce((s, t) => s + t.uangSaku * 100, 0)) / 100,
+      },
+      userId: user.id,
     });
     return { periode, dari, sampai, peserta: totals.length, validatedAt: saved.validatedAt };
   });
 }
+
+// Berkas Excel uang saku satu periode yang sudah divalidasi, untuk diinput ke Tutup Buku DBIS (review klien butir 16).
+// Nominal diambil dari hasil validasi; validasi lama yang belum menyimpan uang saku dihitung dari total tersimpan dan
+// Pengaturan saat ini. Berkas memuat rekening lengkap, jadi setiap unduhan tercatat di audit log.
+export async function allowanceFile(periode, user) {
+  const validation = await prisma.worktimeValidation.findUnique({
+    where: { companyId_periode: { companyId: user.companyId, periode } }, include: { validator: { select: { name: true } } },
+  });
+  if (!validation) throw new AppError('Rekap periode ini belum divalidasi. Validasi dulu supaya uang saku tersimpan.', 409, 'INVALID_STATE');
+  const dari = toDateString(validation.dari);
+  const sampai = toDateString(validation.sampai);
+  const aturan = await allowanceRule(dari, sampai);
+  const totals = validation.totals.map((t) => {
+    const worktimePeriodeMenit = t.worktimePeriodeMenit ?? aturan.worktimePeriodeMenit;
+    const maksimal = t.uangSakuMaksimal ?? aturan.maksimal;
+    return { ...t, worktimePeriodeMenit, uangSakuMaksimal: maksimal, uangSaku: t.uangSaku ?? uangSaku(t.totalMenit, worktimePeriodeMenit, maksimal) };
+  });
+  const participants = new Map((await prisma.participant.findMany({
+    where: { id: { in: totals.map((t) => t.participantId) } },
+    select: {
+      id: true, bankName: true, noRekening: true, namaPemilikRekening: true, butuhUangSaku: true,
+      school: { select: { name: true } }, division: { select: { name: true } }, workshop: { select: { name: true } },
+    },
+  })).map((p) => [p.id, p]));
+  const rows = totals.map((t) => {
+    const p = participants.get(t.participantId);
+    return {
+      ...t, sekolah: p?.school?.name ?? null, penempatan: [p?.division?.name, p?.workshop?.name].filter(Boolean).join(', ') || null,
+      bankName: p?.bankName ?? null, noRekening: p ? decrypt(p.noRekening) : null, namaPemilikRekening: p?.namaPemilikRekening ?? null,
+      butuhUangSaku: p?.butuhUangSaku ?? null,
+    };
+  });
+  const company = await prisma.company.findUnique({ where: { id: user.companyId }, select: { namaSingkat: true } });
+  const buffer = await allowanceWorkbook({
+    perusahaan: company?.namaSingkat ?? '', periode, dari, sampai, rows,
+    validator: validation.validator.name, validatedAt: validation.validatedAt,
+  });
+  await audit.log(prisma, {
+    entity: 'worktime_validations', entityId: validation.id, action: 'unduh_uang_saku', newValue: { periode, peserta: rows.length }, userId: user.id,
+  });
+  return { periode, buffer };
+}
+

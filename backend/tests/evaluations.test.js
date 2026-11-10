@@ -174,7 +174,7 @@ describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
 });
 
 describe('aspek penilaian per divisi dan workshop, predikat (review klien butir 11)', () => {
-  it('aspek mengikuti workshop, lalu divisi, lalu daftar umum; HRD mengaturnya dan mengosongkannya kembali', async () => {
+  it('aspek mengikuti workshop, lalu divisi, lalu daftar umum; Divisi mengatur kompetensi divisinya sendiri', async () => {
     const ctx = await setup();
     const workshop = await prisma.workshop.create({ data: { divisionId: ctx.division.id, name: 'WS Perakitan' } });
     const p = await ctx.participant({ nama: 'Andi', masuk: addDays(T, -180), selesai: addDays(T, -1), status: 'selesai' });
@@ -182,28 +182,44 @@ describe('aspek penilaian per divisi dan workshop, predikat (review klien butir 
     const detail = async () => (await api().get(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token))).body.data;
     expect(await detail()).toMatchObject({ aspekPenilaian: ASPEK, sumberAspek: 'umum' });
 
+    // Divisi hanya melihat divisinya sendiri beserta workshop-nya, kompetensi umum, dan unsur kepribadian.
+    const settingsOf = async (token) => (await api().get('/api/v1/evaluations/aspects').set(auth(token))).body.data;
+    const mine = await settingsOf(ctx.divisi.token);
+    expect(mine.divisions).toEqual([{ id: ctx.division.id, name: ctx.division.name, aspekPenilaian: [], kompetensiKeahlian: null, workshops: [{ id: workshop.id, name: 'WS Perakitan', aspekPenilaian: [], kompetensiKeahlian: null }] }]);
+    expect(mine).toMatchObject({ umum: ASPEK, kepribadian: KEPRIBADIAN });
+    expect((await settingsOf(ctx.hrd.token)).divisions.length).toBeGreaterThan(1);
+
     const divisi = ['Membaca gambar teknik', 'Merakit rangka', 'K3 di area produksi'];
-    const setDivision = (body, token = ctx.hrd.token) => api().patch(`/api/v1/divisions/${ctx.division.id}`).set(auth(token)).send(body);
-    expect((await setDivision({ aspekPenilaian: divisi }, ctx.divisi.token)).status).toBe(403);
-    expect((await setDivision({ aspekPenilaian: ['Sama', 'sama'] })).status).toBe(400);
-    expect((await setDivision({ aspekPenilaian: divisi })).status).toBe(200);
-    expect(await detail()).toMatchObject({ aspekPenilaian: divisi, sumberAspek: 'divisi' });
+    const save = (body, token = ctx.divisi.token, id = ctx.division.id) => api().put(`/api/v1/evaluations/aspects/${id}`).set(auth(token)).send(body);
+    const { other } = ctx;
+    expect((await save({ aspekPenilaian: divisi }, ctx.divisi.token, other.id)).status).toBe(404);
+    expect((await save({ aspekPenilaian: ['Sama', 'sama'] })).status).toBe(400);
+    const strangerWs = await prisma.workshop.create({ data: { divisionId: other.id, name: 'WS Lain' } });
+    expect((await save({ aspekPenilaian: divisi, workshops: [{ id: strangerWs.id, aspekPenilaian: ['Apa saja'] }] })).body.error.details[0].field).toBe('workshops.0.id');
+    const saved = await save({ aspekPenilaian: divisi, kompetensiKeahlian: 'Perakitan Rangka' });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data).toMatchObject({ aspekPenilaian: divisi, kompetensiKeahlian: 'Perakitan Rangka' });
+    expect(await detail()).toMatchObject({ aspekPenilaian: divisi, sumberAspek: 'divisi', kompetensiKeahlian: 'Perakitan Rangka' });
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'divisions', entityId: ctx.division.id, action: 'aspek_penilaian' } });
+    expect(log).toMatchObject({ userId: ctx.divisi.user.id, oldValue: { aspekPenilaian: [] }, newValue: { aspekPenilaian: divisi } });
 
     const ws = ['Merakit rangka', 'Mengencangkan baut sesuai torsi'];
-    expect((await api().patch(`/api/v1/workshops/${workshop.id}`).set(auth(ctx.hrd.token)).send({ aspekPenilaian: ws })).status).toBe(200);
+    expect((await save({ aspekPenilaian: divisi, workshops: [{ id: workshop.id, aspekPenilaian: ws }] }, ctx.hrd.token)).status).toBe(200);
     expect(await detail()).toMatchObject({ aspekPenilaian: ws, sumberAspek: 'workshop' });
 
     // Nilai harus untuk aspek yang berlaku, bukan daftar umum.
     const url = `/api/v1/evaluations/${p.id}`;
     expect((await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 75]))).status).toBe(400);
-    const saved = await api().put(url).set(auth(ctx.divisi.token)).send({ aspek: [...ws.map((nama, i) => ({ nama, nilai: [90, 84][i] })), ...pribadi([87, 87, 87, 87, 87])], catatan: 'Teliti.' });
-    expect(saved.body.data).toMatchObject({ evaluation: { nilaiAkhir: 87 }, predikat: 'Baik' });
+    const scored = await api().put(url).set(auth(ctx.divisi.token)).send({ aspek: [...ws.map((nama, i) => ({ nama, nilai: [90, 84][i] })), ...pribadi([87, 87, 87, 87, 87])], catatan: 'Teliti.' });
+    expect(scored.body.data).toMatchObject({ evaluation: { nilaiAkhir: 87 }, predikat: 'Baik' });
 
     // Daftar kosong kembali memakai daftar di atasnya.
-    await api().patch(`/api/v1/workshops/${workshop.id}`).set(auth(ctx.hrd.token)).send({ aspekPenilaian: [] });
+    await save({ aspekPenilaian: divisi, workshops: [{ id: workshop.id, aspekPenilaian: [] }] });
     expect((await detail()).sumberAspek).toBe('divisi');
-    await setDivision({ aspekPenilaian: null });
+    await save({ aspekPenilaian: [] });
     expect((await detail()).sumberAspek).toBe('umum');
+    // Isian kompetensi tidak lagi diterima lewat endpoint referensi.
+    expect((await api().patch(`/api/v1/divisions/${ctx.division.id}`).set(auth(ctx.hrd.token)).send({ aspekPenilaian: divisi })).status).toBe(400);
   });
 
   it('predikat mengikuti pengaturan; sertifikat dan surat keterangan terbit dengan predikat dan kompetensi', async () => {
@@ -248,13 +264,16 @@ describe('sertifikat mengikuti template klien (review butir 18 dan 19)', () => {
     expect((await upload('tanda_tangan', admin.token)).body.data.tandaTanganFileId).toEqual(expect.any(Number));
     const removed = await api().delete('/api/v1/companies/active/images/cap').set(auth(admin.token));
     expect(removed.body.data.capFileId).toBeNull();
+    // Kop surat gambar (review klien butir 9); dihapus lagi karena identitas perusahaan tidak di-reset antar-test.
+    expect((await upload('kop', admin.token, png, 'kop.png')).body.data.kopFileId).toEqual(expect.any(Number));
+    expect((await api().delete('/api/v1/companies/active/images/kop').set(auth(admin.token))).body.data.kopFileId).toBeNull();
   });
 
   it('sertifikat dua halaman: depan dan daftar nilai (kompetensi dan kepribadian)', async () => {
     const ctx = await setup();
     const admin = await loginAs('admin');
     await api().put('/api/v1/companies/active/images/cap').set(auth(admin.token)).attach('file', png, 'cap.png');
-    await api().patch(`/api/v1/divisions/${ctx.division.id}`).set(auth(ctx.hrd.token)).send({ kompetensiKeahlian: 'CNC Operator' });
+    await api().put(`/api/v1/evaluations/aspects/${ctx.division.id}`).set(auth(ctx.hrd.token)).send({ aspekPenilaian: [], kompetensiKeahlian: 'CNC Operator' });
     const p = await ctx.participant({ nama: 'Citra', masuk: addDays(T, -180), selesai: addDays(T, -1), status: 'selesai' });
     const detail = (await api().get(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token))).body.data;
     expect(detail).toMatchObject({ kompetensiKeahlian: 'CNC Operator', aspekKepribadian: KEPRIBADIAN });
@@ -267,5 +286,40 @@ describe('sertifikat mengikuti template klien (review butir 18 dan 19)', () => {
     const file = await pdfOf(api().get(`/api/v1/files/${verified.body.data.evaluation.certificateFile.id}`).set(auth(ctx.hrd.token)));
     expect(file.body.subarray(0, 5).toString()).toBe('%PDF-');
     expect(file.body.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(2);
+  });
+
+  it('HRD mengoreksi nama, jumlah, urutan, dan nilai kompetensi serta kompetensi keahlian sebelum terbit', async () => {
+    const ctx = await setup();
+    await api().put(`/api/v1/evaluations/aspects/${ctx.division.id}`).set(auth(ctx.hrd.token)).send({ aspekPenilaian: [], kompetensiKeahlian: 'CNC Operator' });
+    const p = await ctx.participant({ nama: 'Dewi', masuk: addDays(T, -180), selesai: addDays(T, -1), status: 'selesai' });
+    const url = `/api/v1/evaluations/${p.id}`;
+    const correct = (body, token = ctx.hrd.token) => api().put(`${url}/correction`).set(auth(token)).send(body);
+    const kompetensi = (list) => list.map(([nama, n]) => ({ nama, kelompok: 'kompetensi', nilai: n }));
+    expect((await correct({ aspek: kompetensi([['Apa saja', 80]]) })).status).toBe(409);
+    const submitted = await api().put(url).set(auth(ctx.divisi.token)).send(nilai([90, 90, 90, 88], [80, 80, 80, 80, 80]));
+    // Kompetensi keahlian disalin bersama nilai, jadi pengaturan yang berubah sesudahnya tidak ikut ke sertifikat.
+    expect(submitted.body.data.evaluation).toMatchObject({ kompetensiKeahlian: 'CNC Operator', correctedBy: null });
+    await api().put(`/api/v1/evaluations/aspects/${ctx.division.id}`).set(auth(ctx.hrd.token)).send({ aspekPenilaian: [], kompetensiKeahlian: 'Lain' });
+
+    const baru = [['Mengoperasikan CNC Milling', 95], ['Ketelitian dan mutu kerja', 90], ['Membaca gambar teknik', 86]];
+    expect((await correct({ aspek: [...kompetensi(baru), ...pribadi([80, 80, 80, 80, 80])] }, ctx.divisi.token)).status).toBe(403);
+    expect((await correct({ aspek: pribadi([80, 80, 80, 80, 80]) })).body.error.details[0].message).toBe('Sisakan minimal satu kompetensi.');
+    expect((await correct({ aspek: [...kompetensi([['Sama', 80], ['sama', 90]]), ...pribadi([80, 80, 80, 80, 80])] })).status).toBe(400);
+    const renamedPersonality = [...kompetensi(baru), ...pribadi([80, 80, 80, 80, 80]).map((a, i) => (i ? a : { ...a, nama: 'Kerapian' }))];
+    expect((await correct({ aspek: renamedPersonality })).body.error.details[0].message).toMatch(/^Unsur kepribadian harus tetap/);
+
+    const res = await correct({ aspek: [...kompetensi(baru), ...pribadi([90, 90, 90, 90, 90])], kompetensiKeahlian: 'Operator CNC Milling' });
+    expect(res.status).toBe(200);
+    // (90,33 + 90) / 2 = 90,17 dibulatkan 90.
+    expect(res.body.data).toMatchObject({
+      statusPenilaian: 'menunggu_verifikasi',
+      evaluation: { nilaiAkhir: 90, kompetensiKeahlian: 'Operator CNC Milling', correctedBy: ctx.hrd.user.id, corrector: { name: ctx.hrd.user.name }, evaluatedBy: ctx.divisi.user.id },
+    });
+    expect(res.body.data.evaluation.aspek.filter((a) => a.kelompok === 'kompetensi').map((a) => a.nama)).toEqual(baru.map(([nama]) => nama));
+    const log = await prisma.auditLog.findFirst({ where: { entityId: p.id, action: 'koreksi_penilaian' } });
+    expect(log).toMatchObject({ userId: ctx.hrd.user.id, oldValue: { nilaiAkhir: 85, kompetensiKeahlian: 'CNC Operator' }, newValue: { nilaiAkhir: 90, kompetensiKeahlian: 'Operator CNC Milling' } });
+
+    expect((await api().post(`${url}/verify`).set(auth(ctx.hrd.token))).body.data).toMatchObject({ statusPenilaian: 'siap_diunduh', evaluation: { nilaiAkhir: 90 } });
+    expect((await correct({ aspek: [...kompetensi(baru), ...pribadi([90, 90, 90, 90, 90])] })).status).toBe(409);
   });
 });

@@ -1148,6 +1148,52 @@
         ]
       }
     },
+    "/api/v1/attendance/recap/{periode}/uang-saku": {
+      "get": {
+        "tags": [
+          "attendance"
+        ],
+        "operationId": "getAttendanceRecap/PeriodeUangSaku",
+        "description": "Perlu login. Peran: admin, hrd.",
+        "parameters": [
+          {
+            "name": "periode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin",
+          "hrd"
+        ]
+      }
+    },
     "/api/v1/attendance/recap/{periode}/validate": {
       "post": {
         "tags": [
@@ -1778,6 +1824,17 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "kodeFormulirPernyataan": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -1836,7 +1893,8 @@
               "enum": [
                 "logo",
                 "cap",
-                "tanda_tangan"
+                "tanda_tangan",
+                "kop"
               ]
             }
           }
@@ -1900,11 +1958,108 @@
               "enum": [
                 "logo",
                 "cap",
-                "tanda_tangan"
+                "tanda_tangan",
+                "kop"
               ]
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/companies/active/number-formats": {
+      "put": {
+        "tags": [
+          "companies"
+        ],
+        "operationId": "putCompaniesActiveNumberFormats",
+        "description": "Perlu login. Peran: admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "balasan": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 80
+                  },
+                  "permohonan": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 80
+                  },
+                  "perpanjangan": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 80
+                  },
+                  "keterangan_pkl": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 80
+                  },
+                  "pengembalian": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 80
+                  },
+                  "pengembalian_pelanggaran": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 80
+                  },
+                  "pemberhentian": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 80
+                  },
+                  "sertifikat": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "balasan",
+                  "permohonan",
+                  "perpanjangan",
+                  "keterangan_pkl",
+                  "pengembalian",
+                  "pengembalian_pelanggaran",
+                  "pemberhentian",
+                  "sertifikat"
+                ]
+              }
+            }
+          }
+        },
         "security": [
           {
             "bearerAuth": []
@@ -2366,33 +2521,6 @@
                         "type": "null"
                       }
                     ]
-                  },
-                  "aspekPenilaian": {
-                    "anyOf": [
-                      {
-                        "maxItems": 12,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 2,
-                          "maxLength": 60
-                        }
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "kompetensiKeahlian": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 80
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
                   }
                 }
               }
@@ -2679,6 +2807,111 @@
         ]
       }
     },
+    "/api/v1/evaluations/{participantId}/correction": {
+      "put": {
+        "tags": [
+          "evaluations"
+        ],
+        "operationId": "putEvaluations/ParticipantIdCorrection",
+        "description": "Perlu login. Peran: admin, hrd.",
+        "parameters": [
+          {
+            "name": "participantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "aspek": {
+                    "minItems": 1,
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "nama": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 60
+                        },
+                        "kelompok": {
+                          "type": "string",
+                          "enum": [
+                            "kompetensi",
+                            "kepribadian"
+                          ]
+                        },
+                        "nilai": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        }
+                      },
+                      "required": [
+                        "nama",
+                        "kelompok",
+                        "nilai"
+                      ]
+                    }
+                  },
+                  "kompetensiKeahlian": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "aspek"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin",
+          "hrd"
+        ]
+      }
+    },
     "/api/v1/evaluations/{participantId}/return": {
       "post": {
         "tags": [
@@ -2790,6 +3023,160 @@
         "x-roles": [
           "admin",
           "hrd"
+        ]
+      }
+    },
+    "/api/v1/evaluations/aspects": {
+      "get": {
+        "tags": [
+          "evaluations"
+        ],
+        "operationId": "getEvaluationsAspects",
+        "description": "Perlu login. Peran: admin, hrd, divisi.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin",
+          "hrd",
+          "divisi"
+        ]
+      }
+    },
+    "/api/v1/evaluations/aspects/{divisionId}": {
+      "put": {
+        "tags": [
+          "evaluations"
+        ],
+        "operationId": "putEvaluationsAspects/DivisionId",
+        "description": "Perlu login. Peran: admin, hrd, divisi.",
+        "parameters": [
+          {
+            "name": "divisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "aspekPenilaian": {
+                    "maxItems": 12,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 60
+                    }
+                  },
+                  "kompetensiKeahlian": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "workshops": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "aspekPenilaian": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 60
+                          }
+                        },
+                        "kompetensiKeahlian": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 80
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "aspekPenilaian"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "aspekPenilaian"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin",
+          "hrd",
+          "divisi"
         ]
       }
     },
@@ -7569,6 +7956,15 @@
                 "selesai"
               ]
             }
+          },
+          {
+            "name": "periode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}(-(0[1-9]|1[0-2]))?$"
+            }
           }
         ],
         "security": [
@@ -7928,6 +8324,85 @@
         ]
       }
     },
+    "/api/v1/participants/{id}/documents/{type}": {
+      "post": {
+        "tags": [
+          "participants"
+        ],
+        "operationId": "postParticipants/IdDocuments/Type",
+        "description": "Perlu login. Peran: admin, hrd.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "kartu_pelajar",
+                "kk",
+                "ktp",
+                "bpjs_tk",
+                "surat_pernyataan"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin",
+          "hrd"
+        ]
+      }
+    },
     "/api/v1/participants/{id}/documents/{type}/verify": {
       "post": {
         "tags": [
@@ -7956,7 +8431,8 @@
                 "kartu_pelajar",
                 "kk",
                 "ktp",
-                "bpjs_tk"
+                "bpjs_tk",
+                "surat_pernyataan"
               ]
             }
           }
@@ -8070,6 +8546,53 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin",
+          "hrd"
+        ]
+      }
+    },
+    "/api/v1/participants/{id}/surat-pernyataan": {
+      "get": {
+        "tags": [
+          "participants"
+        ],
+        "operationId": "getParticipants/IdSuratPernyataan",
+        "description": "Perlu login. Peran: admin, hrd.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -8246,6 +8769,15 @@
             }
           },
           {
+            "name": "periode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}(-(0[1-9]|1[0-2]))?$"
+            }
+          },
+          {
             "name": "search",
             "in": "query",
             "required": false,
@@ -8280,223 +8812,6 @@
         "x-roles": [
           "admin",
           "hrd"
-        ]
-      }
-    },
-    "/api/v1/participants/groups": {
-      "get": {
-        "tags": [
-          "participants"
-        ],
-        "operationId": "getParticipantsGroups",
-        "description": "Perlu login. Peran: admin, hrd, divisi.",
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            }
-          },
-          {
-            "name": "search",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 100
-            }
-          },
-          {
-            "name": "sort",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": "tanggalMasuk",
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "menunggu_data",
-                "data_lengkap",
-                "siap_mulai",
-                "aktif",
-                "selesai",
-                "mengundurkan_diri",
-                "dikembalikan"
-              ]
-            }
-          },
-          {
-            "name": "divisionId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "workshopId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "schoolId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "majorId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "dokumen",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "menunggu"
-              ]
-            }
-          },
-          {
-            "name": "pembekalan",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "belum"
-              ]
-            }
-          },
-          {
-            "name": "selesaiDalam",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 90
-            }
-          },
-          {
-            "name": "tanggalMasuk",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "masukDari",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "masukSampai",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "asal",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "pengajuan",
-                "impor"
-              ]
-            }
-          },
-          {
-            "name": "tahap",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "akan_masuk",
-                "segera_selesai",
-                "berjalan",
-                "selesai"
-              ]
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/Sukses"
-          },
-          "400": {
-            "$ref": "#/components/responses/ValidasiGagal"
-          },
-          "401": {
-            "$ref": "#/components/responses/BelumLogin"
-          },
-          "403": {
-            "$ref": "#/components/responses/TanpaAkses"
-          },
-          "default": {
-            "$ref": "#/components/responses/Galat"
-          }
-        },
-        "x-roles": [
-          "admin",
-          "hrd",
-          "divisi"
         ]
       }
     },
@@ -9174,6 +9489,28 @@
                       ""
                     ]
                   },
+                  "namaOrangTua": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "pekerjaanOrangTua": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "butuhUangSaku": {
+                    "type": "string",
+                    "enum": [
+                      "ya",
+                      "tidak"
+                    ]
+                  },
+                  "alasanUangSaku": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 300
+                  },
                   "kartu_pelajar": {
                     "type": "string",
                     "format": "binary"
@@ -9189,6 +9526,10 @@
                   "bpjs_tk": {
                     "type": "string",
                     "format": "binary"
+                  },
+                  "surat_pernyataan": {
+                    "type": "string",
+                    "format": "binary"
                   }
                 },
                 "required": [
@@ -9198,7 +9539,101 @@
                   "phone",
                   "bankName",
                   "namaPemilikRekening",
-                  "hubunganPemilik"
+                  "hubunganPemilik",
+                  "namaOrangTua",
+                  "pekerjaanOrangTua",
+                  "butuhUangSaku"
+                ]
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        }
+      }
+    },
+    "/api/v1/public/participant-form/{token}/surat-pernyataan": {
+      "post": {
+        "tags": [
+          "public/participant-form"
+        ],
+        "operationId": "postPublicParticipantForm/TokenSuratPernyataan",
+        "description": "Publik, tanpa login.\n\nRate limit: 60 permintaan per menit per alamat IP.",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 20,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tempatLahir": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "tanggalLahir": {
+                    "type": "string"
+                  },
+                  "alamat": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  },
+                  "namaOrangTua": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "pekerjaanOrangTua": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "butuhUangSaku": {
+                    "type": "string",
+                    "enum": [
+                      "ya",
+                      "tidak"
+                    ]
+                  },
+                  "alasanUangSaku": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "tempatLahir",
+                  "tanggalLahir",
+                  "alamat",
+                  "namaOrangTua",
+                  "pekerjaanOrangTua",
+                  "butuhUangSaku"
                 ]
               }
             }
@@ -9446,305 +9881,6 @@
             "$ref": "#/components/responses/Galat"
           }
         }
-      }
-    },
-    "/api/v1/reports/pkl-berjalan": {
-      "get": {
-        "tags": [
-          "reports"
-        ],
-        "operationId": "getReportsPklBerjalan",
-        "description": "Perlu login. Peran: admin, hrd, divisi.",
-        "parameters": [
-          {
-            "name": "format",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": "json",
-              "type": "string",
-              "enum": [
-                "json",
-                "csv",
-                "xlsx"
-              ]
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            }
-          },
-          {
-            "name": "search",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 100
-            }
-          },
-          {
-            "name": "divisionId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "workshopId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "schoolId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "majorId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "menunggu_data",
-                "data_lengkap",
-                "siap_mulai",
-                "aktif",
-                "selesai",
-                "mengundurkan_diri",
-                "dikembalikan"
-              ]
-            }
-          },
-          {
-            "name": "year",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "minimum": 2000,
-              "maximum": 2100
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/Sukses"
-          },
-          "400": {
-            "$ref": "#/components/responses/ValidasiGagal"
-          },
-          "401": {
-            "$ref": "#/components/responses/BelumLogin"
-          },
-          "403": {
-            "$ref": "#/components/responses/TanpaAkses"
-          },
-          "default": {
-            "$ref": "#/components/responses/Galat"
-          }
-        },
-        "x-roles": [
-          "admin",
-          "hrd",
-          "divisi"
-        ]
-      }
-    },
-    "/api/v1/reports/pkl-kunci": {
-      "get": {
-        "tags": [
-          "reports"
-        ],
-        "operationId": "getReportsPklKunci",
-        "description": "Perlu login. Peran: admin, hrd, divisi.",
-        "parameters": [
-          {
-            "name": "format",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": "json",
-              "type": "string",
-              "enum": [
-                "json",
-                "csv",
-                "xlsx"
-              ]
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            }
-          },
-          {
-            "name": "search",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 100
-            }
-          },
-          {
-            "name": "divisionId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "workshopId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "schoolId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "majorId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "menunggu_data",
-                "data_lengkap",
-                "siap_mulai",
-                "aktif",
-                "selesai",
-                "mengundurkan_diri",
-                "dikembalikan"
-              ]
-            }
-          },
-          {
-            "name": "period",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "$ref": "#/components/responses/Sukses"
-          },
-          "400": {
-            "$ref": "#/components/responses/ValidasiGagal"
-          },
-          "401": {
-            "$ref": "#/components/responses/BelumLogin"
-          },
-          "403": {
-            "$ref": "#/components/responses/TanpaAkses"
-          },
-          "default": {
-            "$ref": "#/components/responses/Galat"
-          }
-        },
-        "x-roles": [
-          "admin",
-          "hrd",
-          "divisi"
-        ]
       }
     },
     "/api/v1/requests": {
@@ -11648,33 +11784,6 @@
                       {
                         "type": "string",
                         "maxLength": 1000
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "aspekPenilaian": {
-                    "anyOf": [
-                      {
-                        "maxItems": 12,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 2,
-                          "maxLength": 60
-                        }
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "kompetensiKeahlian": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 80
                       },
                       {
                         "type": "null"

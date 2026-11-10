@@ -14,6 +14,7 @@ import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
 import DocNumber from '../../components/DocNumber.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
+import LocalFileField from '../../components/LocalFileField.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StageTrail from '../../components/StageTrail.vue';
 import StateMessage from '../../components/StateMessage.vue';
@@ -75,6 +76,35 @@ const verify = (type) => run(`verify-${type}`, () => participantsApi.verifyDocum
 const complete = () => run('complete', () => participantsApi.markDataComplete(id.value), 'Status peserta menjadi Data Lengkap.');
 const toggleDbis = () => run('dbis', () => setDbisActivation(id.value, p.value.dbisStatus === 'aktif' ? 'belum' : 'aktif'), 'Status akun DBIS disimpan.');
 const resendLink = () => run('link', async () => { await participantsApi.resendDataLink(id.value); return null; }, 'Tautan data diri baru dikirim ke email peserta.');
+// Surat pernyataan terisi untuk dicetakkan, mis. bagi peserta yang belum mengisi lewat tautan (review klien butir 7).
+const downloadStatement = () => run('statement', async () => { await participantsApi.downloadStatement(id.value, p.value.kodePeserta); return null; }, 'Surat pernyataan diunduh.');
+
+// HRD mengunggah dokumen atas nama peserta (mis. scan surat pernyataan peserta lama); langsung terverifikasi.
+const uploadDialog = ref(false);
+const upload = reactive({ type: 'surat_pernyataan', file: null, saving: false, error: '' });
+const documentOptions = Object.entries(documentLabels).map(([value, label]) => ({ value, label }));
+function openUpload() {
+  Object.assign(upload, { type: 'surat_pernyataan', file: null, saving: false, error: '' });
+  uploadDialog.value = true;
+}
+async function saveUpload() {
+  if (!upload.file) {
+    upload.error = 'Pilih file yang akan diunggah.';
+    return;
+  }
+  upload.saving = true;
+  upload.error = '';
+  try {
+    await refresh(await participantsApi.uploadDocument(id.value, upload.type, upload.file));
+    toast.success(`${documentLabels[upload.type]} diunggah dan terverifikasi.`);
+    uploadDialog.value = false;
+  } catch (error) {
+    upload.error = error.details?.[0]?.message ?? error.message;
+  } finally {
+    upload.saving = false;
+  }
+}
+const uangSakuLabel = { true: 'Membutuhkan uang saku', false: 'Tidak membutuhkan uang saku' };
 
 const rejectDialog = ref(false);
 const rej = reactive({ type: '', note: '', saving: false, error: '' });
@@ -350,12 +380,32 @@ async function saveEnd() {
             aria-labelledby="judul-dokumen"
             class="rounded-lg border border-garis bg-permukaan"
           >
-            <h3
-              id="judul-dokumen"
-              class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
-            >
-              Dokumen
-            </h3>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-garis px-4 py-3 md:px-6">
+              <h3
+                id="judul-dokumen"
+                class="text-lg font-semibold"
+              >
+                Dokumen
+              </h3>
+              <div class="flex flex-wrap gap-2">
+                <BaseButton
+                  variant="text"
+                  compact
+                  :loading="busy === 'statement'"
+                  loading-text="Membuat…"
+                  @click="downloadStatement"
+                >
+                  Unduh surat pernyataan
+                </BaseButton>
+                <BaseButton
+                  variant="secondary"
+                  compact
+                  @click="openUpload"
+                >
+                  Unggah dokumen
+                </BaseButton>
+              </div>
+            </div>
             <p
               v-if="!p.documents.length"
               class="px-4 py-4 text-base text-teks-lembut md:px-6"
@@ -487,6 +537,26 @@ async function saveEnd() {
                   Belum diisi
                 </template>
               </dd>
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Orang tua/wali
+              </dt>
+              <dd class="text-teks">
+                {{ p.namaOrangTua || 'Belum diisi' }}
+                <span
+                  v-if="p.pekerjaanOrangTua"
+                  class="block text-teks-lembut"
+                >{{ p.pekerjaanOrangTua }}</span>
+              </dd>
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Uang saku
+              </dt>
+              <dd class="max-w-prose text-teks">
+                {{ p.butuhUangSaku === null || p.butuhUangSaku === undefined ? 'Belum memilih di surat pernyataan' : uangSakuLabel[p.butuhUangSaku] }}
+                <span
+                  v-if="p.alasanUangSaku"
+                  class="block text-teks-lembut"
+                >Alasan: {{ p.alasanUangSaku }}</span>
+              </dd>
               <template v-if="p.statusBpjs || p.suratPernyataan !== null">
                 <dt class="text-sm text-teks-lembut sm:pt-0.5">
                   Status BPJS
@@ -495,7 +565,7 @@ async function saveEnd() {
                   {{ p.statusBpjs || 'Belum diisi' }}
                 </dd>
                 <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                  Surat pernyataan
+                  Surat pernyataan di sheet
                 </dt>
                 <dd class="text-teks">
                   {{ p.suratPernyataan === null ? 'Belum diisi' : p.suratPernyataan ? 'Sudah diserahkan' : 'Belum diserahkan' }}
@@ -767,6 +837,58 @@ async function saveEnd() {
         </div>
       </div>
     </template>
+
+    <BaseDialog
+      v-model:open="uploadDialog"
+      title="Unggah dokumen peserta"
+      :dirty="Boolean(upload.file)"
+    >
+      <form
+        class="flex flex-col gap-4"
+        novalidate
+        @submit.prevent="saveUpload"
+      >
+        <p class="text-base text-teks">
+          Dokumen yang diunggah HRD langsung terverifikasi dan menggantikan dokumen sejenis yang sudah ada.
+        </p>
+        <InlineAlert
+          v-if="upload.error"
+          tone="bahaya"
+        >
+          {{ upload.error }}
+        </InlineAlert>
+        <BaseField
+          v-slot="field"
+          label="Jenis dokumen"
+        >
+          <SelectInput
+            :id="field.id"
+            v-model="upload.type"
+            :options="documentOptions"
+          />
+        </BaseField>
+        <LocalFileField
+          id="unggah-dokumen-hrd"
+          v-model="upload.file"
+          label="File dokumen"
+        />
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="uploadDialog = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            type="submit"
+            :loading="upload.saving"
+            loading-text="Mengunggah…"
+          >
+            Unggah dan verifikasi
+          </BaseButton>
+        </div>
+      </form>
+    </BaseDialog>
 
     <BaseDialog
       v-model:open="rejectDialog"

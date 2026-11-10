@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, useId } from 'vue';
-import { getActiveCompany, updateActiveCompany } from '../../api/companies';
+import { getActiveCompany, updateActiveCompany, updateNumberFormats } from '../../api/companies';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
@@ -18,7 +18,7 @@ const toast = useToastStore();
 const titleId = useId();
 const FIELDS = [
   { key: 'nama', label: 'Nama perusahaan', hint: 'Seperti tertulis di kop surat, mis. PT DTech Inovasi Indonesia.' },
-  { key: 'namaSingkat', label: 'Nama singkat', hint: 'Dipakai di pilihan perusahaan, tab, dan {perusahaan} pada format nomor surat.' },
+  { key: 'namaSingkat', label: 'Nama singkat', hint: 'Dipakai di pilihan perusahaan, tab, dan {perusahaan} pada format nomor.' },
   { key: 'alamat', label: 'Alamat' },
   { key: 'kota', label: 'Kota', hint: 'Ditulis sebelum tanggal surat.' },
   { key: 'mapsUrl', label: 'Tautan peta', optional: true, type: 'url' },
@@ -28,12 +28,56 @@ const FIELDS = [
   { key: 'penandaTanganSertifikat', label: 'Nama penanda tangan sertifikat', optional: true, hint: 'Kosong berarti memakai penanda tangan surat.' },
   { key: 'jabatanPenandaTanganSertifikat', label: 'Jabatan penanda tangan sertifikat', optional: true },
   { key: 'kodeFormulirSertifikat', label: 'Kode formulir sertifikat', optional: true, hint: 'Dicetak di pojok kanan bawah sertifikat, mis. HRD-FRM-SKM-37-2025.' },
+  { key: 'kodeFormulirPernyataan', label: 'Kode formulir surat pernyataan', optional: true, hint: 'Dicetak di pojok kanan bawah surat pernyataan PKL, mis. HRD-FRM-SKM-45-2026.' },
 ];
 const IMAGES = [
   { jenis: 'logo', field: 'logoFileId', label: 'Logo', hint: 'Di kop sertifikat.' },
   { jenis: 'cap', field: 'capFileId', label: 'Cap perusahaan', hint: 'Di atas tanda tangan. PNG berlatar transparan.' },
   { jenis: 'tanda_tangan', field: 'tandaTanganFileId', label: 'Tanda tangan', hint: 'Penanda tangan sertifikat. PNG berlatar transparan.' },
+  { jenis: 'kop', field: 'kopFileId', label: 'Kop surat', hint: 'Gambar selebar halaman di atas setiap surat. Kosong berarti kop teks nama dan alamat.' },
 ];
+// Format nomor per jenis surat dan sertifikat (nomor yang biasa dipakai klien). Jenis dengan format sama berbagi satu
+// urutan, dan urutan direset setiap tahun.
+const NUMBER_FIELDS = [
+  { key: 'balasan', label: 'Surat balasan' },
+  { key: 'permohonan', label: 'Surat permohonan' },
+  { key: 'perpanjangan', label: 'Surat perpanjangan' },
+  { key: 'keterangan_pkl', label: 'Surat keterangan PKL' },
+  { key: 'pengembalian', label: 'Pengembalian, ditarik instansi' },
+  { key: 'pengembalian_pelanggaran', label: 'Pengembalian, pelanggaran' },
+  { key: 'pemberhentian', label: 'PKL dikeluarkan' },
+  { key: 'sertifikat', label: 'Sertifikat PKL' },
+];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const now = new Date();
+// Contoh nomor pertama tahun ini, supaya kesalahan ketik terlihat sebelum disimpan.
+const example = (format) => (format ?? '')
+  .replaceAll('{nomor4}', '0001').replaceAll('{nomor}', '001')
+  .replaceAll('{perusahaan}', page.value.company?.namaSingkat ?? '').replaceAll('{jenis}', 'BLS')
+  .replaceAll('{bulan_romawi}', ROMAN[now.getMonth()]).replaceAll('{tahun}', String(now.getFullYear()));
+const numbers = reactive({});
+const numberErrors = ref({});
+const numberError = ref('');
+const savingNumbers = ref(false);
+const fillNumbers = (company) => NUMBER_FIELDS.forEach(({ key }) => { numbers[key] = company.formatNomor?.[key] ?? ''; });
+const numbersChanged = computed(() => page.value.company && NUMBER_FIELDS.some(({ key }) => numbers[key] !== (page.value.company.formatNomor?.[key] ?? '')));
+async function saveNumbers() {
+  numberErrors.value = {};
+  numberError.value = '';
+  savingNumbers.value = true;
+  try {
+    const company = await updateNumberFormats(Object.fromEntries(NUMBER_FIELDS.map(({ key }) => [key, numbers[key]])));
+    page.value = { ...page.value, company: { ...page.value.company, formatNomor: company.formatNomor } };
+    fillNumbers(company);
+    toast.success('Format nomor disimpan. Surat dan sertifikat berikutnya memakai format ini.');
+  } catch (error) {
+    if (error.details) numberErrors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
+    else numberError.value = error.message;
+  } finally {
+    savingNumbers.value = false;
+  }
+}
+
 const page = ref({ state: 'loading', company: null });
 const form = reactive({});
 const errors = ref({});
@@ -45,6 +89,7 @@ async function load() {
   try {
     const company = await getActiveCompany();
     fill(company);
+    fillNumbers(company);
     page.value = { state: 'ready', company };
   } catch {
     page.value = { state: 'error', company: null };
@@ -57,8 +102,9 @@ const placeholder = computed(() => page.value.company && FIELDS.some(({ key }) =
 
 // Gambar disimpan langsung per gambar, terpisah dari formulir teks.
 function onImageSaved(company) {
-  page.value = { ...page.value, company: { ...page.value.company, logoFileId: company.logoFileId, capFileId: company.capFileId, tandaTanganFileId: company.tandaTanganFileId } };
-  toast.success('Gambar sertifikat disimpan.');
+  const images = Object.fromEntries(IMAGES.map(({ field }) => [field, company[field]]));
+  page.value = { ...page.value, company: { ...page.value.company, ...images } };
+  toast.success('Gambar disimpan.');
 }
 
 async function save() {
@@ -166,17 +212,66 @@ async function save() {
         </BaseButton>
       </div>
     </form>
+    <form
+      v-if="page.state === 'ready'"
+      class="flex flex-col gap-3 border-t border-garis px-4 py-4 md:px-6"
+      novalidate
+      @submit.prevent="saveNumbers"
+    >
+      <h3 class="text-base font-semibold">
+        Format nomor surat dan sertifikat
+      </h3>
+      <p class="max-w-prose text-sm text-teks-lembut">
+        {nomor} urutan 3 digit (atau {nomor4} 4 digit), {bulan_romawi}, {tahun}, {perusahaan}, {jenis}. Jenis dengan format sama memakai satu urutan, dan urutan mulai dari 001 lagi setiap tahun. Nomor yang sudah terbit tidak berubah.
+      </p>
+      <InlineAlert
+        v-if="numberError"
+        tone="bahaya"
+      >
+        {{ numberError }}
+      </InlineAlert>
+      <div class="grid gap-4 md:grid-cols-2">
+        <BaseField
+          v-for="f in NUMBER_FIELDS"
+          :key="f.key"
+          v-slot="field"
+          :label="f.label"
+          :hint="numbers[f.key] ? `Contoh: ${example(numbers[f.key])}` : ''"
+          :error="numberErrors[f.key]"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="numbers[f.key]"
+            autocomplete="off"
+            class="font-mono"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+      </div>
+      <div class="flex justify-end">
+        <BaseButton
+          type="submit"
+          variant="secondary"
+          :disabled="!numbersChanged"
+          :loading="savingNumbers"
+          loading-text="Menyimpan…"
+        >
+          Simpan format nomor
+        </BaseButton>
+      </div>
+    </form>
     <div
       v-if="page.state === 'ready'"
       class="flex flex-col gap-3 border-t border-garis px-4 py-4 md:px-6"
     >
       <h3 class="text-base font-semibold">
-        Gambar sertifikat
+        Gambar surat dan sertifikat
       </h3>
       <p class="text-sm text-teks-lembut">
-        Dipakai sertifikat PKL yang terbit berikutnya. Unggah PNG atau JPG; cap dan tanda tangan sebaiknya berlatar transparan.
+        Dipakai surat dan sertifikat PKL yang dibuat berikutnya. Unggah PNG atau JPG; cap dan tanda tangan sebaiknya berlatar transparan.
       </p>
-      <div class="grid gap-3 sm:grid-cols-3">
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <CompanyImageField
           v-for="img in IMAGES"
           :key="img.jenis"

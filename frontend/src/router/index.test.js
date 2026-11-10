@@ -44,3 +44,12 @@ describe('rekap absensi', () => {
     expect(router.resolve('/absensi/7').meta.roles).toEqual(['admin', 'hrd', 'divisi']);
   });
 });
+
+describe('Data PKL digabung ke Master Data', () => {
+  it('/laporan dialihkan ke Master Data dengan saringan periode dan filter yang sama', () => {
+    const target = (path) => { const to = router.resolve(path); return to.matched[0].redirect(to); };
+    expect(target('/laporan?jenis=kunci&periode=2026-10&divisi=3&cari=andi')).toEqual({ name: 'peserta', query: { periode: '2026-10', divisi: '3', cari: 'andi' } });
+    expect(target('/laporan?tahun=2025&status=aktif')).toEqual({ name: 'peserta', query: { periode: '2025', status: 'aktif' } });
+    expect(target('/laporan')).toEqual({ name: 'peserta', query: { periode: String(new Date().getFullYear()) } });
+  });
+});

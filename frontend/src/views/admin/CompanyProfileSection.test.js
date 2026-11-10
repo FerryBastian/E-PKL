@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getActiveCompany, updateActiveCompany } from '../../api/companies';
+import { getActiveCompany, updateActiveCompany, updateNumberFormats } from '../../api/companies';
 import { useAuthStore } from '../../stores/auth';
 import CompanyProfileSection from './CompanyProfileSection.vue';
 
@@ -51,5 +51,24 @@ describe('identitas perusahaan di Pengaturan', () => {
     await wrapper.find('form').trigger('submit');
     await flushPromises();
     expect(wrapper.text()).toContain('Isi nama perusahaan.');
+  });
+
+  it('format nomor per jenis menampilkan contoh nomor dan disimpan terpisah dari identitas', async () => {
+    const formatNomor = {
+      balasan: '09.{nomor}/BMI/HR/{bulan_romawi}/{tahun}', permohonan: '15.{nomor}/BMI/HR/{bulan_romawi}/{tahun}', perpanjangan: '15.{nomor}/BMI/HR/{bulan_romawi}/{tahun}',
+      keterangan_pkl: '69.{nomor}/BMI/SKM/{bulan_romawi}/{tahun}', pengembalian: '15.{nomor}/BMI/HR/{bulan_romawi}/{tahun}',
+      pengembalian_pelanggaran: '15.{nomor}/BMI/HR/{bulan_romawi}/{tahun}', pemberhentian: '15.{nomor}/BMI/HR/{bulan_romawi}/{tahun}', sertifikat: '13.{nomor}/BMI/{bulan_romawi}/{tahun}',
+    };
+    getActiveCompany.mockResolvedValue({ ...bmi, formatNomor });
+    updateNumberFormats.mockImplementation(async (body) => ({ ...bmi, formatNomor: body }));
+    const wrapper = await open();
+    const year = new Date().getFullYear();
+    expect(wrapper.text()).toMatch(new RegExp(`Contoh: 09\\.001/BMI/HR/[IVX]+/${year}`));
+    await input(wrapper, 'Sertifikat PKL').setValue('13.{nomor4}/BMI/{bulan_romawi}/{tahun}');
+    expect(wrapper.text()).toMatch(new RegExp(`Contoh: 13\\.0001/BMI/[IVX]+/${year}`));
+    await wrapper.findAll('form')[1].trigger('submit');
+    await flushPromises();
+    expect(updateNumberFormats).toHaveBeenCalledWith({ ...formatNomor, sertifikat: '13.{nomor4}/BMI/{bulan_romawi}/{tahun}' });
+    expect(updateActiveCompany).not.toHaveBeenCalled();
   });
 });

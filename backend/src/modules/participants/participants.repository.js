@@ -37,7 +37,11 @@ const listSelect = {
   school: { select: { id: true, name: true } }, major: { select: { id: true, name: true } },
   division: { select: { id: true, name: true } }, workshop: { select: { id: true, name: true } },
   documents: { select: { type: true, status: true } },
+  pic: true, request: { select: { pic: { select: { name: true } } } },
 };
+// Penanggung jawab di Master Data (permintaan klien 2026-11-10, seperti kolom PENANGGUNG JAWAB di sheet): nama PIC dari
+// sheet impor, atau PIC Divisi yang mengajukan kebutuhan peserta.
+const withPenanggungJawab = ({ pic, request, ...row }) => ({ ...row, pic, penanggungJawab: pic || request?.pic?.name || null });
 
 // Semua kolom untuk unduhan Excel Master Data (tanpa halaman), urut naik: tanggal masuk terlama dulu, lalu nama A sampai Z.
 export const findForExport = async (where) => (await prisma.participant.findMany({
@@ -50,17 +54,12 @@ export const findForExport = async (where) => (await prisma.participant.findMany
 })).map(toParticipant);
 
 export const findById = async (id, db = prisma) => toParticipant(await db.participant.findFirst({ where: { id, deletedAt: null }, include: detailInclude }));
-// Baris minimal untuk mengelompokkan peserta per tanggal masuk; `documents` hanya yang menunggu verifikasi.
-export const findGroupRows = (where) => prisma.participant.findMany({
-  where: { deletedAt: null, ...where },
-  select: { status: true, tanggalMasuk: true, documents: { where: { status: 'diunggah' }, select: { id: true }, take: 1 } },
-});
 export const findMany = async (where, page) => {
   const [rows, total] = await prisma.$transaction([
     prisma.participant.findMany({ where: { deletedAt: null, ...where }, ...page, select: listSelect }),
     prisma.participant.count({ where: { deletedAt: null, ...where } }),
   ]);
-  return [rows.map(toParticipant), total];
+  return [rows.map((row) => withPenanggungJawab(toParticipant(row))), total];
 };
 export const update = async (id, data, db) => {
   const out = { ...data };

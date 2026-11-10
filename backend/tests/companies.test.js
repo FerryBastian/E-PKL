@@ -115,9 +115,9 @@ describe('pemisahan data per perusahaan', () => {
     const first = (await gen(dtech)).body.data;
     const second = (await gen(dtech)).body.data;
     const bmiFirst = (await gen(bmi)).body.data;
-    expect(first.nomor).toMatch(/^001\//);
-    expect(second.nomor).toMatch(/^002\//);
-    expect(bmiFirst.nomor).toMatch(/^001\//);
+    expect(first.nomor).toMatch(/^69\.001\/DTECH\/SKM\//);
+    expect(second.nomor).toMatch(/^69\.002\/DTECH\/SKM\//);
+    expect(bmiFirst.nomor).toMatch(/^69\.001\/BMI\/SKM\//);
     expect(bmiFirst.companyId).toBe(bmi.id);
   });
 
@@ -259,13 +259,38 @@ describe('surat dan identitas per perusahaan (tahap 4)', () => {
     expect((await api().patch('/api/v1/companies/active').set(asBmi).send({ ...body, nama: '' })).body.error.details[0].field).toBe('nama');
   });
 
-  it('surat memakai identitas perusahaan pemiliknya, dan format nomor mengenal {perusahaan}', async () => {
+  it('surat memakai identitas dan format nomor perusahaan pemiliknya; format mengenal {perusahaan} dan {jenis}', async () => {
     const bmi = await company('bmi', 'BM');
     await prisma.company.update({ where: { kode: 'bmi' }, data: { nama: 'PT Contoh BMI', kota: 'Semarang', penandaTangan: 'Penanda Tangan BMI' } });
-    await prisma.setting.create({ data: { key: 'letter_number_format', value: '{nomor}/{perusahaan}/{jenis}/{tahun}' } });
-    const res = await api().post('/api/v1/letters/generate').set(auth(bmi.hrd.token)).send({ type: 'keterangan_pkl', participantId: bmi.participant.id });
-    expect(res.status).toBe(201);
-    expect(res.body.data.nomor).toBe(`001/BMI/KET/${T.slice(0, 4)}`);
-    expect(res.body.data.companyId).toBe(bmi.id);
+    const original = (await prisma.company.findUnique({ where: { kode: 'bmi' } })).formatNomor;
+    try {
+      await prisma.company.update({ where: { kode: 'bmi' }, data: { formatNomor: { ...original, keterangan_pkl: '{nomor}/{perusahaan}/{jenis}/{tahun}' } } });
+      const res = await api().post('/api/v1/letters/generate').set(auth(bmi.hrd.token)).send({ type: 'keterangan_pkl', participantId: bmi.participant.id });
+      expect(res.status).toBe(201);
+      expect(res.body.data.nomor).toBe(`001/BMI/KET/${T.slice(0, 4)}`);
+      expect(res.body.data.companyId).toBe(bmi.id);
+    } finally {
+      await prisma.company.update({ where: { kode: 'bmi' }, data: { formatNomor: original } });
+    }
+  });
+
+  it('format nomor per jenis diubah superadmin untuk perusahaan aktif; wajib memuat {nomor}', async () => {
+    const admin = await loginAs('admin');
+    const hrd = await loginAs('hrd', { companyId: await companyId('bmi') });
+    const asBmi = { ...auth(admin.token), 'X-Company': 'bmi' };
+    const original = (await prisma.company.findUnique({ where: { kode: 'bmi' } })).formatNomor;
+    expect(original.balasan).toBe('09.{nomor}/BMI/HR/{bulan_romawi}/{tahun}');
+    expect(original.permohonan).toBe('15.{nomor}/BMI/HR/{bulan_romawi}/{tahun}');
+    try {
+      const body = { ...original, sertifikat: '13.{nomor4}/BMI/{bulan_romawi}/{tahun}' };
+      expect((await api().put('/api/v1/companies/active/number-formats').set(auth(hrd.token)).send(body)).status).toBe(403);
+      const bad = await api().put('/api/v1/companies/active/number-formats').set(asBmi).send({ ...body, balasan: '09/BMI/HR/{tahun}' });
+      expect(bad.body.error.details[0]).toMatchObject({ field: 'balasan', message: 'Format wajib memuat {nomor} atau {nomor4}.' });
+      const ok = await api().put('/api/v1/companies/active/number-formats').set(asBmi).send(body);
+      expect(ok.body.data.formatNomor.sertifikat).toBe('13.{nomor4}/BMI/{bulan_romawi}/{tahun}');
+      expect(await prisma.auditLog.count({ where: { entity: 'companies', action: 'format_nomor' } })).toBe(1);
+    } finally {
+      await prisma.company.update({ where: { kode: 'bmi' }, data: { formatNomor: original } });
+    }
   });
 });

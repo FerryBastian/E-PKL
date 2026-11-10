@@ -122,14 +122,14 @@ describe('peserta hasil impor spreadsheet', () => {
     expect((await api().get(`/api/v1/files/${letter.fileId}`).set(auth(lain.token))).status).toBe(403);
   });
 
-  it('laporan PKL berjalan memuat peserta impor dengan jurusan kosong', async () => {
+  it('Master Data periode PKL Berjalan memuat peserta impor dengan jurusan kosong', async () => {
     const ctx = await setup();
     await ctx.imported({ kodePeserta: 'PKL-2099-0005', tanggalMasuk: d(addDays(T, -5)), tanggalSelesai: d(addDays(T, 30)), status: 'aktif' });
     const year = T.slice(0, 4);
-    const json = await api().get(`/api/v1/reports/pkl-berjalan?year=${year}`).set(auth(ctx.hrd.token));
+    const json = await api().get(`/api/v1/participants?periode=${year}`).set(auth(ctx.hrd.token));
     expect(json.status).toBe(200);
     expect(json.body.data.map((r) => r.nama)).toContain('Budi Impor');
-    const xlsx = await api().get(`/api/v1/reports/pkl-berjalan?year=${year}&format=xlsx`).set(auth(ctx.hrd.token));
+    const xlsx = await api().get(`/api/v1/participants/export?periode=${year}`).set(auth(ctx.hrd.token));
     expect(xlsx.status).toBe(200);
   });
 });

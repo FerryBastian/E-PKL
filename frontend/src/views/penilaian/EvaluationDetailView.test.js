@@ -1,9 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getEvaluation, submitEvaluation } from '../../api/evaluations';
+import { correctEvaluation, getEvaluation, submitEvaluation } from '../../api/evaluations';
 import { CLOSE_DETAIL } from '../../lib/detail-modal';
 import { useAuthStore } from '../../stores/auth';
+import AspectSettingsDialog from './AspectSettingsDialog.vue';
 import EvaluationDetailView from './EvaluationDetailView.vue';
 
 vi.mock('vue-router', () => ({ useRoute: () => ({ params: { participantId: '5' } }) }));
@@ -37,7 +38,7 @@ describe('formulir nilai dua kelompok seperti daftar nilai sertifikat', () => {
     const wrapper = await open();
     const legends = wrapper.findAll('legend').map((l) => l.text());
     expect(legends).toEqual(['Kompetensi/sub kompetensi Kompetensi keahlian: CNC Operator', 'Unsur kepribadian']);
-    expect(wrapper.text()).toContain('Aspek khusus workshop WS CNC.');
+    expect(wrapper.text()).toContain('Kompetensi khusus workshop WS CNC.');
     await input(wrapper, 'Mengoperasikan CNC Milling').setValue('90');
     await input(wrapper, 'Finishing').setValue('80');
     await input(wrapper, 'Disiplin').setValue('70');
@@ -92,5 +93,89 @@ describe('modal tertutup setelah nilai terkirim', () => {
     await flushPromises();
     expect(close).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain('Server sedang sibuk.');
+  });
+});
+
+describe('Divisi mengatur kompetensi dari form nilai', () => {
+  it('Atur kompetensi membuka pengaturan divisinya; setelah disimpan, nilai yang sudah diketik untuk nama yang sama tetap', async () => {
+    const wrapper = await open('divisi', { ...base, division: { id: 3, name: 'Produksi' } });
+    await input(wrapper, 'Finishing').setValue('80');
+    await input(wrapper, 'Disiplin').setValue('70');
+    await wrapper.findAll('button').find((b) => b.text() === 'Atur kompetensi').trigger('click');
+    const dialog = wrapper.findComponent(AspectSettingsDialog);
+    expect(dialog.props()).toMatchObject({ open: true, divisionId: 3 });
+    getEvaluation.mockResolvedValue({ ...structuredClone(base), aspekPenilaian: ['Finishing', 'Membaca gambar'], sumberAspek: 'divisi' });
+    dialog.vm.$emit('saved');
+    await flushPromises();
+    expect(input(wrapper, 'Finishing').element.value).toBe('80');
+    expect(input(wrapper, 'Membaca gambar').element.value).toBe('');
+    expect(input(wrapper, 'Disiplin').element.value).toBe('70');
+    expect(wrapper.text()).toContain('Kompetensi khusus divisi Produksi.');
+  });
+
+  it('HRD tidak mendapat tombol Atur kompetensi di form', async () => {
+    const wrapper = await open('hrd');
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Atur kompetensi')).toBe(false);
+  });
+});
+
+describe('HRD mengoreksi nilai saat finalisasi', () => {
+  const evaluation = {
+    status: 'menunggu_verifikasi', nilaiAkhir: 78, catatan: null, evaluator: { name: 'PIC' }, kompetensiKeahlian: 'CNC Operator', corrector: null,
+    aspek: [
+      { nama: 'Mengoperasikan CNC Milling', kelompok: 'kompetensi', nilai: 90 }, { nama: 'Finishing', kelompok: 'kompetensi', nilai: 80 },
+      { nama: 'Disiplin', kelompok: 'kepribadian', nilai: 70 }, { nama: 'Komunikasi', kelompok: 'kepribadian', nilai: 70 },
+    ],
+  };
+  const data = { ...base, statusPenilaian: 'menunggu_verifikasi', evaluation, predikat: 'Cukup' };
+  const button = (wrapper, text) => wrapper.findAll('button').find((b) => b.text() === text);
+
+  it('mengganti nama, menambah, mengurutkan, dan mengubah nilai; verifikasi tertahan selama koreksi', async () => {
+    correctEvaluation.mockResolvedValue({});
+    const wrapper = await open('hrd', data);
+    expect(wrapper.text()).toContain('Kompetensi keahlian: CNC Operator');
+    await button(wrapper, 'Koreksi nilai').trigger('click');
+    expect(button(wrapper, 'Verifikasi dan terbitkan sertifikat').attributes('disabled')).toBeDefined();
+    await wrapper.find('#koreksi-nama-1').setValue('Finishing permukaan');
+    await button(wrapper, 'Tambah kompetensi').trigger('click');
+    await wrapper.find('#koreksi-nama-2').setValue('Membaca gambar teknik');
+    await wrapper.find('#koreksi-nilai-2').setValue('86');
+    await wrapper.find('#koreksi-naik-2').trigger('click');
+    await wrapper.find('#koreksi-pribadi-1').setValue('90');
+    // (90 + 86 + 80) / 3 = 85,33; (70 + 90) / 2 = 80; (85,33 + 80) / 2 = 82,67 dibulatkan 83.
+    expect(wrapper.text()).toContain('Nilai akhir setelah koreksi83');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(correctEvaluation).toHaveBeenCalledWith(5, {
+      aspek: [
+        { nama: 'Mengoperasikan CNC Milling', kelompok: 'kompetensi', nilai: 90 },
+        { nama: 'Membaca gambar teknik', kelompok: 'kompetensi', nilai: 86 },
+        { nama: 'Finishing permukaan', kelompok: 'kompetensi', nilai: 80 },
+        { nama: 'Disiplin', kelompok: 'kepribadian', nilai: 70 },
+        { nama: 'Komunikasi', kelompok: 'kepribadian', nilai: 90 },
+      ],
+      kompetensiKeahlian: 'CNC Operator',
+    });
+  });
+
+  it('baris kosong atau nilai di luar 0–100 ditandai dan tidak dikirim; nama koreksi tampil di riwayat', async () => {
+    const wrapper = await open('hrd', { ...data, evaluation: { ...evaluation, corrector: { name: 'HRD Uji' }, correctedAt: '2026-11-10T03:00:00Z' } });
+    expect(wrapper.text()).toContain('Dikoreksi HRD');
+    expect(wrapper.text()).toContain('HRD Uji');
+    await button(wrapper, 'Koreksi nilai').trigger('click');
+    await button(wrapper, 'Tambah kompetensi').trigger('click');
+    await wrapper.find('#koreksi-nilai-0').setValue('101');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(correctEvaluation).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('Nilai 0 sampai 100.');
+    expect(wrapper.text()).toContain('Isi nama kompetensi, minimal 2 huruf.');
+    await button(wrapper, 'Batal').trigger('click');
+    expect(wrapper.find('#koreksi-nama-0').exists()).toBe(false);
+  });
+
+  it('Divisi tidak mendapat tombol koreksi', async () => {
+    const wrapper = await open('divisi', { ...data, bisaDinilai: false });
+    expect(button(wrapper, 'Koreksi nilai')).toBeUndefined();
   });
 });

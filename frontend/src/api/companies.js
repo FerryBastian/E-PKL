@@ -3,6 +3,7 @@ import { api } from './client';
 // Identitas perusahaan aktif (docs/multi-perusahaan.md): kop surat, sertifikat, dan portal publik.
 export const getActiveCompany = () => api('/companies/active');
 export const updateActiveCompany = (body) => api('/companies/active', { method: 'PATCH', body });
+export const updateNumberFormats = (body) => api('/companies/active/number-formats', { method: 'PUT', body });
 
 // Gambar sertifikat perusahaan aktif: jenis `logo`, `cap`, atau `tanda_tangan` (PNG atau JPG).
 export function uploadCompanyImage(jenis, file) {

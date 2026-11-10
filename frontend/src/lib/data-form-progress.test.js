@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { dataFormProgress } from './data-form-progress';
 
-const emptyForm = { tempatLahir: '', tanggalLahir: '', alamat: '', phone: '', phoneWali: '', bankName: null, noRekening: '', namaPemilikRekening: '', hubunganPemilik: '' };
-const fullForm = { ...emptyForm, tempatLahir: 'Bekasi', tanggalLahir: '2005-01-02', alamat: 'Jl. Melati 1', phone: '0812', bankName: 'BCA', noRekening: '123', namaPemilikRekening: 'Rani', hubunganPemilik: 'sendiri' };
-const docs = [{ type: 'kk', required: true, status: null }, { type: 'bpjs', required: false, status: null }];
-const state = (overrides = {}) => dataFormProgress({ form: fullForm, documents: { kk: { name: 'kk.pdf' } }, docs, savedAccount: null, isMinor: false, ...overrides });
+const emptyForm = { tempatLahir: '', tanggalLahir: '', alamat: '', phone: '', phoneWali: '', bankName: null, noRekening: '', namaPemilikRekening: '', hubunganPemilik: '',
+  namaOrangTua: '', pekerjaanOrangTua: '', butuhUangSaku: '', alasanUangSaku: '' };
+const fullForm = { ...emptyForm, tempatLahir: 'Bekasi', tanggalLahir: '2005-01-02', alamat: 'Jl. Melati 1', phone: '0812', bankName: 'BCA', noRekening: '123', namaPemilikRekening: 'Rani', hubunganPemilik: 'sendiri',
+  namaOrangTua: 'Siti', pekerjaanOrangTua: 'Guru', butuhUangSaku: 'ya' };
+const docs = [{ type: 'kk', required: true, status: null }, { type: 'surat_pernyataan', required: true, status: null }, { type: 'bpjs', required: false, status: null }];
+const state = (overrides = {}) => dataFormProgress({ form: fullForm, documents: { kk: { name: 'kk.pdf' }, surat_pernyataan: { name: 'scan.jpg' } }, docs, savedAccount: null, isMinor: false, ...overrides });
 const doneOf = (sections, label) => sections.find((s) => s.label === label).done;
 
 describe('kemajuan formulir data diri', () => {
   it('urutannya sama dengan bagian formulir dan semuanya belum selesai saat kosong', () => {
     const sections = dataFormProgress({ form: emptyForm, documents: {}, docs, savedAccount: null, isMinor: false });
-    expect(sections.map((s) => s.label)).toEqual(['Identitas', 'Kontak', 'Rekening', 'Dokumen']);
+    expect(sections.map((s) => s.label)).toEqual(['Identitas', 'Kontak', 'Rekening', 'Pernyataan', 'Dokumen']);
     expect(sections.every((s) => !s.done)).toBe(true);
   });
 
@@ -37,5 +39,11 @@ describe('kemajuan formulir data diri', () => {
     expect(doneOf(state({ documents: {}, docs: [{ type: 'kk', required: true, status: 'menunggu' }] }), 'Dokumen')).toBe(true);
     expect(doneOf(state({ documents: {}, docs: [{ type: 'kk', required: true, status: 'ditolak' }] }), 'Dokumen')).toBe(false);
     expect(doneOf(state({ documents: { kk: { name: 'baru.pdf' } }, docs: [{ type: 'kk', required: true, status: 'ditolak' }] }), 'Dokumen')).toBe(true);
+  });
+
+  it('surat pernyataan: isian orang tua dan pilihan uang saku, lalu scan; terpisah dari bagian Dokumen', () => {
+    expect(doneOf(state({ form: { ...fullForm, butuhUangSaku: '' } }), 'Pernyataan')).toBe(false);
+    expect(doneOf(state({ documents: { kk: { name: 'kk.pdf' } } }), 'Pernyataan')).toBe(false);
+    expect(doneOf(state({ documents: { kk: { name: 'kk.pdf' } } }), 'Dokumen')).toBe(true);
   });
 });

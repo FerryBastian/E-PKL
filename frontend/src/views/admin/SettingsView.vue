@@ -18,23 +18,23 @@ const toast = useToastStore();
 
 // Bentuk editor dan label per kunci; kunci yang tidak dikenal tampil sebagai teks JSON.
 const GROUPS = [
-  { title: 'Periode cut-off', keys: ['cutoff_start_day', 'cutoff_end_day'] },
+  { title: 'Periode cut-off dan uang saku', keys: ['cutoff_start_day', 'cutoff_end_day', 'uang_saku_maksimal'] },
   { title: 'Pengingat', keys: ['reminder_days_before_end', 'mou_reminder_days'] },
-  { title: 'Penilaian dan sertifikat', keys: ['evaluation_aspects', 'evaluation_personality', 'evaluation_predicates', 'certificate_number_format'] },
+  { title: 'Penilaian dan sertifikat', keys: ['evaluation_aspects', 'evaluation_personality', 'evaluation_predicates'] },
   { title: 'Dokumen dan unggahan', keys: ['participant_documents', 'upload_max_size_mb', 'upload_allowed_mimes'] },
   { title: 'Kuota dan data', keys: ['monthly_cap', 'data_retention_days'] },
   { title: 'Masa berlaku tautan', keys: ['reset_password_ttl_minutes', 'account_invite_ttl_hours', 'status_link_ttl_days', 'data_form_ttl_days'] },
-  { title: 'Surat dan kontak', keys: ['letter_number_format', 'hrd_contact'] },
+  { title: 'Kontak', keys: ['hrd_contact'] },
 ];
 const META = {
   cutoff_start_day: { label: 'Tanggal awal cut-off (bulan sebelumnya)', kind: 'number', suffix: 'tanggal' },
   cutoff_end_day: { label: 'Tanggal akhir cut-off', kind: 'number', suffix: 'tanggal' },
+  uang_saku_maksimal: { label: 'Uang saku maksimal', kind: 'number', suffix: 'rupiah per periode', hint: 'Uang saku peserta = total worktime ÷ worktime periode × nilai ini. Periode yang sudah divalidasi tetap memakai nilai saat divalidasi.' },
   reminder_days_before_end: { label: 'Pengingat sebelum PKL selesai', kind: 'number', suffix: 'hari' },
   mou_reminder_days: { label: 'Pengingat MOU sebelum berakhir', kind: 'numberList', hint: 'Pisahkan dengan koma, mis. 90, 60, 30.' },
   evaluation_aspects: { label: 'Kompetensi umum', kind: 'lines', hint: 'Satu kompetensi per baris. Dipakai divisi yang belum punya kompetensi sendiri (diatur HRD di halaman Penilaian).' },
   evaluation_personality: { label: 'Unsur kepribadian', kind: 'lines', hint: 'Satu unsur per baris. Dinilai untuk semua peserta dan dicetak sebagai tabel kedua di daftar nilai sertifikat.' },
   evaluation_predicates: { label: 'Predikat nilai', kind: 'lines', hint: 'Satu per baris: nilai minimal, huruf, lalu nama, mis. 90 A Sangat Baik. Huruf dicetak di daftar nilai, nama di depan sertifikat. Harus ada baris bernilai minimal 0.' },
-  certificate_number_format: { label: 'Format nomor sertifikat', kind: 'text', mono: true, hint: '{nomor4} urutan 4 digit (atau {nomor} 3 digit), {perusahaan}, {bulan_romawi}, {tahun}. Contoh klien: 13.0128/DTECH/VII/2026.' },
   participant_documents: { label: 'Dokumen peserta', kind: 'documents' },
   upload_max_size_mb: { label: 'Ukuran maksimal file', kind: 'number', suffix: 'MB' },
   upload_allowed_mimes: { label: 'Jenis file yang diterima', kind: 'mimes' },
@@ -44,10 +44,9 @@ const META = {
   account_invite_ttl_hours: { label: 'Tautan akun baru', kind: 'number', suffix: 'jam' },
   status_link_ttl_days: { label: 'Tautan cek status siswa', kind: 'number', suffix: 'hari' },
   data_form_ttl_days: { label: 'Tautan form data diri', kind: 'number', suffix: 'hari' },
-  letter_number_format: { label: 'Format nomor surat', kind: 'text', mono: true },
   hrd_contact: { label: 'Kontak HRD', kind: 'object', fields: { email: 'Email', phone: 'Telepon' } },
 };
-const DOCS = { kartu_pelajar: 'Kartu pelajar/KTM', kk: 'Kartu Keluarga', ktp: 'KTP', bpjs_tk: 'BPJS Ketenagakerjaan' };
+const DOCS = { kartu_pelajar: 'Kartu pelajar/KTM', kk: 'Kartu Keluarga', surat_pernyataan: 'Surat pernyataan', ktp: 'KTP', bpjs_tk: 'BPJS Ketenagakerjaan' };
 const MIMES = { 'application/pdf': 'PDF', 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WEBP' };
 
 const page = ref({ state: 'loading' });

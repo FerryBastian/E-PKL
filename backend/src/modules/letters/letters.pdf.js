@@ -53,6 +53,15 @@ function drawFields(doc, fields, left, width) {
   doc.x = left;
 }
 
+// Gambar kop yang rusak dilewati (kop teks dipakai) supaya surat tetap terbit.
+function openImage(doc, buffer) {
+  try {
+    return doc.openImage(buffer);
+  } catch {
+    return null;
+  }
+}
+
 // Surat resmi A4: kop perusahaan, tanggal di kanan, nomor dan perihal (atau judul di tengah untuk surat keterangan),
 // tujuan "Kepada ... Di tempat", isi, lalu "Hormat Kami" dengan nama perusahaan dan penanda tangan.
 export function renderLetterPdf({ company, nomor, tanggal, perihal, title = null, kepada = null, paragraphs }) {
@@ -67,11 +76,20 @@ export function renderLetterPdf({ company, nomor, tanggal, perihal, title = null
     const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
     const left = doc.page.margins.left;
 
-    doc.font('semibold').fontSize(15).fillColor(NAVY).text(company.name, { width });
-    doc.font('regular').fontSize(9.5).fillColor(MUTED).text(company.address, { width });
-    doc.moveDown(0.6);
-    doc.moveTo(left, doc.y).lineTo(left + width, doc.y).lineWidth(1.2).strokeColor(NAVY).stroke();
-    doc.moveDown(1.2);
+    // Kop gambar perusahaan (template klien) selebar area tulis; tanpa gambar, kop teks nama dan alamat bergaris bawah.
+    const kop = company.kop ? openImage(doc, company.kop) : null;
+    if (kop) {
+      const top = doc.page.margins.top - 24;
+      const height = (width / kop.width) * kop.height;
+      doc.image(kop, left, top, { width });
+      doc.y = top + height + 18;
+    } else {
+      doc.font('semibold').fontSize(15).fillColor(NAVY).text(company.name, { width });
+      doc.font('regular').fontSize(9.5).fillColor(MUTED).text(company.address, { width });
+      doc.moveDown(0.6);
+      doc.moveTo(left, doc.y).lineTo(left + width, doc.y).lineWidth(1.2).strokeColor(NAVY).stroke();
+      doc.moveDown(1.2);
+    }
 
     doc.fillColor(TEXT).fontSize(SIZE).font('regular');
     const top = doc.y;

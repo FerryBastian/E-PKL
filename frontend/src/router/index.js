@@ -176,11 +176,16 @@ const routes = [
     component: () => import('../views/audit/AuditLogView.vue'),
     meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Audit log' },
   },
+  // Data PKL digabung ke Master Data (2026-11-10). Alamat lama tetap terbuka: jenis dan tahun/periodenya menjadi saringan
+  // Periode PKL, filter lain (nama query-nya sama) ikut dibawa.
   {
     path: '/laporan',
-    name: 'laporan',
-    component: () => import('../views/laporan/ReportsView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Data PKL' },
+    redirect: (to) => {
+      const { jenis, tahun, periode, divisi, sekolah, status, cari } = to.query;
+      const nilai = jenis === 'kunci' ? periode : tahun || String(new Date().getFullYear());
+      const query = Object.fromEntries(Object.entries({ periode: nilai, divisi, sekolah, status, cari }).filter(([, v]) => typeof v === 'string' && v));
+      return { name: 'peserta', query };
+    },
   },
   {
     path: '/peserta-divisi',

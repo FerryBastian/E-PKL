@@ -34,6 +34,7 @@ const entities = {
   mou: { label: 'MOU' },
   users: { label: 'Pengguna' },
   majors: { label: 'Jurusan' },
+  divisions: { label: 'Divisi' },
   settings: { label: 'Pengaturan' },
   notification_outbox: { label: 'Pesan keluar' },
 };
@@ -44,6 +45,7 @@ const actionLabels = {
   reset_password: 'Kata sandi diatur ulang', data_diri: 'Data diri dikirim peserta', update_penempatan: 'Penempatan atau tanggal diubah', dbis: 'Status DBIS diubah',
   invite: 'Diundang pembekalan', attendance: 'Kehadiran dicatat', terverifikasi: 'Dokumen diverifikasi', ditolak: 'Dokumen ditolak',
   switch_account: 'Superadmin demo memakai akun ini', switch_back: 'Superadmin demo kembali ke akunnya',
+  aspek_penilaian: 'Kompetensi penilaian diubah',
 };
 const entityLabel = (entry) => entities[entry.entity]?.label ?? entry.entity;
 const activeFilters = computed(() => [

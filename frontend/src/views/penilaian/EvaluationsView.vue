@@ -28,8 +28,9 @@ const { filters, list, pageCount, offset, load, apply } = useUrlList(
   { params: { view: 'tampilan', status: 'status', search: 'cari' }, sort: 'tanggalSelesai' },
 );
 const grouped = computed(() => !isDivisi && filters.value.view !== 'semua');
-// HRD dan admin mengatur aspek penilaian per divisi dan workshop (review klien butir 11).
-const canManageAspects = auth.hasRole('admin', 'hrd');
+// Kompetensi penilaian per divisi dan workshop (review klien butir 11): HRD dan admin untuk semua divisi, akun Divisi
+// untuk divisinya sendiri (permintaan pengguna 2026-11-10).
+const canManageAspects = auth.hasRole('admin', 'hrd', 'divisi');
 const aspectDialog = ref(false);
 const views = [{ value: '', label: 'Per divisi' }, { value: 'semua', label: 'Semua peserta' }];
 const hasFilter = computed(() => Boolean(filters.value.status || filters.value.search));
@@ -79,7 +80,7 @@ const emptyMessage = computed(() => {
             class="shrink-0 whitespace-nowrap"
             @click="aspectDialog = true"
           >
-            Aspek penilaian
+            Kompetensi penilaian
           </BaseButton>
           <ViewToggle
             v-if="!isDivisi"

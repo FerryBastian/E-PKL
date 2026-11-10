@@ -1,5 +1,7 @@
+import ExcelJS from 'exceljs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/config/prisma.js';
+import { encrypt } from '../src/utils/crypto.js';
 import { addDays, today } from '../src/utils/dates.js';
 import { scheduledMinutes } from '../src/utils/worktime.js';
 import { api, auth, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
@@ -112,5 +114,76 @@ describe('rekap absensi dan worktime per periode cut-off (workflow bagian 8–10
     expect((await api().get(`/api/v1/attendance/participants/${mine.id}`).set(auth(ctx.divisi.token))).body.data).toMatchObject({ available: true, student: { nama: 'Andi' } });
     expect((await api().get(`/api/v1/attendance/participants/${foreign.id}`).set(auth(ctx.divisi.token))).status).toBe(404);
     expect((await api().get(`/api/v1/attendance/participants/${foreign.id}`).set(auth(ctx.hrd.token))).status).toBe(200);
+  });
+});
+
+// Butir 16 review klien: uang saku = (total worktime peserta / worktime periode) x uang saku maksimal, tanpa pembulatan
+// selain ke sen. Nominal hanya untuk HRD dan admin; berkas Excel untuk Tutup Buku DBIS setelah periode divalidasi.
+describe('uang saku per periode cut-off', () => {
+  const sen = (total, periode, maks) => Math.round((total * maks * 100) / periode) / 100;
+  const binary = (res, cb) => { const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks))); };
+
+  it('rekap HRD memuat uang saku per peserta, proporsional untuk yang masuk di tengah periode; Divisi tanpa nominal', async () => {
+    const ctx = await setup();
+    const periode = pastPeriode();
+    await ctx.participant({ nama: 'Andi', masuk: addDays(T, -200), selesai: addDays(T, 60) });
+    await ctx.participant({ nama: 'Citra', masuk: addDays(`${periode}-25`, -9), selesai: addDays(T, 60) });
+    const res = await api().get(`/api/v1/attendance/recap?periode=${periode}`).set(auth(ctx.hrd.token));
+    const { data } = res.body;
+    const periodeMenit = scheduledMinutes(data.dari, data.sampai);
+    expect(data.uangSaku).toEqual({ maksimal: 600000, worktimePeriodeMenit: periodeMenit });
+    const [andi, citra] = data.items;
+    expect(andi.uangSaku).toBe(sen(andi.totalMenit, periodeMenit, 600000));
+    expect(citra.worktimeMenit).toBeLessThan(periodeMenit);
+    expect(citra.uangSaku).toBe(sen(citra.totalMenit, periodeMenit, 600000));
+    expect(citra.uangSaku).toBeLessThan(andi.uangSaku);
+    expect(andi.butuhUangSaku).toBeNull();
+
+    const mine = (await api().get(`/api/v1/attendance/recap?periode=${periode}`).set(auth(ctx.divisi.token))).body.data;
+    expect(mine.uangSaku).toBeUndefined();
+    expect(mine.items[0]).not.toHaveProperty('uangSaku');
+    expect(mine.items[0]).not.toHaveProperty('butuhUangSaku');
+  });
+
+  it('nominal maksimal diambil dari Pengaturan, dan validasi menyimpan uang saku setiap peserta', async () => {
+    const ctx = await setup();
+    await prisma.setting.create({ data: { key: 'uang_saku_maksimal', value: 500000 } });
+    await ctx.participant({ nama: 'Andi', masuk: addDays(T, -200), selesai: addDays(T, 60) });
+    const periode = pastPeriode();
+    await api().post(`/api/v1/attendance/recap/${periode}/validate`).set(auth(ctx.hrd.token)).expect(200);
+    const saved = await prisma.worktimeValidation.findFirst({ where: { periode } });
+    const periodeMenit = scheduledMinutes(saved.dari.toISOString().slice(0, 10), saved.sampai.toISOString().slice(0, 10));
+    expect(saved.totals[0]).toMatchObject({ worktimePeriodeMenit: periodeMenit, uangSakuMaksimal: 500000 });
+    expect(saved.totals[0].uangSaku).toBe(sen(saved.totals[0].totalMenit, periodeMenit, 500000));
+  });
+
+  it('Excel uang saku: hanya setelah validasi, berisi rekening terdekripsi dan nominal tersimpan; hanya HRD dan admin', async () => {
+    const ctx = await setup();
+    const andi = await ctx.participant({ nama: 'Andi', masuk: addDays(T, -200), selesai: addDays(T, 60) });
+    await prisma.participant.update({ where: { id: andi.id }, data: { bankName: 'BRI', noRekening: encrypt('0012345678901'), namaPemilikRekening: 'Andi', butuhUangSaku: false } });
+    const periode = pastPeriode();
+    const url = `/api/v1/attendance/recap/${periode}/uang-saku`;
+    expect((await api().get(url).set(auth(ctx.hrd.token))).status).toBe(409);
+    await api().post(`/api/v1/attendance/recap/${periode}/validate`).set(auth(ctx.hrd.token)).expect(200);
+    expect((await api().get(url).set(auth(ctx.divisi.token))).status).toBe(403);
+    expect((await api().get(url).set(auth(ctx.pemohon.token))).status).toBe(403);
+
+    const file = await api().get(url).set(auth(ctx.hrd.token)).buffer(true).parse(binary);
+    expect(file.status).toBe(200);
+    expect(file.headers['content-type']).toContain('spreadsheetml');
+    expect(file.headers['content-disposition']).toContain(`Uang-saku-${periode}.xlsx`);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(file.body);
+    const sheet = book.worksheets[0];
+    const header = sheet.getRow(5).values.slice(1);
+    expect(header).toEqual(['No', 'Kode peserta', 'Nama', 'Asal sekolah', 'Divisi', 'Bank', 'No rekening', 'Nama pemilik rekening',
+      'Worktime (jam)', 'Lost time (jam)', 'Total worktime (jam)', 'Worktime periode (jam)', 'Uang saku (Rp)', 'Pilihan di surat pernyataan']);
+    const saved = (await prisma.worktimeValidation.findFirst({ where: { periode } })).totals[0];
+    const row = sheet.getRow(6).values.slice(1);
+    expect(row.slice(0, 8)).toEqual([1, andi.kodePeserta, 'Andi', 'SMK Rekap', 'Produksi', 'BRI', '0012345678901', 'Andi']);
+    expect(row[12]).toBe(saved.uangSaku);
+    expect(row[13]).toBe('Tidak membutuhkan');
+    expect(sheet.getRow(7).values.slice(1).at(-1)).toBe(saved.uangSaku);
+    expect(await prisma.auditLog.count({ where: { entity: 'worktime_validations', action: 'unduh_uang_saku' } })).toBe(1);
   });
 });

@@ -23,13 +23,20 @@ const updateBody = z.object({
   penandaTanganSertifikat: optionalText(120),
   jabatanPenandaTanganSertifikat: optionalText(120),
   kodeFormulirSertifikat: optionalText(40),
+  kodeFormulirPernyataan: optionalText(40),
 });
 const imageParams = z.object({ jenis: z.enum(Object.keys(service.IMAGE_FIELDS)) });
+// Format nomor per jenis surat dan sertifikat; wajib memuat urutan {nomor} (3 digit) atau {nomor4}.
+const numberFormat = z.string().trim().min(5, { error: 'Isi format nomor.' }).max(80)
+  .refine((value) => value.includes('{nomor}') || value.includes('{nomor4}'), { error: 'Format wajib memuat {nomor} atau {nomor4}.' });
+const numberFormatsBody = z.object(Object.fromEntries(service.NUMBER_TYPES.map((jenis) => [jenis, numberFormat])));
 
 const router = Router();
 router.use(authenticate, authorize('admin', 'hrd'));
 router.get('/active', asyncHandler(async (req, res) => success(res, await service.getActive())));
 router.patch('/active', authorize('admin'), validate({ body: updateBody }), asyncHandler(async (req, res) => success(res, await service.updateActive(req.body, req.user), 'Identitas perusahaan disimpan.')));
+router.put('/active/number-formats', authorize('admin'), validate({ body: numberFormatsBody }),
+  asyncHandler(async (req, res) => success(res, await service.setNumberFormats(req.body, req.user), 'Format nomor disimpan.')));
 router.put('/active/images/:jenis', authorize('admin'), singleFile(), validate({ params: imageParams }),
   asyncHandler(async (req, res) => success(res, await service.setImage(req.params.jenis, req.file, req.user), 'Gambar disimpan.')));
 router.delete('/active/images/:jenis', authorize('admin'), validate({ params: imageParams }),

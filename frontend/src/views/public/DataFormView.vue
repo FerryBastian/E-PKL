@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import Checkmark from '@carbon/icons/es/checkmark/16';
-import { getDataForm, submitDataForm } from '../../api/public';
+import { downloadStatementDraft, getDataForm, submitDataForm } from '../../api/public';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
@@ -24,6 +24,7 @@ const token = String(route.params.token);
 const page = ref({ state: 'loading', data: null, message: '' });
 const form = reactive({
   tempatLahir: '', tanggalLahir: '', alamat: '', phone: '', phoneWali: '', bankName: null, noRekening: '', namaPemilikRekening: '', hubunganPemilik: '', persetujuanWali: false,
+  namaOrangTua: '', pekerjaanOrangTua: '', butuhUangSaku: '', alasanUangSaku: '',
 });
 const documents = reactive({});
 
@@ -49,6 +50,25 @@ const isMinor = computed(() => {
 });
 const bankOptions = computed(() => page.value.data?.banks.map((b) => ({ value: b, label: b })) ?? []);
 const savedAccount = computed(() => page.value.data?.data.noRekeningTersimpan);
+// Surat pernyataan (review klien butir 7) punya bagiannya sendiri: isian, unduh PDF terisi, lalu unggah scan.
+const statementDoc = computed(() => page.value.data?.documents.find((d) => d.type === 'surat_pernyataan'));
+const otherDocs = computed(() => page.value.data?.documents.filter((d) => d.type !== 'surat_pernyataan') ?? []);
+const STATEMENT_FIELDS = ['tempatLahir', 'tanggalLahir', 'alamat', 'namaOrangTua', 'pekerjaanOrangTua', 'butuhUangSaku', 'alasanUangSaku'];
+const statementBusy = ref(false);
+const statementError = ref('');
+async function downloadStatement() {
+  statementBusy.value = true;
+  statementError.value = '';
+  for (const field of STATEMENT_FIELDS) delete errors.value[field];
+  try {
+    await downloadStatementDraft(token, Object.fromEntries(STATEMENT_FIELDS.map((f) => [f, form[f] || undefined])));
+  } catch (error) {
+    if (error.details) errors.value = { ...errors.value, ...Object.fromEntries(error.details.map((d) => [d.field, d.message])) };
+    statementError.value = error.details ? 'Lengkapi isian yang ditandai supaya surat bisa dibuat.' : error.message;
+  } finally {
+    statementBusy.value = false;
+  }
+}
 
 // Penanda kemajuan di HP: memakai keadaan Jejak Tahap (selesai, sekarang, berikutnya) dan menempel saat formulir digulir.
 const progress = computed(() => {
@@ -70,11 +90,13 @@ function goToSection(id) {
 const ids = {
   tempatLahir: 'd-tempat', tanggalLahir: 'd-tanggal', alamat: 'd-alamat', phone: 'd-hp', phoneWali: 'd-wali', bankName: 'd-bank', noRekening: 'd-rekening',
   namaPemilikRekening: 'd-pemilik', hubunganPemilik: 'd-hubungan-sendiri', persetujuanWali: 'd-persetujuan',
+  namaOrangTua: 'd-ortu', pekerjaanOrangTua: 'd-pekerjaan', butuhUangSaku: 'd-uangsaku-ya', alasanUangSaku: 'd-alasan',
 };
 const errors = ref({});
 const formError = ref('');
 const saving = ref(false);
 const done = ref('');
+const pending = ref(false);
 const summary = computed(() => Object.entries(errors.value).map(([field, message]) => {
   const doc = field.match(/^dokumen\.(\w+)$/);
   return { id: doc ? `d-dok-${doc[1]}` : ids[field] ?? 'd-tempat', message };
@@ -85,7 +107,8 @@ async function submit() {
   formError.value = '';
   saving.value = true;
   try {
-    const { message } = await submitDataForm(token, form, documents);
+    const { data, message } = await submitDataForm(token, form, documents);
+    pending.value = Boolean(data?.menungguSuratPernyataan);
     done.value = message;
     window.scrollTo({ top: 0 });
   } catch (error) {
@@ -112,6 +135,13 @@ async function submit() {
       {{ page.message }}
     </InlineAlert>
     <InlineAlert
+      v-else-if="done && pending"
+      tone="info"
+      title="Data diri tersimpan, surat pernyataan belum diunggah"
+    >
+      <p>{{ done }} Setelah surat ditandatangani, buka lagi tautan dari email Anda dan unggah scan atau fotonya di bagian Surat pernyataan.</p>
+    </InlineAlert>
+    <InlineAlert
       v-else-if="done"
       tone="sukses"
       title="Data diri terkirim"
@@ -129,7 +159,7 @@ async function submit() {
         aria-label="Bagian formulir"
         class="sticky top-0 z-10 -mx-4 -mt-1 border-b border-garis bg-dasar px-4 py-1 md:hidden"
       >
-        <ol class="grid grid-cols-4">
+        <ol class="grid grid-cols-5">
           <li
             v-for="section in progress"
             :key="section.id"
@@ -375,6 +405,137 @@ async function submit() {
       </section>
 
       <section
+        id="bagian-pernyataan"
+        class="flex scroll-mt-16 flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+      >
+        <h2 class="text-lg font-semibold">
+          Surat pernyataan
+        </h2>
+        <p class="max-w-prose text-base text-teks-lembut">
+          Surat pernyataan PKL ditandatangani Anda di atas materai Rp10.000, orang tua atau wali, dan guru pembimbing. Isi data di bawah, unduh suratnya, cetak dan tanda tangani, lalu unggah scan atau fotonya.
+        </p>
+        <BaseField
+          :id="ids.namaOrangTua"
+          v-slot="field"
+          label="Nama orang tua atau wali"
+          :error="errors.namaOrangTua"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.namaOrangTua"
+            autocomplete="off"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <BaseField
+          :id="ids.pekerjaanOrangTua"
+          v-slot="field"
+          label="Pekerjaan orang tua atau wali"
+          :error="errors.pekerjaanOrangTua"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.pekerjaanOrangTua"
+            autocomplete="off"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <fieldset :aria-describedby="errors.butuhUangSaku ? 'd-uangsaku-error' : undefined">
+          <legend class="mb-1.5 text-sm font-medium text-teks-lembut">
+            Uang saku dari perusahaan
+          </legend>
+          <label class="flex min-h-11 items-center gap-3 text-base text-teks">
+            <input
+              :id="ids.butuhUangSaku"
+              v-model="form.butuhUangSaku"
+              type="radio"
+              value="ya"
+              class="size-4 accent-tautan"
+            >
+            Saya membutuhkan uang saku
+          </label>
+          <label class="flex min-h-11 items-center gap-3 text-base text-teks">
+            <input
+              v-model="form.butuhUangSaku"
+              type="radio"
+              value="tidak"
+              class="size-4 accent-tautan"
+            >
+            Saya tidak membutuhkan uang saku
+          </label>
+          <p
+            v-if="errors.butuhUangSaku"
+            id="d-uangsaku-error"
+            class="mt-1 text-sm text-bahaya"
+          >
+            {{ errors.butuhUangSaku }}
+          </p>
+        </fieldset>
+        <BaseField
+          :id="ids.alasanUangSaku"
+          v-slot="field"
+          label="Alasan pilihan uang saku"
+          optional
+          :error="errors.alasanUangSaku"
+        >
+          <TextArea
+            :id="field.id"
+            v-model="form.alasanUangSaku"
+            :rows="2"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <InlineAlert
+          v-if="statementError"
+          tone="bahaya"
+        >
+          {{ statementError }}
+        </InlineAlert>
+        <BaseButton
+          variant="secondary"
+          class="self-start max-sm:w-full"
+          :loading="statementBusy"
+          loading-text="Membuat surat…"
+          @click="downloadStatement"
+        >
+          Unduh surat pernyataan (PDF)
+        </BaseButton>
+        <div
+          v-if="statementDoc"
+          class="flex flex-col gap-2 border-t border-garis pt-4"
+        >
+          <div
+            v-if="statementDoc.status"
+            class="flex flex-wrap items-center gap-2 text-sm text-teks-lembut"
+          >
+            <StatusChip :value="statementDoc.status" />
+            <span class="break-all">{{ statementDoc.fileName }}</span>
+          </div>
+          <InlineAlert
+            v-if="statementDoc.status === 'ditolak'"
+            tone="warn"
+          >
+            Catatan HRD: {{ statementDoc.note }}
+          </InlineAlert>
+          <LocalFileField
+            :id="`d-dok-${statementDoc.type}`"
+            v-model="documents[statementDoc.type]"
+            :label="`Scan surat pernyataan yang sudah ditandatangani${statementDoc.status && statementDoc.status !== 'ditolak' ? ', unggah lagi hanya jika ingin mengganti' : ''}`"
+            :error="errors[`dokumen.${statementDoc.type}`]"
+          />
+          <p
+            v-if="!statementDoc.status"
+            class="text-sm text-teks-lembut"
+          >
+            Belum ditandatangani? Kirim data diri dulu. Tautan ini tetap bisa dibuka untuk mengunggah scan-nya nanti.
+          </p>
+        </div>
+      </section>
+
+      <section
         id="bagian-dokumen"
         class="flex scroll-mt-16 flex-col gap-5 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
       >
@@ -382,7 +543,7 @@ async function submit() {
           Dokumen
         </h2>
         <div
-          v-for="doc in page.data.documents"
+          v-for="doc in otherDocs"
           :key="doc.type"
           class="flex flex-col gap-2 border-t border-garis pt-4 first-of-type:border-0 first-of-type:pt-0"
         >

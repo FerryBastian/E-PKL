@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import Download from '@carbon/icons/es/download/16';
-import { exportParticipants, listParticipantGroups, listParticipants } from '../../api/participants';
+import { exportParticipants, listParticipants } from '../../api/participants';
 import { listDivisions, listMajors } from '../../api/references';
 import { listSchools } from '../../api/schools';
 import AppIcon from '../../components/AppIcon';
@@ -15,41 +15,38 @@ import ListToolbar from '../../components/ListToolbar.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
 import TextInput from '../../components/TextInput.vue';
-import ViewToggle from '../../components/ViewToggle.vue';
-import { formatDate } from '../../lib/format';
+import { formatDate, formatMonth } from '../../lib/format';
 import { statusLabel } from '../../lib/status';
 import { today } from '../../lib/today';
 import { useAuthStore } from '../../stores/auth';
 import { useUrlList } from '../../lib/use-url-list';
-import ParticipantCohort from './ParticipantCohort.vue';
+import ParticipantPeriodFilter from './ParticipantPeriodFilter.vue';
 import ParticipantRows from './ParticipantRows.vue';
 
-// Bawaan per angkatan (tanggal masuk): data dan dokumen harus lengkap sebelum hari pertama, jadi angkatan terdekat di
-// atas. "Semua peserta" adalah daftar datar lama, urut peserta terbaru. Filter yang sama dipakai unduhan Excel.
+// Tabel seperti spreadsheet klien (permintaan klien 2026-11-10, menggantikan tampilan per angkatan): semua peserta
+// langsung terlihat beserta sekolah, periode, workshop, divisi, dan penanggung jawab. Urut tanggal mulai seperti sheet;
+// Nama, Mulai, dan Selesai bisa diurutkan lewat kepala kolom. Filter yang sama dipakai unduhan Excel.
+// Halaman Data PKL digabung ke sini (2026-11-10): PKL Berjalan dan PKL Kunci menjadi saringan Periode PKL.
 const FILTER_PARAMS = {
-  status: 'status', divisionId: 'divisi', workshopId: 'workshop', schoolId: 'sekolah', majorId: 'jurusan',
+  periode: 'periode', status: 'status', divisionId: 'divisi', workshopId: 'workshop', schoolId: 'sekolah', majorId: 'jurusan',
   masukDari: 'masuk-dari', masukSampai: 'masuk-sampai', asal: 'asal', dokumen: 'dokumen', search: 'cari',
 };
-const pick = (source) => Object.fromEntries(Object.keys(FILTER_PARAMS).map((key) => [key, source[key]]));
+// Periode yang tidak berbentuk YYYY atau YYYY-MM (alamat diketik tangan) diabaikan, bukan dikirim lalu ditolak server.
+const validPeriode = (value) => (/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(value ?? '') ? value : '');
+const pick = (source) => ({ ...Object.fromEntries(Object.keys(FILTER_PARAMS).map((key) => [key, source[key]])), periode: validPeriode(source.periode) });
+const SORTS = ['tanggalMasuk', '-tanggalMasuk', 'nama', '-nama', 'tanggalSelesai', '-tanggalSelesai'];
 const { filters, list, pageCount, offset, load, apply } = useUrlList(
-  ({ view, page, limit, ...rest }) => (view === 'semua'
-    ? listParticipants({ ...pick(rest), page, limit, sort: '-createdAt' })
-    : listParticipantGroups({ ...pick(rest), page, limit })),
-  { params: { view: 'tampilan', ...FILTER_PARAMS } },
+  ({ urut, page, limit, ...rest }) => listParticipants({ ...pick(rest), page, limit, sort: SORTS.includes(urut) ? urut : 'tanggalMasuk' }),
+  { params: { urut: 'urut', ...FILTER_PARAMS } },
 );
-const grouped = computed(() => filters.value.view !== 'semua');
-const views = [{ value: '', label: 'Per angkatan' }, { value: 'semua', label: 'Semua peserta' }];
+const sort = computed(() => (SORTS.includes(filters.value.urut) ? filters.value.urut : 'tanggalMasuk'));
 const filterKeys = Object.keys(FILTER_PARAMS);
 const hasFilter = computed(() => filterKeys.some((key) => filters.value[key]));
 const panelKeys = filterKeys.filter((key) => !['status', 'search'].includes(key));
 const clearPanel = () => apply(Object.fromEntries(panelKeys.map((key) => [key, ''])));
 const clear = () => apply(Object.fromEntries(filterKeys.map((key) => [key, ''])));
-// Kelompok yang terbuka tetap terpasang saat daftar dimuat ulang diam-diam setelah modal detail ditutup.
-const refreshKey = ref(0);
-function refresh() {
-  refreshKey.value += 1;
-  load({ quiet: true });
-}
+// Setelah modal detail ditutup, daftar dimuat ulang diam-diam supaya posisi gulir tetap.
+const refresh = () => load({ quiet: true });
 const statusOptions = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai', 'mengundurkan_diri', 'dikembalikan'].map((v) => ({ value: v, label: statusLabel(v) }));
 // Pilihan filter. Divisi membawa workshop-nya; pilihan Workshop mengikuti divisi terpilih, atau semua workshop dengan nama
 // divisinya bila belum memilih divisi.
@@ -83,7 +80,9 @@ async function exportExcel() {
   exporting.value = true;
   exportError.value = '';
   try {
-    await exportParticipants(pick(filters.value), `master-data-pkl-${auth.activeCompany?.kode ?? 'semua'}-${today()}.xlsx`);
+    const periode = validPeriode(filters.value.periode);
+    const part = periode ? `pkl-${periode.length === 4 ? 'berjalan' : 'kunci'}-${periode}-` : '';
+    await exportParticipants(pick(filters.value), `master-data-pkl-${auth.activeCompany?.kode ?? 'semua'}-${part}${today()}.xlsx`);
   } catch (error) {
     exportError.value = error.message || 'Excel tidak dapat diunduh. Periksa koneksi lalu coba lagi.';
   } finally {
@@ -96,7 +95,16 @@ const masukLabel = computed(() => {
   if (dari && sampai) return `Masuk ${formatDate(dari)} sampai ${formatDate(sampai)}`;
   return dari ? `Masuk mulai ${formatDate(dari)}` : `Masuk sampai ${formatDate(sampai)}`;
 });
+// Nama periode sama dengan judul laporan dari server; rentang tanggalnya hanya dari server, dan tidak ditampilkan selama
+// daftar periode baru masih dimuat supaya tidak menyebut rentang periode sebelumnya.
+const periodeLabel = computed(() => {
+  const periode = validPeriode(filters.value.periode);
+  if (!periode) return 'Periode tidak dikenal';
+  return periode.length === 4 ? `PKL Berjalan ${periode}` : `PKL Kunci periode ${formatMonth(periode)}`;
+});
+const periodeRange = computed(() => (list.value.state === 'ready' ? list.value.meta?.periode ?? null : null));
 const activeFilters = computed(() => [
+  filters.value.periode && { key: 'periode', label: periodeLabel.value },
   filters.value.divisionId && { key: 'divisionId', label: labelIn(options.value.divisions, filters.value.divisionId, 'Divisi terpilih') },
   filters.value.workshopId && { key: 'workshopId', label: labelIn(workshopOptions.value, filters.value.workshopId, 'Workshop terpilih') },
   filters.value.schoolId && { key: 'schoolId', label: labelIn(options.value.schools, filters.value.schoolId, 'Sekolah terpilih') },
@@ -132,28 +140,23 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
         @clear="clearPanel"
       >
         <template #end>
-          <!-- Unduh dan pilihan tampilan selalu sebaris; di HP keduanya mengisi satu baris di bawah pencarian. -->
-          <div class="flex items-center gap-2 max-sm:w-full">
-            <BaseButton
-              variant="secondary"
-              :loading="exporting"
-              loading-text="Menyiapkan…"
-              :title="hasFilter ? 'Mengunduh peserta yang cocok dengan filter saat ini' : 'Mengunduh semua peserta, semua status'"
-              class="shrink-0 whitespace-nowrap max-sm:min-w-11 max-sm:px-3"
-              @click="exportExcel"
-            >
-              <AppIcon :icon="Download" />
-              <!-- Di HP hanya ikon supaya sebaris dengan pilihan tampilan; labelnya tetap dibacakan. -->
-              <span class="max-sm:sr-only">Unduh Excel</span>
-            </BaseButton>
-            <ViewToggle
-              class="!mx-0 !mb-0 ml-auto"
-              :model-value="filters.view"
-              :options="views"
-              @update:model-value="apply({ view: $event })"
-            />
-          </div>
+          <BaseButton
+            variant="secondary"
+            :loading="exporting"
+            loading-text="Menyiapkan…"
+            :title="hasFilter ? 'Mengunduh peserta yang cocok dengan filter dan periode saat ini' : 'Mengunduh semua peserta, semua status'"
+            class="shrink-0 whitespace-nowrap max-sm:w-full"
+            @click="exportExcel"
+          >
+            <AppIcon :icon="Download" />
+            Unduh Excel
+          </BaseButton>
         </template>
+        <ParticipantPeriodFilter
+          :model-value="validPeriode(filters.periode)"
+          :range="periodeRange"
+          @update:model-value="apply({ periode: $event })"
+        />
         <BaseField
           v-slot="field"
           label="Divisi"
@@ -294,7 +297,7 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
-        :message="grouped ? 'Memuat angkatan peserta…' : 'Memuat Master Data…'"
+        message="Memuat Master Data…"
       />
       <StateMessage
         v-else-if="list.state === 'error'"
@@ -321,32 +324,12 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
           Hapus filter
         </BaseButton>
       </StateMessage>
-      <template v-else-if="grouped">
-        <ul class="divide-y divide-garis">
-          <li
-            v-for="(g, i) in list.items"
-            :key="g.tanggalMasuk"
-          >
-            <ParticipantCohort
-              :group="g"
-              :filters="filters"
-              :default-open="i === 0 && filters.page === 1"
-              :refresh-key="refreshKey"
-            />
-          </li>
-        </ul>
-        <ListPager
-          :page="filters.page"
-          :page-count="pageCount"
-          :total="list.total"
-          noun="angkatan"
-          @go="apply({ page: $event })"
-        />
-      </template>
       <template v-else>
         <ParticipantRows
           :items="list.items"
           :offset="offset"
+          :sort="sort"
+          @sort="apply({ urut: $event === 'tanggalMasuk' ? '' : $event })"
         />
         <ListPager
           :page="filters.page"

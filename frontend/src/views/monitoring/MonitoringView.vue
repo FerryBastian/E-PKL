@@ -304,11 +304,11 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
             >
               Menampilkan {{ s.akanSelesai.items.length }} yang paling dekat. Daftar lengkap ada di
               <RouterLink
-                :to="{ name: 'laporan' }"
+                :to="{ name: 'peserta', query: { status: 'aktif', urut: 'tanggalSelesai' } }"
                 class="text-tautan underline underline-offset-2"
               >
-                Data PKL
-              </RouterLink>.
+                Master Data
+              </RouterLink>, urut tanggal selesai.
             </p>
           </section>
           <section

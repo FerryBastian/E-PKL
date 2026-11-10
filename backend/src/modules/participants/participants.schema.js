@@ -7,7 +7,7 @@ const date = z.string().refine(isDateString, { message: 'Tanggal tidak valid.' }
 const phone = z.string().trim().min(8).max(20).regex(/^[0-9+\-\s]+$/, { message: 'Nomor HP hanya berisi angka.' });
 const optionalPhone = z.union([z.literal(''), phone]).optional();
 const status = z.enum(['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai', 'mengundurkan_diri', 'dikembalikan']);
-export const documentType = z.enum(['kartu_pelajar', 'kk', 'ktp', 'bpjs_tk']);
+export const documentType = z.enum(['kartu_pelajar', 'kk', 'ktp', 'bpjs_tk', 'surat_pernyataan']);
 
 export const idParams = z.object({ id });
 export const documentParams = z.object({ id, type: documentType });
@@ -28,13 +28,13 @@ const listFilters = {
   masukSampai: date.optional(),
   asal: z.enum(['pengajuan', 'impor']).optional(),
   tahap: z.enum(['akan_masuk', 'segera_selesai', 'berjalan', 'selesai']).optional(),
+  // Periode PKL (pengganti halaman Data PKL): YYYY = PKL Berjalan tahun itu, YYYY-MM = PKL Kunci periode cut-off.
+  periode: z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/, { message: 'Periode berformat YYYY (tahunan) atau YYYY-MM (cut-off).' }).optional(),
 };
 export const listParticipantsQuery = listQuery(['createdAt', 'updatedAt', 'nama', 'tanggalMasuk', 'tanggalSelesai', 'kodePeserta'], '-createdAt').extend(listFilters);
 // Unduhan Excel memakai filter yang sama dengan daftar Master Data, tanpa halaman.
 export const exportParticipantsQuery = z.object({ ...listFilters, search: z.string().trim().max(100).optional() });
 export const participantStagesQuery = z.object({ search: z.string().trim().max(100).optional() });
-// Urutan angkatan sudah tetap (lihat service.groups), jadi `sort` diabaikan.
-export const participantGroupsQuery = listQuery(['tanggalMasuk'], 'tanggalMasuk').extend(listFilters);
 // Dikembalikan wajib memilih jenis surat (template klien): ditarik instansi, pelanggaran, atau dikeluarkan (pemberhentian).
 export const endBody = z.object({
   status: z.enum(['dikembalikan', 'mengundurkan_diri']),
@@ -65,6 +65,14 @@ export const updateParticipantBody = z.object({
 
 export const verifyDocumentBody = z.object({ status: z.enum(['terverifikasi', 'ditolak']), note: z.string().trim().max(500).optional() });
 
+// Isian surat pernyataan PKL (review klien butir 7): orang tua/wali dan pilihan uang saku.
+const statementFields = {
+  namaOrangTua: z.string().trim().min(1, { message: 'Isi nama orang tua atau wali.' }).max(120),
+  pekerjaanOrangTua: z.string().trim().min(1, { message: 'Isi pekerjaan orang tua atau wali.' }).max(100),
+  butuhUangSaku: z.enum(['ya', 'tidak'], { error: 'Pilih apakah Anda membutuhkan uang saku.' }),
+  alasanUangSaku: z.string().trim().max(300).optional().default(''),
+};
+
 // Form publik dikirim multipart, jadi semua nilai teks datang sebagai string.
 export const dataFormBody = z.object({
   tempatLahir: z.string().trim().min(1).max(100),
@@ -77,4 +85,13 @@ export const dataFormBody = z.object({
   namaPemilikRekening: z.string().trim().min(1).max(120),
   hubunganPemilik: z.enum(['sendiri', 'orang_tua'], { error: 'Pilih pemilik rekening: sendiri atau orang tua.' }),
   persetujuanWali: z.enum(['true', 'false', '']).optional().transform((v) => v === 'true'),
+  ...statementFields,
+});
+
+// Isian surat pernyataan untuk pratinjau PDF dari form data diri (JSON), sebelum data dikirim.
+export const statementPreviewBody = z.object({
+  tempatLahir: z.string().trim().min(1, { message: 'Isi tempat lahir.' }).max(100),
+  tanggalLahir: date,
+  alamat: z.string().trim().min(5, { message: 'Tulis alamat lengkap.' }).max(500),
+  ...statementFields,
 });

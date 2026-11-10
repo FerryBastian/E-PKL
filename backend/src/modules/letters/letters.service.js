@@ -1,7 +1,6 @@
 import { letterTemplates } from '../../config/letter-templates.js';
 import { AppError } from '../../utils/app-error.js';
 import { today } from '../../utils/dates.js';
-import { nextCompanySequence } from '../../utils/document-number.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { predicateOf } from '../../utils/predicate.js';
 import { statusCounts } from '../../utils/status-counts.js';
@@ -17,28 +16,11 @@ import { renderLetterPdf } from './letters.pdf.js';
 import * as companies from '../companies/companies.service.js';
 import * as repository from './letters.repository.js';
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 export const letterDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   .format(new Date(`${value}T00:00:00Z`));
 
-const TYPE_CODES = {
-  balasan: 'BLS', permohonan: 'PMH', keterangan_pkl: 'KET', pengembalian: 'PGB', pengembalian_pelanggaran: 'PGL', pemberhentian: 'PBH', perpanjangan: 'PPJ',
-};
-
-// Nomor surat resmi mengikuti settings.letter_number_format (A17). Jika format memuat {jenis}, urutan dihitung per
-// jenis per tahun; jika tidak, semua jenis memakai satu urutan bersama supaya nomor tidak bentrok antarjenis.
-export async function nextLetterNumber(tx, type, date = today()) {
-  const year = Number(date.slice(0, 4));
-  const format = await settings.get('letter_number_format', tx);
-  const number = await nextCompanySequence(tx, format.includes('{jenis}') ? `SURAT-${type}` : 'SURAT', year);
-  const { namaSingkat } = await companies.letterProfile(tx);
-  return format
-    .replaceAll('{nomor}', String(number).padStart(3, '0'))
-    .replaceAll('{perusahaan}', namaSingkat)
-    .replaceAll('{jenis}', TYPE_CODES[type])
-    .replaceAll('{bulan_romawi}', ROMAN[Number(date.slice(5, 7)) - 1])
-    .replaceAll('{tahun}', String(year));
-}
+// Nomor surat resmi mengikuti format perusahaan per jenis surat (Pengaturan, Identitas); lihat companies.nextOfficialNumber.
+export const nextLetterNumber = (tx, type, date = today()) => companies.nextOfficialNumber(tx, type, date);
 
 // Tujuan surat mengikuti template klien: "Kepala Sekolah" untuk sekolah, "Kaprodi <jurusan>" untuk kampus.
 export function kepadaFor(school, jurusan = null) {

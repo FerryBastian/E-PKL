@@ -8,24 +8,23 @@ export const list = async (req, res) => {
   const { items, meta } = await service.list(req.validatedQuery, req.user);
   successList(res, items, meta);
 };
-// Nama berkas memuat kode perusahaan aktif dan tanggal unduh, mis. master-data-pkl-dtech-2026-11-09.xlsx.
+// Nama berkas memuat kode perusahaan aktif dan tanggal unduh, mis. master-data-pkl-dtech-2026-11-09.xlsx. Dengan saringan
+// periode, judul dan nama berkas memakai nama laporan klien, mis. "Data PKL Kunci periode Oktober 2026" dan pkl-kunci-2026-10.
 export const exportXlsx = async (req, res) => {
-  const { rows, filters } = await service.exportRows(req.validatedQuery, req.user);
+  const { rows, filters, range } = await service.exportRows(req.validatedQuery, req.user);
   const date = today();
   const company = req.company?.namaSingkat ?? '';
-  const buffer = await participantsWorkbook(rows, { judul: `Master Data PKL${company ? ` ${company}` : ''}, diunduh ${formatDateLong(date)}`, filters });
+  const judul = `${range ? `Data ${range.judul}` : 'Master Data PKL'}${company ? ` ${company}` : ''}, diunduh ${formatDateLong(date)}`;
+  const periode = range ? `pkl-${range.jenis === 'tahun' ? 'berjalan' : 'kunci'}-${req.validatedQuery.periode}-` : '';
+  const buffer = await participantsWorkbook(rows, { judul, filters });
   res.set({
     'Cache-Control': 'private, no-store',
     'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    'Content-Disposition': `attachment; filename="master-data-pkl-${req.company?.kode ?? 'semua'}-${date}.xlsx"`,
+    'Content-Disposition': `attachment; filename="master-data-pkl-${req.company?.kode ?? 'semua'}-${periode}${date}.xlsx"`,
   });
   res.send(buffer);
 };
 export const stages = async (req, res) => success(res, await service.stages(req.validatedQuery, req.user));
-export const groups = async (req, res) => {
-  const { items, meta } = await service.groups(req.validatedQuery, req.user);
-  successList(res, items, meta);
-};
 export const get = async (req, res) => success(res, await service.get(req.params.id, req.user));
 export const update = async (req, res) => success(res, await service.update(req.params.id, req.body, req.user), 'Data peserta disimpan.');
 export const verifyDocument = async (req, res) => success(
@@ -41,8 +40,23 @@ export const getForm = async (req, res) => success(res, await service.getForm(re
 export const submitForm = async (req, res) => {
   const uploads = Object.fromEntries(Object.entries(req.files ?? {}).map(([type, list]) => [type, list[0]]));
   const result = await service.submitForm(req.params.token, req.body, uploads);
-  success(res, result, 'Data diri terkirim. HRD akan memverifikasi data dan dokumen Anda.');
+  success(res, result, result.menungguSuratPernyataan
+    ? 'Data diri tersimpan. Unggah scan surat pernyataan yang sudah ditandatangani lewat tautan ini supaya data Anda bisa diverifikasi HRD.'
+    : 'Data diri terkirim. HRD akan memverifikasi data dan dokumen Anda.');
 };
+
+// PDF surat pernyataan, inline supaya bisa langsung dilihat di penampil berkas; tidak disimpan di cache.
+const sendPdf = (res, { kodePeserta, buffer }) => {
+  res.set({
+    'Cache-Control': 'private, no-store',
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `inline; filename="Surat-pernyataan-${kodePeserta}.pdf"`,
+  });
+  res.send(buffer);
+};
+export const previewStatement = async (req, res) => sendPdf(res, await service.previewStatement(req.params.token, req.body));
+export const statementForStaff = async (req, res) => sendPdf(res, await service.statementForStaff(req.params.id, req.user));
+export const uploadDocument = async (req, res) => success(res, await service.uploadDocument(req.params.id, req.params.type, req.file, req.user), 'Dokumen diunggah dan langsung terverifikasi.');
 export const setDbisActivation = async (req, res) => success(res, await service.setDbisActivation(req.params.id, req.body.status, req.user), 'Status akun DBIS disimpan.');
 export const endParticipation = async (req, res) => success(res, await service.endParticipation(req.params.id, req.body, req.user), 'Status peserta diperbarui.');
 export const listExtensions = async (req, res) => {
