@@ -5,6 +5,7 @@ import BaseButton from '../../components/BaseButton.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { formatDate, formatDateLong, formatDateTime, formatNumber } from '../../lib/format';
+import { buttonClasses } from '../../components/button-classes';
 
 // Ringkasan monitoring HRD (instruksi Fase 8). Beranda tetap antrean pekerjaan; halaman ini untuk melihat keadaan
 // keseluruhan. Setiap angka menaut ke daftar yang sudah terfilter.
@@ -205,18 +206,18 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
               </tbody>
             </table>
           </div>
-          <p
+          <div
             v-if="s.kuota.pengajuan > s.kuota.items.length"
-            class="border-t border-garis px-4 py-3 text-sm text-teks-lembut md:px-6"
+            class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-garis px-4 py-3 text-sm text-teks-lembut md:px-6"
           >
-            Menampilkan {{ s.kuota.items.length }} kebutuhan dengan batas pendaftaran terdekat.
+            <span>Menampilkan {{ s.kuota.items.length }} kebutuhan dengan batas pendaftaran terdekat.</span>
             <RouterLink
               :to="{ name: 'kebutuhan', query: { status: 'dibuka' } }"
-              class="text-tautan underline underline-offset-2"
+              :class="buttonClasses('text', { compact: true })"
             >
               Lihat semua kebutuhan dibuka
             </RouterLink>
-          </p>
+          </div>
         </template>
       </section>
 
@@ -307,7 +308,7 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
                 :to="{ name: 'peserta', query: { status: 'aktif', urut: 'tanggalSelesai' } }"
                 class="text-tautan underline underline-offset-2"
               >
-                Master Data
+                PKL Berjalan
               </RouterLink>, urut tanggal selesai.
             </p>
           </section>
@@ -453,7 +454,7 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
               <p class="border-t border-garis px-4 py-3 md:px-6">
                 <RouterLink
                   :to="{ name: 'pesan-keluar', query: { status: 'failed' } }"
-                  class="inline-flex min-h-11 items-center text-sm text-tautan underline underline-offset-2"
+                  :class="buttonClasses('text', { compact: true })"
                 >
                   Buka Pesan keluar untuk mengirim ulang
                 </RouterLink>

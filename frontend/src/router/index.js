@@ -47,7 +47,7 @@ const routes = [
     path: '/beranda',
     name: 'beranda',
     component: HomeView,
-    meta: { layout: 'app', title: 'Beranda' },
+    meta: { layout: 'app', title: 'Beranda', hideTitle: true },
   },
   {
     path: '/pengajuan-saya',

@@ -105,6 +105,8 @@ async function downloadRecap() {
       <ListToolbar
         :search="filters.search"
         search-label="Cari nama atau kode peserta"
+        :total="list.state === 'ready' ? list.total : null"
+        noun="siswa"
         @update:search="apply({ search: $event })"
       />
 

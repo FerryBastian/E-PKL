@@ -244,7 +244,7 @@ function describe(log) {
                   <StatusChip :value="proposal.mou.status" />
                   <RouterLink
                     :to="{ name: 'sekolah-detail', params: { id: proposal.school.id } }"
-                    class="text-tautan underline-offset-2 hover:underline"
+                    :class="buttonClasses('text', { compact: true })"
                   >
                     {{ proposal.mou.status === 'draft' ? 'Validasi di halaman sekolah' : 'Lihat di halaman sekolah' }}
                   </RouterLink>

@@ -164,6 +164,8 @@ const emptyMessage = computed(() => {
       <ListToolbar
         :search="filters.search"
         search-label="Cari penerima atau subjek"
+        :total="list.state === 'ready' ? list.total : null"
+        noun="pesan"
         @update:search="applyFilters({ search: $event, page: 1 })"
       />
       <StateMessage
@@ -216,7 +218,7 @@ const emptyMessage = computed(() => {
             <p class="text-sm font-medium text-teks">
               {{ item.subject }}
             </p>
-            <p class="break-all text-sm text-teks-lembut">
+            <p class="break-words text-sm text-teks-lembut">
               {{ channelLabels[item.channel] }}, {{ item.recipient }}
             </p>
             <p
@@ -298,17 +300,24 @@ const emptyMessage = computed(() => {
                 <td class="px-3 py-2">
                   <StatusChip :value="item.status" />
                 </td>
-                <td class="break-all px-3 py-2 text-teks">
-                  {{ channelLabels[item.channel] }}, {{ item.recipient }}
+                <td class="max-w-[13rem] px-3 py-2 text-teks">
+                  <!-- Alamat panjang dipotong dengan tooltip, bukan dipatahkan di tengah kata. -->
+                  <span
+                    class="block truncate"
+                    :title="item.recipient"
+                  >{{ channelLabels[item.channel] }}, {{ item.recipient }}</span>
                 </td>
-                <td class="px-3 py-2 text-teks">
-                  {{ item.subject }}
-                  <p
+                <td class="max-w-[19rem] px-3 py-2 text-teks">
+                  <!-- Subjek dan alasan gagal masing-masing satu baris; teks lengkap di tooltip dan di detail pesan. -->
+                  <span
+                    class="block truncate"
+                    :title="item.subject"
+                  >{{ item.subject }}</span>
+                  <span
                     v-if="item.status === 'failed' && item.lastError"
-                    class="mt-0.5 text-teks-lembut"
-                  >
-                    Alasan: {{ item.lastError }}
-                  </p>
+                    class="mt-0.5 block truncate text-teks-lembut"
+                    :title="item.lastError"
+                  >Alasan: {{ item.lastError }}</span>
                 </td>
                 <td class="hidden px-3 py-2 tabular-nums text-teks lg:table-cell">
                   {{ item.attempts }}

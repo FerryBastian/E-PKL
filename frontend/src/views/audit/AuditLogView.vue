@@ -81,22 +81,28 @@ const actor = (entry) => (entry.user ? `${entry.user.name} (${roleLabels[entry.u
       <ListToolbar
         :search="filters.search"
         search-label="Cari tindakan atau alasan"
+        :total="list.state === 'ready' ? list.total : null"
+        noun="catatan"
         :active="activeFilters"
+        :inline-keys="['entity']"
         @update:search="apply({ search: $event })"
         @remove="apply({ [$event]: '' })"
         @clear="clearPanel"
       >
-        <BaseField
-          v-slot="field"
-          label="Jenis data"
-        >
-          <SelectInput
-            :id="field.id"
-            :model-value="filters.entity"
-            :options="entityOptions"
-            @update:model-value="apply({ entity: $event })"
-          />
-        </BaseField>
+        <template #inline>
+          <BaseField
+            v-slot="field"
+            label="Jenis data"
+            hide-label
+          >
+            <SelectInput
+              :id="field.id"
+              :model-value="filters.entity"
+              :options="entityOptions"
+              @update:model-value="apply({ entity: $event })"
+            />
+          </BaseField>
+        </template>
         <BaseField
           v-slot="field"
           label="Dari tanggal"
@@ -164,7 +170,8 @@ const actor = (entry) => (entry.user ? `${entry.user.name} (${roleLabels[entry.u
               aria-hidden="true"
             >{{ offset + i + 1 }}</span>
             <span class="text-sm tabular-nums text-teks-lembut">{{ formatDateTime(entry.createdAt) }}</span>
-            <div class="flex min-w-0 flex-col gap-1">
+            <!-- Dua baris: tindakan, data, dan pelakunya sebaris; nilai yang tercatat bisa dibuka di bawahnya. -->
+            <div class="flex min-w-0 flex-col gap-0.5">
               <p class="text-sm text-teks">
                 <span class="font-medium">{{ actionLabel(entry.action) }}</span>
                 <span class="text-teks-lembut">, </span>
@@ -180,9 +187,7 @@ const actor = (entry) => (entry.user ? `${entry.user.name} (${roleLabels[entry.u
                     #{{ entry.entityId }}
                   </template>
                 </template>
-              </p>
-              <p class="text-sm text-teks-lembut">
-                Oleh {{ actor(entry) }}
+                <span class="text-teks-lembut"> oleh {{ actor(entry) }}</span>
               </p>
               <p
                 v-if="entry.reason"
@@ -194,7 +199,7 @@ const actor = (entry) => (entry.user ? `${entry.user.name} (${roleLabels[entry.u
                 v-if="changes(entry).length"
                 class="text-sm"
               >
-                <summary class="inline-flex min-h-11 cursor-pointer items-center text-tautan md:min-h-0 md:py-1">
+                <summary class="inline-flex min-h-11 cursor-pointer items-center text-tautan underline-offset-2 hover:underline md:min-h-0 md:py-0.5">
                   Lihat {{ changes(entry).length }} nilai yang tercatat
                 </summary>
                 <dl class="mt-2 grid gap-x-4 gap-y-1 rounded-md bg-permukaan-2 p-3 sm:grid-cols-[minmax(8rem,auto)_1fr]">

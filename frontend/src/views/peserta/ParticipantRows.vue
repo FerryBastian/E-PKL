@@ -25,7 +25,9 @@ const waiting = (p) => p.documents.filter((x) => x.status === 'diunggah').length
 const direction = (field) => (props.sort === field ? 'ascending' : props.sort === `-${field}` ? 'descending' : 'none');
 const toggle = (field) => emit('sort', props.sort === field ? `-${field}` : field);
 const icon = (field) => ({ ascending: ArrowUp, descending: ArrowDown, none: ArrowsVertical })[direction(field)];
-const headerClass = 'bg-permukaan-2 px-3 py-2 font-medium';
+const headerClass = 'bg-permukaan-2 px-3 py-2 font-medium whitespace-nowrap';
+const cell = 'whitespace-nowrap border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2';
+const clip = 'block truncate';
 </script>
 
 <template>
@@ -62,8 +64,8 @@ const headerClass = 'bg-permukaan-2 px-3 py-2 font-medium';
       </RouterLink>
     </li>
   </ul>
-  <div class="hidden overflow-x-auto md:block">
-    <table class="w-full min-w-[80rem] border-separate border-spacing-0 text-left text-sm">
+  <div class="relative hidden overflow-x-auto md:block">
+    <table class="w-full border-separate border-spacing-0 text-left text-sm">
       <thead class="text-teks-lembut">
         <tr>
           <th
@@ -170,55 +172,78 @@ const headerClass = 'bg-permukaan-2 px-3 py-2 font-medium';
           </th>
         </tr>
       </thead>
+      <!-- Satu baris per peserta: semua sel sebaris dan teks panjang dipotong dengan tooltip berisi teks lengkap, supaya
+           satu nama sekolah atau area yang panjang tidak menaikkan tinggi baris (panduan tabel data, 2026-11-10). -->
       <tbody>
         <tr
           v-for="(p, i) in items"
           :key="p.id"
-          class="group cursor-pointer align-top"
+          class="group cursor-pointer"
           @click="openRow($event, () => router.push({ name: 'peserta-detail', params: { id: p.id } }))"
         >
-          <td class="border-b border-garis px-3 py-2 text-right tabular-nums text-teks-lembut group-hover:bg-permukaan-2">
+          <td :class="[cell, 'text-right tabular-nums text-teks-lembut']">
             {{ offset + i + 1 }}
           </td>
-          <td class="sticky left-0 z-10 min-w-[13rem] border-r border-b border-garis bg-permukaan px-3 py-2 group-hover:bg-permukaan-2">
+          <td class="sticky left-0 z-10 w-[15rem] max-w-[15rem] border-r border-b border-garis bg-permukaan px-3 py-2 group-hover:bg-permukaan-2">
             <RouterLink
               :to="{ name: 'peserta-detail', params: { id: p.id } }"
-              class="font-medium text-tautan underline-offset-2 hover:underline"
+              :title="p.nama"
+              class="block truncate font-medium text-tautan underline-offset-2 hover:underline"
             >
               {{ p.nama }}
             </RouterLink>
-            <span class="block font-mono text-xs text-teks-lembut">{{ p.kodePeserta }}</span>
-            <span
-              v-if="waiting(p)"
-              class="block text-xs font-medium text-warn"
-            >{{ waiting(p) }} dokumen menunggu verifikasi</span>
+            <span class="flex items-center gap-2 whitespace-nowrap text-xs">
+              <span class="font-mono text-teks-lembut">{{ p.kodePeserta }}</span>
+              <span
+                v-if="waiting(p)"
+                class="truncate font-medium text-warn"
+              >{{ waiting(p) }} dokumen menunggu</span>
+            </span>
           </td>
-          <td class="border-b border-garis px-3 py-2 group-hover:bg-permukaan-2">
+          <td :class="cell">
             <StatusChip :value="p.status" />
           </td>
-          <td class="min-w-[12rem] border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2">
-            {{ p.school.name }}
+          <td :class="cell">
+            <span
+              :class="[clip, 'max-w-[14rem]']"
+              :title="p.school.name"
+            >{{ p.school.name }}</span>
           </td>
-          <td class="whitespace-nowrap border-b border-garis px-3 py-2 tabular-nums text-teks group-hover:bg-permukaan-2">
+          <td :class="[cell, 'tabular-nums']">
             {{ formatDate(p.tanggalMasuk) }}
           </td>
-          <td class="whitespace-nowrap border-b border-garis px-3 py-2 tabular-nums text-teks group-hover:bg-permukaan-2">
+          <td :class="[cell, 'tabular-nums']">
             {{ formatDate(p.tanggalSelesai) }}
           </td>
-          <td class="border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2">
-            {{ p.workshop?.name ?? '–' }}
+          <td :class="cell">
+            <span
+              :class="[clip, 'max-w-[11rem]']"
+              :title="p.workshop?.name"
+            >{{ p.workshop?.name ?? '–' }}</span>
           </td>
-          <td class="border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2">
-            {{ p.division.name }}
+          <td :class="cell">
+            <span
+              :class="[clip, 'max-w-[12rem]']"
+              :title="p.division.name"
+            >{{ p.division.name }}</span>
           </td>
-          <td class="min-w-[14rem] max-w-[20rem] border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2">
-            {{ p.keterangan ?? '–' }}
+          <td :class="cell">
+            <span
+              :class="[clip, 'max-w-[16rem]']"
+              :title="p.keterangan ?? undefined"
+            >{{ p.keterangan ?? '–' }}</span>
           </td>
-          <td class="min-w-[10rem] border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2">
-            {{ p.major?.name ?? '–' }}
+          <td :class="cell">
+            <span
+              :class="[clip, 'max-w-[12rem]']"
+              :title="p.major?.name"
+            >{{ p.major?.name ?? '–' }}</span>
           </td>
-          <td class="border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2">
-            {{ p.penanggungJawab ?? '–' }}
+          <td :class="cell">
+            <span
+              :class="[clip, 'max-w-[10rem]']"
+              :title="p.penanggungJawab ?? undefined"
+            >{{ p.penanggungJawab ?? '–' }}</span>
           </td>
         </tr>
       </tbody>

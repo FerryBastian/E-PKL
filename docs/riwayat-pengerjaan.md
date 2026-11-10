@@ -30,6 +30,148 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-10: Data Diri PKL kembali diawali identitas dan tempat PKL, kolom kategori hanya kolom sheet
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** koreksi klien atas entri sebelumnya: urutan kolom Data Diri PKL sempat dibalik (kolom kategori, mis. BPJS, sebelum data diri) mengikuti saran riset, padahal klien meminta setiap kategori diawali data diri dan tempat PKL sejajar seperti sheet; selain itu ada kolom yang tidak ada di sheet DATA DIRI PKL, padahal sudah disepakati kolomnya hanya kolom sheet.
+
+**Perubahan:**
+
+- `frontend/src/views/peserta/DataDiriRows.vue`: urutan kembali No, Nama, Asal sekolah, Mulai, Selesai, Area workshop, Divisi, lalu kolom kategori; dua baris judul seperti sheet (kelompok "Identitas dan tempat PKL" dan nama kategori bersorot). Sel tetap sebaris dengan tooltip.
+- `frontend/src/views/peserta/data-diri-kategori.js`: kolom hanya dari sheet dengan nama sheet. Dihapus: Pemilik rekening dan Pilihan uang saku (Uang saku), BPJS (BPJS), Jurusan dan Tempat lahir (Identitas sertifikat). Diganti nama: Nama (sesuai KTP/KK), Kartu keluarga (KK), BPJS Ketenagakerjaan, Nomor HP ortu. Keterangan tombol bagian disesuaikan.
+- `backend/src/modules/participants/participants.xlsx.js`: kolom Excel per kategori sama dengan layar; Tanggal lahir DD-MM-YYYY dan Nomor HP diawali 08 tetap, judul kolom memakai nama sheet. Unduhan lengkap PKL Berjalan tidak berubah.
+- Test: `DataDiriRows.test.js`, `backend/tests/participants-export.test.js`. `docs/DESIGN.md`: urutan dan kolom Data Diri PKL.
+
+**Verifikasi:** backend `npx eslint src tests` bersih, `participants-export`: 9 lulus. Frontend `npx eslint src` bersih, `npx vitest run`: 396 lulus. Di browser (HRD, 1366px): judul kolom keempat tab sesuai sheet dan diawali identitas dan tempat PKL, tanpa gulir samping halaman dan tanpa error halaman.
+
+## 2026-11-10: Perombakan UX halaman daftar berdasarkan riset (judul sendiri, toolbar satu baris, tabel sebaris)
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan klien: tampilan halaman daftar masih tidak enak dipakai (lebih dari separuh layar habis untuk kontrol, kolom yang dicari di ujung kanan, baris tinggi karena teks patah, sorotan biru bersaing), diminta diperbaiki untuk semua halaman berdasarkan referensi dari internet, dengan judul halaman di baris sendiri tanpa fungsi lain. Riset: GitLab Pajamas Filtering (cari kiri berlebar terbatas, 3–5 dropdown filter, tombol Filters berlencana di layar kecil), PatternFly Filters (label filter tidak dibuat bila kontrolnya sudah menunjukkan nilai; Clear filters setelah label terakhir), MoJ Filter a list, Atlassian page header, IBM Carbon data table toolbar (aksi tabel di toolbar), panduan tabel data 137foundry/setproduct/MOZE (urutan kolom mengikuti keputusan pengguna, potong teks panjang dengan tooltip, baris 40–56px).
+
+**Perubahan:**
+
+- `frontend/src/layouts/AppLayout.vue`: judul di baris sendiri tanpa tombol; padding atas isi dirapatkan.
+- `frontend/src/components/PageIntro.vue`: aksi halaman dipindah ke ujung kanan toolbar daftar (`#aksi-daftar`) setelah halaman terpasang, atau tampil di baris sendiri rata kanan bila tidak ada toolbar; keterangan 14px rapat di bawah judul.
+- `frontend/src/components/ListToolbar.vue`: ditulis ulang. Cari berlebar terbatas (penuh di HP), filter utama (`inline`, tanpa chip lewat `inlineKeys`), tombol Filter dengan lencana filter panel, jumlah hasil di kanan, slot `end`, wadah `#aksi-daftar`; di bawah 768px filter utama masuk panel Filter; "Hapus semua" menjadi "Hapus filter". Prop `panelActive` diganti `inlineKeys`.
+- `frontend/src/components/StatusTabs.vue`: tab bergaris bawah dengan lencana jumlah (bukan chip berbingkai), ber-`relative`.
+- `frontend/src/components/button-classes.js`: label tombol tidak patah (`whitespace-nowrap`, `shrink-0`); `segmentedGroup` ber-`relative`.
+- `frontend/src/views/peserta/ParticipantsView.vue`: Unduh Excel lewat `PageIntro` ke toolbar; kartu bagian Data Diri diganti tombol bagian segmented berikon di baris sendiri (keterangan di tooltip); label "Status" dihapus.
+- `frontend/src/views/peserta/ParticipantRows.vue`: sel sebaris dengan potongan dan tooltip; "N dokumen menunggu" sebaris dengan kode.
+- `frontend/src/views/peserta/DataDiriRows.vue`: satu baris judul; kolom kategori setelah Nama dengan judul bersorot; sel sebaris bertooltip.
+- `frontend/src/views/surat/LettersView.vue`: deret tab Asal surat diganti dropdown filter utama dengan jumlah per asal; baris surat 3 baris (jenis dan peserta; nomor, sekolah, tanggal; asal).
+- `frontend/src/views/audit/AuditLogView.vue`: tindakan, data, dan pelaku sebaris (3 baris menjadi 2).
+- `frontend/src/views/admin/NotificationsView.vue`: penerima, subjek, dan alasan gagal sebaris dengan tooltip.
+- `frontend/src/views/rolling/PlacementChangesView.vue`: filter Jenis menjadi baris toolbar (tanpa label di atas), jumlah usulan, dan aksi Ajukan di kanan.
+- `frontend/src/views/absensi/AttendanceRecapView.vue`: keterangan kode dilipat di semua ukuran dengan tombol sebaris rentang periode; pilihan periode dilebarkan.
+- `frontend/src/components/BaseField.vue`, halaman dengan filter utama: `inlineKeys`. Test: `ListToolbar.test.js` (filter utama tanpa chip, lencana, jumlah), `DataDiriRows.test.js` (urutan kolom), `LettersView.test.js` (dropdown asal), `ParticipantsView.test.js`, `ParticipantRows.test.js`, `StudentsMonitoringView.test.js` (tombol aksi dicari di dokumen karena di-Teleport).
+- `docs/DESIGN.md`: kepala halaman, ListToolbar, tab status, tombol bagian Data Diri, sel tabel sebaris.
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 396 lulus (55 berkas). Diukur di 1366×768 (admin/HRD), posisi baris data pertama sebelum → sesudah: Surat 387 → 283 (tinggi baris 111 → 94), Rolling 321 → 274, Pengguna 310 → 265, Rekap absensi 371 → 351, Audit log tinggi baris 101 → 71, Pesan keluar tinggi baris 79 → 59; PKL Berjalan dan Data Diri PKL 365 dengan judul dan tombol bagian di baris masing-masing (baris tabel 57 → 53). Semua halaman yang dicek: tidak ada tombol atau navigasi di baris judul, aksi di toolbar (Unduh Excel, Tambah sekolah, Buat surat permohonan, Tambah pengguna, Kirim uji coba, Ajukan rolling), tanpa gulir samping di 1366px dan 375px, tanpa error halaman; toolbar PKL Berjalan satu baris mulai 1280px. BMI gelap 1366px dicek lewat tangkapan layar.
+
+**Catatan:** Seleksi pelamar turun ke dua baris toolbar di 1280px (satu baris mulai 1440px). Pembekalan memakai baris aksi sendiri karena tidak punya toolbar daftar.
+
+## 2026-11-10: Judul halaman pindah ke isi, bilah atas hanya berisi kontrol
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan klien: judul halaman tidak sejajar dengan header, melainkan di dalam isi supaya rapi; header hanya berisi yang berfungsi; berlaku untuk semua halaman.
+
+**Perubahan:**
+
+- `frontend/src/layouts/AppLayout.vue`: `h1` dihapus dari bilah atas; kepala halaman baru di awal `main` (judul besar di kiri, wadah `#aksi-halaman` di kanan, `meta.hideTitle` menyembunyikan judul secara visual); `provide('aksiHalaman')`. Tombol tema selalu di bilah atas (tidak lagi dipindah ke panel Akun di HP karena judul sudah tidak di sana).
+- `frontend/src/components/PageIntro.vue`: aksi dipindah ke `#aksi-halaman` lewat `Teleport` bila di dalam `AppLayout`, tampil di tempat bila tidak; kalimat keterangan tetap di tempat.
+- `frontend/src/components/UserMenu.vue`: tombol tema di panel Akun (`themeInPanel`) dihapus karena tidak dipakai lagi.
+- `frontend/src/router/index.js`: Beranda `hideTitle` (sudah ada sambutan "Halo, …").
+- `docs/DESIGN.md`: bilah atas dan kepala halaman.
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 395 lulus. Di browser: Kebutuhan, Sekolah dan MOU, Surat, Pengguna, Data Diri PKL, Beranda (admin terang 1440px), Kebutuhan BMI gelap 1440px, Kebutuhan dan Beranda 375px: tidak ada `h1` di bilah atas, judul di isi, tombol Tambah sekolah, Buat surat permohonan, dan Tambah pengguna di kanan judul; tanpa gulir samping, tanpa error halaman dan peringatan Teleport.
+
+## 2026-11-10: Halaman daftar memakai pola resource index (filter utama terlihat, ringkasan hasil)
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan klien: halaman daftar dengan banyak tombol dan filter diminta lebih rapi, dengan riset layout halaman admin lebih dulu (contoh E-PROC hanya sebagai saran). Riset: Shopify Polaris resource index dan IndexFilters (tampilan, cari, filter, urutan dalam satu kartu, filter aktif sebagai pill), IBM Carbon data table (toolbar khusus aksi tabel, maksimal 5 aksi terlihat), dan panduan filter tabel Innovaccer, Visa, Lollypop, Auckland (chip filter aktif di bawah pencarian, Hapus semua, jumlah hasil terlihat). Pengguna memilih pola resource index dibanding gaya E-PROC dan panel filter samping.
+
+**Perubahan:**
+
+- `frontend/src/components/ListToolbar.vue`: slot `inline` untuk 1–2 filter utama di baris pencarian; tombol panel menjadi "Filter lainnya" bila ada filter utama, lencananya dari `panelActive`; baris ringkasan dengan jumlah hasil (`total`, `noun`, `aria-live`), chip filter aktif, dan Hapus semua (hanya bila ada filter). Lebar dasar pencarian disesuaikan supaya baris muat di 1440px.
+- `frontend/src/components/BaseField.vue`: prop `hideLabel` (label hanya untuk pembaca layar).
+- Filter utama: `ParticipantsView.vue` (Area workshop, Divisi; keterangan "Hanya divisi di …" dihapus karena daftar divisi sudah menyempit), `ApplicantsView.vue` (Kuota), `AuditLogView.vue` (Jenis data), `AttendanceRecapView.vue` (Divisi), `SchoolsView.vue` (Status MOU), `UsersView.vue` (Peran), `QuotasView.vue` (Jurusan, Divisi).
+- Jumlah hasil di baris ringkasan untuk 14 halaman daftar (PKL Berjalan, Data Diri PKL, Rekap absensi, Pesan keluar, Proposal MOU, Sekolah dan MOU, Pengguna, Audit log, Pengajuan PKL instansi, Monitoring siswa, Kebutuhan, Nurturing, Lowongan, Surat).
+- `ParticipantRows.vue`, `DataDiriRows.vue`: wadah gulir tabel ber-`relative`; sebelumnya teks pembaca layar ", urutkan" lolos dan melebarkan halaman 12px di 1024px (masalah lama).
+- `ParticipantsView.test.js`: pemeriksaan keterangan divisi dihapus. `docs/DESIGN.md`: pola resource index.
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 395 lulus. Di browser: PKL Berjalan, Data Diri PKL, Seleksi pelamar, Sekolah dan MOU, Audit log (DTECH terang 1440px), PKL Berjalan BMI gelap 1440px, 1024px, dan 375px; tanpa gulir samping halaman (termasuk Kebutuhan dan Surat di 1024px); baris toolbar satu baris di PKL Berjalan mulai 1440px dan Seleksi mulai 1280px; tanpa error halaman.
+
+**Catatan:** Seleksi pelamar dan Penilaian belum menampilkan jumlah hasil di baris ringkasan karena kata bendanya berganti sesuai tampilan (kuota/pelamar, divisi/peserta).
+
+## 2026-11-10: Bagian Data Diri PKL menjadi kartu bagian, saringan status berlabel
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** koreksi klien atas entri sebelumnya: tab kategori Data Diri PKL dan chip status sama-sama berbentuk kapsul, sehingga tidak jelas mana yang pindah bagian halaman dan mana yang menyaring tabel.
+
+**Perubahan:**
+
+- `frontend/src/views/peserta/ParticipantsView.vue`: tab kategori diganti empat kartu bagian (ikon, judul, keterangan isi; aktif berbingkai 2px `tautan`, latar `primer-lembut`, ikon solid `primer`), dua kolom sampai 1279px dan empat mulai 1280px; penggeser tab aktif dihapus karena kartu tidak lagi digulir. `aria-label` navigasi menjadi "Bagian data diri".
+- `frontend/src/views/peserta/data-diri-kategori.js`: ikon (dompet, palang kesehatan, sertifikat, dokumen berlampiran) dan keterangan per kategori.
+- `frontend/src/components/StatusTabs.vue`: prop `caption` untuk label terlihat di depan deret; PKL Berjalan dan Data Diri PKL memakai "Status".
+- `ParticipantsView.test.js`: pemilih navigasi disesuaikan. `docs/DESIGN.md`: kartu bagian dan label Status.
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 395 lulus. Di browser: Data Diri PKL untuk DTECH terang (1440px, 1024px, 375px) dan BMI gelap (1440px); kartu aktif mengikuti `kategori`, klik Dokumen dan kontak membuka `?kategori=dokumen`; tanpa gulir samping dan tanpa error halaman.
+
+## 2026-11-10: Tab dan pilihan dibuat jelas sebagai tombol di semua halaman
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan klien: tombol pengelompokan halaman (tab kategori Data Diri PKL) kurang jelas, dan semua tombol sejenis diminta diperbarui. Tab bergaris bawah dan pilihan berlatar tipis tidak terbaca sebagai tombol.
+
+**Perubahan:**
+
+- `frontend/src/components/button-classes.js`: gaya bersama `segmentedGroup`/`segmentedItem` (pindah sub-halaman atau tampilan; aktif solid `primer`, opsi `dense`) dan `chipGroup`/`chipItem` (saringan; berbingkai, aktif `primer-lembut` berbingkai `tautan`).
+- Segmented: tab kategori Data Diri PKL (`ParticipantsView.vue`), tab Pengajuan PKL instansi (`ApplicationTabs.vue`), tab divisi/workshop di dialog Kompetensi penilaian (`AspectSettingsDialog.vue`), Per divisi/Semua peserta (`ViewToggle.vue`), Asal data (`ParticipantsView.vue`, dua kolom pada 1024–1279px), jenis Periode PKL (`ParticipantPeriodFilter.vue`).
+- Chip: tab status di semua daftar (`StatusTabs.vue`), saringan status Pesan instansi (`MessageThreadsView.vue`). Kartu filter perusahaan (`CompanyFilter.vue`) berbingkai lebih tegas dan bercincin saat aktif.
+- `docs/DESIGN.md`: aturan kontrol pilihan.
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 395 lulus. Di browser: Data Diri PKL (tab kategori, chip status, panel Filter) dan Penilaian (chip status, Per divisi/Semua peserta) untuk DTECH terang 1440px, BMI gelap 1440px, dan DTECH 375px; pilihan Asal data muat tanpa terpotong di 1440, 1024, dan 375px; tanpa gulir samping halaman dan tanpa error halaman.
+
+## 2026-11-10: Sidebar BMI merah seperti logo, palet mode gelap BMI diselaraskan dengan merah
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** koreksi pengguna atas entri sebelumnya: yang diminta sidebar berwarna merah seperti logo BMI (bukan hanya menu aktif dan tombol), dengan palet mode gelap yang serasi dengan merahnya.
+
+**Perubahan:**
+
+- `frontend/src/assets/main.css`: nav BMI terang memakai merah logo `#E62129` (nav-panel `#C4161E`), teks, label kelompok, penanda fokus, dan lencana chat putih; mode gelap nav merah tua `#A3171D` (nav-panel `#861217`, label `#F5D9DA`, lencana kuning). Latar gelap BMI berona merah tipis: `dasar #161112`, `permukaan #201819`, `permukaan-2 #2B2122`, `garis #3D3132`, `garis-kuat #8A7B7C`, `primer-lembut #3D1C1F`. Aturan menu aktif merah di atas nav dihapus; menu aktif kembali berupa pil putih bertulisan merah.
+- `docs/warna.md` bagian 7: token dan tabel kontras dihitung ulang.
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 395 lulus. Kontras: putih di atas `#E62129` 4.55:1, di atas `#A3171D` 7.78:1, merah di atas pil putih 4.55:1, latar gelap baru semua pasangan teks dan garis PASS. Di browser sebagai HRD BMI: sidebar, kartu sambutan, dan bilah bawah HP merah di terang (1440px) dan merah tua di gelap (1440px dan 375px); tanpa error halaman.
+
+**Catatan:** huruf P di logo E-PKL tetap biru logo produk (`#009FE3`) di atas sidebar merah; belum diubah karena merupakan aset logo.
+
+## 2026-11-10: Tombol dibuat langsung terlihat, palet BMI dari merah logo dengan mode gelap arang
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna setelah approve: beberapa tombol tidak langsung terlihat oleh pengguna (aksi yang hanya berupa tulisan berwarna), dan tema BMI diminta memakai merah dari logo BMI dengan palet yang lebih nyaman terutama di mode gelap.
+
+**Perubahan:**
+
+- `frontend/src/components/button-classes.js`: primary ditambah bayangan tipis; secondary berbingkai `tautan` (sebelumnya abu-abu); text menjadi tonal (latar `tautan` 10%, hover 20%), bukan tulisan bergaris bawah; danger memakai hover warna, bukan garis bawah; varian baru `danger-soft` (tonal `bahaya`). Hover dinonaktifkan untuk tombol nonaktif. `BaseButton.vue` membaca daftar varian dari sini.
+- `danger-soft` untuk pembuka aksi berisiko: Akhiri PKL dan Tolak dokumen (`ParticipantDetailView.vue`), Arsipkan MOU (`SchoolDetailView.vue`), Hapus gambar (`CompanyImageField.vue`), Hapus siswa (`SchoolApplicationDialog.vue`), Tolak perpanjangan (`ExtensionsView.vue`).
+- Tautan aksi yang tampil sebagai tulisan dijadikan tombol: kaki kartu Beranda (`QueueCard.vue`: Lihat semua, Buka di …), Hapus semua (`ListToolbar.vue`), Coba lagi (`RoleSwitcher.vue`), Validasi/Lihat di halaman sekolah (`ProposalDetailView.vue`), Kembali ke daftar (`StudentActivityView.vue`), Lihat semua kebutuhan dibuka dan Buka Pesan keluar (`MonitoringView.vue`), Lihat PDF surat balasan (`ApplicantDetailView.vue`), Lihat alur pendaftaran dan Buka di Google Maps (`QuotaDetailView.vue`). Tautan nama data, nama file, tautan di dalam kalimat, dan remah navigasi tetap tautan.
+- Sisa label "Master Data" di layar diganti "PKL Berjalan" (Beranda, Monitoring, Seleksi, Perpanjangan).
+- `frontend/src/assets/main.css`: palet BMI baru dari logo (merah `#E62129`, krem `#F8F2E8`) dengan netral abu-arang hangat; mode gelap `dasar #141111`, `permukaan #1D1919`, `primer #FF6166`, `tautan #FF8A8E`, `di-bahaya #1A1212`; nav arang `#1D1817` berteks krem; di atas nav BMI menu aktif dan tombol memakai merah logo dengan teks putih.
+- `docs/warna.md` bagian 7 (token dan tabel kontras dihitung ulang), `docs/DESIGN.md` (aturan tombol, Batal tonal).
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 395 lulus (55 berkas). Kontras palet BMI dihitung dengan rumus WCAG untuk semua pasangan teks, nav, dan garis di kedua mode: semua PASS (merah logo dengan teks putih 4.55:1). Di browser: Beranda, PKL Berjalan, Data Diri PKL, detail peserta, dan dialog Kompetensi penilaian untuk DTECH (terang dan gelap) dan BMI (terang, gelap, 375px): tombol tonal dan berbingkai terlihat jelas, menu aktif BMI merah, cincin fokus keyboard tampil, tanpa gulir samping dan tanpa error halaman.
+
+**Catatan:** palet DTECH tidak diubah; yang berubah untuk DTECH hanya gaya tombol. Logo E-PKL di sidebar tetap biru di kedua perusahaan karena merupakan logo produk.
+
 ## 2026-11-10: Data Diri PKL dibagi empat tab kategori dengan unduhan Excel per kategori
 
 **Ruang lingkup:** backend | frontend | docs

@@ -481,7 +481,7 @@ async function saveEnd() {
                   </BaseButton>
                   <BaseButton
                     v-if="doc.status === 'diunggah'"
-                    variant="text"
+                    variant="danger-soft"
                     compact
                     @click="openReject(doc.type)"
                   >
@@ -670,7 +670,7 @@ async function saveEnd() {
                 </BaseButton>
                 <BaseButton
                   v-if="ongoing"
-                  variant="text"
+                  variant="danger-soft"
                   compact
                   @click="openEnd"
                 >

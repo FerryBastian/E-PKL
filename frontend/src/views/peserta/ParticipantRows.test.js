@@ -33,6 +33,6 @@ describe('baris PKL Berjalan seperti sheet klien', () => {
 
   it('dokumen yang menunggu verifikasi ditandai di bawah nama', () => {
     const wrapper = mountRows({ items: [row({ documents: [{ type: 'kk', status: 'diunggah' }, { type: 'ktp', status: 'terverifikasi' }] })] });
-    expect(wrapper.find('tbody').text()).toContain('1 dokumen menunggu verifikasi');
+    expect(wrapper.find('tbody').text()).toContain('1 dokumen menunggu');
   });
 });

@@ -285,7 +285,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
               :to="{ name: 'peserta-detail', params: { id: a.participant.id } }"
               :class="[buttonClasses('secondary'), 'self-start max-sm:w-full']"
             >
-              Buka di Master Data
+              Buka di PKL Berjalan
             </RouterLink>
             <dl class="grid gap-x-6 gap-y-2 text-base @md:grid-cols-[10rem_1fr]">
               <dt class="text-sm text-teks-lembut sm:pt-0.5">
@@ -321,7 +321,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
                 <DocNumber :value="letter.nomor" />
                 <button
                   type="button"
-                  class="inline-flex min-h-11 items-center gap-1.5 text-tautan underline-offset-2 hover:underline"
+                  :class="buttonClasses('text', { compact: true })"
                   @click="files.openFile(letter.file)"
                 >
                   <AppIcon :icon="View" />

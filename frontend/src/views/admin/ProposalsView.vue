@@ -101,6 +101,8 @@ async function save() {
       <ListToolbar
         :search="filters.search"
         search-label="Cari judul atau sekolah"
+        :total="list.state === 'ready' ? list.total : null"
+        noun="proposal"
         @update:search="apply({ search: $event })"
       />
       <StateMessage

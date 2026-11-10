@@ -13,7 +13,12 @@ const open = async () => {
   await flushPromises();
   return wrapper;
 };
-const button = (wrapper, text) => wrapper.findAll('button').find((b) => b.text() === text);
+// Aksi halaman dipindah PageIntro ke toolbar daftar lewat Teleport, jadi dicari di seluruh dokumen, bukan di dalam wrapper.
+const button = (_wrapper, text) => {
+  // Yang terakhir: test sebelumnya bisa meninggalkan tombol lama di dokumen.
+  const el = [...document.body.querySelectorAll('button')].filter((b) => b.textContent.trim() === text).at(-1);
+  return { trigger: async () => { el.click(); await flushPromises(); } };
+};
 
 beforeEach(() => {
   vi.clearAllMocks();

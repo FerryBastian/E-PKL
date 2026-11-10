@@ -9,8 +9,10 @@ import { formatDate } from '../../lib/format';
 import { openRow } from '../../lib/row-link';
 import { kategoriOf } from './data-diri-kategori';
 
-// Satu tab Data Diri PKL (permintaan klien 2026-11-10): kolom dasar Identitas dan tempat PKL (Asal sekolah, Mulai, Selesai,
-// Area workshop, Divisi), lalu kolom kategori yang dipilih. NIK dan rekening sudah tersamar dari server; nilai lengkapnya
+// Satu tab Data Diri PKL (permintaan klien 2026-11-10): setiap kategori DIAWALI data diri dan tempat PKL seperti sheet
+// klien (No, Nama, Asal sekolah, Mulai, Selesai, Area workshop, Divisi), lalu kolom kategorinya. Dua baris judul seperti
+// sheet: kelompok "Identitas dan tempat PKL" dan nama kategori (judul kolomnya disorot warna merek tipis). Sel sebaris,
+// teks panjang dipotong dengan tooltip supaya tinggi baris tetap. NIK dan rekening sudah tersamar dari server; nilai lengkapnya
 // di detail peserta (Tampilkan) dan unduhan Excel. Kartu di HP, tabel mulai 768px dengan kolom nama tetap terlihat.
 const props = defineProps({
   items: { type: Array, required: true },
@@ -34,9 +36,10 @@ const base = [
   { key: 'area', label: 'Area workshop' },
   { key: 'divisi', label: 'Divisi' },
 ];
-const headerClass = 'bg-permukaan-2 px-3 py-2 font-medium';
-const cell = 'border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2';
-const columnClass = (c, p) => [cell, c.nowrap && 'whitespace-nowrap', c.num && 'tabular-nums', c.wide && 'min-w-[12rem]', c.cls?.(p)];
+const headerClass = 'whitespace-nowrap border-b border-garis px-3 py-2 font-medium';
+const cell = 'whitespace-nowrap border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2';
+const clip = 'block truncate';
+const columnClass = (c, p) => [cell, c.num && 'tabular-nums', c.cls?.(p)];
 </script>
 
 <template>
@@ -76,14 +79,14 @@ const columnClass = (c, p) => [cell, c.nowrap && 'whitespace-nowrap', c.num && '
       </RouterLink>
     </li>
   </ul>
-  <div class="hidden overflow-x-auto md:block">
-    <table class="w-full min-w-[72rem] border-separate border-spacing-0 text-left text-sm">
+  <div class="relative hidden overflow-x-auto md:block">
+    <table class="w-full border-separate border-spacing-0 text-left text-sm">
       <thead class="text-teks-lembut">
         <tr>
           <th
             scope="col"
             rowspan="2"
-            :class="[headerClass, 'w-12 border-b border-garis text-right align-bottom']"
+            :class="[headerClass, 'w-12 bg-permukaan-2 text-right align-bottom']"
           >
             No
           </th>
@@ -91,7 +94,7 @@ const columnClass = (c, p) => [cell, c.nowrap && 'whitespace-nowrap', c.num && '
             scope="col"
             rowspan="2"
             :aria-sort="direction('nama')"
-            :class="[headerClass, 'sticky left-0 z-10 border-r border-b border-garis p-0 align-bottom']"
+            :class="[headerClass, 'sticky left-0 z-10 border-r bg-permukaan-2 p-0 align-bottom']"
           >
             <button
               type="button"
@@ -109,14 +112,14 @@ const columnClass = (c, p) => [cell, c.nowrap && 'whitespace-nowrap', c.num && '
           <th
             scope="colgroup"
             :colspan="base.length"
-            :class="[headerClass, 'border-b border-garis font-semibold text-teks']"
+            :class="[headerClass, 'bg-permukaan-2 font-semibold text-teks']"
           >
             Identitas dan tempat PKL
           </th>
           <th
             scope="colgroup"
             :colspan="group.columns.length"
-            :class="[headerClass, 'border-b border-l border-garis font-semibold text-teks']"
+            :class="[headerClass, 'border-l bg-primer-lembut font-semibold text-tautan']"
           >
             {{ group.label }}
           </th>
@@ -130,7 +133,7 @@ const columnClass = (c, p) => [cell, c.nowrap && 'whitespace-nowrap', c.num && '
               v-if="c.sortable"
               scope="col"
               :aria-sort="direction(c.key)"
-              :class="[headerClass, 'border-b border-garis p-0']"
+              :class="[headerClass, 'bg-permukaan-2 p-0']"
             >
               <button
                 type="button"
@@ -148,7 +151,7 @@ const columnClass = (c, p) => [cell, c.nowrap && 'whitespace-nowrap', c.num && '
             <th
               v-else
               scope="col"
-              :class="[headerClass, 'border-b border-garis']"
+              :class="[headerClass, 'bg-permukaan-2']"
             >
               {{ c.label }}
             </th>
@@ -157,7 +160,7 @@ const columnClass = (c, p) => [cell, c.nowrap && 'whitespace-nowrap', c.num && '
             v-for="(c, j) in group.columns"
             :key="c.label"
             scope="col"
-            :class="[headerClass, 'border-b border-garis', j === 0 && 'border-l']"
+            :class="[headerClass, 'bg-primer-lembut text-tautan', j === 0 && 'border-l']"
           >
             {{ c.label }}
           </th>
@@ -167,42 +170,55 @@ const columnClass = (c, p) => [cell, c.nowrap && 'whitespace-nowrap', c.num && '
         <tr
           v-for="(p, i) in items"
           :key="p.id"
-          class="group cursor-pointer align-top"
+          class="group cursor-pointer"
           @click="openRow($event, () => router.push(detail(p)))"
         >
           <td :class="[cell, 'text-right tabular-nums text-teks-lembut']">
             {{ offset + i + 1 }}
           </td>
-          <td class="sticky left-0 z-10 min-w-[13rem] border-r border-b border-garis bg-permukaan px-3 py-2 group-hover:bg-permukaan-2">
+          <td class="sticky left-0 z-10 w-[15rem] max-w-[15rem] border-r border-b border-garis bg-permukaan px-3 py-2 group-hover:bg-permukaan-2">
             <RouterLink
               :to="detail(p)"
-              class="font-medium text-tautan underline-offset-2 hover:underline"
+              :title="p.nama"
+              class="block truncate font-medium text-tautan underline-offset-2 hover:underline"
             >
               {{ p.nama }}
             </RouterLink>
-            <span class="block font-mono text-xs text-teks-lembut">{{ p.kodePeserta }}</span>
+            <span class="block whitespace-nowrap font-mono text-xs text-teks-lembut">{{ p.kodePeserta }}</span>
           </td>
-          <td :class="[cell, 'min-w-[12rem]']">
-            {{ p.school.name }}
+          <td :class="cell">
+            <span
+              :class="[clip, 'max-w-[14rem]']"
+              :title="p.school.name"
+            >{{ p.school.name }}</span>
           </td>
-          <td :class="[cell, 'whitespace-nowrap tabular-nums']">
+          <td :class="[cell, 'tabular-nums']">
             {{ formatDate(p.tanggalMasuk) }}
           </td>
-          <td :class="[cell, 'whitespace-nowrap tabular-nums']">
+          <td :class="[cell, 'tabular-nums']">
             {{ formatDate(p.tanggalSelesai) }}
           </td>
           <td :class="cell">
-            {{ p.workshop?.name ?? '–' }}
+            <span
+              :class="[clip, 'max-w-[11rem]']"
+              :title="p.workshop?.name"
+            >{{ p.workshop?.name ?? '–' }}</span>
           </td>
           <td :class="cell">
-            {{ p.division.name }}
+            <span
+              :class="[clip, 'max-w-[12rem]']"
+              :title="p.division.name"
+            >{{ p.division.name }}</span>
           </td>
           <td
             v-for="(c, j) in group.columns"
             :key="c.label"
             :class="[columnClass(c, p), j === 0 && 'border-l']"
           >
-            {{ c.value(p) }}
+            <span
+              :class="[clip, c.wide ? 'max-w-[16rem]' : 'max-w-[12rem]']"
+              :title="c.value(p)"
+            >{{ c.value(p) }}</span>
           </td>
         </tr>
       </tbody>

@@ -104,7 +104,6 @@ describe('panel filter Master Data', () => {
     route.query = { area: 'WORKSHOP BENER' };
     const wrapper = await open();
     expect(await optionsOf(wrapper, 'Semua divisi')).toEqual(['Semua divisi', 'Maintenance', 'Produksi']);
-    expect(wrapper.text()).toContain('Hanya divisi di WORKSHOP BENER.');
     route.query = { divisi: '3' };
     const byDivision = await open();
     expect(await optionsOf(byDivision, 'Semua area')).toEqual(['Semua area', 'WORKSHOP BENER', 'WORKSHOP NOBOREJO']);
@@ -205,7 +204,7 @@ describe('dua menu dari Master Data', () => {
   it('Data Diri: tab kategori berupa tautan yang membawa saringan; unduhan mengikuti tab yang dibuka', async () => {
     route.query = { area: 'WORKSHOP BENER', kategori: 'bpjs', halaman: '2' };
     const diri = await open({ mode: 'data-diri' });
-    const links = diri.find('nav[aria-label="Kategori data diri"]').findAllComponents({ name: 'RouterLink' });
+    const links = diri.find('nav[aria-label="Bagian data diri"]').findAllComponents({ name: 'RouterLink' });
     expect(links).toHaveLength(4);
     expect(links.map((l) => l.attributes('aria-current') ?? null)).toEqual([null, 'page', null, null]);
     // Tab bawaan (Uang saku) tanpa query kategori; saringan ikut, halaman kembali ke 1.
@@ -216,8 +215,8 @@ describe('dua menu dari Master Data', () => {
       expect.objectContaining({ area: 'WORKSHOP BENER', kategori: 'bpjs' }),
       expect.stringMatching(/^data-diri-pkl-bpjs-bmi-\d{4}-\d{2}-\d{2}\.xlsx$/),
     );
-    // Hapus semua saringan tidak melepas tab yang sedang dibuka.
-    await diri.findAll('button').find((b) => b.text() === 'Hapus semua').trigger('click');
+    // Hapus filter tidak melepas tab yang sedang dibuka.
+    await diri.findAll('button').find((b) => b.text() === 'Hapus filter').trigger('click');
     expect(push.mock.lastCall[0].query).toEqual({ kategori: 'bpjs' });
   });
 });

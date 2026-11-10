@@ -1,19 +1,13 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, useId } from 'vue';
-import Moon from '@carbon/icons/es/moon/20';
-import Sun from '@carbon/icons/es/sun/20';
 import { useRouter } from 'vue-router';
 import ChevronDown from '@carbon/icons/es/chevron--down/16';
 import { roleLabels } from '../lib/status';
 import { useAuthStore } from '../stores/auth';
-import { useThemeStore } from '../stores/theme';
 import AppIcon from './AppIcon';
 import BaseButton from './BaseButton.vue';
 
-// `themeInPanel`: di bawah 640px tombol tema bilah atas disembunyikan dan muncul di panel ini sebagai gantinya.
-defineProps({ themeInPanel: { type: Boolean, default: false } });
 const auth = useAuthStore();
-const theme = useThemeStore();
 const router = useRouter();
 const open = ref(false);
 const root = ref(null);
@@ -90,20 +84,6 @@ async function logout() {
       <p class="mt-1 text-sm text-teks-lembut">
         {{ roleLabels[auth.user.role] }}{{ auth.user.division ? `, ${auth.user.division.name}` : '' }}{{ auth.user.school ? `, ${auth.user.school.name}` : '' }}
       </p>
-
-      <div
-        v-if="themeInPanel"
-        class="mt-4 border-t border-garis pt-4 sm:hidden"
-      >
-        <button
-          type="button"
-          class="flex h-11 w-full items-center gap-3 rounded-md px-2 text-sm text-teks hover:bg-permukaan-2"
-          @click="theme.toggle()"
-        >
-          <AppIcon :icon="theme.isDark ? Sun : Moon" />
-          {{ theme.isDark ? 'Pakai mode terang' : 'Pakai mode gelap' }}
-        </button>
-      </div>
 
       <div class="mt-4 border-t border-garis pt-4">
         <BaseButton

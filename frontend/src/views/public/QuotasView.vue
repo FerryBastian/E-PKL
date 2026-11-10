@@ -113,33 +113,40 @@ const activeFilters = computed(() => [
         class="!border-b-0"
         :search="filters.search"
         search-label="Cari divisi, workshop, atau jurusan"
+        :total="list.state === 'ready' ? list.total : null"
+        noun="lowongan"
         :active="activeFilters"
+        :inline-keys="['majorId', 'divisionId']"
         @update:search="apply({ search: $event })"
         @remove="apply({ [$event]: '' })"
         @clear="apply({ majorId: '', divisionId: '' })"
       >
-        <BaseField
-          v-slot="field"
-          label="Jurusan"
-        >
-          <SelectInput
-            :id="field.id"
-            :model-value="filters.majorId"
-            :options="[{ value: '', label: 'Semua jurusan' }, ...options.majors]"
-            @update:model-value="apply({ majorId: $event })"
-          />
-        </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Divisi"
-        >
-          <SelectInput
-            :id="field.id"
-            :model-value="filters.divisionId"
-            :options="[{ value: '', label: 'Semua divisi' }, ...divisionOptions]"
-            @update:model-value="apply({ divisionId: $event })"
-          />
-        </BaseField>
+        <template #inline>
+          <BaseField
+            v-slot="field"
+            label="Jurusan"
+            hide-label
+          >
+            <SelectInput
+              :id="field.id"
+              :model-value="filters.majorId"
+              :options="[{ value: '', label: 'Semua jurusan' }, ...options.majors]"
+              @update:model-value="apply({ majorId: $event })"
+            />
+          </BaseField>
+          <BaseField
+            v-slot="field"
+            label="Divisi"
+            hide-label
+          >
+            <SelectInput
+              :id="field.id"
+              :model-value="filters.divisionId"
+              :options="[{ value: '', label: 'Semua divisi' }, ...divisionOptions]"
+              @update:model-value="apply({ divisionId: $event })"
+            />
+          </BaseField>
+        </template>
       </ListToolbar>
     </div>
 

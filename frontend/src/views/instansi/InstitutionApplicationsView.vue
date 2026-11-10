@@ -44,6 +44,8 @@ function statusCounts(students) {
       <ListToolbar
         :search="filters.search"
         search-label="Cari nomor atau nama siswa"
+        :total="list.state === 'ready' ? list.total : null"
+        noun="pengajuan"
         @update:search="apply({ search: $event })"
       />
       <StateMessage

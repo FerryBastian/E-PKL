@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import { formatNumber } from '../lib/format';
 import AppIcon from './AppIcon';
 import BaseButton from './BaseButton.vue';
+import { buttonClasses } from './button-classes';
 import StateMessage from './StateMessage.vue';
 
 // Satu antrean di beranda: judul, jumlah, tautan ke daftar lengkap, dan empat keadaan data.
@@ -115,16 +116,16 @@ const look = computed(() => {
       <!-- Kaki menempel di dasar kartu, sehingga dua kartu bersebelahan sama tinggi dan tautannya sejajar. -->
       <div
         v-if="to || state.total > state.items.length"
-        class="mt-auto flex flex-wrap items-center justify-between gap-x-4 border-t border-garis px-4 md:px-6"
+        class="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-garis px-4 py-3 md:px-6"
       >
         <span
           v-if="state.total > state.items.length"
-          class="py-3 text-sm tabular-nums text-teks-samar"
+          class="text-sm tabular-nums text-teks-samar"
         >{{ state.items.length }} dari {{ formatNumber(state.total) }} ditampilkan</span>
         <RouterLink
           v-if="to"
           :to="to"
-          class="ml-auto inline-flex h-11 items-center text-sm font-medium text-tautan underline-offset-2 hover:underline"
+          :class="['ml-auto', buttonClasses('text', { compact: true })]"
         >
           {{ linkLabel }}
         </RouterLink>

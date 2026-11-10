@@ -177,22 +177,22 @@ describe('unduh Excel Master Data', () => {
     const get = (kategori) => download(`/api/v1/participants/export?kategori=${kategori}&search=Kategori`, ctx.hrd.token);
 
     const uang = await get('uang-saku');
-    expect(uang.sheet.getRow(4).values.slice(1)).toEqual([...base, 'No rekening', 'Bank', 'A.n', 'Pemilik rekening', 'Pilihan uang saku']);
-    expect(uang.rows[0]).toMatchObject({ Nama: 'Kategori', 'Area workshop': 'WORKSHOP BENER', 'No rekening': '675501013354502', 'Pemilik rekening': 'Orang tua', 'Pilihan uang saku': 'Membutuhkan' });
+    expect(uang.sheet.getRow(4).values.slice(1)).toEqual([...base, 'No rekening', 'Bank', 'A.n']);
+    expect(uang.rows[0]).toMatchObject({ Nama: 'Kategori', 'Area workshop': 'WORKSHOP BENER', 'No rekening': '675501013354502', Bank: 'BRI', 'A.n': 'IBU KATEGORI' });
     expect(uang.sheet.getRow(1).values[1]).toMatch(/^Data Diri PKL: Uang saku/);
     expect(uang.res.headers['content-disposition']).toMatch(/data-diri-pkl-uang-saku-/);
 
     const bpjs = await get('bpjs');
-    expect(bpjs.sheet.getRow(4).values.slice(1)).toEqual([...base, 'NIK', 'Nama sesuai KTP/KK', 'Tanggal lahir (DD-MM-YYYY)', 'Nomor HP (08)', 'Email', 'BPJS']);
-    expect(bpjs.rows[0]).toMatchObject({ NIK: '3201010101010001', 'Tanggal lahir (DD-MM-YYYY)': '05-07-2009', 'Nomor HP (08)': '081572131096' });
+    expect(bpjs.sheet.getRow(4).values.slice(1)).toEqual([...base, 'NIK', 'Nama (sesuai KTP/KK)', 'Tanggal lahir', 'Nomor HP', 'Email']);
+    expect(bpjs.rows[0]).toMatchObject({ NIK: '3201010101010001', 'Tanggal lahir': '05-07-2009', 'Nomor HP': '081572131096' });
 
     const sertifikat = await get('sertifikat');
-    expect(sertifikat.sheet.getRow(4).values.slice(1)).toEqual([...base, 'NISN', 'Jurusan', 'Tempat lahir', 'Tanggal lahir']);
-    expect(sertifikat.rows[0]).toMatchObject({ NISN: '0091234567', 'Tempat lahir': 'Salatiga', 'Tanggal lahir': '2009-07-05' });
+    expect(sertifikat.sheet.getRow(4).values.slice(1)).toEqual([...base, 'NISN', 'Tanggal lahir']);
+    expect(sertifikat.rows[0]).toMatchObject({ NISN: '0091234567', 'Tanggal lahir': '05-07-2009' });
 
     const dokumen = await get('dokumen');
-    expect(dokumen.sheet.getRow(4).values.slice(1)).toEqual([...base, 'Kartu pelajar', 'KK', 'KTP', 'BPJS TK', 'Alamat', 'Nomor HP orang tua']);
-    expect(dokumen.rows[0]).toMatchObject({ KTP: 'belum', Alamat: 'Jl. Merbabu 1', 'Nomor HP orang tua': '081200000002' });
+    expect(dokumen.sheet.getRow(4).values.slice(1)).toEqual([...base, 'Kartu pelajar', 'Kartu keluarga (KK)', 'KTP', 'BPJS Ketenagakerjaan', 'Alamat', 'Nomor HP ortu']);
+    expect(dokumen.rows[0]).toMatchObject({ KTP: 'belum', Alamat: 'Jl. Merbabu 1', 'Nomor HP ortu': '081200000002' });
 
     const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', action: 'export' }, orderBy: { id: 'desc' } });
     expect(log.newValue).toMatchObject({ kategori: 'dokumen', jumlah: 1 });

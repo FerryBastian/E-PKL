@@ -65,6 +65,8 @@ const emptyMessage = computed(() => {
       <ListToolbar
         :search="filters.search"
         :search-label="isDivisi ? 'Cari nomor atau workshop' : 'Cari nomor, divisi, atau workshop'"
+        :total="list.state === 'ready' ? list.total : null"
+        noun="pengajuan"
         @update:search="apply({ search: $event })"
       />
       <StateMessage

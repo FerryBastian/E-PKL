@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import Download from '@carbon/icons/es/download/16';
 import { exportParticipants, listDataDiri, listParticipants } from '../../api/participants';
@@ -24,7 +24,9 @@ import { useUrlList } from '../../lib/use-url-list';
 import ParticipantPeriodFilter from './ParticipantPeriodFilter.vue';
 import DataDiriRows from './DataDiriRows.vue';
 import { DEFAULT_KATEGORI, KATEGORI, kategoriOf } from './data-diri-kategori';
+import PageIntro from '../../components/PageIntro.vue';
 import ParticipantRows from './ParticipantRows.vue';
+import { segmentedGroup, segmentedItem } from '../../components/button-classes';
 
 // Dua menu dari halaman ini (permintaan klien 2026-11-10, mengikuti sheet klien): `berjalan` = PKL Berjalan (gabungan tab
 // Data PKL dan PKL Berjalan; periode Semua, Tahunan, atau Cut-off) dan `data-diri` = Data Diri PKL. Keduanya memakai
@@ -51,12 +53,6 @@ const route = useRoute();
 const kategori = computed(() => kategoriOf(filters.value.kategori).key);
 // Tab sub-halaman Data Diri berupa tautan: saringan ikut, halaman kembali ke 1.
 const kategoriLink = (key) => ({ query: { ...route.query, kategori: key === DEFAULT_KATEGORI ? undefined : key, halaman: undefined } });
-// Di HP baris tab bisa lebih lebar dari layar; tab aktif digeser ke tampilan.
-const kategoriNav = ref(null);
-watch(kategori, async () => {
-  await nextTick();
-  kategoriNav.value?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-}, { immediate: true });
 const sort = computed(() => (SORTS.includes(filters.value.urut) ? filters.value.urut : 'tanggalMasuk'));
 const filterKeys = Object.keys(FILTER_PARAMS);
 const hasFilter = computed(() => filterKeys.some((key) => filters.value[key]));
@@ -154,23 +150,38 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 lg:gap-6">
-    <!-- Sub-halaman Data Diri PKL per kategori; di HP tab bisa digeser ke samping. -->
+  <div class="flex flex-col gap-4">
+    <!-- Aksi halaman: dipindah PageIntro ke ujung kanan toolbar daftar. -->
+    <PageIntro>
+      <BaseButton
+        variant="secondary"
+        :loading="exporting"
+        loading-text="Menyiapkan…"
+        :title="dataDiri ? `Mengunduh kolom ${kategoriOf(kategori).label} untuk peserta yang cocok dengan saringan saat ini` : hasFilter ? 'Mengunduh peserta yang cocok dengan filter dan periode saat ini' : 'Mengunduh semua peserta, semua status'"
+        class="whitespace-nowrap"
+        @click="exportExcel"
+      >
+        <AppIcon :icon="Download" />
+        Unduh Excel
+      </BaseButton>
+    </PageIntro>
+    <!-- Bagian Data Diri PKL: baris sendiri di bawah judul (judul tidak berbagi baris), tombol berikon yang berbeda dari tab
+         status bergaris bawah di dalam kartu (pindah bagian vs saring). Isi tiap bagian ada di tooltip dan untuk pembaca layar. -->
     <nav
-      v-if="dataDiri"
-      ref="kategoriNav"
-      aria-label="Kategori data diri"
-      class="-mb-2 flex gap-1 overflow-x-auto border-b border-garis lg:-mb-4"
+      aria-label="Bagian data diri"
+      :class="[segmentedGroup, 'w-fit']"
     >
       <RouterLink
         v-for="k in KATEGORI"
         :key="k.key"
         :to="kategoriLink(k.key)"
         :aria-current="k.key === kategori ? 'page' : undefined"
-        class="-mb-px inline-flex h-11 shrink-0 items-center border-b-2 px-4 text-sm font-medium"
-        :class="k.key === kategori ? 'border-tautan text-tautan' : 'border-transparent text-teks-lembut hover:text-teks'"
+        :title="k.hint"
+        :class="segmentedItem(k.key === kategori)"
       >
+        <AppIcon :icon="k.icon" />
         {{ k.label }}
+        <span class="sr-only">: {{ k.hint }}</span>
       </RouterLink>
     </nav>
     <section
@@ -189,54 +200,47 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
         :search="filters.search"
         search-label="Cari nama, kode peserta, atau NISN"
         :active="activeFilters"
+        :inline-keys="['area', 'divisionId']"
+        :total="list.state === 'ready' ? list.total : null"
+        noun="peserta"
         @update:search="apply({ search: $event })"
         @remove="removeFilter"
         @clear="clearPanel"
       >
-        <template #end>
-          <BaseButton
-            variant="secondary"
-            :loading="exporting"
-            loading-text="Menyiapkan…"
-            :title="hasFilter ? 'Mengunduh peserta yang cocok dengan filter dan periode saat ini' : 'Mengunduh semua peserta, semua status'"
-            class="shrink-0 whitespace-nowrap max-sm:w-full"
-            @click="exportExcel"
+        <!-- Filter utama di baris pencarian (urutan sama dengan kolom tabel); sisanya di Filter lainnya. -->
+        <template #inline>
+          <BaseField
+            v-slot="field"
+            label="Area workshop"
+            hide-label
           >
-            <AppIcon :icon="Download" />
-            Unduh Excel
-          </BaseButton>
+            <FilterCombobox
+              :id="field.id"
+              :model-value="filters.area"
+              :options="areaOptions"
+              noun="area"
+              @update:model-value="chooseArea"
+            />
+          </BaseField>
+          <BaseField
+            v-slot="field"
+            label="Divisi"
+            hide-label
+          >
+            <FilterCombobox
+              :id="field.id"
+              :model-value="filters.divisionId"
+              :options="divisionOptions"
+              noun="divisi"
+              @update:model-value="chooseDivision"
+            />
+          </BaseField>
         </template>
         <ParticipantPeriodFilter
           :model-value="validPeriode(filters.periode)"
           :range="periodeRange"
           @update:model-value="apply({ periode: $event })"
         />
-        <!-- Urutan sama dengan kolom tabel: Area workshop lalu Divisi. -->
-        <BaseField
-          v-slot="field"
-          label="Area workshop"
-        >
-          <FilterCombobox
-            :id="field.id"
-            :model-value="filters.area"
-            :options="areaOptions"
-            noun="area"
-            @update:model-value="chooseArea"
-          />
-        </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Divisi"
-          :hint="filters.area ? `Hanya divisi di ${filters.area}.` : ''"
-        >
-          <FilterCombobox
-            :id="field.id"
-            :model-value="filters.divisionId"
-            :options="divisionOptions"
-            noun="divisi"
-            @update:model-value="chooseDivision"
-          />
-        </BaseField>
         <BaseField
           v-slot="field"
           label="Sekolah atau kampus"
@@ -291,7 +295,8 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
             />
           </div>
         </fieldset>
-        <div class="flex flex-col gap-1.5">
+        <!-- 1024–1279px: Asal data dan Dokumen selebar dua kolom supaya pilihan Asal data tidak terpotong. -->
+        <div class="flex flex-col gap-1.5 lg:col-span-2 xl:col-span-1">
           <span
             id="filter-asal"
             class="text-sm font-medium text-teks-lembut"
@@ -299,14 +304,13 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
           <div
             role="group"
             aria-labelledby="filter-asal"
-            class="grid grid-cols-3 gap-1 rounded-md border border-garis-kuat p-0.5"
+            :class="segmentedGroup"
           >
             <button
               v-for="o in asalOptions"
               :key="o.value || 'semua'"
               type="button"
-              class="h-10 rounded-sm px-2 text-sm font-medium transition-colors duration-150"
-              :class="(filters.asal ?? '') === o.value ? 'bg-primer-lembut text-tautan' : 'text-teks-lembut hover:bg-permukaan-2 hover:text-teks'"
+              :class="[segmentedItem((filters.asal ?? '') === o.value, { dense: true }), 'min-w-0 flex-1']"
               :aria-pressed="(filters.asal ?? '') === o.value ? 'true' : 'false'"
               @click="apply({ asal: o.value })"
             >
@@ -314,7 +318,7 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
             </button>
           </div>
         </div>
-        <div class="flex flex-col gap-1.5">
+        <div class="flex flex-col gap-1.5 lg:col-span-2 xl:col-span-1">
           <span
             id="filter-dokumen"
             class="text-sm font-medium text-teks-lembut"

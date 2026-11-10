@@ -99,7 +99,7 @@ const remove = () => run('remove', () => removeCompanyImage(props.jenis));
       </BaseButton>
       <BaseButton
         v-if="fileId"
-        variant="text"
+        variant="danger-soft"
         compact
         :loading="busy === 'remove'"
         loading-text="Menghapus…"

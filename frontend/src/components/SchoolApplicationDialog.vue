@@ -314,7 +314,7 @@ async function submit() {
             <span class="font-medium text-teks">Siswa {{ i + 1 }}</span>
             <BaseButton
               v-if="form.students.length > 1"
-              variant="text"
+              variant="danger-soft"
               :aria-label="`Hapus siswa ${i + 1}`"
               @click="removeStudent(i)"
             >

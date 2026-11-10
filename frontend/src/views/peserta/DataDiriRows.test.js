@@ -17,27 +17,30 @@ const mountRows = (props) => mount(DataDiriRows, { props, global: { stubs: { Rou
 const headers = (wrapper) => wrapper.findAll('thead tr').map((tr) => tr.findAll('th').map((th) => th.text().replace(', urutkan', '').trim()));
 const cells = (wrapper) => wrapper.find('tbody tr').findAll('td').map((td) => td.text());
 const BASE = ['Asal sekolah', 'Mulai', 'Selesai', 'Area workshop', 'Divisi'];
+const BASE_CELLS = ['SMK Penerbangan AAG Adisutjipto', '5 Jan 2026', '30 Des 2026', 'WORKSHOP NOBOREJO', 'Integrator Electrical'];
 
 describe('tab Data Diri PKL per kategori', () => {
-  it('setiap kategori diawali identitas dan tempat PKL', () => {
+  it('setiap kategori diawali identitas dan tempat PKL, lalu hanya kolom sheet DATA DIRI PKL', () => {
     for (const [kategori, label, columns] of [
-      ['uang-saku', 'Uang saku', ['No rekening', 'Bank', 'A.n', 'Pemilik rekening', 'Pilihan uang saku']],
-      ['bpjs', 'BPJS', ['NIK', 'Nama sesuai KTP/KK', 'Tanggal lahir', 'Nomor HP', 'Email', 'BPJS']],
-      ['sertifikat', 'Identitas sertifikat', ['NISN', 'Jurusan', 'Tempat lahir', 'Tanggal lahir']],
-      ['dokumen', 'Dokumen dan kontak', ['Kartu pelajar', 'KK', 'KTP', 'BPJS TK', 'Alamat', 'Nomor HP orang tua']],
+      ['uang-saku', 'Uang saku', ['No rekening', 'Bank', 'A.n']],
+      ['bpjs', 'BPJS', ['NIK', 'Nama (sesuai KTP/KK)', 'Tanggal lahir', 'Nomor HP', 'Email']],
+      ['sertifikat', 'Identitas sertifikat', ['NISN', 'Tanggal lahir']],
+      ['dokumen', 'Dokumen dan kontak', ['Kartu pelajar', 'Kartu keluarga (KK)', 'KTP', 'BPJS Ketenagakerjaan', 'Alamat', 'Nomor HP ortu']],
     ]) {
       const wrapper = mountRows({ items: [row()], kategori });
       expect(headers(wrapper)).toEqual([['No', 'Nama', 'Identitas dan tempat PKL', label], [...BASE, ...columns]]);
-      expect(cells(wrapper).slice(2, 7)).toEqual(['SMK Penerbangan AAG Adisutjipto', '5 Jan 2026', '30 Des 2026', 'WORKSHOP NOBOREJO', 'Integrator Electrical']);
+      expect(cells(wrapper).slice(2, 7)).toEqual(BASE_CELLS);
       expect(cells(wrapper)).toHaveLength(2 + BASE.length + columns.length);
     }
   });
 
-  it('isi kategori: rekening dan NIK tersamar dari server, status dokumen, kosong bertanda strip', () => {
-    expect(cells(mountRows({ items: [row()], kategori: 'uang-saku' })).slice(7)).toEqual(['•••• 4502', 'BRI', 'AKMALUL HULUQ', 'Orang tua', 'Membutuhkan']);
-    expect(cells(mountRows({ items: [row()], kategori: 'bpjs' })).slice(7)).toEqual(['•••• 0001', 'Akmalul Khuluq', '5 Jul 2009', '085280414174', 'akmal@uji.test', 'DTECH']);
+  it('isi kategori: rekening dan NIK tersamar dari server, status dokumen, kosong bertanda strip; teks panjang bertooltip', () => {
+    expect(cells(mountRows({ items: [row()], kategori: 'uang-saku' })).slice(7)).toEqual(['•••• 4502', 'BRI', 'AKMALUL HULUQ']);
+    expect(cells(mountRows({ items: [row()], kategori: 'bpjs' })).slice(7)).toEqual(['•••• 0001', 'Akmalul Khuluq', '5 Jul 2009', '085280414174', 'akmal@uji.test']);
     expect(cells(mountRows({ items: [row()], kategori: 'dokumen' })).slice(7)).toEqual(['Belum', 'Menunggu', 'Terverifikasi', 'Ditolak', 'Jl. Merbabu 1', '081200000002']);
-    expect(cells(mountRows({ items: [row({ nisnNim: null, major: null })], kategori: 'sertifikat' })).slice(7)).toEqual(['–', '–', 'Salatiga', '5 Jul 2009']);
+    expect(cells(mountRows({ items: [row({ nisnNim: null })], kategori: 'sertifikat' })).slice(7)).toEqual(['–', '5 Jul 2009']);
+    const wrapper = mountRows({ items: [row()], kategori: 'uang-saku' });
+    expect(wrapper.find('tbody [title="SMK Penerbangan AAG Adisutjipto"]').classes()).toContain('truncate');
   });
 
   it('kategori tidak dikenal memakai Uang saku; kartu HP memuat kolom kategori', () => {

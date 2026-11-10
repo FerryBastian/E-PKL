@@ -1,9 +1,9 @@
 <script setup>
 import { computed } from 'vue';
-import { buttonClasses } from './button-classes';
+import { buttonClasses, buttonVariants } from './button-classes';
 
 const props = defineProps({
-  variant: { type: String, default: 'primary', validator: (v) => ['primary', 'secondary', 'danger', 'text'].includes(v) },
+  variant: { type: String, default: 'primary', validator: (v) => buttonVariants.includes(v) },
   type: { type: String, default: 'button' },
   loading: { type: Boolean, default: false },
   loadingText: { type: String, default: 'Memproses…' },

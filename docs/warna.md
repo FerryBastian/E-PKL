@@ -209,106 +209,110 @@ Dihitung dengan formula WCAG 2.x, bukan diperkirakan dengan mata. Ambang:
 
 ## 7. Tema BMI
 
-E-PKL dipakai DTECH dan BMI (docs/multi-perusahaan.md). Akun BMI, dan superadmin yang memilih BMI, memakai tema merah lewat atribut `data-perusahaan="bmi"` di `<html>`; blok tokennya ada di `frontend/src/assets/main.css` tepat sebelum `@layer base`. Hanya token identitas dan netral yang diganti. **Warna status (bagian 3) sama untuk kedua perusahaan.** Kode warna resmi BMI belum diterima; palet ini dipilih sendiri dan perlu dicocokkan dengan logo BMI.
+E-PKL dipakai DTECH dan BMI (docs/multi-perusahaan.md). Akun BMI, dan superadmin yang memilih BMI, memakai tema merah lewat atribut `data-perusahaan="bmi"` di `<html>`; blok tokennya ada di `frontend/src/assets/main.css` tepat sebelum `@layer base`. Hanya token identitas dan netral yang diganti. **Warna status (bagian 3) sama untuk kedua perusahaan**, kecuali `di-bahaya` mode gelap yang memakai arang hangat.
 
-Di portal publik halaman tetap bertema bawaan; hanya penanda perusahaan (`CompanyTag`) yang memakai token perusahaannya: `tautan` di atas `primer-lembut` (BMI 6.45 terang, 6.64 gelap; DTECH 5.19 terang, 6.28 gelap) dan `nav-teks` di atas `nav-panel` untuk penanda di atas latar nav (BMI 10.24, DTECH 7.19). Semuanya PASS.
+**Sumber warna (permintaan pengguna 2026-11-10):** logo BMI, merah `#E62129` dan krem `#F8F2E8`. Netral halaman abu-arang hangat, supaya di dalam halaman merah hanya muncul di tempat yang butuh perhatian (tombol utama, tautan) dan mode gelap nyaman dipakai lama. Merah logo dipakai apa adanya untuk latar tombol utama (putih di atasnya 4.55:1); teks dan tautan memakai `#C0171F` supaya lolos AA juga di atas `dasar` dan `permukaan-2`. **Sidebar merah seperti logo (koreksi pengguna 2026-11-10):** nav (sidebar, bilah bawah HP, kartu sambutan Beranda, bilah pilihan) memakai merah logo `#E62129` di mode terang dan merah tua `#A3171D` di mode gelap supaya tidak menyilaukan. Di atas merah logo hanya putih yang lolos AA (krem logo 4.09:1), jadi teks, label kelompok, penanda fokus, dan lencana jumlah chat berwarna putih; menu aktif berupa pil putih bertulisan merah. Latar mode gelap arang berona merah tipis supaya serasi dengan sidebar tanpa membuat halaman kemerahan.
+
+Di portal publik halaman tetap bertema bawaan; hanya penanda perusahaan (`CompanyTag`) yang memakai token perusahaannya: `tautan` di atas `primer-lembut` (BMI 5.43 terang, 6.70 gelap) dan `nav-teks` di atas `nav-panel` untuk penanda di atas latar nav (BMI 6.03). Semuanya PASS.
 
 | Token | Terang | Gelap |
 |---|---|---|
-| `dasar` | `#F8F4F4` | `#221619` |
-| `permukaan` | `#FFFFFF` | `#2D1D21` |
-| `permukaan-2` | `#F4EAEB` | `#3A262B` |
-| `teks` | `#2B1A1E` | `#F7ECEE` |
-| `teks-lembut` | `#5B4246` | `#E3CBCF` |
-| `teks-samar` | `#6E5559` | `#CBAFB4` |
-| `garis` | `#E8D8DA` | `#4A3237` |
-| `garis-kuat` | `#977479` | `#A0797F` |
-| `primer`, `tautan` | `#A31D35` | `#FF8FA0` |
-| `primer-hover` | `#86172B` | `#FFABB7` |
-| `di-primer` | `#FFFFFF` | `#221619` |
-| `primer-lembut` | `#FBE9EC` | `#40202A` |
-| `nav` | `#4A1520` | `#4A1520` |
-| `nav-teks` | `#FBE4E8` | `#FBE4E8` |
-| `aksen-nav` | `#FF8B9C` | `#FF8B9C` |
-| `nav-lembut` | `#E5BDC3` | `#E5BDC3` |
-| `nav-panel` | `#5F1D2A` | `#5F1D2A` |
+| `dasar` | `#F7F5F2` | `#161112` |
+| `permukaan` | `#FFFFFF` | `#201819` |
+| `permukaan-2` | `#F2EDE8` | `#2B2122` |
+| `teks` | `#231C1B` | `#F6F0EA` |
+| `teks-lembut` | `#564A47` | `#D6CCC6` |
+| `teks-samar` | `#6A5D5A` | `#B6AAA4` |
+| `garis` | `#E5DDD8` | `#3D3132` |
+| `garis-kuat` | `#8E7F7B` | `#8A7B7C` |
+| `primer` | `#E62129` (merah logo) | `#FF6166` |
+| `primer-hover` | `#C4161E` | `#FF8A8E` |
+| `di-primer` | `#FFFFFF` | `#1A1212` |
+| `primer-lembut` | `#FDECEC` | `#3D1C1F` |
+| `tautan` | `#C0171F` | `#FF8A8E` |
+| `di-bahaya` | (bawaan) | `#1A1212` |
+| `nav` | `#E62129` | `#A3171D` |
+| `nav-teks` | `#FFFFFF` | `#FFFFFF` |
+| `aksen-nav` | `#FFFFFF` | `#FFFFFF` |
+| `nav-lembut` | `#FFFFFF` | `#F5D9DA` |
+| `nav-panel` | `#C4161E` | `#861217` |
+| `nav-sorot` | `#FFFFFF` | `#F2C66D` |
+| menu aktif di atas nav (`.on-nav`) | pil `nav-teks` bertulisan `nav` | sama |
 
-**Merah BMI dan `bahaya`.** `primer` BMI (`#A31D35`, merah anggur) dan `bahaya` (`#B42332`) hanya berbeda 1.16:1 dalam terang-gelap; pembedanya rona dan aturan yang sudah ada: tombol bahaya selalu lewat dialog konfirmasi dan berlabel kata kerja, dan status selalu punya label teks (aturan 3).
+**Merah BMI dan `bahaya`.** `primer` BMI dan `bahaya` (`#B42332`) sama-sama merah; pembedanya aturan yang sudah ada: tombol bahaya selalu lewat dialog konfirmasi dan berlabel kata kerja, aksi berisiko memakai varian `danger-soft` (latar `bahaya` tipis), dan status selalu punya label teks (aturan 3).
 
 ### Verifikasi kontras BMI, mode terang
 
 | Pasangan | Rasio | Hasil |
 |---|---:|:---:|
-| `teks #2B1A1E` / `permukaan #FFFFFF` | 16.55 | PASS |
-| `teks #2B1A1E` / `dasar #F8F4F4` | 15.16 | PASS |
-| `teks #2B1A1E` / `permukaan-2 #F4EAEB` | 14.04 | PASS |
-| `teks #2B1A1E` / `primer-lembut #FBE9EC` | 14.16 | PASS |
-| `teks-lembut #5B4246` / `permukaan #FFFFFF` | 9.08 | PASS |
-| `teks-lembut #5B4246` / `dasar #F8F4F4` | 8.32 | PASS |
-| `teks-lembut #5B4246` / `permukaan-2 #F4EAEB` | 7.70 | PASS |
-| `teks-samar #6E5559` / `permukaan #FFFFFF` | 6.76 | PASS |
-| `teks-samar #6E5559` / `dasar #F8F4F4` | 6.19 | PASS |
-| `teks-samar #6E5559` / `permukaan-2 #F4EAEB` | 5.73 | PASS |
-| `tautan #A31D35` / `permukaan #FFFFFF` | 7.54 | PASS |
-| `tautan #A31D35` / `dasar #F8F4F4` | 6.91 | PASS |
-| `tautan #A31D35` / `permukaan-2 #F4EAEB` | 6.40 | PASS |
-| `tautan #A31D35` / `primer-lembut #FBE9EC` | 6.45 | PASS |
-| `di-primer #FFFFFF` / `primer #A31D35` | 7.54 | PASS |
-| `di-primer #FFFFFF` / `primer-hover #86172B` | 9.67 | PASS |
-| `nav-teks #FBE4E8` / `nav #4A1520` | 12.23 | PASS |
-| `aksen-nav #FF8B9C` / `nav #4A1520` | 6.64 | PASS |
-| `nav #4A1520` / `nav-teks #FBE4E8` | 12.23 | PASS |
-| `nav-teks #FBE4E8` / `nav-panel #5F1D2A` | 10.24 | PASS |
-| `nav-lembut #E5BDC3` / `nav #4A1520` | 8.74 | PASS |
-| `nav-lembut #E5BDC3` / `nav-panel #5F1D2A` | 7.31 | PASS |
-| `nav-sorot #F2C66D` / `nav #4A1520` | 9.21 | PASS |
-| `nav-sorot #F2C66D` / `nav-panel #5F1D2A` | 7.71 | PASS |
+| `teks #231C1B` / `permukaan #FFFFFF` | 16.75 | PASS |
+| `teks #231C1B` / `dasar #F7F5F2` | 15.40 | PASS |
+| `teks #231C1B` / `permukaan-2 #F2EDE8` | 14.40 | PASS |
+| `teks #231C1B` / `primer-lembut #FDECEC` | 14.67 | PASS |
+| `teks-lembut #564A47` / `permukaan #FFFFFF` | 8.52 | PASS |
+| `teks-lembut #564A47` / `dasar #F7F5F2` | 7.83 | PASS |
+| `teks-lembut #564A47` / `permukaan-2 #F2EDE8` | 7.32 | PASS |
+| `teks-samar #6A5D5A` / `permukaan #FFFFFF` | 6.31 | PASS |
+| `teks-samar #6A5D5A` / `dasar #F7F5F2` | 5.80 | PASS |
+| `teks-samar #6A5D5A` / `permukaan-2 #F2EDE8` | 5.43 | PASS |
+| `tautan #C0171F` / `permukaan #FFFFFF` | 6.21 | PASS |
+| `tautan #C0171F` / `dasar #F7F5F2` | 5.70 | PASS |
+| `tautan #C0171F` / `permukaan-2 #F2EDE8` | 5.34 | PASS |
+| `tautan #C0171F` / `primer-lembut #FDECEC` | 5.43 | PASS |
+| `di-primer #FFFFFF` / `primer #E62129` | 4.55 | PASS |
+| `di-primer #FFFFFF` / `primer-hover #C4161E` | 6.03 | PASS |
 | `sukses #176B43` / `permukaan #FFFFFF` | 6.52 | PASS |
 | `warn #8A5700` / `permukaan #FFFFFF` | 6.10 | PASS |
 | `info #245FC7` / `permukaan #FFFFFF` | 5.94 | PASS |
 | `bahaya #B42332` / `permukaan #FFFFFF` | 6.51 | PASS |
-| `garis-kuat #977479` / `permukaan #FFFFFF` (3:1) | 4.13 | PASS |
-| `garis-kuat #977479` / `dasar #F8F4F4` (3:1) | 3.78 | PASS |
-| `garis-kuat #977479` / `permukaan-2 #F4EAEB` (3:1) | 3.50 | PASS |
-| `tautan #A31D35` / `permukaan #FFFFFF` (3:1) | 7.54 | PASS |
-| `aksen-nav #FF8B9C` / `nav #4A1520` (3:1) | 6.64 | PASS |
-| `aksen-nav #FF8B9C` / `nav-panel #5F1D2A` (3:1) | 5.56 | PASS |
+| `nav-teks #FFFFFF` / `nav #E62129` | 4.55 | PASS |
+| `nav-teks #FFFFFF` / `nav-panel #C4161E` | 6.03 | PASS |
+| `nav-lembut #FFFFFF` / `nav #E62129` | 4.55 | PASS |
+| `nav-lembut #FFFFFF` / `nav-panel #C4161E` | 6.03 | PASS |
+| `nav #E62129` / `nav-teks #FFFFFF` | 4.55 | PASS |
+| `nav #E62129` / `nav-sorot #FFFFFF` | 4.55 | PASS |
+| `garis-kuat #8E7F7B` / `permukaan #FFFFFF` (3:1) | 3.84 | PASS |
+| `garis-kuat #8E7F7B` / `dasar #F7F5F2` (3:1) | 3.53 | PASS |
+| `garis-kuat #8E7F7B` / `permukaan-2 #F2EDE8` (3:1) | 3.30 | PASS |
+| `tautan #C0171F` / `permukaan #FFFFFF` (3:1) | 6.21 | PASS |
+| `aksen-nav #FFFFFF` / `nav #E62129` (3:1) | 4.55 | PASS |
+| `aksen-nav #FFFFFF` / `nav-panel #C4161E` (3:1) | 6.03 | PASS |
+| krem logo `#F8F2E8` / `nav #E62129` (tidak dipakai untuk teks nav) | 4.09 | FAIL |
 
 ### Verifikasi kontras BMI, mode gelap
 
 | Pasangan | Rasio | Hasil |
 |---|---:|:---:|
-| `teks #F7ECEE` / `permukaan #2D1D21` | 13.89 | PASS |
-| `teks #F7ECEE` / `dasar #221619` | 15.20 | PASS |
-| `teks #F7ECEE` / `permukaan-2 #3A262B` | 12.19 | PASS |
-| `teks #F7ECEE` / `primer-lembut #40202A` | 12.47 | PASS |
-| `teks-lembut #E3CBCF` / `permukaan #2D1D21` | 10.47 | PASS |
-| `teks-lembut #E3CBCF` / `dasar #221619` | 11.46 | PASS |
-| `teks-lembut #E3CBCF` / `permukaan-2 #3A262B` | 9.19 | PASS |
-| `teks-samar #CBAFB4` / `permukaan #2D1D21` | 7.89 | PASS |
-| `teks-samar #CBAFB4` / `dasar #221619` | 8.63 | PASS |
-| `teks-samar #CBAFB4` / `permukaan-2 #3A262B` | 6.92 | PASS |
-| `tautan #FF8FA0` / `permukaan #2D1D21` | 7.40 | PASS |
-| `tautan #FF8FA0` / `dasar #221619` | 8.10 | PASS |
-| `tautan #FF8FA0` / `permukaan-2 #3A262B` | 6.49 | PASS |
-| `tautan #FF8FA0` / `primer-lembut #40202A` | 6.64 | PASS |
-| `di-primer #221619` / `primer #FF8FA0` | 8.10 | PASS |
-| `di-primer #221619` / `primer-hover #FFABB7` | 9.83 | PASS |
-| `nav-teks #FBE4E8` / `nav #4A1520` | 12.23 | PASS |
-| `aksen-nav #FF8B9C` / `nav #4A1520` | 6.64 | PASS |
-| `nav #4A1520` / `nav-teks #FBE4E8` | 12.23 | PASS |
-| `nav-teks #FBE4E8` / `nav-panel #5F1D2A` | 10.24 | PASS |
-| `nav-lembut #E5BDC3` / `nav #4A1520` | 8.74 | PASS |
-| `nav-lembut #E5BDC3` / `nav-panel #5F1D2A` | 7.31 | PASS |
-| `nav-sorot #F2C66D` / `nav #4A1520` | 9.21 | PASS |
-| `nav-sorot #F2C66D` / `nav-panel #5F1D2A` | 7.71 | PASS |
-| `sukses #65D69A` / `permukaan #2D1D21` | 8.89 | PASS |
-| `warn #F2C66D` / `permukaan #2D1D21` | 9.99 | PASS |
-| `info #8AB4FF` / `permukaan #2D1D21` | 7.68 | PASS |
-| `bahaya #FF8D96` / `permukaan #2D1D21` | 7.26 | PASS |
-| `garis-kuat #A0797F` / `permukaan #2D1D21` (3:1) | 4.23 | PASS |
-| `garis-kuat #A0797F` / `dasar #221619` (3:1) | 4.63 | PASS |
-| `garis-kuat #A0797F` / `permukaan-2 #3A262B` (3:1) | 3.71 | PASS |
-| `tautan #FF8FA0` / `permukaan #2D1D21` (3:1) | 7.40 | PASS |
-| `aksen-nav #FF8B9C` / `nav #4A1520` (3:1) | 6.64 | PASS |
-| `aksen-nav #FF8B9C` / `nav-panel #5F1D2A` (3:1) | 5.56 | PASS |
+| `teks #F6F0EA` / `permukaan #201819` | 15.40 | PASS |
+| `teks #F6F0EA` / `dasar #161112` | 16.54 | PASS |
+| `teks #F6F0EA` / `permukaan-2 #2B2122` | 13.82 | PASS |
+| `teks #F6F0EA` / `primer-lembut #3D1C1F` | 13.42 | PASS |
+| `teks-lembut #D6CCC6` / `permukaan #201819` | 11.04 | PASS |
+| `teks-lembut #D6CCC6` / `dasar #161112` | 11.85 | PASS |
+| `teks-lembut #D6CCC6` / `permukaan-2 #2B2122` | 9.91 | PASS |
+| `teks-samar #B6AAA4` / `permukaan #201819` | 7.69 | PASS |
+| `teks-samar #B6AAA4` / `dasar #161112` | 8.26 | PASS |
+| `teks-samar #B6AAA4` / `permukaan-2 #2B2122` | 6.90 | PASS |
+| `tautan #FF8A8E` / `permukaan #201819` | 7.69 | PASS |
+| `tautan #FF8A8E` / `dasar #161112` | 8.26 | PASS |
+| `tautan #FF8A8E` / `permukaan-2 #2B2122` | 6.91 | PASS |
+| `tautan #FF8A8E` / `primer-lembut #3D1C1F` | 6.70 | PASS |
+| `di-primer #1A1212` / `primer #FF6166` | 6.28 | PASS |
+| `di-primer #1A1212` / `primer-hover #FF8A8E` | 8.14 | PASS |
+| `sukses #65D69A` / `permukaan #201819` | 9.65 | PASS |
+| `warn #F2C66D` / `permukaan #201819` | 10.84 | PASS |
+| `info #8AB4FF` / `permukaan #201819` | 8.34 | PASS |
+| `bahaya #FF8D96` / `permukaan #201819` | 7.88 | PASS |
+| `nav-teks #FFFFFF` / `nav #A3171D` | 7.78 | PASS |
+| `nav-teks #FFFFFF` / `nav-panel #861217` | 9.94 | PASS |
+| `nav-lembut #F5D9DA` / `nav #A3171D` | 5.86 | PASS |
+| `nav-lembut #F5D9DA` / `nav-panel #861217` | 7.49 | PASS |
+| `nav #A3171D` / `nav-teks #FFFFFF` | 7.78 | PASS |
+| `nav #A3171D` / `nav-sorot #F2C66D` | 4.85 | PASS |
+| `garis-kuat #8A7B7C` / `permukaan #201819` (3:1) | 4.32 | PASS |
+| `garis-kuat #8A7B7C` / `dasar #161112` (3:1) | 4.63 | PASS |
+| `garis-kuat #8A7B7C` / `permukaan-2 #2B2122` (3:1) | 3.87 | PASS |
+| `tautan #FF8A8E` / `permukaan #201819` (3:1) | 7.69 | PASS |
+| `aksen-nav #FFFFFF` / `nav #A3171D` (3:1) | 7.78 | PASS |
+| `aksen-nav #FFFFFF` / `nav-panel #861217` (3:1) | 9.94 | PASS |
+| `di-bahaya #1A1212` / `bahaya #FF8D96` | 8.34 | PASS |

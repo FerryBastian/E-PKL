@@ -29,7 +29,6 @@ async function open() {
   await flushPromises();
   return wrapper;
 }
-const originGroup = (wrapper) => wrapper.find('[aria-label="Saring menurut asal surat"]');
 const asal = (wrapper) => wrapper.findAll('[data-asal]').map((el) => el.text());
 
 beforeEach(() => {
@@ -59,14 +58,17 @@ describe('asal surat', () => {
     ]);
   });
 
+  // Asal surat berupa dropdown di toolbar (dirender juga di panel Filter untuk HP); yang pertama milik layar lebar.
+  const originSelect = (wrapper) => wrapper.findAll('select').find((sel) => sel.findAll('option').some((o) => o.text().startsWith('Semua asal surat')));
+
   it('filter asal menampilkan jumlah per asal dan totalnya', async () => {
-    const buttons = originGroup(await open()).findAll('button').map((b) => b.text());
-    expect(buttons).toEqual(['Semua 24', 'Pendaftaran 17', 'Perpanjangan 1', 'Pengembalian (ditarik) 1', 'Pengembalian (pelanggaran) 0', 'Pemberhentian 0', 'Detail peserta 3', 'Permohonan HRD 2']);
+    const options = originSelect(await open()).findAll('option').map((o) => o.text());
+    expect(options).toEqual(['Semua asal surat (24)', 'Pendaftaran (17)', 'Perpanjangan (1)', 'Pengembalian (ditarik) (1)', 'Pengembalian (pelanggaran) (0)', 'Pemberhentian (0)', 'Detail peserta (3)', 'Permohonan HRD (2)']);
   });
 
   it('memilih asal menyaring menurut jenis surat', async () => {
     const wrapper = await open();
-    await originGroup(wrapper).findAll('button')[1].trigger('click');
+    await originSelect(wrapper).setValue('balasan');
     expect(push.mock.calls.at(-1)[0].query).toMatchObject({ jenis: 'balasan' });
   });
 

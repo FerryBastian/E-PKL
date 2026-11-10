@@ -143,10 +143,13 @@ async function submit() {
         class="border-b border-garis"
         @update:model-value="apply({ status: $event, jenis: filters.jenis })"
       />
-      <div class="flex flex-col gap-4 border-b border-garis px-4 py-4 sm:flex-row sm:items-end md:px-6">
+      <!-- Baris toolbar seperti halaman daftar lain: filter Jenis sebaris, tanpa label di atasnya (isiannya sudah menyebut
+           pilihannya), dan jumlah usulan di kanan. -->
+      <div class="flex flex-wrap items-center gap-2 border-b border-garis px-4 py-2.5 md:px-6">
         <BaseField
           v-slot="field"
           label="Jenis"
+          hide-label
         >
           <SelectInput
             :id="field.id"
@@ -156,6 +159,18 @@ async function submit() {
             @update:model-value="apply({ status: filters.status, jenis: $event })"
           />
         </BaseField>
+        <p
+          v-if="list.state === 'ready'"
+          class="ml-auto text-sm tabular-nums text-teks-lembut"
+          aria-live="polite"
+        >
+          <span class="font-semibold text-teks">{{ list.total }}</span> usulan
+        </p>
+        <!-- Aksi halaman dari PageIntro (Ajukan rolling atau perbantuan) dipindah ke ujung kanan baris ini. -->
+        <div
+          id="aksi-daftar"
+          class="contents"
+        />
       </div>
 
       <StateMessage

@@ -9,6 +9,8 @@ const props = defineProps({
   hint: { type: String, default: '' },
   error: { type: String, default: '' },
   optional: { type: Boolean, default: false },
+  // Label hanya untuk pembaca layar, mis. filter di baris pencarian yang isiannya sudah bertuliskan "Semua divisi".
+  hideLabel: { type: Boolean, default: false },
 });
 
 const autoId = useId();
@@ -22,7 +24,7 @@ const describedBy = computed(() => [props.error ? errorId.value : '', props.hint
   <div class="flex flex-col gap-1.5">
     <label
       :for="fieldId"
-      class="text-sm font-medium text-teks-lembut"
+      :class="hideLabel ? 'sr-only' : 'text-sm font-medium text-teks-lembut'"
     >
       {{ label }}<span
         v-if="optional"

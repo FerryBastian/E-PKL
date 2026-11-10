@@ -15,6 +15,7 @@ import { formatDate, formatDateTime, formatNumber, formatPeriod } from '../../li
 import { letterTypeLabels, nurturingCategoryLabels, nurturingResultLabels, statusLabel } from '../../lib/status';
 import { today } from '../../lib/today';
 import { useFilePreviewStore } from '../../stores/file-preview';
+import { buttonClasses } from '../../components/button-classes';
 
 // Aktivitas satu peserta (DESIGN.md bagian 5): absensi, izin, worktime/lost time, dan penilaian per bulan, dibaca langsung
 // dari DBIS saat dibuka dan tidak disimpan. Dipakai akun instansi (Monitoring siswa, lewat endpoint siswanya sendiri) dan staf
@@ -179,7 +180,7 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
   >
     <RouterLink
       :to="{ name: listRoute }"
-      class="text-tautan underline-offset-2 hover:underline"
+      :class="buttonClasses('secondary')"
     >
       Kembali ke daftar
     </RouterLink>

@@ -140,62 +140,80 @@
   }
 }
 
-/* Tema BMI (docs/multi-perusahaan.md, warna.md bagian 7): merah anggur dan marun, dipasang lewat data-perusahaan="bmi" di
-   <html> untuk aplikasi setelah masuk, atau di satu elemen (penanda perusahaan di portal publik). Hanya warna identitas dan netral yang diganti; warna status sama untuk kedua perusahaan. */
+/* Tema BMI (docs/multi-perusahaan.md, warna.md bagian 7), diambil dari logo BMI (2026-11-10): merah #E62129 dan krem
+   #F8F2E8 di atas abu-arang hangat, supaya merahnya menonjol seperti di logo dan mode gelap tidak kemerahan di seluruh
+   halaman. Dipasang lewat data-perusahaan="bmi" di <html> untuk aplikasi setelah masuk, atau di satu elemen (penanda
+   perusahaan di portal publik). Hanya warna identitas dan netral yang diganti; warna status sama untuk kedua perusahaan. */
 [data-perusahaan="bmi"] {
-  --color-dasar: #F8F4F4;
+  --color-dasar: #F7F5F2;
   --color-permukaan: #FFFFFF;
-  --color-permukaan-2: #F4EAEB;
-  --color-teks: #2B1A1E;
-  --color-teks-lembut: #5B4246;
-  --color-teks-samar: #6E5559;
-  --color-garis: #E8D8DA;
-  --color-garis-kuat: #977479;
-  --color-primer: #A31D35;
-  --color-primer-hover: #86172B;
+  --color-permukaan-2: #F2EDE8;
+  --color-teks: #231C1B;
+  --color-teks-lembut: #564A47;
+  --color-teks-samar: #6A5D5A;
+  --color-garis: #E5DDD8;
+  --color-garis-kuat: #8E7F7B;
+  --color-primer: #E62129;
+  --color-primer-hover: #C4161E;
   --color-di-primer: #FFFFFF;
-  --color-primer-lembut: #FBE9EC;
-  --color-tautan: #A31D35;
-  --color-nav: #4A1520;
-  --color-nav-teks: #FBE4E8;
-  --color-aksen-nav: #FF8B9C;
-  --color-nav-lembut: #E5BDC3;
-  --color-nav-panel: #5F1D2A;
+  --color-primer-lembut: #FDECEC;
+  /* Merah logo untuk latar tombol (4.55:1 dengan putih); teks dan tautan memakai merah yang lebih gelap supaya lolos AA
+     juga di atas dasar dan permukaan-2. */
+  --color-tautan: #C0171F;
+  /* Sidebar, bilah bawah HP, kartu sambutan, dan bilah pilihan berwarna merah logo seperti biru DTECH. Di atasnya hanya
+     putih yang lolos AA (4.55:1; krem logo 4.09:1), termasuk label kelompok, penanda fokus, dan lencana jumlah chat.
+     Menu aktif berupa pil putih bertulisan merah (.on-nav). */
+  --color-nav: #E62129;
+  --color-nav-teks: #FFFFFF;
+  --color-aksen-nav: #FFFFFF;
+  --color-nav-lembut: #FFFFFF;
+  --color-nav-panel: #C4161E;
+  --color-nav-sorot: #FFFFFF;
 }
 :root[data-theme="dark"][data-perusahaan="bmi"],
 :root[data-theme="dark"] [data-perusahaan="bmi"] {
-  --color-dasar: #221619;
-  --color-permukaan: #2D1D21;
-  --color-permukaan-2: #3A262B;
-  --color-teks: #F7ECEE;
-  --color-teks-lembut: #E3CBCF;
-  --color-teks-samar: #CBAFB4;
-  --color-garis: #4A3237;
-  --color-garis-kuat: #A0797F;
-  --color-primer: #FF8FA0;
-  --color-primer-hover: #FFABB7;
-  --color-di-primer: #221619;
-  --color-primer-lembut: #40202A;
-  --color-tautan: #FF8FA0;
-  --color-aksen-nav: #FF8B9C;
+    --color-dasar: #161112;
+    --color-permukaan: #201819;
+    --color-permukaan-2: #2B2122;
+    --color-teks: #F6F0EA;
+    --color-teks-lembut: #D6CCC6;
+    --color-teks-samar: #B6AAA4;
+    --color-garis: #3D3132;
+    --color-garis-kuat: #8A7B7C;
+    --color-primer: #FF6166;
+    --color-primer-hover: #FF8A8E;
+    --color-di-primer: #1A1212;
+    --color-primer-lembut: #3D1C1F;
+    --color-tautan: #FF8A8E;
+    --color-di-bahaya: #1A1212;
+    /* Mode gelap: merah logo yang lebih dalam supaya tidak menyilaukan; latar arang berona merah supaya serasi. */
+    --color-nav: #A3171D;
+    --color-nav-lembut: #F5D9DA;
+    --color-nav-panel: #861217;
+    --color-nav-sorot: #F2C66D;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"][data-perusahaan="bmi"],
   :root[data-theme="system"] [data-perusahaan="bmi"] {
-    --color-dasar: #221619;
-    --color-permukaan: #2D1D21;
-    --color-permukaan-2: #3A262B;
-    --color-teks: #F7ECEE;
-    --color-teks-lembut: #E3CBCF;
-    --color-teks-samar: #CBAFB4;
-    --color-garis: #4A3237;
-    --color-garis-kuat: #A0797F;
-    --color-primer: #FF8FA0;
-    --color-primer-hover: #FFABB7;
-    --color-di-primer: #221619;
-    --color-primer-lembut: #40202A;
-    --color-tautan: #FF8FA0;
-    --color-aksen-nav: #FF8B9C;
+    --color-dasar: #161112;
+    --color-permukaan: #201819;
+    --color-permukaan-2: #2B2122;
+    --color-teks: #F6F0EA;
+    --color-teks-lembut: #D6CCC6;
+    --color-teks-samar: #B6AAA4;
+    --color-garis: #3D3132;
+    --color-garis-kuat: #8A7B7C;
+    --color-primer: #FF6166;
+    --color-primer-hover: #FF8A8E;
+    --color-di-primer: #1A1212;
+    --color-primer-lembut: #3D1C1F;
+    --color-tautan: #FF8A8E;
+    --color-di-bahaya: #1A1212;
+    /* Mode gelap: merah logo yang lebih dalam supaya tidak menyilaukan; latar arang berona merah supaya serasi. */
+    --color-nav: #A3171D;
+    --color-nav-lembut: #F5D9DA;
+    --color-nav-panel: #861217;
+    --color-nav-sorot: #F2C66D;
   }
 }
 

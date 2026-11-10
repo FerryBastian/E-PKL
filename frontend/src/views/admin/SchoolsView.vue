@@ -60,22 +60,28 @@ const emptyMessage = () => {
       <ListToolbar
         :search="filters.search"
         search-label="Cari nama sekolah"
+        :total="list.state === 'ready' ? list.total : null"
+        noun="sekolah"
         :active="activeFilters"
+        :inline-keys="['mou']"
         @update:search="apply({ search: $event })"
         @remove="apply({ [$event]: '' })"
         @clear="apply({ mou: '' })"
       >
-        <BaseField
-          v-slot="field"
-          label="Status MOU"
-        >
-          <SelectInput
-            :id="field.id"
-            :model-value="filters.mou"
-            :options="mouOptions"
-            @update:model-value="apply({ mou: $event })"
-          />
-        </BaseField>
+        <template #inline>
+          <BaseField
+            v-slot="field"
+            label="Status MOU"
+            hide-label
+          >
+            <SelectInput
+              :id="field.id"
+              :model-value="filters.mou"
+              :options="mouOptions"
+              @update:model-value="apply({ mou: $event })"
+            />
+          </BaseField>
+        </template>
       </ListToolbar>
       <StateMessage
         v-if="list.state === 'loading'"

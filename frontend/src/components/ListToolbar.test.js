@@ -65,12 +65,22 @@ describe('ListToolbar', () => {
     expect(filterButton(wrapper).text()).toContain('2');
     await wrapper.find('button[aria-label="Hapus filter Sekolah: SMK Contoh"]').trigger('click');
     expect(wrapper.emitted('remove')).toEqual([['schoolId']]);
-    await wrapper.findAll('button').find((b) => b.text() === 'Hapus semua').trigger('click');
+    await wrapper.findAll('button').find((b) => b.text() === 'Hapus filter').trigger('click');
     expect(wrapper.emitted('clear')).toHaveLength(1);
+  });
+
+  it('filter utama tidak dibuatkan chip di layar lebar (isiannya sudah menunjukkan nilai); jumlah hasil tampil', () => {
+    const active = [{ key: 'area', label: 'Area: WORKSHOP BENER' }, { key: 'schoolId', label: 'Sekolah: SMK Contoh' }];
+    wrapper = open({ active, inlineKeys: ['area'], total: 41, noun: 'peserta' }, { inline: '<select aria-label="Area"></select>', default: '<label>Sekolah</label>' });
+    const chips = wrapper.findAll('button[aria-label^="Hapus filter"]').map((b) => [b.attributes('aria-label'), b.element.closest('span').className.includes('md:hidden')]);
+    expect(chips).toEqual([['Hapus filter Area: WORKSHOP BENER', true], ['Hapus filter Sekolah: SMK Contoh', false]]);
+    // Lencana layar lebar menghitung filter panel saja; lencana HP menghitung semuanya.
+    expect(filterButton(wrapper).findAll('span').map((s) => [s.text(), s.classes().includes('md:hidden')])).toEqual([['1', false], ['2', true]]);
+    expect(wrapper.text()).toContain('41 peserta');
   });
 
   it('tanpa filter aktif, baris chip tidak tampil', () => {
     wrapper = open({ active: [] }, { default: '<label>Sekolah</label>' });
-    expect(wrapper.text()).not.toContain('Hapus semua');
+    expect(wrapper.text()).not.toContain('Hapus filter');
   });
 });

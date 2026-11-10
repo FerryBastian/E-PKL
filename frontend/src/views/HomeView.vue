@@ -348,7 +348,7 @@ const summary = computed(() => {
           :icon="Identification"
           :load="loadDocuments"
           :to="{ name: 'peserta', query: { dokumen: 'menunggu' } }"
-          link-label="Buka di Master Data"
+          link-label="Buka di PKL Berjalan"
           loading-message="Memuat dokumen yang menunggu verifikasi…"
           @loaded="onLoaded('Dokumen peserta menunggu verifikasi', $event)"
           @failed="onFailed('Dokumen peserta menunggu verifikasi')"

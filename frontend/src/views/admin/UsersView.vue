@@ -144,22 +144,28 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
       <ListToolbar
         :search="filters.search"
         search-label="Cari nama atau email"
+        :total="list.state === 'ready' ? list.total : null"
+        noun="pengguna"
         :active="activeFilters"
+        :inline-keys="['role']"
         @update:search="apply({ search: $event })"
         @remove="apply({ [$event]: '' })"
         @clear="apply({ role: '' })"
       >
-        <BaseField
-          v-slot="field"
-          label="Peran"
-        >
-          <SelectInput
-            :id="field.id"
-            :model-value="filters.role"
-            :options="[{ value: '', label: 'Semua peran' }, ...roleOptions]"
-            @update:model-value="apply({ role: $event })"
-          />
-        </BaseField>
+        <template #inline>
+          <BaseField
+            v-slot="field"
+            label="Peran"
+            hide-label
+          >
+            <SelectInput
+              :id="field.id"
+              :model-value="filters.role"
+              :options="[{ value: '', label: 'Semua peran' }, ...roleOptions]"
+              @update:model-value="apply({ role: $event })"
+            />
+          </BaseField>
+        </template>
       </ListToolbar>
       <StateMessage
         v-if="list.state === 'loading'"

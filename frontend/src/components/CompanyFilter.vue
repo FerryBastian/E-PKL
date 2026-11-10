@@ -41,7 +41,7 @@ const options = () => [{ kode: '', namaSingkat: 'Semua', count: props.total }, .
         :data-perusahaan="c.kode || undefined"
         :aria-pressed="modelValue === c.kode ? 'true' : 'false'"
         class="flex min-h-14 min-w-0 flex-col items-start justify-center gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors duration-150 sm:min-w-36 sm:px-4"
-        :class="modelValue === c.kode ? 'border-tautan bg-primer-lembut' : 'border-garis bg-permukaan hover:bg-permukaan-2'"
+        :class="modelValue === c.kode ? 'border-tautan bg-primer-lembut ring-1 ring-tautan' : 'border-garis-kuat/60 bg-permukaan hover:border-tautan'"
         @click="choose(c.kode)"
       >
         <span

@@ -65,21 +65,21 @@ const rangeText = computed(() => (props.range ? formatPeriod(props.range.start, 
       <div
         role="group"
         aria-label="Jenis periode"
-        class="grid grid-cols-3 gap-1 rounded-md border border-garis-kuat p-0.5 lg:w-[26rem] lg:shrink-0"
+        class="grid grid-cols-3 gap-1 rounded-xl border border-garis bg-permukaan-2 p-1 lg:w-[26rem] lg:shrink-0"
       >
         <button
           v-for="k in KINDS"
           :key="k.value"
           type="button"
-          class="flex min-h-11 flex-col items-center justify-center rounded-sm px-2 py-1 text-sm font-medium leading-tight transition-colors duration-150"
-          :class="kind === k.value ? 'bg-primer-lembut text-tautan' : 'text-teks-lembut hover:bg-permukaan-2 hover:text-teks'"
+          class="flex min-h-11 flex-col items-center justify-center rounded-lg px-2 py-1 text-sm font-semibold leading-tight transition-colors duration-150"
+          :class="kind === k.value ? 'bg-primer text-di-primer shadow-sm' : 'text-teks-lembut hover:bg-permukaan hover:text-teks'"
           :aria-pressed="kind === k.value ? 'true' : 'false'"
           @click="chooseKind(k.value)"
         >
           {{ k.label }}
           <span
             class="text-xs font-normal"
-            :class="kind === k.value ? 'text-tautan' : 'text-teks-samar'"
+            :class="kind === k.value ? 'text-di-primer' : 'text-teks-samar'"
           >{{ k.hint }}</span>
         </button>
       </div>

@@ -26,6 +26,18 @@ import { useUrlList } from '../../lib/use-url-list';
 const toast = useToastStore();
 const statusOptions = [{ value: 'draft', label: 'Draft' }, { value: 'disetujui', label: 'Disetujui' }, { value: 'terkirim', label: 'Terkirim' }];
 const originOptions = Object.entries(letterOrigins).map(([value, { label }]) => ({ value, label }));
+// Asal surat sebagai dropdown di toolbar (satu deret tab hanya untuk status; GitLab Pajamas), jumlah per asal di labelnya.
+const originSelect = computed(() => {
+  const counts = list.value.meta?.typeCounts ?? {};
+  const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  return [
+    { value: '', label: `Semua asal surat (${total})` },
+    ...originOptions.map((o) => ({ value: o.value, label: `${o.label} (${counts[o.value] ?? 0})` })),
+  ];
+});
+const activeFilters = computed(() => (filters.value.type
+  ? [{ key: 'type', label: `Asal: ${originOptions.find((o) => o.value === filters.value.type)?.label ?? filters.value.type}` }]
+  : []));
 const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ type, status, search, page, limit }) => listLetters({ type, status, search, page, limit, sort: 'antrean' }),
   { params: { type: 'jenis', status: 'status', search: 'cari' } },
@@ -141,33 +153,39 @@ const files = useFilePreviewStore();
       aria-label="Daftar surat"
       class="rounded-lg border border-garis bg-permukaan"
     >
-      <div class="flex flex-col border-b border-garis sm:flex-row sm:items-center">
-        <span class="px-4 pt-2 text-sm text-teks-lembut sm:w-24 sm:shrink-0 sm:pr-0 sm:pt-0 md:pl-6">Status</span>
-        <StatusTabs
-          :model-value="filters.status"
-          :options="statusOptions"
-          :counts="list.meta?.statusCounts"
-          label="Saring menurut status"
-          class="min-w-0 flex-1"
-          @update:model-value="apply({ status: $event })"
-        />
-      </div>
-      <div class="flex flex-col border-b border-garis sm:flex-row sm:items-center">
-        <span class="px-4 pt-2 text-sm text-teks-lembut sm:w-24 sm:shrink-0 sm:pr-0 sm:pt-0 md:pl-6">Asal surat</span>
-        <StatusTabs
-          :model-value="filters.type"
-          :options="originOptions"
-          :counts="list.meta?.typeCounts"
-          label="Saring menurut asal surat"
-          class="min-w-0 flex-1 md:flex-wrap"
-          @update:model-value="apply({ type: $event })"
-        />
-      </div>
+      <StatusTabs
+        :model-value="filters.status"
+        :options="statusOptions"
+        :counts="list.meta?.statusCounts"
+        label="Saring menurut status"
+        @update:model-value="apply({ status: $event })"
+      />
       <ListToolbar
         :search="filters.search"
         search-label="Cari nomor, peserta, atau sekolah"
+        :active="activeFilters"
+        :inline-keys="['type']"
+        :total="list.state === 'ready' ? list.total : null"
+        noun="surat"
         @update:search="apply({ search: $event })"
-      />
+        @remove="apply({ type: '' })"
+        @clear="apply({ type: '' })"
+      >
+        <template #inline>
+          <BaseField
+            v-slot="field"
+            label="Asal surat"
+            hide-label
+          >
+            <SelectInput
+              :id="field.id"
+              :model-value="filters.type"
+              :options="originSelect"
+              @update:model-value="apply({ type: $event })"
+            />
+          </BaseField>
+        </template>
+      </ListToolbar>
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
@@ -253,19 +271,23 @@ const files = useFilePreviewStore();
               :class="pendingRows.length ? 'left-12 md:left-14' : 'left-4 md:left-6'"
               aria-hidden="true"
             >{{ offset + i + 1 }}</span>
+            <!-- Tiga baris: jenis dan peserta (yang dicari HRD), nomor/sekolah/tanggal, lalu asal surat yang dipotong bila
+                 panjang (teks lengkap di tooltip). -->
             <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="font-mono text-sm text-teks">{{ letter.nomor }}</span>
-              <span class="text-sm text-teks">
+              <span class="truncate font-medium text-teks">
                 {{ letterTypeLabels[letter.type] }}<template v-if="letter.participant">, {{ letter.participant.nama }} ({{ letter.participant.kodePeserta }})</template>
+              </span>
+              <span class="truncate text-sm tabular-nums text-teks-lembut">
+                <span class="font-mono text-teks">{{ letter.nomor }}</span><template v-if="letter.school">, {{ letter.school.name }}</template>, {{ formatDate(letter.tanggal) }}
               </span>
               <span
                 data-asal
-                class="text-sm text-teks-lembut"
+                class="truncate text-sm text-teks-lembut"
+                :title="`Asal: ${letterOrigins[letter.type].label}, ${letterOrigins[letter.type].note}`"
               >
                 <!-- Surat dari pendaftaran menyebut nomor registrasinya, nomor yang dipakai HRD dan sekolah saat saling menghubungi. -->
                 Asal: {{ letterOrigins[letter.type].label }}<template v-if="letter.application">{{ ' ' }}<span class="whitespace-nowrap font-mono">{{ letter.application.noRegistrasi }}</span></template>, {{ letterOrigins[letter.type].note }}
               </span>
-              <span class="text-sm tabular-nums text-teks-lembut">{{ letter.school?.name }}, {{ formatDate(letter.tanggal) }}</span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <StatusChip :value="letter.status" />

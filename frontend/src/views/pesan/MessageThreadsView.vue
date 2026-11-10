@@ -14,6 +14,7 @@ import { dateKey, formatClock, formatDate } from '../../lib/format';
 import { today } from '../../lib/today';
 import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
+import { chipItem } from '../../components/button-classes';
 
 // Pesan instansi untuk HRD dengan tata letak aplikasi chat: satu baris per instansi di kiri dan percakapan terbuka di
 // kanan (rute anak di RouterView, bukan modal). Di bawah 1024px hanya satu panel yang tampil.
@@ -93,14 +94,13 @@ function when(value) {
         <div
           role="group"
           aria-label="Tampilkan percakapan"
-          class="-mx-1 flex flex-wrap gap-1"
+          class="flex flex-wrap gap-2"
         >
           <button
             v-for="o in statusOptions"
             :key="o.value"
             type="button"
-            class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors duration-150 lg:h-9"
-            :class="filters.status === o.value ? 'bg-primer-lembut text-tautan' : 'text-teks-lembut hover:bg-permukaan-2 hover:text-teks'"
+            :class="chipItem(filters.status === o.value)"
             :aria-pressed="filters.status === o.value"
             @click="applyFilters({ status: o.value })"
           >

@@ -9,6 +9,8 @@ const props = defineProps({
   counts: { type: Object, default: null },
   label: { type: String, required: true },
   includeAll: { type: Boolean, default: true },
+  // Judul kecil yang terlihat di depan deret (mis. "Status"), supaya jelas deret ini saringan isi daftar, bukan pindah halaman.
+  caption: { type: String, default: '' },
 });
 const model = defineModel({ type: String, default: '' });
 
@@ -20,24 +22,32 @@ const items = computed(() => [
 </script>
 
 <template>
+  <!-- Tab status bergaya daftar (GitHub/GitLab): tulisan dengan garis bawah tebal dan lencana jumlah, menempel di tepi atas
+       kartu. Lebih ringan dari tombol berbingkai supaya tidak bersaing dengan kontrol pindah bagian di atas kartu, tetapi
+       tetap jelas bisa diklik: latar tipis saat disentuh, garis 3px dan tulisan tebal saat aktif. -->
   <div
     role="group"
     :aria-label="label"
-    class="flex gap-1 overflow-x-auto px-2 py-2 md:px-4"
+    class="relative flex gap-1 overflow-x-auto border-b border-garis px-2 md:px-4"
   >
+    <span
+      v-if="caption"
+      class="mr-1 inline-flex shrink-0 items-center px-2 text-sm font-medium text-teks-lembut"
+      aria-hidden="true"
+    >{{ caption }}</span>
     <button
       v-for="item in items"
       :key="item.value"
       type="button"
       :aria-pressed="model === item.value ? 'true' : 'false'"
-      class="inline-flex h-11 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors duration-150"
-      :class="model === item.value ? 'bg-primer-lembut text-tautan' : 'text-teks-lembut hover:bg-permukaan-2 hover:text-teks'"
+      class="relative inline-flex h-11 shrink-0 items-center gap-2 rounded-t-md px-3 text-sm transition-colors duration-150 after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-full"
+      :class="model === item.value ? 'font-semibold text-tautan after:bg-tautan' : 'font-medium text-teks-lembut hover:bg-permukaan-2 hover:text-teks after:bg-transparent'"
       @click="model = item.value"
     >
       {{ item.label }}
       <span
         v-if="counts"
-        class="min-w-6 rounded-sm px-1.5 py-0.5 text-center text-xs tabular-nums"
+        class="min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums"
         :class="model === item.value ? 'bg-primer text-di-primer' : item.count ? 'bg-permukaan-2 text-teks' : 'text-teks-samar'"
       >{{ formatNumber(item.count) }}</span>
     </button>

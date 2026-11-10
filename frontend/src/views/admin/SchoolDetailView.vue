@@ -374,7 +374,7 @@ async function confirmDelete() {
                     </BaseButton>
                   </template>
                   <BaseButton
-                    variant="text"
+                    variant="danger-soft"
                     @click="openArchive(mou)"
                   >
                     Arsipkan

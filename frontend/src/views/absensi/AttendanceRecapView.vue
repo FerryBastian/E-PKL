@@ -19,6 +19,7 @@ import { openRow } from '../../lib/row-link';
 import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
+import { buttonClasses } from '../../components/button-classes';
 
 // Rekap absensi dari DBIS per periode cut-off (workflow bagian 8–10): satu baris per peserta, kolom per tanggal periode
 // (26 bulan sebelumnya sampai 25), lalu worktime terjadwal, lost time, dan total. HRD memvalidasi periode yang sudah
@@ -132,7 +133,10 @@ async function validate() {
       <ListToolbar
         :search="filters.search"
         search-label="Cari nama atau kode peserta"
+        :total="list.state === 'ready' ? list.total : null"
+        noun="peserta"
         :active="activeFilters"
+        :inline-keys="['divisionId']"
         @update:search="apply({ search: $event })"
         @remove="apply({ [$event]: '' })"
         @clear="apply({ divisionId: '' })"
@@ -157,7 +161,7 @@ async function validate() {
               :model-value="recap?.periode ?? ''"
               :options="periodOptions"
               aria-labelledby="label-periode"
-              class="min-w-0 flex-1 sm:w-56 sm:flex-none"
+              class="min-w-0 flex-1 sm:w-64 sm:flex-none"
               @update:model-value="goPeriode"
             />
             <button
@@ -173,11 +177,12 @@ async function validate() {
         </template>
         <template
           v-if="isStaff"
-          #default
+          #inline
         >
           <BaseField
             v-slot="field"
             label="Divisi"
+            hide-label
           >
             <SelectInput
               :id="field.id"
@@ -212,9 +217,22 @@ async function validate() {
         class="flex flex-col gap-4 py-4"
       >
         <div class="flex flex-col gap-3 px-4 md:px-6">
-          <p class="text-sm tabular-nums text-teks-lembut">
-            {{ rangeText }}
-          </p>
+          <!-- Rentang periode dan tombol keterangan kode sebaris; keterangan dilipat di semua ukuran supaya tabel langsung
+               terlihat (sebelumnya memakan tiga baris di layar lebar). -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p class="text-sm tabular-nums text-teks-lembut">
+              {{ rangeText }}
+            </p>
+            <button
+              type="button"
+              :class="buttonClasses('text', { compact: true })"
+              :aria-expanded="legendOpen ? 'true' : 'false'"
+              aria-controls="keterangan-kode"
+              @click="legendOpen = !legendOpen"
+            >
+              {{ legendOpen ? 'Sembunyikan keterangan kode' : 'Lihat keterangan kode' }}
+            </button>
+          </div>
           <InlineAlert
             v-if="validateError || downloadError"
             tone="bahaya"
@@ -268,20 +286,10 @@ async function validate() {
               Validasi rekap periode ini
             </BaseButton>
           </div>
-          <!-- Keterangan kode dilipat di HP, karena memakan satu layar sebelum tabelnya terlihat. -->
-          <button
-            type="button"
-            class="inline-flex min-h-11 items-center self-start text-sm font-semibold text-tautan md:hidden"
-            :aria-expanded="legendOpen ? 'true' : 'false'"
-            aria-controls="keterangan-kode"
-            @click="legendOpen = !legendOpen"
-          >
-            {{ legendOpen ? 'Sembunyikan keterangan kode' : 'Lihat keterangan kode' }}
-          </button>
           <ul
+            v-show="legendOpen"
             id="keterangan-kode"
-            class="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-teks-lembut"
-            :class="legendOpen ? '' : 'max-md:hidden'"
+            class="flex flex-wrap gap-x-4 gap-y-1.5 rounded-md bg-permukaan-2 px-3 py-2 text-sm text-teks-lembut"
             aria-label="Keterangan kode"
           >
             <li

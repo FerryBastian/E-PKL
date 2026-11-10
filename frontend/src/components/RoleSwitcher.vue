@@ -10,6 +10,7 @@ import { useAuthStore } from '../stores/auth';
 import { useToastStore } from '../stores/toast';
 import AppIcon from './AppIcon';
 import CompanyTag from './CompanyTag.vue';
+import { buttonClasses } from './button-classes';
 
 // Tombol Ganti akun di bilah atas: superadmin beralih ke akun lain tanpa keluar-masuk. Hanya tampil bila server
 // mengizinkan (profil memuat `roleSwitch`). Saat memakai akun lain, tombolnya berwarna info supaya tetap kelihatan.
@@ -135,7 +136,7 @@ const itemClass = 'flex min-h-11 w-full items-center justify-between gap-3 round
           </p>
           <button
             type="button"
-            class="self-start font-medium text-tautan underline underline-offset-2"
+            :class="['self-start', buttonClasses('text', { compact: true })]"
             @click="load"
           >
             Coba lagi

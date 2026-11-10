@@ -125,7 +125,7 @@ async function saveReject() {
       <StateMessage
         v-else-if="!list.items.length"
         kind="empty"
-        :message="hasFilter ? 'Tidak ada pengajuan perpanjangan dengan status ini.' : `Tidak ada perpanjangan yang menunggu persetujuan ${isDivisi ? 'Divisi.' : 'HRD. Perpanjangan diajukan dari detail peserta di Master Data.'}`"
+        :message="hasFilter ? 'Tidak ada pengajuan perpanjangan dengan status ini.' : `Tidak ada perpanjangan yang menunggu persetujuan ${isDivisi ? 'Divisi.' : 'HRD. Perpanjangan diajukan dari detail peserta di PKL Berjalan.'}`"
       >
         <BaseButton
           v-if="hasFilter"
@@ -201,7 +201,7 @@ async function saveReject() {
                 Setujui
               </BaseButton>
               <BaseButton
-                variant="text"
+                variant="danger-soft"
                 :aria-label="`Tolak perpanjangan ${ext.participant.nama}`"
                 @click="openReject(ext)"
               >

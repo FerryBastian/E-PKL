@@ -97,10 +97,25 @@ const place = (a) => [a.application.request.division.name, a.application.request
         :search="filters.search"
         search-label="Cari nama, nomor, atau NISN"
         :active="activeFilters"
+        :inline-keys="['requestId']"
         @update:search="apply({ search: $event })"
         @remove="apply({ [$event]: '' })"
         @clear="clearPanel"
       >
+        <template #inline>
+          <BaseField
+            v-slot="field"
+            label="Kuota"
+            hide-label
+          >
+            <SelectInput
+              :id="field.id"
+              :model-value="filters.requestId"
+              :options="[{ value: '', label: 'Semua kuota' }, ...options.quotas]"
+              @update:model-value="apply({ requestId: $event })"
+            />
+          </BaseField>
+        </template>
         <template #end>
           <ViewToggle
             :model-value="filters.view"
@@ -108,17 +123,7 @@ const place = (a) => [a.application.request.division.name, a.application.request
             @update:model-value="apply({ view: $event })"
           />
         </template>
-        <BaseField
-          v-slot="field"
-          label="Kuota"
-        >
-          <SelectInput
-            :id="field.id"
-            :model-value="filters.requestId"
-            :options="[{ value: '', label: 'Semua kuota' }, ...options.quotas]"
-            @update:model-value="apply({ requestId: $event })"
-          />
-        </BaseField>
+
         <BaseField
           v-slot="field"
           label="Sekolah"

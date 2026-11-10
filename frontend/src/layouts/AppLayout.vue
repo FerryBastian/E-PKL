@@ -109,21 +109,27 @@ const tabs = computed(() => {
           compact
           :class="{ 'lg:hidden': backOnNarrowOnly }"
         />
-        <!-- Di HP bilah atas memuat Menu, Kembali, dan beberapa ikon, jadi judul boleh dua baris alih-alih terpotong. -->
-        <h1 class="min-w-0 flex-1 text-lg font-bold leading-tight max-md:line-clamp-2 max-md:wrap-anywhere md:truncate md:text-2xl">
-          {{ title }}
-        </h1>
+        <!-- Bilah atas hanya berisi kontrol yang berfungsi (permintaan klien 2026-11-10); judul halaman ada di kepala isi. -->
+        <div class="flex-1" />
         <ChatAlert />
         <CompanySwitcher />
         <RoleSwitcher
           v-if="auth.user?.roleSwitch"
           :key="auth.user.roleSwitch.actor.id"
         />
-        <!-- Bilah atas yang penuh di bawah 640px memindahkan tombol tema ke panel Akun, supaya judul tidak terpotong. -->
-        <ThemeToggle :class="{ 'max-sm:hidden': crowded }" />
-        <UserMenu :theme-in-panel="crowded" />
+        <ThemeToggle />
+        <UserMenu />
       </header>
-      <main class="px-4 py-6 pb-[calc(1.5rem+var(--bilah-bawah))] md:px-6 lg:px-8">
+      <main class="px-4 pt-5 pb-[calc(1.5rem+var(--bilah-bawah))] md:px-6 lg:px-8">
+        <!-- Judul halaman di baris sendiri, tanpa tombol atau navigasi (keputusan klien 2026-11-10). Aksi halaman ada di
+             ujung kanan toolbar daftar (PageIntro), seperti toolbar tabel IBM Carbon. Halaman dengan sambutan sendiri
+             (Beranda, meta.hideTitle) menyimpan judulnya hanya untuk pembaca layar. -->
+        <h1
+          class="mb-4 text-2xl font-extrabold leading-tight wrap-anywhere md:text-[1.75rem]"
+          :class="{ 'sr-only': route.meta.hideTitle }"
+        >
+          {{ title }}
+        </h1>
         <slot />
       </main>
     </div>

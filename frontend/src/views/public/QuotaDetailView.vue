@@ -300,7 +300,7 @@ async function shareLink() {
           </template>
           <RouterLink
             :to="{ name: 'beranda-publik', hash: '#alur' }"
-            class="inline-flex min-h-11 items-center text-sm text-tautan underline-offset-2 hover:underline"
+            :class="['self-start', buttonClasses('text', { compact: true })]"
           >
             Lihat alur pendaftaran
           </RouterLink>
@@ -322,7 +322,7 @@ async function shareLink() {
               :href="owner.mapsUrl"
               target="_blank"
               rel="noopener"
-              class="inline-flex min-h-11 items-center text-sm text-tautan underline underline-offset-2"
+              :class="['self-start', buttonClasses('text', { compact: true })]"
             >Buka di Google Maps</a>
           </div>
         </aside>

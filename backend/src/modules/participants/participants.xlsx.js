@@ -82,6 +82,8 @@ const BASE = [
   { header: 'Area workshop', width: 22, value: (p) => p.workshop?.name },
   { header: 'Divisi', width: 22, value: (p) => p.division?.name },
 ];
+// Kolom setiap kategori HANYA kolom sheet DATA DIRI PKL klien, dengan nama yang sama (kesepakatan klien 2026-11-10).
+// Tanggal lahir DD-MM-YYYY dan nomor HP diawali 08 mengikuti template BPJS klien; judul kolomnya tetap nama di sheet.
 export const DATA_DIRI = {
   'uang-saku': {
     label: 'Uang saku',
@@ -89,39 +91,34 @@ export const DATA_DIRI = {
       { header: 'No rekening', width: 19, value: (p) => p.noRekening },
       { header: 'Bank', width: 18, value: (p) => p.bankName },
       { header: 'A.n', width: 26, value: (p) => p.namaPemilikRekening },
-      { header: 'Pemilik rekening', width: 14, value: (p) => OWNER[p.hubunganPemilik] ?? null },
-      { header: 'Pilihan uang saku', width: 18, value: (p) => (p.butuhUangSaku === true ? 'Membutuhkan' : p.butuhUangSaku === false ? 'Tidak membutuhkan' : null) },
     ],
   },
   bpjs: {
     label: 'BPJS',
     columns: [
       { header: 'NIK', width: 19, value: (p) => p.nik },
-      { header: 'Nama sesuai KTP/KK', width: 28, value: (p) => p.namaKtp },
-      { header: 'Tanggal lahir (DD-MM-YYYY)', width: 14, value: (p) => dmy(p.tanggalLahir) },
-      { header: 'Nomor HP (08)', width: 15, value: (p) => phone08(p.phone) },
+      { header: 'Nama (sesuai KTP/KK)', width: 28, value: (p) => p.namaKtp },
+      { header: 'Tanggal lahir', width: 14, value: (p) => dmy(p.tanggalLahir) },
+      { header: 'Nomor HP', width: 15, value: (p) => phone08(p.phone) },
       { header: 'Email', width: 28, value: (p) => p.email },
-      { header: 'BPJS', width: 16, value: (p) => p.statusBpjs },
     ],
   },
   sertifikat: {
     label: 'Identitas sertifikat',
     columns: [
       { header: 'NISN', width: 14, value: (p) => p.nisnNim },
-      { header: 'Jurusan', width: 24, value: (p) => p.major?.name },
-      { header: 'Tempat lahir', width: 16, value: (p) => p.tempatLahir },
-      { header: 'Tanggal lahir', width: 13, value: (p) => p.tanggalLahir },
+      { header: 'Tanggal lahir', width: 14, value: (p) => dmy(p.tanggalLahir) },
     ],
   },
   dokumen: {
     label: 'Dokumen dan kontak',
     columns: [
       { header: 'Kartu pelajar', width: 18, value: documentStatus('kartu_pelajar') },
-      { header: 'KK', width: 18, value: documentStatus('kk') },
+      { header: 'Kartu keluarga (KK)', width: 20, value: documentStatus('kk') },
       { header: 'KTP', width: 18, value: documentStatus('ktp') },
-      { header: 'BPJS TK', width: 18, value: documentStatus('bpjs_tk') },
+      { header: 'BPJS Ketenagakerjaan', width: 22, value: documentStatus('bpjs_tk') },
       { header: 'Alamat', width: 36, value: (p) => p.alamat },
-      { header: 'Nomor HP orang tua', width: 15, value: (p) => p.phoneWali },
+      { header: 'Nomor HP ortu', width: 15, value: (p) => p.phoneWali },
     ],
   },
 };

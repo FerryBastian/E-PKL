@@ -10,6 +10,7 @@ import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
 import { useToastStore } from '../../stores/toast';
 import AspectListEditor from './AspectListEditor.vue';
+import { segmentedGroup, segmentedItem } from '../../components/button-classes';
 
 // Kompetensi penilaian akhir per divisi dan per workshop (review klien butir 11). Akun Divisi mengatur divisinya sendiri;
 // HRD dan admin memilih divisi. Disederhanakan 2026-11-10 atas permintaan klien: satu tab untuk divisi dan satu tab per
@@ -209,7 +210,7 @@ async function save() {
           v-if="tabs.length > 1"
           role="tablist"
           aria-label="Divisi dan workshop"
-          class="flex gap-1 overflow-x-auto border-b border-garis"
+          :class="segmentedGroup"
         >
           <button
             v-for="t in tabs"
@@ -220,8 +221,7 @@ async function save() {
             :aria-selected="tab === t.key ? 'true' : 'false'"
             aria-controls="panel-kompetensi"
             :tabindex="tab === t.key ? 0 : -1"
-            class="-mb-px inline-flex h-11 shrink-0 items-center border-b-2 px-3 text-sm font-medium"
-            :class="tab === t.key ? 'border-tautan text-tautan' : 'border-transparent text-teks-lembut hover:text-teks'"
+            :class="segmentedItem(tab === t.key)"
             @click="tab = t.key"
             @keydown="onTabKey"
           >
