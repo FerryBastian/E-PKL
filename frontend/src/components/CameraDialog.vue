@@ -96,7 +96,7 @@ function pickFile() {
   <BaseDialog
     v-model:open="open"
     :title="title"
-    size="lg"
+    size="media"
   >
     <div class="flex flex-col gap-3">
       <InlineAlert

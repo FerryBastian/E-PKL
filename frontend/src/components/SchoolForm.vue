@@ -65,33 +65,36 @@ defineExpose({ saving, dirty });
     >
       {{ formError }}
     </InlineAlert>
-    <BaseField
-      v-slot="field"
-      label="Nama sekolah atau kampus"
-      :error="errors.name"
-    >
-      <TextInput
-        :id="field.id"
-        v-model="form.name"
-        autocomplete="off"
-        :invalid="field.invalid"
-        :described-by="field.describedBy"
-      />
-    </BaseField>
-    <BaseField
-      v-slot="field"
-      label="Jenis"
-      :error="errors.type"
-    >
-      <SelectInput
-        :id="field.id"
-        v-model="form.type"
-        :options="typeOptions"
-        class="md:w-60"
-        :invalid="field.invalid"
-        :described-by="field.describedBy"
-      />
-    </BaseField>
+    <!-- Wadah ≥768px (dialog Tambah sekolah): isian pendek berdampingan supaya formulir tidak perlu digulir. -->
+    <div class="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_15rem]">
+      <BaseField
+        v-slot="field"
+        label="Nama sekolah atau kampus"
+        :error="errors.name"
+      >
+        <TextInput
+          :id="field.id"
+          v-model="form.name"
+          autocomplete="off"
+          :invalid="field.invalid"
+          :described-by="field.describedBy"
+        />
+      </BaseField>
+      <BaseField
+        v-slot="field"
+        label="Jenis"
+        :error="errors.type"
+      >
+        <SelectInput
+          :id="field.id"
+          v-model="form.type"
+          :options="typeOptions"
+          class="md:w-60 @3xl:w-full"
+          :invalid="field.invalid"
+          :described-by="field.describedBy"
+        />
+      </BaseField>
+    </div>
     <BaseField
       v-slot="field"
       label="Alamat"
@@ -106,7 +109,7 @@ defineExpose({ saving, dirty });
         :described-by="field.describedBy"
       />
     </BaseField>
-    <div class="grid gap-4 @lg:grid-cols-2">
+    <div class="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">
       <BaseField
         v-slot="field"
         label="Nama kontak"
@@ -137,23 +140,24 @@ defineExpose({ saving, dirty });
           :described-by="field.describedBy"
         />
       </BaseField>
+      <BaseField
+        v-slot="field"
+        class="@lg:col-span-2 @3xl:col-span-1"
+        label="Email kontak"
+        optional
+        :error="errors.contactEmail"
+      >
+        <TextInput
+          :id="field.id"
+          v-model="form.contactEmail"
+          type="email"
+          inputmode="email"
+          autocomplete="off"
+          :invalid="field.invalid"
+          :described-by="field.describedBy"
+        />
+      </BaseField>
     </div>
-    <BaseField
-      v-slot="field"
-      label="Email kontak"
-      optional
-      :error="errors.contactEmail"
-    >
-      <TextInput
-        :id="field.id"
-        v-model="form.contactEmail"
-        type="email"
-        inputmode="email"
-        autocomplete="off"
-        :invalid="field.invalid"
-        :described-by="field.describedBy"
-      />
-    </BaseField>
     <div
       v-if="showActions"
       class="mt-2 flex md:justify-end"

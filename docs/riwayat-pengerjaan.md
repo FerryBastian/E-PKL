@@ -30,6 +30,29 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-10: Formulir di modal dilebarkan dan disusun berdampingan supaya tidak perlu digulir
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna. Modal yang isiannya banyak harus digulir dulu sebelum sampai ke tombol simpan. Pengguna memilih modal formulir dilebarkan ke 1024px dengan isian dua kolom, dan modal penilaian dengan dua kelompok nilai berdampingan. Keputusan ini mengubah aturan DESIGN.md (formulir 768px satu kolom), jadi DESIGN.md ikut diperbarui.
+
+**Perubahan:**
+
+- `frontend/src/components/BaseDialog.vue`: ukuran `lg` menjadi 1024px mulai layar 1024px (768px di 768–1023px). Ukuran baru `media` (tetap 768px) untuk kamera.
+- `frontend/src/components/CameraDialog.vue`: memakai ukuran `media`.
+- `frontend/src/views/penilaian/EvaluationDetailView.vue`: saat Divisi mengisi, formulir selebar modal. Kompetensi dan unsur kepribadian berdampingan mulai 1024px, catatan di kiri bawah, nilai akhir dan tombol kirim di kanan bawah, kartu sertifikat turun ke bawah formulir. Kotak nilai di samping labelnya di semua lebar (HP: tinggi isi 1804px menjadi 1516px).
+- `frontend/src/views/kebutuhan/RequestFormDialog.vue`: bagian Penempatan dan Jurusan dan persyaratan berdampingan mulai 1024px.
+- `frontend/src/components/SchoolApplicationDialog.vue`: kuota dan pemohon berdampingan di atas, daftar siswa selebar dialog di bawah; data tiap siswa tiga kolom mulai 1024px. Urutan bagian di semua lebar menjadi Kuota, Pemohon, Siswa. Label "Nomor HP atau WhatsApp pemohon" dipendekkan menjadi "HP atau WhatsApp pemohon" supaya sebaris.
+- `frontend/src/views/rolling/PlacementChangesView.vue`: dua pilihan jenis usulan berdampingan; divisi, workshop, dan tanggal sebaris mulai 1024px.
+- `frontend/src/views/penilaian/AspectSettingsDialog.vue`: divisi dengan kompetensi keahlian, dan kompetensi divisi dengan kompetensi workshop, berdampingan mulai 1024px.
+- `frontend/src/components/SchoolForm.vue`: di wadah ≥768px (dialog Tambah sekolah) nama dengan jenis sebaris, dan tiga isian kontak sebaris.
+- `frontend/src/views/admin/UsersView.vue`: dialog Tambah/Ubah pengguna naik ke ukuran `lg` dengan isian dua kolom.
+- `docs/DESIGN.md`: aturan ukuran dialog dan susunan formulir di dialog diperbarui.
+
+**Verifikasi:** `npx eslint src`: bersih. `npx vitest run`: 52 berkas, 364 tes lulus. Diukur di browser (Playwright, layar 1920×960, tinggi isi dibanding tinggi area isi modal): Kebutuhan PKL 716/716, rolling 480/480, Tambah pengguna 312/312, Aspek penilaian 516/516, Tambah sekolah 346/346, penilaian Divisi seluruh formulir sampai tombol kirim terlihat, Daftarkan siswa dengan satu siswa 1080 menjadi 863/790. Tanpa gulir menyamping di 390px, 900px, dan 1366px.
+
+**Catatan:** Daftarkan siswa masih menyisakan gulir sekitar 70px untuk satu siswa dan bertambah per siswa. Di laptop 1366×657 formulir panjang tetap perlu digulir karena tinggi layarnya. Dialog kecil (512px) yang isinya sudah pendek tidak diubah.
+
 ## 2026-11-10: Modal penilaian tertutup setelah nilai terkirim ke HRD
 
 **Ruang lingkup:** frontend

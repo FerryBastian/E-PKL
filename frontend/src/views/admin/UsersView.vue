@@ -335,6 +335,7 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
 
     <BaseDialog
       v-model:open="dialog"
+      size="lg"
       :title="editing ? `Ubah akun ${editing.name}` : 'Tambah pengguna'"
     >
       <form
@@ -348,98 +349,100 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
         >
           {{ formError }}
         </InlineAlert>
-        <BaseField
-          v-slot="field"
-          label="Nama"
-          :error="errors.name"
-        >
-          <TextInput
-            :id="field.id"
-            v-model="form.name"
-            autocomplete="off"
-            :invalid="field.invalid"
-            :described-by="field.describedBy"
-          />
-        </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Email"
-          :hint="editing ? 'Email tidak bisa diubah.' : 'Tautan untuk membuat kata sandi dikirim ke email ini.'"
-          :error="errors.email"
-        >
-          <TextInput
-            :id="field.id"
-            v-model="form.email"
-            type="email"
-            autocomplete="off"
-            :disabled="Boolean(editing)"
-            :invalid="field.invalid"
-            :described-by="field.describedBy"
-          />
-        </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Nomor HP"
-          optional
-          hint="Pemberitahuan WhatsApp dikirim ke nomor ini, mendampingi email."
-          :error="errors.phone"
-        >
-          <TextInput
-            :id="field.id"
-            v-model="form.phone"
-            type="tel"
-            inputmode="tel"
-            autocomplete="off"
-            :invalid="field.invalid"
-            :described-by="field.describedBy"
-          />
-        </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Peran"
-          :hint="isSelf ? 'Peran akun Anda sendiri tidak bisa diubah.' : isApplicant ? 'Peran akun pemohon tidak bisa diubah karena pengajuannya tertaut ke akun ini.' : ['hrd', 'divisi'].includes(form.role) && !editing ? `Akun ${form.role === 'hrd' ? 'HRD' : 'Divisi'} dibuat untuk ${auth.activeCompany?.namaSingkat ?? 'perusahaan aktif'}.` : ''"
-          :error="errors.role"
-        >
-          <SelectInput
-            :id="field.id"
-            v-model="form.role"
-            :options="isApplicant ? roleOptions : staffRoleOptions"
-            :disabled="isSelf || isApplicant"
-            :invalid="field.invalid"
-            :described-by="field.describedBy"
-          />
-        </BaseField>
-        <BaseField
-          v-if="form.role === 'divisi'"
-          v-slot="field"
-          label="Divisi"
-          :error="errors.divisionId"
-        >
-          <SelectInput
-            :id="field.id"
-            v-model="form.divisionId"
-            :options="divisions"
-            placeholder="Pilih divisi"
-            :invalid="field.invalid"
-            :described-by="field.describedBy"
-          />
-        </BaseField>
-        <BaseField
-          v-if="form.role === 'divisi' && form.divisionId"
-          v-slot="field"
-          label="Workshop"
-          optional
-          hint="Workshop tempat PIC bekerja. Form kebutuhan PKL terisi otomatis dengan workshop ini."
-          :error="errors.workshopId"
-        >
-          <SelectInput
-            :id="field.id"
-            v-model="form.workshopId"
-            :options="[{ value: null, label: 'Tidak terikat workshop' }, ...divisionWorkshops]"
-            :invalid="field.invalid"
-            :described-by="field.describedBy"
-          />
-        </BaseField>
+        <div class="grid items-start gap-4 md:grid-cols-2">
+          <BaseField
+            v-slot="field"
+            label="Nama"
+            :error="errors.name"
+          >
+            <TextInput
+              :id="field.id"
+              v-model="form.name"
+              autocomplete="off"
+              :invalid="field.invalid"
+              :described-by="field.describedBy"
+            />
+          </BaseField>
+          <BaseField
+            v-slot="field"
+            label="Email"
+            :hint="editing ? 'Email tidak bisa diubah.' : 'Tautan untuk membuat kata sandi dikirim ke email ini.'"
+            :error="errors.email"
+          >
+            <TextInput
+              :id="field.id"
+              v-model="form.email"
+              type="email"
+              autocomplete="off"
+              :disabled="Boolean(editing)"
+              :invalid="field.invalid"
+              :described-by="field.describedBy"
+            />
+          </BaseField>
+          <BaseField
+            v-slot="field"
+            label="Nomor HP"
+            optional
+            hint="Pemberitahuan WhatsApp dikirim ke nomor ini, mendampingi email."
+            :error="errors.phone"
+          >
+            <TextInput
+              :id="field.id"
+              v-model="form.phone"
+              type="tel"
+              inputmode="tel"
+              autocomplete="off"
+              :invalid="field.invalid"
+              :described-by="field.describedBy"
+            />
+          </BaseField>
+          <BaseField
+            v-slot="field"
+            label="Peran"
+            :hint="isSelf ? 'Peran akun Anda sendiri tidak bisa diubah.' : isApplicant ? 'Peran akun pemohon tidak bisa diubah karena pengajuannya tertaut ke akun ini.' : ['hrd', 'divisi'].includes(form.role) && !editing ? `Akun ${form.role === 'hrd' ? 'HRD' : 'Divisi'} dibuat untuk ${auth.activeCompany?.namaSingkat ?? 'perusahaan aktif'}.` : ''"
+            :error="errors.role"
+          >
+            <SelectInput
+              :id="field.id"
+              v-model="form.role"
+              :options="isApplicant ? roleOptions : staffRoleOptions"
+              :disabled="isSelf || isApplicant"
+              :invalid="field.invalid"
+              :described-by="field.describedBy"
+            />
+          </BaseField>
+          <BaseField
+            v-if="form.role === 'divisi'"
+            v-slot="field"
+            label="Divisi"
+            :error="errors.divisionId"
+          >
+            <SelectInput
+              :id="field.id"
+              v-model="form.divisionId"
+              :options="divisions"
+              placeholder="Pilih divisi"
+              :invalid="field.invalid"
+              :described-by="field.describedBy"
+            />
+          </BaseField>
+          <BaseField
+            v-if="form.role === 'divisi' && form.divisionId"
+            v-slot="field"
+            label="Workshop"
+            optional
+            hint="Workshop tempat PIC bekerja. Form kebutuhan PKL terisi otomatis dengan workshop ini."
+            :error="errors.workshopId"
+          >
+            <SelectInput
+              :id="field.id"
+              v-model="form.workshopId"
+              :options="[{ value: null, label: 'Tidak terikat workshop' }, ...divisionWorkshops]"
+              :invalid="field.invalid"
+              :described-by="field.describedBy"
+            />
+          </BaseField>
+        </div>
         <fieldset
           v-if="editing && !isSelf"
           class="flex flex-col gap-1"

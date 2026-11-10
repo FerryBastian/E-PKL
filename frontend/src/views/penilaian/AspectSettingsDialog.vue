@@ -117,7 +117,7 @@ async function save() {
       novalidate
       @submit.prevent="save"
     >
-      <p class="text-base text-teks">
+      <p class="max-w-prose text-base text-teks">
         Kompetensi di sini menjadi tabel Kompetensi/sub kompetensi di daftar nilai sertifikat. Urutan yang berlaku: workshop, lalu divisi, lalu kompetensi umum di Pengaturan. Unsur kepribadian sama untuk semua divisi dan diatur di Pengaturan. Nilai yang sudah diisi tidak berubah.
       </p>
       <InlineAlert
@@ -126,19 +126,21 @@ async function save() {
       >
         {{ error }}
       </InlineAlert>
-      <BaseField
-        v-slot="field"
-        label="Divisi"
-      >
-        <FilterCombobox
-          :id="field.id"
-          v-model="divisionId"
-          :options="options"
-          noun="divisi"
-        />
-      </BaseField>
-      <template v-if="division">
+      <!-- Mulai 1024px isian berpasangan: divisi dengan judul kompetensinya, kompetensi divisi dengan kompetensi workshop. -->
+      <div class="grid gap-5 lg:grid-cols-2 lg:gap-x-8">
         <BaseField
+          v-slot="field"
+          label="Divisi"
+        >
+          <FilterCombobox
+            :id="field.id"
+            v-model="divisionId"
+            :options="options"
+            noun="divisi"
+          />
+        </BaseField>
+        <BaseField
+          v-if="division"
           v-slot="field"
           label="Kompetensi keahlian"
           optional
@@ -150,6 +152,11 @@ async function save() {
             :described-by="field.describedBy"
           />
         </BaseField>
+      </div>
+      <div
+        v-if="division"
+        class="grid items-start gap-5 lg:grid-cols-2 lg:gap-x-8"
+      >
         <BaseField
           v-slot="field"
           :label="`Kompetensi divisi ${division.name}`"
@@ -210,7 +217,7 @@ async function save() {
             </div>
           </details>
         </section>
-      </template>
+      </div>
     </form>
     <template #footer>
       <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">

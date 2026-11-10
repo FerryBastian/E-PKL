@@ -154,66 +154,139 @@ async function submit() {
         {{ formError }}
       </InlineAlert>
 
-      <section class="flex flex-col gap-4">
-        <h3 class="text-lg font-semibold">
-          Kuota dan instansi
-        </h3>
-        <BaseField
-          id="a-kuota"
-          v-slot="field"
-          label="Kuota yang dipilih"
-          :error="errors.requestId"
-        >
-          <SelectInput
-            :id="field.id"
-            v-model="form.requestId"
-            :options="quotaOptions"
-            placeholder="Pilih kuota"
-            :invalid="field.invalid"
-            :described-by="field.describedBy"
-          />
-        </BaseField>
-        <dl
-          v-if="selected"
-          class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[9rem_1fr]"
-        >
-          <dt class="text-teks-lembut">
-            Periode PKL
-          </dt>
-          <dd class="tabular-nums text-teks">
-            {{ formatPeriod(selected.periodeMulai, selected.periodeSelesai) }}
-          </dd>
-          <dt class="text-teks-lembut">
-            Daftar sampai
-          </dt>
-          <dd class="tabular-nums text-teks">
-            {{ formatDateLong(selected.batasPendaftaran) }}
-          </dd>
-          <dt class="text-teks-lembut">
-            Sisa kuota
-          </dt>
-          <dd class="tabular-nums text-teks">
-            {{ selected.sisa }} dari {{ selected.jumlah }}. Jumlah siswa yang diajukan boleh lebih banyak; HRD menyeleksi.
-          </dd>
-        </dl>
-        <div
-          v-if="quotas.school"
-          class="flex flex-col gap-2"
-        >
-          <p class="text-sm text-teks-lembut">
-            Instansi pemohon
+      <!-- Mulai 1024px kuota dan pemohon berdampingan; daftar siswa yang bisa bertambah ada di bawah selebar dialog. -->
+      <div class="grid gap-8 lg:grid-cols-2">
+        <section class="flex flex-col gap-4">
+          <h3 class="text-lg font-semibold">
+            Kuota dan instansi
+          </h3>
+          <div class="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-1 lg:gap-4">
+            <div class="flex flex-col gap-4">
+              <BaseField
+                id="a-kuota"
+                v-slot="field"
+                label="Kuota yang dipilih"
+                :error="errors.requestId"
+              >
+                <SelectInput
+                  :id="field.id"
+                  v-model="form.requestId"
+                  :options="quotaOptions"
+                  placeholder="Pilih kuota"
+                  :invalid="field.invalid"
+                  :described-by="field.describedBy"
+                />
+              </BaseField>
+              <dl
+                v-if="selected"
+                class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[9rem_1fr]"
+              >
+                <dt class="text-teks-lembut">
+                  Periode PKL
+                </dt>
+                <dd class="tabular-nums text-teks">
+                  {{ formatPeriod(selected.periodeMulai, selected.periodeSelesai) }}
+                </dd>
+                <dt class="text-teks-lembut">
+                  Daftar sampai
+                </dt>
+                <dd class="tabular-nums text-teks">
+                  {{ formatDateLong(selected.batasPendaftaran) }}
+                </dd>
+                <dt class="text-teks-lembut">
+                  Sisa kuota
+                </dt>
+                <dd class="tabular-nums text-teks">
+                  {{ selected.sisa }} dari {{ selected.jumlah }}. Jumlah siswa yang diajukan boleh lebih banyak; HRD menyeleksi.
+                </dd>
+              </dl>
+            </div>
+            <div
+              v-if="quotas.school"
+              class="flex flex-col gap-2"
+            >
+              <p class="text-sm text-teks-lembut">
+                Instansi pemohon
+              </p>
+              <p class="text-base font-medium text-teks">
+                {{ [quotas.school.name, quotas.school.city].filter(Boolean).join(', ') }}
+              </p>
+              <InlineAlert
+                v-if="!quotas.school.mouAktif"
+                tone="info"
+              >
+                Instansi Anda belum memiliki MOU aktif dengan perusahaan. Pengajuan tetap diterima; HRD menghubungi instansi untuk menyelesaikan MOU sebelum menerima peserta.
+              </InlineAlert>
+            </div>
+          </div>
+        </section>
+        <section class="flex flex-col gap-4 border-t border-garis pt-8 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
+          <h3 class="text-lg font-semibold">
+            Pemohon dan surat pengajuan
+          </h3>
+          <div class="grid gap-4 md:grid-cols-2">
+            <BaseField
+              id="a-nama"
+              v-slot="field"
+              label="Nama pemohon"
+              :error="errors.contactName"
+            >
+              <TextInput
+                :id="field.id"
+                v-model="form.contactName"
+                autocomplete="name"
+                :invalid="field.invalid"
+                :described-by="field.describedBy"
+              />
+            </BaseField>
+            <BaseField
+              id="a-hp"
+              v-slot="field"
+              label="HP atau WhatsApp pemohon"
+              :error="errors.contactPhone"
+            >
+              <TextInput
+                :id="field.id"
+                v-model="form.contactPhone"
+                type="tel"
+                inputmode="tel"
+                autocomplete="tel"
+                :invalid="field.invalid"
+                :described-by="field.describedBy"
+              />
+            </BaseField>
+            <BaseField
+              id="a-email"
+              v-slot="field"
+              class="md:col-span-2"
+              label="Email pemohon"
+              hint="Bukti penerimaan pengajuan dikirim ke email ini."
+              :error="errors.contactEmail"
+            >
+              <TextInput
+                :id="field.id"
+                v-model="form.contactEmail"
+                type="email"
+                inputmode="email"
+                autocomplete="email"
+                :invalid="field.invalid"
+                :described-by="field.describedBy"
+              />
+            </BaseField>
+          </div>
+          <p class="max-w-prose text-sm text-teks-lembut">
+            Unggah surat bertanda tangan pihak sekolah atau kampus. HRD menilai keabsahan pengajuan dari surat ini.
           </p>
-          <p class="text-base font-medium text-teks">
-            {{ [quotas.school.name, quotas.school.city].filter(Boolean).join(', ') }}
-          </p>
-          <InlineAlert
-            v-if="!quotas.school.mouAktif"
-            tone="info"
-          >
-            Instansi Anda belum memiliki MOU aktif dengan perusahaan. Pengajuan tetap diterima; HRD menghubungi instansi untuk menyelesaikan MOU sebelum menerima peserta.
-          </InlineAlert>
-        </div>
-      </section>
+          <div id="a-surat">
+            <FileField
+              v-model="form.suratFileId"
+              label="Surat pengajuan resmi dari sekolah"
+              category="surat_pengajuan"
+              :error="errors.suratFileId"
+            />
+          </div>
+        </section>
+      </div>
 
       <section
         id="a-siswa"
@@ -248,7 +321,7 @@ async function submit() {
               Hapus
             </BaseButton>
           </div>
-          <div class="grid gap-4 md:grid-cols-2">
+          <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <BaseField
               :id="`s-${i}-nama`"
               v-slot="field"
@@ -310,24 +383,25 @@ async function submit() {
                 :described-by="field.describedBy"
               />
             </BaseField>
+            <BaseField
+              :id="`s-${i}-email`"
+              v-slot="field"
+              class="md:col-span-2"
+              label="Email aktif siswa"
+              hint="Undangan interview dan tautan cek status dikirim ke email ini."
+              :error="errors[`students.${i}.email`]"
+            >
+              <TextInput
+                :id="field.id"
+                v-model="student.email"
+                type="email"
+                inputmode="email"
+                autocomplete="off"
+                :invalid="field.invalid"
+                :described-by="field.describedBy"
+              />
+            </BaseField>
           </div>
-          <BaseField
-            :id="`s-${i}-email`"
-            v-slot="field"
-            label="Email aktif siswa"
-            hint="Undangan interview dan tautan cek status dikirim ke email ini."
-            :error="errors[`students.${i}.email`]"
-          >
-            <TextInput
-              :id="field.id"
-              v-model="student.email"
-              type="email"
-              inputmode="email"
-              autocomplete="off"
-              :invalid="field.invalid"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
         </fieldset>
         <BaseButton
           variant="secondary"
@@ -336,72 +410,6 @@ async function submit() {
         >
           Tambah siswa
         </BaseButton>
-      </section>
-
-      <section class="flex flex-col gap-4 border-t border-garis pt-8">
-        <h3 class="text-lg font-semibold">
-          Pemohon dan surat pengajuan
-        </h3>
-        <div class="grid gap-4 md:grid-cols-2">
-          <BaseField
-            id="a-nama"
-            v-slot="field"
-            label="Nama pemohon"
-            :error="errors.contactName"
-          >
-            <TextInput
-              :id="field.id"
-              v-model="form.contactName"
-              autocomplete="name"
-              :invalid="field.invalid"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
-          <BaseField
-            id="a-hp"
-            v-slot="field"
-            label="Nomor HP atau WhatsApp pemohon"
-            :error="errors.contactPhone"
-          >
-            <TextInput
-              :id="field.id"
-              v-model="form.contactPhone"
-              type="tel"
-              inputmode="tel"
-              autocomplete="tel"
-              :invalid="field.invalid"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
-        </div>
-        <BaseField
-          id="a-email"
-          v-slot="field"
-          label="Email pemohon"
-          hint="Bukti penerimaan pengajuan dikirim ke email ini."
-          :error="errors.contactEmail"
-        >
-          <TextInput
-            :id="field.id"
-            v-model="form.contactEmail"
-            type="email"
-            inputmode="email"
-            autocomplete="email"
-            :invalid="field.invalid"
-            :described-by="field.describedBy"
-          />
-        </BaseField>
-        <p class="max-w-prose text-sm text-teks-lembut">
-          Unggah surat bertanda tangan pihak sekolah atau kampus. HRD menilai keabsahan pengajuan dari surat ini.
-        </p>
-        <div id="a-surat">
-          <FileField
-            v-model="form.suratFileId"
-            label="Surat pengajuan resmi dari sekolah"
-            category="surat_pengajuan"
-            :error="errors.suratFileId"
-          />
-        </div>
       </section>
     </form>
 

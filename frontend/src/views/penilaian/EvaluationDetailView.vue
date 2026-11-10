@@ -200,7 +200,11 @@ const files = useFilePreviewStore();
       Penilaian dibuka {{ p.hariSebelumSelesai }} hari sebelum tanggal selesai PKL.
     </InlineAlert>
 
-    <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
+    <!-- Saat Divisi mengisi, formulir memakai selebar modal dan kartu sertifikat turun ke bawahnya. -->
+    <div
+      class="grid items-start gap-4 lg:gap-6"
+      :class="{ 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]': !canEdit }"
+    >
       <!-- Form nilai untuk Divisi; ringkasan nilai untuk yang lain. -->
       <section
         aria-labelledby="judul-nilai-akhir"
@@ -227,75 +231,84 @@ const files = useFilePreviewStore();
           novalidate
           @submit.prevent="submit"
         >
-          <fieldset
-            v-for="(g, gi) in groups"
-            :key="g.key"
-            class="flex flex-col gap-3"
-          >
-            <legend class="mb-1 flex w-full flex-wrap items-baseline justify-between gap-x-3 text-sm font-semibold text-teks">
-              {{ g.label }}
-              <span
-                v-if="g.key === 'kompetensi' && p.kompetensiKeahlian"
-                class="font-normal text-teks-lembut"
-              >Kompetensi keahlian: {{ p.kompetensiKeahlian }}</span>
-            </legend>
-            <div
-              v-for="(nama, i) in g.names"
-              :key="nama"
-              class="grid items-start gap-2 sm:grid-cols-[1fr_8rem] sm:items-center"
+          <!-- Mulai 1024px kedua kelompok berdampingan, seperti dua tabel di daftar nilai sertifikat. -->
+          <div class="grid gap-6 lg:grid-cols-2 lg:gap-8">
+            <fieldset
+              v-for="(g, gi) in groups"
+              :key="g.key"
+              class="flex min-w-0 flex-col gap-3"
             >
-              <label
-                :for="`nilai-${g.key}-${i}`"
-                class="text-base text-teks"
-              >{{ nama }}</label>
-              <div>
-                <TextInput
-                  :id="`nilai-${g.key}-${i}`"
-                  v-model="form.nilai[fieldKey(g.key, nama)]"
-                  type="number"
-                  inputmode="numeric"
-                  min="0"
-                  max="100"
-                  class="text-right tabular-nums"
-                  :invalid="Boolean(aspectError(offsetOf(gi) + i))"
-                />
-                <p
-                  v-if="aspectError(offsetOf(gi) + i)"
-                  class="mt-1 text-sm text-bahaya"
-                >
-                  {{ aspectError(offsetOf(gi) + i) }}
-                </p>
+              <legend class="mb-1 flex w-full flex-wrap items-baseline justify-between gap-x-3 text-sm font-semibold text-teks">
+                {{ g.label }}
+                <span
+                  v-if="g.key === 'kompetensi' && p.kompetensiKeahlian"
+                  class="font-normal text-teks-lembut"
+                >Kompetensi keahlian: {{ p.kompetensiKeahlian }}</span>
+              </legend>
+              <div
+                v-for="(nama, i) in g.names"
+                :key="nama"
+                class="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]"
+              >
+                <label
+                  :for="`nilai-${g.key}-${i}`"
+                  class="text-base text-teks"
+                >{{ nama }}</label>
+                <div>
+                  <TextInput
+                    :id="`nilai-${g.key}-${i}`"
+                    v-model="form.nilai[fieldKey(g.key, nama)]"
+                    type="number"
+                    inputmode="numeric"
+                    min="0"
+                    max="100"
+                    class="text-right tabular-nums"
+                    :invalid="Boolean(aspectError(offsetOf(gi) + i))"
+                  />
+                  <p
+                    v-if="aspectError(offsetOf(gi) + i)"
+                    class="mt-1 text-sm text-bahaya"
+                  >
+                    {{ aspectError(offsetOf(gi) + i) }}
+                  </p>
+                </div>
               </div>
-            </div>
-            <p class="flex justify-between gap-3 border-t border-garis pt-2 text-sm text-teks-lembut">
-              Rata-rata {{ g.label.toLowerCase() }}
-              <span class="font-semibold tabular-nums text-teks">{{ groupAverage(g) === null ? '–' : Math.round(groupAverage(g)) }}</span>
-            </p>
-          </fieldset>
-          <div class="flex items-baseline justify-between gap-3 rounded-md bg-permukaan-2 px-4 py-3">
-            <span class="text-sm text-teks-lembut">Nilai akhir (rata-rata kedua kelompok)</span>
-            <span class="text-2xl font-semibold tabular-nums">{{ average ?? '–' }}</span>
+              <p class="mt-auto flex justify-between gap-3 border-t border-garis pt-2 text-sm text-teks-lembut">
+                Rata-rata {{ g.label.toLowerCase() }}
+                <span class="font-semibold tabular-nums text-teks">{{ groupAverage(g) === null ? '–' : Math.round(groupAverage(g)) }}</span>
+              </p>
+            </fieldset>
           </div>
-          <BaseField
-            v-slot="field"
-            label="Catatan untuk HRD"
-            optional
-          >
-            <TextArea
-              :id="field.id"
-              v-model="form.catatan"
-              :rows="3"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
-          <BaseButton
-            type="submit"
-            class="self-end"
-            :loading="busy === 'submit'"
-            loading-text="Mengirim…"
-          >
-            {{ ev ? 'Simpan dan kirim ulang ke HRD' : 'Kirim ke HRD' }}
-          </BaseButton>
+          <!-- Mulai 1024px catatan di kiri, nilai akhir dan tombol kirim di kanan. -->
+          <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:gap-8">
+            <BaseField
+              v-slot="field"
+              class="lg:flex-1"
+              label="Catatan untuk HRD"
+              optional
+            >
+              <TextArea
+                :id="field.id"
+                v-model="form.catatan"
+                :rows="3"
+                :described-by="field.describedBy"
+              />
+            </BaseField>
+            <div class="flex flex-col gap-4 lg:w-[calc(50%-1rem)]">
+              <div class="flex items-baseline justify-between gap-3 rounded-md bg-permukaan-2 px-4 py-3">
+                <span class="text-sm text-teks-lembut">Nilai akhir (rata-rata kedua kelompok)</span>
+                <span class="text-2xl font-semibold tabular-nums">{{ average ?? '–' }}</span>
+              </div>
+              <BaseButton
+                type="submit"
+                class="self-end"
+                :loading="busy === 'submit'"
+                loading-text="Mengirim…"
+              >
+                {{ ev ? 'Simpan dan kirim ulang ke HRD' : 'Kirim ke HRD' }}
+              </BaseButton>
+            </div>
+          </div>
         </form>
         <div
           v-else-if="ev"

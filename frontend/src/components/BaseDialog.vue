@@ -5,12 +5,14 @@ import AppIcon from './AppIcon';
 import BaseButton from './BaseButton.vue';
 
 // <dialog> bawaan browser: fokus terkunci di dalam dialog dan Escape menutup tanpa kode tambahan.
-// `size="lg"` untuk formulir: lebar 768px, layar penuh di bawah 768px, isi digulir di antara judul dan footer.
+// `size="lg"` untuk formulir: lebar 768px, 1024px mulai layar 1024px supaya isian bisa berdampingan dan tidak perlu
+// digulir; layar penuh di bawah 768px, isi digulir di antara judul dan footer.
+// `size="media"` untuk kamera: lebar 768px di semua layar lebar, karena gambar tidak bertambah berguna bila dilebarkan.
 // `size="xl"` untuk detail data (DetailOutlet): lebar 1152px setinggi layar, latar isi `dasar` seperti halaman.
 // `dirty` menahan penutupan (Escape atau tombol tutup) sampai pengguna memastikan isiannya boleh dibuang.
 const props = defineProps({
   title: { type: String, required: true },
-  size: { type: String, default: 'md', validator: (v) => ['md', 'lg', 'xl'].includes(v) },
+  size: { type: String, default: 'md', validator: (v) => ['md', 'lg', 'media', 'xl'].includes(v) },
   dirty: { type: Boolean, default: false },
 });
 const open = defineModel('open', { type: Boolean, default: false });
@@ -64,7 +66,8 @@ function onClose() {
 const sizeClasses = {
   // Di HP dialog kecil menempel ke bawah layar, supaya tombolnya terjangkau jempol.
   md: 'max-w-lg epkl-lembar max-md:mb-0 max-md:mt-auto max-md:w-full max-md:max-w-none max-md:rounded-b-none',
-  lg: 'max-w-3xl max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none',
+  lg: 'max-w-3xl lg:max-w-5xl max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none',
+  media: 'max-w-3xl max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none',
   xl: 'max-w-6xl md:h-[calc(100dvh-4rem)] max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none',
 };
 </script>

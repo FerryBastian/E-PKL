@@ -326,7 +326,7 @@ async function submit() {
         >
           {{ formError }}
         </InlineAlert>
-        <fieldset class="flex flex-col gap-1">
+        <fieldset class="grid gap-1 lg:grid-cols-2 lg:gap-x-6">
           <legend class="mb-1.5 text-sm font-medium text-teks-lembut">
             Jenis usulan
           </legend>
@@ -371,7 +371,7 @@ async function submit() {
         >
           Periode PKL {{ formatDate(chosen.tanggalMasuk) }} sampai {{ formatDate(chosen.tanggalSelesai) }}.
         </p>
-        <div class="grid gap-4 md:grid-cols-2">
+        <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_12rem_12rem]">
           <BaseField
             v-if="!fixedTarget"
             id="f-divisi"
