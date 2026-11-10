@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getEvaluation, submitEvaluation } from '../../api/evaluations';
+import { CLOSE_DETAIL } from '../../lib/detail-modal';
 import { useAuthStore } from '../../stores/auth';
 import EvaluationDetailView from './EvaluationDetailView.vue';
 
@@ -16,11 +17,11 @@ const base = {
   sumberAspek: 'workshop', kompetensiKeahlian: 'CNC Operator', predikat: null,
 };
 
-async function open(role = 'divisi', data = base) {
+async function open(role = 'divisi', data = base, provide = {}) {
   setActivePinia(createPinia());
   useAuthStore().user = { id: 1, role, companies: [] };
   getEvaluation.mockResolvedValue(structuredClone(data));
-  const wrapper = mount(EvaluationDetailView, { global: { stubs: { RouterLink: true, BaseDialog: true } } });
+  const wrapper = mount(EvaluationDetailView, { global: { stubs: { RouterLink: true, BaseDialog: true }, provide } });
   await flushPromises();
   return wrapper;
 }
@@ -64,5 +65,32 @@ describe('formulir nilai dua kelompok seperti daftar nilai sertifikat', () => {
     const sections = wrapper.findAll('section[aria-label]').filter((s) => ['Kompetensi/sub kompetensi', 'Unsur kepribadian'].includes(s.attributes('aria-label')));
     expect(sections.map((s) => s.find('h4').text())).toEqual(['Kompetensi/sub kompetensi', 'Unsur kepribadian']);
     expect(wrapper.text()).toContain('Cukup');
+  });
+});
+
+describe('modal tertutup setelah nilai terkirim', () => {
+  async function fillAll(wrapper) {
+    for (const label of ['Mengoperasikan CNC Milling', 'Finishing', 'Disiplin', 'Komunikasi']) await input(wrapper, label).setValue('80');
+  }
+
+  it('Divisi mengirim nilai: modal ditutup tanpa memuat ulang detail', async () => {
+    const close = vi.fn();
+    const wrapper = await open('divisi', base, { [CLOSE_DETAIL]: close });
+    await fillAll(wrapper);
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(getEvaluation).toHaveBeenCalledTimes(1);
+  });
+
+  it('pengiriman gagal: modal tetap terbuka dengan pesan galat', async () => {
+    const close = vi.fn();
+    submitEvaluation.mockRejectedValue(Object.assign(new Error('Server sedang sibuk.'), { status: 500 }));
+    const wrapper = await open('divisi', base, { [CLOSE_DETAIL]: close });
+    await fillAll(wrapper);
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(close).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('Server sedang sibuk.');
   });
 });

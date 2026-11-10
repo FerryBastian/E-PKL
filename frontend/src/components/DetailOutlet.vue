@@ -1,6 +1,7 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, provide, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { CLOSE_DETAIL } from '../lib/detail-modal';
 import ChevronLeft from '@carbon/icons/es/chevron--left/20';
 import ChevronRight from '@carbon/icons/es/chevron--right/20';
 import AppIcon from './AppIcon';
@@ -29,6 +30,8 @@ function close() {
   if (entry?.hadBack && typeof entry.position === 'number' && typeof position === 'number') router.go(entry.position - position - 1);
   else router.push({ name: props.list });
 }
+// Detail boleh menutup modalnya sendiri setelah pekerjaannya selesai (mis. nilai terkirim ke HRD).
+provide(CLOSE_DETAIL, close);
 
 // Sebelumnya/Berikutnya: urutan diambil dari tautan detail yang terlihat di daftar di belakang modal, jadi selalu sama
 // dengan yang dilihat pengguna (filter, halaman, kelompok yang terbuka) tanpa kode di tiap halaman daftar. Daftar

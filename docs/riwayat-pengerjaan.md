@@ -30,6 +30,23 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-10: Modal penilaian tertutup setelah nilai terkirim ke HRD
+
+**Ruang lingkup:** frontend
+
+**Alasan:** permintaan pengguna. Setelah Divisi menekan "Kirim ke HRD" atau "Simpan dan kirim ulang ke HRD", modal penilaian tetap terbuka sehingga Divisi harus menutupnya sendiri padahal pengisian sudah selesai.
+
+**Perubahan:**
+
+- `frontend/src/lib/detail-modal.js`: berkas baru, kunci `CLOSE_DETAIL` untuk provide/inject fungsi penutup modal detail.
+- `frontend/src/components/DetailOutlet.vue`: menyediakan fungsi `close()` lewat `provide(CLOSE_DETAIL, …)` supaya view detail bisa menutup modalnya sendiri; perilaku tutup sama dengan tombol ×, yaitu kembali ke halaman asal dan daftar memuat ulang datanya.
+- `frontend/src/views/penilaian/EvaluationDetailView.vue`: setelah nilai berhasil dikirim, modal ditutup (toast sukses tetap muncul). Bila gagal, modal tetap terbuka dengan pesan galat. Tanpa `DetailOutlet` (mis. di tes), view memuat ulang detail seperti sebelumnya.
+- `frontend/src/views/penilaian/EvaluationDetailView.test.js`: dua tes baru, modal ditutup setelah kirim berhasil dan tetap terbuka saat kirim gagal.
+
+**Verifikasi:** `npx vitest run` di `frontend`: 52 berkas, 364 tes lulus. `npx eslint` pada berkas yang diubah: bersih.
+
+**Catatan:** verifikasi dan pengembalian nilai oleh HRD tidak ikut menutup modal, karena setelah verifikasi HRD masih perlu melihat sertifikat yang terbit di modal yang sama.
+
 ## 2026-11-10: Sertifikat PKL mengikuti template klien: depan bertanda tangan dan cap, belakang daftar nilai dua kelompok
 
 **Ruang lingkup:** backend | frontend | docs

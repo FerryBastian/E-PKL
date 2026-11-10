@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, inject, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import View from '@carbon/icons/es/view/16';
 import { getEvaluation, returnEvaluation, submitEvaluation, verifyEvaluation } from '../../api/evaluations';
@@ -13,6 +13,7 @@ import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
+import { CLOSE_DETAIL } from '../../lib/detail-modal';
 import { formatDateTime, formatPeriod } from '../../lib/format';
 import { today } from '../../lib/today';
 import { useAuthStore } from '../../stores/auth';
@@ -82,6 +83,7 @@ const savedGroups = computed(() => ['kompetensi', 'kepribadian']
   .filter((g) => g.items.length));
 const finished = computed(() => p.value && p.value.tanggalSelesai <= today());
 
+const closeDetail = inject(CLOSE_DETAIL, null);
 const errors = ref({});
 const actionError = ref('');
 const busy = ref('');
@@ -93,7 +95,9 @@ async function submit() {
     const aspek = groups.value.flatMap((g) => g.names.map((nama) => ({ nama, kelompok: g.key, nilai: form.nilai[fieldKey(g.key, nama)] })));
     await submitEvaluation(p.value.id, { aspek, catatan: form.catatan });
     toast.success('Nilai disimpan dan dikirim ke HRD untuk diverifikasi.');
-    await load();
+    // Pengisian selesai: tutup modal dan kembali ke daftar (daftar memuat ulang statusnya).
+    if (closeDetail) closeDetail();
+    else await load();
   } catch (error) {
     if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
     actionError.value = error.details?.find((d) => d.field === 'aspek')?.message ?? (error.details ? 'Periksa nilai yang ditandai. Nilai 0 sampai 100.' : error.message);
