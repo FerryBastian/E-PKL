@@ -4,6 +4,7 @@ import { AppError } from '../../utils/app-error.js';
 import { addDays, fromDateString, toDateString, today } from '../../utils/dates.js';
 import { nextCompanySequence } from '../../utils/document-number.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
+import { predicateOf } from '../../utils/predicate.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
 import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
@@ -25,7 +26,8 @@ const notFound = () => new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND'
 
 const select = {
   id: true, kodePeserta: true, nama: true, nisnNim: true, email: true, status: true, tanggalMasuk: true, tanggalSelesai: true, divisionId: true, applicationStudentId: true,
-  school: { select: { id: true, name: true } }, division: { select: { id: true, name: true } }, workshop: { select: { id: true, name: true } },
+  school: { select: { id: true, name: true } },
+  division: { select: { id: true, name: true, aspekPenilaian: true } }, workshop: { select: { id: true, name: true, aspekPenilaian: true } },
   evaluation: {
     include: {
       evaluator: { select: { id: true, name: true } }, verifier: { select: { id: true, name: true } },
@@ -33,12 +35,22 @@ const select = {
     },
   },
 };
-const toItem = (row) => ({
+// `predicates` dari pengaturan evaluation_predicates; predikat hanya ada bila nilai sudah diisi.
+const toItem = (row, predicates = []) => ({
   ...row,
   tanggalMasuk: toDateString(row.tanggalMasuk),
   tanggalSelesai: toDateString(row.tanggalSelesai),
   statusPenilaian: row.evaluation?.status ?? 'belum_dinilai',
+  predikat: row.evaluation ? predicateOf(row.evaluation.nilaiAkhir, predicates) : null,
 });
+
+// Aspek penilaian peserta (review klien butir 11): milik workshop-nya bila diatur, lalu milik divisinya, lalu daftar umum.
+const ownList = (value) => (Array.isArray(value) && value.length ? value : null);
+export async function aspectsFor({ division, workshop }, db = prisma) {
+  if (ownList(workshop?.aspekPenilaian)) return { list: workshop.aspekPenilaian, sumber: 'workshop' };
+  if (ownList(division?.aspekPenilaian)) return { list: division.aspekPenilaian, sumber: 'divisi' };
+  return { list: await settings.get('evaluation_aspects', db), sumber: 'umum' };
+}
 
 async function window(date = today()) {
   const days = await settings.get('reminder_days_before_end');
@@ -67,7 +79,8 @@ export async function list(query, user) {
     prisma.participant.count({ where }),
     ...states.map((state) => prisma.participant.count({ where: { ...base, ...stateWhere(state) } })),
   ]);
-  return { items: rows.map(toItem), meta: { ...pageMeta(query, total), hariSebelumSelesai: days, statusCounts: Object.fromEntries(states.map((s, i) => [s, counts[i]])) } };
+  const predicates = await settings.get('evaluation_predicates');
+  return { items: rows.map((row) => toItem(row, predicates)), meta: { ...pageMeta(query, total), hariSebelumSelesai: days, statusCounts: Object.fromEntries(states.map((s, i) => [s, counts[i]])) } };
 }
 
 // Penilaian per divisi untuk HRD: kepala kelompok menunjukkan yang menunggu verifikasi HRD dan yang terlambat dinilai
@@ -102,7 +115,7 @@ export async function groups(query, user) {
 async function getScoped(participantId, user, db = prisma) {
   const row = await db.participant.findFirst({ where: { id: participantId, deletedAt: null, ...scope(user) }, select });
   if (!row) throw notFound();
-  return toItem(row);
+  return toItem(row, await settings.get('evaluation_predicates', db));
 }
 
 export async function get(participantId, user) {
@@ -112,14 +125,14 @@ export async function get(participantId, user) {
     ...item,
     bisaDinilai: ['aktif', 'selesai'].includes(item.status) && item.tanggalSelesai <= deadline,
     hariSebelumSelesai: days,
-    aspekPenilaian: await settings.get('evaluation_aspects'),
+    ...await aspectsFor(item).then(({ list, sumber }) => ({ aspekPenilaian: list, sumberAspek: sumber })),
   };
 }
 
 const pics = (divisionId, db) => db.user.findMany({ where: { role: 'divisi', divisionId, isActive: true }, select: { id: true, name: true, email: true } });
 const channels = () => ['email', ...(dbisStatus().supportsNotifications ? ['dbis'] : [])];
 
-// Divisi mengisi atau memperbaiki nilai; aspek harus persis daftar di pengaturan. Setelah sertifikat terbit, nilai terkunci.
+// Divisi mengisi atau memperbaiki nilai; aspek harus persis daftar yang berlaku untuk peserta (workshop, divisi, atau umum). Setelah sertifikat terbit, nilai terkunci.
 export async function submit(participantId, body, user) {
   const item = await get(participantId, user);
   if (!item.bisaDinilai) throw new AppError(`Peserta ini belum bisa dinilai. Penilaian dibuka ${item.hariSebelumSelesai} hari sebelum tanggal selesai PKL.`, 409, 'INVALID_STATE');
@@ -184,7 +197,7 @@ export async function verify(participantId, user) {
     const nomor = await nextCertificateNumber(tx, date);
     const penempatan = [item.division.name, item.workshop?.name].filter(Boolean).join(', ');
     const pdf = await renderCertificatePdf({
-      company, nomor, tanggal: longDate(date), aspek: item.evaluation.aspek, nilaiAkhir: item.evaluation.nilaiAkhir,
+      company, nomor, tanggal: longDate(date), aspek: item.evaluation.aspek, nilaiAkhir: item.evaluation.nilaiAkhir, predikat: item.predikat,
       peserta: { nama: item.nama, nisnNim: item.nisnNim, sekolah: item.school.name, penempatan, periode: `${longDate(item.tanggalMasuk)} sampai ${longDate(item.tanggalSelesai)}` },
     });
     const file = await files.storeGenerated({ buffer: pdf, originalName: `Sertifikat-PKL-${item.kodePeserta}.pdf`, mime: 'application/pdf', ext: 'pdf', category: 'sertifikat', uploadedBy: user.id }, tx);

@@ -86,7 +86,14 @@ export const letterTemplates = {
       { fields: [['Nama', d.nama], ['Instansi', d.instansi]] },
       `Telah melaksanakan ${PKL} di ${d.perusahaan} pada:`,
       { fields: [['Periode', `${d.mulai} sampai ${d.selesai}`], ['Divisi', d.divisi]] },
-      `Selama melaksanakan ${PKL}, yang bersangkutan menunjukkan sikap dan kinerja yang baik.`,
+      // Kompetensi dan predikat (template klien) hanya bila penilaian akhir sudah diverifikasi HRD.
+      ...(d.kompetensi?.length ? [
+        `Selama melaksanakan ${PKL}, yang bersangkutan menunjukkan sikap dan kinerja yang baik, serta telah mempelajari beberapa kompetensi, antara lain:`,
+        'Kompetensi Keahlian yang Dipelajari:',
+        { list: d.kompetensi },
+        'Berdasarkan penilaian dari pembimbing, peserta memperoleh:',
+        { fields: [['Predikat Umum', (d.predikat ?? '-').toUpperCase()]] },
+      ] : [`Selama melaksanakan ${PKL}, yang bersangkutan menunjukkan sikap dan kinerja yang baik.`]),
       `Surat ini dibuat sebagai bukti bahwa yang bersangkutan benar melaksanakan ${PKL} di ${d.perusahaan} dan dapat digunakan sebagaimana mestinya.`,
     ],
   },

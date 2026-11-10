@@ -74,6 +74,11 @@ function onKeydown(event) {
   }
   return undefined;
 }
+// Teks pilihan terpilih semua saat fokus, supaya ketikan baru menggantikan nama pilihan, bukan menyambungnya.
+function onFocus(event) {
+  openList();
+  event.target.select();
+}
 function onInput() {
   open.value = true;
   active.value = 0;
@@ -107,7 +112,7 @@ function toggle() {
       :class="[model ? 'border-tautan pr-20' : 'border-garis-kuat pr-11']"
       @input="onInput"
       @keydown="onKeydown"
-      @focus="openList"
+      @focus="onFocus"
       @click="open || openList()"
       @blur="closeLater"
     >

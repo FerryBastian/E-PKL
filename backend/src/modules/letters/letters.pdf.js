@@ -106,12 +106,21 @@ export function renderLetterPdf({ company, nomor, tanggal, perihal, title = null
         drawTable(doc, paragraph.table, left, width);
       } else if (paragraph.fields) {
         drawFields(doc, paragraph.fields, left, width);
+      } else if (paragraph.list) {
+        // Daftar bernomor, mis. kompetensi di surat keterangan PKL.
+        paragraph.list.forEach((item, i) => {
+          const y = doc.y;
+          doc.font('regular').fontSize(SIZE).fillColor(TEXT).text(`${i + 1}.`, left + 14, y, { width: 22 });
+          doc.text(item, left + 36, y, { width: width - 36, lineGap: 2.5 });
+          doc.moveDown(0.15);
+        });
       }
-      doc.moveDown(0.8);
+      doc.moveDown(0.7);
     }
 
     doc.moveDown(0.6);
-    if (doc.y + 120 > doc.page.height - doc.page.margins.bottom) doc.addPage();
+    // Blok tanda tangan (Hormat Kami sampai jabatan) setinggi sekitar 101pt; dipindah ke halaman baru hanya bila tidak muat.
+    if (doc.y + 106 > doc.page.height - doc.page.margins.bottom) doc.addPage();
     const signX = left + width - 230;
     doc.font('regular').fillColor(TEXT).fontSize(SIZE).text('Hormat Kami,', signX, doc.y, { width: 230 });
     doc.font('semibold').text(company.name.toUpperCase(), signX, doc.y, { width: 230 });

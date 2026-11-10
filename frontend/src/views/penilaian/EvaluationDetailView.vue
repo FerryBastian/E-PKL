@@ -43,6 +43,13 @@ async function load() {
 watch(() => route.params.participantId, load, { immediate: true });
 
 const p = computed(() => page.value.data);
+// Asal daftar aspek yang dipakai (review klien butir 11): workshop, divisi, atau aspek umum di Pengaturan.
+const sourceLabel = computed(() => {
+  const { sumberAspek, workshop, division } = p.value ?? {};
+  if (sumberAspek === 'workshop') return `Aspek khusus workshop ${workshop?.name}.`;
+  if (sumberAspek === 'divisi') return `Aspek khusus divisi ${division?.name}.`;
+  return 'Aspek umum. Divisi ini belum punya aspek penilaian sendiri; HRD bisa mengaturnya di halaman Penilaian.';
+});
 const ev = computed(() => p.value?.evaluation);
 const placement = computed(() => [p.value?.division.name, p.value?.workshop?.name].filter(Boolean).join(', '));
 const canEdit = computed(() => isDivisi && p.value?.bisaDinilai && p.value.statusPenilaian !== 'siap_diunduh');
@@ -180,6 +187,12 @@ const files = useFilePreviewStore();
           </h3>
           <span class="text-sm text-teks-lembut">Skala 0–100</span>
         </div>
+        <p
+          v-if="canEdit && p.sumberAspek"
+          class="border-b border-garis px-4 py-2.5 text-sm text-teks-lembut md:px-6"
+        >
+          {{ sourceLabel }}
+        </p>
         <form
           v-if="canEdit"
           class="flex flex-col gap-4 px-4 py-4 md:px-6"
@@ -266,7 +279,13 @@ const files = useFilePreviewStore();
           </ul>
           <div class="flex items-baseline justify-between gap-3 rounded-md bg-permukaan-2 px-4 py-3">
             <span class="text-sm text-teks-lembut">Nilai akhir</span>
-            <span class="text-3xl font-semibold tabular-nums">{{ ev.nilaiAkhir }}</span>
+            <span class="flex items-baseline gap-3">
+              <span
+                v-if="p.predikat"
+                class="text-base font-semibold text-teks"
+              >{{ p.predikat }}</span>
+              <span class="text-3xl font-semibold tabular-nums">{{ ev.nilaiAkhir }}</span>
+            </span>
           </div>
           <p
             v-if="ev.catatan"

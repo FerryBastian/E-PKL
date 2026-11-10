@@ -3,6 +3,7 @@ import { AppError } from '../../utils/app-error.js';
 import { today } from '../../utils/dates.js';
 import { nextCompanySequence } from '../../utils/document-number.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
+import { predicateOf } from '../../utils/predicate.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import { prisma } from '../../config/prisma.js';
 import * as audit from '../audit/audit.service.js';
@@ -145,9 +146,16 @@ export async function generateManual(body, user) {
     const participant = await participants.findById(body.participantId, tx);
     if (!participant) throw new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND');
     if (!['aktif', 'selesai'].includes(participant.status)) throw new AppError('Surat keterangan hanya untuk peserta berstatus Aktif atau Selesai.', 409, 'INVALID_STATE');
+    // Penilaian yang sudah diverifikasi HRD mengisi kompetensi yang dipelajari dan predikat umum.
+    const evaluation = await tx.participantEvaluation.findUnique({ where: { participantId: participant.id }, select: { status: true, aspek: true, nilaiAkhir: true } });
+    const verified = evaluation?.status === 'siap_diunduh';
     return generate(tx, {
       type: 'keterangan_pkl', status: 'draft', schoolId: participant.schoolId, participantId: participant.id, createdBy: user.id,
-      data: { nama: participant.nama, divisi: placement(participant), mulai: letterDate(participant.tanggalMasuk), selesai: letterDate(participant.tanggalSelesai) },
+      data: {
+        nama: participant.nama, divisi: placement(participant), mulai: letterDate(participant.tanggalMasuk), selesai: letterDate(participant.tanggalSelesai),
+        kompetensi: verified ? evaluation.aspek.map((a) => a.nama) : [],
+        predikat: verified ? predicateOf(evaluation.nilaiAkhir, await settings.get('evaluation_predicates', tx)) : null,
+      },
     });
   });
   return get(letter.id);

@@ -222,6 +222,7 @@ Semua angka berasal dari data asli. Jika antrean kosong, tampilkan kalimat yang 
     - Kiri: form nilai per aspek (angka 0–100 rata kanan di kolom 128px), kotak rata-rata yang langsung terhitung, catatan, lalu "Kirim ke HRD". Bagi HRD, bagian ini menjadi daftar aspek dengan batang nilai.
     - Kanan: verifikasi dan sertifikat. Tombol "Verifikasi dan terbitkan sertifikat" nonaktif sampai PKL selesai; ada juga "Kembalikan ke Divisi" (dialog alasan) dan Unduh sertifikat.
   - Halaman status siswa menampilkan kartu `sukses-latar` "Sertifikat PKL siap diunduh" dengan tautan unduh PDF.
+  - Aspek per divisi (review klien butir 11): HRD/admin membuka dialog **Aspek penilaian** dari toolbar (ukuran `lg`): pilih divisi (`FilterCombobox`), isian aspek divisi satu per baris, lalu satu `details` per workshop berisi aspek khusus workshop (ringkasannya "Ikut aspek divisi" atau "n aspek khusus"). Form nilai Divisi menyebut asal aspeknya (workshop, divisi, atau umum) di bawah judul Nilai akhir. Predikat tampil di samping nilai akhir.
 - **Rekap absensi** (`/absensi`, HRD dan Divisi):
   - Kontrol: pemilih periode cut-off (tombol sebelum/sesudah dan select "Cut-off November 2026"), filter divisi (HRD), dan pencarian.
   - Status validasi tampil sebagai pita berwarna: `sukses-latar` bila sudah divalidasi (dengan "Validasi ulang"), `warn-latar` bila periode sudah berakhir dan belum divalidasi (dengan tombol Validasi).

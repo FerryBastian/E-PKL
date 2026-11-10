@@ -30,6 +30,29 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-10: Aspek penilaian per divisi dan workshop, predikat di sertifikat dan surat keterangan
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** review klien butir 11 ("Sertifikat: divisi menguji kompetensi dan nilai"); penilaian setiap divisi berbeda, sedangkan aspek penilaian hanya satu daftar untuk semua divisi. Pengguna menduga daftar penilaian per divisi dan workshop ada di tautan review klien; semua tautan diperiksa (sheet DTECH termasuk tab SERTIF, sheet BMI, template surat, surat pernyataan) dan daftar itu tidak ada. Template surat keterangan klien (tab SK PKL) hanya menyediakan "Kompetensi Keahlian yang Dipelajari" kosong dan "Predikat Umum: BAIK". Atas persetujuan pengguna ("gas semua"), aspek dibuat bisa diatur HRD per divisi dan per workshop, dengan predikat berentang bawaan.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, migration `20261109110000_aspek_penilaian_per_divisi`: kolom `aspek_penilaian` (JSON, boleh kosong) di `divisions` dan `workshops`.
+- `backend/src/modules/references/`: `PATCH /divisions/:id` dan `/workshops/:id` menerima `aspekPenilaian` (maks. 12, tanpa nama ganda; kosong disimpan NULL).
+- `backend/src/config/settings-definitions.js`: pengaturan `evaluation_predicates` (bawaan 86 Sangat Baik, 71 Baik, 56 Cukup, 0 Kurang).
+- `backend/src/utils/predicate.js` (baru): `predicateOf`.
+- `backend/src/modules/evaluations/evaluations.service.js`: `aspectsFor` (workshop, lalu divisi, lalu umum), `sumberAspek` di detail, `predikat` di daftar dan detail, predikat ke sertifikat. `certificate.pdf.js`: baris Predikat di bawah Nilai akhir.
+- `backend/src/config/letter-templates.js`, `letters/letters.service.js`, `letters/letters.pdf.js`: surat keterangan PKL memuat "Kompetensi Keahlian yang Dipelajari" (daftar bernomor dari aspek yang dinilai) dan "Predikat Umum" bila penilaian sudah diverifikasi, mengikuti template klien; blok daftar bernomor baru; jarak antarblok 0,7 baris dan cadangan blok tanda tangan 106pt supaya surat dengan lima kompetensi tetap satu halaman.
+- `frontend/src/views/penilaian/AspectSettingsDialog.vue` (baru) dan testnya, `EvaluationsView.vue`: tombol **Aspek penilaian** untuk HRD/admin. `EvaluationDetailView.vue`: keterangan asal aspek untuk Divisi dan predikat di samping nilai akhir. `views/admin/SettingsView.vue`: isian Predikat nilai akhir; aspek umum diberi label baru. `api/references.js`: `updateDivision`, `updateWorkshop`.
+- `frontend/src/components/FilterCombobox.vue`: teks pilihan terpilih semua saat fokus, supaya ketikan baru menggantikannya (ditemukan saat uji browser).
+- Test: `backend/tests/evaluations.test.js` (aspek per workshop dan divisi, validasi, predikat, sertifikat, surat keterangan), `frontend/src/components/FilterCombobox.test.js`.
+- `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`, `docs/openapi.json`.
+
+**Verifikasi:** backend `npx vitest run`: 327 lulus (32 berkas), `npx eslint .` bersih, migration diterapkan dan `prisma migrate diff` tanpa selisih. Frontend `npx vitest run`: 357 lulus (50 berkas), `npx eslint src` bersih, `npm run build` berhasil. Contoh surat keterangan (lima kompetensi, predikat) dan sertifikat (lima aspek, nilai akhir, predikat) dirender ke PDF lalu diperiksa sebagai gambar: surat satu halaman, sertifikat rapi. Di browser sebagai HRD DTECH: dialog Aspek penilaian menyimpan aspek divisi Produksi ke database; aspek contoh itu dikosongkan lagi sesudahnya.
+
+**Catatan:** daftar kompetensi per divisi dan workshop belum ada dari klien; HRD mengisinya di halaman Penilaian. Cap dan tanda tangan pada sertifikat (butir 18 dan 19) menunggu gambar cap serta tanda tangan HRD dan Divisi.
+
 ## 2026-11-09: Perpanjangan dari HRD terhubung ke Divisi dan instansi; rekap absensi instansi semua periode
 
 **Ruang lingkup:** backend | frontend | docs

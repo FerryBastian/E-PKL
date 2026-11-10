@@ -64,6 +64,16 @@ export const settingDefinitions = {
     schema: z.array(z.string().trim().min(2).max(60)).min(1).max(12)
       .refine((list) => new Set(list.map((x) => x.toLowerCase())).size === list.length, { message: 'Nama aspek tidak boleh sama.' }),
   },
+  // Predikat umum di sertifikat dan surat keterangan PKL (template klien "Predikat Umum: BAIK"): satu baris per predikat,
+  // nilai minimal lalu namanya. Nilai akhir memakai predikat dengan nilai minimal tertinggi yang terlampaui.
+  evaluation_predicates: {
+    value: ['86 Sangat Baik', '71 Baik', '56 Cukup', '0 Kurang'],
+    description: 'Predikat nilai akhir: nilai minimal lalu nama predikat, satu per baris. Harus ada predikat dengan nilai minimal 0.',
+    schema: z.array(z.string().trim().regex(/^\d{1,3}\s+\S.{0,38}$/, { message: 'Tulis nilai minimal lalu nama predikat, mis. 86 Sangat Baik.' })).min(1).max(10)
+      .refine((list) => list.some((line) => Number(line.split(/\s+/)[0]) === 0), { message: 'Harus ada predikat dengan nilai minimal 0.' })
+      .refine((list) => list.every((line) => Number(line.split(/\s+/)[0]) <= 100), { message: 'Nilai minimal paling besar 100.' })
+      .refine((list) => new Set(list.map((line) => Number(line.split(/\s+/)[0]))).size === list.length, { message: 'Nilai minimal tidak boleh sama.' }),
+  },
   certificate_number_format: {
     value: '{nomor}/SERT/PKL-HRD/{bulan_romawi}/{tahun}',
     description: 'Format nomor sertifikat PKL. {nomor} urutan 3 digit per perusahaan per tahun, {perusahaan} nama singkat perusahaan, {bulan_romawi}, {tahun}.',

@@ -10,6 +10,7 @@ import StatusTabs from '../../components/StatusTabs.vue';
 import ViewToggle from '../../components/ViewToggle.vue';
 import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
+import AspectSettingsDialog from './AspectSettingsDialog.vue';
 import EvaluationDivision from './EvaluationDivision.vue';
 import EvaluationRows from './EvaluationRows.vue';
 
@@ -27,6 +28,9 @@ const { filters, list, pageCount, offset, load, apply } = useUrlList(
   { params: { view: 'tampilan', status: 'status', search: 'cari' }, sort: 'tanggalSelesai' },
 );
 const grouped = computed(() => !isDivisi && filters.value.view !== 'semua');
+// HRD dan admin mengatur aspek penilaian per divisi dan workshop (review klien butir 11).
+const canManageAspects = auth.hasRole('admin', 'hrd');
+const aspectDialog = ref(false);
 const views = [{ value: '', label: 'Per divisi' }, { value: 'semua', label: 'Semua peserta' }];
 const hasFilter = computed(() => Boolean(filters.value.status || filters.value.search));
 const clear = () => apply({ status: '', search: '' });
@@ -69,6 +73,14 @@ const emptyMessage = computed(() => {
         @update:search="apply({ search: $event })"
       >
         <template #end>
+          <BaseButton
+            v-if="canManageAspects"
+            variant="secondary"
+            class="shrink-0 whitespace-nowrap"
+            @click="aspectDialog = true"
+          >
+            Aspek penilaian
+          </BaseButton>
           <ViewToggle
             v-if="!isDivisi"
             :model-value="filters.view"
@@ -149,5 +161,6 @@ const emptyMessage = computed(() => {
       list="penilaian"
       @closed="refresh"
     />
+    <AspectSettingsDialog v-model:open="aspectDialog" />
   </div>
 </template>

@@ -48,6 +48,14 @@ describe('pilihan filter yang bisa dicari', () => {
     wrapper.unmount();
   });
 
+  it('saat sudah ada pilihan, fokus memilih seluruh teks supaya ketikan baru menggantikannya', async () => {
+    const wrapper = mountBox('3');
+    const input = wrapper.find('input');
+    await input.trigger('focus');
+    expect([input.element.selectionStart, input.element.selectionEnd]).toEqual([0, 'Politeknik Negeri Padang'.length]);
+    wrapper.unmount();
+  });
+
   it('panah bawah menyorot pilihan lewat aria-activedescendant', async () => {
     const wrapper = mountBox();
     const input = wrapper.find('input');

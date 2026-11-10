@@ -12,7 +12,7 @@ const MUTED = '#405675';
 
 // Sertifikat PKL A4 mendatar: kop perusahaan, nama peserta, keterangan periode dan penempatan, tabel nilai per aspek
 // dengan nilai akhir, lalu blok tanda tangan. Warna dan huruf sama dengan surat resmi.
-export function renderCertificatePdf({ company, nomor, tanggal, peserta, aspek, nilaiAkhir }) {
+export function renderCertificatePdf({ company, nomor, tanggal, peserta, aspek, nilaiAkhir, predikat = null }) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margins: { top: 48, bottom: 48, left: 64, right: 64 }, info: { Title: `Sertifikat PKL ${peserta.nama}`, Author: company.name } });
     const chunks = [];
@@ -53,6 +53,12 @@ export function renderCertificatePdf({ company, nomor, tanggal, peserta, aspek, 
     const y = doc.y;
     doc.font('semibold').fontSize(11.5).text('Nilai akhir', tableLeft, y, { width: tableWidth - 60 });
     doc.text(String(nilaiAkhir), tableLeft + tableWidth - 60, y, { width: 60, align: 'right' });
+    if (predikat) {
+      doc.moveDown(0.2);
+      const py = doc.y;
+      doc.text('Predikat', tableLeft, py, { width: tableWidth - 140 });
+      doc.text(predikat, tableLeft + tableWidth - 140, py, { width: 140, align: 'right' });
+    }
 
     const signX = left + width - 240;
     const signY = pageHeight - 170;

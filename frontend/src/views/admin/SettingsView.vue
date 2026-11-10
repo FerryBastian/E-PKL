@@ -20,7 +20,7 @@ const toast = useToastStore();
 const GROUPS = [
   { title: 'Periode cut-off', keys: ['cutoff_start_day', 'cutoff_end_day'] },
   { title: 'Pengingat', keys: ['reminder_days_before_end', 'mou_reminder_days'] },
-  { title: 'Penilaian dan sertifikat', keys: ['evaluation_aspects', 'certificate_number_format'] },
+  { title: 'Penilaian dan sertifikat', keys: ['evaluation_aspects', 'evaluation_predicates', 'certificate_number_format'] },
   { title: 'Dokumen dan unggahan', keys: ['participant_documents', 'upload_max_size_mb', 'upload_allowed_mimes'] },
   { title: 'Kuota dan data', keys: ['monthly_cap', 'data_retention_days'] },
   { title: 'Masa berlaku tautan', keys: ['reset_password_ttl_minutes', 'account_invite_ttl_hours', 'status_link_ttl_days', 'data_form_ttl_days'] },
@@ -31,7 +31,8 @@ const META = {
   cutoff_end_day: { label: 'Tanggal akhir cut-off', kind: 'number', suffix: 'tanggal' },
   reminder_days_before_end: { label: 'Pengingat sebelum PKL selesai', kind: 'number', suffix: 'hari' },
   mou_reminder_days: { label: 'Pengingat MOU sebelum berakhir', kind: 'numberList', hint: 'Pisahkan dengan koma, mis. 90, 60, 30.' },
-  evaluation_aspects: { label: 'Aspek penilaian akhir', kind: 'lines', hint: 'Satu aspek per baris. Berlaku untuk penilaian berikutnya.' },
+  evaluation_aspects: { label: 'Aspek penilaian umum', kind: 'lines', hint: 'Satu aspek per baris. Dipakai divisi yang belum punya aspek sendiri (diatur HRD di halaman Penilaian).' },
+  evaluation_predicates: { label: 'Predikat nilai akhir', kind: 'lines', hint: 'Satu per baris: nilai minimal lalu nama predikat, mis. 86 Sangat Baik. Harus ada baris dengan nilai minimal 0.' },
   certificate_number_format: { label: 'Format nomor sertifikat', kind: 'text', mono: true },
   participant_documents: { label: 'Dokumen peserta', kind: 'documents' },
   upload_max_size_mb: { label: 'Ukuran maksimal file', kind: 'number', suffix: 'MB' },

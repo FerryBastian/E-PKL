@@ -1,6 +1,10 @@
+import { Prisma } from '@prisma/client';
 import { AppError } from '../../utils/app-error.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import * as repository from './references.repository.js';
+
+// Kolom JSON yang dikosongkan disimpan sebagai NULL di database (memakai daftar di atasnya).
+const withJsonNull = (data) => ('aspekPenilaian' in data && data.aspekPenilaian === null ? { ...data, aspekPenilaian: Prisma.DbNull } : data);
 
 const notFound = (label) => new AppError(`${label} tidak ditemukan.`, 404, 'NOT_FOUND');
 const duplicate = (message) => new AppError(message, 409, 'CONFLICT', [{ field: 'name', message }]);
@@ -32,7 +36,7 @@ export async function updateDivision(id, data) {
     const other = await repository.findDivisionByName(data.name);
     if (other && other.id !== id) throw duplicate('Nama divisi sudah dipakai.');
   }
-  return repository.updateDivision(id, data);
+  return repository.updateDivision(id, withJsonNull(data));
 }
 
 export async function listWorkshops(query, user) {
@@ -58,7 +62,7 @@ export async function updateWorkshop(id, data) {
     const other = await repository.findWorkshopByName(current.divisionId, data.name);
     if (other && other.id !== id) throw duplicate('Nama workshop sudah dipakai di divisi ini.');
   }
-  return repository.updateWorkshop(id, data);
+  return repository.updateWorkshop(id, withJsonNull(data));
 }
 
 export async function listMajors(query, user) {
