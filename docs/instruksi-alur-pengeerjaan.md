@@ -204,8 +204,8 @@ Gunakan `id` (`Int @default(autoincrement())`), `created_at`, `updated_at`, dan 
 | Tabel | Kolom pokok |
 |---|---|
 | `users` | name, email (unik), password_hash, role, division_id?, workshop_id? (workshop tempat PIC Divisi bekerja, harus di divisinya), school_id?, is_active, email_verified_at |
-| `divisions` | name, is_active, aspek_penilaian (JSON daftar aspek nilai akhir khusus divisi, boleh kosong) |
-| `workshops` | division_id, name, is_active, aspek_penilaian (JSON aspek khusus workshop, boleh kosong = ikut divisi) |
+| `divisions` | name, is_active, aspek_penilaian (JSON daftar kompetensi khusus divisi, boleh kosong), kompetensi_keahlian (judul daftar nilai sertifikat, boleh kosong) |
+| `workshops` | division_id, name, is_active, aspek_penilaian (JSON kompetensi khusus workshop, boleh kosong = ikut divisi), kompetensi_keahlian (boleh kosong = ikut divisi) |
 | `majors` | name |
 | `schools` | name, type (SMK/SMA/Universitas/dll), address, contact_name, contact_email, contact_phone |
 | `settings` | key (unik), value (jsonb), description |
@@ -256,7 +256,7 @@ Status `aktif` dianggap valid hanya jika hari ini berada di antara `tanggal_mula
 | `orientation_sessions` | tanggal, waktu, lokasi, kontak_hrd, catatan |
 | `orientation_attendees` | session_id, participant_id, kehadiran (`diundang`/`hadir`/`tidak_hadir`), dbis_status (`belum`/`aktif`), dbis_activated_at |
 
-| `participant_evaluations` | participant_id (unik), aspek (JSON nama dan nilai 0–100, mengikuti aspek workshop, divisi, atau `settings.evaluation_aspects`), nilai_akhir (rata-rata), catatan, status (`menunggu_verifikasi`/`perlu_perbaikan`/`siap_diunduh`; tanpa baris = Belum Dinilai), evaluated_by/at, review_note, verified_by/at, certificate_number (unik), certificate_file_id |
+| `participant_evaluations` | participant_id (unik), aspek (JSON nama, kelompok `kompetensi` atau `kepribadian`, dan nilai 0–100; kompetensi mengikuti workshop, divisi, atau `settings.evaluation_aspects`, kepribadian mengikuti `settings.evaluation_personality`), nilai_akhir (rata-rata dari rata-rata kedua kelompok), catatan, status (`menunggu_verifikasi`/`perlu_perbaikan`/`siap_diunduh`; tanpa baris = Belum Dinilai), evaluated_by/at, review_note, verified_by/at, certificate_number (unik), certificate_file_id |
 | `worktime_validations` | periode (`YYYY-MM`, unik), dari, sampai, totals (JSON per peserta: worktime, lost time, total dalam menit), validated_by/at. Hanya total yang disimpan; absensi harian tetap di DBIS |
 | `message_threads` | school_id (unik: satu chat per instansi), status (`menunggu_hrd`/`ditangani`), last_message_at, handled_at/by (ditandai ditangani tanpa membalas), hrd_read_at, instansi_read_at (waktu pesan terakhir yang sudah diterima tiap pihak), admin_read_at (hanya untuk penanda admin) |
 | `messages` | thread_id, author_id, isi (kosong bila hanya berisi file atau sudah dihapus), file_id, created_at, deleted_at. Pesan tidak bisa diubah; pengirim bisa menghapusnya dan barisnya tetap ada sebagai tanda Pesan dihapus |

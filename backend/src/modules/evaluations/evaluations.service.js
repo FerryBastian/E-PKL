@@ -1,10 +1,11 @@
+import { readFile } from 'node:fs/promises';
 import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { addDays, fromDateString, toDateString, today } from '../../utils/dates.js';
 import { nextCompanySequence } from '../../utils/document-number.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
-import { predicateOf } from '../../utils/predicate.js';
+import { gradeOf, predicateOf } from '../../utils/predicate.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
 import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
@@ -27,7 +28,8 @@ const notFound = () => new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND'
 const select = {
   id: true, kodePeserta: true, nama: true, nisnNim: true, email: true, status: true, tanggalMasuk: true, tanggalSelesai: true, divisionId: true, applicationStudentId: true,
   school: { select: { id: true, name: true } },
-  division: { select: { id: true, name: true, aspekPenilaian: true } }, workshop: { select: { id: true, name: true, aspekPenilaian: true } },
+  division: { select: { id: true, name: true, aspekPenilaian: true, kompetensiKeahlian: true } },
+  workshop: { select: { id: true, name: true, aspekPenilaian: true, kompetensiKeahlian: true } },
   evaluation: {
     include: {
       evaluator: { select: { id: true, name: true } }, verifier: { select: { id: true, name: true } },
@@ -43,6 +45,17 @@ const toItem = (row, predicates = []) => ({
   statusPenilaian: row.evaluation?.status ?? 'belum_dinilai',
   predikat: row.evaluation ? predicateOf(row.evaluation.nilaiAkhir, predicates) : null,
 });
+
+// "Kompetensi keahlian" di daftar nilai sertifikat: milik workshop, lalu milik divisi, lalu nama divisi.
+const skillOf = ({ division, workshop }) => workshop?.kompetensiKeahlian || division?.kompetensiKeahlian || division?.name || null;
+
+// Nilai akhir: rata-rata dari rata-rata kompetensi dan rata-rata kepribadian (dua tabel daftar nilai sertifikat). Nilai
+// lama tanpa kelompok dianggap kompetensi semua.
+const mean = (list) => list.reduce((sum, a) => sum + a.nilai, 0) / list.length;
+export function finalScore(aspek) {
+  const groups = ['kompetensi', 'kepribadian'].map((k) => aspek.filter((a) => (a.kelompok ?? 'kompetensi') === k)).filter((g) => g.length);
+  return Math.round(groups.reduce((sum, g) => sum + mean(g), 0) / groups.length);
+}
 
 // Aspek penilaian peserta (review klien butir 11): milik workshop-nya bila diatur, lalu milik divisinya, lalu daftar umum.
 const ownList = (value) => (Array.isArray(value) && value.length ? value : null);
@@ -126,6 +139,8 @@ export async function get(participantId, user) {
     bisaDinilai: ['aktif', 'selesai'].includes(item.status) && item.tanggalSelesai <= deadline,
     hariSebelumSelesai: days,
     ...await aspectsFor(item).then(({ list, sumber }) => ({ aspekPenilaian: list, sumberAspek: sumber })),
+    aspekKepribadian: await settings.get('evaluation_personality'),
+    kompetensiKeahlian: skillOf(item),
   };
 }
 
@@ -137,14 +152,19 @@ export async function submit(participantId, body, user) {
   const item = await get(participantId, user);
   if (!item.bisaDinilai) throw new AppError(`Peserta ini belum bisa dinilai. Penilaian dibuka ${item.hariSebelumSelesai} hari sebelum tanggal selesai PKL.`, 409, 'INVALID_STATE');
   if (item.statusPenilaian === 'siap_diunduh') throw new AppError('Sertifikat peserta ini sudah terbit; nilai tidak bisa diubah lagi.', 409, 'INVALID_STATE');
-  const names = item.aspekPenilaian;
-  const byName = new Map(body.aspek.map((a) => [a.nama.toLowerCase(), a.nilai]));
-  const missing = names.filter((n) => !byName.has(n.toLowerCase()));
-  if (missing.length || body.aspek.length !== names.length) {
-    throw invalid([{ field: 'aspek', message: `Isi nilai untuk semua aspek: ${names.join(', ')}.` }]);
+  // Kompetensi dan unsur kepribadian dicocokkan per kelompok, jadi nama yang sama di dua kelompok tidak tertukar.
+  const expected = [
+    ...item.aspekPenilaian.map((nama) => ({ nama, kelompok: 'kompetensi' })),
+    ...item.aspekKepribadian.map((nama) => ({ nama, kelompok: 'kepribadian' })),
+  ];
+  const key = (a) => `${a.kelompok}:${a.nama.toLowerCase()}`;
+  const given = new Map(body.aspek.map((a) => [key(a), a.nilai]));
+  if (body.aspek.length !== expected.length || expected.some((a) => !given.has(key(a)))) {
+    const daftar = [item.aspekPenilaian.join(', '), item.aspekKepribadian.length ? `kepribadian ${item.aspekKepribadian.join(', ')}` : ''].filter(Boolean).join('; ');
+    throw invalid([{ field: 'aspek', message: `Isi nilai untuk semua aspek: ${daftar}.` }]);
   }
-  const aspek = names.map((nama) => ({ nama, nilai: byName.get(nama.toLowerCase()) }));
-  const nilaiAkhir = Math.round(aspek.reduce((sum, a) => sum + a.nilai, 0) / aspek.length);
+  const aspek = expected.map((a) => ({ ...a, nilai: given.get(key(a)) }));
+  const nilaiAkhir = finalScore(aspek);
   return prisma.$transaction(async (tx) => {
     const data = { aspek, nilaiAkhir, catatan: body.catatan ?? null, status: 'menunggu_verifikasi', evaluatedBy: user.id, evaluatedAt: new Date(), reviewNote: null };
     const saved = await tx.participantEvaluation.upsert({ where: { participantId }, create: { participantId, ...data }, update: data });
@@ -179,8 +199,38 @@ async function nextCertificateNumber(tx, date) {
   const format = await settings.get('certificate_number_format', tx);
   const number = await nextCompanySequence(tx, 'SERTIFIKAT', year);
   const { namaSingkat } = await companies.letterProfile(tx);
-  return format.replaceAll('{nomor}', String(number).padStart(3, '0')).replaceAll('{perusahaan}', namaSingkat)
+  return format.replaceAll('{nomor4}', String(number).padStart(4, '0')).replaceAll('{nomor}', String(number).padStart(3, '0')).replaceAll('{perusahaan}', namaSingkat)
     .replaceAll('{bulan_romawi}', ROMAN[Number(date.slice(5, 7)) - 1]).replaceAll('{tahun}', String(year));
+}
+
+// Bahan sertifikat (template klien). Penanda tangan sertifikat memakai penanda tangan surat bila belum diisi; kontak di
+// kop dari pengaturan hrd_contact. Gambar yang hilang atau rusak dilewati.
+async function readImage(fileId) {
+  if (!fileId) return null;
+  try {
+    return await readFile((await files.getGeneratedForDownload(fileId)).absolutePath);
+  } catch {
+    return null;
+  }
+}
+async function certificateCompany(db) {
+  const c = await companies.getActive(db);
+  const contact = await settings.get('hrd_contact', db);
+  return {
+    name: c.nama, address: c.alamat, city: c.kota, tema: c.tema, phone: contact?.phone ?? null, email: contact?.email ?? null,
+    signerName: c.penandaTanganSertifikat || c.penandaTangan, signerTitle: c.jabatanPenandaTanganSertifikat || c.jabatanPenandaTangan,
+    formCode: c.kodeFormulirSertifikat ?? null,
+    logo: await readImage(c.logoFileId), stamp: await readImage(c.capFileId), signature: await readImage(c.tandaTanganFileId),
+  };
+}
+// Satu tabel daftar nilai: baris dengan predikat huruf, lalu rata-rata. Kelompok tanpa nilai (nilai lama tanpa unsur
+// kepribadian) menghasilkan null dan tabelnya tidak dicetak.
+function scoreTable(aspek, kelompok, predicates) {
+  const letter = (n) => { const g = gradeOf(n, predicates); return g?.huruf ?? g?.nama ?? ''; };
+  const rows = aspek.filter((a) => (a.kelompok ?? 'kompetensi') === kelompok).map((a) => ({ nama: a.nama, nilai: a.nilai, huruf: letter(a.nilai) }));
+  if (!rows.length) return null;
+  const rata = Math.round(mean(rows));
+  return { rows, rata, huruf: letter(rata) };
 }
 
 // HRD memverifikasi: sertifikat PDF terbit setelah PKL selesai, peserta menerima email (dan DBIS bila didukung)
@@ -193,12 +243,17 @@ export async function verify(participantId, user) {
     throw new AppError(`Sertifikat diterbitkan setelah PKL selesai (${longDate(item.tanggalSelesai)}). Verifikasi lagi setelah tanggal itu.`, 409, 'INVALID_STATE');
   }
   await prisma.$transaction(async (tx) => {
-    const company = await companies.letterProfile(tx);
     const nomor = await nextCertificateNumber(tx, date);
-    const penempatan = [item.division.name, item.workshop?.name].filter(Boolean).join(', ');
+    const predicates = await settings.get('evaluation_predicates', tx);
     const pdf = await renderCertificatePdf({
-      company, nomor, tanggal: longDate(date), aspek: item.evaluation.aspek, nilaiAkhir: item.evaluation.nilaiAkhir, predikat: item.predikat,
-      peserta: { nama: item.nama, nisnNim: item.nisnNim, sekolah: item.school.name, penempatan, periode: `${longDate(item.tanggalMasuk)} sampai ${longDate(item.tanggalSelesai)}` },
+      company: await certificateCompany(tx), nomor, tanggal: longDate(date), predikat: item.predikat,
+      peserta: {
+        nama: item.nama, nisnNim: item.nisnNim, sekolah: item.school.name, kompetensiKeahlian: skillOf(item),
+        mulai: longDate(item.tanggalMasuk), selesai: longDate(item.tanggalSelesai),
+      },
+      kompetensi: scoreTable(item.evaluation.aspek, 'kompetensi', predicates),
+      kepribadian: scoreTable(item.evaluation.aspek, 'kepribadian', predicates),
+      penanggungJawab: item.evaluation.evaluator?.name ?? null,
     });
     const file = await files.storeGenerated({ buffer: pdf, originalName: `Sertifikat-PKL-${item.kodePeserta}.pdf`, mime: 'application/pdf', ext: 'pdf', category: 'sertifikat', uploadedBy: user.id }, tx);
     await tx.participantEvaluation.update({

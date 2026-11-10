@@ -5,68 +5,170 @@ const require = createRequire(import.meta.url);
 const fonts = {
   regular: require.resolve('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff'),
   semibold: require.resolve('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff'),
+  bold: require.resolve('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff'),
 };
-const NAVY = '#203B68';
-const TEXT = '#172B4D';
-const MUTED = '#405675';
+const TEXT = '#222222';
+const MUTED = '#555555';
+const LINE = '#333333';
+// Warna aksen mengikuti tema perusahaan: biru seperti template sertifikat DTECH, merah anggur untuk BMI (warna.md bagian 7).
+const ACCENTS = {
+  biru: { strong: '#1A9BD7', soft: '#A9D8F0' },
+  merah: { strong: '#A31D35', soft: '#E7B3BC' },
+};
 
-// Sertifikat PKL A4 mendatar: kop perusahaan, nama peserta, keterangan periode dan penempatan, tabel nilai per aspek
-// dengan nilai akhir, lalu blok tanda tangan. Warna dan huruf sama dengan surat resmi.
-export function renderCertificatePdf({ company, nomor, tanggal, peserta, aspek, nilaiAkhir, predikat = null }) {
+// Sertifikat PKL dua halaman A4 mendatar, mengikuti template klien (review butir 11, 18, 19):
+// - depan: kop dengan logo, judul, nomor, nama dan instansi peserta, periode, predikat, tanggal, lalu tanda tangan
+//   penanda tangan sertifikat dengan cap di atasnya dan kode formulir;
+// - belakang: daftar nilai berisi tabel kompetensi/sub kompetensi dan tabel unsur kepribadian (angka dan predikat huruf,
+//   masing-masing dengan rata-rata), lalu penanggung jawab dari Divisi.
+// Gambar logo, cap, dan tanda tangan berupa Buffer; yang belum diunggah dibiarkan kosong.
+export function renderCertificatePdf({ company, nomor, tanggal, peserta, kompetensi, kepribadian, predikat, penanggungJawab }) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margins: { top: 48, bottom: 48, left: 64, right: 64 }, info: { Title: `Sertifikat PKL ${peserta.nama}`, Author: company.name } });
+    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 0, info: { Title: `Sertifikat PKL ${peserta.nama}`, Author: company.name } });
     const chunks = [];
     doc.on('data', (chunk) => chunks.push(chunk));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
     doc.registerFont('regular', fonts.regular);
     doc.registerFont('semibold', fonts.semibold);
-    const { width: pageWidth, height: pageHeight } = doc.page;
-    const left = doc.page.margins.left;
-    const width = pageWidth - left - doc.page.margins.right;
-
-    doc.rect(24, 24, pageWidth - 48, pageHeight - 48).lineWidth(2).strokeColor(NAVY).stroke();
-    doc.font('semibold').fontSize(13).fillColor(NAVY).text(company.name, left, 56, { width, align: 'center' });
-    doc.font('regular').fontSize(9).fillColor(MUTED).text(company.address, { width, align: 'center' });
-    doc.moveDown(1.2);
-    doc.font('semibold').fontSize(26).fillColor(NAVY).text('SERTIFIKAT PRAKTIK KERJA LAPANGAN', { width, align: 'center' });
-    doc.font('regular').fontSize(10).fillColor(MUTED).text(`Nomor: ${nomor}`, { width, align: 'center' });
-    doc.moveDown(1);
-    doc.font('regular').fontSize(11).fillColor(TEXT).text('Diberikan kepada', { width, align: 'center' });
-    doc.font('semibold').fontSize(22).fillColor(TEXT).text(peserta.nama, { width, align: 'center' });
-    doc.font('regular').fontSize(11).fillColor(TEXT)
-      .text(`${peserta.sekolah}${peserta.nisnNim ? `, NISN/NIM ${peserta.nisnNim}` : ''}`, { width, align: 'center' });
-    doc.moveDown(0.6);
-    doc.text(`telah melaksanakan Praktik Kerja Lapangan di ${company.name}, penempatan ${peserta.penempatan}, pada ${peserta.periode}, dengan hasil penilaian sebagai berikut:`, left + 60, doc.y, { width: width - 120, align: 'center', lineGap: 2 });
-    doc.moveDown(0.8);
-
-    const tableWidth = 360;
-    const tableLeft = left + (width - tableWidth) / 2;
-    for (const item of aspek) {
-      const y = doc.y;
-      doc.font('regular').fontSize(10.5).fillColor(TEXT).text(item.nama, tableLeft, y, { width: tableWidth - 60 });
-      doc.text(String(item.nilai), tableLeft + tableWidth - 60, y, { width: 60, align: 'right' });
-      doc.moveDown(0.2);
-    }
-    doc.moveTo(tableLeft, doc.y + 2).lineTo(tableLeft + tableWidth, doc.y + 2).lineWidth(0.8).strokeColor(MUTED).stroke();
-    doc.moveDown(0.4);
-    const y = doc.y;
-    doc.font('semibold').fontSize(11.5).text('Nilai akhir', tableLeft, y, { width: tableWidth - 60 });
-    doc.text(String(nilaiAkhir), tableLeft + tableWidth - 60, y, { width: 60, align: 'right' });
-    if (predikat) {
-      doc.moveDown(0.2);
-      const py = doc.y;
-      doc.text('Predikat', tableLeft, py, { width: tableWidth - 140 });
-      doc.text(predikat, tableLeft + tableWidth - 140, py, { width: 140, align: 'right' });
-    }
-
-    const signX = left + width - 240;
-    const signY = pageHeight - 170;
-    doc.font('regular').fontSize(10.5).fillColor(TEXT).text(`${company.city}, ${tanggal}`, signX, signY, { width: 240 });
-    doc.text(company.name, signX, doc.y, { width: 240 });
-    doc.moveDown(3);
-    doc.font('semibold').text(company.signerName, signX, doc.y, { width: 240 });
-    doc.font('regular').text(company.signerTitle, signX, doc.y, { width: 240 });
+    doc.registerFont('bold', fonts.bold);
+    const accent = ACCENTS[company.tema] ?? ACCENTS.biru;
+    drawFront(doc, { company, nomor, tanggal, peserta, predikat, accent });
+    doc.addPage({ size: 'A4', layout: 'landscape', margin: 0 });
+    drawBack(doc, { company, peserta, kompetensi, kepribadian, penanggungJawab });
     doc.end();
   });
+}
+
+const image = (doc, buffer, x, y, options) => {
+  if (!buffer) return;
+  try {
+    doc.image(buffer, x, y, options);
+  } catch {
+    // Gambar rusak tidak menggagalkan sertifikat; tempatnya dibiarkan kosong.
+  }
+};
+
+function drawFront(doc, { company, nomor, tanggal, peserta, predikat, accent }) {
+  const { width: W, height: H } = doc.page;
+  // Hiasan template: dua lengkung tipis di kanan dan bingkai di tepi kiri, di belakang teks.
+  doc.save().lineWidth(1.2).strokeColor(accent.soft);
+  doc.circle(W + 40, 260, 330).stroke();
+  doc.circle(W + 40, 260, 370).stroke();
+  doc.rect(-2, 236, 96, 132).stroke();
+  doc.restore();
+
+  // Kop: logo, nama perusahaan, alamat, dan kontak, lalu garis aksen selebar halaman.
+  const textX = company.logo ? 150 : 64;
+  image(doc, company.logo, 64, 40, { fit: [70, 70], align: 'center', valign: 'center' });
+  doc.font('bold').fontSize(20).fillColor(TEXT).text(company.name.toUpperCase(), textX, 48, { width: W - textX - 64 });
+  doc.font('regular').fontSize(9.5).fillColor(MUTED).text(company.address, textX, doc.y + 4, { width: W - textX - 64 });
+  const kontak = [company.phone && `Telp. ${company.phone}`, company.email && `Email: ${company.email}`].filter(Boolean).join(' | ');
+  if (kontak) doc.text(kontak, textX, doc.y + 2, { width: W - textX - 64 });
+  doc.moveTo(30, 132).lineTo(W - 30, 132).lineWidth(2.5).strokeColor(accent.strong).stroke();
+
+  const x = 168;
+  const w = 470;
+  doc.font('bold').fontSize(40).fillColor(accent.strong).text('SERTIFIKAT', x, 170, { width: w, lineGap: -6 });
+  doc.font('bold').fontSize(16).fillColor(MUTED).text('PRAKTIK KERJA LAPANGAN', x, doc.y, { width: w });
+  doc.font('semibold').fontSize(10).fillColor(TEXT).text(`No: ${nomor}`, x, doc.y + 2, { width: w });
+
+  doc.font('regular').fontSize(11).fillColor(MUTED).text('Diberikan kepada:', x, doc.y + 24, { width: w });
+  doc.font('bold').fontSize(20).fillColor(accent.strong).text(peserta.nama.toUpperCase(), x, doc.y + 2, { width: w });
+  doc.font('semibold').fontSize(11).fillColor(TEXT).text(peserta.sekolah.toUpperCase(), x, doc.y, { width: w });
+
+  doc.font('regular').fontSize(10.5).fillColor(MUTED);
+  doc.text(`telah melaksanakan Praktik Kerja Lapangan di ${company.name.toUpperCase()}`, x, doc.y + 22, { width: w });
+  const periodY = doc.y + 2;
+  doc.text('dari tanggal', x, periodY);
+  doc.font('semibold').fillColor(TEXT).text(peserta.mulai, x + 62, periodY);
+  doc.font('regular').fillColor(MUTED).text('s.d.', x + 190, periodY);
+  doc.font('semibold').fillColor(TEXT).text(peserta.selesai, x + 214, periodY);
+  const predY = doc.y + 2;
+  doc.font('regular').fillColor(MUTED).text('dengan predikat', x, predY);
+  doc.font('bold').fillColor(TEXT).text((predikat ?? '-').toUpperCase(), x + 80, predY);
+
+  doc.font('regular').fontSize(10.5).fillColor(TEXT).text(`${company.city}, ${tanggal}`, x, 480);
+
+  // Tanda tangan: cap di atas tanda tangan (review butir 18), garis, nama, dan jabatan.
+  const signX = 560;
+  image(doc, company.stamp, signX - 30, 400, { fit: [100, 100], align: 'center', valign: 'center' });
+  image(doc, company.signature, signX + 30, 416, { fit: [150, 70], align: 'center', valign: 'center' });
+  doc.moveTo(signX, 492).lineTo(signX + 200, 492).lineWidth(0.8).strokeColor(LINE).stroke();
+  doc.font('bold').fontSize(11).fillColor(TEXT).text(company.signerName, signX, 497, { width: 240 });
+  doc.font('regular').fontSize(10).fillColor(MUTED).text(company.signerTitle, signX, doc.y, { width: 240 });
+  if (company.formCode) {
+    // Latar putih supaya lengkung hiasan tidak menimpa kode formulir.
+    doc.font('regular').fontSize(8);
+    const codeWidth = doc.widthOfString(company.formCode);
+    doc.rect(W - 30 - codeWidth - 4, H - 36, codeWidth + 8, 13).fill('#FFFFFF');
+    doc.fillColor(MUTED).text(company.formCode, W - 220, H - 34, { width: 190, align: 'right' });
+  }
+}
+
+function drawBack(doc, { company, peserta, kompetensi, kepribadian, penanggungJawab }) {
+  const { width: W } = doc.page;
+  const left = 48;
+  const width = W - left * 2;
+  doc.font('bold').fontSize(16).fillColor(TEXT).text('DAFTAR NILAI PRAKTIK KERJA LAPANGAN', left, 36, { width, align: 'center' });
+  doc.text(company.name.toUpperCase(), left, doc.y, { width, align: 'center' });
+
+  // Identitas peserta: dua kolom seperti template.
+  const infoY = doc.y + 18;
+  const info = (label, value, x, y, labelWidth) => {
+    doc.font('regular').fontSize(9.5).fillColor(TEXT).text(label, x, y, { width: labelWidth });
+    doc.font('semibold').text(`: ${value || '-'}`, x + labelWidth, y, { width: 300 });
+  };
+  info('NAMA', peserta.nama.toUpperCase(), left, infoY, 44);
+  info('NISN', peserta.nisnNim, left, infoY + 15, 44);
+  info('KOMPETENSI KEAHLIAN', (peserta.kompetensiKeahlian ?? '').toUpperCase(), left + 380, infoY, 120);
+  info('SEKOLAH', peserta.sekolah, left + 380, infoY + 15, 120);
+
+  const rows = kompetensi.rows.length + (kepribadian ? kepribadian.rows.length : 0);
+  const rowH = rows > 18 ? 15 : 17;
+  let y = infoY + 42;
+  y = table(doc, { y, left, width, rowH, judul: 'KOMPETENSI/SUB KOMPETENSI', group: kompetensi, nilaiHeader: true });
+  if (kepribadian) y = table(doc, { y: y + 8, left, width, rowH, judul: 'UNSUR KEPRIBADIAN', group: kepribadian, nilaiHeader: false });
+
+  const signX = W - left - 200;
+  const signY = Math.min(y + 18, doc.page.height - 86);
+  doc.font('semibold').fontSize(9.5).fillColor(TEXT).text('PENANGGUNG JAWAB', signX, signY, { width: 200, align: 'center' });
+  doc.font('bold').fontSize(10).text((penanggungJawab ?? '').toUpperCase(), signX, signY + 46, { width: 200, align: 'center' });
+}
+
+// Tabel nilai: NO | nama | ANGKA | PREDIKAT, diakhiri baris RATA-RATA. Tabel kompetensi punya kepala dua baris (NILAI di
+// atas ANGKA dan PREDIKAT), tabel kepribadian satu baris, seperti template.
+function table(doc, { y, left, width, rowH, judul, group, nilaiHeader }) {
+  const cols = [34, width - 34 - 220, 110, 110];
+  const xs = cols.reduce((acc, w, i) => [...acc, acc[i] + w], [left]);
+  const cell = (text, i, rowY, { font = 'regular', align = 'center', h = rowH, span = 1 } = {}) => {
+    const w = cols.slice(i, i + span).reduce((a, b) => a + b, 0);
+    doc.rect(xs[i], rowY, w, h).lineWidth(0.7).strokeColor(LINE).stroke();
+    doc.font(font).fontSize(9).fillColor(TEXT).text(String(text ?? ''), xs[i] + 6, rowY + (h - 9) / 2 - 1, { width: w - 12, align, lineBreak: false, ellipsis: true });
+  };
+  if (nilaiHeader) {
+    cell('NO', 0, y, { font: 'semibold', h: rowH * 2 });
+    cell(judul, 1, y, { font: 'semibold', h: rowH * 2 });
+    cell('NILAI', 2, y, { font: 'semibold', span: 2 });
+    cell('ANGKA', 2, y + rowH, { font: 'semibold' });
+    cell('PREDIKAT', 3, y + rowH, { font: 'semibold' });
+    y += rowH * 2;
+  } else {
+    cell('NO', 0, y, { font: 'semibold' });
+    cell(judul, 1, y, { font: 'semibold' });
+    cell('ANGKA', 2, y, { font: 'semibold' });
+    cell('PREDIKAT', 3, y, { font: 'semibold' });
+    y += rowH;
+  }
+  group.rows.forEach((row, i) => {
+    cell(i + 1, 0, y);
+    cell(row.nama, 1, y, { align: 'left' });
+    cell(row.nilai, 2, y);
+    cell(row.huruf, 3, y);
+    y += rowH;
+  });
+  cell('RATA-RATA', 0, y, { font: 'semibold', align: 'right', span: 2 });
+  cell(group.rata, 2, y, { font: 'semibold' });
+  cell(group.huruf, 3, y, { font: 'semibold' });
+  return y + rowH;
 }

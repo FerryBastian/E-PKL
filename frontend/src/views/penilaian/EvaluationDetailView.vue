@@ -28,13 +28,23 @@ const isDivisi = auth.hasRole('divisi');
 const isStaff = auth.hasRole('admin', 'hrd');
 
 const page = ref({ state: 'loading', data: null, message: '' });
+// Dua kelompok nilai seperti daftar nilai sertifikat klien: kompetensi (aspek workshop, divisi, atau umum) dan unsur
+// kepribadian (sama untuk semua divisi). Nilai akhir = rata-rata dari rata-rata kedua kelompok.
+const groupsOf = (data) => [
+  { key: 'kompetensi', label: 'Kompetensi/sub kompetensi', names: data?.aspekPenilaian ?? [] },
+  { key: 'kepribadian', label: 'Unsur kepribadian', names: data?.aspekKepribadian ?? [] },
+].filter((g) => g.names.length);
+const fieldKey = (kelompok, nama) => `${kelompok}:${nama}`;
 const form = reactive({ nilai: {}, catatan: '' });
 async function load() {
   try {
     const data = await getEvaluation(route.params.participantId);
     page.value = { state: 'ready', data, message: '' };
-    const current = new Map((data.evaluation?.aspek ?? []).map((a) => [a.nama, a.nilai]));
-    form.nilai = Object.fromEntries(data.aspekPenilaian.map((nama) => [nama, current.has(nama) ? String(current.get(nama)) : '']));
+    const current = new Map((data.evaluation?.aspek ?? []).map((a) => [fieldKey(a.kelompok ?? 'kompetensi', a.nama), a.nilai]));
+    form.nilai = Object.fromEntries(groupsOf(data).flatMap((g) => g.names.map((nama) => {
+      const key = fieldKey(g.key, nama);
+      return [key, current.has(key) ? String(current.get(key)) : ''];
+    })));
     form.catatan = data.evaluation?.catatan ?? '';
   } catch (error) {
     page.value = { state: error.status === 404 ? 'missing' : 'error', data: null, message: error.message };
@@ -53,10 +63,23 @@ const sourceLabel = computed(() => {
 const ev = computed(() => p.value?.evaluation);
 const placement = computed(() => [p.value?.division.name, p.value?.workshop?.name].filter(Boolean).join(', '));
 const canEdit = computed(() => isDivisi && p.value?.bisaDinilai && p.value.statusPenilaian !== 'siap_diunduh');
+const groups = computed(() => groupsOf(p.value));
+const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
+// Rata-rata satu kelompok, atau null selama ada nilai yang belum diisi.
+function groupAverage(g) {
+  const values = g.names.map((nama) => form.nilai[fieldKey(g.key, nama)]).filter((v) => v !== '' && v !== undefined).map(Number);
+  return values.length === g.names.length ? mean(values) : null;
+}
 const average = computed(() => {
-  const values = Object.values(form.nilai).filter((v) => v !== '').map(Number);
-  return values.length === p.value?.aspekPenilaian.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null;
+  const means = groups.value.map(groupAverage);
+  return means.length && means.every((m) => m !== null) ? Math.round(mean(means)) : null;
 });
+// Indeks isian di daftar aspek yang dikirim, untuk mencocokkan galat per isian dari server.
+const offsetOf = (gi) => groups.value.slice(0, gi).reduce((sum, g) => sum + g.names.length, 0);
+// Tampilan nilai yang sudah ada, dikelompokkan seperti formulir; nilai lama tanpa kelompok masuk kompetensi.
+const savedGroups = computed(() => ['kompetensi', 'kepribadian']
+  .map((key) => ({ key, label: key === 'kompetensi' ? 'Kompetensi/sub kompetensi' : 'Unsur kepribadian', items: (ev.value?.aspek ?? []).filter((a) => (a.kelompok ?? 'kompetensi') === key) }))
+  .filter((g) => g.items.length));
 const finished = computed(() => p.value && p.value.tanggalSelesai <= today());
 
 const errors = ref({});
@@ -67,7 +90,8 @@ async function submit() {
   actionError.value = '';
   busy.value = 'submit';
   try {
-    await submitEvaluation(p.value.id, { aspek: p.value.aspekPenilaian.map((nama) => ({ nama, nilai: form.nilai[nama] })), catatan: form.catatan });
+    const aspek = groups.value.flatMap((g) => g.names.map((nama) => ({ nama, kelompok: g.key, nilai: form.nilai[fieldKey(g.key, nama)] })));
+    await submitEvaluation(p.value.id, { aspek, catatan: form.catatan });
     toast.success('Nilai disimpan dan dikirim ke HRD untuk diverifikasi.');
     await load();
   } catch (error) {
@@ -199,36 +223,53 @@ const files = useFilePreviewStore();
           novalidate
           @submit.prevent="submit"
         >
-          <div
-            v-for="(nama, i) in p.aspekPenilaian"
-            :key="nama"
-            class="grid items-start gap-2 sm:grid-cols-[1fr_8rem] sm:items-center"
+          <fieldset
+            v-for="(g, gi) in groups"
+            :key="g.key"
+            class="flex flex-col gap-3"
           >
-            <label
-              :for="`nilai-${i}`"
-              class="text-base text-teks"
-            >{{ nama }}</label>
-            <div>
-              <TextInput
-                :id="`nilai-${i}`"
-                v-model="form.nilai[nama]"
-                type="number"
-                inputmode="numeric"
-                min="0"
-                max="100"
-                class="text-right tabular-nums"
-                :invalid="Boolean(aspectError(i))"
-              />
-              <p
-                v-if="aspectError(i)"
-                class="mt-1 text-sm text-bahaya"
-              >
-                {{ aspectError(i) }}
-              </p>
+            <legend class="mb-1 flex w-full flex-wrap items-baseline justify-between gap-x-3 text-sm font-semibold text-teks">
+              {{ g.label }}
+              <span
+                v-if="g.key === 'kompetensi' && p.kompetensiKeahlian"
+                class="font-normal text-teks-lembut"
+              >Kompetensi keahlian: {{ p.kompetensiKeahlian }}</span>
+            </legend>
+            <div
+              v-for="(nama, i) in g.names"
+              :key="nama"
+              class="grid items-start gap-2 sm:grid-cols-[1fr_8rem] sm:items-center"
+            >
+              <label
+                :for="`nilai-${g.key}-${i}`"
+                class="text-base text-teks"
+              >{{ nama }}</label>
+              <div>
+                <TextInput
+                  :id="`nilai-${g.key}-${i}`"
+                  v-model="form.nilai[fieldKey(g.key, nama)]"
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  max="100"
+                  class="text-right tabular-nums"
+                  :invalid="Boolean(aspectError(offsetOf(gi) + i))"
+                />
+                <p
+                  v-if="aspectError(offsetOf(gi) + i)"
+                  class="mt-1 text-sm text-bahaya"
+                >
+                  {{ aspectError(offsetOf(gi) + i) }}
+                </p>
+              </div>
             </div>
-          </div>
+            <p class="flex justify-between gap-3 border-t border-garis pt-2 text-sm text-teks-lembut">
+              Rata-rata {{ g.label.toLowerCase() }}
+              <span class="font-semibold tabular-nums text-teks">{{ groupAverage(g) === null ? '–' : Math.round(groupAverage(g)) }}</span>
+            </p>
+          </fieldset>
           <div class="flex items-baseline justify-between gap-3 rounded-md bg-permukaan-2 px-4 py-3">
-            <span class="text-sm text-teks-lembut">Nilai akhir (rata-rata)</span>
+            <span class="text-sm text-teks-lembut">Nilai akhir (rata-rata kedua kelompok)</span>
             <span class="text-2xl font-semibold tabular-nums">{{ average ?? '–' }}</span>
           </div>
           <BaseField
@@ -256,27 +297,40 @@ const files = useFilePreviewStore();
           v-else-if="ev"
           class="flex flex-col gap-4 px-4 py-4 md:px-6"
         >
-          <ul class="flex flex-col gap-3">
-            <li
-              v-for="a in ev.aspek"
-              :key="a.nama"
-              class="flex flex-col gap-1"
+          <section
+            v-for="g in savedGroups"
+            :key="g.key"
+            :aria-label="g.label"
+            class="flex flex-col gap-3"
+          >
+            <h4
+              v-if="savedGroups.length > 1"
+              class="text-sm font-semibold text-teks"
             >
-              <span class="flex justify-between gap-2 text-sm">
-                <span class="text-teks">{{ a.nama }}</span>
-                <span class="font-semibold tabular-nums">{{ a.nilai }}</span>
-              </span>
-              <span
-                class="h-1.5 overflow-hidden rounded-full bg-permukaan-2"
-                aria-hidden="true"
+              {{ g.label }}
+            </h4>
+            <ul class="flex flex-col gap-3">
+              <li
+                v-for="a in g.items"
+                :key="a.nama"
+                class="flex flex-col gap-1"
               >
+                <span class="flex justify-between gap-2 text-sm">
+                  <span class="text-teks">{{ a.nama }}</span>
+                  <span class="font-semibold tabular-nums">{{ a.nilai }}</span>
+                </span>
                 <span
-                  class="block h-full rounded-full bg-tautan"
-                  :style="{ width: `${a.nilai}%` }"
-                />
-              </span>
-            </li>
-          </ul>
+                  class="h-1.5 overflow-hidden rounded-full bg-permukaan-2"
+                  aria-hidden="true"
+                >
+                  <span
+                    class="block h-full rounded-full bg-tautan"
+                    :style="{ width: `${a.nilai}%` }"
+                  />
+                </span>
+              </li>
+            </ul>
+          </section>
           <div class="flex items-baseline justify-between gap-3 rounded-md bg-permukaan-2 px-4 py-3">
             <span class="text-sm text-teks-lembut">Nilai akhir</span>
             <span class="flex items-baseline gap-3">

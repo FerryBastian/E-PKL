@@ -8,6 +8,7 @@ import FilterCombobox from '../../components/FilterCombobox.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextArea from '../../components/TextArea.vue';
+import TextInput from '../../components/TextInput.vue';
 import { useToastStore } from '../../stores/toast';
 
 // Aspek (kompetensi) penilaian akhir per divisi dan per workshop (review klien butir 11), diatur HRD. Urutan yang
@@ -17,7 +18,9 @@ const open = defineModel('open', { type: Boolean, default: false });
 const toast = useToastStore();
 const page = ref({ state: 'idle', divisions: [] });
 const divisionId = ref('');
-const draft = ref({ division: '', workshops: {} });
+// Aspek (satu per baris) dan kompetensi keahlian (judul di daftar nilai sertifikat, mis. CNC Operator) per divisi dan
+// per workshop.
+const draft = ref({ division: '', skill: '', workshops: {}, workshopSkills: {} });
 const saving = ref(false);
 const error = ref('');
 
@@ -42,16 +45,19 @@ watch(open, (value) => { if (value) { error.value = ''; load(); } });
 watch(division, (dv) => {
   draft.value = {
     division: toLines(dv?.aspekPenilaian),
+    skill: dv?.kompetensiKeahlian ?? '',
     workshops: Object.fromEntries((dv?.workshops ?? []).map((w) => [w.id, toLines(w.aspekPenilaian)])),
+    workshopSkills: Object.fromEntries((dv?.workshops ?? []).map((w) => [w.id, w.kompetensiKeahlian ?? ''])),
   };
 });
 const workshopSummary = (w) => {
   const lines = fromLines(draft.value.workshops[w.id] ?? '');
-  return lines.length ? `${lines.length} aspek khusus` : 'Ikut aspek divisi';
+  const skill = (draft.value.workshopSkills[w.id] ?? '').trim();
+  return [skill, lines.length ? `${lines.length} aspek khusus` : 'Ikut aspek divisi'].filter(Boolean).join(', ');
 };
 const divisionHint = computed(() => (fromLines(draft.value.division).length
-  ? 'Satu aspek per baris, paling banyak 12. Berlaku untuk semua peserta divisi ini, kecuali workshop yang punya aspek sendiri.'
-  : 'Satu aspek per baris. Kosong berarti divisi ini memakai aspek umum di Pengaturan.'));
+  ? 'Satu kompetensi per baris, paling banyak 12. Berlaku untuk semua peserta divisi ini, kecuali workshop yang punya kompetensi sendiri.'
+  : 'Satu kompetensi per baris. Kosong berarti divisi ini memakai kompetensi umum di Pengaturan.'));
 
 const same = (a, b) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
 async function save() {
@@ -60,11 +66,16 @@ async function save() {
   saving.value = true;
   error.value = '';
   try {
-    const aspekDivisi = fromLines(draft.value.division);
-    if (!same(aspekDivisi, dv.aspekPenilaian)) await updateDivision(dv.id, { aspekPenilaian: aspekDivisi });
+    // Hanya isian yang berubah yang dikirim.
+    const changes = (aspek, current, skill) => ({
+      ...(same(aspek, current.aspekPenilaian) ? {} : { aspekPenilaian: aspek }),
+      ...(skill.trim() === (current.kompetensiKeahlian ?? '') ? {} : { kompetensiKeahlian: skill.trim() }),
+    });
+    const divisionChanges = changes(fromLines(draft.value.division), dv, draft.value.skill);
+    if (Object.keys(divisionChanges).length) await updateDivision(dv.id, divisionChanges);
     for (const w of dv.workshops ?? []) {
-      const aspekWorkshop = fromLines(draft.value.workshops[w.id] ?? '');
-      if (!same(aspekWorkshop, w.aspekPenilaian)) await updateWorkshop(w.id, { aspekPenilaian: aspekWorkshop });
+      const workshopChanges = changes(fromLines(draft.value.workshops[w.id] ?? ''), w, draft.value.workshopSkills[w.id] ?? '');
+      if (Object.keys(workshopChanges).length) await updateWorkshop(w.id, workshopChanges);
     }
     toast.success(`Aspek penilaian ${dv.name} disimpan. Berlaku untuk penilaian berikutnya.`);
     await load();
@@ -107,7 +118,7 @@ async function save() {
       @submit.prevent="save"
     >
       <p class="text-base text-teks">
-        Divisi menilai peserta dengan aspek di sini. Urutan yang berlaku: aspek workshop, lalu aspek divisi, lalu aspek umum di Pengaturan. Nilai yang sudah diisi tidak berubah.
+        Kompetensi di sini menjadi tabel Kompetensi/sub kompetensi di daftar nilai sertifikat. Urutan yang berlaku: workshop, lalu divisi, lalu kompetensi umum di Pengaturan. Unsur kepribadian sama untuk semua divisi dan diatur di Pengaturan. Nilai yang sudah diisi tidak berubah.
       </p>
       <InlineAlert
         v-if="error"
@@ -129,7 +140,19 @@ async function save() {
       <template v-if="division">
         <BaseField
           v-slot="field"
-          :label="`Aspek penilaian divisi ${division.name}`"
+          label="Kompetensi keahlian"
+          optional
+          :hint="`Judul di daftar nilai sertifikat, mis. CNC Operator. Kosong berarti memakai nama divisi (${division.name}).`"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="draft.skill"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          :label="`Kompetensi divisi ${division.name}`"
           :hint="divisionHint"
         >
           <TextArea
@@ -148,7 +171,7 @@ async function save() {
             id="judul-aspek-workshop"
             class="text-sm font-medium text-teks-lembut"
           >
-            Aspek khusus workshop (opsional)
+            Kompetensi khusus workshop (opsional)
           </h3>
           <details
             v-for="w in division.workshops"
@@ -159,11 +182,23 @@ async function save() {
               <span class="font-medium">{{ w.name }}</span>
               <span class="text-sm text-teks-lembut">{{ workshopSummary(w) }}</span>
             </summary>
-            <div class="border-t border-garis px-3 py-3">
+            <div class="flex flex-col gap-4 border-t border-garis px-3 py-3">
               <BaseField
                 v-slot="field"
-                :label="`Aspek workshop ${w.name}`"
-                hint="Satu aspek per baris. Kosong berarti workshop ini ikut aspek divisi."
+                :label="`Kompetensi keahlian workshop ${w.name}`"
+                optional
+                hint="Kosong berarti ikut kompetensi keahlian divisi."
+              >
+                <TextInput
+                  :id="field.id"
+                  v-model="draft.workshopSkills[w.id]"
+                  :described-by="field.describedBy"
+                />
+              </BaseField>
+              <BaseField
+                v-slot="field"
+                :label="`Kompetensi workshop ${w.name}`"
+                hint="Satu kompetensi per baris. Kosong berarti workshop ini ikut kompetensi divisi."
               >
                 <TextArea
                   :id="field.id"

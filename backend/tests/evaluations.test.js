@@ -38,8 +38,14 @@ async function setup() {
   const hrd = await loginAs('hrd');
   return { division, other, participant, divisi, hrd };
 }
-const ASPEK = ['Kedisiplinan', 'Keterampilan teknis', 'Kerja sama', 'Inisiatif', 'Keselamatan kerja (K3)'];
-const nilai = (values) => ({ aspek: ASPEK.map((nama, i) => ({ nama, nilai: values[i] })), catatan: 'Rajin.' });
+// Aspek bawaan: kompetensi umum (evaluation_aspects) dan unsur kepribadian (evaluation_personality), seperti dua tabel di
+// daftar nilai sertifikat klien.
+const ASPEK = ['Keterampilan teknis', 'Ketelitian dan mutu kerja', 'Inisiatif', 'Keselamatan kerja (K3)'];
+const KEPRIBADIAN = ['Disiplin', 'Tanggung Jawab', 'Komunikasi', 'Etos Kerja', 'Antusias Belajar'];
+const pribadi = (values) => KEPRIBADIAN.map((nama, i) => ({ nama, kelompok: 'kepribadian', nilai: values[i] }));
+const nilai = (values, kepribadian = [80, 80, 80, 80, 80]) => ({
+  aspek: [...ASPEK.map((nama, i) => ({ nama, nilai: values[i] })), ...pribadi(kepribadian)], catatan: 'Rajin.',
+});
 
 describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
   it('daftar hanya peserta yang sudah boleh dinilai, terbatas divisinya untuk Divisi', async () => {
@@ -62,23 +68,24 @@ describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
 
     const partial = await api().put(url).set(auth(ctx.divisi.token)).send({ aspek: [{ nama: 'Kedisiplinan', nilai: 80 }] });
     expect(partial.status).toBe(400);
-    expect((await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 75, 101]))).status).toBe(400);
-    const saved = await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 75, 88]));
+    expect((await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 101]))).status).toBe(400);
+    const saved = await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 75]));
     expect(saved.status).toBe(200);
-    expect(saved.body.data).toMatchObject({ statusPenilaian: 'menunggu_verifikasi', evaluation: { nilaiAkhir: 84, catatan: 'Rajin.' } });
-    expect((await api().put(url).set(auth(ctx.hrd.token)).send(nilai([80, 80, 80, 80, 80]))).status).toBe(403);
+    // Nilai akhir = rata-rata dari rata-rata kompetensi (82,5) dan rata-rata kepribadian (80).
+    expect(saved.body.data).toMatchObject({ statusPenilaian: 'menunggu_verifikasi', evaluation: { nilaiAkhir: 81, catatan: 'Rajin.' } });
+    expect((await api().put(url).set(auth(ctx.hrd.token)).send(nilai([80, 80, 80, 80]))).status).toBe(403);
 
     const back = await api().post(`${url}/return`).set(auth(ctx.hrd.token)).send({ alasan: 'Nilai K3 belum sesuai catatan pembimbing.' });
     expect(back.body.data).toMatchObject({ statusPenilaian: 'perlu_perbaikan', evaluation: { reviewNote: 'Nilai K3 belum sesuai catatan pembimbing.' } });
     expect(await prisma.notificationOutbox.count({ where: { subject: { contains: 'perlu diperbaiki' }, recipient: 'pic@uji.test' } })).toBe(1);
     expect((await api().post(`${url}/verify`).set(auth(ctx.hrd.token))).status).toBe(409);
 
-    await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 75, 70]));
+    await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 75], [70, 70, 70, 70, 70]));
     const verified = await api().post(`${url}/verify`).set(auth(ctx.hrd.token));
     expect(verified.status).toBe(200);
-    expect(verified.body.data).toMatchObject({ statusPenilaian: 'siap_diunduh', evaluation: { nilaiAkhir: 80 } });
-    expect(verified.body.data.evaluation.certificateNumber).toMatch(/^001\/SERT\/PKL-HRD\/[IVX]+\/\d{4}$/);
-    expect((await api().put(url).set(auth(ctx.divisi.token)).send(nilai([90, 90, 90, 90, 90]))).status).toBe(409);
+    expect(verified.body.data).toMatchObject({ statusPenilaian: 'siap_diunduh', evaluation: { nilaiAkhir: 76 } });
+    expect(verified.body.data.evaluation.certificateNumber).toMatch(/^13\.0001\/DTECH\/[IVX]+\/\d{4}$/);
+    expect((await api().put(url).set(auth(ctx.divisi.token)).send(nilai([90, 90, 90, 90]))).status).toBe(409);
 
     const mail = await prisma.notificationOutbox.findFirst({ where: { subject: { contains: 'Sertifikat PKL' }, recipient: p.email } });
     const token = mail.body.match(/\/status\/([\w-]+)/)[1];
@@ -93,11 +100,11 @@ describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
   it('sertifikat ditahan sampai PKL selesai; peserta yang belum masuk rentang tidak bisa dinilai', async () => {
     const ctx = await setup();
     const running = await ctx.participant({ masuk: addDays(T, -170), selesai: addDays(T, 5) });
-    await api().put(`/api/v1/evaluations/${running.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80, 80]));
+    await api().put(`/api/v1/evaluations/${running.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80]));
     const early = await api().post(`/api/v1/evaluations/${running.id}/verify`).set(auth(ctx.hrd.token));
     expect(early.status).toBe(409);
     const far = await ctx.participant({ masuk: addDays(T, -10), selesai: addDays(T, 100) });
-    expect((await api().put(`/api/v1/evaluations/${far.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80, 80]))).status).toBe(409);
+    expect((await api().put(`/api/v1/evaluations/${far.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80]))).status).toBe(409);
   });
 
   it('penilaian dibuka 30 hari sebelum tanggal selesai, dan jaraknya ikut dikirim ke tampilan', async () => {
@@ -130,7 +137,7 @@ describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
     await ctx.participant({ nama: 'Telat', masuk: addDays(T, -200), selesai: addDays(T, -5), status: 'selesai', divisionId: ctx.other.id });
     const graded = await ctx.participant({ nama: 'Dinilai', masuk: addDays(T, -200), selesai: addDays(T, -2), status: 'selesai' });
     await ctx.participant({ nama: 'Hampir', masuk: addDays(T, -170), selesai: addDays(T, 10) });
-    await api().put(`/api/v1/evaluations/${graded.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80, 80]));
+    await api().put(`/api/v1/evaluations/${graded.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80]));
 
     const res = await api().get('/api/v1/evaluations/groups').set(auth(ctx.hrd.token));
     expect(res.status).toBe(200);
@@ -150,7 +157,7 @@ describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
     const b = await ctx.participant({ nama: 'Budi', masuk: addDays(T, -200), selesai: addDays(T, -1), status: 'selesai' });
     const early = await ctx.participant({ nama: 'Cici', masuk: addDays(T, -170), selesai: addDays(T, 5) });
     const ungraded = await ctx.participant({ nama: 'Dodi', masuk: addDays(T, -200), selesai: addDays(T, -1), status: 'selesai' });
-    for (const p of [a, b, early]) await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80, 80]));
+    for (const p of [a, b, early]) await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80]));
 
     const bulk = (body, token = ctx.hrd.token) => api().post('/api/v1/evaluations/bulk/verify').set(auth(token)).send(body);
     expect((await bulk({ participantIds: [] })).status).toBe(400);
@@ -188,9 +195,9 @@ describe('aspek penilaian per divisi dan workshop, predikat (review klien butir 
 
     // Nilai harus untuk aspek yang berlaku, bukan daftar umum.
     const url = `/api/v1/evaluations/${p.id}`;
-    expect((await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 75, 88]))).status).toBe(400);
-    const saved = await api().put(url).set(auth(ctx.divisi.token)).send({ aspek: ws.map((nama, i) => ({ nama, nilai: [90, 84][i] })), catatan: 'Teliti.' });
-    expect(saved.body.data).toMatchObject({ evaluation: { nilaiAkhir: 87 }, predikat: 'Sangat Baik' });
+    expect((await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 75]))).status).toBe(400);
+    const saved = await api().put(url).set(auth(ctx.divisi.token)).send({ aspek: [...ws.map((nama, i) => ({ nama, nilai: [90, 84][i] })), ...pribadi([87, 87, 87, 87, 87])], catatan: 'Teliti.' });
+    expect(saved.body.data).toMatchObject({ evaluation: { nilaiAkhir: 87 }, predikat: 'Baik' });
 
     // Daftar kosong kembali memakai daftar di atasnya.
     await api().patch(`/api/v1/workshops/${workshop.id}`).set(auth(ctx.hrd.token)).send({ aspekPenilaian: [] });
@@ -204,16 +211,61 @@ describe('aspek penilaian per divisi dan workshop, predikat (review klien butir 
     const admin = await loginAs('admin');
     const setPredicates = (value) => api().patch('/api/v1/settings/evaluation_predicates').set(auth(admin.token)).send({ value });
     expect((await setPredicates(['80 Baik'])).status).toBe(400);
-    expect((await setPredicates(['90 A', '75 B', '0 C'])).status).toBe(200);
+    expect((await setPredicates(['90 A', '75 B', '0 C'])).status).toBe(400);
+    expect((await setPredicates(['90 A Istimewa', '75 B Baik', '0 C Cukup'])).status).toBe(200);
 
     const p = await ctx.participant({ nama: 'Budi', masuk: addDays(T, -180), selesai: addDays(T, -1), status: 'selesai' });
     const url = `/api/v1/evaluations/${p.id}`;
-    const saved = await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80, 80]));
-    expect(saved.body.data.predikat).toBe('B');
+    const saved = await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80]));
+    expect(saved.body.data.predikat).toBe('Baik');
     const verified = await api().post(`${url}/verify`).set(auth(ctx.hrd.token));
-    expect(verified.body.data).toMatchObject({ statusPenilaian: 'siap_diunduh', predikat: 'B' });
+    expect(verified.body.data).toMatchObject({ statusPenilaian: 'siap_diunduh', predikat: 'Baik' });
 
     const letter = await api().post('/api/v1/letters/generate').set(auth(ctx.hrd.token)).send({ type: 'keterangan_pkl', participantId: p.id });
     expect(letter.status).toBe(201);
+  });
+});
+
+describe('sertifikat mengikuti template klien (review butir 18 dan 19)', () => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+  const pdfOf = (req) => req.buffer(true).parse((res, cb) => { const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks))); });
+
+  it('superadmin mengisi penanda tangan sertifikat dan mengunggah cap serta tanda tangan; HRD hanya membaca', async () => {
+    const admin = await loginAs('admin');
+    const hrd = await loginAs('hrd');
+    // Identitas dasar tidak diubah supaya test lain tetap melihat nama perusahaan bawaan.
+    const { nama, namaSingkat, alamat, kota, penandaTangan, jabatanPenandaTangan } = (await api().get('/api/v1/companies/active').set(auth(admin.token))).body.data;
+    const body = { nama, namaSingkat, alamat, kota, penandaTangan, jabatanPenandaTangan, penandaTanganSertifikat: 'Penanda Sertifikat', jabatanPenandaTanganSertifikat: 'Direktur Operasional', kodeFormulirSertifikat: 'HRD-FRM-SKM-37-2025' };
+    expect((await api().patch('/api/v1/companies/active').set(auth(admin.token)).send(body)).body.data).toMatchObject({ penandaTanganSertifikat: 'Penanda Sertifikat', kodeFormulirSertifikat: 'HRD-FRM-SKM-37-2025' });
+
+    const upload = (jenis, token, buffer = png, name = 'cap.png') => api().put(`/api/v1/companies/active/images/${jenis}`).set(auth(token)).attach('file', buffer, name);
+    expect((await upload('cap', hrd.token)).status).toBe(403);
+    expect((await upload('stempel', admin.token)).status).toBe(400);
+    const cap = await upload('cap', admin.token);
+    expect(cap.status).toBe(200);
+    expect(cap.body.data.capFileId).toEqual(expect.any(Number));
+    expect((await api().get(`/api/v1/files/${cap.body.data.capFileId}`).set(auth(hrd.token))).status).toBe(200);
+    expect((await upload('tanda_tangan', admin.token)).body.data.tandaTanganFileId).toEqual(expect.any(Number));
+    const removed = await api().delete('/api/v1/companies/active/images/cap').set(auth(admin.token));
+    expect(removed.body.data.capFileId).toBeNull();
+  });
+
+  it('sertifikat dua halaman: depan dan daftar nilai (kompetensi dan kepribadian)', async () => {
+    const ctx = await setup();
+    const admin = await loginAs('admin');
+    await api().put('/api/v1/companies/active/images/cap').set(auth(admin.token)).attach('file', png, 'cap.png');
+    await api().patch(`/api/v1/divisions/${ctx.division.id}`).set(auth(ctx.hrd.token)).send({ kompetensiKeahlian: 'CNC Operator' });
+    const p = await ctx.participant({ nama: 'Citra', masuk: addDays(T, -180), selesai: addDays(T, -1), status: 'selesai' });
+    const detail = (await api().get(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token))).body.data;
+    expect(detail).toMatchObject({ kompetensiKeahlian: 'CNC Operator', aspekKepribadian: KEPRIBADIAN });
+    // Unsur kepribadian wajib ikut dinilai.
+    const tanpaKepribadian = { aspek: ASPEK.map((nama) => ({ nama, nilai: 90 })) };
+    expect((await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token)).send(tanpaKepribadian)).status).toBe(400);
+    await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token)).send(nilai([90, 90, 90, 88], [89, 89, 89, 89, 90]));
+    const verified = await api().post(`/api/v1/evaluations/${p.id}/verify`).set(auth(ctx.hrd.token));
+    expect(verified.body.data).toMatchObject({ evaluation: { nilaiAkhir: 89 }, predikat: 'Baik' });
+    const file = await pdfOf(api().get(`/api/v1/files/${verified.body.data.evaluation.certificateFile.id}`).set(auth(ctx.hrd.token)));
+    expect(file.body.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(file.body.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(2);
   });
 });

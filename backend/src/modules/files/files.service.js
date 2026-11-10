@@ -6,6 +6,7 @@ import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
+import { currentCompanyId } from '../../utils/company-context.js';
 import * as settings from '../references/settings.service.js';
 import * as repository from './files.repository.js';
 import { isSchoolMouFile } from '../schools/mou.repository.js';
@@ -90,6 +91,8 @@ async function linkedToActiveCompany(fileId) {
     prisma.application.count({ where: { suratPengajuanFileId: fileId } }), prisma.letter.count({ where: { fileId } }),
     prisma.participantDocument.count({ where: { fileId } }), prisma.participantEvaluation.count({ where: { certificateFileId: fileId } }),
     prisma.message.count({ where: { fileId } }),
+    // Logo, cap, dan tanda tangan sertifikat perusahaan aktif (tabel companies tidak tersaring otomatis).
+    prisma.company.count({ where: { id: currentCompanyId() ?? -1, OR: [{ logoFileId: fileId }, { capFileId: fileId }, { tandaTanganFileId: fileId }] } }),
   ];
   return (await Promise.all(checks)).some(Boolean);
 }

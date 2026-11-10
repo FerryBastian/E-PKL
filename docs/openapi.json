@@ -1745,6 +1745,39 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
+                  },
+                  "penandaTanganSertifikat": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "jabatanPenandaTanganSertifikat": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "kodeFormulirSertifikat": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -1759,6 +1792,119 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/companies/active/images/{jenis}": {
+      "put": {
+        "tags": [
+          "companies"
+        ],
+        "operationId": "putCompaniesActiveImages/Jenis",
+        "description": "Perlu login. Peran: admin.",
+        "parameters": [
+          {
+            "name": "jenis",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "logo",
+                "cap",
+                "tanda_tangan"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin"
+        ]
+      },
+      "delete": {
+        "tags": [
+          "companies"
+        ],
+        "operationId": "deleteCompaniesActiveImages/Jenis",
+        "description": "Perlu login. Peran: admin.",
+        "parameters": [
+          {
+            "name": "jenis",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "logo",
+                "cap",
+                "tanda_tangan"
+              ]
+            }
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -2236,6 +2382,17 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "kompetensiKeahlian": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }
@@ -2446,7 +2603,7 @@
                 "properties": {
                   "aspek": {
                     "minItems": 1,
-                    "maxItems": 12,
+                    "maxItems": 24,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -2455,6 +2612,14 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 60
+                        },
+                        "kelompok": {
+                          "default": "kompetensi",
+                          "type": "string",
+                          "enum": [
+                            "kompetensi",
+                            "kepribadian"
+                          ]
                         },
                         "nilai": {
                           "type": "integer",
@@ -11499,6 +11664,17 @@
                           "minLength": 2,
                           "maxLength": 60
                         }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "kompetensiKeahlian": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
                       },
                       {
                         "type": "null"

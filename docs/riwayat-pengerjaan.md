@@ -30,6 +30,28 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-10: Sertifikat PKL mengikuti template klien: depan bertanda tangan dan cap, belakang daftar nilai dua kelompok
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** review klien butir 11, 18, dan 19. File `docs/Review E-PKL.xlsx` memuat dua gambar template: depan (kop berlogo, "SERTIFIKAT / PRAKTEK KERJA INDUSTRI", nomor `13.0128/DTECH/VII/2026`, nama dan instansi, periode, predikat, tanda tangan direktur dengan cap, kode formulir) dan belakang (daftar nilai: tabel kompetensi/sub kompetensi dan tabel unsur kepribadian dengan angka dan predikat huruf serta rata-rata, kompetensi keahlian, penanggung jawab). Pengguna menyetujui susunan ini.
+
+**Perubahan:**
+
+- Migration `20261110010000_sertifikat_template_klien`, `backend/prisma/schema.prisma`: `companies.penanda_tangan_sertifikat`, `jabatan_penanda_tangan_sertifikat`, `kode_formulir_sertifikat`, `cap_file_id`, `tanda_tangan_file_id`; `divisions`/`workshops.kompetensi_keahlian`. Pengaturan `evaluation_aspects` dan `certificate_number_format` bawaan lama diganti (hanya bila belum diubah admin). Nama penanda tangan tidak ditulis di repo.
+- `backend/src/config/settings-definitions.js`: `evaluation_personality` (Disiplin, Tanggung Jawab, Komunikasi, Etos Kerja, Antusias Belajar); `evaluation_predicates` berformat "nilai_minimal huruf nama" (bawaan 90 A Sangat Baik, 80 B Baik, 70 C Cukup, 0 D Kurang); kompetensi umum bawaan tanpa unsur kepribadian; nomor sertifikat bawaan `13.{nomor4}/{perusahaan}/{bulan_romawi}/{tahun}` dengan token baru `{nomor4}`.
+- `backend/src/utils/predicate.js`: `gradeOf` (huruf dan nama), `predicateOf`.
+- `backend/src/modules/evaluations/`: nilai dua kelompok (`kelompok` kompetensi atau kepribadian, keduanya wajib), nilai akhir = rata-rata dari rata-rata kedua kelompok, `aspekKepribadian` dan `kompetensiKeahlian` di detail; `certificate.pdf.js` ditulis ulang menjadi dua halaman sesuai template, aksen mengikuti tema perusahaan, gambar logo, cap, dan tanda tangan bila diunggah.
+- `backend/src/modules/companies/`: isian penanda tangan dan kode formulir sertifikat; `PUT`/`DELETE /companies/active/images/:jenis` (logo, cap, tanda_tangan; PNG atau JPG). `files/files.service.js`: HRD boleh membuka gambar identitas perusahaannya. `references/`: `kompetensiKeahlian` di divisi dan workshop.
+- `frontend/src/views/penilaian/EvaluationDetailView.vue`: formulir dan tampilan nilai dua kelompok dengan rata-rata per kelompok. `AspectSettingsDialog.vue`: kompetensi keahlian per divisi dan workshop, label "kompetensi". `views/admin/CompanyProfileSection.vue` dan `CompanyImageField.vue` (baru): isian sertifikat dan unggah gambar. `views/admin/SettingsView.vue`: unsur kepribadian, predikat berhuruf, petunjuk format nomor sertifikat. `api/companies.js`: unggah dan hapus gambar.
+- `backend/tests/helpers.js`: `resetDb` mengembalikan isian sertifikat dan gambar perusahaan (id gambar menunjuk ke tabel files yang dikosongkan; kebocoran ini sempat membuat test berkas lain gagal).
+- Test: `backend/tests/evaluations.test.js` (dua kelompok, nomor sertifikat, predikat berhuruf, identitas dan gambar sertifikat, sertifikat dua halaman), `imported-participants.test.js`; `frontend`: `EvaluationDetailView.test.js`, `CompanyImageField.test.js` (baru), `AspectSettingsDialog.test.js`.
+- `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`, `docs/openapi.json`.
+
+**Verifikasi:** backend `npx vitest run`: 329 lulus (32 berkas), `npx eslint .` bersih, migration diterapkan dan `prisma migrate diff` tanpa selisih. Frontend `npx vitest run`: 362 lulus (52 berkas), `npx eslint src` bersih, `npm run build` berhasil. Contoh sertifikat biru dan merah dirender ke PDF dan diperiksa sebagai gambar; lengkung hiasan digeser supaya tidak menimpa teks dan kode formulir diberi latar putih. Di browser sebagai superadmin: isian sertifikat dan tiga kotak gambar di Pengaturan, Identitas.
+
+**Catatan:** istilah di sertifikat tetap "Praktik Kerja Lapangan" seperti surat (template klien menulis "Praktek Kerja Industri"). Arti kode 13 di nomor sertifikat belum dikonfirmasi, sama seperti kode 11 dan 15 di nomor surat. Logo, cap, dan tanda tangan perlu diunggah superadmin; database lokal sudah diisi nama penanda tangan, jabatan, dan kode formulir DTECH dari template klien. Database test sempat menyimpan identitas DTECH yang diubah test lama, dan sudah dikembalikan.
+
 ## 2026-11-10: Aspek penilaian per divisi dan workshop, predikat di sertifikat dan surat keterangan
 
 **Ruang lingkup:** backend | frontend | docs

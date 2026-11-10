@@ -271,20 +271,27 @@ enum ExtensionStatus {
 // Perusahaan pemakai E-PKL (keputusan pengguna 2026-11-09): DTECH dan BMI, dengan data terpisah. `kode` dipakai di alamat
 // portal (/dtech, /bmi) dan header X-Company superadmin. Identitas di sini menggantikan pengaturan company_profile.
 model Company {
-  id                   Int      @id @default(autoincrement())
-  kode                 String   @unique
-  nama                 String
-  namaSingkat          String   @map("nama_singkat")
-  alamat               String
-  kota                 String
-  mapsUrl              String?  @map("maps_url")
-  logoFileId           Int?     @map("logo_file_id")
-  tema                 String   @default("biru")
-  penandaTangan        String   @map("penanda_tangan")
-  jabatanPenandaTangan String   @map("jabatan_penanda_tangan")
-  isActive             Boolean  @default(true) @map("is_active")
-  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                             Int      @id @default(autoincrement())
+  kode                           String   @unique
+  nama                           String
+  namaSingkat                    String   @map("nama_singkat")
+  alamat                         String
+  kota                           String
+  mapsUrl                        String?  @map("maps_url")
+  logoFileId                     Int?     @map("logo_file_id")
+  tema                           String   @default("biru")
+  penandaTangan                  String   @map("penanda_tangan")
+  jabatanPenandaTangan           String   @map("jabatan_penanda_tangan")
+  // Sertifikat PKL (template klien, review butir 18 dan 19): penanda tangan sertifikat bisa berbeda dari penanda tangan
+  // surat; kosong berarti memakai penanda tangan surat. Cap dan tanda tangan berupa gambar yang diunggah superadmin.
+  penandaTanganSertifikat        String?  @map("penanda_tangan_sertifikat")
+  jabatanPenandaTanganSertifikat String?  @map("jabatan_penanda_tangan_sertifikat")
+  kodeFormulirSertifikat         String?  @map("kode_formulir_sertifikat")
+  capFileId                      Int?     @map("cap_file_id")
+  tandaTanganFileId              Int?     @map("tanda_tangan_file_id")
+  isActive                       Boolean  @default(true) @map("is_active")
+  createdAt                      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   users               User[]
   divisions           Division[]
@@ -379,16 +386,18 @@ model RefreshToken {
 }
 
 model Division {
-  id             Int      @id @default(autoincrement())
-  name           String
-  isActive       Boolean  @default(true) @map("is_active")
+  id                 Int      @id @default(autoincrement())
+  name               String
+  isActive           Boolean  @default(true) @map("is_active")
   // Penjelasan singkat divisi untuk beranda publik.
-  deskripsi      String?
+  deskripsi          String?
   // Aspek (kompetensi) penilaian akhir khusus divisi ini, ["..."]; null = daftar umum di pengaturan evaluation_aspects.
-  aspekPenilaian Json?    @map("aspek_penilaian")
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy      Int?     @map("created_by")
+  aspekPenilaian     Json?    @map("aspek_penilaian")
+  // "Kompetensi keahlian" di daftar nilai sertifikat, mis. CNC Operator; kosong = nama divisi.
+  kompetensiKeahlian String?  @map("kompetensi_keahlian")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy          Int?     @map("created_by")
 
   workshops            Workshop[]
   placementChangesFrom PlacementChange[]  @relation("PlacementChangeFrom")
@@ -407,17 +416,19 @@ model Division {
 }
 
 model Workshop {
-  id             Int      @id @default(autoincrement())
-  divisionId     Int      @map("division_id")
-  name           String
-  isActive       Boolean  @default(true) @map("is_active")
+  id                 Int      @id @default(autoincrement())
+  divisionId         Int      @map("division_id")
+  name               String
+  isActive           Boolean  @default(true) @map("is_active")
   // Kegiatan harian peserta di workshop ini, satu per baris; tampil di beranda publik.
-  kegiatan       String?
+  kegiatan           String?
   // Aspek penilaian khusus workshop ini; null = aspek divisinya.
-  aspekPenilaian Json?    @map("aspek_penilaian")
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy      Int?     @map("created_by")
+  aspekPenilaian     Json?    @map("aspek_penilaian")
+  // Kompetensi keahlian khusus workshop ini; kosong = milik divisinya.
+  kompetensiKeahlian String?  @map("kompetensi_keahlian")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy          Int?     @map("created_by")
 
   division             Division           @relation(fields: [divisionId], references: [id])
   requests             PlacementRequest[]

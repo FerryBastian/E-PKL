@@ -6,6 +6,7 @@ import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
+import CompanyImageField from './CompanyImageField.vue';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 
@@ -23,6 +24,15 @@ const FIELDS = [
   { key: 'mapsUrl', label: 'Tautan peta', optional: true, type: 'url' },
   { key: 'penandaTangan', label: 'Nama penanda tangan surat' },
   { key: 'jabatanPenandaTangan', label: 'Jabatan penanda tangan' },
+  // Sertifikat PKL (template klien): penanda tangan bisa berbeda dari surat; kosong berarti memakai penanda tangan surat.
+  { key: 'penandaTanganSertifikat', label: 'Nama penanda tangan sertifikat', optional: true, hint: 'Kosong berarti memakai penanda tangan surat.' },
+  { key: 'jabatanPenandaTanganSertifikat', label: 'Jabatan penanda tangan sertifikat', optional: true },
+  { key: 'kodeFormulirSertifikat', label: 'Kode formulir sertifikat', optional: true, hint: 'Dicetak di pojok kanan bawah sertifikat, mis. HRD-FRM-SKM-37-2025.' },
+];
+const IMAGES = [
+  { jenis: 'logo', field: 'logoFileId', label: 'Logo', hint: 'Di kop sertifikat.' },
+  { jenis: 'cap', field: 'capFileId', label: 'Cap perusahaan', hint: 'Di atas tanda tangan. PNG berlatar transparan.' },
+  { jenis: 'tanda_tangan', field: 'tandaTanganFileId', label: 'Tanda tangan', hint: 'Penanda tangan sertifikat. PNG berlatar transparan.' },
 ];
 const page = ref({ state: 'loading', company: null });
 const form = reactive({});
@@ -45,12 +55,19 @@ const changed = computed(() => page.value.company && FIELDS.some(({ key }) => (f
 // Isian sementara dari migration ditandai kurung siku, mis. [NAMA PT BMI].
 const placeholder = computed(() => page.value.company && FIELDS.some(({ key }) => /^\[.*\]$/.test(page.value.company[key] ?? '')));
 
+// Gambar disimpan langsung per gambar, terpisah dari formulir teks.
+function onImageSaved(company) {
+  page.value = { ...page.value, company: { ...page.value.company, logoFileId: company.logoFileId, capFileId: company.capFileId, tandaTanganFileId: company.tandaTanganFileId } };
+  toast.success('Gambar sertifikat disimpan.');
+}
+
 async function save() {
   errors.value = {};
   formError.value = '';
   saving.value = true;
   try {
-    const body = Object.fromEntries(FIELDS.map(({ key }) => [key, key === 'mapsUrl' ? (form.mapsUrl.trim() || null) : form[key]]));
+    // Isian opsional yang dikosongkan dikirim sebagai null.
+    const body = Object.fromEntries(FIELDS.map(({ key, optional }) => [key, optional ? (form[key].trim() || null) : form[key]]));
     const company = await updateActiveCompany(body);
     fill(company);
     page.value = { state: 'ready', company };
@@ -149,5 +166,27 @@ async function save() {
         </BaseButton>
       </div>
     </form>
+    <div
+      v-if="page.state === 'ready'"
+      class="flex flex-col gap-3 border-t border-garis px-4 py-4 md:px-6"
+    >
+      <h3 class="text-base font-semibold">
+        Gambar sertifikat
+      </h3>
+      <p class="text-sm text-teks-lembut">
+        Dipakai sertifikat PKL yang terbit berikutnya. Unggah PNG atau JPG; cap dan tanda tangan sebaiknya berlatar transparan.
+      </p>
+      <div class="grid gap-3 sm:grid-cols-3">
+        <CompanyImageField
+          v-for="img in IMAGES"
+          :key="img.jenis"
+          :jenis="img.jenis"
+          :label="img.label"
+          :hint="img.hint"
+          :file-id="page.company[img.field] ?? null"
+          @saved="onImageSaved"
+        />
+      </div>
+    </div>
   </section>
 </template>

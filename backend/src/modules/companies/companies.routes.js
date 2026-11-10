@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from '../../config/zod.js';
 import { authenticate, authorize } from '../../middleware/auth.js';
+import { singleFile } from '../../middleware/upload.js';
 import { validate } from '../../middleware/validate.js';
 import { success } from '../../utils/api-response.js';
 import { asyncHandler } from '../../utils/async-handler.js';
@@ -9,6 +10,7 @@ import * as service from './companies.service.js';
 // Identitas perusahaan aktif (docs/multi-perusahaan.md): dipakai kop surat, sertifikat, dan portal. Superadmin mengubahnya
 // untuk perusahaan yang sedang dipilih; HRD membaca milik perusahaannya.
 const text = (max, message) => z.string().trim().min(1, { error: message }).max(max);
+const optionalText = (max) => z.string().trim().max(max).transform((value) => value || null).nullable().optional();
 const updateBody = z.object({
   nama: text(120, 'Isi nama perusahaan.'),
   namaSingkat: text(20, 'Isi nama singkat.'),
@@ -17,10 +19,19 @@ const updateBody = z.object({
   mapsUrl: z.string().trim().url({ error: 'Tautan peta harus alamat web lengkap.' }).startsWith('https://').max(300).nullable().optional(),
   penandaTangan: text(120, 'Isi nama penanda tangan surat.'),
   jabatanPenandaTangan: text(120, 'Isi jabatan penanda tangan.'),
+  // Sertifikat PKL: kosong berarti memakai penanda tangan surat; kode formulir dicetak di pojok kanan bawah.
+  penandaTanganSertifikat: optionalText(120),
+  jabatanPenandaTanganSertifikat: optionalText(120),
+  kodeFormulirSertifikat: optionalText(40),
 });
+const imageParams = z.object({ jenis: z.enum(Object.keys(service.IMAGE_FIELDS)) });
 
 const router = Router();
 router.use(authenticate, authorize('admin', 'hrd'));
 router.get('/active', asyncHandler(async (req, res) => success(res, await service.getActive())));
 router.patch('/active', authorize('admin'), validate({ body: updateBody }), asyncHandler(async (req, res) => success(res, await service.updateActive(req.body, req.user), 'Identitas perusahaan disimpan.')));
+router.put('/active/images/:jenis', authorize('admin'), singleFile(), validate({ params: imageParams }),
+  asyncHandler(async (req, res) => success(res, await service.setImage(req.params.jenis, req.file, req.user), 'Gambar disimpan.')));
+router.delete('/active/images/:jenis', authorize('admin'), validate({ params: imageParams }),
+  asyncHandler(async (req, res) => success(res, await service.removeImage(req.params.jenis, req.user), 'Gambar dihapus.')));
 export default router;

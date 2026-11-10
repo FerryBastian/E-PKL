@@ -65,12 +65,14 @@ describe('peserta hasil impor spreadsheet', () => {
   it('penilaian diverifikasi dan sertifikat terbit walau peserta tidak punya email', async () => {
     const ctx = await setup();
     const p = await ctx.imported({ kodePeserta: 'PKL-2099-0003', tanggalMasuk: d(addDays(T, -180)), tanggalSelesai: d(addDays(T, -1)), status: 'selesai' });
-    const ASPEK = ['Kedisiplinan', 'Keterampilan teknis', 'Kerja sama', 'Inisiatif', 'Keselamatan kerja (K3)'];
-    const saved = await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token)).send({ aspek: ASPEK.map((nama) => ({ nama, nilai: 85 })), catatan: 'Baik.' });
+    const kompetensi = ['Keterampilan teknis', 'Ketelitian dan mutu kerja', 'Inisiatif', 'Keselamatan kerja (K3)'];
+    const kepribadian = ['Disiplin', 'Tanggung Jawab', 'Komunikasi', 'Etos Kerja', 'Antusias Belajar'];
+    const aspek = [...kompetensi.map((nama) => ({ nama, nilai: 85 })), ...kepribadian.map((nama) => ({ nama, kelompok: 'kepribadian', nilai: 85 }))];
+    const saved = await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token)).send({ aspek, catatan: 'Baik.' });
     expect(saved.status).toBe(200);
     const verified = await api().post(`/api/v1/evaluations/${p.id}/verify`).set(auth(ctx.hrd.token));
     expect(verified.status).toBe(200);
-    expect(verified.body.data.evaluation.certificateNumber).toMatch(/SERT/);
+    expect(verified.body.data.evaluation.certificateNumber).toMatch(/^13\.\d{4}\/DTECH\//);
     expect(await outboxTo('')).toBe(0);
   });
 
