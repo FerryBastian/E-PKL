@@ -8,8 +8,9 @@ import StatusChip from '../../components/StatusChip.vue';
 import { formatDate } from '../../lib/format';
 import { openRow } from '../../lib/row-link';
 
-// Master Data seperti spreadsheet klien (permintaan klien 2026-11-10): semua informasi kerja langsung terlihat tanpa
-// membuka angkatan atau detail. Kartu di HP, tabel mulai 768px dengan kolom nama tetap terlihat saat digulir ke samping.
+// PKL Berjalan seperti tab PKL Berjalan di sheet klien (permintaan klien 2026-11-10): No, Nama, Asal sekolah, Mulai,
+// Selesai, Area workshop, Divisi, Keterangan, Jurusan, PIC. Kartu di HP, tabel mulai 768px dengan kolom nama tetap
+// terlihat saat digulir ke samping.
 // Status tepat setelah nama supaya tetap terlihat di laptop tanpa menggulir ke samping.
 // Nama, Mulai, dan Selesai bisa diurutkan; `sort` memakai nama field API, minus untuk urutan turun.
 const props = defineProps({
@@ -49,7 +50,11 @@ const headerClass = 'bg-permukaan-2 px-3 py-2 font-medium';
         <span class="text-sm text-teks">{{ p.school.name }}</span>
         <span class="text-sm tabular-nums text-teks-lembut">{{ formatDate(p.tanggalMasuk) }} sampai {{ formatDate(p.tanggalSelesai) }}</span>
         <span class="text-sm text-teks-lembut">{{ [p.workshop?.name, p.division.name].filter(Boolean).join(', ') }}</span>
-        <span class="text-sm text-teks-lembut">Penanggung jawab: {{ p.penanggungJawab ?? '–' }}</span>
+        <span class="text-sm text-teks-lembut">{{ [p.major?.name, p.penanggungJawab && `PIC ${p.penanggungJawab}`].filter(Boolean).join(', ') }}</span>
+        <span
+          v-if="p.keterangan"
+          class="text-sm text-teks"
+        >{{ p.keterangan }}</span>
         <span
           v-if="waiting(p)"
           class="text-sm font-medium text-warn"
@@ -58,7 +63,7 @@ const headerClass = 'bg-permukaan-2 px-3 py-2 font-medium';
     </li>
   </ul>
   <div class="hidden overflow-x-auto md:block">
-    <table class="w-full min-w-[64rem] border-separate border-spacing-0 text-left text-sm">
+    <table class="w-full min-w-[80rem] border-separate border-spacing-0 text-left text-sm">
       <thead class="text-teks-lembut">
         <tr>
           <th
@@ -149,7 +154,19 @@ const headerClass = 'bg-permukaan-2 px-3 py-2 font-medium';
             scope="col"
             :class="[headerClass, 'border-b border-garis']"
           >
-            Penanggung jawab
+            Keterangan
+          </th>
+          <th
+            scope="col"
+            :class="[headerClass, 'border-b border-garis']"
+          >
+            Jurusan
+          </th>
+          <th
+            scope="col"
+            :class="[headerClass, 'border-b border-garis']"
+          >
+            PIC
           </th>
         </tr>
       </thead>
@@ -193,6 +210,12 @@ const headerClass = 'bg-permukaan-2 px-3 py-2 font-medium';
           </td>
           <td class="border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2">
             {{ p.division.name }}
+          </td>
+          <td class="min-w-[14rem] max-w-[20rem] border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2">
+            {{ p.keterangan ?? '–' }}
+          </td>
+          <td class="min-w-[10rem] border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2">
+            {{ p.major?.name ?? '–' }}
           </td>
           <td class="border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2">
             {{ p.penanggungJawab ?? '–' }}

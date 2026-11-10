@@ -867,6 +867,8 @@ model Participant {
   alasanUangSaku       String?           @map("alasan_uang_saku")
   // PIC atau penanggung jawab lapangan, nama bebas dari sheet.
   pic                  String?
+  // Catatan bebas HRD, kolom Keterangan di PKL Berjalan (mis. "Perbantuan ke elektro BMI").
+  keterangan           String?
   importedAt           DateTime?         @map("imported_at") @db.Timestamptz(6)
   dbisStatus           DbisStatus        @default(belum) @map("dbis_status")
   dbisActivatedAt      DateTime?         @map("dbis_activated_at") @db.Timestamptz(6)

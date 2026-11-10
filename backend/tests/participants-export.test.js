@@ -4,7 +4,7 @@ import { prisma } from '../src/config/prisma.js';
 import { runWithCompany } from '../src/utils/company-context.js';
 import { encrypt } from '../src/utils/crypto.js';
 import { addDays, today } from '../src/utils/dates.js';
-import { api, auth, companyId, createSchool, loginAs, resetDb } from './helpers.js';
+import { api, auth, companyId, createFile, createSchool, loginAs, resetDb } from './helpers.js';
 
 // Unduhan Excel Master Data (review klien butir 1): semua status, mengikuti filter halaman, hanya untuk HRD dan admin.
 const T = today();
@@ -128,6 +128,75 @@ describe('unduh Excel Master Data', () => {
     const filtered = await download('/api/v1/participants/export?area=WORKSHOP%20BENER', ctx.hrd.token);
     expect(filtered.rows.map((r) => r.Nama).sort()).toEqual(['Bener Dua', 'Bener Satu']);
     expect(filtered.sheet.getRow(2).values[1]).toBe('2 peserta. Filter: area WORKSHOP BENER.');
+  });
+
+  it('Data Diri PKL: kolom sheet data diri dengan NIK dan rekening tersamar; Divisi ditolak', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant({
+      nama: 'Data Lengkap', nik: encrypt('3201010101010001'), noRekening: encrypt('675501013354502'), bankName: 'BRI', namaPemilikRekening: 'AKMALUL',
+      namaKtp: 'Akmalul Khuluq', phone: '085280414174', email: 'akmal@uji.test', nisnNim: '0091234567', alamat: 'Jl. Merbabu 1', phoneWali: '081200000002', statusBpjs: 'DTECH',
+    });
+    await prisma.participantDocument.create({ data: { participantId: p.id, type: 'ktp', status: 'terverifikasi', fileId: (await createFile('dokumen_peserta')).id } });
+    const res = await api().get('/api/v1/participants/data-diri?search=Data%20Lengkap').set(auth(ctx.hrd.token));
+    expect(res.status).toBe(200);
+    expect(res.body.data[0]).toMatchObject({
+      nama: 'Data Lengkap', nik: '•••• 0001', noRekening: '•••• 4502', bankName: 'BRI', namaPemilikRekening: 'AKMALUL', namaKtp: 'Akmalul Khuluq',
+      phone: '085280414174', email: 'akmal@uji.test', nisnNim: '0091234567', alamat: 'Jl. Merbabu 1', phoneWali: '081200000002', statusBpjs: 'DTECH',
+      documents: [{ type: 'ktp', status: 'terverifikasi' }],
+    });
+    expect(JSON.stringify(res.body)).not.toContain('3201010101010001');
+    expect(res.body.meta.statusCounts).toBeDefined();
+    expect((await api().get('/api/v1/participants/data-diri').set(auth(ctx.divisi.token))).status).toBe(403);
+  });
+
+  it('Keterangan: HRD mengisi dan mengosongkan; tampil di daftar dan Excel; tercatat di audit log', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant({ nama: 'Berketerangan' });
+    const patch = (keterangan) => api().patch(`/api/v1/participants/${p.id}`).set(auth(ctx.hrd.token)).send({ keterangan });
+    expect((await patch('  Perbantuan ke elektro BMI ')).status).toBe(200);
+    const list = await api().get('/api/v1/participants?search=Berketerangan').set(auth(ctx.hrd.token));
+    expect(list.body.data[0].keterangan).toBe('Perbantuan ke elektro BMI');
+    const { rows } = await download('/api/v1/participants/export?search=Berketerangan', ctx.hrd.token);
+    expect(rows[0].Keterangan).toBe('Perbantuan ke elektro BMI');
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: p.id, action: 'update' } });
+    expect(log.newValue).toEqual({ keterangan: 'Perbantuan ke elektro BMI' });
+    await patch('');
+    expect((await prisma.participant.findUnique({ where: { id: p.id } })).keterangan).toBeNull();
+    expect((await api().patch(`/api/v1/participants/${p.id}`).set(auth(ctx.divisi.token)).send({ keterangan: 'x' })).status).toBe(403);
+  });
+
+  it('unduhan per kategori Data Diri: kolom dasar dan kolom kategori; BPJS bertanggal DD-MM-YYYY dan HP diawali 08', async () => {
+    const ctx = await setup();
+    const workshop = await prisma.workshop.create({ data: { divisionId: ctx.division.id, name: 'WORKSHOP BENER' } });
+    await ctx.participant({
+      nama: 'Kategori', workshopId: workshop.id, nik: encrypt('3201010101010001'), noRekening: encrypt('675501013354502'), bankName: 'BRI',
+      namaPemilikRekening: 'IBU KATEGORI', hubunganPemilik: 'orang_tua', butuhUangSaku: true, namaKtp: 'Kategori KTP', tanggalLahir: d('2009-07-05'),
+      phone: '81572131096', email: 'kat@uji.test', statusBpjs: 'DTECH', nisnNim: '0091234567', tempatLahir: 'Salatiga', alamat: 'Jl. Merbabu 1', phoneWali: '081200000002',
+    });
+    const base = ['No', 'Nama', 'Asal sekolah', 'Mulai', 'Selesai', 'Area workshop', 'Divisi'];
+    const get = (kategori) => download(`/api/v1/participants/export?kategori=${kategori}&search=Kategori`, ctx.hrd.token);
+
+    const uang = await get('uang-saku');
+    expect(uang.sheet.getRow(4).values.slice(1)).toEqual([...base, 'No rekening', 'Bank', 'A.n', 'Pemilik rekening', 'Pilihan uang saku']);
+    expect(uang.rows[0]).toMatchObject({ Nama: 'Kategori', 'Area workshop': 'WORKSHOP BENER', 'No rekening': '675501013354502', 'Pemilik rekening': 'Orang tua', 'Pilihan uang saku': 'Membutuhkan' });
+    expect(uang.sheet.getRow(1).values[1]).toMatch(/^Data Diri PKL: Uang saku/);
+    expect(uang.res.headers['content-disposition']).toMatch(/data-diri-pkl-uang-saku-/);
+
+    const bpjs = await get('bpjs');
+    expect(bpjs.sheet.getRow(4).values.slice(1)).toEqual([...base, 'NIK', 'Nama sesuai KTP/KK', 'Tanggal lahir (DD-MM-YYYY)', 'Nomor HP (08)', 'Email', 'BPJS']);
+    expect(bpjs.rows[0]).toMatchObject({ NIK: '3201010101010001', 'Tanggal lahir (DD-MM-YYYY)': '05-07-2009', 'Nomor HP (08)': '081572131096' });
+
+    const sertifikat = await get('sertifikat');
+    expect(sertifikat.sheet.getRow(4).values.slice(1)).toEqual([...base, 'NISN', 'Jurusan', 'Tempat lahir', 'Tanggal lahir']);
+    expect(sertifikat.rows[0]).toMatchObject({ NISN: '0091234567', 'Tempat lahir': 'Salatiga', 'Tanggal lahir': '2009-07-05' });
+
+    const dokumen = await get('dokumen');
+    expect(dokumen.sheet.getRow(4).values.slice(1)).toEqual([...base, 'Kartu pelajar', 'KK', 'KTP', 'BPJS TK', 'Alamat', 'Nomor HP orang tua']);
+    expect(dokumen.rows[0]).toMatchObject({ KTP: 'belum', Alamat: 'Jl. Merbabu 1', 'Nomor HP orang tua': '081200000002' });
+
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', action: 'export' }, orderBy: { id: 'desc' } });
+    expect(log.newValue).toMatchObject({ kategori: 'dokumen', jumlah: 1 });
+    expect((await api().get('/api/v1/participants/export?kategori=lain').set(auth(ctx.hrd.token))).status).toBe(400);
   });
 
   it('hanya HRD dan admin; HRD hanya mendapat peserta perusahaannya', async () => {

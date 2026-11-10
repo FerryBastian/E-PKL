@@ -2,6 +2,8 @@ import { api, apiBlob, apiList, apiWithMessage, withQuery } from './client';
 import { saveBlob } from './files';
 
 export const listParticipants = (params) => apiList(withQuery('/participants', params));
+// Data Diri PKL: saringan sama dengan daftar, NIK dan rekening tersamar dari server.
+export const listDataDiri = (params) => apiList(withQuery('/participants/data-diri', params));
 export const getParticipant = (id) => api(`/participants/${id}`);
 export const updateParticipant = (id, body) => api(`/participants/${id}`, { method: 'PATCH', body });
 export const verifyDocument = (id, type, body) => api(`/participants/${id}/documents/${type}/verify`, { method: 'POST', body });

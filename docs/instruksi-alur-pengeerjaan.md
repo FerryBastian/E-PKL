@@ -250,7 +250,7 @@ Status `aktif` dianggap valid hanya jika hari ini berada di antara `tanggal_mula
 
 | Tabel | Kolom pokok |
 |---|---|
-| `participants` | kode_peserta (unik), application_student_id (unik, kosong untuk peserta impor), request_id (kosong untuk peserta impor), nama, nama_ktp, nik (terenkripsi), school_id, major_id (boleh kosong), nisn_nim (boleh kosong), tempat_lahir, tanggal_lahir, alamat, phone, phone_wali, email, tanggal_masuk, tanggal_selesai, division_id, workshop_id, bank_name, no_rekening, nama_pemilik_rekening, hubungan_pemilik (`sendiri`/`orang_tua`), status, is_minor, email_verified_at, status_bpjs, surat_pernyataan, pic, imported_at (diisi bila peserta berasal dari impor sheet) |
+| `participants` | kode_peserta (unik), application_student_id (unik, kosong untuk peserta impor), request_id (kosong untuk peserta impor), nama, nama_ktp, nik (terenkripsi), school_id, major_id (boleh kosong), nisn_nim (boleh kosong), tempat_lahir, tanggal_lahir, alamat, phone, phone_wali, email, tanggal_masuk, tanggal_selesai, division_id, workshop_id, bank_name, no_rekening, nama_pemilik_rekening, hubungan_pemilik (`sendiri`/`orang_tua`), status, is_minor, email_verified_at, status_bpjs, surat_pernyataan, pic, keterangan (catatan bebas HRD untuk kolom Keterangan PKL Berjalan, sejak 2026-11-10), imported_at (diisi bila peserta berasal dari impor sheet) |
 | `participant_documents` | participant_id, type (`kartu_pelajar`/`kk`/`ktp`/`bpjs_tk`), file_id, status (`diunggah`/`terverifikasi`/`ditolak`), verified_by, verified_at, note |
 | `secure_tokens` | token_hash, purpose, subject_type, subject_id, expires_at, used_at |
 | `orientation_sessions` | tanggal, waktu, lokasi, kontak_hrd, catatan |

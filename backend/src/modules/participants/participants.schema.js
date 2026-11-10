@@ -35,8 +35,14 @@ const listFilters = {
   periode: z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/, { message: 'Periode berformat YYYY (tahunan) atau YYYY-MM (cut-off).' }).optional(),
 };
 export const listParticipantsQuery = listQuery(['createdAt', 'updatedAt', 'nama', 'tanggalMasuk', 'tanggalSelesai', 'kodePeserta'], '-createdAt').extend(listFilters);
+// Data Diri PKL memakai saringan dan halaman yang sama dengan PKL Berjalan.
+export const dataDiriQuery = listParticipantsQuery;
 // Unduhan Excel memakai filter yang sama dengan daftar Master Data, tanpa halaman.
-export const exportParticipantsQuery = z.object({ ...listFilters, search: z.string().trim().max(100).optional() });
+// `kategori` mengunduh satu tab Data Diri PKL (kolom dasar dan kolom kategorinya); tanpa kategori semua kolom.
+export const DATA_DIRI_KATEGORI = ['uang-saku', 'bpjs', 'sertifikat', 'dokumen'];
+export const exportParticipantsQuery = z.object({
+  ...listFilters, search: z.string().trim().max(100).optional(), kategori: z.enum(DATA_DIRI_KATEGORI).optional(),
+});
 export const participantStagesQuery = z.object({ search: z.string().trim().max(100).optional() });
 // Dikembalikan wajib memilih jenis surat (template klien): ditarik instansi, pelanggaran, atau dikeluarkan (pemberhentian).
 export const endBody = z.object({
@@ -63,6 +69,8 @@ export const updateParticipantBody = z.object({
   tanggalSelesai: date.optional(),
   divisionId: id.optional(),
   workshopId: id.nullable().optional(),
+  // Catatan HRD di kolom Keterangan PKL Berjalan; kosong menghapus catatan.
+  keterangan: z.string().trim().max(500).transform((v) => v || null).nullable().optional(),
   alasan: z.string().trim().max(1000).optional(),
 }).refine((body) => Object.keys(body).some((k) => k !== 'alasan'), { message: 'Tidak ada perubahan yang dikirim.' });
 

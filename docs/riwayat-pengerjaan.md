@@ -30,6 +30,49 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-10: Data Diri PKL dibagi empat tab kategori dengan unduhan Excel per kategori
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan klien: Data Diri PKL diurutkan per kategori seperti data HRD, supaya rekening masuk Uang saku, identitas masuk BPJS (ditarik petugas BPJS), dan sisanya untuk identitas sertifikat; setiap kategori tetap memuat data diri dan tempat PKL, dan ekspornya per kategori. Pengguna memilih empat tab (Identitas sertifikat terpisah dari Dokumen dan kontak).
+
+**Perubahan:**
+
+- `backend/src/modules/participants/participants.xlsx.js`: kolom dasar (No, Nama, Asal sekolah, Mulai, Selesai, Area workshop, Divisi) dan `DATA_DIRI` empat kategori; `phone08` dan tanggal DD-MM-YYYY untuk kategori BPJS; `participantsWorkbook` menerima kolom, nama sheet, dan jumlah kolom beku.
+- `participants.schema.js`: `kategori` (`uang-saku`, `bpjs`, `sertifikat`, `dokumen`) di unduhan Excel. `participants.controller.js`: judul "Data Diri PKL: {kategori}" dan nama berkas `data-diri-pkl-{kategori}-…`. `participants.service.js`: audit unduhan mencatat kategori. `participants.repository.js`: Data Diri membawa `hubunganPemilik`, `butuhUangSaku`, `major`, `tempatLahir`.
+- `backend/tests/participants-export.test.js`: test kolom keempat kategori, format BPJS, nama berkas, audit, kategori tidak dikenal 400.
+- `frontend/src/views/peserta/data-diri-kategori.js` (baru): definisi kolom empat kategori. `DataDiriRows.vue`: ditulis ulang menjadi kolom dasar Identitas dan tempat PKL lalu kolom kategori; kartu HP berisi label dan isi kategori.
+- `frontend/src/views/peserta/ParticipantsView.vue`: tab sub-halaman kategori (query `kategori`, saringan ikut, halaman kembali ke 1, tab aktif digeser ke tampilan di HP); Unduh Excel mengirim kategori dan memberi nama berkas per kategori.
+- Test: `DataDiriRows.test.js` ditulis ulang, `ParticipantsView.test.js` (tab, unduhan, Hapus semua mempertahankan tab).
+- `docs/api.md`, `docs/openapi.json`, `docs/DESIGN.md`.
+
+**Verifikasi:** backend `npx eslint src tests` bersih; `participants-export`, `participants`, `openapi`: 34 lulus. Frontend `npx eslint src` bersih, `npx vitest run`: 395 lulus (55 berkas). Di browser sebagai HRD dengan saringan area WORKSHOP BENER: keempat tab menampilkan 41 peserta dengan kolom kategorinya, alamat `?area=WORKSHOP+BENER&kategori=…`, dan Unduh Excel memberi `data-diri-pkl-uang-saku-…`, `…-bpjs-…`, `…-sertifikat-…`, `…-dokumen-dtech-2026-11-10.xlsx`; 375px tanpa gulir samping dan tab Dokumen dan kontak terlihat; tanpa error halaman.
+
+**Catatan:** unduhan Excel lengkap (semua kolom) tetap ada di PKL Berjalan.
+
+## 2026-11-10: Master Data dibagi menjadi PKL Berjalan dan Data Diri PKL mengikuti sheet klien, kolom Keterangan
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan klien: Master Data dipisah per kategori seperti spreadsheet klien (tab DATA DIRI PKL, PKL Berjalan, dan Data PKL), dengan kolom mengikuti sheet. Pengguna memilih dua menu terpisah di sidebar dan kolom Keterangan berupa catatan bebas HRD.
+
+**Perubahan:**
+
+- `backend/prisma/migrations/20261110070000_keterangan_peserta/`, `schema.prisma`: kolom `participants.keterangan` (TEXT, boleh kosong).
+- `backend/src/modules/participants/`: `PATCH /participants/:id` menerima `keterangan` (maks. 500, kosong menghapus, tercatat di audit log tanpa alasan); daftar membawa `keterangan`; Excel mendapat kolom Keterangan. Endpoint baru `GET /participants/data-diri` (admin, hrd; query sama dengan daftar) berisi kolom sheet DATA DIRI PKL dengan NIK dan rekening tersamar `•••• 1234`, plus `meta.statusCounts`.
+- `backend/tests/participants-export.test.js`: test Data Diri (kolom, penyamaran, Divisi 403) dan Keterangan (simpan, daftar, Excel, audit, hapus, Divisi 403).
+- `frontend/src/router/index.js`, `lib/navigation.js`: menu Master Data diganti **PKL Berjalan** (`/peserta`, ikon tabel) dan **Data Diri PKL** (`/peserta/data-diri`, rute detail `/peserta/data-diri/:id`).
+- `frontend/src/views/peserta/ParticipantsView.vue`: prop `mode` (`berjalan`/`data-diri`) memilih sumber data dan tabel; saringan, pencarian, urutan, pilihan baris, dan unduhan sama. `DataDiriView.vue` (baru): pembungkus rute Data Diri, karena `RouterView` tanpa key memakai ulang instansi komponen yang sama.
+- `frontend/src/views/peserta/ParticipantRows.vue`: kolom PKL Berjalan mengikuti sheet: Penanggung jawab diganti Keterangan, Jurusan, PIC; kartu HP ikut.
+- `frontend/src/views/peserta/DataDiriRows.vue` (baru): tabel dua baris judul (Identitas PKL, Uang saku, Data BPJS, Dokumen, NISN, Kontak darurat) dan kartu HP.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: bagian Keterangan (Tambah/Ubah, Simpan, Batal) di Penempatan dan periode; riwayat menamai field keterangan; tombol kembali menuju menu asal.
+- `frontend/src/api/participants.js`: `listDataDiri`. Test: `DataDiriRows.test.js` (baru), `ParticipantRows.test.js`, `ParticipantsView.test.js`.
+- `docs/api.md`, `docs/openapi.json` (176 operasi), `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md` (tabel `participants`).
+
+**Verifikasi:** backend `npx eslint src tests` bersih, `npx vitest run tests`: 343 lulus (33 berkas); migration diterapkan ke DB dev. Frontend `npx eslint src` bersih, `npx vitest run`: 393 lulus (55 berkas). Di browser sebagai HRD: judul dan menu aktif PKL Berjalan dengan kolom No, Nama, Status, Asal sekolah, Mulai, Selesai, Area workshop, Divisi, Keterangan, Jurusan, PIC; pindah ke Data Diri PKL lewat sidebar memuat 117 peserta dengan kelompok kolom sheet; tidak ada angka 15 digit (NIK/rekening lengkap) di tabel; saringan area ikut (41 peserta WORKSHOP BENER); detail terbuka di `/peserta/data-diri/70`, Keterangan disimpan dan tampil di kolom PKL Berjalan, modal kembali ke daftar Data Diri dengan saringannya; mode gelap dan 375px tanpa gulir samping; tanpa error halaman. Keterangan uji di peserta id 70 dikosongkan lagi; entri riwayatnya tetap ada di audit log DB dev.
+
+**Catatan:** nomor HP peserta hasil impor sheet tersimpan tanpa angka 0 di depan (mis. 81572131096) karena kolom di sheet berformat angka; perlu dibetulkan di impor atau data. Isi kolom Keterangan di sheet klien belum diimpor; HRD mengisinya dari detail peserta.
+
 ## 2026-11-10: Filter Master Data memakai Area workshop bernama unik, saling mempersempit dengan Divisi
 
 **Ruang lingkup:** backend | frontend | docs

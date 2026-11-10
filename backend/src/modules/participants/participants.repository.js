@@ -37,7 +37,24 @@ const listSelect = {
   school: { select: { id: true, name: true } }, major: { select: { id: true, name: true } },
   division: { select: { id: true, name: true } }, workshop: { select: { id: true, name: true } },
   documents: { select: { type: true, status: true } },
-  pic: true, request: { select: { pic: { select: { name: true } } } },
+  pic: true, keterangan: true, request: { select: { pic: { select: { name: true } } } },
+};
+// Data Diri PKL (permintaan klien 2026-11-10): identitas dan tempat PKL, lalu kolom empat kategori (uang saku, BPJS,
+// identitas sertifikat, dokumen dan kontak). Satu endpoint untuk keempat tab. NIK dan rekening masih terenkripsi di sini; service yang menyamarkannya.
+const dataDiriSelect = {
+  id: true, kodePeserta: true, nama: true, status: true, tanggalMasuk: true, tanggalSelesai: true,
+  school: { select: { id: true, name: true } }, division: { select: { id: true, name: true } }, workshop: { select: { id: true, name: true } },
+  noRekening: true, bankName: true, namaPemilikRekening: true, hubunganPemilik: true, butuhUangSaku: true,
+  nik: true, namaKtp: true, tanggalLahir: true, phone: true, email: true, statusBpjs: true,
+  nisnNim: true, major: { select: { id: true, name: true } }, tempatLahir: true,
+  documents: { select: { type: true, status: true } }, alamat: true, phoneWali: true,
+};
+export const findManyDataDiri = async (where, page) => {
+  const [rows, total] = await prisma.$transaction([
+    prisma.participant.findMany({ where: { deletedAt: null, ...where }, ...page, select: dataDiriSelect }),
+    prisma.participant.count({ where: { deletedAt: null, ...where } }),
+  ]);
+  return [rows.map(toParticipant), total];
 };
 // Penanggung jawab di Master Data (permintaan klien 2026-11-10, seperti kolom PENANGGUNG JAWAB di sheet): nama PIC dari
 // sheet impor, atau PIC Divisi yang mengajukan kebutuhan peserta.

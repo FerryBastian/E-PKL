@@ -21,6 +21,7 @@ import UserFollow from '@carbon/icons/es/user--follow/20';
 import Chat from '@carbon/icons/es/chat/20';
 import UserFeedback from '@carbon/icons/es/user--feedback/20';
 import UserMultiple from '@carbon/icons/es/user--multiple/20';
+import Table from '@carbon/icons/es/table/20';
 import DocumentAdd from '@carbon/icons/es/document--add/20';
 
 // Menu sidebar per peran. Fitur yang belum dibangun tidak didaftarkan di sini (DESIGN.md bagian 5).
@@ -33,7 +34,9 @@ export const menuItems = [
   { to: { name: 'pesan-hrd' }, label: 'Chat HRD', icon: Chat, roles: ['pemohon'] },
   { group: 'Rekrutmen', to: { name: 'kebutuhan' }, label: 'Kebutuhan PKL', icon: ListChecked, roles: ['admin', 'hrd', 'divisi'] },
   { group: 'Rekrutmen', to: { name: 'seleksi' }, label: 'Seleksi pelamar', icon: TaskApproved, roles: ['admin', 'hrd'] },
-  { group: 'Peserta', to: { name: 'peserta' }, label: 'Master Data', icon: Identification, roles: ['admin', 'hrd'] },
+  // Master Data dibagi dua seperti sheet klien (2026-11-10): PKL Berjalan dan Data Diri PKL.
+  { group: 'Peserta', to: { name: 'peserta' }, label: 'PKL Berjalan', icon: Table, roles: ['admin', 'hrd'] },
+  { group: 'Peserta', to: { name: 'peserta-data-diri' }, label: 'Data Diri PKL', icon: Identification, roles: ['admin', 'hrd'] },
   { group: 'Peserta', to: { name: 'pembekalan' }, label: 'Pembekalan', icon: Events, roles: ['admin', 'hrd'] },
   { group: 'Peserta', to: { name: 'peserta-divisi' }, label: 'Peserta divisi', icon: Identification, roles: ['divisi'] },
   { group: 'Peserta', to: { name: 'absensi' }, label: 'Rekap absensi', icon: CalendarHeatMap, roles: ['admin', 'hrd', 'divisi'] },

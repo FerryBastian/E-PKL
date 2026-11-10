@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
-import { exportParticipants, listParticipants } from '../../api/participants';
+import { exportParticipants, listDataDiri, listParticipants } from '../../api/participants';
 import { listDivisions, listMajors } from '../../api/references';
 import { listSchools } from '../../api/schools';
 import { useAuthStore } from '../../stores/auth';
@@ -15,10 +15,10 @@ vi.mock('../../api/participants');
 vi.mock('../../api/references');
 vi.mock('../../api/schools');
 
-async function open() {
+async function open(props = {}) {
   setActivePinia(createPinia());
   useAuthStore().user = { id: 1, role: 'hrd', company: { kode: 'bmi', namaSingkat: 'BMI' }, companies: [] };
-  const wrapper = mount(ParticipantsView, { global: { stubs: { RouterLink: true, DetailOutlet: true, ParticipantRows: true } } });
+  const wrapper = mount(ParticipantsView, { props, global: { stubs: { RouterLink: { name: 'RouterLink', props: ['to'], template: '<a><slot /></a>' }, DetailOutlet: true, ParticipantRows: true, DataDiriRows: true } } });
   await flushPromises();
   return wrapper;
 }
@@ -29,6 +29,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   route.query = {};
   listParticipants.mockResolvedValue({ items: [], meta: { total: 0, statusCounts: {} } });
+  listDataDiri.mockResolvedValue({ items: [], meta: { total: 0, statusCounts: {} } });
   listDivisions.mockResolvedValue({
     items: [
       { id: 3, name: 'Produksi', workshops: [{ id: 7, name: 'WORKSHOP BENER' }, { id: 8, name: 'WORKSHOP NOBOREJO' }] },
@@ -183,5 +184,40 @@ describe('periode PKL (pengganti halaman Data PKL)', () => {
     route.query = { periode: 'kemarin' };
     await open();
     expect(listParticipants).toHaveBeenLastCalledWith(expect.objectContaining({ periode: '' }));
+  });
+});
+
+describe('dua menu dari Master Data', () => {
+  it('PKL Berjalan memakai daftar peserta; Data Diri PKL memakai daftar data diri dengan saringan yang sama', async () => {
+    route.query = { area: 'WORKSHOP BENER', periode: '2026' };
+    const berjalan = await open();
+    expect(listParticipants).toHaveBeenCalledWith(expect.objectContaining({ area: 'WORKSHOP BENER', periode: '2026' }));
+    expect(berjalan.find('section').attributes('aria-label')).toBe('PKL Berjalan');
+    vi.clearAllMocks();
+    listDataDiri.mockResolvedValue({ items: [{ id: 1 }], meta: { total: 1, statusCounts: {} } });
+    const diri = await open({ mode: 'data-diri' });
+    expect(listParticipants).not.toHaveBeenCalled();
+    expect(listDataDiri).toHaveBeenCalledWith(expect.objectContaining({ area: 'WORKSHOP BENER', periode: '2026', limit: 100 }));
+    expect(diri.find('section').attributes('aria-label')).toBe('Data Diri PKL');
+    expect(diri.findComponent({ name: 'DataDiriRows' }).exists()).toBe(true);
+  });
+
+  it('Data Diri: tab kategori berupa tautan yang membawa saringan; unduhan mengikuti tab yang dibuka', async () => {
+    route.query = { area: 'WORKSHOP BENER', kategori: 'bpjs', halaman: '2' };
+    const diri = await open({ mode: 'data-diri' });
+    const links = diri.find('nav[aria-label="Kategori data diri"]').findAllComponents({ name: 'RouterLink' });
+    expect(links).toHaveLength(4);
+    expect(links.map((l) => l.attributes('aria-current') ?? null)).toEqual([null, 'page', null, null]);
+    // Tab bawaan (Uang saku) tanpa query kategori; saringan ikut, halaman kembali ke 1.
+    expect(links[0].props('to')).toEqual({ query: { area: 'WORKSHOP BENER', kategori: undefined, halaman: undefined } });
+    expect(links[3].props('to')).toEqual({ query: { area: 'WORKSHOP BENER', kategori: 'dokumen', halaman: undefined } });
+    await exportButton(diri).trigger('click');
+    expect(exportParticipants).toHaveBeenCalledWith(
+      expect.objectContaining({ area: 'WORKSHOP BENER', kategori: 'bpjs' }),
+      expect.stringMatching(/^data-diri-pkl-bpjs-bmi-\d{4}-\d{2}-\d{2}\.xlsx$/),
+    );
+    // Hapus semua saringan tidak melepas tab yang sedang dibuka.
+    await diri.findAll('button').find((b) => b.text() === 'Hapus semua').trigger('click');
+    expect(push.mock.lastCall[0].query).toEqual({ kategori: 'bpjs' });
   });
 });

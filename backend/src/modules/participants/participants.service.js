@@ -154,6 +154,19 @@ export async function list(query, user) {
   return { items: items.map((p) => (isStaff(user) ? p : present(p, user))), meta };
 }
 
+// Data Diri PKL: saringan dan urutan sama dengan daftar, tetapi NIK dan rekening disamarkan (docs/keamanan.md butir 4);
+// nilai lengkap hanya di detail peserta (Tampilkan) dan unduhan Excel.
+export async function listDataDiri(query, user) {
+  const range = await periodRange(query.periode);
+  const where = listWhere(query, user, range);
+  const [[items, total], counts] = await Promise.all([
+    repository.findManyDataDiri(where, { ...toPrismaPage(query), orderBy: [toPrismaPage(query).orderBy, { nama: 'asc' }, { id: 'asc' }] }),
+    statusCounts(prisma.participant, { deletedAt: null, ...where }),
+  ]);
+  const masked = items.map(({ nik, noRekening, ...rest }) => ({ ...rest, nik: maskTail(decrypt(nik)), noRekening: maskTail(decrypt(noRekening)) }));
+  return { items: masked, meta: { ...pageMeta(query, total), statusCounts: counts, ...(range ? { periode: range } : {}) } };
+}
+
 // Unduhan Excel Master Data (review klien butir 1): semua status, dengan filter yang sama seperti daftar di halaman.
 // NIK dan rekening ditulis lengkap karena file ini pengganti sheet data diri HRD; setiap unduhan tercatat di audit log
 // beserta filter dan jumlah barisnya.
@@ -185,7 +198,7 @@ export async function exportRows(query, user) {
     .map((p) => ({ ...p, nik: decrypt(p.nik), noRekening: decrypt(p.noRekening) }));
   const filters = await describeFilters(query, range);
   await audit.log(prisma, {
-    entity: 'participants', action: 'export', newValue: { format: 'xlsx', filter: filters || null, jumlah: rows.length }, userId: user.id,
+    entity: 'participants', action: 'export', newValue: { format: 'xlsx', ...(query.kategori ? { kategori: query.kategori } : {}), filter: filters || null, jumlah: rows.length }, userId: user.id,
   });
   return { rows, filters, range };
 }

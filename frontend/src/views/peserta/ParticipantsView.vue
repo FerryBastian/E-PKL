@@ -1,7 +1,8 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import Download from '@carbon/icons/es/download/16';
-import { exportParticipants, listParticipants } from '../../api/participants';
+import { exportParticipants, listDataDiri, listParticipants } from '../../api/participants';
 import { listDivisions, listMajors } from '../../api/references';
 import { listSchools } from '../../api/schools';
 import AppIcon from '../../components/AppIcon';
@@ -21,12 +22,17 @@ import { today } from '../../lib/today';
 import { useAuthStore } from '../../stores/auth';
 import { useUrlList } from '../../lib/use-url-list';
 import ParticipantPeriodFilter from './ParticipantPeriodFilter.vue';
+import DataDiriRows from './DataDiriRows.vue';
+import { DEFAULT_KATEGORI, KATEGORI, kategoriOf } from './data-diri-kategori';
 import ParticipantRows from './ParticipantRows.vue';
 
-// Tabel seperti spreadsheet klien (permintaan klien 2026-11-10, menggantikan tampilan per angkatan): semua peserta
-// langsung terlihat beserta sekolah, periode, workshop, divisi, dan penanggung jawab. Urut tanggal mulai seperti sheet;
-// Nama, Mulai, dan Selesai bisa diurutkan lewat kepala kolom. Filter yang sama dipakai unduhan Excel.
-// Halaman Data PKL digabung ke sini (2026-11-10): PKL Berjalan dan PKL Kunci menjadi saringan Periode PKL.
+// Dua menu dari halaman ini (permintaan klien 2026-11-10, mengikuti sheet klien): `berjalan` = PKL Berjalan (gabungan tab
+// Data PKL dan PKL Berjalan; periode Semua, Tahunan, atau Cut-off) dan `data-diri` = Data Diri PKL. Keduanya memakai
+// saringan, pencarian, urutan, dan unduhan Excel yang sama; hanya tabelnya yang berbeda. Urut tanggal mulai seperti sheet;
+// Nama, Mulai, dan Selesai bisa diurutkan lewat kepala kolom.
+const props = defineProps({ mode: { type: String, default: 'berjalan' } });
+const dataDiri = props.mode === 'data-diri';
+const listRoute = dataDiri ? 'peserta-data-diri' : 'peserta';
 const FILTER_PARAMS = {
   periode: 'periode', status: 'status', divisionId: 'divisi', area: 'area', schoolId: 'sekolah', majorId: 'jurusan',
   masukDari: 'masuk-dari', masukSampai: 'masuk-sampai', asal: 'asal', dokumen: 'dokumen', search: 'cari',
@@ -36,10 +42,21 @@ const validPeriode = (value) => (/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(value ?? '') 
 const pick = (source) => ({ ...Object.fromEntries(Object.keys(FILTER_PARAMS).map((key) => [key, source[key]])), periode: validPeriode(source.periode) });
 const SORTS = ['tanggalMasuk', '-tanggalMasuk', 'nama', '-nama', 'tanggalSelesai', '-tanggalSelesai'];
 const { filters, perPage, pageSizes, setPerPage, list, pageCount, offset, load, apply } = useUrlList(
-  ({ urut, page, limit, ...rest }) => listParticipants({ ...pick(rest), page, limit, sort: SORTS.includes(urut) ? urut : 'tanggalMasuk' }),
+  ({ urut, page, limit, ...rest }) => (dataDiri ? listDataDiri : listParticipants)({ ...pick(rest), page, limit, sort: SORTS.includes(urut) ? urut : 'tanggalMasuk' }),
   // Bawaan 100 baris per halaman (permintaan klien 2026-11-10), bisa diganti 20 atau 50; 100 batas terbesar server.
-  { params: { urut: 'urut', ...FILTER_PARAMS }, limit: 100 },
+  // `kategori` (tab Data Diri) disimpan di alamat seperti urutan, bukan saringan: tidak ikut terhapus oleh Hapus semua.
+  { params: { urut: 'urut', ...(dataDiri ? { kategori: 'kategori' } : {}), ...FILTER_PARAMS }, limit: 100 },
 );
+const route = useRoute();
+const kategori = computed(() => kategoriOf(filters.value.kategori).key);
+// Tab sub-halaman Data Diri berupa tautan: saringan ikut, halaman kembali ke 1.
+const kategoriLink = (key) => ({ query: { ...route.query, kategori: key === DEFAULT_KATEGORI ? undefined : key, halaman: undefined } });
+// Di HP baris tab bisa lebih lebar dari layar; tab aktif digeser ke tampilan.
+const kategoriNav = ref(null);
+watch(kategori, async () => {
+  await nextTick();
+  kategoriNav.value?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+}, { immediate: true });
 const sort = computed(() => (SORTS.includes(filters.value.urut) ? filters.value.urut : 'tanggalMasuk'));
 const filterKeys = Object.keys(FILTER_PARAMS);
 const hasFilter = computed(() => filterKeys.some((key) => filters.value[key]));
@@ -97,7 +114,10 @@ async function exportExcel() {
   try {
     const periode = validPeriode(filters.value.periode);
     const part = periode ? `pkl-${periode.length === 4 ? 'berjalan' : 'kunci'}-${periode}-` : '';
-    await exportParticipants(pick(filters.value), `master-data-pkl-${auth.activeCompany?.kode ?? 'semua'}-${part}${today()}.xlsx`);
+    const company = auth.activeCompany?.kode ?? 'semua';
+    // Data Diri mengunduh tab yang sedang dibuka saja (kolom dasar dan kolom kategorinya).
+    if (dataDiri) await exportParticipants({ ...pick(filters.value), kategori: kategori.value }, `data-diri-pkl-${kategori.value}-${company}-${part}${today()}.xlsx`);
+    else await exportParticipants(pick(filters.value), `master-data-pkl-${company}-${part}${today()}.xlsx`);
   } catch (error) {
     exportError.value = error.message || 'Excel tidak dapat diunduh. Periksa koneksi lalu coba lagi.';
   } finally {
@@ -135,8 +155,26 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
+    <!-- Sub-halaman Data Diri PKL per kategori; di HP tab bisa digeser ke samping. -->
+    <nav
+      v-if="dataDiri"
+      ref="kategoriNav"
+      aria-label="Kategori data diri"
+      class="-mb-2 flex gap-1 overflow-x-auto border-b border-garis lg:-mb-4"
+    >
+      <RouterLink
+        v-for="k in KATEGORI"
+        :key="k.key"
+        :to="kategoriLink(k.key)"
+        :aria-current="k.key === kategori ? 'page' : undefined"
+        class="-mb-px inline-flex h-11 shrink-0 items-center border-b-2 px-4 text-sm font-medium"
+        :class="k.key === kategori ? 'border-tautan text-tautan' : 'border-transparent text-teks-lembut hover:text-teks'"
+      >
+        {{ k.label }}
+      </RouterLink>
+    </nav>
     <section
-      aria-label="Master Data PKL"
+      :aria-label="dataDiri ? 'Data Diri PKL' : 'PKL Berjalan'"
       class="rounded-lg border border-garis bg-permukaan"
     >
       <StatusTabs
@@ -315,7 +353,7 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
-        message="Memuat Master Data…"
+        :message="dataDiri ? 'Memuat data diri peserta…' : 'Memuat peserta…'"
       />
       <StateMessage
         v-else-if="list.state === 'error'"
@@ -343,7 +381,9 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
         </BaseButton>
       </StateMessage>
       <template v-else>
-        <ParticipantRows
+        <component
+          :is="dataDiri ? DataDiriRows : ParticipantRows"
+          v-bind="dataDiri ? { kategori } : {}"
           :items="list.items"
           :offset="offset"
           :sort="sort"
@@ -362,7 +402,7 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
       </template>
     </section>
     <DetailOutlet
-      list="peserta"
+      :list="listRoute"
       @closed="refresh"
     />
   </div>

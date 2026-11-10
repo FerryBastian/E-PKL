@@ -164,10 +164,36 @@ async function saveWork() {
   }
 }
 
+// Keterangan bebas HRD, tampil di kolom Keterangan PKL Berjalan (permintaan klien 2026-11-10). Tidak butuh alasan
+// karena bukan penempatan; perubahan tetap tercatat di riwayat.
+const note = reactive({ editing: false, value: '', saving: false, error: '' });
+function editNote() {
+  Object.assign(note, { editing: true, value: p.value.keterangan ?? '', saving: false, error: '' });
+}
+async function saveNote() {
+  if ((note.value.trim() || null) === (p.value.keterangan ?? null)) {
+    note.editing = false;
+    return;
+  }
+  note.saving = true;
+  note.error = '';
+  try {
+    await refresh(await participantsApi.updateParticipant(id.value, { keterangan: note.value }));
+    toast.success(note.value.trim() ? 'Keterangan disimpan.' : 'Keterangan dihapus.');
+    note.editing = false;
+  } catch (error) {
+    note.error = error.details?.[0]?.message ?? error.message;
+  } finally {
+    note.saving = false;
+  }
+}
+watch(id, () => { note.editing = false; });
+
 // Riwayat dari audit log, dibahasakan untuk dibaca HRD.
 const fieldLabels = {
   tanggalMasuk: 'tanggal masuk', tanggalSelesai: 'tanggal selesai', divisionId: 'divisi', workshopId: 'workshop', tempatLahir: 'tempat lahir',
   tanggalLahir: 'tanggal lahir', alamat: 'alamat', phone: 'HP', phoneWali: 'HP wali', kodePeserta: 'kode peserta', status: 'status', dbisStatus: 'DBIS',
+  keterangan: 'keterangan',
 };
 const nameOf = (field, value) => {
   if (value === null || value === undefined) return 'kosong';
@@ -295,10 +321,10 @@ async function saveEnd() {
         </BaseButton>
         <RouterLink
           v-else
-          :to="{ name: 'peserta' }"
+          :to="{ name: route.meta.menu ?? 'peserta' }"
           :class="buttonClasses('secondary')"
         >
-          Kembali ke Master Data
+          Kembali ke daftar
         </RouterLink>
       </StateMessage>
     </section>
@@ -802,6 +828,69 @@ async function saveEnd() {
                 </dd>
               </template>
             </dl>
+            <div class="flex flex-col gap-2 border-t border-garis pt-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4
+                  id="judul-keterangan"
+                  class="text-sm font-medium text-teks-lembut"
+                >
+                  Keterangan
+                </h4>
+                <BaseButton
+                  v-if="!note.editing"
+                  variant="text"
+                  compact
+                  @click="editNote"
+                >
+                  {{ p.keterangan ? 'Ubah keterangan' : 'Tambah keterangan' }}
+                </BaseButton>
+              </div>
+              <p
+                v-if="!note.editing"
+                class="whitespace-pre-line text-base"
+                :class="p.keterangan ? 'text-teks' : 'text-teks-lembut'"
+              >
+                {{ p.keterangan || 'Belum ada. Tampil di kolom Keterangan PKL Berjalan, mis. pindah divisi atau perbantuan.' }}
+              </p>
+              <form
+                v-else
+                class="flex flex-col gap-2"
+                novalidate
+                @submit.prevent="saveNote"
+              >
+                <TextArea
+                  id="isian-keterangan"
+                  v-model="note.value"
+                  :rows="3"
+                  maxlength="500"
+                  aria-labelledby="judul-keterangan"
+                  :invalid="Boolean(note.error)"
+                  :described-by="note.error ? 'galat-keterangan' : undefined"
+                />
+                <p
+                  v-if="note.error"
+                  id="galat-keterangan"
+                  class="text-sm text-bahaya"
+                >
+                  {{ note.error }}
+                </p>
+                <div class="flex flex-wrap justify-end gap-2">
+                  <BaseButton
+                    variant="text"
+                    @click="note.editing = false"
+                  >
+                    Batal
+                  </BaseButton>
+                  <BaseButton
+                    type="submit"
+                    :loading="note.saving"
+                    loading-text="Menyimpan…"
+                  >
+                    Simpan keterangan
+                  </BaseButton>
+                </div>
+              </form>
+            </div>
           </section>
 
           <section

@@ -153,7 +153,9 @@ const routes = [
     path: '/peserta',
     name: 'peserta',
     component: () => import('../views/peserta/ParticipantsView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Master Data PKL' },
+    // Master Data dibagi dua menu (permintaan klien 2026-11-10, mengikuti sheet klien): PKL Berjalan (gabungan tab Data PKL
+    // dan PKL Berjalan) dan Data Diri PKL (DataDiriView). Keduanya ParticipantsView dengan tabel berbeda (`mode`).
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'PKL Berjalan' },
     // Detail dibuka sebagai modal di atas daftar ini (DetailOutlet); alamatnya tetap seperti halaman detail lama.
     children: [
       {
@@ -161,6 +163,20 @@ const routes = [
         name: 'peserta-detail',
         component: () => import('../views/peserta/ParticipantDetailView.vue'),
         meta: { roles: ['admin', 'hrd'], modalTitle: 'Detail peserta', menu: 'peserta' },
+      },
+    ],
+  },
+  {
+    path: '/peserta/data-diri',
+    name: 'peserta-data-diri',
+    component: () => import('../views/peserta/DataDiriView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Data Diri PKL' },
+    children: [
+      {
+        path: '/peserta/data-diri/:id(\\d+)',
+        name: 'peserta-data-diri-detail',
+        component: () => import('../views/peserta/ParticipantDetailView.vue'),
+        meta: { roles: ['admin', 'hrd'], modalTitle: 'Detail peserta', menu: 'peserta-data-diri' },
       },
     ],
   },

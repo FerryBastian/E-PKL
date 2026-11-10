@@ -2,10 +2,14 @@ import { success, successList } from '../../utils/api-response.js';
 import { formatDateLong, today } from '../../utils/dates.js';
 import * as extensions from './extensions.service.js';
 import * as service from './participants.service.js';
-import { participantsWorkbook } from './participants.xlsx.js';
+import { DATA_DIRI, dataDiriColumns, participantsWorkbook } from './participants.xlsx.js';
 
 export const list = async (req, res) => {
   const { items, meta } = await service.list(req.validatedQuery, req.user);
+  successList(res, items, meta);
+};
+export const listDataDiri = async (req, res) => {
+  const { items, meta } = await service.listDataDiri(req.validatedQuery, req.user);
   successList(res, items, meta);
 };
 // Nama berkas memuat kode perusahaan aktif dan tanggal unduh, mis. master-data-pkl-dtech-2026-11-09.xlsx. Dengan saringan
@@ -14,13 +18,22 @@ export const exportXlsx = async (req, res) => {
   const { rows, filters, range } = await service.exportRows(req.validatedQuery, req.user);
   const date = today();
   const company = req.company?.namaSingkat ?? '';
-  const judul = `${range ? `Data ${range.judul}` : 'Master Data PKL'}${company ? ` ${company}` : ''}, diunduh ${formatDateLong(date)}`;
+  const { kategori } = req.validatedQuery;
   const periode = range ? `pkl-${range.jenis === 'tahun' ? 'berjalan' : 'kunci'}-${req.validatedQuery.periode}-` : '';
-  const buffer = await participantsWorkbook(rows, { judul, filters });
+  const suffix = `${company ? ` ${company}` : ''}${range ? `, ${range.judul}` : ''}, diunduh ${formatDateLong(date)}`;
+  // Satu tab Data Diri PKL: judul dan nama berkas menyebut kategorinya, mis. data-diri-pkl-bpjs-dtech-2026-11-10.xlsx.
+  const buffer = kategori
+    ? await participantsWorkbook(rows, {
+      judul: `Data Diri PKL: ${DATA_DIRI[kategori].label}${suffix}`, filters, columns: dataDiriColumns(kategori), sheetName: DATA_DIRI[kategori].label, frozen: 2,
+    })
+    : await participantsWorkbook(rows, {
+      judul: `${range ? `Data ${range.judul}` : 'Master Data PKL'}${company ? ` ${company}` : ''}, diunduh ${formatDateLong(date)}`, filters,
+    });
+  const name = kategori ? `data-diri-pkl-${kategori}` : 'master-data-pkl';
   res.set({
     'Cache-Control': 'private, no-store',
     'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    'Content-Disposition': `attachment; filename="master-data-pkl-${req.company?.kode ?? 'semua'}-${periode}${date}.xlsx"`,
+    'Content-Disposition': `attachment; filename="${name}-${req.company?.kode ?? 'semua'}-${periode}${date}.xlsx"`,
   });
   res.send(buffer);
 };
