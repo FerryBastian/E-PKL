@@ -30,6 +30,57 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-10: Modal tidak lagi menimpa sidebar
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** koreksi klien: modal detail peserta yang dilebarkan menimpa sidebar. Modal lain yang lebar (detail biasa 1152px, formulir 1024px) juga menimpa sidebar di laptop.
+
+**Perubahan:**
+
+- `frontend/src/layouts/AppLayout.vue`: variabel CSS `--lebar-sidebar` (16rem; 4.5rem bila sidebar diciutkan) mulai 1024px.
+- `frontend/src/components/BaseDialog.vue`: mulai 1024px dialog berada di tengah area isi (`left` = lebar sidebar) dengan lebar maksimal layar − sidebar − 48px; ukuran `wide` maksimal 1600px di dalam area itu.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: susunan dua kolom kartu kiri dan kolom kanan 26rem memakai container query `@container/detail` (isi modal minimal 80rem), bukan breakpoint layar, karena lebar modal kini bergantung pada sidebar.
+- `docs/DESIGN.md`.
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 399 lulus. Diukur di browser (admin), tepi kiri modal terhadap tepi kanan sidebar (256px): detail peserta dan detail kebutuhan di 1920, 1536, 1366, dan 1024px semuanya mulai di 280px atau lebih. Kartu Data diri dan rekening tetap utuh tanpa menggulir di 1920×1080 (bawah 805 dari 1048) dan 1536×864 (813 dari 832); 1366×768 masih perlu menggulir sedikit.
+
+## 2026-11-10: Detail peserta dilebarkan dan kartunya disusun ulang supaya data terlihat tanpa menggulir
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan klien: modal detail peserta dilebarkan dan kartunya disesuaikan supaya data terlihat tanpa menggulir.
+
+**Perubahan:**
+
+- `frontend/src/components/BaseDialog.vue`: ukuran `wide` (seperti `xl`, lalu sampai 94% layar maks. 1600px mulai 1536px). `DetailOutlet.vue`: ukuran modal dari `meta.modalSize`. `router/index.js`: kedua rute detail peserta `modalSize: 'wide'`; detail lain tetap `xl`.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: alur tahap pindah ke kepala detail (kanan mulai 1280px); kotak info impor diganti satu baris keterangan di bawah sekolah; kartu tahap menjadi kartu "Lengkapi data peserta" yang hanya tampil untuk Menunggu Data; Data diri dan rekening dipindah sebelum Dokumen; mulai 1536px kartu kiri mengalir ke dua kolom dan kolom kanan 26rem; setiap kartu kiri menjadi container sendiri; daftar data diri label 9rem mulai lebar kartu 24rem dengan jarak baris lebih rapat dan padding 20px mulai 1536px.
+- `docs/DESIGN.md`: detail peserta lebar.
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 399 lulus. Diukur di browser (HRD), tepi bawah kartu Data diri dan rekening terhadap tepi bawah modal: 1920×1080 805 dari 1048 (terlihat utuh; sebelumnya kartu mulai di y=475 dan terpotong), 1536×864 829 dari 832 (utuh), 1366×768 833 dari 736 (tetap perlu menggulir sedikit; kartu naik dari y=455 ke 301). Peserta Menunggu Data di 1920 gelap dan 375 terang: kartu Lengkapi data peserta tampil, tanpa gulir samping dan tanpa error halaman.
+
+**Catatan:** di laptop 1366×768 kartu data diri masih terpotong sekitar 100px di bawah.
+
+## 2026-11-10: HRD bisa melengkapi data diri peserta (kolom sheet DATA DIRI PKL)
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pertanyaan klien: banyak isian Data Diri PKL masih kosong, tetapi belum ada tempat untuk mengeditnya. Sebelumnya HRD hanya bisa mengubah penempatan, tanggal, keterangan, dan mengunggah dokumen; NIK, nama KTP, email, NISN, dan rekening hanya bisa diisi peserta lewat tautan data diri, yang hanya terkirim bila peserta berstatus Menunggu Data dan punya email (kebanyakan peserta impor sudah Aktif dan tanpa email).
+
+**Perubahan:**
+
+- `backend/src/modules/participants/participants.schema.js`: `PATCH /participants/:id` menerima `nik` (16 angka), `namaKtp`, `email`, `nisnNim`, `noRekening` (6–20 angka), `bankName`, `namaPemilikRekening`; string kosong mengosongkan.
+- `participants.service.js`: NIK dan rekening dienkripsi saat disimpan; audit log mencatat nilai lama dan baru keduanya tersamar (`•••• 1234`).
+- `backend/tests/participants-export.test.js`: test simpan terenkripsi, detail terbuka untuk HRD, audit tersamar, isian salah 400 per field, kosong menghapus, Divisi 403.
+- `frontend/src/views/peserta/DataDiriDialog.vue` (baru) dan test-nya: dialog Ubah data diri dengan kolom sheet dikelompokkan Data BPJS, Uang saku, Identitas sertifikat, Kontak darurat; hanya isian yang berubah yang dikirim; galat per isian.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: tombol Ubah data diri di judul bagian Data diri dan rekening; dibuka dari Data Diri PKL (`?bagian=data-diri`) menggulir ke bagian itu dan memfokuskan tombolnya; riwayat menamai field baru.
+- `frontend/src/views/peserta/DataDiriRows.vue`: tautan detail membawa `bagian=data-diri`.
+- `docs/api.md`, `docs/openapi.json` (dibuat ulang), `docs/DESIGN.md`.
+
+**Verifikasi:** backend `npx eslint src tests` bersih, `participants`, `participants-export`, `openapi`: 35 lulus. Frontend `npx eslint src` bersih, `npx vitest run`: 399 lulus (56 berkas). Di browser sebagai HRD (1366px): klik peserta di Data Diri PKL membuka `/peserta/data-diri/70?bagian=data-diri` dengan fokus di Ubah data diri; NIK 4 angka menampilkan "NIK berisi 16 angka."; NISN diisi lalu tampil di detail dan tabel Data Diri; dikosongkan lagi lewat dialog; DB dev memastikan NISN kembali kosong dan audit log mencatat kedua perubahan.
+
+**Catatan:** riwayat peserta id 70 di DB dev memuat dua catatan uji NISN. Tautan data diri untuk peserta yang sudah Aktif (usulan nomor 3) belum dikerjakan.
+
 ## 2026-11-10: Data Diri PKL kembali diawali identitas dan tempat PKL, kolom kategori hanya kolom sheet
 
 **Ruang lingkup:** backend | frontend | docs

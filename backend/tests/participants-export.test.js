@@ -199,6 +199,36 @@ describe('unduh Excel Master Data', () => {
     expect((await api().get('/api/v1/participants/export?kategori=lain').set(auth(ctx.hrd.token))).status).toBe(400);
   });
 
+  it('HRD melengkapi data diri sheet: NIK dan rekening terenkripsi, audit tersamar, isian salah ditolak, kosong menghapus', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant({ nama: 'Data Kosong' });
+    const patch = (body, token = ctx.hrd.token) => api().patch(`/api/v1/participants/${p.id}`).set(auth(token)).send(body);
+    const res = await patch({
+      nik: '3201010101010001', namaKtp: 'Data Kosong KTP', email: 'Kosong@Uji.Test', nisnNim: '0091234567',
+      noRekening: '675501013354502', bankName: 'BRI', namaPemilikRekening: 'IBU KOSONG', tanggalLahir: '2009-07-05', phone: '085280414174',
+      alamat: 'Jl. Merbabu 1, Salatiga', phoneWali: '081200000002',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ nik: '3201010101010001', noRekening: '675501013354502', email: 'kosong@uji.test', nisnNim: '0091234567', bankName: 'BRI' });
+    const row = await prisma.participant.findUnique({ where: { id: p.id } });
+    expect(row.nik).not.toBe('3201010101010001');
+    expect(row.noRekening).not.toBe('675501013354502');
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: p.id, action: 'update' }, orderBy: { id: 'desc' } });
+    expect(log.newValue).toMatchObject({ nik: '•••• 0001', noRekening: '•••• 4502', email: 'kosong@uji.test' });
+    expect(JSON.stringify(log)).not.toContain('3201010101010001');
+
+    const bad = await patch({ nik: '1234', noRekening: '12-34' });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.details.map((d) => d.field).sort()).toEqual(['nik', 'noRekening']);
+
+    expect((await patch({ nik: '', email: '' })).status).toBe(200);
+    const cleared = await prisma.participant.findUnique({ where: { id: p.id } });
+    expect([cleared.nik, cleared.email]).toEqual([null, null]);
+    const clearLog = await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: p.id, action: 'update' }, orderBy: { id: 'desc' } });
+    expect(clearLog.oldValue).toMatchObject({ nik: '•••• 0001' });
+    expect((await patch({ nik: '3201010101010001' }, ctx.divisi.token)).status).toBe(403);
+  });
+
   it('hanya HRD dan admin; HRD hanya mendapat peserta perusahaannya', async () => {
     const ctx = await setup();
     await ctx.participant({ nama: 'Peserta DTECH' });

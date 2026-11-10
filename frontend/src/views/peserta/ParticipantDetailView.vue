@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ErrorFilled from '@carbon/icons/es/error--filled/16';
 import View from '@carbon/icons/es/view/16';
@@ -27,6 +27,7 @@ import { documentLabels, letterTypeLabels, nurturingCategoryLabels, nurturingRes
 import { today } from '../../lib/today';
 import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
+import DataDiriDialog from './DataDiriDialog.vue';
 import ExtensionDialog from './ExtensionDialog.vue';
 
 const route = useRoute();
@@ -45,6 +46,22 @@ async function load() {
 }
 watch(id, load, { immediate: true });
 const p = computed(() => page.value.p);
+
+// HRD melengkapi data diri (kolom sheet DATA DIRI PKL). Dibuka dari halaman Data Diri PKL (query bagian=data-diri),
+// detail langsung menggulir ke bagian Data diri dan rekening dan fokus berada di tombol Ubah data diri.
+const dataDialog = ref(false);
+const dataSection = ref(null);
+const dataButton = ref(null);
+async function onDataSaved(updated) {
+  await refresh(updated);
+  toast.success('Data diri disimpan.');
+}
+watch(() => page.value.state === 'ready' && route.query.bagian === 'data-diri', async (go) => {
+  if (!go) return;
+  await nextTick();
+  dataSection.value?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  dataButton.value?.$el?.focus?.({ preventScroll: true });
+}, { immediate: true });
 // NIK disamarkan sampai HRD memintanya, supaya tidak terbaca orang di sekitar layar.
 const showNik = ref(false);
 watch(id, () => { showNik.value = false; });
@@ -193,7 +210,8 @@ watch(id, () => { note.editing = false; });
 const fieldLabels = {
   tanggalMasuk: 'tanggal masuk', tanggalSelesai: 'tanggal selesai', divisionId: 'divisi', workshopId: 'workshop', tempatLahir: 'tempat lahir',
   tanggalLahir: 'tanggal lahir', alamat: 'alamat', phone: 'HP', phoneWali: 'HP wali', kodePeserta: 'kode peserta', status: 'status', dbisStatus: 'DBIS',
-  keterangan: 'keterangan',
+  keterangan: 'keterangan', nik: 'NIK', namaKtp: 'nama sesuai KTP/KK', email: 'email', nisnNim: 'NISN', noRekening: 'no rekening',
+  bankName: 'bank', namaPemilikRekening: 'a.n rekening',
 };
 const nameOf = (field, value) => {
   if (value === null || value === undefined) return 'kosong';
@@ -298,7 +316,8 @@ async function saveEnd() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 lg:gap-6">
+  <!-- @container/detail: susunan kartu mengikuti lebar modal (bukan lebar layar), karena modal berada di kanan sidebar. -->
+  <div class="@container/detail flex flex-col gap-4 lg:gap-6">
     <StateMessage
       v-if="page.state === 'loading'"
       kind="loading"
@@ -330,25 +349,37 @@ async function saveEnd() {
     </section>
 
     <template v-else>
-      <header class="flex flex-col gap-2">
-        <div class="flex flex-wrap items-center gap-3">
-          <StatusChip :value="p.status" />
-          <DocNumber :value="p.kodePeserta" />
+      <!-- Identitas di kiri dan alur tahap di kanan (mulai 1280px) supaya kartu data naik dan terlihat tanpa menggulir. -->
+      <header class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between xl:gap-8">
+        <div class="flex min-w-0 flex-col gap-2">
+          <div class="flex flex-wrap items-center gap-3">
+            <StatusChip :value="p.status" />
+            <DocNumber :value="p.kodePeserta" />
+          </div>
+          <h2 class="text-xl font-semibold md:text-2xl">
+            {{ p.nama }}
+          </h2>
+          <p class="text-base text-teks-lembut">
+            {{ [p.school.name, p.major?.name].filter(Boolean).join(', ') }}
+          </p>
+          <!-- Keterangan impor sebaris (bukan kotak info) supaya kartu data tidak terdorong ke bawah. -->
+          <p
+            v-if="p.importedAt"
+            class="text-sm text-teks-lembut"
+          >
+            Diimpor dari spreadsheet PKL, {{ formatDate(p.importedAt) }}. Isian kosong dilengkapi lewat Ubah data diri.
+          </p>
         </div>
-        <h2 class="text-xl font-semibold md:text-2xl">
-          {{ p.nama }}
-        </h2>
-        <p class="text-base text-teks-lembut">
-          {{ [p.school.name, p.major?.name].filter(Boolean).join(', ') }}
-        </p>
+        <div class="rounded-lg border border-garis bg-permukaan px-4 py-3 xl:w-[34rem] xl:shrink-0">
+          <StageTrail
+            :steps="participantSteps"
+            :current="stopped ? 'menunggu_data' : p.status"
+            :stopped="stopped"
+            label="Tahap peserta"
+          />
+        </div>
       </header>
 
-      <InlineAlert
-        v-if="p.importedAt"
-        tone="info"
-      >
-        Data peserta ini diimpor dari spreadsheet PKL pada {{ formatDate(p.importedAt) }}, bukan dari pengajuan di sistem. Isian yang tidak ada di spreadsheet tampil sebagai Belum diisi.
-      </InlineAlert>
 
       <InlineAlert
         v-if="p.isMinor"
@@ -368,22 +399,20 @@ async function saveEnd() {
         {{ actionError }}
       </InlineAlert>
 
-      <div class="@container grid items-start gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-        <div class="contents xl:@container xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
-          <section class="flex flex-col gap-5 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
-            <h3 class="sr-only">
-              Tahap peserta
+      <!-- Bila isi modal minimal 80rem (1280px) kartu kiri mengalir ke dua kolom: alur tahap dan Data diri dan rekening di kolom pertama,
+           Dokumen, Surat, dan Nurturing di kolom kedua; Penempatan dan Riwayat tetap di kanan. Data utama terlihat tanpa
+           menggulir. Setiap kartu kiri adalah container sendiri supaya tata letak di dalamnya mengikuti lebar kartunya. -->
+      <div class="@container grid items-start gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @7xl/detail:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+        <div class="contents xl:@container xl:flex xl:min-w-0 xl:flex-col xl:gap-6 @7xl/detail:block @7xl/detail:columns-2 @7xl/detail:gap-6 @7xl/detail:[&>section]:mb-6 @7xl/detail:[&>section]:break-inside-avoid">
+          <!-- Tindakan tahap Menunggu Data; alur tahapnya sendiri ada di kepala detail. -->
+          <section
+            v-if="p.status === 'menunggu_data'"
+            class="@container flex flex-col gap-3 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+          >
+            <h3 class="text-lg font-semibold">
+              Lengkapi data peserta
             </h3>
-            <StageTrail
-              :steps="participantSteps"
-              :current="stopped ? 'menunggu_data' : p.status"
-              :stopped="stopped"
-              label="Tahap peserta"
-            />
-            <div
-              v-if="p.status === 'menunggu_data'"
-              class="flex flex-col gap-2 border-t border-garis pt-4 sm:flex-row sm:flex-wrap"
-            >
+            <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               <BaseButton
                 :loading="busy === 'complete'"
                 loading-text="Memeriksa…"
@@ -403,100 +432,23 @@ async function saveEnd() {
           </section>
 
           <section
-            aria-labelledby="judul-dokumen"
-            class="rounded-lg border border-garis bg-permukaan"
+            ref="dataSection"
+            class="@container max-xl:order-2 scroll-mt-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6 @7xl/detail:p-5"
           >
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-garis px-4 py-3 md:px-6">
-              <h3
-                id="judul-dokumen"
-                class="text-lg font-semibold"
-              >
-                Dokumen
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h3 class="text-lg font-semibold">
+                Data diri dan rekening
               </h3>
-              <div class="flex flex-wrap gap-2">
-                <BaseButton
-                  variant="text"
-                  compact
-                  :loading="busy === 'statement'"
-                  loading-text="Membuat…"
-                  @click="downloadStatement"
-                >
-                  Unduh surat pernyataan
-                </BaseButton>
-                <BaseButton
-                  variant="secondary"
-                  compact
-                  @click="openUpload"
-                >
-                  Unggah dokumen
-                </BaseButton>
-              </div>
-            </div>
-            <p
-              v-if="!p.documents.length"
-              class="px-4 py-4 text-base text-teks-lembut md:px-6"
-            >
-              {{ p.importedAt ? 'Dokumen tidak ikut diimpor dari spreadsheet.' : 'Peserta belum mengirim data diri dan dokumen.' }}
-            </p>
-            <ul
-              v-else
-              class="divide-y divide-garis"
-            >
-              <li
-                v-for="doc in p.documents"
-                :key="doc.id"
-                class="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6"
+              <BaseButton
+                ref="dataButton"
+                variant="secondary"
+                compact
+                @click="dataDialog = true"
               >
-                <div class="flex flex-col gap-1">
-                  <span class="flex flex-wrap items-center gap-2">
-                    <span class="font-medium text-teks">{{ documentLabels[doc.type] }}</span>
-                    <StatusChip :value="doc.status" />
-                  </span>
-                  <button
-                    type="button"
-                    class="inline-flex min-h-11 items-center gap-1.5 self-start text-left text-sm text-tautan underline-offset-2 hover:underline md:min-h-0"
-                    @click="files.openFile(doc.file)"
-                  >
-                    <AppIcon :icon="View" />
-                    {{ doc.file.originalName }}
-                  </button>
-                  <span
-                    v-if="doc.note"
-                    class="text-sm text-teks-lembut"
-                  >Catatan: {{ doc.note }}</span>
-                </div>
-                <div
-                  v-if="p.status === 'menunggu_data' && doc.status !== 'terverifikasi'"
-                  class="flex flex-col gap-2 sm:flex-row"
-                >
-                  <BaseButton
-                    v-if="doc.status === 'diunggah'"
-                    variant="secondary"
-                    compact
-                    :loading="busy === `verify-${doc.type}`"
-                    loading-text="Menyimpan…"
-                    @click="verify(doc.type)"
-                  >
-                    Verifikasi
-                  </BaseButton>
-                  <BaseButton
-                    v-if="doc.status === 'diunggah'"
-                    variant="danger-soft"
-                    compact
-                    @click="openReject(doc.type)"
-                  >
-                    Tolak
-                  </BaseButton>
-                </div>
-              </li>
-            </ul>
-          </section>
-
-          <section class="max-xl:order-2 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
-            <h3 class="mb-4 text-lg font-semibold">
-              Data diri dan rekening
-            </h3>
-            <dl class="grid gap-x-6 gap-y-2 text-base @md:grid-cols-[10rem_1fr]">
+                Ubah data diri
+              </BaseButton>
+            </div>
+            <dl class="grid gap-x-5 gap-y-1.5 text-base @sm:grid-cols-[9rem_1fr]">
               <dt class="text-sm text-teks-lembut sm:pt-0.5">
                 NISN/NIM
               </dt>
@@ -639,8 +591,98 @@ async function saveEnd() {
           </section>
 
           <section
+            aria-labelledby="judul-dokumen"
+            class="@container rounded-lg border border-garis bg-permukaan"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-garis px-4 py-3 md:px-6">
+              <h3
+                id="judul-dokumen"
+                class="text-lg font-semibold"
+              >
+                Dokumen
+              </h3>
+              <div class="flex flex-wrap gap-2">
+                <BaseButton
+                  variant="text"
+                  compact
+                  :loading="busy === 'statement'"
+                  loading-text="Membuat…"
+                  @click="downloadStatement"
+                >
+                  Unduh surat pernyataan
+                </BaseButton>
+                <BaseButton
+                  variant="secondary"
+                  compact
+                  @click="openUpload"
+                >
+                  Unggah dokumen
+                </BaseButton>
+              </div>
+            </div>
+            <p
+              v-if="!p.documents.length"
+              class="px-4 py-4 text-base text-teks-lembut md:px-6"
+            >
+              {{ p.importedAt ? 'Dokumen tidak ikut diimpor dari spreadsheet.' : 'Peserta belum mengirim data diri dan dokumen.' }}
+            </p>
+            <ul
+              v-else
+              class="divide-y divide-garis"
+            >
+              <li
+                v-for="doc in p.documents"
+                :key="doc.id"
+                class="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6"
+              >
+                <div class="flex flex-col gap-1">
+                  <span class="flex flex-wrap items-center gap-2">
+                    <span class="font-medium text-teks">{{ documentLabels[doc.type] }}</span>
+                    <StatusChip :value="doc.status" />
+                  </span>
+                  <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center gap-1.5 self-start text-left text-sm text-tautan underline-offset-2 hover:underline md:min-h-0"
+                    @click="files.openFile(doc.file)"
+                  >
+                    <AppIcon :icon="View" />
+                    {{ doc.file.originalName }}
+                  </button>
+                  <span
+                    v-if="doc.note"
+                    class="text-sm text-teks-lembut"
+                  >Catatan: {{ doc.note }}</span>
+                </div>
+                <div
+                  v-if="p.status === 'menunggu_data' && doc.status !== 'terverifikasi'"
+                  class="flex flex-col gap-2 sm:flex-row"
+                >
+                  <BaseButton
+                    v-if="doc.status === 'diunggah'"
+                    variant="secondary"
+                    compact
+                    :loading="busy === `verify-${doc.type}`"
+                    loading-text="Menyimpan…"
+                    @click="verify(doc.type)"
+                  >
+                    Verifikasi
+                  </BaseButton>
+                  <BaseButton
+                    v-if="doc.status === 'diunggah'"
+                    variant="danger-soft"
+                    compact
+                    @click="openReject(doc.type)"
+                  >
+                    Tolak
+                  </BaseButton>
+                </div>
+              </li>
+            </ul>
+          </section>
+
+          <section
             aria-labelledby="judul-surat"
-            class="max-xl:order-2 rounded-lg border border-garis bg-permukaan"
+            class="@container max-xl:order-2 rounded-lg border border-garis bg-permukaan"
           >
             <div class="flex flex-col gap-3 border-b border-garis px-4 py-3 md:px-6 @3xl:flex-row @3xl:items-center @3xl:justify-between">
               <h3
@@ -739,7 +781,7 @@ async function saveEnd() {
 
           <section
             aria-labelledby="judul-nurturing"
-            class="max-xl:order-2 rounded-lg border border-garis bg-permukaan"
+            class="@container max-xl:order-2 rounded-lg border border-garis bg-permukaan"
           >
             <div class="flex flex-col gap-3 border-b border-garis px-4 py-3 md:px-6 @3xl:flex-row @3xl:items-center @3xl:justify-between">
               <h3
@@ -1123,6 +1165,12 @@ async function saveEnd() {
         </div>
       </form>
     </BaseDialog>
+    <DataDiriDialog
+      v-if="p"
+      v-model:open="dataDialog"
+      :participant="p"
+      @saved="onDataSaved"
+    />
     <ExtensionDialog
       v-model:open="extDialog"
       :participant="p"

@@ -65,7 +65,7 @@ const navButton = 'inline-flex size-11 items-center justify-center rounded-md te
     <BaseDialog
       v-if="Component"
       :open="true"
-      size="xl"
+      :size="detail.meta.modalSize ?? 'xl'"
       :title="detail.meta.modalTitle ?? 'Detail'"
       @update:open="(value) => { if (!value) close(); }"
     >

@@ -71,6 +71,14 @@ export const updateParticipantBody = z.object({
   workshopId: id.nullable().optional(),
   // Catatan HRD di kolom Keterangan PKL Berjalan; kosong menghapus catatan.
   keterangan: z.string().trim().max(500).transform((v) => v || null).nullable().optional(),
+  // Data diri yang dilengkapi HRD (kolom sheet DATA DIRI PKL, 2026-11-10); string kosong mengosongkan isian.
+  nik: z.union([z.literal(''), z.string().trim().regex(/^\d{16}$/, { message: 'NIK berisi 16 angka.' })]).transform((v) => v || null).optional(),
+  namaKtp: z.string().trim().max(120).transform((v) => v || null).optional(),
+  email: z.union([z.literal(''), z.string().trim().toLowerCase().email({ message: 'Email tidak valid.' }).max(150)]).transform((v) => v || null).optional(),
+  nisnNim: z.union([z.literal(''), z.string().trim().regex(/^[0-9A-Za-z.-]{4,30}$/, { message: 'NISN/NIM berisi 4 sampai 30 huruf atau angka.' })]).transform((v) => v || null).optional(),
+  noRekening: z.union([z.literal(''), z.string().trim().regex(/^\d{6,20}$/, { message: 'Nomor rekening berisi 6 sampai 20 angka, tanpa spasi atau tanda.' })]).transform((v) => v || null).optional(),
+  bankName: z.string().trim().max(100).transform((v) => v || null).optional(),
+  namaPemilikRekening: z.string().trim().max(120).transform((v) => v || null).optional(),
   alasan: z.string().trim().max(1000).optional(),
 }).refine((body) => Object.keys(body).some((k) => k !== 'alasan'), { message: 'Tidak ada perubahan yang dikirim.' });
 

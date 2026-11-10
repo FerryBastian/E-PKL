@@ -226,9 +226,14 @@ export async function update(id, body, user) {
     }
   }
   if ('tanggalLahir' in changes && changes.tanggalLahir) changes.isMinor = ageOn(changes.tanggalLahir) < 18;
-  const pick = (source, keys) => Object.fromEntries(keys.filter((k) => k in changes).map((k) => [k, source[k] ?? null]));
+  // NIK dan rekening disimpan terenkripsi; audit log hanya mencatatnya tersamar (docs/keamanan.md butir 4).
+  const SECRET = ['nik', 'noRekening'];
+  const stored = { ...changes };
+  for (const key of SECRET) if (key in stored) stored[key] = stored[key] ? encrypt(stored[key]) : null;
+  const readable = (source, key) => (SECRET.includes(key) ? maskTail(key in changes && source === next ? changes[key] : decrypt(source[key])) : source[key] ?? null);
+  const pick = (source, keys) => Object.fromEntries(keys.filter((k) => k in changes).map((k) => [k, readable(source, k) ?? null]));
   await prisma.$transaction(async (tx) => {
-    await repository.update(id, changes, tx);
+    await repository.update(id, stored, tx);
     const keys = Object.keys(changes).filter((k) => k !== 'isMinor');
     await audit.log(tx, {
       entity: 'participants', entityId: id, action: touchesWork ? 'update_penempatan' : 'update', oldValue: pick(current, keys), newValue: pick(next, keys), reason: alasan || null, userId: user.id,

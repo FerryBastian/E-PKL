@@ -22,7 +22,8 @@ const props = defineProps({
 });
 const emit = defineEmits(['sort']);
 const router = useRouter();
-const detail = (p) => ({ name: 'peserta-data-diri-detail', params: { id: p.id } });
+// Detail dibuka langsung di bagian Data diri dan rekening, tempat HRD melengkapi isian yang kosong (Ubah data diri).
+const detail = (p) => ({ name: 'peserta-data-diri-detail', params: { id: p.id }, query: { bagian: 'data-diri' } });
 const group = computed(() => kategoriOf(props.kategori));
 
 const direction = (field) => (props.sort === field ? 'ascending' : props.sort === `-${field}` ? 'descending' : 'none');

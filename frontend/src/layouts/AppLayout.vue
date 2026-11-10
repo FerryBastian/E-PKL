@@ -58,7 +58,11 @@ const tabs = computed(() => {
 </script>
 
 <template>
-  <div class="min-h-dvh">
+  <!-- --lebar-sidebar dipakai BaseDialog supaya modal berada di tengah area isi, tidak menimpa sidebar (mulai 1024px). -->
+  <div
+    class="min-h-dvh"
+    :class="sidebar.collapsed ? 'lg:[--lebar-sidebar:4.5rem]' : 'lg:[--lebar-sidebar:16rem]'"
+  >
     <aside
       class="fixed inset-y-0 left-0 z-30 hidden overflow-hidden transition-[width] duration-150 motion-reduce:transition-none lg:block"
       :class="sidebar.collapsed ? 'w-18' : 'w-64'"

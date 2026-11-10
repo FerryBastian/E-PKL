@@ -12,7 +12,7 @@ import BaseButton from './BaseButton.vue';
 // `dirty` menahan penutupan (Escape atau tombol tutup) sampai pengguna memastikan isiannya boleh dibuang.
 const props = defineProps({
   title: { type: String, required: true },
-  size: { type: String, default: 'md', validator: (v) => ['md', 'lg', 'media', 'xl'].includes(v) },
+  size: { type: String, default: 'md', validator: (v) => ['md', 'lg', 'media', 'xl', 'wide'].includes(v) },
   dirty: { type: Boolean, default: false },
 });
 const open = defineModel('open', { type: Boolean, default: false });
@@ -69,14 +69,18 @@ const sizeClasses = {
   lg: 'max-w-3xl lg:max-w-5xl max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none',
   media: 'max-w-3xl max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none',
   xl: 'max-w-6xl md:h-[calc(100dvh-4rem)] max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none',
+  // `wide`: detail dengan banyak kartu (detail peserta). Sama dengan xl, lalu melebar mengisi area isi (maks. 1600px) mulai
+  // 1536px supaya kartu bisa tiga kolom dan data terlihat tanpa menggulir.
+  wide: 'max-w-6xl 2xl:max-w-[100rem] md:h-[calc(100dvh-4rem)] max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:rounded-none',
 };
 </script>
 
 <template>
+  <!-- Mulai 1024px modal berada di tengah area isi (kiri = lebar sidebar dari AppLayout), tidak menimpa sidebar. -->
   <dialog
     ref="dialog"
     :aria-labelledby="titleId"
-    class="epkl-dialog m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-hidden rounded-lg bg-permukaan p-0 text-teks shadow-xl open:flex open:flex-col"
+    class="epkl-dialog m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-hidden rounded-lg bg-permukaan p-0 text-teks shadow-xl open:flex open:flex-col lg:left-[var(--lebar-sidebar,0px)] lg:w-[calc(100vw-var(--lebar-sidebar,0px)-3rem)]"
     :class="sizeClasses[size]"
     @cancel="onCancel"
     @close="onClose"

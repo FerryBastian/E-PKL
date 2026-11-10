@@ -8145,6 +8145,68 @@
                       }
                     ]
                   },
+                  "nik": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{16}$"
+                      }
+                    ]
+                  },
+                  "namaKtp": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 150,
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                      }
+                    ]
+                  },
+                  "nisnNim": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9A-Za-z.-]{4,30}$"
+                      }
+                    ]
+                  },
+                  "noRekening": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{6,20}$"
+                      }
+                    ]
+                  },
+                  "bankName": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "namaPemilikRekening": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
                   "alasan": {
                     "type": "string",
                     "maxLength": 1000
