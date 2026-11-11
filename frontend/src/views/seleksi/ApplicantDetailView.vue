@@ -206,13 +206,13 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
         </p>
       </header>
 
-      <!-- Instansi boleh mendaftar tanpa MOU; penerimaan peserta baru bisa setelah MOU aktif (instruksi 7.2). -->
+      <!-- Pelamar boleh diterima tanpa MOU (keputusan klien 2026-11-11); MOU tetap wajib dilengkapi setelah bergabung. -->
       <InlineAlert
         v-if="a.mouAktif === false"
         tone="warn"
         title="Instansi belum memiliki MOU aktif"
       >
-        Peserta dari {{ a.application.school.name }} baru bisa diterima setelah MOU aktif.
+        Pelamar tetap bisa diterima. MOU dengan {{ a.application.school.name }} wajib dilengkapi setelah peserta bergabung; email penerimaan memintanya.
         <RouterLink
           :to="{ name: 'sekolah-detail', params: { id: a.application.school.id } }"
           class="text-tautan underline underline-offset-2"
@@ -660,6 +660,12 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
           {{ a?.nama }} menjadi peserta PKL. Surat balasan dibuat otomatis dan dikirim ke email peserta dan pemohon.
           <span class="block text-sm tabular-nums text-teks-lembut">Kuota terisi {{ a?.kuota.terisi }} dari {{ a?.kuota.jumlah }} sebelum penerimaan ini.</span>
         </p>
+        <InlineAlert
+          v-if="a?.mouAktif === false"
+          tone="warn"
+        >
+          {{ a.application.school.name }} belum memiliki MOU aktif. Penerimaan tetap bisa dilakukan; email penerimaan meminta {{ a.application.source === 'siswa' ? 'mahasiswa menyampaikan ke kampusnya' : 'instansi mengunggah MOU' }}, dan instansinya tercatat di Monitoring sampai MOU aktif.
+        </InlineAlert>
         <InlineAlert
           v-if="acc.error"
           tone="bahaya"

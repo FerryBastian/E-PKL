@@ -13,7 +13,7 @@ import SidebarLink from './SidebarLink.vue';
 const auth = useAuthStore();
 const inbox = useChatInboxStore();
 const route = useRoute();
-const groups = computed(() => menuGroupsFor(auth.user?.role));
+const groups = computed(() => menuGroupsFor(auth.user?.role, auth.user));
 const unreadOf = (item) => (chatMenus.includes(item.to.name) ? inbox.count : 0);
 const groupUnread = (group) => group.items.reduce((sum, item) => sum + unreadOf(item), 0);
 const groupActive = (group) => group.items.some((item) => isMenuActive(item, route));

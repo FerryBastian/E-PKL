@@ -7,15 +7,20 @@ import BaseButton from '../../components/BaseButton.vue';
 import DocNumber from '../../components/DocNumber.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import PageIntro from '../../components/PageIntro.vue';
+import StageTrail from '../../components/StageTrail.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateTime, formatPeriod } from '../../lib/format';
-import { internshipTypeLabels } from '../../lib/status';
+import { internshipTypeLabels, statusLabel } from '../../lib/status';
+import { useAuthStore } from '../../stores/auth';
 
 // Lamaran mahasiswa yang melamar sendiri (2026-11-11), terbaru dulu. Sebelum diterima statusnya status seleksi; setelah
 // diterima statusnya status peserta. Jadwal interview, alasan penolakan, catatan MOU kampus, dan sertifikat tampil di
-// kartunya masing-masing.
+// kartunya masing-masing. Selama magangnya berjalan, tombol dan menu Cari lowongan disembunyikan (2026-11-11).
+const RUNNING = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'];
+const isRunning = (item) => RUNNING.includes(item.peserta?.status);
+const auth = useAuthStore();
 const page = ref({ state: 'loading', items: [] });
 async function load() {
   page.value = { state: 'loading', items: [] };
@@ -23,9 +28,39 @@ async function load() {
     page.value = { state: 'ready', items: await listMyApplications() };
   } catch {
     page.value = { state: 'error', items: [] };
+    return;
   }
+  // Lamaran bisa diterima atau magang selesai saat mahasiswa sedang masuk; profil dimuat ulang supaya menu ikut berubah.
+  if (page.value.items.some(isRunning) !== Boolean(auth.user?.pklBerjalan)) auth.reloadProfile().catch(() => {});
 }
 onMounted(load);
+
+// Jejak tahap gabungan seleksi dan peserta supaya mahasiswa melihat posisinya dalam satu alur (2026-11-11). Menunggu Data
+// digabung ke Diterima karena keduanya terjadi bersamaan saat HRD menerima; langkah yang perlu dilakukan ada di kalimatnya.
+const STEPS = ['pengajuan_masuk', 'interview', 'diterima', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai'].map((key) => ({ key, label: statusLabel(key) }));
+function trail(item) {
+  if (item.status === 'ditolak') return { current: 'pengajuan_masuk', stopped: { label: 'Tidak diterima', reason: item.alasanDitolak } };
+  const peserta = item.peserta?.status;
+  if (['mengundurkan_diri', 'dikembalikan'].includes(peserta)) return { current: 'diterima', stopped: { label: statusLabel(peserta), reason: null } };
+  if (!peserta) return { current: item.status, stopped: null };
+  return { current: peserta === 'menunggu_data' ? 'diterima' : peserta, stopped: null };
+}
+function nextStep(item) {
+  if (item.status === 'ditolak') return 'Lamaran tidak dilanjutkan. Anda bisa melamar lowongan lain yang dibuka.';
+  const peserta = item.peserta;
+  if (!peserta) {
+    return item.status === 'interview'
+      ? 'Anda dijadwalkan interview. Hasilnya dikirim ke email Anda setelah interview.'
+      : 'Lamaran Anda sedang diperiksa HRD. Jika lolos pemeriksaan awal, undangan interview dikirim ke email Anda.';
+  }
+  return {
+    menunggu_data: 'Selamat, Anda diterima. Lengkapi data diri dan dokumen lewat tautan yang dikirim ke email Anda.',
+    data_lengkap: 'Data Anda sudah lengkap. Tunggu undangan pembekalan dari HRD lewat email.',
+    siap_mulai: `Anda siap mulai magang pada ${formatDate(peserta.tanggalMasuk)}.`,
+    aktif: `Magang Anda sedang berjalan sampai ${formatDate(peserta.tanggalSelesai)}.`,
+    selesai: item.sertifikatTersedia ? 'Magang selesai. Sertifikat sudah bisa diunduh.' : 'Magang selesai. Sertifikat bisa diunduh di sini setelah diterbitkan HRD.',
+  }[peserta.status] ?? '';
+}
 
 const place = (item) => [item.penempatan.division, item.penempatan.workshop].filter(Boolean).join(', ');
 const downloading = ref(null);
@@ -46,12 +81,18 @@ async function download(item) {
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
     <PageIntro description="Status lamaran diperbarui di sini dan dikirim ke email Anda.">
-      <RouterLink
-        :to="{ name: 'lowongan-siswa' }"
-        :class="buttonClasses('primary')"
+      <!-- Slot bersyarat, supaya PageIntro tidak menyisakan baris aksi kosong selama magang berjalan. -->
+      <template
+        v-if="!auth.user?.pklBerjalan"
+        #default
       >
-        Cari lowongan
-      </RouterLink>
+        <RouterLink
+          :to="{ name: 'lowongan-siswa' }"
+          :class="buttonClasses('primary')"
+        >
+          Cari lowongan
+        </RouterLink>
+      </template>
     </PageIntro>
     <InlineAlert
       v-if="downloadError"
@@ -113,6 +154,21 @@ async function download(item) {
           <StatusChip :value="item.peserta?.status ?? item.status" />
         </div>
 
+        <div class="flex flex-col gap-3 border-y border-garis py-4">
+          <StageTrail
+            :steps="STEPS"
+            :current="trail(item).current"
+            :stopped="trail(item).stopped"
+            label="Tahap lamaran"
+          />
+          <p
+            v-if="nextStep(item)"
+            class="max-w-prose text-base text-teks"
+          >
+            {{ nextStep(item) }}
+          </p>
+        </div>
+
         <dl class="grid gap-x-6 gap-y-2 text-base sm:grid-cols-[11rem_1fr]">
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
             Jenis magang
@@ -156,24 +212,16 @@ async function download(item) {
           >Buka tautan interview</a>
         </InlineAlert>
         <InlineAlert
-          v-else-if="item.status === 'ditolak'"
-          tone="bahaya"
-          title="Lamaran tidak diterima"
-        >
-          {{ item.alasanDitolak }}
-        </InlineAlert>
-        <InlineAlert
-          v-else-if="item.status !== 'diterima' && !item.mouKampusAktif"
+          v-else-if="!item.mouKampusAktif && item.status !== 'ditolak' && (!item.peserta || isRunning(item))"
           tone="warn"
         >
-          {{ item.kampus }} belum punya MOU aktif dengan {{ item.perusahaan }}. HRD menghubungi kampus Anda untuk MOU; lamaran tetap diproses, tetapi baru bisa diterima setelah MOU aktif.
+          <template v-if="item.peserta">
+            {{ item.kampus }} belum punya MOU aktif dengan {{ item.perusahaan }}. MOU wajib dilengkapi selama Anda magang. HRD menghubungi kampus Anda; sampaikan juga ke bagian kerja sama kampus.
+          </template>
+          <template v-else>
+            {{ item.kampus }} belum punya MOU aktif dengan {{ item.perusahaan }}. Lamaran tetap diproses dan Anda bisa diterima, tetapi MOU wajib dilengkapi setelah Anda bergabung. HRD menghubungi kampus Anda; sampaikan juga ke bagian kerja sama kampus.
+          </template>
         </InlineAlert>
-        <p
-          v-if="item.peserta?.status === 'menunggu_data'"
-          class="text-base text-teks"
-        >
-          Lengkapi data diri lewat tautan yang dikirim ke email Anda.
-        </p>
 
         <div
           v-if="item.sertifikatTersedia"

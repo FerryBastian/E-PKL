@@ -44,7 +44,7 @@ watch(() => route.fullPath, closeDrawer);
 // Bilah bawah HP. Halaman di luar empat tujuannya menandai Menu, karena dari situlah halaman itu dibuka.
 const tabs = computed(() => {
   const role = auth.user?.role;
-  const items = tabsFor(role).map((tab) => ({
+  const items = tabsFor(role, auth.user).map((tab) => ({
     key: tab.to.name,
     label: tab.label,
     icon: tab.icon,
@@ -53,7 +53,7 @@ const tabs = computed(() => {
     badge: chatMenus.includes(tab.to.name) ? inbox.count : 0,
     badgeLabel: 'chat belum dibaca',
   }));
-  if (!hasMoreMenu(role)) return items;
+  if (!hasMoreMenu(role, auth.user)) return items;
   return [...items, { key: 'menu', label: 'Menu', icon: Menu, active: !items.some((item) => item.active), onPress: openDrawer }];
 });
 </script>

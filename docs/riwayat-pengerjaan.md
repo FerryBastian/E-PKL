@@ -30,6 +30,95 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-11: Jejak tahap di setiap lamaran mahasiswa
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: mahasiswa perlu melihat lamarannya sudah sampai tahap mana, cukup sebagai status.
+
+**Perubahan:**
+
+- `frontend/src/views/mahasiswa/StudentApplicationsView.vue`: setiap kartu Lamaran saya memuat Jejak Tahap gabungan (Pengajuan Masuk, Interview, Diterima, Data Lengkap, Siap Mulai, Aktif, Selesai). Menunggu Data ditampilkan sebagai Diterima karena keduanya terjadi bersamaan. Cabang berhenti Tidak diterima (dengan alasan HRD), Mengundurkan Diri, atau Dikembalikan. Di bawahnya satu kalimat langkah berikutnya per tahap (mis. lengkapi data diri, tunggu undangan pembekalan, tanggal mulai, magang berjalan sampai tanggal selesai). Alert penolakan dan kalimat Lengkapi data diri yang lama digantikan jejak ini; catatan MOU tidak tampil di lamaran yang ditolak.
+- `frontend/src/views/mahasiswa/StudentFlow.test.js`: tes tahap sekarang dan kalimatnya untuk lamaran baru, diterima, aktif, dan ditolak; selector kartu dibatasi ke daftar Lamaran saya.
+- `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md`: Jejak Tahap di Lamaran saya.
+
+**Verifikasi:** `npx vitest run` frontend: 425 lulus (60 file); `npm run lint` bersih. Akun Ferry Siagian di data dev (peserta Aktif): enam tahap pertama bercentang sampai Aktif, kalimat "Magang Anda sedang berjalan sampai 14 Feb 2027."; tangkapan layar 1366px, 800px (mendatar), dan 375px (menurun) tanpa geser horizontal.
+
+---
+
+## 2026-11-11: Cari lowongan ditutup selama magang mahasiswa berjalan
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: mahasiswa yang lamarannya sudah diterima dan magangnya berjalan sudah bekerja di perusahaan, jadi menu Cari lowongan dan lamaran baru harus ditutup.
+
+**Perubahan:**
+
+- `backend/src/modules/users/users.repository.js`: `RUNNING_PARTICIPANT` (Menunggu Data, Data Lengkap, Siap Mulai, Aktif) dan `findRunningInternship(userId)`: peserta dari lamaran mandiri akun itu yang masih berjalan, di perusahaan mana pun.
+- `backend/src/modules/auth/auth.service.js`: profil akun mahasiswa (`login`, `refresh`, `me`) memuat `pklBerjalan`.
+- `backend/src/modules/students/students.service.js`: `apply` menolak 409 `INTERNSHIP_RUNNING` selama magang berjalan, dengan nama perusahaannya; komentar MOU lama di `listApplications` diperbarui.
+- `frontend/src/lib/navigation.js`: menu bisa disembunyikan per keadaan akun (`hidden(user)`); Cari lowongan mahasiswa disembunyikan bila `pklBerjalan`. `menuFor`, `tabsFor`, `hasMoreMenu`, dan `menuGroupsFor` menerima `user`; tab yang menunya tersembunyi dilewati.
+- `frontend/src/components/SidebarNav.vue`, `SidebarRail.vue`, `frontend/src/layouts/AppLayout.vue`: meneruskan `auth.user`.
+- `frontend/src/router/index.js`: mahasiswa dengan `pklBerjalan` yang membuka `/cari-lowongan` atau detailnya dialihkan ke Lamaran saya.
+- `frontend/src/views/mahasiswa/StudentApplicationsView.vue`: tombol Cari lowongan hanya bila belum magang (slot PageIntro bersyarat supaya tidak tersisa baris kosong); profil dimuat ulang bila status lamaran dan `pklBerjalan` tidak cocok (lamaran diterima saat mahasiswa sedang masuk); catatan MOU setelah diterima berbunyi "MOU wajib dilengkapi selama Anda magang" dan tidak tampil lagi setelah magang selesai.
+- `backend/tests/students.test.js`: tes `pklBerjalan`, penolakan lamaran saat magang berjalan, dan lamaran kembali bisa setelah selesai.
+- `frontend/src/lib/navigation.test.js`, `frontend/src/views/mahasiswa/StudentFlow.test.js`: tes menu dan tab mahasiswa, tombol tersembunyi, catatan MOU, dan muat ulang profil.
+- `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`: aturan di atas.
+
+**Verifikasi:** `npx vitest run` backend: 363 lulus (34 file); frontend: 424 lulus (60 file); `npm run lint` bersih. Di data dev, akun Ferry Siagian (mahasiswa, peserta Aktif): `/auth/me` berisi `pklBerjalan: true`, sidebar hanya Lamaran saya dan Profil, bilah bawah HP dua tab, `/cari-lowongan` dialihkan ke Lamaran saya; tangkapan layar 1366px dan 375px tanpa geser horizontal.
+
+**Catatan:** lamaran lain milik mahasiswa yang sama yang masih diseleksi tidak ditarik otomatis saat ia diterima; HRD masih bisa memprosesnya.
+
+---
+
+## 2026-11-11: Mahasiswa yang melamar sendiri tampil di akun kampusnya setelah diterima
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** uji coba pengguna: Ferry Siagian melamar sendiri dengan kampus Institut Teknologi Del dan sudah diterima, tetapi tidak muncul sama sekali di akun instansi Del yang sudah ada. Datanya sudah tertaut ke kampus yang sama; akun instansi hanya menampilkan pengajuan `source = sekolah`, dan Monitoring siswa baru memuat peserta Aktif. Pengguna meminta mahasiswa itu tetap tampil di halaman instansinya walaupun bukan instansi yang mendaftarkan.
+
+**Perubahan:**
+
+- `backend/src/modules/applications/applications.repository.js`: `visibleToInstitution(schoolId)` dan `isVisibleToInstitution(id, schoolId)`: pengajuan instansi itu, ditambah lamaran `source = siswa` yang siswanya sudah `diterima`.
+- `backend/src/modules/applications/applications.service.js`: `list` dan `get` untuk pemohon memakai aturan di atas; syarat pencarian digabung lewat `AND` supaya tidak menimpa `OR` dari aturan tampil.
+- `backend/src/modules/files/files.repository.js`, `files.service.js`: surat pengajuan (kategori `surat_pengajuan`) bisa dibuka semua akun instansi yang melihat pengajuannya. Sebelumnya hanya akun pengunggah, jadi rekan satu instansi pun tidak bisa membuka surat pengajuan instansinya. CV, KTM, dan transkrip mahasiswa tetap tertutup untuk kampus.
+- `backend/src/modules/students/students.service.js`: komentar lama yang masih menyebut penerimaan mensyaratkan MOU diperbarui.
+- `frontend/src/views/instansi/InstitutionApplicationsView.vue`: tanda "Melamar sendiri" di bawah nomor (tabel dan kartu HP), keterangan halaman menyebut mahasiswa yang melamar sendiri tampil setelah diterima.
+- `frontend/src/views/pendaftaran/ApplicationDetailView.vue`: untuk lamaran mandiri judul "Mahasiswa", label Pelamar, Email pelamar, Surat pengantar kampus, dan keterangan bahwa mahasiswa melamar sendiri serta absensi dan penilaiannya tampil di Monitoring siswa setelah PKL berjalan. Ikon surat sejajar baris pertama saat nama file panjang.
+- `backend/tests/students.test.js`: tes baru lamaran mandiri tampil di akun kampus setelah diterima (daftar, pencarian, detail tanpa `studentDetail`, surat pengantar 200, CV 403, kampus lain 404/403); tes lama memastikan selama seleksi belum tampil dan surat 403.
+- `backend/tests/applications.test.js`: rekan satu instansi bisa membuka surat pengajuan, instansi lain 403.
+- `frontend/src/views/instansi/InstitutionApplicationsView.test.js`: tes tanda Melamar sendiri.
+- `docs/instruksi-alur-pengeerjaan.md`: peran pemohon, scoping data, dan jalur mahasiswa (termasuk koreksi "penerimaan (MOU kampus wajib aktif)" yang tertinggal dari perubahan MOU).
+- `docs/api.md`: baris `POST /applications` dan `GET /applications`.
+
+**Verifikasi:** `npx vitest run` backend: 362 lulus (34 file); frontend: 421 lulus (60 file); `npm run lint` bersih. Data dev diperiksa lewat API dengan akun sgnferry@gmail.com (Institut Teknologi Del): REG-2026-0016 milik Ferry Siagian tampil, detail 200, surat pengantar 200. Tangkapan layar daftar dan detail di 1366px dan 375px tanpa geser horizontal.
+
+**Catatan:** kampus belum diberi tahu lewat email atau WhatsApp saat mahasiswanya diterima; lamaran mandiri hanya muncul di aplikasi. Institut Teknologi Del di data dev tercatat berjenis `lainnya` walau punya id kampus, sehingga aturan sasaran kuota tidak berlaku untuknya.
+
+---
+
+## 2026-11-11: Peserta boleh diterima tanpa MOU, MOU ditagih setelah bergabung
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** keputusan klien (disampaikan pengguna): walaupun belum ada MOU, mahasiswa atau instansi tetap dapat mendaftar dan diterima, dengan syarat MOU tetap harus diunggah setelah peserta bergabung. Sebelumnya `accept` menolak dengan `MOU_INACTIVE` (keputusan 2026-11-02).
+
+**Perubahan:**
+
+- `backend/src/modules/applications/applicants.service.js`: syarat MOU aktif pada penerimaan dihapus. Bila MOU belum aktif, email surat balasan ke akun instansi meminta MOU diunggah di halaman Identitas instansi; email penerimaan mahasiswa yang melamar sendiri meminta disampaikan ke kampus. Email ke siswa SMK tanpa catatan MOU.
+- `backend/src/modules/notifications/templates/surat-balasan.txt`, `hasil-diterima.txt`: variabel `{{catatanMou}}` (kosong bila MOU aktif).
+- `backend/src/modules/schools/mou.service.js`, `mou.repository.js`: `schoolsWithoutMou()` (instansi dengan peserta berjalan tanpa MOU aktif hari ini).
+- `backend/src/modules/dashboard/dashboard.service.js`: `tanpaMou` di ringkasan Monitoring.
+- `backend/tests/selection.test.js`: tes MOU diganti (diterima tanpa MOU, isi email, daftar Monitoring hilang setelah MOU aktif). `backend/tests/students.test.js`: catatan MOU di email mahasiswa.
+- `frontend/src/views/monitoring/MonitoringView.vue`: kartu Peserta tanpa MOU instansi.
+- `frontend/src/views/seleksi/ApplicantDetailView.vue`: teks peringatan MOU baru dan peringatan di dialog Terima pelamar.
+- `frontend/src/components/SchoolApplicationDialog.vue`, `InstitutionMouSection.vue`, `frontend/src/views/mahasiswa/StudentApplicationsView.vue`: teks untuk instansi dan mahasiswa tidak lagi menyebut "baru bisa diterima setelah MOU aktif"; catatan MOU di Lamaran saya tetap tampil setelah diterima.
+- `docs/instruksi-alur-pengeerjaan.md` (tabel ruang lingkup dan 7.2), `docs/api.md`, `docs/DESIGN.md`.
+
+**Verifikasi:** `npm test` backend: 361 lulus (34 file). `npx vitest run` frontend: 420 lulus. `npx eslint` bersih. Uji browser di server terpisah tanpa job (1366px dan 375px): dialog Terima pelamar menampilkan peringatan, bukan galat; kartu Monitoring berisi 23 instansi di data dev, tanpa luapan horizontal. Penerimaan tidak dijalankan di data dev.
+
+**Catatan:** belum ada batas waktu atau pemblokiran bila MOU tidak kunjung diunggah. 23 instansi di data dev (sebagian besar dari impor sheet) muncul di kartu baru karena belum punya MOU aktif.
+
 ## 2026-11-11: Nama lengkap mahasiswa tidak lagi diambil dari akun Google
 
 **Ruang lingkup:** backend | frontend | docs

@@ -36,7 +36,8 @@ export const menuItems = [
   { to: { name: 'pesan-hrd' }, label: 'Chat HRD', icon: Chat, roles: ['pemohon'] },
   // Mahasiswa yang melamar sendiri (2026-11-11).
   { to: { name: 'lamaran-saya' }, label: 'Lamaran saya', icon: DocumentAdd, roles: ['mahasiswa'] },
-  { to: { name: 'lowongan-siswa' }, label: 'Cari lowongan', icon: Search, roles: ['mahasiswa'] },
+  // Disembunyikan selama magangnya berjalan (pklBerjalan dari profil): mahasiswa itu sudah bekerja di perusahaan.
+  { to: { name: 'lowongan-siswa' }, label: 'Cari lowongan', icon: Search, roles: ['mahasiswa'], hidden: (user) => Boolean(user?.pklBerjalan) },
   { to: { name: 'profil-mahasiswa' }, label: 'Profil', icon: UserProfile, roles: ['mahasiswa'] },
   { group: 'Rekrutmen', to: { name: 'kebutuhan' }, label: 'Kebutuhan PKL', icon: ListChecked, roles: ['admin', 'hrd', 'divisi'] },
   { group: 'Rekrutmen', to: { name: 'seleksi' }, label: 'Seleksi pelamar', icon: TaskApproved, roles: ['admin', 'hrd'] },
@@ -60,7 +61,8 @@ export const menuItems = [
   { group: 'Pengaturan', to: { name: 'audit-log' }, label: 'Audit log', icon: RecentlyViewed, roles: ['admin', 'hrd'] },
 ];
 
-export const menuFor = (role) => menuItems.filter((item) => item.roles.includes(role));
+// `user` dipakai menu yang bergantung pada keadaan akun (mis. Cari lowongan mahasiswa); tanpa user, semua menu peran itu.
+export const menuFor = (role, user) => menuItems.filter((item) => item.roles.includes(role) && !item.hidden?.(user));
 
 // Bilah bawah di HP: paling banyak empat tujuan harian per peran dengan label pendek. Sisanya tetap di laci Menu.
 const TABS = {
@@ -70,11 +72,14 @@ const TABS = {
   pemohon: [['pengajuan-saya', 'Pengajuan'], ['monitoring-siswa', 'Monitoring'], ['identitas-instansi', 'Instansi'], ['pesan-hrd', 'Chat']],
   mahasiswa: [['lamaran-saya', 'Lamaran'], ['lowongan-siswa', 'Lowongan'], ['profil-mahasiswa', 'Profil']],
 };
-export function tabsFor(role) {
-  const items = menuFor(role);
-  return (TABS[role] ?? []).map(([name, label]) => ({ ...items.find((item) => item.to.name === name), label }));
+export function tabsFor(role, user) {
+  const items = menuFor(role, user);
+  return (TABS[role] ?? []).flatMap(([name, label]) => {
+    const item = items.find((i) => i.to.name === name);
+    return item ? [{ ...item, label }] : [];
+  });
 }
-export const hasMoreMenu = (role) => menuFor(role).length > tabsFor(role).length;
+export const hasMoreMenu = (role, user) => menuFor(role, user).length > tabsFor(role, user).length;
 
 // Ikon grup di sidebar kecil.
 const GROUP_ICONS = { Rekrutmen: UserFollow, Peserta: Group, 'Mitra sekolah': Partnership, Pengaturan: Settings };
@@ -88,8 +93,8 @@ export const isMenuActive = (item, route) => [route.meta.menu ?? route.name, rou
 export const chatMenus = ['pesan-hrd', 'pesan-instansi'];
 
 // Menu dikelompokkan per alur kerja; judul kelompok hanya dipakai bila menunya cukup banyak (HRD dan admin).
-export function menuGroupsFor(role) {
-  const items = menuFor(role);
+export function menuGroupsFor(role, user) {
+  const items = menuFor(role, user);
   if (items.length <= 6) return [{ label: null, items }];
   const groups = [];
   for (const item of items) {

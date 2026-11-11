@@ -20,6 +20,16 @@ export const toApplication = (row) => row && ({
   request: { ...row.request, periodeMulai: toDateString(row.request.periodeMulai), periodeSelesai: toDateString(row.request.periodeSelesai) },
 });
 
+// Pengajuan yang tampil di akun instansi: semua pengajuan yang dikirim akun instansi itu, ditambah lamaran mandiri
+// mahasiswanya yang sudah diterima (keputusan pengguna 2026-11-11). Lamaran mandiri yang masih diseleksi atau ditolak
+// tidak tampil ke kampus.
+export const visibleToInstitution = (schoolId) => ({
+  schoolId: schoolId ?? -1,
+  OR: [{ source: 'sekolah' }, { source: 'siswa', students: { some: { status: 'diterima' } } }],
+});
+
+export const isVisibleToInstitution = async (id, schoolId) => Boolean(await prisma.application.count({ where: { id, ...visibleToInstitution(schoolId) } }));
+
 export const findById = async (id, db = prisma) => toApplication(await db.application.findUnique({ where: { id }, include }));
 
 export const findMany = async (where, page) => {

@@ -352,6 +352,54 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
               </li>
             </ul>
           </section>
+          <!-- Peserta boleh diterima tanpa MOU (keputusan klien 2026-11-11); daftar ini menagih MOU yang belum ada. -->
+          <section
+            aria-labelledby="m-tanpa-mou"
+            class="rounded-lg border border-garis bg-permukaan"
+          >
+            <h2
+              id="m-tanpa-mou"
+              class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
+            >
+              Peserta tanpa MOU instansi
+              <span
+                v-if="s.tanpaMou.total"
+                class="font-normal tabular-nums text-teks-lembut"
+              >({{ formatNumber(s.tanpaMou.total) }} instansi)</span>
+            </h2>
+            <StateMessage
+              v-if="!s.tanpaMou.items.length"
+              kind="empty"
+              message="Semua peserta yang sedang berjalan berasal dari instansi dengan MOU aktif."
+            />
+            <ul
+              v-else
+              class="divide-y divide-garis"
+            >
+              <li
+                v-for="row in s.tanpaMou.items"
+                :key="row.school.id"
+              >
+                <RouterLink
+                  :to="{ name: 'sekolah-detail', params: { id: row.school.id } }"
+                  class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
+                >
+                  <span class="text-sm font-medium text-tautan">{{ row.school.name }}</span>
+                  <span class="text-sm tabular-nums font-medium text-warn">{{ formatNumber(row.peserta) }} peserta berjalan</span>
+                </RouterLink>
+              </li>
+            </ul>
+            <p
+              v-if="s.tanpaMou.total > s.tanpaMou.items.length"
+              class="border-t border-garis px-4 py-3 text-sm text-teks-lembut md:px-6"
+            >
+              Menampilkan {{ s.tanpaMou.items.length }} instansi dengan peserta terbanyak. Semua instansi tanpa MOU aktif ada di
+              <RouterLink
+                :to="{ name: 'sekolah', query: { mou: 'tidak_aktif' } }"
+                class="text-tautan underline underline-offset-2"
+              >Sekolah dan MOU</RouterLink>.
+            </p>
+          </section>
         </div>
         <div class="flex flex-col gap-4 lg:gap-6">
           <section

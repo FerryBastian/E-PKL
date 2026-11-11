@@ -17,8 +17,8 @@ import { useAuthStore } from '../stores/auth';
 import { useToastStore } from '../stores/toast';
 
 // Pendaftaran PKL oleh instansi (instruksi bagian 4): akun pemohon mendaftarkan banyak siswa dari instansi yang
-// ditautkan ke akunnya, dengan satu surat resmi. Instansi tanpa MOU aktif tetap bisa mendaftar; HRD menyelesaikan MOU
-// sebelum menerima peserta. Formulir dikosongkan setiap kali dibuka; `presetQuota` memilihkan kuota dari lowongan.
+// ditautkan ke akunnya, dengan satu surat resmi. Instansi tanpa MOU aktif tetap bisa mendaftar dan siswanya bisa
+// diterima; MOU wajib dilengkapi setelah siswa bergabung (keputusan klien 2026-11-11). Formulir dikosongkan setiap kali dibuka; `presetQuota` memilihkan kuota dari lowongan.
 const props = defineProps({ presetQuota: { type: Number, default: null } });
 const open = defineModel('open', { type: Boolean, default: false });
 const emit = defineEmits(['saved']);
@@ -96,7 +96,7 @@ async function submit() {
       suratFileId: form.suratFileId,
       students: form.students.map(({ nama, majorId, nisnNim, email, phone }) => ({ nama, majorId, nisnNim, email, phone })),
     });
-    toast.success(data.mouAktif ? message : `${message} HRD akan menyelesaikan MOU dengan instansi Anda sebelum menerima peserta.`);
+    toast.success(data.mouAktif ? message : `${message} MOU dengan perusahaan tetap wajib dilengkapi setelah siswa bergabung.`);
     emit('saved', data.id);
     open.value = false;
   } catch (error) {
@@ -215,7 +215,7 @@ async function submit() {
                 v-if="!quotas.school.mouAktif"
                 tone="info"
               >
-                Instansi Anda belum memiliki MOU aktif dengan perusahaan. Pengajuan tetap diterima; HRD menghubungi instansi untuk menyelesaikan MOU sebelum menerima peserta.
+                Instansi Anda belum memiliki MOU aktif dengan perusahaan. Pengajuan tetap diproses dan siswa bisa diterima, tetapi MOU wajib dilengkapi setelah siswa bergabung. Unggah MOU di halaman Identitas instansi.
               </InlineAlert>
             </div>
           </div>

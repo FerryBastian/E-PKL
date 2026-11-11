@@ -38,6 +38,8 @@ async function profileFor(userId, actor, db) {
   const roleSwitch = canSwitchAccounts(owner) ? { actor: { id: owner.id, name: owner.name }, active: Boolean(actor) } : null;
   // Superadmin memilih perusahaan aktif sendiri, jadi daftar perusahaannya ikut di setiap profil (docs/multi-perusahaan.md).
   const extra = profile.role === 'admin' ? { companies: await companies.listActive() } : {};
+  // Mahasiswa yang magangnya sedang berjalan tidak melihat menu Cari lowongan.
+  if (profile.role === 'mahasiswa') extra.pklBerjalan = Boolean(await users.findRunningInternship(profile.id, db));
   return { ...users.toProfile(profile), roleSwitch, ...extra };
 }
 

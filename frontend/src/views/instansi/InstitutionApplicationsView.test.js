@@ -47,6 +47,15 @@ describe('tabel pengajuan instansi', () => {
     expect(diajukan).toContain('Bu Guru');
   });
 
+  it('lamaran mahasiswa yang melamar sendiri ditandai Melamar sendiri', async () => {
+    listApplications.mockResolvedValue({
+      items: [application(1), application(2, { source: 'siswa', contactName: 'Rina', students: [{ id: 4, status: 'diterima' }] })], meta: { total: 2 },
+    });
+    const rows = (await open()).findAll('tbody tr');
+    expect(cells(rows[0])[1]).toBe('REG-2026-0001');
+    expect(cells(rows[1])[1]).toBe('REG-2026-0002Melamar sendiri');
+  });
+
   it('nomor berlanjut di halaman berikutnya', async () => {
     route.query = { halaman: '2' };
     const rows = (await open()).findAll('tbody tr');

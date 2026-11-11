@@ -35,6 +35,11 @@ export const countActiveOn = (schoolId, date, db = prisma) => db.mou.count({
   where: { schoolId, status: 'aktif', tanggalMulai: { lte: fromDateString(date) }, tanggalBerakhir: { gte: fromDateString(date) } },
 });
 
+export const findActiveSchoolIds = async (schoolIds, date, db = prisma) => new Set((await db.mou.findMany({
+  where: { schoolId: { in: schoolIds }, status: 'aktif', tanggalMulai: { lte: fromDateString(date) }, tanggalBerakhir: { gte: fromDateString(date) } },
+  select: { schoolId: true },
+})).map((m) => m.schoolId));
+
 export const findActiveEndingBetween = async (from, to, db = prisma) => (await db.mou.findMany({
   where: { status: 'aktif', tanggalBerakhir: { gte: fromDateString(from), lte: fromDateString(to) }, school: { deletedAt: null } },
   include,

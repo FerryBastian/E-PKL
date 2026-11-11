@@ -204,10 +204,9 @@ export async function accept(id, body, user) {
   const result = await prisma.$transaction(async (tx) => {
     const applicant = await getOr404(id, tx);
     assertTransition(applicant.status, 'diterima');
-    // Pendaftaran tidak mensyaratkan MOU, tetapi penerimaan peserta mensyaratkannya (instruksi 7.2).
-    if (!await hasActiveMou(applicant.application.school.id, undefined, tx)) {
-      throw new AppError(`${applicant.application.school.name} belum memiliki MOU aktif. Selesaikan MOU dengan instansi ini sebelum menerima peserta.`, 409, 'MOU_INACTIVE');
-    }
+    // Peserta boleh diterima tanpa MOU aktif (keputusan klien 2026-11-11, mengganti keputusan 2026-11-02 di instruksi 7.2).
+    // MOU tetap wajib dilengkapi setelah bergabung: email penerimaan memintanya dan Monitoring mendaftar instansinya.
+    const mouAktif = await hasActiveMou(applicant.application.school.id, undefined, tx);
     const request = await repository.lockRequest(applicant.application.request.id, tx);
     if (request.status !== 'dibuka') throw new AppError('Kuota ini sudah terpenuhi atau tidak dibuka.', 409, 'QUOTA_FULL');
     const filled = await participants.countByRequest(request.id, tx);
@@ -260,15 +259,23 @@ export async function accept(id, body, user) {
 
     // Surat balasan ke pemohon dan siswa (instruksi bagian 9). Siswa mandiri adalah pemohon itu sendiri, jadi cukup satu email.
     const recipients = [...new Set([applicant.email, applicant.application.contactEmail])];
+    const mandiri = applicant.application.source === 'siswa';
     const outbox = [];
     for (const recipient of recipients) {
       const forStudent = recipient === applicant.email;
+      // Catatan MOU hanya untuk pihak yang bisa menindaklanjutinya: akun instansi, atau mahasiswa yang melamar sendiri.
+      let catatanMou = '';
+      if (!mouAktif && !forStudent) {
+        catatanMou = `${school.name} belum memiliki MOU aktif dengan perusahaan. Peserta tetap diterima, tetapi MOU wajib dilengkapi: unggah MOU yang sudah ditandatangani di halaman Identitas instansi pada akun Anda, atau hubungi HRD.`;
+      } else if (!mouAktif && mandiri) {
+        catatanMou = `${school.name} belum memiliki MOU aktif dengan perusahaan. Anda tetap diterima, tetapi MOU wajib dilengkapi setelah Anda bergabung. HRD akan menghubungi kampus Anda; sampaikan juga hal ini ke bagian kerja sama kampus.`;
+      }
       outbox.push(await notifications.enqueue(tx, {
         recipient,
         template: forStudent ? 'hasil-diterima' : 'surat-balasan',
         data: {
           name: forStudent ? applicant.nama : applicant.application.contactName,
-          nama: applicant.nama, kodePeserta: participant.kodePeserta, penempatan, periode, nomorSurat: letter.nomor, sekolah: school.name,
+          nama: applicant.nama, kodePeserta: participant.kodePeserta, penempatan, periode, nomorSurat: letter.nomor, sekolah: school.name, catatanMou,
         },
         attachments: [letter.fileId],
         relatedType: 'letter',

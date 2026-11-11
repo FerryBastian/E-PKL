@@ -56,3 +56,15 @@ describe('bilah bawah HP', () => {
     expect(hasMoreMenu(undefined)).toBe(false);
   });
 });
+
+describe('menu mahasiswa', () => {
+  const names = (user) => menuFor('mahasiswa', user).map((item) => item.to.name);
+  const tabs = (user) => tabsFor('mahasiswa', user).map((tab) => tab.to.name);
+
+  it('Cari lowongan tampil sebelum diterima dan hilang selama magang berjalan', () => {
+    expect(names({ pklBerjalan: false })).toEqual(['lamaran-saya', 'lowongan-siswa', 'profil-mahasiswa']);
+    expect(names({ pklBerjalan: true })).toEqual(['lamaran-saya', 'profil-mahasiswa']);
+    expect(tabs({ pklBerjalan: true })).toEqual(['lamaran-saya', 'profil-mahasiswa']);
+    expect(hasMoreMenu('mahasiswa', { pklBerjalan: true })).toBe(false);
+  });
+});

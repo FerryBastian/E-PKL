@@ -181,6 +181,20 @@ export async function expiring(days) {
   return (await repository.findActiveEndingBetween(from, addDays(from, days))).map((mou) => ({ ...mou, sisaHari: daysBetween(from, mou.tanggalBerakhir) }));
 }
 
+// Peserta boleh diterima tanpa MOU aktif (keputusan klien 2026-11-11), tetapi MOU tetap wajib dilengkapi setelah peserta
+// bergabung. Daftar ini memuat instansi yang punya peserta berjalan (belum selesai) tanpa MOU aktif hari ini, untuk
+// Monitoring HRD.
+const JOINED = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'];
+export async function schoolsWithoutMou(date = today()) {
+  const groups = await prisma.participant.groupBy({ by: ['schoolId'], where: { status: { in: JOINED } }, _count: { _all: true } });
+  const active = await repository.findActiveSchoolIds(groups.map((g) => g.schoolId), date);
+  const peserta = new Map(groups.filter((g) => !active.has(g.schoolId)).map((g) => [g.schoolId, g._count._all]));
+  if (!peserta.size) return [];
+  const rows = await prisma.school.findMany({ where: { id: { in: [...peserta.keys()] }, deletedAt: null }, select: { id: true, name: true } });
+  return rows.map((school) => ({ school, peserta: peserta.get(school.id) }))
+    .sort((a, b) => b.peserta - a.peserta || a.school.name.localeCompare(b.school.name, 'id'));
+}
+
 // Job harian: MOU aktif yang tanggal berakhirnya sudah lewat menjadi kedaluwarsa.
 export async function expireOverdue(date = today()) {
   const overdue = await repository.findActiveEndedBefore(date);

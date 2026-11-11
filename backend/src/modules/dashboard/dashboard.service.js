@@ -16,7 +16,7 @@ export async function summary() {
   const date = today();
   const { wajib } = await settings.get('participant_documents');
   const mouDays = Math.max(...await settings.get('mou_reminder_days'));
-  const [open, filled, kebutuhan, pelamar, peserta, ending, dokumen, mouRows, notifikasi] = await Promise.all([
+  const [open, filled, kebutuhan, pelamar, peserta, ending, dokumen, mouRows, notifikasi, tanpaMou] = await Promise.all([
     repository.findOpenRequests(LIST_SIZE),
     repository.countFilledOpen(),
     repository.requestsByStatus(REQUEST_STATUSES),
@@ -26,6 +26,7 @@ export async function summary() {
     repository.documentCompleteness(wajib),
     mou.expiring(mouDays),
     repository.notificationSummary(5),
+    mou.schoolsWithoutMou(date),
   ]);
   const filledPerRequest = await participants.countByRequests(open.rows.map((r) => r.id));
   // Penilaian tertunda dan sertifikat (workflow bagian F): jumlah per status dari daftar penilaian.
@@ -42,6 +43,8 @@ export async function summary() {
       hari: mouDays, total: mouRows.length,
       items: mouRows.slice(0, LIST_SIZE).map((m) => ({ id: m.id, nomor: m.nomor, school: m.school, tanggalBerakhir: m.tanggalBerakhir, sisaHari: m.sisaHari })),
     },
+    // Instansi dengan peserta berjalan tanpa MOU aktif (keputusan klien 2026-11-11).
+    tanpaMou: { total: tanpaMou.length, items: tanpaMou.slice(0, LIST_SIZE) },
     notifikasi: { gagal: notifikasi.gagal, tertunda: notifikasi.tertunda, items: notifikasi.rows },
     penilaian,
   };

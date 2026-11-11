@@ -132,14 +132,14 @@ const files = useFilePreviewStore();
         tone="sukses"
         title="MOU aktif"
       >
-        Berlaku sampai {{ formatDate(active.tanggalBerakhir) }}. Siswa yang lolos seleksi bisa langsung diterima sebagai peserta.
+        Berlaku sampai {{ formatDate(active.tanggalBerakhir) }}.
       </InlineAlert>
       <InlineAlert
         v-else-if="!state.items.length"
         tone="info"
         title="Belum ada MOU"
       >
-        Unggah MOU yang sudah ditandatangani kedua pihak. Bila instansi Anda belum punya MOU dengan perusahaan, hubungi HRD untuk memulai prosesnya.
+        Siswa Anda tetap bisa diterima sebelum MOU ada, tetapi MOU wajib dilengkapi setelah siswa bergabung. Unggah MOU yang sudah ditandatangani kedua pihak. Bila instansi Anda belum punya MOU dengan perusahaan, hubungi HRD untuk memulai prosesnya.
       </InlineAlert>
 
       <BaseButton

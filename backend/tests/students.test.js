@@ -143,10 +143,78 @@ describe('lamaran mahasiswa', () => {
     const hrdBmi = await loginAs('hrd', { companyId: await companyId('bmi') });
     expect((await api().get(`/api/v1/files/${mhs.cv.id}`).set(auth(hrdBmi.token))).status).toBe(404);
 
-    // Akun kampus tidak melihat lamaran mandiri mahasiswanya (berisi CV dan dokumen pribadi).
+    // Selama diseleksi, akun kampus belum melihat lamaran mandiri mahasiswanya.
     const kampusAccount = await loginAs('pemohon', { schoolId: application.schoolId });
     expect((await api().get('/api/v1/applications').set(auth(kampusAccount.token))).body.data).toEqual([]);
     expect((await api().get(`/api/v1/applications/${application.id}`).set(auth(kampusAccount.token))).status).toBe(404);
+    expect((await api().get(`/api/v1/files/${surat.id}`).set(auth(kampusAccount.token))).status).toBe(403);
+  });
+
+  it('selama magang berjalan mahasiswa tidak bisa melamar lagi; setelah selesai bisa', async () => {
+    const ctx = await setup();
+    const mhs = await student(ctx);
+    const first = await ctx.quota('mahasiswa');
+    const second = await ctx.quota('mahasiswa');
+    const surat = await upload(mhs.user, 'surat_pengajuan');
+    await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(first, surat));
+    const me = async () => (await api().get('/api/v1/auth/me').set(auth(mhs.token))).body.data;
+    expect((await me()).pklBerjalan).toBe(false);
+
+    const applicant = await prisma.applicationStudent.findFirst();
+    await prisma.applicationStudent.update({ where: { id: applicant.id }, data: { status: 'interview' } });
+    await api().post(`/api/v1/application-students/${applicant.id}/accept`).set(auth(ctx.hrd.token))
+      .send({ divisionId: ctx.division.id, tanggalMasuk: addDays(T, 30), tanggalSelesai: addDays(T, 120) });
+    expect((await me()).pklBerjalan).toBe(true);
+    const blocked = await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(second, surat));
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.code).toBe('INTERNSHIP_RUNNING');
+    expect(blocked.body.message).toBe('Anda sedang magang di DTECH. Lowongan lain bisa dilamar setelah magang Anda selesai.');
+
+    await prisma.participant.updateMany({ data: { status: 'selesai' } });
+    expect((await me()).pklBerjalan).toBe(false);
+    expect((await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(second, surat))).status).toBe(201);
+  });
+
+  it('lamaran mandiri yang diterima tampil di akun kampusnya beserta surat pengantar, tanpa CV; kampus lain tidak', async () => {
+    const ctx = await setup();
+    const mhs = await student(ctx);
+    const surat = await upload(mhs.user, 'surat_pengajuan');
+    await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(await ctx.quota('mahasiswa'), surat));
+    const applicant = await prisma.applicationStudent.findFirst({ include: { application: true } });
+    await prisma.applicationStudent.update({ where: { id: applicant.id }, data: { status: 'interview' } });
+    const accept = await api().post(`/api/v1/application-students/${applicant.id}/accept`).set(auth(ctx.hrd.token))
+      .send({ divisionId: ctx.division.id, tanggalMasuk: addDays(T, 30), tanggalSelesai: addDays(T, 120) });
+    expect(accept.status).toBe(200);
+
+    const kampusAccount = await loginAs('pemohon', { schoolId: applicant.application.schoolId });
+    const list = await api().get('/api/v1/applications?search=Rina').set(auth(kampusAccount.token));
+    expect(list.body.data.map((a) => a.id)).toEqual([applicant.applicationId]);
+    const detail = await api().get(`/api/v1/applications/${applicant.applicationId}`).set(auth(kampusAccount.token));
+    expect(detail.status).toBe(200);
+    expect(detail.body.data).toMatchObject({ source: 'siswa', students: [{ nama: 'Rina Mahasiswa', status: 'diterima' }] });
+    expect(detail.body.data.students[0].studentDetail).toBeUndefined();
+    expect((await api().get(`/api/v1/files/${surat.id}`).set(auth(kampusAccount.token))).status).toBe(200);
+    expect((await api().get(`/api/v1/files/${mhs.cv.id}`).set(auth(kampusAccount.token))).status).toBe(403);
+
+    const otherSchool = await loginAs('pemohon', { schoolId: (await createSchool()).id });
+    expect((await api().get('/api/v1/applications').set(auth(otherSchool.token))).body.data).toEqual([]);
+    expect((await api().get(`/api/v1/applications/${applicant.applicationId}`).set(auth(otherSchool.token))).status).toBe(404);
+    expect((await api().get(`/api/v1/files/${surat.id}`).set(auth(otherSchool.token))).status).toBe(403);
+  });
+
+  it('diterima tanpa MOU kampus: email penerimaan memberi tahu mahasiswa bahwa MOU tetap wajib', async () => {
+    const ctx = await setup();
+    const mhs = await student(ctx);
+    const surat = await upload(mhs.user, 'surat_pengajuan');
+    await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(await ctx.quota('mahasiswa'), surat));
+    const applicant = await prisma.applicationStudent.findFirst();
+    await prisma.applicationStudent.update({ where: { id: applicant.id }, data: { status: 'interview' } });
+    const res = await api().post(`/api/v1/application-students/${applicant.id}/accept`).set(auth(ctx.hrd.token))
+      .send({ divisionId: ctx.division.id, tanggalMasuk: addDays(T, 30), tanggalSelesai: addDays(T, 120) });
+    expect(res.status).toBe(200);
+    const mails = await prisma.notificationOutbox.findMany({ where: { recipient: mhs.user.email, channel: 'email', relatedType: 'letter' } });
+    expect(mails).toHaveLength(1);
+    expect(mails[0].body).toContain('Universitas Uji Coba belum memiliki MOU aktif dengan perusahaan. Anda tetap diterima, tetapi MOU wajib dilengkapi');
   });
 
   it('mengganti nama di profil ikut mengganti nama lamaran yang masih diseleksi, bukan yang sudah selesai', async () => {

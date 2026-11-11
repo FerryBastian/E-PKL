@@ -156,28 +156,29 @@ export async function createBySchool(body, user) {
   return { ...await repository.findById(id), mouAktif: await hasActiveMou(school.id) };
 }
 
-// Pemohon melihat semua pengajuan instansinya, termasuk yang dikirim akun lain dari instansi yang sama; admin dan HRD
-// melihat semua.
-// Lamaran mahasiswa yang melamar sendiri (berisi CV dan dokumen pribadi) tidak tampil di akun kampusnya.
-const scope = (user) => (user.role === 'pemohon' ? { schoolId: user.schoolId ?? -1, source: 'sekolah' } : {});
+// Pemohon melihat semua pengajuan instansinya, termasuk yang dikirim akun lain dari instansi yang sama, dan lamaran
+// mandiri mahasiswanya yang sudah diterima (repository.visibleToInstitution); admin dan HRD melihat semua.
+const scope = (user) => (user.role === 'pemohon' ? repository.visibleToInstitution(user.schoolId) : {});
 
 export async function list(query, user) {
-  const where = { ...scope(user) };
-  if (query.requestId) where.requestId = query.requestId;
+  const conditions = [scope(user)];
+  if (query.requestId) conditions.push({ requestId: query.requestId });
   if (query.search) {
-    where.OR = [
-      { noRegistrasi: { contains: query.search, mode: 'insensitive' } },
-      { students: { some: { nama: { contains: query.search, mode: 'insensitive' } } } },
-      { school: { name: { contains: query.search, mode: 'insensitive' } } },
-    ];
+    conditions.push({
+      OR: [
+        { noRegistrasi: { contains: query.search, mode: 'insensitive' } },
+        { students: { some: { nama: { contains: query.search, mode: 'insensitive' } } } },
+        { school: { name: { contains: query.search, mode: 'insensitive' } } },
+      ],
+    });
   }
-  const [items, total] = await repository.findMany(where, toPrismaPage(query));
+  const [items, total] = await repository.findMany({ AND: conditions }, toPrismaPage(query));
   return { items, meta: pageMeta(query, total) };
 }
 
 export async function get(id, user) {
   const application = await repository.findById(id);
-  if (!application || (user.role === 'pemohon' && (application.schoolId !== user.schoolId || application.source !== 'sekolah'))) {
+  if (!application || (user.role === 'pemohon' && !await repository.isVisibleToInstitution(id, user.schoolId))) {
     throw new AppError('Pengajuan tidak ditemukan.', 404, 'NOT_FOUND');
   }
   return application;

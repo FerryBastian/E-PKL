@@ -140,9 +140,12 @@ describe('pendaftaran jalur sekolah oleh pemohon', () => {
     const colleague = await loginAs('pemohon', { schoolId: ctx.school.id });
     expect((await api().get('/api/v1/applications').set(auth(colleague.token))).body.meta.total).toBe(1);
     expect((await api().get(`/api/v1/applications/${body.data.id}`).set(auth(colleague.token))).status).toBe(200);
+    // Surat pengajuan bisa dibuka rekan satu instansi, bukan hanya pengunggahnya.
+    expect((await api().get(`/api/v1/files/${fileId}`).set(auth(colleague.token))).status).toBe(200);
     const other = await loginAs('pemohon', { schoolId: ctx.noMou.id });
     expect((await api().get('/api/v1/applications').set(auth(other.token))).body.meta.total).toBe(0);
     expect((await api().get(`/api/v1/applications/${body.data.id}`).set(auth(other.token))).status).toBe(404);
+    expect((await api().get(`/api/v1/files/${fileId}`).set(auth(other.token))).status).toBe(403);
     expect((await api().get(`/api/v1/applications/${body.data.id}`).set(auth(ctx.pemohon.token))).status).toBe(200);
     const hrd = await loginAs('hrd');
     expect((await api().get('/api/v1/applications').set(auth(hrd.token))).body.meta.total).toBe(1);

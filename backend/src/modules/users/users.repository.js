@@ -1,5 +1,5 @@
 import { prisma } from '../../config/prisma.js';
-import { currentCompanyId } from '../../utils/company-context.js';
+import { currentCompanyId, runWithCompany } from '../../utils/company-context.js';
 
 const profileInclude = {
   division: { select: { id: true, name: true } },
@@ -13,6 +13,15 @@ const listSelect = {
   id: true, name: true, email: true, phone: true, role: true, isActive: true, emailVerifiedAt: true, approvedAt: true, lastLoginAt: true, createdAt: true,
   divisionId: true, workshopId: true, schoolId: true, companyId: true, ...profileInclude,
 };
+
+// Status peserta yang masih berjalan, dari Menunggu Data sampai Aktif.
+export const RUNNING_PARTICIPANT = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'];
+// Mahasiswa yang lamaran mandirinya sudah diterima dan magangnya belum berakhir, di perusahaan mana pun (2026-11-11).
+// Selama itu ia tidak bisa melamar lowongan lain, dan menu Cari lowongan disembunyikan.
+export const findRunningInternship = (userId, db = prisma) => runWithCompany(null, () => db.participant.findFirst({
+  where: { status: { in: RUNNING_PARTICIPANT }, applicant: { application: { submittedByUserId: userId, source: 'siswa' } } },
+  select: { id: true, company: { select: { nama: true, namaSingkat: true } } },
+}));
 
 export const findByEmail = (email, db = prisma) => db.user.findUnique({ where: { email } });
 export const findById = (id, db = prisma) => db.user.findUnique({ where: { id } });

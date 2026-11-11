@@ -16,7 +16,7 @@ const auth = useAuthStore();
 const company = useCompanyStore();
 const inbox = useChatInboxStore();
 const sidebar = useSidebarStore();
-const groups = computed(() => menuGroupsFor(auth.user?.role));
+const groups = computed(() => menuGroupsFor(auth.user?.role, auth.user));
 const unreadOf = (item) => (chatMenus.includes(item.to.name) ? inbox.count : 0);
 const small = computed(() => props.collapsible && sidebar.collapsed);
 const logoAttrs = computed(() => {

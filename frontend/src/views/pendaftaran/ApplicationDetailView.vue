@@ -24,6 +24,8 @@ async function load() {
 }
 watch(id, load, { immediate: true });
 const app = computed(() => page.value.app);
+// Lamaran mahasiswa yang melamar sendiri; akun kampus melihatnya setelah diterima (2026-11-11).
+const mandiri = computed(() => app.value?.source === 'siswa');
 
 const files = useFilePreviewStore();
 </script>
@@ -81,7 +83,7 @@ const files = useFilePreviewStore();
               id="judul-siswa"
               class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
             >
-              Siswa ({{ app.students.length }})
+              {{ mandiri ? 'Mahasiswa' : 'Siswa' }} ({{ app.students.length }})
             </h3>
             <ul class="divide-y divide-garis">
               <li
@@ -100,7 +102,16 @@ const files = useFilePreviewStore();
                 />
               </li>
             </ul>
-            <p class="border-t border-garis px-4 py-3 text-sm text-teks-lembut md:px-6">
+            <p
+              v-if="mandiri"
+              class="border-t border-garis px-4 py-3 text-sm text-teks-lembut md:px-6"
+            >
+              Mahasiswa ini melamar sendiri dari akunnya, bukan didaftarkan instansi. Absensi dan penilaiannya tampil di Monitoring siswa setelah PKL berjalan.
+            </p>
+            <p
+              v-else
+              class="border-t border-garis px-4 py-3 text-sm text-teks-lembut md:px-6"
+            >
               Setiap siswa menerima tautan cek status di emailnya. Undangan interview dan hasil seleksi dikirim ke email siswa.
             </p>
           </section>
@@ -109,27 +120,30 @@ const files = useFilePreviewStore();
           <section class="rounded-lg border border-garis bg-permukaan p-4 md:p-6">
             <dl class="grid gap-x-6 gap-y-2 text-base @md:grid-cols-[10rem_1fr]">
               <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Pemohon
+                {{ mandiri ? 'Pelamar' : 'Pemohon' }}
               </dt>
               <dd class="text-teks">
                 {{ app.contactName }}, {{ app.contactPhone }}
               </dd>
               <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Email pemohon
+                {{ mandiri ? 'Email pelamar' : 'Email pemohon' }}
               </dt>
               <dd class="break-all text-teks">
                 {{ app.contactEmail }}
               </dd>
               <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Surat pengajuan
+                {{ mandiri ? 'Surat pengantar kampus' : 'Surat pengajuan' }}
               </dt>
               <dd>
                 <button
                   type="button"
-                  class="inline-flex min-h-11 items-center gap-1.5 text-left text-tautan underline-offset-2 hover:underline md:min-h-0"
+                  class="inline-flex items-start gap-1.5 py-2.5 text-left text-tautan underline-offset-2 hover:underline md:py-0"
                   @click="files.openFile(app.surat)"
                 >
-                  <AppIcon :icon="View" />
+                  <AppIcon
+                    :icon="View"
+                    class="mt-1 shrink-0"
+                  />
                   {{ app.surat.originalName }}
                 </button>
               </dd>

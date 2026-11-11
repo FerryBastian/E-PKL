@@ -7,11 +7,13 @@ import { certificateForStudent } from '../evaluations/evaluations.service.js';
 import * as files from '../files/files.service.js';
 import { resolveSchool } from '../institutions/institutions.service.js';
 import { hasActiveMou } from '../schools/mou.service.js';
+import { findRunningInternship } from '../users/users.repository.js';
 import { runWithCompany } from '../../utils/company-context.js';
 
 // Jalur mahasiswa melamar sendiri (keputusan klien 2026-11-11). Siswa SMK/SMA tetap didaftarkan instansinya; mahasiswa
 // aktif boleh melamar sendiri dengan CV, KTM, dan surat pengantar kampus. MOU tetap antara perusahaan dan kampus, jadi
-// lamaran dicatat sebagai pengajuan kampusnya (source `siswa`) dan penerimaan tetap mensyaratkan MOU kampus aktif.
+// lamaran dicatat sebagai pengajuan kampusnya (source `siswa`). Sejak 2026-11-11 penerimaan tidak lagi mensyaratkan MOU kampus
+// aktif; MOU ditagih setelah mahasiswa bergabung. Lamaran yang sudah diterima tampil di akun kampusnya.
 
 const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
 const fileSelect = { id: true, originalName: true, mime: true, size: true };
@@ -106,6 +108,11 @@ export async function apply(user, body) {
   if (!profile.cvFileId || !profile.ktmFileId) {
     throw new AppError('Unggah CV dan KTM di profil Anda sebelum melamar.', 409, 'PROFILE_INCOMPLETE');
   }
+  const running = await findRunningInternship(user.id);
+  if (running) {
+    const perusahaan = running.company.namaSingkat ?? running.company.nama;
+    throw new AppError(`Anda sedang magang di ${perusahaan}. Lowongan lain bisa dilamar setelah magang Anda selesai.`, 409, 'INTERNSHIP_RUNNING');
+  }
   const details = [
     await checkFile(body.suratPengantarFileId, 'surat_pengajuan', user, 'suratPengantarFileId', 'Unggah surat pengantar dari kampus.'),
     body.periodeSelesai < body.periodeMulai && { field: 'periodeSelesai', message: 'Tanggal selesai harus setelah tanggal mulai.' },
@@ -174,7 +181,7 @@ export async function listApplications(user) {
         tanggalMasuk: toDateString(row.participant.tanggalMasuk), tanggalSelesai: toDateString(row.participant.tanggalSelesai),
       },
       sertifikatTersedia: row.participant?.evaluation?.status === 'siap_diunduh',
-      // Kampus belum ber-MOU: lamaran tetap diproses, tetapi HRD baru bisa menerima setelah MOU kampus aktif.
+      // Kampus belum ber-MOU: lamaran tetap diproses dan bisa diterima; MOU ditagih setelah mahasiswa bergabung.
       mouKampusAktif: await hasActiveMou(app.schoolId),
     };
   }));

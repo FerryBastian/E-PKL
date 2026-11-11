@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
+import { me } from '../../api/auth';
 import { applyAsStudent, becomeStudent, getStudentProfile, listMyApplications } from '../../api/students';
 import StudentApplicationDialog from '../../components/StudentApplicationDialog.vue';
 import { useAuthStore } from '../../stores/auth';
@@ -13,6 +14,7 @@ const route = reactive({ name: 'jenis-akun', params: {}, query: { redirect: '/ca
 const replace = vi.fn();
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn(), replace }) }));
 vi.mock('../../api/students');
+vi.mock('../../api/auth');
 vi.mock('../../api/references');
 vi.mock('../../lib/upload-rules', () => ({ loadUploadRules: () => Promise.resolve({ maxSizeMb: 5, allowedMimes: [], accept: '', hint: '' }), formatSize: (n) => `${n} B` }));
 
@@ -116,13 +118,53 @@ describe('lamaran saya', () => {
       item({ id: 3, status: 'ditolak', alasanDitolak: 'Kuota sudah penuh.' }),
       item({ id: 4, status: 'diterima', peserta: { kodePeserta: 'PKL-2026-0200', status: 'selesai', tanggalMasuk: '2026-12-01', tanggalSelesai: '2027-03-31' }, sertifikatTersedia: true }),
     ]);
-    const cards = wrapper.findAll('li');
+    const cards = wrapper.findAll('ul[aria-label="Lamaran saya"] > li');
     expect(cards[0].text()).toContain('Universitas Uji belum punya MOU aktif dengan DTECH');
     expect(cards[1].text()).toContain('Jadwal interview');
     expect(cards[1].find('a[href="https://zoom.us/j/1"]').exists()).toBe(true);
     expect(cards[2].text()).toContain('Kuota sudah penuh.');
     expect(cards[3].text()).toContain('PKL-2026-0200');
     expect(cards[3].text()).toContain('Unduh sertifikat');
+    expect(wrapper.text()).toContain('Cari lowongan');
+  });
+
+  it('jejak tahap menunjukkan posisi lamaran dan langkah berikutnya', async () => {
+    const wrapper = await render([
+      item({ id: 1 }),
+      item({ id: 2, status: 'diterima', peserta: { kodePeserta: 'PKL-2026-0159', status: 'menunggu_data', tanggalMasuk: '2026-11-16', tanggalSelesai: '2027-02-14' } }),
+      item({ id: 3, status: 'diterima', peserta: { kodePeserta: 'PKL-2026-0159', status: 'aktif', tanggalMasuk: '2026-11-16', tanggalSelesai: '2027-02-14' } }),
+      item({ id: 4, status: 'ditolak', alasanDitolak: 'Kuota sudah penuh.', mouKampusAktif: false }),
+    ]);
+    const cards = wrapper.findAll('ul[aria-label="Lamaran saya"] > li');
+    const current = (card) => card.find('[aria-current="step"]').text();
+    expect(current(cards[0])).toContain('Pengajuan Masuk');
+    expect(cards[0].text()).toContain('Lamaran Anda sedang diperiksa HRD.');
+    expect(current(cards[1])).toContain('Diterima');
+    expect(cards[1].text()).toContain('Lengkapi data diri dan dokumen');
+    expect(current(cards[2])).toContain('Aktif');
+    expect(cards[2].text()).toContain('Magang Anda sedang berjalan sampai 14 Feb 2027.');
+    expect(current(cards[3])).toContain('Tidak diterima');
+    expect(cards[3].text()).toContain('Kuota sudah penuh.');
+    expect(cards[3].text()).not.toContain('belum punya MOU');
+  });
+
+  it('magang berjalan: tombol Cari lowongan hilang dan catatan MOU menyebut masa magang', async () => {
+    useAuthStore().user = { id: 5, role: 'mahasiswa', studentProfile: true, pklBerjalan: true };
+    const wrapper = await render([
+      item({ status: 'diterima', mouKampusAktif: false, peserta: { kodePeserta: 'PKL-2026-0159', status: 'aktif', tanggalMasuk: '2026-11-11', tanggalSelesai: '2027-02-14' } }),
+    ]);
+    expect(wrapper.text()).not.toContain('Cari lowongan');
+    expect(wrapper.text()).toContain('MOU wajib dilengkapi selama Anda magang.');
+    expect(me).not.toHaveBeenCalled();
+  });
+
+  it('lamaran baru diterima saat masih masuk: profil dimuat ulang supaya menu ikut berubah', async () => {
+    useAuthStore().user = { id: 5, role: 'mahasiswa', studentProfile: true, pklBerjalan: false };
+    me.mockResolvedValue({ id: 5, role: 'mahasiswa', studentProfile: true, pklBerjalan: true });
+    const wrapper = await render([item({ status: 'diterima', peserta: { kodePeserta: 'PKL-2026-0159', status: 'menunggu_data', tanggalMasuk: '2026-11-11', tanggalSelesai: '2027-02-14' } })]);
+    await flushPromises();
+    expect(me).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).not.toContain('Cari lowongan');
   });
 });
 

@@ -147,20 +147,30 @@ describe('penerimaan', () => {
     expect((await accept(ctx, ctx.students[1].id)).body.error.code).toBe('QUOTA_FULL');
   });
 
-  it('instansi tanpa MOU aktif: detail menandainya dan penerimaan ditolak sampai MOU aktif', async () => {
-    const ctx = await setup();
+  it('instansi tanpa MOU aktif: tetap bisa diterima, email instansi meminta MOU, Monitoring mendaftar instansinya', async () => {
+    const ctx = await setup({ jumlah: 2 });
     const [{ id }] = ctx.students;
     expect((await schedule(ctx, id)).status).toBe(201);
     await prisma.mou.updateMany({ where: { schoolId: ctx.school.id }, data: { status: 'kedaluwarsa' } });
     expect((await api().get(`/api/v1/application-students/${id}`).set(auth(ctx.hrd.token))).body.data.mouAktif).toBe(false);
     const res = await accept(ctx, id);
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('MOU_INACTIVE');
-    expect(await prisma.participant.count()).toBe(0);
+    expect(res.status).toBe(200);
+    expect(await prisma.participant.count()).toBe(1);
 
+    const mail = (recipient) => prisma.notificationOutbox.findFirst({ where: { recipient, channel: 'email', relatedType: 'letter' } });
+    expect((await mail('guru@smk.test')).body).toContain('MOU wajib dilengkapi: unggah MOU yang sudah ditandatangani di halaman Identitas instansi');
+    // Siswa SMK tidak bisa mengurus MOU, jadi emailnya tanpa catatan MOU.
+    expect((await mail('siswa1@uji.test')).body).not.toContain('MOU');
+
+    const dashboard = await api().get('/api/v1/dashboard/summary').set(auth(ctx.hrd.token));
+    expect(dashboard.body.data.tanpaMou).toEqual({ total: 1, items: [{ school: { id: ctx.school.id, name: ctx.school.name }, peserta: 1 }] });
+
+    // Setelah MOU aktif, instansinya hilang dari daftar dan email penerimaan berikutnya tanpa catatan MOU.
     await prisma.mou.updateMany({ where: { schoolId: ctx.school.id }, data: { status: 'aktif' } });
-    expect((await api().get(`/api/v1/application-students/${id}`).set(auth(ctx.hrd.token))).body.data.mouAktif).toBe(true);
-    expect((await accept(ctx, id)).status).toBe(200);
+    expect((await api().get('/api/v1/dashboard/summary').set(auth(ctx.hrd.token))).body.data.tanpaMou.total).toBe(0);
+    await schedule(ctx, ctx.students[1].id);
+    expect((await accept(ctx, ctx.students[1].id)).status).toBe(200);
+    expect((await prisma.notificationOutbox.findMany({ where: { recipient: 'guru@smk.test', channel: 'email', relatedType: 'letter' }, orderBy: { id: 'desc' } }))[0].body).not.toContain('MOU');
   });
 
   it('dua penerimaan bersamaan pada sisa kuota 1 hanya meloloskan satu', async () => {

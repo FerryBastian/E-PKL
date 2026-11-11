@@ -15,7 +15,8 @@ import { openRow } from '../../lib/row-link';
 import { useUrlList } from '../../lib/use-url-list';
 
 // Pengajuan PKL milik instansi akun ini (instruksi bagian 4). Semua akun dari instansi yang sama melihat daftar yang
-// sama. Pengajuan baru dibuat dari tab Lowongan dibuka (tombol Daftar), bukan dari daftar ini.
+// sama. Pengajuan baru dibuat dari tab Lowongan dibuka (tombol Daftar), bukan dari daftar ini. Lamaran mahasiswa yang
+// melamar sendiri ikut tampil setelah diterima (2026-11-11), ditandai Melamar sendiri.
 const router = useRouter();
 const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ search, page, limit, sort }) => listApplications({ search, page, limit, sort }),
@@ -35,7 +36,7 @@ function statusCounts(students) {
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
     <ApplicationTabs current="pengajuan-saya" />
-    <PageIntro description="Status setiap siswa diperbarui di sini dan dikirim ke email siswa. Untuk mendaftarkan siswa, pilih lowongan di tab Lowongan dibuka." />
+    <PageIntro description="Status setiap siswa diperbarui di sini dan dikirim ke email siswa. Mahasiswa yang melamar sendiri juga tampil di sini setelah diterima. Untuk mendaftarkan siswa, pilih lowongan di tab Lowongan dibuka." />
 
     <section
       aria-label="Daftar pengajuan PKL"
@@ -101,6 +102,10 @@ function statusCounts(students) {
               >{{ offset + i + 1 }}</span>
               <span>
                 <span class="block font-mono text-sm text-tautan">{{ app.noRegistrasi }}</span>
+                <span
+                  v-if="app.source === 'siswa'"
+                  class="block text-sm text-teks-lembut"
+                >Melamar sendiri</span>
                 <span class="block font-medium text-teks">{{ place(app) }}</span>
                 <span class="block text-sm tabular-nums text-teks-lembut">{{ app.students.length }} siswa, diajukan {{ formatDate(app.submittedAt) }} oleh {{ app.contactName }}</span>
               </span>
@@ -176,6 +181,10 @@ function statusCounts(students) {
                   >
                     {{ app.noRegistrasi }}
                   </RouterLink>
+                  <span
+                    v-if="app.source === 'siswa'"
+                    class="block text-sm text-teks-lembut"
+                  >Melamar sendiri</span>
                 </td>
                 <td class="px-4 py-4 text-teks">
                   {{ place(app) }}
