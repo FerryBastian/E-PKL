@@ -235,7 +235,7 @@ Status `aktif` dianggap valid hanya jika hari ini berada di antara `tanggal_mula
 
 | Tabel | Kolom pokok |
 |---|---|
-| `placement_requests` | nomor, division_id, workshop_id?, pic_user_id, jumlah, jenis (`rutin`/`tambahan`), periode_mulai, periode_selesai, alasan, persyaratan, batas_pendaftaran, status, reviewed_by, reviewed_at, review_note |
+| `placement_requests` | nomor, division_id, workshop_id?, pic_user_id, jumlah, jenis (`rutin`/`tambahan`), periode_mulai, periode_selesai, alasan, persyaratan, batas_pendaftaran, status, reviewed_by, reviewed_at, review_note, closed_by?, closed_at?, close_reason? (pendaftaran ditutup HRD sebelum penuh, sejak 2026-11-11) |
 | `placement_request_majors` | request_id, major_id |
 
 ### 5.4 Pendaftaran dan seleksi
@@ -302,11 +302,12 @@ Tabel A di dokumen workflow memakai "Menunggu Review". Itu disamakan dengan **Di
 |---|---|---|---|
 | `draft` | `diajukan` | divisi | Semua field wajib terisi |
 | `diajukan` | `perlu_revisi` | hrd | Catatan wajib |
-| `diajukan` | `disetujui` | hrd | - |
+| `diajukan` | `disetujui` | hrd | Jumlah yang disahkan boleh lebih kecil dari usulan, tidak lebih besar (2026-11-11) |
 | `diajukan` | `ditolak` | hrd | Alasan wajib |
 | `perlu_revisi` | `diajukan` | divisi | - |
 | `disetujui` | `dibuka` | hrd | Batas pendaftaran diisi |
 | `dibuka` | `terpenuhi` | sistem | Jumlah peserta diterima sama dengan `jumlah` |
+| `dibuka` | `terpenuhi` | hrd | Tutup pendaftaran sebelum penuh (2026-11-11, alur umum tahap 3). Alasan wajib, disimpan di `closed_by`, `closed_at`, `close_reason`; PIC Divisi diberi tahu |
 
 "Periode ditutup" (batas pendaftaran lewat) dihitung dari tanggal, bukan status baru. Pendaftaran ditolak jika status bukan `dibuka` atau batas sudah lewat.
 

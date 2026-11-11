@@ -361,6 +361,7 @@ model User {
   applications                     Application[]
   interviews                       Interview[]
   reviewedRequests                 PlacementRequest[]      @relation("RequestReviewer")
+  closedRequests                   PlacementRequest[]      @relation("RequestCloser")
   proposalLogs                     MouProposalLog[]        @relation("MouProposalLogActor")
   handledThreads                   MessageThread[]         @relation("MessageThreadHandler")
   messages                         Message[]
@@ -705,6 +706,10 @@ model PlacementRequest {
   reviewNote       String?       @map("review_note")
   submittedAt      DateTime?     @map("submitted_at") @db.Timestamptz(6)
   publishedAt      DateTime?     @map("published_at") @db.Timestamptz(6)
+  // Pendaftaran ditutup HRD sebelum kuota penuh (alur umum tahap 3, 2026-11-11): status menjadi terpenuhi.
+  closedBy         Int?          @map("closed_by")
+  closedAt         DateTime?     @map("closed_at") @db.Timestamptz(6)
+  closeReason      String?       @map("close_reason")
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy        Int?          @map("created_by")
@@ -713,6 +718,7 @@ model PlacementRequest {
   workshop     Workshop?               @relation(fields: [workshopId], references: [id])
   pic          User                    @relation("RequestPic", fields: [picUserId], references: [id])
   reviewer     User?                   @relation("RequestReviewer", fields: [reviewedBy], references: [id])
+  closer       User?                   @relation("RequestCloser", fields: [closedBy], references: [id])
   majors       PlacementRequestMajor[]
   applications Application[]
   participants Participant[]

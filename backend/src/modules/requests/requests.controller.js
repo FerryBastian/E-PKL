@@ -14,3 +14,4 @@ export const review = async (req, res) => {
   success(res, await service.review(req.params.id, req.body, req.user), messages[req.body.keputusan]);
 };
 export const publish = async (req, res) => success(res, await service.publish(req.params.id, req.body, req.user), 'Kuota dibuka di portal.');
+export const close = async (req, res) => success(res, await service.close(req.params.id, req.body, req.user), 'Pendaftaran kuota ditutup.');

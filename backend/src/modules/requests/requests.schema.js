@@ -38,3 +38,4 @@ export const reviewBody = z.object({
   jumlah: z.coerce.number().int().min(1).max(500).optional(),
 });
 export const publishBody = z.object({ batasPendaftaran: date, persyaratan: optionalText(4000) });
+export const closeBody = z.object({ alasan: z.string().trim().min(5, { message: 'Tulis alasan minimal 5 karakter.' }).max(1000) });

@@ -30,12 +30,14 @@ describe('state machine pengajuan (instruksi 6.1)', () => {
     const allowed = [];
     for (const [from, targets] of Object.entries(TRANSITIONS)) for (const [to, by] of Object.entries(targets)) allowed.push(`${from}>${to}:${by}`);
     expect(allowed.sort()).toEqual([
-      'diajukan>disetujui:hrd', 'diajukan>ditolak:hrd', 'diajukan>perlu_revisi:hrd', 'dibuka>terpenuhi:sistem',
+      'diajukan>disetujui:hrd', 'diajukan>ditolak:hrd', 'diajukan>perlu_revisi:hrd', 'dibuka>terpenuhi:sistem,hrd',
       'disetujui>dibuka:hrd', 'draft>diajukan:divisi', 'perlu_revisi>diajukan:divisi',
     ]);
     expect(() => assertTransition('draft', 'disetujui', 'hrd')).toThrow(/Draft tidak bisa diubah ke Disetujui/);
     expect(() => assertTransition('diajukan', 'disetujui', 'divisi')).toThrow();
     expect(() => assertTransition('ditolak', 'diajukan', 'divisi')).toThrow();
+    expect(() => assertTransition('dibuka', 'terpenuhi', 'divisi')).toThrow();
+    expect(() => assertTransition('dibuka', 'terpenuhi', 'hrd')).not.toThrow();
   });
 });
 
@@ -120,6 +122,64 @@ describe('alur pengajuan sampai kuota dibuka', () => {
     const rejected = await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'ditolak', catatan: 'Kuota tahun ini penuh.' });
     expect(rejected.body.data.status).toBe('ditolak');
     expect((await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token))).status).toBe(409);
+  });
+
+  // Alur umum tahap 2 (2026-11-11): kuota final boleh lebih kecil dari usulan, tidak lebih besar.
+  it('jumlah yang disahkan HRD tidak boleh melebihi usulan Divisi', async () => {
+    const ctx = await setup();
+    const { body } = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx));
+    const id = body.data.id;
+    await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));
+    const over = await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'disetujui', jumlah: 4 });
+    expect(over.status).toBe(400);
+    expect(over.body.error.details).toEqual([{ field: 'jumlah', message: 'Jumlah yang disahkan paling banyak 3 peserta, sesuai usulan Divisi.' }]);
+    expect((await prisma.placementRequest.findUnique({ where: { id } })).status).toBe('diajukan');
+    const same = await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'disetujui', jumlah: 3 });
+    expect(same.body.data).toMatchObject({ status: 'disetujui', jumlah: 3 });
+  });
+
+  // Alur umum tahap 3 (2026-11-11): HRD menutup pendaftaran sebelum kuota penuh.
+  it('HRD menutup pendaftaran: Terpenuhi, tercatat, PIC diberi tahu, hilang dari portal', async () => {
+    const ctx = await setup();
+    const { body } = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx));
+    const id = body.data.id;
+    const close = (token, alasan) => api().post(`/api/v1/requests/${id}/close`).set(auth(token)).send({ alasan });
+    await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));
+    expect((await close(ctx.hrd.token, 'Sudah cukup.')).status).toBe(409);
+    await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'disetujui' });
+    await api().post(`/api/v1/requests/${id}/publish`).set(auth(ctx.hrd.token)).send({ batasPendaftaran: addDays(T, 10) });
+    const school = await createSchool();
+    const surat = await createFile('surat_pengajuan');
+    await prisma.application.create({
+      data: {
+        noRegistrasi: 'REG-2099-0002', requestId: id, schoolId: school.id, source: 'sekolah', contactName: 'x', contactEmail: 'x@uji.test',
+        contactPhone: '0811', suratPengajuanFileId: surat.id,
+        students: { create: [
+          { noRegistrasiPeserta: 'REG-2099-0002-01', nama: 'Menunggu', majorId: ctx.major.id, nisnNim: '0011223355', email: 'a@uji.test', phone: '0811' },
+          { noRegistrasiPeserta: 'REG-2099-0002-02', nama: 'Ditolak', majorId: ctx.major.id, nisnNim: '0011223366', email: 'b@uji.test', phone: '0811', status: 'ditolak' },
+        ] },
+      },
+    });
+    expect((await api().get(`/api/v1/requests/${id}`).set(auth(ctx.hrd.token))).body.data).toMatchObject({ terisi: 0, pelamarMenunggu: 1 });
+
+    expect((await close(ctx.divisi.token, 'Sudah cukup.')).status).toBe(403);
+    const noReason = await close(ctx.hrd.token, ' ');
+    expect(noReason.status).toBe(400);
+    expect(noReason.body.error.details[0].field).toBe('alasan');
+
+    const closed = await close(ctx.hrd.token, 'Divisi sudah mendapat peserta dari jalur lain.');
+    expect(closed.status).toBe(200);
+    expect(closed.body.data).toMatchObject({
+      status: 'terpenuhi', closeReason: 'Divisi sudah mendapat peserta dari jalur lain.', closer: { id: ctx.hrd.user.id }, terisi: 0, pelamarMenunggu: 1,
+    });
+    expect(closed.body.data.closedAt).toBeTruthy();
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'placement_requests', entityId: id, action: 'close' } });
+    expect(log).toMatchObject({ reason: 'Divisi sudah mendapat peserta dari jalur lain.', userId: ctx.hrd.user.id });
+    const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: ctx.divisi.user.email }, orderBy: { id: 'desc' } });
+    expect(mail.subject).toContain('Terpenuhi');
+    expect(mail.body).toContain('Pendaftaran ditutup HRD dengan 0 dari 3 peserta diterima.');
+    expect((await api().get(`/api/v1/public/quotas/${id}`)).status).toBe(404);
+    expect((await close(ctx.hrd.token, 'Tutup lagi.')).status).toBe(409);
   });
 
   it('validasi tanggal, workshop divisi lain, dan jurusan nonaktif', async () => {

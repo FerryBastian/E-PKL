@@ -18,4 +18,5 @@ router.patch('/:id', divisi, validate({ ...byId, body: schema.updateRequestBody 
 router.post('/:id/submit', divisi, validate(byId), asyncHandler(controller.submit));
 router.post('/:id/review', staff, validate({ ...byId, body: schema.reviewBody }), asyncHandler(controller.review));
 router.post('/:id/publish', staff, validate({ ...byId, body: schema.publishBody }), asyncHandler(controller.publish));
+router.post('/:id/close', staff, validate({ ...byId, body: schema.closeBody }), asyncHandler(controller.close));
 export default router;

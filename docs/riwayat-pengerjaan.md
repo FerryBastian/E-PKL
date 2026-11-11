@@ -30,6 +30,25 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-11: Kuota final tidak melebihi usulan dan HRD bisa menutup pendaftaran
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** hasil pencocokan sistem dengan alur umum PKL 10 tahap. Tahap 2: kuota final boleh lebih kecil dari usulan, tetapi HRD bisa mengesahkan jumlah lebih besar. Tahap 3: kuota Dibuka → Terpenuhi saat penuh atau ditutup HRD, tetapi HRD belum bisa menutup secara manual.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261111080000_tutup_kuota_manual/migration.sql`: kolom `placement_requests.closed_by` (FK users), `closed_at`, `close_reason`.
+- `backend/src/modules/requests/requests.service.js`: transisi `dibuka` → `terpenuhi` boleh oleh sistem atau HRD (`assertTransition` menerima daftar pihak); review menolak `jumlah` di atas usulan; `close` mengunci baris kuota, mengisi kolom penutupan, mencatat audit `close` dengan alasan, dan memberi tahu PIC Divisi; detail membawa `terisi` dan `pelamarMenunggu`.
+- `requests.schema.js`, `requests.routes.js`, `requests.controller.js`, `requests.repository.js`: `POST /requests/:id/close` (admin, hrd) dengan body `{ alasan }`; detail menyertakan `closer`.
+- `backend/tests/requests.test.js`: state machine baru, jumlah di atas usulan ditolak, alur tutup pendaftaran (409 sebelum Dibuka dan sesudah ditutup, 403 Divisi, 400 tanpa alasan, kolom, audit, email PIC, hilang dari portal).
+- `frontend/src/api/requests.js`, `frontend/src/views/kebutuhan/RequestDetailView.vue`: tombol dan dialog Tutup pendaftaran, kotak info setelah ditutup, label tahap Ditutup HRD, batas jumlah di dialog Setujui. Test baru `RequestDetailView.test.js`.
+- `docs/api.md`, `docs/openapi.json` (dibuat ulang), `docs/instruksi-alur-pengeerjaan.md` (6.1 dan 5.3), `docs/DESIGN.md`.
+
+**Verifikasi:** `npx prisma migrate deploy` ke DB dev berhasil dan `prisma migrate diff` terhadap skema kosong. Backend `npx eslint src tests` bersih, `npx vitest run`: 348 lulus (33 berkas). Frontend `npx eslint src` bersih, `npx vitest run`: 403 lulus (57 berkas). Di browser lewat backend uji terpisah tanpa job (1366px dan 375px): dialog Tutup pendaftaran pada REQ-2026-0006 menyebut "Sudah diterima 2 dari 3 peserta"; dialog Setujui REQ-2026-0008 memberi `max` 2; tidak ada gulir samping di HP. Penutupan sungguhan tidak dicoba di DB dev karena server dev mengirim email dan WhatsApp ke PIC; perilakunya diuji di test backend dan frontend.
+
+**Catatan:** server backend dev yang sedang berjalan perlu dijalankan ulang supaya memakai Prisma Client dan rute baru.
+
 ## 2026-11-11: PKL Berjalan berisi data PKL berjalan dengan kolom sheet, tidak lagi sama dengan Data Diri PKL
 
 **Ruang lingkup:** backend | frontend | docs

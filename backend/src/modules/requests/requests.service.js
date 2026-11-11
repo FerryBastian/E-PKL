@@ -11,13 +11,14 @@ import * as notifications from '../notifications/notifications.service.js';
 import * as references from '../references/references.repository.js';
 import * as repository from './requests.repository.js';
 
-// State machine instruksi 6.1. Nilai adalah pihak yang boleh menjalankan transisi.
+// State machine instruksi 6.1. Nilai adalah pihak yang boleh menjalankan transisi. Dibuka → Terpenuhi oleh sistem saat
+// kuota penuh, atau oleh HRD yang menutup pendaftaran lebih awal (alur umum tahap 3, 2026-11-11).
 export const TRANSITIONS = {
   draft: { diajukan: 'divisi' },
   diajukan: { perlu_revisi: 'hrd', disetujui: 'hrd', ditolak: 'hrd' },
   perlu_revisi: { diajukan: 'divisi' },
   disetujui: { dibuka: 'hrd' },
-  dibuka: { terpenuhi: 'sistem' },
+  dibuka: { terpenuhi: ['sistem', 'hrd'] },
   ditolak: {},
   terpenuhi: {},
 };
@@ -31,7 +32,7 @@ const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'V
 const notFound = () => new AppError('Pengajuan kebutuhan tidak ditemukan.', 404, 'NOT_FOUND');
 
 export function assertTransition(from, to, kind) {
-  if (TRANSITIONS[from]?.[to] !== kind) {
+  if (![TRANSITIONS[from]?.[to]].flat().includes(kind)) {
     throw new AppError(`Pengajuan berstatus ${LABELS[from]} tidak bisa diubah ke ${LABELS[to]}.`, 409, 'INVALID_TRANSITION');
   }
 }
@@ -105,7 +106,7 @@ async function resolveMajorNames(tx, names, user) {
 }
 const mergeIds = (...lists) => [...new Set(lists.flat())];
 
-const auditFields = (r) => ({ status: r.status, jumlah: r.jumlah, batasPendaftaran: r.batasPendaftaran, reviewNote: r.reviewNote });
+const auditFields = (r) => ({ status: r.status, jumlah: r.jumlah, batasPendaftaran: r.batasPendaftaran, reviewNote: r.reviewNote, closeReason: r.closeReason });
 
 // Email selalu; DBIS bila mode adapter mendukung notifikasi (instruksi bagian 9).
 async function notifyPic(tx, request, keterangan) {
@@ -149,7 +150,16 @@ export async function list(query, user) {
   return { items: items.map((r) => withComputed(r, date)), meta: { ...pageMeta(query, total), statusCounts: counts } };
 }
 
-export const get = async (id, user) => withComputed(await getScoped(id, user));
+// Detail membawa jumlah peserta diterima (`terisi`) dan pelamar yang belum diputuskan (`pelamarMenunggu`), supaya HRD
+// tahu dampaknya sebelum menutup pendaftaran.
+export async function get(id, user) {
+  const request = await getScoped(id, user);
+  const [terisi, pelamarMenunggu] = await Promise.all([
+    prisma.participant.count({ where: { requestId: id } }),
+    prisma.applicationStudent.count({ where: { application: { requestId: id }, status: { in: ['pengajuan_masuk', 'interview'] } } }),
+  ]);
+  return { ...withComputed(request), terisi, pelamarMenunggu };
+}
 
 export async function create(body, user) {
   if (!user.divisionId) throw new AppError('Akun Anda belum terhubung ke divisi. Hubungi admin.', 409, 'INVALID_STATE');
@@ -210,7 +220,8 @@ const reviewText = {
   ditolak: (r) => `Alasan: ${r.reviewNote}`,
 };
 
-// Review HRD: setujui (boleh mengubah jumlah menjadi jumlah yang disahkan), minta revisi, atau tolak.
+// Review HRD: setujui (boleh menurunkan jumlah menjadi jumlah yang disahkan, tidak melebihi usulan Divisi), minta revisi,
+// atau tolak.
 export async function review(id, { keputusan, catatan, jumlah }, user) {
   if ((keputusan === 'perlu_revisi' || keputusan === 'ditolak') && !catatan) {
     throw invalid([{ field: 'catatan', message: keputusan === 'ditolak' ? 'Tulis alasan penolakan.' : 'Tulis catatan revisi untuk Divisi.' }]);
@@ -218,6 +229,9 @@ export async function review(id, { keputusan, catatan, jumlah }, user) {
   const updated = await prisma.$transaction(async (tx) => {
     const current = await getScoped(id, user, tx);
     assertTransition(current.status, keputusan, actorKind(user));
+    if (keputusan === 'disetujui' && jumlah > current.jumlah) {
+      throw invalid([{ field: 'jumlah', message: `Jumlah yang disahkan paling banyak ${current.jumlah} peserta, sesuai usulan Divisi.` }]);
+    }
     const data = { status: keputusan, reviewedBy: user.id, reviewedAt: new Date(), reviewNote: catatan || null };
     if (keputusan === 'disetujui' && jumlah) data.jumlah = jumlah;
     const { count } = await repository.updateStatusIf(id, current.status, data, tx);
@@ -248,6 +262,24 @@ export async function publish(id, { batasPendaftaran, persyaratan }, user) {
     return after;
   });
   return withComputed(updated);
+}
+
+// HRD menutup pendaftaran sebelum kuota penuh (alur umum tahap 3): status Terpenuhi, kuota hilang dari portal, dan
+// pelamar yang belum diputuskan tidak bisa diterima lagi (penerimaan hanya untuk kuota Dibuka). Baris dikunci seperti saat
+// penerimaan supaya tidak bertabrakan dengan penerimaan peserta terakhir.
+export async function close(id, { alasan }, user) {
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM placement_requests WHERE id = ${id} FOR UPDATE`;
+    const current = await getScoped(id, user, tx);
+    assertTransition(current.status, 'terpenuhi', actorKind(user));
+    const { count } = await repository.updateStatusIf(id, 'dibuka', { status: 'terpenuhi', closedBy: user.id, closedAt: new Date(), closeReason: alasan }, tx);
+    if (!count) throw new AppError('Status pengajuan baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
+    const after = await repository.findById(id, tx);
+    await audit.log(tx, { entity: 'placement_requests', entityId: id, action: 'close', oldValue: auditFields(current), newValue: auditFields(after), reason: alasan, userId: user.id });
+    const terisi = await tx.participant.count({ where: { requestId: id } });
+    await notifyPic(tx, after, `Pendaftaran ditutup HRD dengan ${terisi} dari ${after.jumlah} peserta diterima.\n\nAlasan: ${alasan}`);
+  });
+  return get(id, user);
 }
 
 // Dipanggil penerimaan peserta (Fase 4) di dalam transaksi yang sama, setelah baris pengajuan dikunci.

@@ -8,6 +8,7 @@ const include = {
   workshop: { select: { id: true, name: true } },
   pic: { select: { id: true, name: true, email: true } },
   reviewer: { select: { id: true, name: true } },
+  closer: { select: { id: true, name: true } },
   majors: { include: { major: { select: { id: true, name: true } } }, orderBy: { major: { name: 'asc' } } },
 };
 

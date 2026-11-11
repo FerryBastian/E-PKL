@@ -40,13 +40,15 @@ const request = computed(() => page.value.request);
 const { open: editOpen } = useQueryDialog('ubah');
 if (!isDivisi) editOpen.value = false;
 
-// Perlu Revisi tampil sebagai tahap Diajukan dengan label sendiri; Ditolak menghentikan alur di tahap Diajukan.
+// Perlu Revisi tampil sebagai tahap Diajukan dengan label sendiri; Ditolak menghentikan alur di tahap Diajukan. Kuota yang
+// ditutup HRD sebelum penuh tetap berstatus Terpenuhi, tahap terakhirnya diberi label Ditutup HRD.
 const trail = computed(() => {
   const r = request.value;
   if (r.status === 'ditolak') return { steps: requestSteps, current: 'diajukan', stopped: { label: 'Ditolak', reason: r.reviewNote } };
   if (r.status === 'perlu_revisi') {
     return { steps: requestSteps.map((s) => (s.key === 'diajukan' ? { ...s, label: 'Perlu Revisi' } : s)), current: 'diajukan', stopped: null };
   }
+  if (r.closedAt) return { steps: requestSteps.map((s) => (s.key === 'terpenuhi' ? { ...s, label: 'Ditutup HRD' } : s)), current: r.status, stopped: null };
   return { steps: requestSteps, current: r.status, stopped: null };
 });
 const place = computed(() => [request.value.division.name, request.value.workshop?.name ?? 'semua workshop'].join(', '));
@@ -93,6 +95,30 @@ async function confirmReview() {
     else review.error = error.message;
   } finally {
     review.saving = false;
+  }
+}
+
+// Tutup pendaftaran (alur umum tahap 3): HRD mengakhiri kuota Dibuka sebelum penuh. Dialog menyebut dampaknya, termasuk
+// pelamar yang belum diputuskan dan tidak bisa diterima lagi setelah ditutup.
+const closeDialog = ref(false);
+const closing = reactive({ alasan: '', saving: false, error: '', errors: {} });
+function openClose() {
+  Object.assign(closing, { alasan: '', saving: false, error: '', errors: {} });
+  closeDialog.value = true;
+}
+async function confirmClose() {
+  closing.saving = true;
+  closing.error = '';
+  closing.errors = {};
+  try {
+    page.value.request = await requestsApi.closeRequest(id.value, { alasan: closing.alasan });
+    toast.success('Pendaftaran ditutup dan PIC Divisi diberi tahu.');
+    closeDialog.value = false;
+  } catch (error) {
+    if (error.details) closing.errors = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
+    else closing.error = error.message;
+  } finally {
+    closing.saving = false;
   }
 }
 
@@ -179,6 +205,16 @@ async function confirmPublish() {
         </p>
       </InlineAlert>
       <InlineAlert
+        v-if="request.closedAt"
+        tone="info"
+        title="Pendaftaran ditutup HRD"
+      >
+        <p>{{ request.closer?.name ?? 'HRD' }} menutup pendaftaran pada {{ formatDateTime(request.closedAt) }}, dengan {{ request.terisi }} dari {{ request.jumlah }} peserta diterima.</p>
+        <p class="mt-1 whitespace-pre-line">
+          Alasan: {{ request.closeReason }}
+        </p>
+      </InlineAlert>
+      <InlineAlert
         v-if="request.pendaftaranDitutup"
         tone="info"
       >
@@ -251,6 +287,13 @@ async function confirmPublish() {
           >
             Lihat di portal lowongan
           </RouterLink>
+          <BaseButton
+            v-if="isStaff && request.status === 'dibuka'"
+            variant="danger-soft"
+            @click="openClose"
+          >
+            Tutup pendaftaran
+          </BaseButton>
         </div>
       </section>
 
@@ -368,7 +411,7 @@ async function confirmPublish() {
           v-if="review.keputusan === 'disetujui'"
           v-slot="field"
           label="Jumlah yang disahkan"
-          :hint="`Diajukan ${request?.jumlah} peserta. Ubah jika HRD mengesahkan jumlah berbeda.`"
+          :hint="`Diajukan ${request?.jumlah} peserta. Boleh dikurangi, tidak bisa melebihi usulan.`"
           :error="review.errors.jumlah"
         >
           <TextInput
@@ -377,6 +420,7 @@ async function confirmPublish() {
             type="number"
             inputmode="numeric"
             min="1"
+            :max="request?.jumlah"
             class="tabular-nums md:w-40"
             :invalid="field.invalid"
             :described-by="field.describedBy"
@@ -472,6 +516,60 @@ async function confirmPublish() {
             loading-text="Membuka…"
           >
             Buka kuota
+          </BaseButton>
+        </div>
+      </form>
+    </BaseDialog>
+    <BaseDialog
+      v-model:open="closeDialog"
+      title="Tutup pendaftaran"
+    >
+      <form
+        class="flex flex-col gap-4"
+        novalidate
+        @submit.prevent="confirmClose"
+      >
+        <p class="text-base text-teks">
+          Kuota tidak lagi tampil di portal dan statusnya menjadi Terpenuhi. Sudah diterima {{ request?.terisi }} dari {{ request?.jumlah }} peserta. PIC Divisi menerima email berisi alasan ini.
+        </p>
+        <InlineAlert
+          v-if="request?.pelamarMenunggu"
+          tone="warn"
+        >
+          {{ request.pelamarMenunggu }} pelamar belum diputuskan dan tidak bisa diterima lagi setelah pendaftaran ditutup. Putuskan mereka dulu di Seleksi pelamar bila masih ada yang ingin diterima.
+        </InlineAlert>
+        <InlineAlert
+          v-if="closing.error"
+          tone="bahaya"
+        >
+          {{ closing.error }}
+        </InlineAlert>
+        <BaseField
+          v-slot="field"
+          label="Alasan menutup pendaftaran"
+          :error="closing.errors.alasan"
+        >
+          <TextArea
+            :id="field.id"
+            v-model="closing.alasan"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="closeDialog = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            type="submit"
+            variant="danger"
+            :loading="closing.saving"
+            loading-text="Menutup…"
+          >
+            Tutup pendaftaran
           </BaseButton>
         </div>
       </form>
