@@ -12,6 +12,7 @@ import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
+import { provinces } from '../../lib/provinces';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 
@@ -61,14 +62,6 @@ function detailedType() {
   if (/\buniversitas\b/i.test(name)) return 'universitas';
   return /\bpoliteknik\b/i.test(name) ? 'politeknik' : 'lainnya';
 }
-
-const provinces = [
-  'Aceh', 'Sumatera Utara', 'Sumatera Barat', 'Riau', 'Kepulauan Riau', 'Jambi', 'Sumatera Selatan', 'Kepulauan Bangka Belitung',
-  'Bengkulu', 'Lampung', 'DKI Jakarta', 'Jawa Barat', 'Banten', 'Jawa Tengah', 'DI Yogyakarta', 'Jawa Timur', 'Bali',
-  'Nusa Tenggara Barat', 'Nusa Tenggara Timur', 'Kalimantan Barat', 'Kalimantan Tengah', 'Kalimantan Selatan', 'Kalimantan Timur',
-  'Kalimantan Utara', 'Sulawesi Utara', 'Gorontalo', 'Sulawesi Tengah', 'Sulawesi Barat', 'Sulawesi Selatan', 'Sulawesi Tenggara',
-  'Maluku', 'Maluku Utara', 'Papua', 'Papua Barat', 'Papua Barat Daya', 'Papua Tengah', 'Papua Pegunungan', 'Papua Selatan',
-].map((name) => ({ value: name, label: name }));
 
 const blank = () => ({ npsn: '', name: '', group: null, address: '', city: '', province: null });
 const form = reactive(blank());

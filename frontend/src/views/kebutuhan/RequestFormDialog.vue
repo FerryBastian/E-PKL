@@ -34,8 +34,13 @@ const workshops = ref([]);
 const majors = ref([]);
 const reviewNote = ref('');
 
+const audienceOptions = [
+  { value: 'semua', label: 'SMK/SMA dan mahasiswa', hint: 'Sekolah, kampus, dan mahasiswa yang melamar sendiri bisa mendaftar.' },
+  { value: 'sekolah', label: 'SMK/SMA sederajat', hint: 'Hanya sekolah yang mendaftarkan siswanya.' },
+  { value: 'mahasiswa', label: 'Mahasiswa', hint: 'Mahasiswa aktif melamar sendiri, atau kampus mendaftarkan mahasiswanya.' },
+];
 const blank = () => ({
-  workshopId: null, jenis: 'rutin', jumlah: '1', periodeMulai: '', periodeSelesai: '', majors: [], alasan: '', persyaratan: '', batasPendaftaran: '',
+  workshopId: null, jenis: 'rutin', sasaran: 'semua', jumlah: '1', periodeMulai: '', periodeSelesai: '', majors: [], alasan: '', persyaratan: '', batasPendaftaran: '',
 });
 const form = reactive(blank());
 const snapshot = ref('');
@@ -70,7 +75,7 @@ async function load() {
       }
       reviewNote.value = request.status === 'perlu_revisi' ? request.reviewNote : '';
       Object.assign(form, {
-        workshopId: request.workshopId, jenis: request.jenis, jumlah: String(request.jumlah),
+        workshopId: request.workshopId, jenis: request.jenis, sasaran: request.sasaran, jumlah: String(request.jumlah),
         periodeMulai: request.periodeMulai ?? '', periodeSelesai: request.periodeSelesai ?? '',
         majors: request.majors.map((m) => ({ id: m.id, name: m.name })), alasan: request.alasan ?? '', persyaratan: request.persyaratan ?? '',
         batasPendaftaran: request.batasPendaftaran ?? '',
@@ -85,7 +90,7 @@ async function load() {
 watch(open, (value) => { if (value) load(); }, { immediate: true });
 
 const fieldIds = {
-  workshopId: 'f-workshop', jenis: 'f-jenis-rutin', jumlah: 'f-jumlah', periodeMulai: 'f-mulai', periodeSelesai: 'f-selesai',
+  workshopId: 'f-workshop', jenis: 'f-jenis-rutin', sasaran: 'f-sasaran-semua', jumlah: 'f-jumlah', periodeMulai: 'f-mulai', periodeSelesai: 'f-selesai',
   majorIds: 'f-jurusan', majorNames: 'f-jurusan', alasan: 'f-alasan', persyaratan: 'f-persyaratan', batasPendaftaran: 'f-batas',
 };
 const summary = computed(() => Object.entries(errors.value).map(([field, message]) => ({ id: fieldIds[field] ?? 'f-jumlah', message })));
@@ -93,6 +98,7 @@ const summary = computed(() => Object.entries(errors.value).map(([field, message
 const payload = () => ({
   workshopId: form.workshopId || null,
   jenis: form.jenis,
+  sasaran: form.sasaran,
   jumlah: Number(form.jumlah),
   periodeMulai: form.periodeMulai || null,
   periodeSelesai: form.periodeSelesai || null,
@@ -234,6 +240,26 @@ async function save(andSubmit) {
                 class="mt-1 size-4 accent-tautan"
               >
               <span>Tambahan <span class="block text-sm text-teks-lembut">Kebutuhan sekali waktu, tanpa pengingat.</span></span>
+            </label>
+          </fieldset>
+          <!-- Sasaran kuota (2026-11-11): menentukan siapa yang bisa melamar di portal. -->
+          <fieldset class="flex flex-col gap-1">
+            <legend class="mb-1.5 text-sm font-medium text-teks-lembut">
+              Peserta yang dicari
+            </legend>
+            <label
+              v-for="o in audienceOptions"
+              :key="o.value"
+              class="flex min-h-11 items-start gap-3 py-2 text-base text-teks"
+            >
+              <input
+                :id="`f-sasaran-${o.value}`"
+                v-model="form.sasaran"
+                type="radio"
+                :value="o.value"
+                class="mt-1 size-4 accent-tautan"
+              >
+              <span>{{ o.label }} <span class="block text-sm text-teks-lembut">{{ o.hint }}</span></span>
             </label>
           </fieldset>
           <BaseField

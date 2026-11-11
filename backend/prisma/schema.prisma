@@ -11,9 +11,11 @@ enum Role {
   admin
   hrd
   divisi
-  // Akun pemohon PKL: siswa yang mendaftar sendiri maupun guru/BKK yang mendaftarkan siswanya. Dibuat lewat login
-  // Google, otomatis saat pendaftaran, tanpa persetujuan HRD. Jalur (mandiri atau sekolah) dipilih per pengajuan.
+  // Akun instansi (guru/BKK sekolah atau kampus) yang mendaftarkan siswanya. Dibuat lewat login Google tanpa persetujuan HRD.
   pemohon
+  // Mahasiswa aktif yang melamar sendiri (2026-11-11). Akun Google baru memilih menjadi mahasiswa sebelum mengisi
+  // identitas instansi; MOU tetap diurus kampusnya.
+  mahasiswa
 
   @@map("role")
 }
@@ -160,6 +162,34 @@ enum RequestStatus {
   terpenuhi
 
   @@map("request_status")
+}
+
+// Peserta yang dicari sebuah kebutuhan (2026-11-11): SMK/SMA sederajat lewat akun instansi, mahasiswa (melamar sendiri
+// atau lewat kampusnya), atau keduanya.
+enum RequestAudience {
+  sekolah
+  mahasiswa
+  semua
+
+  @@map("request_audience")
+}
+
+// Jenjang dan jenis magang mahasiswa yang melamar sendiri (2026-11-11).
+enum StudentLevel {
+  d3
+  d4
+  s1
+  s2
+
+  @@map("student_level")
+}
+
+enum InternshipType {
+  wajib_kurikulum
+  mbkm
+  mandiri
+
+  @@map("internship_type")
 }
 
 enum ApplicationSource {
@@ -362,6 +392,7 @@ model User {
   interviews                       Interview[]
   reviewedRequests                 PlacementRequest[]      @relation("RequestReviewer")
   closedRequests                   PlacementRequest[]      @relation("RequestCloser")
+  studentProfile                   StudentProfile?
   proposalLogs                     MouProposalLog[]        @relation("MouProposalLogActor")
   handledThreads                   MessageThread[]         @relation("MessageThreadHandler")
   messages                         Message[]
@@ -457,9 +488,10 @@ model Major {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy Int?     @map("created_by")
 
-  requests     PlacementRequestMajor[]
-  applicants   ApplicationStudent[]
-  participants Participant[]
+  requests        PlacementRequestMajor[]
+  applicants      ApplicationStudent[]
+  participants    Participant[]
+  studentProfiles StudentProfile[]
 
   @@map("majors")
 }
@@ -484,13 +516,14 @@ model School {
   createdBy      Int?       @map("created_by")
   deletedAt      DateTime?  @map("deleted_at") @db.Timestamptz(6)
 
-  users          User[]
-  mous           Mou[]
-  mouProposals   MouProposal[]
-  applications   Application[]
-  participants   Participant[]
-  letters        Letter[]
-  messageThreads MessageThread[]
+  users           User[]
+  studentProfiles StudentProfile[]
+  mous            Mou[]
+  mouProposals    MouProposal[]
+  applications    Application[]
+  participants    Participant[]
+  letters         Letter[]
+  messageThreads  MessageThread[]
 
   @@map("schools")
 }
@@ -519,14 +552,20 @@ model File {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  uploader     User?                   @relation(fields: [uploadedBy], references: [id])
-  mous         Mou[]
-  mouProposals MouProposal[]
-  applications Application[]
-  letters      Letter[]
-  documents    ParticipantDocument[]
-  certificates ParticipantEvaluation[]
-  messages     Message[]
+  uploader               User?                      @relation(fields: [uploadedBy], references: [id])
+  mous                   Mou[]
+  mouProposals           MouProposal[]
+  applications           Application[]
+  letters                Letter[]
+  documents              ParticipantDocument[]
+  certificates           ParticipantEvaluation[]
+  messages               Message[]
+  profileCvs             StudentProfile[]           @relation("ProfileCv")
+  profileKtms            StudentProfile[]           @relation("ProfileKtm")
+  profileTranscripts     StudentProfile[]           @relation("ProfileTranscript")
+  applicationCvs         StudentApplicationDetail[] @relation("ApplicationCv")
+  applicationKtms        StudentApplicationDetail[] @relation("ApplicationKtm")
+  applicationTranscripts StudentApplicationDetail[] @relation("ApplicationTranscript")
 
   @@map("files")
 }
@@ -687,32 +726,33 @@ model ReminderLog {
 }
 
 model PlacementRequest {
-  id               Int           @id @default(autoincrement())
+  id               Int             @id @default(autoincrement())
   // Dibuat saat pertama kali diajukan, supaya draft yang batal tidak menghabiskan nomor.
-  nomor            String?       @unique
-  divisionId       Int           @map("division_id")
-  workshopId       Int?          @map("workshop_id")
-  picUserId        Int           @map("pic_user_id")
+  nomor            String?         @unique
+  divisionId       Int             @map("division_id")
+  workshopId       Int?            @map("workshop_id")
+  picUserId        Int             @map("pic_user_id")
   jumlah           Int
   jenis            RequestType
-  periodeMulai     DateTime?     @map("periode_mulai") @db.Date
-  periodeSelesai   DateTime?     @map("periode_selesai") @db.Date
+  sasaran          RequestAudience @default(semua)
+  periodeMulai     DateTime?       @map("periode_mulai") @db.Date
+  periodeSelesai   DateTime?       @map("periode_selesai") @db.Date
   alasan           String?
   persyaratan      String?
-  batasPendaftaran DateTime?     @map("batas_pendaftaran") @db.Date
-  status           RequestStatus @default(draft)
-  reviewedBy       Int?          @map("reviewed_by")
-  reviewedAt       DateTime?     @map("reviewed_at") @db.Timestamptz(6)
-  reviewNote       String?       @map("review_note")
-  submittedAt      DateTime?     @map("submitted_at") @db.Timestamptz(6)
-  publishedAt      DateTime?     @map("published_at") @db.Timestamptz(6)
+  batasPendaftaran DateTime?       @map("batas_pendaftaran") @db.Date
+  status           RequestStatus   @default(draft)
+  reviewedBy       Int?            @map("reviewed_by")
+  reviewedAt       DateTime?       @map("reviewed_at") @db.Timestamptz(6)
+  reviewNote       String?         @map("review_note")
+  submittedAt      DateTime?       @map("submitted_at") @db.Timestamptz(6)
+  publishedAt      DateTime?       @map("published_at") @db.Timestamptz(6)
   // Pendaftaran ditutup HRD sebelum kuota penuh (alur umum tahap 3, 2026-11-11): status menjadi terpenuhi.
-  closedBy         Int?          @map("closed_by")
-  closedAt         DateTime?     @map("closed_at") @db.Timestamptz(6)
-  closeReason      String?       @map("close_reason")
-  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy        Int?          @map("created_by")
+  closedBy         Int?            @map("closed_by")
+  closedAt         DateTime?       @map("closed_at") @db.Timestamptz(6)
+  closeReason      String?         @map("close_reason")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy        Int?            @map("created_by")
 
   division     Division                @relation(fields: [divisionId], references: [id])
   workshop     Workshop?               @relation(fields: [workshopId], references: [id])
@@ -799,14 +839,72 @@ model ApplicationStudent {
   createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  application Application  @relation(fields: [applicationId], references: [id])
-  major       Major        @relation(fields: [majorId], references: [id])
-  interviews  Interview[]
-  participant Participant?
+  application   Application               @relation(fields: [applicationId], references: [id])
+  major         Major                     @relation(fields: [majorId], references: [id])
+  interviews    Interview[]
+  participant   Participant?
+  // Hanya untuk lamaran mahasiswa yang melamar sendiri (source `siswa`).
+  studentDetail StudentApplicationDetail?
 
   @@index([status])
   @@index([nisnNim])
   @@map("application_students")
+}
+
+// Profil mahasiswa yang melamar sendiri (2026-11-11). Diisi sekali dan dipakai ulang untuk setiap lamaran; isinya disalin
+// ke StudentApplicationDetail saat melamar supaya lamaran yang terkirim tidak berubah bila profil diubah.
+model StudentProfile {
+  id                Int          @id @default(autoincrement())
+  userId            Int          @unique @map("user_id")
+  nim               String
+  // Kampus mahasiswa; MOU dan surat balasan mengikuti kampus ini.
+  schoolId          Int          @map("school_id")
+  majorId           Int          @map("major_id")
+  jenjang           StudentLevel
+  semester          Int
+  ipk               Decimal?     @db.Decimal(3, 2)
+  phone             String
+  cvFileId          Int?         @map("cv_file_id")
+  ktmFileId         Int?         @map("ktm_file_id")
+  transkripFileId   Int?         @map("transkrip_file_id")
+  portofolioUrl     String?      @map("portofolio_url")
+  // Pernyataan masih mahasiswa aktif (syarat melamar, keputusan klien 2026-11-11).
+  aktifDinyatakanAt DateTime     @map("aktif_dinyatakan_at") @db.Timestamptz(6)
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user      User   @relation(fields: [userId], references: [id])
+  school    School @relation(fields: [schoolId], references: [id])
+  major     Major  @relation(fields: [majorId], references: [id])
+  cv        File?  @relation("ProfileCv", fields: [cvFileId], references: [id])
+  ktm       File?  @relation("ProfileKtm", fields: [ktmFileId], references: [id])
+  transkrip File?  @relation("ProfileTranscript", fields: [transkripFileId], references: [id])
+
+  @@map("student_profiles")
+}
+
+// Isi lamaran mahasiswa mandiri di luar data siswa biasa: salinan profil saat melamar dan isian khusus lamaran.
+// Surat pengantar kampus (wajib) disimpan sebagai surat pengajuan di Application.
+model StudentApplicationDetail {
+  applicationStudentId Int            @id @map("application_student_id")
+  jenjang              StudentLevel
+  semester             Int
+  ipk                  Decimal?       @db.Decimal(3, 2)
+  cvFileId             Int            @map("cv_file_id")
+  ktmFileId            Int            @map("ktm_file_id")
+  transkripFileId      Int?           @map("transkrip_file_id")
+  portofolioUrl        String?        @map("portofolio_url")
+  jenisMagang          InternshipType @map("jenis_magang")
+  periodeMulai         DateTime       @map("periode_mulai") @db.Date
+  periodeSelesai       DateTime       @map("periode_selesai") @db.Date
+  motivasi             String?
+
+  applicationStudent ApplicationStudent @relation(fields: [applicationStudentId], references: [id])
+  cv                 File               @relation("ApplicationCv", fields: [cvFileId], references: [id])
+  ktm                File               @relation("ApplicationKtm", fields: [ktmFileId], references: [id])
+  transkrip          File?              @relation("ApplicationTranscript", fields: [transkripFileId], references: [id])
+
+  @@map("student_application_details")
 }
 
 model Interview {

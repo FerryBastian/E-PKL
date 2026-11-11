@@ -72,6 +72,26 @@ const routes = [
     component: () => import('../views/instansi/InstitutionView.vue'),
     meta: { layout: 'app', roles: ['pemohon'], title: 'Identitas instansi' },
   },
+  // Akun Google baru memilih jalurnya dulu (2026-11-11): instansi mengisi identitas instansi, mahasiswa mengisi profil.
+  {
+    path: '/jenis-akun',
+    name: 'jenis-akun',
+    component: () => import('../views/mahasiswa/AccountTypeView.vue'),
+    meta: { layout: 'app', roles: ['pemohon'], title: 'Pilih jenis akun' },
+  },
+  // Mahasiswa yang melamar sendiri: profil sekali isi dan daftar lamarannya.
+  {
+    path: '/profil-mahasiswa',
+    name: 'profil-mahasiswa',
+    component: () => import('../views/mahasiswa/StudentProfileView.vue'),
+    meta: { layout: 'app', roles: ['mahasiswa'], title: 'Profil mahasiswa' },
+  },
+  {
+    path: '/lamaran-saya',
+    name: 'lamaran-saya',
+    component: () => import('../views/mahasiswa/StudentApplicationsView.vue'),
+    meta: { layout: 'app', roles: ['mahasiswa'], title: 'Lamaran saya' },
+  },
   // Monitoring siswa instansi: absensi, izin, lost time, dan penilaian dari DBIS (dibaca saat dibuka, tidak disimpan).
   {
     path: '/monitoring-siswa',
@@ -94,13 +114,13 @@ const routes = [
     path: '/cari-lowongan',
     name: 'lowongan-siswa',
     component: () => import('../views/public/QuotasView.vue'),
-    meta: { layout: 'app', roles: ['pemohon'], title: 'Pengajuan PKL', menu: 'pengajuan-saya' },
+    meta: { layout: 'app', roles: ['pemohon', 'mahasiswa'], title: 'Pengajuan PKL', titleFor: { mahasiswa: 'Cari lowongan' }, menu: 'pengajuan-saya' },
   },
   {
     path: '/cari-lowongan/:id(\\d+)',
     name: 'lowongan-siswa-detail',
     component: () => import('../views/public/QuotaDetailView.vue'),
-    meta: { layout: 'app', roles: ['pemohon'], title: 'Lowongan PKL', menu: 'pengajuan-saya', parent: 'lowongan-siswa', noTabBar: true },
+    meta: { layout: 'app', roles: ['pemohon', 'mahasiswa'], title: 'Lowongan PKL', menu: 'pengajuan-saya', parent: 'lowongan-siswa', noTabBar: true },
   },
   // Registrasi dan verifikasi akun sekolah sudah tidak ada: semua pemohon masuk dengan Google (instruksi bagian 4).
   // Tautan lama dari email diarahkan ke halaman masuk.
@@ -437,7 +457,7 @@ router.beforeEach(async (to) => {
   await auth.init();
   // Pemohon yang sudah masuk melihat lowongan di dalam aplikasi, bukan di halaman publik tanpa sidebar.
   // Pengalihan absensi hanya berlaku saat masih masuk, jadi tamu tetap diarahkan ke halaman masuk lebih dulu.
-  if (auth.hasRole('pemohon') && siswaRoutes[to.name]) {
+  if (auth.hasRole('pemohon', 'mahasiswa') && siswaRoutes[to.name]) {
     // Perusahaan dari alamat portal menjadi saringan di tab Lowongan aplikasi.
     const { perusahaan, ...params } = to.params;
     return { name: siswaRoutes[to.name], params, query: perusahaan ? { ...to.query, perusahaan } : to.query, hash: to.hash };
@@ -449,12 +469,18 @@ router.beforeEach(async (to) => {
     return to.meta.guestOnly && auth.isAuthenticated ? { name: 'beranda' } : true;
   }
   if (!auth.isAuthenticated) return { name: 'masuk', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } };
-  // Pemohon yang belum menautkan instansi diarahkan ke form identitas dulu, lalu kembali ke tujuan semula.
-  if (auth.hasRole('pemohon') && !auth.user.school && to.name !== 'identitas-instansi') {
-    return { name: 'identitas-instansi', query: to.name === 'beranda' ? {} : { redirect: to.fullPath } };
+  // Pemohon yang belum menautkan instansi memilih jenis akun dulu (instansi atau mahasiswa), lalu mengisi identitas
+  // instansi; setelah itu kembali ke tujuan semula.
+  if (auth.hasRole('pemohon') && !auth.user.school && !['identitas-instansi', 'jenis-akun'].includes(to.name)) {
+    return { name: 'jenis-akun', query: to.name === 'beranda' ? {} : { redirect: to.fullPath } };
   }
-  // Akun pemohon tidak punya antrean kerja; berandanya adalah daftar pengajuan instansinya.
+  // Mahasiswa mengisi profilnya dulu sebelum memakai halaman lain.
+  if (auth.hasRole('mahasiswa') && !auth.user.studentProfile && to.name !== 'profil-mahasiswa') {
+    return { name: 'profil-mahasiswa', query: to.name === 'beranda' ? {} : { redirect: to.fullPath } };
+  }
+  // Akun pemohon dan mahasiswa tidak punya antrean kerja; berandanya adalah daftar pengajuan atau lamarannya.
   if (to.name === 'beranda' && auth.hasRole('pemohon')) return { name: 'pengajuan-saya' };
+  if (to.name === 'beranda' && auth.hasRole('mahasiswa')) return { name: 'lamaran-saya' };
   // Staf membuka pendaftaran di atas Seleksi pelamar; alamat /pendaftaran/:id (tautan email) milik pemohon.
   if (to.name === 'pendaftaran-detail' && auth.hasRole('admin', 'hrd')) return { name: 'seleksi-pendaftaran', params: to.params };
   if (to.meta.roles && !auth.hasRole(...to.meta.roles)) return { name: 'tanpa-akses', query: { peran: to.meta.roles.join(',') } };
@@ -471,7 +497,8 @@ router.beforeResolve(() => {
 
 router.afterEach((to, from, failure) => {
   if (!failure) recordArrival(to, from);
-  document.title = to.meta.title ? `${to.meta.title} | E-PKL` : 'E-PKL';
+  const title = to.meta.titleFor?.[useAuthStore().user?.role] ?? to.meta.title;
+  document.title = title ? `${title} | E-PKL` : 'E-PKL';
 });
 
 export default router;

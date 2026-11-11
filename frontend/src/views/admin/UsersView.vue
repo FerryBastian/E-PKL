@@ -22,8 +22,8 @@ import { useToastStore } from '../../stores/toast';
 const auth = useAuthStore();
 const toast = useToastStore();
 const roleOptions = Object.entries(roleLabels).map(([value, label]) => ({ value, label }));
-// Akun pemohon dibuat lewat login Google atau pendaftaran, jadi admin hanya membuat akun staf (instruksi bagian 4).
-const staffRoleOptions = roleOptions.filter((option) => option.value !== 'pemohon');
+// Akun instansi dan mahasiswa dibuat lewat login Google, jadi admin hanya membuat akun staf (instruksi bagian 4).
+const staffRoleOptions = roleOptions.filter((option) => !['pemohon', 'mahasiswa'].includes(option.value));
 
 const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ role, search, page, limit, sort }) => listUsers({ role, search, page, limit, sort }),
@@ -56,7 +56,7 @@ const errors = ref({});
 const formError = ref('');
 const saving = ref(false);
 const isSelf = computed(() => editing.value?.id === auth.user.id);
-const isApplicant = computed(() => editing.value?.role === 'pemohon');
+const isApplicant = computed(() => ['pemohon', 'mahasiswa'].includes(editing.value?.role));
 
 function openCreate() {
   editing.value = null;
@@ -408,7 +408,7 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
           <BaseField
             v-slot="field"
             label="Peran"
-            :hint="isSelf ? 'Peran akun Anda sendiri tidak bisa diubah.' : isApplicant ? 'Peran akun pemohon tidak bisa diubah karena pengajuannya tertaut ke akun ini.' : ['hrd', 'divisi'].includes(form.role) && !editing ? `Akun ${form.role === 'hrd' ? 'HRD' : 'Divisi'} dibuat untuk ${auth.activeCompany?.namaSingkat ?? 'perusahaan aktif'}.` : ''"
+            :hint="isSelf ? 'Peran akun Anda sendiri tidak bisa diubah.' : isApplicant ? 'Peran akun instansi atau mahasiswa tidak bisa diubah karena pengajuannya tertaut ke akun ini.' : ['hrd', 'divisi'].includes(form.role) && !editing ? `Akun ${form.role === 'hrd' ? 'HRD' : 'Divisi'} dibuat untuk ${auth.activeCompany?.namaSingkat ?? 'perusahaan aktif'}.` : ''"
             :error="errors.role"
           >
             <SelectInput

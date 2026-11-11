@@ -8,6 +8,7 @@ import BaseButton from '../../components/BaseButton.vue';
 import CompanyTag from '../../components/CompanyTag.vue';
 import SeatMeter from '../../components/SeatMeter.vue';
 import SchoolApplicationDialog from '../../components/SchoolApplicationDialog.vue';
+import StudentApplicationDialog from '../../components/StudentApplicationDialog.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDateLong, formatPeriod } from '../../lib/format';
 import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
@@ -22,6 +23,11 @@ const company = useCompanyStore();
 const auth = useAuthStore();
 const router = useRouter();
 const applyOpen = ref(false);
+// Mahasiswa melamar sendiri bila lowongannya terbuka untuk mahasiswa (2026-11-11); siswa SMK/SMA tetap lewat instansinya.
+const isStudent = computed(() => auth.hasRole('mahasiswa'));
+const forStudents = computed(() => page.value.quota?.sasaran !== 'sekolah');
+const forSchools = computed(() => page.value.quota?.sasaran !== 'mahasiswa');
+const canApply = computed(() => auth.hasRole('pemohon') || (isStudent.value && forStudents.value));
 // Siswa membuka halaman ini di dalam layout aplikasi: judul halaman sudah ada di bilah atas dan tombol Kembali
 // sudah tersedia, jadi pembungkus dan tautan Semua lowongan versi publik tidak dipakai.
 const inApp = computed(() => route.meta.layout === 'app');
@@ -43,7 +49,7 @@ async function load() {
     // Tautan /daftar/:id milik siswa yang sudah masuk dialihkan ke sini dengan ?daftar=1 (router).
     if (route.query.daftar === '1') {
       router.replace({ query: {} });
-      if (auth.hasRole('pemohon')) applyOpen.value = true;
+      if (canApply.value) applyOpen.value = true;
     }
   } catch (error) {
     page.value = { state: error.status === 404 ? 'missing' : 'error', quota: null, division: null };
@@ -273,10 +279,33 @@ async function shareLink() {
             Cara mendaftar
           </h2>
           <p class="text-base text-teks-lembut">
-            Hanya sekolah atau kampus yang bisa mendaftar, bukan siswa langsung. Instansi tanpa MOU tetap bisa mendaftar; MOU diselesaikan bersama HRD sebelum peserta diterima.
+            {{ forStudents && forSchools
+              ? 'Siswa SMK/SMA didaftarkan sekolahnya. Mahasiswa aktif bisa melamar sendiri atau didaftarkan kampusnya.'
+              : forStudents ? 'Lowongan ini untuk mahasiswa. Mahasiswa aktif bisa melamar sendiri atau didaftarkan kampusnya.' : 'Lowongan ini untuk siswa SMK/SMA sederajat dan didaftarkan oleh sekolahnya.' }}
+            Instansi tanpa MOU tetap bisa mendaftar; MOU diselesaikan bersama HRD sebelum peserta diterima.
           </p>
+          <!-- Akun mahasiswa: lamar sendiri dengan profil, surat pengantar kampus, dan periode yang diinginkan. -->
+          <template v-if="isStudent">
+            <template v-if="forStudents">
+              <BaseButton
+                block
+                @click="applyOpen = true"
+              >
+                Lamar magang
+              </BaseButton>
+              <p class="text-sm text-teks-lembut">
+                CV dan KTM diambil dari profil Anda. Siapkan surat pengantar dari kampus.
+              </p>
+            </template>
+            <p
+              v-else
+              class="text-sm text-teks"
+            >
+              Mahasiswa tidak bisa melamar lowongan ini. Cari lowongan lain yang terbuka untuk mahasiswa.
+            </p>
+          </template>
           <!-- Akun instansi yang sudah masuk cukup satu tombol; formulirnya dialog di halaman ini. -->
-          <template v-if="auth.hasRole('pemohon')">
+          <template v-else-if="auth.hasRole('pemohon')">
             <BaseButton
               block
               @click="applyOpen = true"
@@ -295,8 +324,19 @@ async function shareLink() {
               Masuk sebagai instansi
             </RouterLink>
             <p class="text-sm text-teks-lembut">
-              Guru, BKK, atau bagian kerja sama masuk dengan Google, mengisi identitas instansi sekali, lalu mendaftarkan siswanya. Siswa cukup mengirim tautan lowongan ini ke sekolah atau kampusnya, lalu menerima tautan cek status dan form data diri lewat email.
+              Guru, BKK, atau bagian kerja sama masuk dengan Google, mengisi identitas instansi sekali, lalu mendaftarkan siswanya. Siswa SMK/SMA cukup mengirim tautan lowongan ini ke sekolahnya.
             </p>
+            <template v-if="forStudents">
+              <RouterLink
+                :to="{ name: 'masuk', query: { redirect: `/lowongan/${quota.id}?daftar=1` } }"
+                :class="buttonClasses('secondary', { block: true })"
+              >
+                Masuk sebagai mahasiswa
+              </RouterLink>
+              <p class="text-sm text-teks-lembut">
+                Mahasiswa aktif masuk dengan Google, mengisi profil dengan CV dan KTM, lalu melamar dengan surat pengantar dari kampus.
+              </p>
+            </template>
           </template>
           <RouterLink
             :to="{ name: 'beranda-publik', hash: '#alur' }"
@@ -338,23 +378,29 @@ async function shareLink() {
           Bagikan
         </BaseButton>
         <BaseButton
-          v-if="auth.hasRole('pemohon')"
+          v-if="canApply"
           class="min-w-0 flex-1 px-3"
           @click="applyOpen = true"
         >
-          Daftar PKL ini
+          {{ isStudent ? 'Lamar magang' : 'Daftar PKL ini' }}
         </BaseButton>
         <RouterLink
-          v-else
+          v-else-if="!auth.isAuthenticated"
           :to="{ name: 'masuk', query: { redirect: `/lowongan/${quota.id}?daftar=1` } }"
           :class="[buttonClasses('primary'), 'min-w-0 flex-1 px-3']"
         >
-          Masuk sebagai instansi
+          Masuk untuk mendaftar
         </RouterLink>
       </div>
     </template>
+    <StudentApplicationDialog
+      v-if="quota && isStudent"
+      v-model:open="applyOpen"
+      :quota="quota"
+      @saved="router.push({ name: 'lamaran-saya' })"
+    />
     <SchoolApplicationDialog
-      v-if="quota"
+      v-else-if="quota"
       v-model:open="applyOpen"
       :preset-quota="quota.id"
       @saved="router.push({ name: 'pengajuan-saya' })"

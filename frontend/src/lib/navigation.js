@@ -23,6 +23,8 @@ import UserFeedback from '@carbon/icons/es/user--feedback/20';
 import UserMultiple from '@carbon/icons/es/user--multiple/20';
 import Table from '@carbon/icons/es/table/20';
 import DocumentAdd from '@carbon/icons/es/document--add/20';
+import Search from '@carbon/icons/es/search/20';
+import UserProfile from '@carbon/icons/es/user--profile/20';
 
 // Menu sidebar per peran. Fitur yang belum dibangun tidak didaftarkan di sini (DESIGN.md bagian 5).
 export const menuItems = [
@@ -32,6 +34,10 @@ export const menuItems = [
   { to: { name: 'monitoring-siswa' }, label: 'Monitoring siswa', icon: Activity, roles: ['pemohon'] },
   { to: { name: 'identitas-instansi' }, label: 'Identitas instansi', icon: Education, roles: ['pemohon'] },
   { to: { name: 'pesan-hrd' }, label: 'Chat HRD', icon: Chat, roles: ['pemohon'] },
+  // Mahasiswa yang melamar sendiri (2026-11-11).
+  { to: { name: 'lamaran-saya' }, label: 'Lamaran saya', icon: DocumentAdd, roles: ['mahasiswa'] },
+  { to: { name: 'lowongan-siswa' }, label: 'Cari lowongan', icon: Search, roles: ['mahasiswa'] },
+  { to: { name: 'profil-mahasiswa' }, label: 'Profil', icon: UserProfile, roles: ['mahasiswa'] },
   { group: 'Rekrutmen', to: { name: 'kebutuhan' }, label: 'Kebutuhan PKL', icon: ListChecked, roles: ['admin', 'hrd', 'divisi'] },
   { group: 'Rekrutmen', to: { name: 'seleksi' }, label: 'Seleksi pelamar', icon: TaskApproved, roles: ['admin', 'hrd'] },
   // Master Data dibagi dua seperti sheet klien (2026-11-10): PKL Berjalan dan Data Diri PKL.
@@ -62,6 +68,7 @@ const TABS = {
   hrd: [['beranda', 'Beranda'], ['seleksi', 'Seleksi'], ['peserta', 'Peserta'], ['pesan-instansi', 'Pesan']],
   divisi: [['beranda', 'Beranda'], ['kebutuhan', 'Kebutuhan'], ['peserta-divisi', 'Peserta'], ['penilaian', 'Penilaian']],
   pemohon: [['pengajuan-saya', 'Pengajuan'], ['monitoring-siswa', 'Monitoring'], ['identitas-instansi', 'Instansi'], ['pesan-hrd', 'Chat']],
+  mahasiswa: [['lamaran-saya', 'Lamaran'], ['lowongan-siswa', 'Lowongan'], ['profil-mahasiswa', 'Profil']],
 };
 export function tabsFor(role) {
   const items = menuFor(role);
@@ -75,7 +82,9 @@ const GROUP_ICONS = { Rekrutmen: UserFollow, Peserta: Group, 'Mitra sekolah': Pa
 // state.fromMenu tersimpan di riwayat browser, jadi tombol Kembali tetap tepat saat pengguna mundur ke halaman ini (lib/back-navigation).
 export const menuLink = (item) => ({ ...item.to, state: { fromMenu: true } });
 // Halaman detail (mis. /sekolah/12) menandai menu induknya lewat meta.menu.
-export const isMenuActive = (item, route) => (route.meta.menu ?? route.name) === item.to.name;
+// Lowongan dipakai bersama akun instansi (menu Pengajuan PKL) dan mahasiswa (menu Cari lowongan sendiri), jadi nama rute
+// dan induknya juga dicocokkan.
+export const isMenuActive = (item, route) => [route.meta.menu ?? route.name, route.name, route.meta.parent].includes(item.to.name);
 export const chatMenus = ['pesan-hrd', 'pesan-instansi'];
 
 // Menu dikelompokkan per alur kerja; judul kelompok hanya dipakai bila menunya cukup banyak (HRD dan admin).

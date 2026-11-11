@@ -19,6 +19,8 @@ const fields = {
   workshopId: id.nullable().optional(),
   jumlah: z.coerce.number().int().min(1).max(500),
   jenis: z.enum(['rutin', 'tambahan']),
+  // Peserta yang dicari: SMK/SMA sederajat, mahasiswa, atau keduanya (bawaan database).
+  sasaran: z.enum(['sekolah', 'mahasiswa', 'semua']).optional(),
   periodeMulai: date.nullable().optional(),
   periodeSelesai: date.nullable().optional(),
   alasan: optionalText(2000),

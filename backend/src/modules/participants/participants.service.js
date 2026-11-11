@@ -264,9 +264,18 @@ export async function verifyDocument(id, type, { status, note }, user) {
   return get(id, user);
 }
 
+// Surat pernyataan bermaterai bersama orang tua dan guru pembimbing tidak wajib untuk mahasiswa (keputusan klien
+// 2026-11-11): isiannya tetap ada di form data diri, tetapi opsional bagi peserta dari universitas atau politeknik.
+const CAMPUS_TYPES = ['universitas', 'politeknik'];
+async function documentRules(participant) {
+  const { wajib, opsional } = await settings.get('participant_documents');
+  if (!CAMPUS_TYPES.includes(participant.school?.type) || !wajib.includes(STATEMENT)) return { wajib, opsional };
+  return { wajib: wajib.filter((type) => type !== STATEMENT), opsional: [...opsional.filter((type) => type !== STATEMENT), STATEMENT] };
+}
+
 // Syarat Data Lengkap: semua dokumen wajib terverifikasi, identitas, kontak, dan rekening terisi.
 export async function missingForComplete(participant) {
-  const { wajib } = await settings.get('participant_documents');
+  const { wajib } = await documentRules(participant);
   const missing = [];
   for (const field of ['tempatLahir', 'tanggalLahir', 'alamat', 'phone']) if (!participant[field]) missing.push(`data ${field}`);
   if (participant.isMinor && !participant.phoneWali) missing.push('nomor HP wali');
@@ -342,7 +351,7 @@ async function participantFromToken(rawToken, db = prisma) {
 
 export async function getForm(rawToken) {
   const { participant } = await participantFromToken(rawToken);
-  const docSettings = await settings.get('participant_documents');
+  const docSettings = await documentRules(participant);
   const documentTypes = [...docSettings.wajib.map((t) => ({ type: t, required: true })), ...docSettings.opsional.map((t) => ({ type: t, required: false }))];
   return {
     company: await companies.cardById(participant.companyId),
@@ -386,7 +395,7 @@ export async function submitForm(rawToken, body, uploads = {}) {
   if (isMinor && !body.phoneWali) details.push({ field: 'phoneWali', message: 'Peserta di bawah 18 tahun wajib mencantumkan nomor HP orang tua atau wali.' });
   if (isMinor && !body.persetujuanWali) details.push({ field: 'persetujuanWali', message: 'Peserta di bawah 18 tahun wajib menyatakan persetujuan orang tua atau wali.' });
 
-  const { wajib, opsional } = await settings.get('participant_documents');
+  const { wajib, opsional } = await documentRules(participant);
   const hasDocument = (type) => Boolean(uploads[type]) || participant.documents.some((d) => d.type === type && d.status !== 'ditolak');
   for (const type of wajib) {
     // Surat pernyataan boleh menyusul: penandatanganan bersama orang tua dan guru pembimbing bisa butuh beberapa hari.

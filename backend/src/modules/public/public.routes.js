@@ -17,6 +17,8 @@ const quotaQuery = z.object({
   search: z.string().trim().max(100).optional(),
   divisionId: z.coerce.number().int().positive().optional(),
   majorId: z.coerce.number().int().positive().optional(),
+  // Saring menurut sasaran kuota: `mahasiswa` = kuota mahasiswa dan semua, `sekolah` = kuota SMK/SMA dan semua.
+  sasaran: z.enum(['sekolah', 'mahasiswa']).optional(),
 });
 const idParams = z.object({ id: z.coerce.number().int().positive() });
 

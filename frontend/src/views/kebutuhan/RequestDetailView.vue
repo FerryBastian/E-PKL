@@ -14,7 +14,7 @@ import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatDateTime, formatPeriod } from '../../lib/format';
-import { requestSteps, requestTypeLabels } from '../../lib/status';
+import { audienceLabels, requestSteps, requestTypeLabels } from '../../lib/status';
 import { useQueryDialog } from '../../lib/use-query-dialog';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
@@ -319,6 +319,12 @@ async function confirmPublish() {
           </dt>
           <dd class="text-teks">
             {{ requestTypeLabels[request.jenis] }}
+          </dd>
+          <dt class="text-sm text-teks-lembut sm:pt-0.5">
+            Peserta yang dicari
+          </dt>
+          <dd class="text-teks">
+            {{ audienceLabels[request.sasaran] ?? audienceLabels.semua }}
           </dd>
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
             Periode PKL

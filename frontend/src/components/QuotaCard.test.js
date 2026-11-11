@@ -10,7 +10,7 @@ const quota = {
   jumlah: 3, sisa: 2, periodeMulai: '2026-12-01', periodeSelesai: '2027-03-01', batasPendaftaran: '2026-11-20',
 };
 const RouterLink = { props: ['to'], template: '<a :data-to="to.name"><slot /></a>' };
-const render = () => mount(QuotaCard, { props: { quota }, global: { stubs: { RouterLink } } });
+const render = (q = quota) => mount(QuotaCard, { props: { quota: q }, global: { stubs: { RouterLink } } });
 const actions = (wrapper) => wrapper.findAll('.border-t a, .border-t button');
 
 describe('QuotaCard', () => {
@@ -21,11 +21,23 @@ describe('QuotaCard', () => {
     expect(actions(render()).map((el) => el.text())).toEqual(['Lihat detail']);
   });
 
+  const as = (role) => auth.hasRole.mockImplementation((...roles) => roles.includes(role));
+
   it('instansi yang sudah masuk mendapat Daftar sebagai aksi utama', async () => {
-    auth.hasRole.mockReturnValue(true);
+    as('pemohon');
     const wrapper = render();
     expect(actions(wrapper).map((el) => el.text())).toEqual(['Daftar', 'Lihat detail']);
     await actions(wrapper)[0].trigger('click');
     expect(wrapper.emitted('apply')[0]).toEqual([quota]);
+  });
+
+  // Jalur mahasiswa (2026-11-11): tombol Lamar, dan sasaran kuota tampil bila bukan untuk semua.
+  it('mahasiswa mendapat Lamar; kuota bersasaran menyebut untuk siapa', async () => {
+    as('mahasiswa');
+    const wrapper = render({ ...quota, sasaran: 'mahasiswa' });
+    expect(actions(wrapper).map((el) => el.text())).toEqual(['Lamar', 'Lihat detail']);
+    expect(wrapper.find('dl').text()).toContain('Untuk Mahasiswa');
+    as('pemohon');
+    expect(render({ ...quota, sasaran: 'semua' }).text()).not.toContain('Untuk');
   });
 });

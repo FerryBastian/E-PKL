@@ -6,6 +6,8 @@ const profileInclude = {
   workshop: { select: { id: true, name: true } },
   school: { select: { id: true, name: true } },
   company: { select: { id: true, kode: true, nama: true, namaSingkat: true, tema: true } },
+  // Akun mahasiswa: profil sudah diisi atau belum (dipakai guard frontend), tanpa data pribadinya.
+  studentProfile: { select: { id: true } },
 };
 const listSelect = {
   id: true, name: true, email: true, phone: true, role: true, isActive: true, emailVerifiedAt: true, approvedAt: true, lastLoginAt: true, createdAt: true,
@@ -47,4 +49,5 @@ export const toProfile = (user) => ({
   workshop: user.workshop ?? null,
   school: user.school ?? null,
   company: user.company ?? null,
+  ...(user.role === 'mahasiswa' ? { studentProfile: Boolean(user.studentProfile) } : {}),
 });

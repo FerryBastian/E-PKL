@@ -24,7 +24,7 @@ export const countByRequests = async (requestIds, db = prisma) => {
 };
 
 const detailInclude = {
-  school: { select: { id: true, name: true } },
+  school: { select: { id: true, name: true, type: true } },
   major: { select: { id: true, name: true } },
   division: { select: { id: true, name: true } },
   workshop: { select: { id: true, name: true } },

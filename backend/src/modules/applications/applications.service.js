@@ -31,7 +31,12 @@ async function hrdContactSentence() {
 // Validasi instruksi 7.2 dan 7.3. Semua dicek sebelum nomor registrasi dibuat. MOU tidak lagi syarat mendaftar
 // (keputusan klien 2026-11-02): pengajuan dari instansi tanpa MOU aktif diterima, tetapi peserta baru bisa diterima
 // HRD setelah MOU aktif (applicants.accept).
-async function validateApplication({ requestId, schoolId, students }) {
+// Sasaran kuota (2026-11-11): sekolah SMK/SMA hanya ke kuota `sekolah` atau `semua`; kampus dan mahasiswa yang melamar
+// sendiri hanya ke kuota `mahasiswa` atau `semua`. Instansi berjenis lainnya tidak dibatasi.
+const AUDIENCE_BY_TYPE = { smk: 'sekolah', sma: 'sekolah', universitas: 'mahasiswa', politeknik: 'mahasiswa' };
+const AUDIENCE_LABEL = { sekolah: 'SMK/SMA sederajat', mahasiswa: 'mahasiswa' };
+
+export async function validateApplication({ requestId, schoolId, students, audience }) {
   const quota = await requests.findById(requestId);
   if (!quota || !['dibuka', 'terpenuhi'].includes(quota.status)) {
     throw new AppError('Kuota tidak ditemukan atau belum dibuka.', 409, 'QUOTA_CLOSED', [{ field: 'requestId', message: 'Pilih kuota yang sedang dibuka.' }]);
@@ -44,6 +49,10 @@ async function validateApplication({ requestId, schoolId, students }) {
   }
   const school = await schools.findActiveById(schoolId);
   if (!school) throw new AppError('Instansi akun ini tidak ditemukan. Lengkapi identitas instansi dulu.', 409, 'INSTITUTION_REQUIRED');
+  const pelamar = audience ?? AUDIENCE_BY_TYPE[school.type];
+  if (pelamar && quota.sasaran !== 'semua' && quota.sasaran !== pelamar) {
+    throw new AppError(`Kuota ini hanya untuk ${AUDIENCE_LABEL[quota.sasaran]}.`, 409, 'AUDIENCE_MISMATCH', [{ field: 'requestId', message: `Kuota ini hanya untuk ${AUDIENCE_LABEL[quota.sasaran]}. Pilih kuota lain.` }]);
+  }
 
   const details = [];
   const allowedMajors = new Set(quota.majors.map((m) => m.id));
@@ -68,7 +77,8 @@ async function validateApplication({ requestId, schoolId, students }) {
 
 // Pengajuan menjadi milik perusahaan pemilik lowongannya (docs/multi-perusahaan.md). Akun instansi tidak punya perusahaan
 // aktif, jadi pengajuan dan notifikasinya dijalankan di dalam konteks perusahaan lowongan itu.
-async function createInTransaction({ quota, school, source, user, contact, students, suratFileId }) {
+// `afterCreate(tx, application)` menyimpan data tambahan di transaksi yang sama (mis. detail lamaran mahasiswa).
+export async function createInTransaction({ quota, school, source, user, contact, students, suratFileId, afterCreate }) {
   const ttlDays = await settings.get('status_link_ttl_days');
   const { companyId } = await prisma.placementRequest.findUniqueOrThrow({ where: { id: quota.id }, select: { companyId: true } });
   return runWithCompany(companyId, () => prisma.$transaction(async (tx) => {
@@ -86,9 +96,11 @@ async function createInTransaction({ quota, school, source, user, contact, stude
       students: students.map((s, i) => ({ ...s, noRegistrasiPeserta: `${noRegistrasi}-${String(i + 1).padStart(2, '0')}` })),
     }, tx);
 
-    // Setiap siswa mendapat tautan cek status sendiri; token hanya disimpan sebagai hash.
+    // Setiap siswa mendapat tautan cek status sendiri; token hanya disimpan sebagai hash. Mahasiswa yang melamar sendiri
+    // memantau lamarannya dari akunnya, jadi tidak perlu tautan status terpisah.
+    const mandiri = source === 'siswa';
     const links = new Map();
-    for (const student of application.students) {
+    for (const student of mandiri ? [] : application.students) {
       const token = generateToken();
       await authRepository.createSecureToken({
         tokenHash: hashToken(token), purpose: 'status_pengajuan', subjectType: 'application_student', subjectId: student.id,
@@ -100,15 +112,17 @@ async function createInTransaction({ quota, school, source, user, contact, stude
     const penempatan = [quota.division.name, quota.workshop?.name].filter(Boolean).join(', ');
     const periode = `${formatDate(quota.periodeMulai)} sampai ${formatDate(quota.periodeSelesai)}`;
     const daftar = application.students.map((s) => `- ${s.nama} (${s.noRegistrasiPeserta})`).join('\n');
-    const pantau = `Pantau status setiap siswa di menu Pengajuan PKL setelah masuk ke E-PKL:\n${env.appBaseUrl}/pendaftaran/${application.id}\n\nSetiap siswa juga menerima tautan cek status di emailnya masing-masing.`;
+    const pantau = mandiri
+      ? `Pantau status lamaran Anda di menu Lamaran saya setelah masuk ke E-PKL:\n${env.appBaseUrl}/lamaran-saya`
+      : `Pantau status setiap siswa di menu Pengajuan PKL setelah masuk ke E-PKL:\n${env.appBaseUrl}/pendaftaran/${application.id}\n\nSetiap siswa juga menerima tautan cek status di emailnya masing-masing.`;
     await notifications.enqueue(tx, {
       recipient: contact.email,
-      template: 'bukti-pendaftaran',
+      template: mandiri ? 'bukti-lamaran' : 'bukti-pendaftaran',
       data: { name: contact.name, noRegistrasi, sekolah: school.name, penempatan, periode, daftar, pantau },
       relatedType: 'application',
       relatedId: application.id,
     });
-    for (const student of application.students) {
+    for (const student of mandiri ? [] : application.students) {
       await notifications.enqueue(tx, {
         recipient: student.email,
         template: 'tautan-status',
@@ -122,6 +136,7 @@ async function createInTransaction({ quota, school, source, user, contact, stude
       entity: 'applications', entityId: application.id, action: 'create',
       newValue: { noRegistrasi, requestId: quota.id, schoolId: school.id, source, students: application.students.length }, userId: user?.id ?? null,
     });
+    if (afterCreate) await afterCreate(tx, application);
     return application.id;
   }));
 }
@@ -143,7 +158,8 @@ export async function createBySchool(body, user) {
 
 // Pemohon melihat semua pengajuan instansinya, termasuk yang dikirim akun lain dari instansi yang sama; admin dan HRD
 // melihat semua.
-const scope = (user) => (user.role === 'pemohon' ? { schoolId: user.schoolId ?? -1 } : {});
+// Lamaran mahasiswa yang melamar sendiri (berisi CV dan dokumen pribadi) tidak tampil di akun kampusnya.
+const scope = (user) => (user.role === 'pemohon' ? { schoolId: user.schoolId ?? -1, source: 'sekolah' } : {});
 
 export async function list(query, user) {
   const where = { ...scope(user) };
@@ -161,7 +177,7 @@ export async function list(query, user) {
 
 export async function get(id, user) {
   const application = await repository.findById(id);
-  if (!application || (user.role === 'pemohon' && application.schoolId !== user.schoolId)) {
+  if (!application || (user.role === 'pemohon' && (application.schoolId !== user.schoolId || application.source !== 'sekolah'))) {
     throw new AppError('Pengajuan tidak ditemukan.', 404, 'NOT_FOUND');
   }
   return application;

@@ -104,7 +104,7 @@ export async function me(userId, actor = null, activeCompany = null) {
 
 // Akun demo: daftar akun yang bisa dipakai superadmin, dikelompokkan per peran. Akun pemohon baru masuk daftar setelah
 // emailnya terverifikasi (kata sandi dibuat atau login Google), supaya pendaftar yang belum aktif tidak memenuhi daftar.
-const needsVerifiedEmail = ['pemohon'];
+const needsVerifiedEmail = ['pemohon', 'mahasiswa'];
 const canBeUsed = (user) => user.isActive && user.approvedAt && (!needsVerifiedEmail.includes(user.role) || user.emailVerifiedAt);
 const forbiddenSwitch = () => new AppError('Peralihan akun hanya untuk akun superadmin demo.', 403, 'FORBIDDEN');
 
@@ -164,12 +164,13 @@ export async function forgotPassword(email) {
   await prisma.$transaction((tx) => sendPasswordLink(tx, user, { template: 'atur-ulang-kata-sandi', ttlMinutes }));
 }
 
-// Masuk dengan Google hanya untuk pemohon; staf tetap memakai email dan kata sandi (instruksi bagian 4).
-// Email Google yang belum terdaftar dibuatkan akun pemohon. Google sudah memverifikasi email, jadi akun ditandai terverifikasi.
+// Masuk dengan Google hanya untuk pemohon (instansi) dan mahasiswa; staf tetap memakai email dan kata sandi (instruksi
+// bagian 4). Email Google yang belum terdaftar dibuatkan akun pemohon; pemiliknya bisa memilih menjadi mahasiswa sebelum
+// mengisi identitas instansi (modul students). Google sudah memverifikasi email, jadi akun ditandai terverifikasi.
 // Hasil null: akun belum disetujui (tidak terjadi pada pemohon, tetapi tetap dijaga).
 export async function loginWithGoogle({ email, name }, meta) {
   const existing = await users.findByEmail(email);
-  if (existing && existing.role !== 'pemohon') {
+  if (existing && !['pemohon', 'mahasiswa'].includes(existing.role)) {
     throw new AppError('Akun staf masuk dengan email dan kata sandi.', 403, 'GOOGLE_NOT_ALLOWED');
   }
   if (existing && !existing.isActive) throw new AppError('Akun ini nonaktif. Hubungi HRD.', 403, 'ACCOUNT_INACTIVE');

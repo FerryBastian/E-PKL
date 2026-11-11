@@ -24,7 +24,8 @@ const auth = useAuthStore();
 const inbox = useChatInboxStore();
 const sidebar = useSidebarStore();
 useChatNotifications();
-const title = computed(() => route.meta.title || 'E-PKL');
+// `titleFor` menggantikan judul untuk peran tertentu (mis. lowongan untuk mahasiswa bukan bagian Pengajuan PKL instansi).
+const title = computed(() => route.meta.titleFor?.[auth.user?.role] || route.meta.title || 'E-PKL');
 const showBack = computed(() => showsBack(route, auth.user?.role, arrivedFromPage.value));
 // Mulai 1024px daftar dan chat tampil berdampingan, jadi chat yang dibuka dari daftarnya tidak perlu kembali ke mana pun.
 const backOnNarrowOnly = computed(() => route.name === 'pesan-instansi-detail' && !arrivedFromPage.value);

@@ -3647,6 +3647,9 @@
                       "dokumen_peserta",
                       "surat",
                       "sertifikat",
+                      "cv",
+                      "ktm",
+                      "transkrip",
                       "lainnya"
                     ]
                   },
@@ -5999,6 +6002,592 @@
         },
         "x-roles": [
           "pemohon"
+        ]
+      }
+    },
+    "/api/v1/my/mahasiswa/akun": {
+      "post": {
+        "tags": [
+          "my/mahasiswa"
+        ],
+        "operationId": "postMyMahasiswaAkun",
+        "description": "Perlu login. Peran: pemohon.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jenis": {
+                    "type": "string",
+                    "const": "mahasiswa"
+                  }
+                },
+                "required": [
+                  "jenis"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "pemohon"
+        ]
+      }
+    },
+    "/api/v1/my/mahasiswa/kampus/detail": {
+      "get": {
+        "tags": [
+          "my/mahasiswa"
+        ],
+        "operationId": "getMyMahasiswaKampusDetail",
+        "description": "Perlu login. Peran: mahasiswa.\n\nRate limit: 60 permintaan per menit per alamat IP.",
+        "parameters": [
+          {
+            "name": "jenis",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sekolah",
+                "kampus"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "mahasiswa"
+        ]
+      }
+    },
+    "/api/v1/my/mahasiswa/kampus/search": {
+      "get": {
+        "tags": [
+          "my/mahasiswa"
+        ],
+        "operationId": "getMyMahasiswaKampusSearch",
+        "description": "Perlu login. Peran: mahasiswa.\n\nRate limit: 60 permintaan per menit per alamat IP.",
+        "parameters": [
+          {
+            "name": "jenis",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sekolah",
+                "kampus"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 100
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "mahasiswa"
+        ]
+      }
+    },
+    "/api/v1/my/mahasiswa/lamaran": {
+      "get": {
+        "tags": [
+          "my/mahasiswa"
+        ],
+        "operationId": "getMyMahasiswaLamaran",
+        "description": "Perlu login. Peran: mahasiswa.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "mahasiswa"
+        ]
+      },
+      "post": {
+        "tags": [
+          "my/mahasiswa"
+        ],
+        "operationId": "postMyMahasiswaLamaran",
+        "description": "Perlu login. Peran: mahasiswa.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "requestId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "suratPengantarFileId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "jenisMagang": {
+                    "type": "string",
+                    "enum": [
+                      "wajib_kurikulum",
+                      "mbkm",
+                      "mandiri"
+                    ]
+                  },
+                  "periodeMulai": {
+                    "type": "string"
+                  },
+                  "periodeSelesai": {
+                    "type": "string"
+                  },
+                  "motivasi": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "requestId",
+                  "suratPengantarFileId",
+                  "jenisMagang",
+                  "periodeMulai",
+                  "periodeSelesai"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "mahasiswa"
+        ]
+      }
+    },
+    "/api/v1/my/mahasiswa/lamaran/{id}/sertifikat": {
+      "get": {
+        "tags": [
+          "my/mahasiswa"
+        ],
+        "operationId": "getMyMahasiswaLamaran/IdSertifikat",
+        "description": "Perlu login. Peran: mahasiswa.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "mahasiswa"
+        ]
+      }
+    },
+    "/api/v1/my/mahasiswa/profil": {
+      "get": {
+        "tags": [
+          "my/mahasiswa"
+        ],
+        "operationId": "getMyMahasiswaProfil",
+        "description": "Perlu login. Peran: mahasiswa.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "mahasiswa"
+        ]
+      },
+      "put": {
+        "tags": [
+          "my/mahasiswa"
+        ],
+        "operationId": "putMyMahasiswaProfil",
+        "description": "Perlu login. Peran: mahasiswa.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nama": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 120
+                  },
+                  "nim": {
+                    "type": "string",
+                    "pattern": "^[0-9A-Za-z./-]{4,30}$"
+                  },
+                  "kampus": {
+                    "type": "object",
+                    "properties": {
+                      "npsn": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 40,
+                            "pattern": "^\\d{8}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "kampusId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 40,
+                            "pattern": "^[\\w-]+$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "universitas",
+                          "politeknik",
+                          "lainnya"
+                        ]
+                      },
+                      "address": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      "city": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "province": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "type",
+                      "address",
+                      "city",
+                      "province"
+                    ]
+                  },
+                  "majorId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "jenjang": {
+                    "type": "string",
+                    "enum": [
+                      "d3",
+                      "d4",
+                      "s1",
+                      "s2"
+                    ]
+                  },
+                  "semester": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 14
+                  },
+                  "ipk": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 4
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 20,
+                    "pattern": "^[0-9+\\-\\s]+$"
+                  },
+                  "cvFileId": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ktmFileId": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "transkripFileId": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "portofolioUrl": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300,
+                        "format": "uri"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "mahasiswaAktif": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "nama",
+                  "nim",
+                  "kampus",
+                  "majorId",
+                  "jenjang",
+                  "semester",
+                  "ipk",
+                  "phone",
+                  "mahasiswaAktif"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "mahasiswa"
         ]
       }
     },
@@ -10089,6 +10678,18 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             }
+          },
+          {
+            "name": "sasaran",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sekolah",
+                "mahasiswa"
+              ]
+            }
           }
         ],
         "security": [],
@@ -10411,6 +11012,14 @@
                       "tambahan"
                     ]
                   },
+                  "sasaran": {
+                    "type": "string",
+                    "enum": [
+                      "sekolah",
+                      "mahasiswa",
+                      "semua"
+                    ]
+                  },
                   "periodeMulai": {
                     "type": [
                       "string",
@@ -10600,6 +11209,14 @@
                     "enum": [
                       "rutin",
                       "tambahan"
+                    ]
+                  },
+                  "sasaran": {
+                    "type": "string",
+                    "enum": [
+                      "sekolah",
+                      "mahasiswa",
+                      "semua"
                     ]
                   },
                   "periodeMulai": {
@@ -11723,7 +12340,8 @@
                 "admin",
                 "hrd",
                 "divisi",
-                "pemohon"
+                "pemohon",
+                "mahasiswa"
               ]
             }
           },

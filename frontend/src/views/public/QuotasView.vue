@@ -10,6 +10,7 @@ import ListToolbar from '../../components/ListToolbar.vue';
 import CompanyFilter from '../../components/CompanyFilter.vue';
 import QuotaCard from '../../components/QuotaCard.vue';
 import SchoolApplicationDialog from '../../components/SchoolApplicationDialog.vue';
+import StudentApplicationDialog from '../../components/StudentApplicationDialog.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import { formatNumber } from '../../lib/format';
@@ -22,11 +23,15 @@ import { useAuthStore } from '../../stores/auth';
 const route = useRoute();
 const router = useRouter();
 const inApp = computed(() => route.meta.layout === 'app');
+const auth = useAuthStore();
+// Mahasiswa yang melamar sendiri hanya melihat lowongan yang terbuka untuk mahasiswa (2026-11-11).
+const isStudent = computed(() => auth.hasRole('mahasiswa'));
 const { filters, perPage, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
-  ({ perusahaan, majorId, divisionId, search, page, limit }) => listQuotas({ perusahaan, majorId, divisionId, search, page, limit }),
+  ({ perusahaan, majorId, divisionId, search, page, limit }) => listQuotas({
+    perusahaan, majorId, divisionId, search, page, limit, sasaran: isStudent.value ? 'mahasiswa' : undefined,
+  }),
   { params: { perusahaan: 'perusahaan', majorId: 'jurusan', divisionId: 'divisi', search: 'cari' }, limit: 12 },
 );
-const auth = useAuthStore();
 // Lowongan semua perusahaan tampil bersama dan bisa disaring per perusahaan (docs/multi-perusahaan.md), baik di portal
 // publik maupun di tab Lowongan akun instansi. Tautan "Lihat lowongan" di bagian Perusahaan beranda membuka halaman ini
 // dengan ?perusahaan=.
@@ -70,7 +75,7 @@ const activeFilters = computed(() => [
     :class="inApp ? '' : 'mx-auto w-full max-w-6xl px-4 py-8 max-md:pt-3 md:px-6 lg:px-8 lg:py-12'"
   >
     <ApplicationTabs
-      v-if="inApp"
+      v-if="inApp && !isStudent"
       current="lowongan-siswa"
     />
     <header
@@ -210,7 +215,14 @@ const activeFilters = computed(() => [
         </div>
       </template>
     </section>
+    <StudentApplicationDialog
+      v-if="isStudent && applying.quota"
+      v-model:open="applying.open"
+      :quota="applying.quota"
+      @saved="router.push({ name: 'lamaran-saya' })"
+    />
     <SchoolApplicationDialog
+      v-else-if="!isStudent"
       v-model:open="applying.open"
       :preset-quota="applying.quota?.id ?? null"
       @saved="router.push({ name: 'pengajuan-saya' })"

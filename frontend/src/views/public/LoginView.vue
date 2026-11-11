@@ -29,7 +29,7 @@ const notice = computed(() => {
 const googleNotices = {
   'google-staf': { tone: 'info', text: 'Akun Admin, HRD, dan Divisi masuk dengan email dan kata sandi, bukan Google.' },
   'google-menunggu': { tone: 'info', text: 'Akun ini belum bisa dipakai. Hubungi HRD.' },
-  'google-nonaktif': { tone: 'bahaya', text: 'Akun dengan email ini nonaktif. Siswa tidak perlu masuk: status dan form data diri dikirim lewat email. Perwakilan instansi silakan hubungi HRD.' },
+  'google-nonaktif': { tone: 'bahaya', text: 'Akun dengan email ini nonaktif. Siswa SMK/SMA tidak perlu masuk: status dan form data diri dikirim lewat email. Perwakilan instansi dan mahasiswa silakan hubungi HRD.' },
   'google-batal': { tone: 'info', text: 'Masuk dengan Google dibatalkan.' },
   'google-gagal': { tone: 'bahaya', text: 'Masuk dengan Google gagal. Coba lagi, atau masuk dengan email dan kata sandi.' },
   'google-belum-aktif': { tone: 'info', text: 'Masuk dengan Google belum tersedia. Masuk dengan email dan kata sandi.' },
@@ -175,6 +175,9 @@ async function submit() {
           </svg>
           Masuk dengan Google
         </a>
+        <p class="text-sm text-teks-lembut">
+          Untuk perwakilan sekolah atau kampus, dan mahasiswa yang melamar magang sendiri.
+        </p>
       </template>
     </div>
   </div>

@@ -30,6 +30,31 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-11: Jalur mahasiswa melamar sendiri dan sasaran kuota
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** keputusan klien: pendaftaran lewat instansi khusus siswa SMK/SMA sederajat. Mahasiswa aktif boleh melamar sendiri dengan CV dan dokumen magang kampus pada umumnya; MOU tetap diurus kampus. Jawaban klien: surat pengantar kampus wajib; kampus tetap boleh mendaftarkan mahasiswanya; kampus tanpa MOU dihubungi HRD; surat pernyataan untuk mahasiswa opsional tetapi isiannya tetap ada; hanya mahasiswa aktif.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261111100000_jalur_mahasiswa/migration.sql`: peran `mahasiswa`; enum `request_audience`, `student_level`, `internship_type`; kolom `placement_requests.sasaran` (bawaan `semua`); tabel `student_profiles` dan `student_application_details`.
+- `backend/src/modules/students/` (baru): pilih jenis akun mahasiswa, profil (kampus lewat `resolveSchool` tanpa menjadikan mahasiswa kontak kampus), pencarian kampus, lamaran (validasi kuota bersama, detail lamaran di transaksi yang sama), daftar lamaran, unduh sertifikat. `backend/src/routes.js`: dipasang di `/my/mahasiswa`.
+- `backend/src/modules/institutions/institutions.service.js`: logika cari-atau-buat instansi dipisah menjadi `resolveSchool`.
+- `backend/src/modules/applications/applications.service.js`: aturan sasaran kuota (`AUDIENCE_MISMATCH`), `createInTransaction` diekspor dengan kait `afterCreate`, lamaran mandiri tanpa tautan status terpisah dan memakai email `bukti-lamaran` (template baru), akun instansi tidak melihat lamaran mandiri.
+- `applicants.repository.js`: detail pelamar membawa `studentDetail`. `files.schema.js`, `files.service.js`: kategori `cv`, `ktm`, `transkrip`; HRD membuka berkas lamaran perusahaannya saja.
+- `participants.service.js`, `participants.repository.js`: surat pernyataan opsional untuk peserta universitas dan politeknik.
+- `requests.schema.js`, `public.routes.js`, `public.service.js`: isian `sasaran` dan saringan `sasaran` di portal.
+- `auth.service.js`, `users.*`: login Google dan daftar akun untuk peran mahasiswa; `/auth/me` memuat `studentProfile`.
+- `backend/tests/students.test.js` (baru), `backend/tests/requests.test.js`: akun, profil, lamaran, sasaran, akses berkas, surat pernyataan.
+- Frontend baru: `api/students.js`, `components/InstitutionNameInput.vue`, `components/StudentApplicationDialog.vue`, `views/mahasiswa/AccountTypeView.vue`, `StudentProfileView.vue`, `StudentApplicationsView.vue`, `lib/provinces.js` (dipindah dari Identitas instansi), test `StudentFlow.test.js`.
+- Frontend diubah: `router/index.js` (rute dan guard jenis akun serta profil mahasiswa), `lib/navigation.js` (menu mahasiswa, menu aktif mencocokkan nama rute), `layouts/AppLayout.vue` (`meta.titleFor`), `QuotasView.vue`, `QuotaDetailView.vue`, `QuotaCard.vue` (dan test-nya), `RequestFormDialog.vue`, `RequestDetailView.vue` (Peserta yang dicari), `ApplicantDetailView.vue` (isian lamaran mahasiswa), `LoginView.vue`, `RoleSwitcher.vue`, `UsersView.vue`, `InstitutionView.vue`, `lib/status.js`.
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/api.md`, `docs/openapi.json` (dibuat ulang), `docs/DESIGN.md`.
+
+**Verifikasi:** `npx prisma migrate deploy` ke DB dev berhasil. Backend `npx eslint src tests` bersih, `npx vitest run`: 354 lulus (34 berkas). Frontend `npx eslint src` bersih, `npx vitest run`: 410 lulus (58 berkas). Di browser lewat backend uji terpisah (tanpa job, tanpa API Indonesia, tanpa GOWA) dengan akun uji sementara: masuk diarahkan ke Pilih jenis akun, Lanjut sebagai mahasiswa membuka Profil, profil tersimpan dengan kampus yang sudah ada, Cari lowongan menampilkan 10 lowongan dengan tombol Lamar, dialog lamar mengirim lamaran REG-2026-0015, Lamaran saya menampilkan peringatan MOU kampus, dan HRD melihat studi, jenis magang, periode, CV, dan KTM di detail pelamar; 375px tanpa gulir samping. Email bukti lamaran uji dihapus dari antrean sebelum terkirim, lalu akun, profil, lamaran, berkas, dan audit uji dihapus dari DB dev.
+
+**Catatan:** nomor registrasi REG-2026-0015 terpakai oleh lamaran uji. Server backend dev yang sedang berjalan perlu dijalankan ulang (Prisma Client dan rute baru). Pencarian kampus di halaman Identitas instansi dan profil mahasiswa masih dua salinan pola yang sama; `InstitutionNameInput` baru dipakai di profil mahasiswa. Surat balasan untuk lamaran mandiri dikirim ke mahasiswa (kontak pengajuan); tembusan ke kampus belum ada.
+
 ## 2026-11-11: Kuota final tidak melebihi usulan dan HRD bisa menutup pendaftaran
 
 **Ruang lingkup:** backend | frontend | docs

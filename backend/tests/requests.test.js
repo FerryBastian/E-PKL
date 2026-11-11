@@ -268,7 +268,7 @@ describe('portal publik kuota', () => {
     expect(res.body.data).toHaveLength(1);
     const quota = res.body.data[0];
     expect(Object.keys(quota).sort()).toEqual([
-      'batasPendaftaran', 'company', 'division', 'id', 'jumlah', 'majors', 'periodeMulai', 'periodeSelesai', 'persyaratan', 'sisa', 'workshop',
+      'batasPendaftaran', 'company', 'division', 'id', 'jumlah', 'majors', 'periodeMulai', 'periodeSelesai', 'persyaratan', 'sasaran', 'sisa', 'workshop',
     ]);
     expect(quota).toMatchObject({ id: open, division: { name: 'Produksi' }, workshop: { name: 'WS Perakitan' }, jumlah: 3, sisa: 3 });
     expect(JSON.stringify(res.body)).not.toMatch(/REQ-|alasan|pic|Pengganti peserta/);

@@ -25,6 +25,7 @@ import companiesRoutes from './modules/companies/companies.routes.js';
 import studentMonitoringRoutes from './modules/student-monitoring/student-monitoring.routes.js';
 import { institutionMessagesRouter, staffMessagesRouter } from './modules/messages/messages.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
+import studentsRoutes from './modules/students/students.routes.js';
 
 const router = Router();
 // Daftar mount juga dibaca scripts/openapi.js untuk menyusun dokumentasi API.
@@ -63,6 +64,7 @@ export const mounts = [
   // Harus sebelum '/my' supaya tidak tertangkap router identitas instansi.
   ['/my/students', studentMonitoringRoutes],
   ['/my/messages', institutionMessagesRouter],
+  ['/my/mahasiswa', studentsRoutes],
   ['/my', institutionsRoutes],
 ];
 for (const [path, mounted] of mounts) router.use(path, mounted);

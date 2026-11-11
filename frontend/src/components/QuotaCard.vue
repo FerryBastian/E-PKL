@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { formatDate, formatPeriod } from '../lib/format';
 import { closingSoon, dueLabel } from '../lib/public-quota';
+import { audienceLabels } from '../lib/status';
 import { useAuthStore } from '../stores/auth';
 import BaseButton from './BaseButton.vue';
 import CompanyTag from './CompanyTag.vue';
@@ -16,9 +17,11 @@ const props = defineProps({
 // Akun instansi yang sudah masuk mendaftar lewat dialog di halaman pemakai kartu ini.
 defineEmits(['apply']);
 const soon = computed(() => closingSoon(props.quota.batasPendaftaran));
-// Hanya instansi yang mendaftar; pengunjung membuka detail lowongan yang berisi ajakan masuk sebagai instansi.
+// Instansi mendaftarkan siswanya dan mahasiswa melamar sendiri (2026-11-11); pengunjung membuka detail lowongan yang berisi
+// ajakan masuk.
 const auth = useAuthStore();
-const isInstitution = computed(() => auth.hasRole('pemohon'));
+const isInstitution = computed(() => auth.hasRole('pemohon', 'mahasiswa'));
+const isStudent = computed(() => auth.hasRole('mahasiswa'));
 const detailRoute = computed(() => (isInstitution.value
   ? { name: 'lowongan-siswa-detail', params: { id: props.quota.id } }
   : { name: 'lowongan-detail', params: { id: props.quota.id } }));
@@ -74,6 +77,12 @@ const detailRoute = computed(() => (isInstitution.value
             class="rounded-sm bg-permukaan-2 px-2 py-0.5 font-medium text-teks-lembut"
           >{{ m.name }}</span>
         </dd>
+        <template v-if="quota.sasaran && quota.sasaran !== 'semua'">
+          <dt class="text-teks-lembut">
+            Untuk
+          </dt>
+          <dd>{{ audienceLabels[quota.sasaran] }}</dd>
+        </template>
         <dt class="text-teks-lembut">
           Periode
         </dt>
@@ -98,7 +107,7 @@ const detailRoute = computed(() => (isInstitution.value
         class="max-md:flex-1"
         @click="$emit('apply', quota)"
       >
-        Daftar
+        {{ isStudent ? 'Lamar' : 'Daftar' }}
       </BaseButton>
       <RouterLink
         :to="detailRoute"

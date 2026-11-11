@@ -18,7 +18,7 @@ import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatDateTime, formatPeriod, formatTime } from '../../lib/format';
-import { applicantSteps, sourceLabels } from '../../lib/status';
+import { applicantSteps, internshipTypeLabels, levelLabels, sourceLabels } from '../../lib/status';
 import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
 
@@ -446,7 +446,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
                 {{ a.application.contactName }}, {{ a.application.contactEmail }}
               </dd>
               <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Surat pengajuan
+                {{ a.studentDetail ? 'Surat pengantar kampus' : 'Surat pengajuan' }}
               </dt>
               <dd>
                 <button
@@ -458,6 +458,63 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
                   {{ a.application.surat.originalName }}
                 </button>
               </dd>
+              <!-- Lamaran mahasiswa yang melamar sendiri (2026-11-11): data studi, periode yang diminta, dan berkasnya. -->
+              <template v-if="a.studentDetail">
+                <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                  Studi
+                </dt>
+                <dd class="text-teks">
+                  {{ levelLabels[a.studentDetail.jenjang] }}, semester {{ a.studentDetail.semester }}{{ a.studentDetail.ipk !== null ? `, IPK ${a.studentDetail.ipk.toFixed(2)}` : '' }}
+                </dd>
+                <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                  Jenis magang
+                </dt>
+                <dd class="text-teks">
+                  {{ internshipTypeLabels[a.studentDetail.jenisMagang] }}
+                </dd>
+                <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                  Periode diminta
+                </dt>
+                <dd class="tabular-nums text-teks">
+                  {{ formatPeriod(a.studentDetail.periodeMulai, a.studentDetail.periodeSelesai) }}
+                </dd>
+                <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                  Berkas
+                </dt>
+                <dd class="flex flex-col items-start">
+                  <button
+                    v-for="doc in [['CV', a.studentDetail.cv], ['KTM', a.studentDetail.ktm], ['Transkrip', a.studentDetail.transkrip]].filter(([, file]) => file)"
+                    :key="doc[0]"
+                    type="button"
+                    class="inline-flex min-h-11 items-center gap-1.5 text-left text-tautan underline-offset-2 hover:underline md:min-h-0"
+                    @click="files.openFile(doc[1])"
+                  >
+                    <AppIcon :icon="View" />
+                    {{ doc[0] }}: {{ doc[1].originalName }}
+                  </button>
+                </dd>
+                <template v-if="a.studentDetail.portofolioUrl">
+                  <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                    Portofolio
+                  </dt>
+                  <dd class="break-all">
+                    <a
+                      :href="a.studentDetail.portofolioUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-tautan underline-offset-2 hover:underline"
+                    >{{ a.studentDetail.portofolioUrl }}</a>
+                  </dd>
+                </template>
+                <template v-if="a.studentDetail.motivasi">
+                  <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                    Motivasi
+                  </dt>
+                  <dd class="max-w-prose whitespace-pre-line text-teks">
+                    {{ a.studentDetail.motivasi }}
+                  </dd>
+                </template>
+              </template>
             </dl>
           </section>
         </div>

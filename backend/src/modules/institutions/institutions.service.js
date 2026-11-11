@@ -40,41 +40,50 @@ async function findExisting(body, tx) {
   return tx.school.findFirst({ where: { name: { equals: body.name, mode: 'insensitive' }, deletedAt: null }, orderBy: { id: 'asc' } });
 }
 
+// Instansi dari isian identitas (hasil pencarian atau manual): dipakai ulang bila sudah ada, dibuat bila belum, dan HRD
+// diberi tahu instansi baru supaya bisa memulai MOU. Dipakai identitas instansi dan profil mahasiswa (kampusnya). Kampus
+// yang dibuat dari profil mahasiswa tidak memakai mahasiswa itu sebagai kontak instansi (`asContact: false`), supaya surat
+// dan pesan untuk kampus tidak terkirim ke mahasiswa.
+export async function resolveSchool(body, user, tx, { asContact = true } = {}) {
+  let school = await findExisting(body, tx);
+  if (school) {
+    // Data HRD tidak ditimpa; hanya bagian yang masih kosong dilengkapi dari isian instansi.
+    const fill = Object.fromEntries(['npsn', 'kampusId', 'address', 'city', 'province']
+      .filter((field) => !school[field] && body[field]).map((field) => [field, body[field]]));
+    if (Object.keys(fill).length) school = await tx.school.update({ where: { id: school.id }, data: fill });
+  } else {
+    school = await tx.school.create({
+      data: {
+        name: body.name, type: body.type, address: body.address, city: body.city, province: body.province,
+        npsn: body.npsn ?? null, kampusId: body.kampusId ?? null, contactName: asContact ? user.name : null, contactEmail: asContact ? user.email : null,
+        selfRegistered: true, createdBy: user.id,
+      },
+    });
+    await audit.log(tx, { entity: 'schools', entityId: school.id, action: 'create', newValue: { name: school.name, npsn: school.npsn, kampusId: school.kampusId, selfRegistered: true }, userId: user.id });
+    // HRD diberi tahu ada instansi baru supaya bisa memulai proses MOU.
+    for (const hrd of await users.findActiveByRole('hrd', tx)) {
+      await notifications.enqueue(tx, {
+        recipient: hrd.email,
+        template: 'instansi-baru',
+        data: {
+          name: hrd.name, instansi: school.name, wilayah: [school.city, school.province].filter(Boolean).join(', '),
+          pendaftar: user.name, email: user.email, url: `${env.appBaseUrl}/sekolah/${school.id}`,
+        },
+        relatedType: 'school',
+        relatedId: school.id,
+      });
+    }
+  }
+  return school;
+}
+
 export async function setMine(user, body) {
   const current = await present(user);
   if (current.locked) {
     throw new AppError('Instansi tidak bisa diganti karena akun ini sudah mengirim pengajuan. Hubungi HRD bila instansi perlu dikoreksi.', 409, 'INVALID_STATE');
   }
   await prisma.$transaction(async (tx) => {
-    let school = await findExisting(body, tx);
-    if (school) {
-      // Data HRD tidak ditimpa; hanya bagian yang masih kosong dilengkapi dari isian instansi.
-      const fill = Object.fromEntries(['npsn', 'kampusId', 'address', 'city', 'province']
-        .filter((field) => !school[field] && body[field]).map((field) => [field, body[field]]));
-      if (Object.keys(fill).length) school = await tx.school.update({ where: { id: school.id }, data: fill });
-    } else {
-      school = await tx.school.create({
-        data: {
-          name: body.name, type: body.type, address: body.address, city: body.city, province: body.province,
-          npsn: body.npsn ?? null, kampusId: body.kampusId ?? null, contactName: user.name, contactEmail: user.email,
-          selfRegistered: true, createdBy: user.id,
-        },
-      });
-      await audit.log(tx, { entity: 'schools', entityId: school.id, action: 'create', newValue: { name: school.name, npsn: school.npsn, kampusId: school.kampusId, selfRegistered: true }, userId: user.id });
-      // HRD diberi tahu ada instansi baru supaya bisa memulai proses MOU.
-      for (const hrd of await users.findActiveByRole('hrd', tx)) {
-        await notifications.enqueue(tx, {
-          recipient: hrd.email,
-          template: 'instansi-baru',
-          data: {
-            name: hrd.name, instansi: school.name, wilayah: [school.city, school.province].filter(Boolean).join(', '),
-            pendaftar: user.name, email: user.email, url: `${env.appBaseUrl}/sekolah/${school.id}`,
-          },
-          relatedType: 'school',
-          relatedId: school.id,
-        });
-      }
-    }
+    const school = await resolveSchool(body, user, tx);
     if (current.school?.id !== school.id) {
       await tx.user.update({ where: { id: user.id }, data: { schoolId: school.id } });
       await audit.log(tx, { entity: 'users', entityId: user.id, action: 'update', oldValue: { schoolId: current.school?.id ?? null }, newValue: { schoolId: school.id }, userId: user.id });

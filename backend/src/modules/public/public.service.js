@@ -31,12 +31,14 @@ const toPublic = (request, filled, byId) => ({
   periodeSelesai: request.periodeSelesai,
   batasPendaftaran: request.batasPendaftaran,
   persyaratan: request.persyaratan,
+  sasaran: request.sasaran,
 });
 
 export async function listQuotas(query) {
   const where = openWhere();
   if (query.divisionId) where.divisionId = query.divisionId;
   if (query.majorId) where.majors = { some: { majorId: query.majorId } };
+  if (query.sasaran) where.sasaran = { in: [query.sasaran, 'semua'] };
   if (query.search) {
     where.OR = [
       { division: { name: { contains: query.search, mode: 'insensitive' } } },

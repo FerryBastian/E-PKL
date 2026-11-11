@@ -91,6 +91,10 @@ async function linkedToActiveCompany(fileId) {
     prisma.application.count({ where: { suratPengajuanFileId: fileId } }), prisma.letter.count({ where: { fileId } }),
     prisma.participantDocument.count({ where: { fileId } }), prisma.participantEvaluation.count({ where: { certificateFileId: fileId } }),
     prisma.message.count({ where: { fileId } }),
+    // CV, KTM, dan transkrip lamaran mahasiswa. Tabelnya tidak punya company_id, jadi perusahaan disaring lewat pengajuannya.
+    prisma.studentApplicationDetail.count({
+      where: { OR: [{ cvFileId: fileId }, { ktmFileId: fileId }, { transkripFileId: fileId }], applicationStudent: { application: { companyId: currentCompanyId() ?? -1 } } },
+    }),
     // Logo, cap, dan tanda tangan sertifikat perusahaan aktif (tabel companies tidak tersaring otomatis).
     prisma.company.count({ where: { id: currentCompanyId() ?? -1, OR: [{ logoFileId: fileId }, { capFileId: fileId }, { tandaTanganFileId: fileId }] } }),
   ];

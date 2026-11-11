@@ -100,9 +100,11 @@ export const letterOrigins = {
 // Nurturing: kategori pelanggaran dan hasil. SP diajukan di DBIS; E-PKL hanya mencatat tingkatnya.
 export const nurturingCategoryLabels = { absensi: 'Absensi', kedisiplinan: 'Kedisiplinan', sikap_etika: 'Sikap dan etika', k3: 'Keselamatan kerja (K3)', lainnya: 'Lainnya' };
 export const nurturingResultLabels = { pembinaan: 'Pembinaan', sp1: 'SP 1', sp2: 'SP 2', sp3: 'SP 3', dikembalikan: 'Dikembalikan ke instansi' };
-export const sourceLabels = { sekolah: 'Diajukan sekolah', siswa: 'Siswa mandiri' };
+export const sourceLabels = { sekolah: 'Diajukan instansi', siswa: 'Mahasiswa melamar sendiri' };
 
 export const requestTypeLabels = { rutin: 'Rutin', tambahan: 'Tambahan' };
+// Sasaran kuota (2026-11-11).
+export const audienceLabels = { semua: 'SMK/SMA dan mahasiswa', sekolah: 'SMK/SMA sederajat', mahasiswa: 'Mahasiswa' };
 
 // Alur utama pengajuan kebutuhan (instruksi 6.1). Perlu Revisi dan Ditolak ditampilkan sebagai keadaan tahap Diajukan.
 export const requestSteps = ['draft', 'diajukan', 'disetujui', 'dibuka', 'terpenuhi'].map((key) => ({ key, label: statuses[key].label }));
@@ -117,4 +119,7 @@ export const documentLabels = {
 };
 export const ownerLabels = { sendiri: 'Rekening sendiri', orang_tua: 'Rekening orang tua' };
 
-export const roleLabels = { admin: 'Admin', hrd: 'HRD', divisi: 'Divisi', pemohon: 'Instansi' };
+export const roleLabels = { admin: 'Admin', hrd: 'HRD', divisi: 'Divisi', pemohon: 'Instansi', mahasiswa: 'Mahasiswa' };
+// Lamaran mahasiswa yang melamar sendiri (2026-11-11).
+export const levelLabels = { d3: 'D3', d4: 'D4', s1: 'S1', s2: 'S2' };
+export const internshipTypeLabels = { wajib_kurikulum: 'Magang wajib kurikulum', mbkm: 'MBKM', mandiri: 'Magang mandiri' };

@@ -20,6 +20,14 @@ const detailInclude = {
   ...listInclude,
   application: { select: { ...listInclude.application.select, surat: { select: { id: true, originalName: true, size: true } } } },
   interviews: { orderBy: { scheduledAt: 'desc' }, include: { interviewer: { select: { id: true, name: true } } } },
+  // Lamaran mahasiswa mandiri (2026-11-11): CV, KTM, transkrip, dan isian lamaran untuk HRD.
+  studentDetail: {
+    include: {
+      cv: { select: { id: true, originalName: true, size: true } },
+      ktm: { select: { id: true, originalName: true, size: true } },
+      transkrip: { select: { id: true, originalName: true, size: true } },
+    },
+  },
   participant: {
     select: {
       id: true, kodePeserta: true, status: true, tanggalMasuk: true, tanggalSelesai: true,
@@ -35,6 +43,12 @@ const toApplicant = (row) => row && ({
     request: { ...row.application.request, periodeMulai: toDateString(row.application.request.periodeMulai), periodeSelesai: toDateString(row.application.request.periodeSelesai) },
   },
   participant: row.participant ? toParticipant(row.participant) : row.participant,
+  ...(row.studentDetail ? {
+    studentDetail: {
+      ...row.studentDetail, ipk: row.studentDetail.ipk === null ? null : Number(row.studentDetail.ipk),
+      periodeMulai: toDateString(row.studentDetail.periodeMulai), periodeSelesai: toDateString(row.studentDetail.periodeSelesai),
+    },
+  } : {}),
 });
 
 export const findMany = async (where, page) => {
