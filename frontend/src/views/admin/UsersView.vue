@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { listDivisions, listWorkshops } from '../../api/references';
-import { createUser, listUsers, resendPasswordLink, updateUser } from '../../api/users';
+import { createUser, deleteUser, listUsers, resendPasswordLink, updateUser } from '../../api/users';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
@@ -99,6 +99,31 @@ async function save() {
     else formError.value = error.message;
   } finally {
     saving.value = false;
+  }
+}
+
+// Hapus permanen (2026-11-11): hanya untuk akun tanpa jejak kerja, mis. akun Google yang salah memilih jenis akun. Akun
+// berdata ditolak server dengan alasannya; untuk akun seperti itu pakai Nonaktif di atas.
+const removeDialog = ref(false);
+const removing = ref(false);
+const removeError = ref('');
+function openRemove() {
+  removeError.value = '';
+  removeDialog.value = true;
+}
+async function confirmRemove() {
+  removing.value = true;
+  removeError.value = '';
+  try {
+    await deleteUser(editing.value.id);
+    toast.success(`Akun ${editing.value.email} dihapus permanen.`);
+    removeDialog.value = false;
+    dialog.value = false;
+    await load();
+  } catch (error) {
+    removeError.value = error.message;
+  } finally {
+    removing.value = false;
   }
 }
 
@@ -480,6 +505,14 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
         </fieldset>
         <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
           <BaseButton
+            v-if="editing && !isSelf"
+            variant="danger-soft"
+            class="md:mr-auto"
+            @click="openRemove"
+          >
+            Hapus akun
+          </BaseButton>
+          <BaseButton
             variant="text"
             @click="dialog = false"
           >
@@ -494,6 +527,41 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
           </BaseButton>
         </div>
       </form>
+    </BaseDialog>
+    <BaseDialog
+      v-model:open="removeDialog"
+      title="Hapus akun permanen"
+    >
+      <div class="flex flex-col gap-4">
+        <p class="text-base text-teks">
+          Akun <span class="font-semibold">{{ editing?.email }}</span> dan data pribadinya dihapus dari database dan tidak bisa dikembalikan. Bila orang ini masuk lagi dengan Google, ia mulai dari awal sebagai akun baru.
+        </p>
+        <p class="text-sm text-teks-lembut">
+          Akun yang sudah punya data PKL (pengajuan, kebutuhan, penilaian, chat, dan sebagainya) tidak bisa dihapus. Untuk akun seperti itu pilih Nonaktif.
+        </p>
+        <InlineAlert
+          v-if="removeError"
+          tone="bahaya"
+        >
+          {{ removeError }}
+        </InlineAlert>
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="removeDialog = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            variant="danger"
+            :loading="removing"
+            loading-text="Menghapus…"
+            @click="confirmRemove"
+          >
+            Hapus permanen
+          </BaseButton>
+        </div>
+      </div>
     </BaseDialog>
   </div>
 </template>

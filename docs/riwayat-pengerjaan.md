@@ -30,6 +30,26 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-11: Hapus akun pengguna permanen untuk akun tanpa jejak kerja
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: admin perlu menghapus akun langsung dari database, sehingga orang yang masuk lagi mulai dari awal, dengan tetap mempertahankan penonaktifan akun. Pengguna memilih aturan: akun yang sudah punya data PKL ditolak dengan alasan dan saran menonaktifkan, karena data itu (pengajuan, penilaian, chat, dan sebagainya) tertaut ke akun.
+
+**Perubahan:**
+
+- `backend/src/modules/users/users.service.js`: `historyOf(id)` memeriksa jejak kerja akun di semua perusahaan (pengajuan atau lamaran, kebutuhan, interview, chat, MOU, nurturing, penilaian, rolling atau perbantuan, validasi worktime). `remove(id, actor)` menolak akun sendiri (409 `INVALID_STATE`) dan akun berdata (409 `USER_HAS_HISTORY`, `details` berisi jenis datanya), lalu dalam satu transaksi menghapus profil mahasiswa, berkas pribadi (cv, ktm, transkrip, surat pengajuan, lainnya) yang tidak dipakai data lain, refresh token, token akun, dan akunnya, serta mencatat audit `delete`. File fisik dihapus setelah transaksi berhasil.
+- `backend/src/modules/users/users.controller.js`, `users.routes.js`: endpoint `DELETE /users/:id` (admin).
+- `backend/tests/users.test.js`: 4 tes baru: hapus akun tanpa data (audit tercatat, login Google berikutnya membuat akun baru), profil dan berkas mahasiswa ikut terhapus, akun berdata di perusahaan lain tetap ditolak, serta akun sendiri, HRD, dan id tidak ada.
+- `frontend/src/api/users.js`: `deleteUser(id)`.
+- `frontend/src/views/admin/UsersView.vue`: tombol Hapus akun di dialog Ubah akun (tidak untuk akun sendiri) dan dialog konfirmasi Hapus akun permanen; penolakan server tampil di dialog.
+- `frontend/src/views/admin/UsersView.test.js`: tes baru untuk tombol, konfirmasi, dan penolakan.
+- `docs/api.md`, `docs/openapi.json`, `docs/DESIGN.md`: endpoint dan pola dialog. `docs/instruksi-alur-pengeerjaan.md`: pengecualian aturan soft delete untuk akun tanpa jejak kerja.
+
+**Verifikasi:** `npm test` backend: 359 lulus. `npx vitest run` frontend: 419 lulus (60 file). `npx eslint src` bersih. Uji browser di server terpisah tanpa job: akun uji tanpa data terhapus dan hilang dari daftar (1366px); akun instansi berdata ditolak dengan pesan "sudah punya data pengajuan atau lamaran PKL. Nonaktifkan akun ini sebagai gantinya." (375px), tanpa luapan horizontal.
+
+**Catatan:** audit log lama milik akun yang dihapus tetap ada tanpa tautan pengguna (`audit_logs.user_id` ON DELETE SET NULL). Tidak ada migration.
+
 ## 2026-11-11: Isi lowongan lengkap: tugas, kompetensi, pembimbing, fasilitas, profil perusahaan, kontak HRD
 
 **Ruang lingkup:** backend | frontend | docs

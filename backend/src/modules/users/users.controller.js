@@ -11,3 +11,7 @@ export const resendPasswordLink = async (req, res) => {
   await service.resendPasswordLink(req.params.id, req.user);
   success(res, null, 'Tautan baru dikirim ke email pengguna.');
 };
+export const remove = async (req, res) => {
+  await service.remove(req.params.id, req.user);
+  success(res, null, 'Akun dihapus permanen.');
+};

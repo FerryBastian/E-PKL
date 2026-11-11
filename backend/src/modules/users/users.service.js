@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
+import { runWithCompany } from '../../utils/company-context.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
+import * as files from '../files/files.service.js';
 import { hashPassword, sendPasswordLink } from '../auth/auth.service.js';
 import * as references from '../references/references.repository.js';
 import * as settings from '../references/settings.service.js';
@@ -98,4 +100,58 @@ export async function resendPasswordLink(id, actor) {
   if (!user.isActive) throw new AppError('Akun nonaktif. Aktifkan akun dulu sebelum mengirim tautan.', 409, 'INVALID_STATE');
   const ttlHours = await settings.get('account_invite_ttl_hours');
   await prisma.$transaction((tx) => sendPasswordLink(tx, user, { template: 'akun-baru', ttlMinutes: ttlHours * 60, createdBy: actor.id }));
+}
+
+// Hapus pengguna permanen (permintaan pengguna 2026-11-11), di samping penonaktifan yang tetap ada. Hanya untuk akun tanpa
+// jejak kerja: akun yang sudah mengirim pengajuan, menjadi PIC kebutuhan, menilai, dan seterusnya ditolak supaya riwayat
+// PKL tetap utuh; untuk akun seperti itu pakai Nonaktifkan. Bila orang yang sama masuk lagi dengan Google, ia mulai dari
+// awal sebagai akun baru. Pemeriksaan lintas perusahaan, karena satu akun bisa punya jejak di DTECH maupun BMI.
+const HISTORY = [
+  ['pengajuan atau lamaran PKL', (id) => prisma.application.count({ where: { submittedByUserId: id } })],
+  ['kebutuhan PKL', (id) => prisma.placementRequest.count({ where: { OR: [{ picUserId: id }, { reviewedBy: id }, { closedBy: id }] } })],
+  ['interview', (id) => prisma.interview.count({ where: { interviewerId: id } })],
+  ['chat', (id) => prisma.message.count({ where: { authorId: id } }).then(async (n) => n + await prisma.messageThread.count({ where: { handledBy: id } }))],
+  ['MOU', (id) => prisma.mou.count({ where: { OR: [{ createdBy: id }, { validatedBy: id }] } }).then(async (n) => n + await prisma.mouProposalLog.count({ where: { actorId: id } }))],
+  ['nurturing', (id) => prisma.nurturing.count({ where: { OR: [{ reportedBy: id }, { scheduledBy: id }, { completedBy: id }] } })],
+  ['penilaian', (id) => prisma.participantEvaluation.count({ where: { OR: [{ evaluatedBy: id }, { verifiedBy: id }, { correctedBy: id }] } })],
+  ['rolling atau perbantuan', (id) => prisma.placementChange.count({ where: { OR: [{ requestedBy: id }, { divisionApprovedBy: id }, { hrdApprovedBy: id }] } })],
+  ['validasi worktime', (id) => prisma.worktimeValidation.count({ where: { validatedBy: id } })],
+];
+// Berkas pribadi yang ikut dihapus: unggahan akun ini yang tidak dipakai data lain (profil mahasiswa, surat yang batal dikirim).
+const PERSONAL_FILE_CATEGORIES = ['cv', 'ktm', 'transkrip', 'surat_pengajuan', 'lainnya'];
+
+export async function historyOf(id) {
+  const found = [];
+  for (const [label, count] of HISTORY) if (await count(id)) found.push(label);
+  return found;
+}
+
+export async function remove(id, actor) {
+  if (id === actor.id) throw new AppError('Anda tidak bisa menghapus akun sendiri.', 409, 'INVALID_STATE');
+  return runWithCompany(null, async () => {
+    const current = await repository.findById(id);
+    if (!current) throw new AppError('Pengguna tidak ditemukan.', 404, 'NOT_FOUND');
+    const history = await historyOf(id);
+    if (history.length) {
+      throw new AppError(`Akun ini tidak bisa dihapus karena sudah punya data ${history.join(', ')}. Nonaktifkan akun ini sebagai gantinya.`, 409, 'USER_HAS_HISTORY', history.map((label) => ({ field: 'id', message: label })));
+    }
+    const removeStored = [];
+    await prisma.$transaction(async (tx) => {
+      await tx.studentProfile.deleteMany({ where: { userId: id } });
+      const owned = await tx.file.findMany({ where: { uploadedBy: id, category: { in: PERSONAL_FILE_CATEGORIES } }, select: { id: true } });
+      for (const { id: fileId } of owned) {
+        const used = await tx.application.count({ where: { suratPengajuanFileId: fileId } })
+          + await tx.studentApplicationDetail.count({ where: { OR: [{ cvFileId: fileId }, { ktmFileId: fileId }, { transkripFileId: fileId }] } })
+          + await tx.studentProfile.count({ where: { OR: [{ cvFileId: fileId }, { ktmFileId: fileId }, { transkripFileId: fileId }] } });
+        if (!used) removeStored.push(await files.purge(fileId, tx));
+      }
+      await tx.refreshToken.deleteMany({ where: { userId: id } });
+      await tx.secureToken.deleteMany({ where: { subjectType: 'user', subjectId: id } });
+      await tx.user.delete({ where: { id } });
+      // Audit log lama akun ini tetap ada dengan pelaku kosong (ON DELETE SET NULL); penghapusannya sendiri dicatat di sini.
+      await audit.log(tx, { entity: 'users', entityId: id, action: 'delete', oldValue: { email: current.email, name: current.name, role: current.role }, userId: actor.id });
+    });
+    // Berkas di penyimpanan dilepas setelah transaksi berhasil, supaya kegagalan tidak menghilangkan berkas.
+    await Promise.all(removeStored.map((unlink) => unlink()));
+  });
 }
