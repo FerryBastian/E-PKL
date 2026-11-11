@@ -149,6 +149,26 @@ describe('lamaran mahasiswa', () => {
     expect((await api().get(`/api/v1/applications/${application.id}`).set(auth(kampusAccount.token))).status).toBe(404);
   });
 
+  it('mengganti nama di profil ikut mengganti nama lamaran yang masih diseleksi, bukan yang sudah selesai', async () => {
+    const ctx = await setup();
+    const mhs = await student(ctx);
+    const surat = await upload(mhs.user, 'surat_pengajuan');
+    await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(await ctx.quota('mahasiswa'), surat));
+    const rename = (nama) => api().put('/api/v1/my/mahasiswa/profil').set(auth(mhs.token)).send({
+      nama, nim: '2201001', kampus, majorId: ctx.major.id, jenjang: 's1', semester: 6, ipk: '3.45', phone: '081234567890',
+      cvFileId: mhs.cv.id, ktmFileId: mhs.ktm.id, mahasiswaAktif: true,
+    });
+    expect((await rename('Rina Kartika Sari')).status).toBe(200);
+    const row = () => prisma.application.findFirst({ include: { students: true } });
+    expect((await row()).contactName).toBe('Rina Kartika Sari');
+    expect((await row()).students[0].nama).toBe('Rina Kartika Sari');
+
+    await prisma.applicationStudent.updateMany({ data: { status: 'ditolak' } });
+    expect((await rename('Rina K. Sari')).status).toBe(200);
+    expect((await row()).students[0].nama).toBe('Rina Kartika Sari');
+    expect((await prisma.user.findUnique({ where: { id: mhs.user.id } })).name).toBe('Rina K. Sari');
+  });
+
   it('syarat melamar: profil lengkap, surat pengantar milik sendiri, periode masuk akal, jurusan termasuk kuota', async () => {
     const ctx = await setup();
     const quota = await ctx.quota('semua');

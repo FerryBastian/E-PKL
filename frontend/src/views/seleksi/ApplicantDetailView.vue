@@ -216,9 +216,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
         <RouterLink
           :to="{ name: 'sekolah-detail', params: { id: a.application.school.id } }"
           class="text-tautan underline underline-offset-2"
-        >
-          Buka data instansi dan MOU
-        </RouterLink>.
+        >Buka data instansi dan MOU</RouterLink>.
       </InlineAlert>
 
       <InlineAlert
@@ -268,6 +266,95 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
                 Tolak
               </BaseButton>
             </div>
+          </section>
+
+          <!-- Data pelamar di kolom utama (2026-11-11): di kolom 24rem labelnya menumpuk di atas isi dan kartunya jauh lebih
+               tinggi dari kolom kiri. Kolom kanan hanya memuat data pengajuan yang pendek. -->
+          <section
+            aria-labelledby="judul-pelamar"
+            class="rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+          >
+            <h3
+              id="judul-pelamar"
+              class="mb-4 text-lg font-semibold"
+            >
+              Data pelamar
+            </h3>
+            <dl class="grid gap-x-6 gap-y-1 text-base @md:grid-cols-[10rem_1fr] @md:gap-y-2">
+              <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+                NISN/NIM
+              </dt>
+              <dd class="font-mono text-teks">
+                {{ a.nisnNim }}
+              </dd>
+              <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+                Kontak
+              </dt>
+              <dd class="text-teks">
+                <span class="block wrap-anywhere">{{ a.email }}</span>
+                <span class="block tabular-nums">{{ a.phone }}</span>
+              </dd>
+              <!-- Lamaran mahasiswa yang melamar sendiri (2026-11-11): data studi, periode yang diminta, dan berkasnya. -->
+              <template v-if="a.studentDetail">
+                <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+                  Studi
+                </dt>
+                <dd class="text-teks">
+                  {{ levelLabels[a.studentDetail.jenjang] }}, semester {{ a.studentDetail.semester }}{{ a.studentDetail.ipk !== null ? `, IPK ${a.studentDetail.ipk.toFixed(2)}` : '' }}
+                </dd>
+                <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+                  Jenis magang
+                </dt>
+                <dd class="text-teks">
+                  {{ internshipTypeLabels[a.studentDetail.jenisMagang] }}
+                </dd>
+                <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+                  Periode diminta
+                </dt>
+                <dd class="tabular-nums text-teks">
+                  {{ formatPeriod(a.studentDetail.periodeMulai, a.studentDetail.periodeSelesai) }}
+                </dd>
+                <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+                  Berkas
+                </dt>
+                <dd class="flex flex-col items-start">
+                  <button
+                    v-for="doc in [['CV', a.studentDetail.cv], ['KTM', a.studentDetail.ktm], ['Transkrip', a.studentDetail.transkrip]].filter(([, file]) => file)"
+                    :key="doc[0]"
+                    type="button"
+                    class="inline-flex items-start gap-1.5 py-2.5 text-left text-tautan underline-offset-2 hover:underline md:py-0"
+                    @click="files.openFile(doc[1])"
+                  >
+                    <AppIcon
+                      :icon="View"
+                      class="mt-1 shrink-0"
+                    />
+                    {{ doc[0] }}: {{ doc[1].originalName }}
+                  </button>
+                </dd>
+                <template v-if="a.studentDetail.portofolioUrl">
+                  <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+                    Portofolio
+                  </dt>
+                  <dd class="break-all">
+                    <a
+                      :href="a.studentDetail.portofolioUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-tautan underline-offset-2 hover:underline"
+                    >{{ a.studentDetail.portofolioUrl }}</a>
+                  </dd>
+                </template>
+                <template v-if="a.studentDetail.motivasi">
+                  <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+                    Motivasi
+                  </dt>
+                  <dd class="max-w-prose whitespace-pre-line text-teks">
+                    {{ a.studentDetail.motivasi }}
+                  </dd>
+                </template>
+              </template>
+            </dl>
           </section>
 
           <section
@@ -408,113 +495,61 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
             </ul>
           </section>
         </div>
-        <div class="@container flex min-w-0 flex-col gap-4 lg:gap-6">
-          <section class="rounded-lg border border-garis bg-permukaan p-4 md:p-6">
-            <h3 class="mb-4 text-lg font-semibold">
+        <!-- Mulai 1280px kolom kanan menempel di atas saat isi kiri digulir, supaya kuota dan surat tetap terlihat. -->
+        <div class="@container flex min-w-0 flex-col gap-4 lg:gap-6 xl:sticky xl:top-0">
+          <section
+            aria-labelledby="judul-pengajuan"
+            class="rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+          >
+            <h3
+              id="judul-pengajuan"
+              class="mb-4 text-lg font-semibold"
+            >
               Data pengajuan
             </h3>
-            <dl class="grid gap-x-6 gap-y-2 text-base @md:grid-cols-[10rem_1fr]">
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                NISN/NIM
-              </dt>
-              <dd class="font-mono text-teks">
-                {{ a.nisnNim }}
-              </dd>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Kontak
-              </dt>
-              <dd class="break-all text-teks">
-                {{ a.email }}, {{ a.phone }}
-              </dd>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+            <dl class="grid gap-x-6 gap-y-1 text-base @md:grid-cols-[10rem_1fr] @md:gap-y-2">
+              <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
                 Kuota
               </dt>
               <dd class="text-teks">
-                <span class="font-mono text-sm">{{ request.nomor }}</span>, {{ request.division.name }}{{ request.workshop ? `, ${request.workshop.name}` : '' }}
-                <span class="block text-sm tabular-nums text-teks-lembut">{{ formatPeriod(request.periodeMulai, request.periodeSelesai) }}. Terisi {{ a.kuota.terisi }} dari {{ a.kuota.jumlah }}.</span>
+                {{ request.division.name }}{{ request.workshop ? `, ${request.workshop.name}` : '' }}
+                <span class="block font-mono text-sm text-teks-lembut">{{ request.nomor }}</span>
+                <span class="block text-sm tabular-nums text-teks-lembut">{{ formatPeriod(request.periodeMulai, request.periodeSelesai) }}, <span class="whitespace-nowrap">terisi {{ a.kuota.terisi }} dari {{ a.kuota.jumlah }}</span></span>
               </dd>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+              <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
                 Pengajuan
               </dt>
               <dd class="text-teks">
-                <span class="font-mono text-sm">{{ a.application.noRegistrasi }}</span>, {{ sourceLabels[a.application.source] }}, {{ formatDate(a.application.submittedAt) }}
+                {{ sourceLabels[a.application.source] }}
+                <span class="block font-mono text-sm text-teks-lembut">{{ a.application.noRegistrasi }}</span>
+                <span class="block text-sm tabular-nums text-teks-lembut">{{ formatDate(a.application.submittedAt) }}</span>
               </dd>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Pemohon
-              </dt>
-              <dd class="break-all text-teks">
-                {{ a.application.contactName }}, {{ a.application.contactEmail }}
-              </dd>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+              <!-- Lamaran mahasiswa diajukan pelamarnya sendiri, jadi Pemohon hanya untuk pengajuan sekolah/kampus. -->
+              <template v-if="a.application.source === 'sekolah'">
+                <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+                  Pemohon
+                </dt>
+                <dd class="text-teks">
+                  {{ a.application.contactName }}
+                  <span class="block text-sm wrap-anywhere text-teks-lembut">{{ a.application.contactEmail }}</span>
+                </dd>
+              </template>
+              <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
                 {{ a.studentDetail ? 'Surat pengantar kampus' : 'Surat pengajuan' }}
               </dt>
               <dd>
                 <button
                   type="button"
-                  class="inline-flex min-h-11 items-center gap-1.5 text-left text-tautan underline-offset-2 hover:underline md:min-h-0"
+                  class="inline-flex items-start gap-1.5 py-2.5 text-left text-tautan underline-offset-2 hover:underline md:py-0"
                   @click="files.openFile(a.application.surat)"
                 >
-                  <AppIcon :icon="View" />
+                  <AppIcon
+                    :icon="View"
+                    class="mt-1 shrink-0"
+                  />
                   {{ a.application.surat.originalName }}
                 </button>
               </dd>
-              <!-- Lamaran mahasiswa yang melamar sendiri (2026-11-11): data studi, periode yang diminta, dan berkasnya. -->
-              <template v-if="a.studentDetail">
-                <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                  Studi
-                </dt>
-                <dd class="text-teks">
-                  {{ levelLabels[a.studentDetail.jenjang] }}, semester {{ a.studentDetail.semester }}{{ a.studentDetail.ipk !== null ? `, IPK ${a.studentDetail.ipk.toFixed(2)}` : '' }}
-                </dd>
-                <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                  Jenis magang
-                </dt>
-                <dd class="text-teks">
-                  {{ internshipTypeLabels[a.studentDetail.jenisMagang] }}
-                </dd>
-                <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                  Periode diminta
-                </dt>
-                <dd class="tabular-nums text-teks">
-                  {{ formatPeriod(a.studentDetail.periodeMulai, a.studentDetail.periodeSelesai) }}
-                </dd>
-                <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                  Berkas
-                </dt>
-                <dd class="flex flex-col items-start">
-                  <button
-                    v-for="doc in [['CV', a.studentDetail.cv], ['KTM', a.studentDetail.ktm], ['Transkrip', a.studentDetail.transkrip]].filter(([, file]) => file)"
-                    :key="doc[0]"
-                    type="button"
-                    class="inline-flex min-h-11 items-center gap-1.5 text-left text-tautan underline-offset-2 hover:underline md:min-h-0"
-                    @click="files.openFile(doc[1])"
-                  >
-                    <AppIcon :icon="View" />
-                    {{ doc[0] }}: {{ doc[1].originalName }}
-                  </button>
-                </dd>
-                <template v-if="a.studentDetail.portofolioUrl">
-                  <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                    Portofolio
-                  </dt>
-                  <dd class="break-all">
-                    <a
-                      :href="a.studentDetail.portofolioUrl"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="text-tautan underline-offset-2 hover:underline"
-                    >{{ a.studentDetail.portofolioUrl }}</a>
-                  </dd>
-                </template>
-                <template v-if="a.studentDetail.motivasi">
-                  <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                    Motivasi
-                  </dt>
-                  <dd class="max-w-prose whitespace-pre-line text-teks">
-                    {{ a.studentDetail.motivasi }}
-                  </dd>
-                </template>
-              </template>
             </dl>
           </section>
         </div>

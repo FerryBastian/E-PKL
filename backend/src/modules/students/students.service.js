@@ -7,6 +7,7 @@ import { certificateForStudent } from '../evaluations/evaluations.service.js';
 import * as files from '../files/files.service.js';
 import { resolveSchool } from '../institutions/institutions.service.js';
 import { hasActiveMou } from '../schools/mou.service.js';
+import { runWithCompany } from '../../utils/company-context.js';
 
 // Jalur mahasiswa melamar sendiri (keputusan klien 2026-11-11). Siswa SMK/SMA tetap didaftarkan instansinya; mahasiswa
 // aktif boleh melamar sendiri dengan CV, KTM, dan surat pengantar kampus. MOU tetap antara perusahaan dan kampus, jadi
@@ -77,7 +78,18 @@ export async function saveProfile(user, body) {
     const before = await tx.studentProfile.findUnique({ where: { userId: user.id } });
     const saved = await tx.studentProfile.upsert({ where: { userId: user.id }, create: { userId: user.id, ...data }, update: data });
     // Nama dan nomor HP akun ikut diperbarui: nama dipakai di surat, nomor dipakai notifikasi WhatsApp.
-    await tx.user.update({ where: { id: user.id }, data: { name: body.nama, phone: body.phone } });
+    const account = await tx.user.update({ where: { id: user.id }, data: { name: body.nama, phone: body.phone } });
+    // Nama baru juga dipakai lamaran yang masih diseleksi (2026-11-11), supaya undangan interview dan hasil seleksi tidak
+    // memakai nama akun Google yang belum diganti. Lamaran yang sudah diterima atau ditolak tidak diubah. Lamaran bisa
+    // berada di perusahaan mana pun, jadi tanpa batas perusahaan aktif.
+    await runWithCompany(null, async () => {
+      const where = { source: 'siswa', submittedByUserId: user.id };
+      await tx.applicationStudent.updateMany({
+        where: { application: where, status: { in: ['pengajuan_masuk', 'interview'] } },
+        data: { nama: account.name },
+      });
+      await tx.application.updateMany({ where: { ...where, students: { some: { status: { in: ['pengajuan_masuk', 'interview'] } } } }, data: { contactName: account.name } });
+    });
     await audit.log(tx, {
       entity: 'student_profiles', entityId: saved.id, action: before ? 'update' : 'create',
       newValue: { nim: data.nim, schoolId: data.schoolId, majorId: data.majorId, jenjang: data.jenjang, semester: data.semester }, userId: user.id,

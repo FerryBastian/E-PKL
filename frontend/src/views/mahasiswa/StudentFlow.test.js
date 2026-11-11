@@ -13,6 +13,7 @@ const route = reactive({ name: 'jenis-akun', params: {}, query: { redirect: '/ca
 const replace = vi.fn();
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn(), replace }) }));
 vi.mock('../../api/students');
+vi.mock('../../api/references');
 vi.mock('../../lib/upload-rules', () => ({ loadUploadRules: () => Promise.resolve({ maxSizeMb: 5, allowedMimes: [], accept: '', hint: '' }), formatSize: (n) => `${n} B` }));
 
 const stubs = { RouterLink: { name: 'RouterLink', props: ['to'], template: '<a><slot /></a>' } };
@@ -122,5 +123,28 @@ describe('lamaran saya', () => {
     expect(cards[2].text()).toContain('Kuota sudah penuh.');
     expect(cards[3].text()).toContain('PKL-2026-0200');
     expect(cards[3].text()).toContain('Unduh sertifikat');
+  });
+});
+
+// Profil pertama tidak memakai nama akun Google (sering nama panggilan, 2026-11-11).
+describe('profil mahasiswa', () => {
+  it('nama lengkap kosong di profil pertama dan terisi dari profil yang sudah ada', async () => {
+    const { listMajors } = await import('../../api/references');
+    listMajors.mockResolvedValue({ items: [] });
+    const { default: StudentProfileView } = await import('./StudentProfileView.vue');
+    useAuthStore().user = { id: 5, name: 'Siagian DoAu', email: 'siagian@gmail.com', role: 'mahasiswa' };
+    getStudentProfile.mockResolvedValue(null);
+    const baru = mount(StudentProfileView, { global: { stubs } });
+    await flushPromises();
+    expect(baru.find('#m-nama').element.value).toBe('');
+    expect(baru.text()).toContain('bukan nama akun Google');
+
+    getStudentProfile.mockResolvedValue({
+      ...profile({ nama: 'Siagian Ferry Bastian' }), phone: '081234567890', majorId: 1, cvFileId: null, ktmFileId: null, transkripFileId: null,
+      school: { name: 'Institut Teknologi Del', type: 'institut', address: 'Jl. Del', city: 'Toba', province: 'Sumatera Utara' },
+    });
+    const lama = mount(StudentProfileView, { global: { stubs } });
+    await flushPromises();
+    expect(lama.find('#m-nama').element.value).toBe('Siagian Ferry Bastian');
   });
 });

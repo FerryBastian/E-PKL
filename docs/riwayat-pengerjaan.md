@@ -30,6 +30,36 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-11: Nama lengkap mahasiswa tidak lagi diambil dari akun Google
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** laporan pengguna: undangan interview lewat email dan WhatsApp memakai nama akun Google ("Siagian DoAu"). Kolom Nama lengkap di profil mahasiswa sudah ada, tetapi terisi otomatis nama akun Google sehingga mudah terlewat. Mengganti nama di profil setelah melamar juga tidak mengubah nama di lamaran.
+
+**Perubahan:**
+
+- `frontend/src/views/mahasiswa/StudentProfileView.vue`: Nama lengkap di profil pertama kosong (tidak lagi diisi nama akun Google); petunjuk menjadi "Sesuai KTM, bukan nama akun Google. Nama ini dipakai di undangan interview, surat balasan, dan sertifikat."
+- `backend/src/modules/students/students.service.js`: menyimpan profil juga mengganti `application_students.nama` dan `applications.contact_name` pada lamaran mahasiswa itu yang masih `pengajuan_masuk` atau `interview`, di semua perusahaan.
+- `backend/tests/students.test.js`, `frontend/src/views/mahasiswa/StudentFlow.test.js`: tes penerusan nama dan nama kosong di profil pertama.
+- `docs/api.md`: perilaku `nama` di `PUT /my/mahasiswa/profil`.
+
+**Verifikasi:** `npm test` backend: 360 lulus. `npx vitest run src/views/mahasiswa`: 7 lulus. `npx eslint` backend dan frontend bersih.
+
+**Catatan:** undangan interview yang sudah terkirim tidak dikirim ulang. Data dev "Siagian DoAu" tidak diubah; namanya berganti setelah pemiliknya menyimpan profil dengan nama lengkap.
+
+## 2026-11-11: Detail pelamar lebih rapi: data pelamar di kolom utama, kolom kanan pendek dan menempel
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** keluhan pengguna (tangkapan layar): kartu kanan Detail pelamar aneh. Semua data ada di kolom 24rem, labelnya menumpuk di atas isi dengan jarak yang sama, sehingga kartunya jauh lebih tinggi dari kolom kiri dan pasangan label dan isi sulit dibedakan. Pengguna meminta modal dan isinya dibuat rapi dan mudah dilihat.
+
+**Perubahan:**
+
+- `frontend/src/views/seleksi/ApplicantDetailView.vue`: kartu baru **Data pelamar** di kolom utama (NISN/NIM, kontak, data studi dan berkas mahasiswa); kolom kanan hanya **Data pengajuan** dan menempel saat digulir mulai 1280px. Kuota dan pengajuan menulis nama dulu lalu nomor dan tanggal di baris kecil. Email dan HP dipisah per baris, email memakai `wrap-anywhere` (sebelumnya `break-all` memotong di tengah kata). Pemohon hanya untuk pengajuan sekolah/kampus. Jarak antarpasangan label 12px saat label menumpuk. Ikon berkas sejajar baris pertama nama file panjang, "terisi N dari M" tidak terpotong, spasi sebelum titik di tautan MOU dihapus.
+- `docs/DESIGN.md`: susunan Detail pelamar.
+
+**Verifikasi:** `npx vitest run` frontend: 419 lulus. `npx eslint src` bersih. Tangkapan layar di server uji terpisah pada 1920x1080, 1366x768, dan 375x800 untuk lamaran mahasiswa, lamaran instansi yang diterima, dan lamaran interview: tanpa luapan horizontal, kolom kanan tetap terlihat saat digulir ke bawah.
+
 ## 2026-11-11: Hapus akun pengguna permanen untuk akun tanpa jejak kerja
 
 **Ruang lingkup:** backend | frontend | docs

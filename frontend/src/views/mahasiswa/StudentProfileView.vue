@@ -48,7 +48,8 @@ async function load() {
   try {
     const [profile, majorList] = await Promise.all([getStudentProfile(), listMajors()]);
     majors.value = majorList.items.map((m) => ({ value: m.id, label: m.name })).sort((a, b) => a.label.localeCompare(b.label, 'id'));
-    form.nama = profile?.nama ?? auth.user.name;
+    // Profil pertama tidak diisi nama akun Google (sering nama panggilan); mahasiswa menulis nama lengkapnya sendiri.
+    form.nama = profile?.nama ?? '';
     if (profile) {
       Object.assign(form, {
         phone: profile.phone, nim: profile.nim, majorId: profile.majorId, jenjang: profile.jenjang, semester: String(profile.semester),
@@ -172,7 +173,7 @@ async function submit() {
           :id="ids.nama"
           v-slot="field"
           label="Nama lengkap"
-          hint="Sesuai KTM. Nama ini tertulis di surat balasan dan sertifikat."
+          hint="Sesuai KTM, bukan nama akun Google. Nama ini dipakai di undangan interview, surat balasan, dan sertifikat."
           :error="errors.nama"
         >
           <TextInput
