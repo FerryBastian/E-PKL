@@ -7,6 +7,7 @@ import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
 import DetailOutlet from '../../components/DetailOutlet.vue';
 import ErrorSummary from '../../components/ErrorSummary.vue';
+import FilterCombobox from '../../components/FilterCombobox.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
 import ListToolbar from '../../components/ListToolbar.vue';
@@ -58,7 +59,8 @@ const emptyMessage = computed(() => (hasFilter.value
 
 // Dialog laporan.
 const dialog = ref(false);
-const blank = () => ({ participantId: null, kategori: '', tanggalKejadian: today(), kronologi: '' });
+// Kategori null supaya pilihan menampilkan "Pilih kategori" (nilai '' tidak cocok dengan opsi mana pun dan tampil kosong).
+const blank = () => ({ participantId: null, kategori: null, tanggalKejadian: today(), kronologi: '' });
 const form = reactive(blank());
 const search = ref('');
 const candidates = ref({ state: 'loading', items: [] });
@@ -73,8 +75,11 @@ async function loadCandidates() {
     candidates.value = { state: 'error', items: [] };
   }
 }
+// Satu isian Peserta yang bisa diketik (permintaan pengguna 2026-11-11): ketikan mencari nama atau kode peserta di server
+// dan hasilnya langsung tampil sebagai pilihan.
 let searchTimer;
 function onSearch(value) {
+  if (value === search.value) return;
   search.value = value;
   clearTimeout(searchTimer);
   searchTimer = setTimeout(loadCandidates, 300);
@@ -94,7 +99,7 @@ if (route.query.lapor) {
   router.replace({ query: rest });
   openReport(Number(lapor));
 }
-const candidateOptions = computed(() => candidates.value.items.map((c) => ({ value: c.id, label: `${c.nama} (${c.kodePeserta}), ${c.division.name}` })));
+const candidateOptions = computed(() => candidates.value.items.map((c) => ({ value: c.id, label: `${c.nama} (${c.kodePeserta})`, hint: c.division.name })));
 const categoryOptions = Object.entries(nurturingCategoryLabels).map(([value, label]) => ({ value, label }));
 const fieldIds = { participantId: 'n-peserta', kategori: 'n-kategori', tanggalKejadian: 'n-tanggal', kronologi: 'n-kronologi' };
 const summary = computed(() => Object.entries(errors.value).map(([field, message]) => ({ id: fieldIds[field] ?? 'n-peserta', message })));
@@ -311,32 +316,25 @@ async function submit() {
         </InlineAlert>
         <div class="grid gap-4 md:grid-cols-2">
           <BaseField
-            v-slot="field"
-            label="Cari peserta"
-            optional
-          >
-            <TextInput
-              :id="field.id"
-              :model-value="search"
-              type="search"
-              autocomplete="off"
-              @update:model-value="onSearch"
-            />
-          </BaseField>
-          <BaseField
             id="n-peserta"
             v-slot="field"
             label="Peserta"
-            :hint="candidates.state === 'ready' && !candidateOptions.length ? (search ? 'Tidak ada peserta Aktif yang cocok.' : 'Belum ada peserta Aktif yang bisa dilaporkan.') : ''"
+            hint="Hanya peserta yang sedang PKL (status Aktif)."
             :error="errors.participantId || (candidates.state === 'error' ? 'Daftar peserta tidak dapat dimuat. Tutup dialog lalu coba lagi.' : '')"
+            class="md:col-span-2"
           >
-            <SelectInput
+            <FilterCombobox
               :id="field.id"
               v-model="form.participantId"
               :options="candidateOptions"
-              placeholder="Pilih peserta"
+              noun="peserta"
+              :all-option="false"
+              placeholder="Ketik nama atau kode peserta"
+              :loading="candidates.state === 'loading'"
+              empty-text="Belum ada peserta Aktif yang bisa dilaporkan."
               :invalid="field.invalid"
               :described-by="field.describedBy"
+              @search="onSearch"
             />
           </BaseField>
           <BaseField

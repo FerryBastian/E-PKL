@@ -1,3 +1,4 @@
+import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { nextDocumentNumber } from '../../utils/document-number.js';
@@ -42,6 +43,9 @@ async function getOr404(id, db) {
 }
 
 const placementText = (request) => [request.division.name, request.workshop?.name].filter(Boolean).join(', ');
+// Mahasiswa yang melamar sendiri menyebut programnya magang (seperti menu Lamaran saya); siswa dan mahasiswa yang
+// didaftarkan instansinya menyebut PKL.
+const programOf = (applicant) => (applicant.application.source === 'siswa' ? 'magang' : 'PKL');
 
 function listWhere(query) {
   const where = {};
@@ -165,6 +169,7 @@ async function scheduleOne(id, { scheduledAt, zoomUrl, catatan }, user, { onlyNe
       data: {
         name: applicant.nama,
         noRegistrasiPeserta: applicant.noRegistrasiPeserta,
+        program: programOf(applicant),
         penempatan: placementText(request),
         tanggal: longDate(scheduledAt),
         jam: time(scheduledAt),
@@ -276,6 +281,7 @@ export async function accept(id, body, user) {
         data: {
           name: forStudent ? applicant.nama : applicant.application.contactName,
           nama: applicant.nama, kodePeserta: participant.kodePeserta, penempatan, periode, nomorSurat: letter.nomor, sekolah: school.name, catatanMou,
+          program: programOf(applicant), url: `${env.appBaseUrl}/pendaftaran/${applicant.application.id}`,
         },
         attachments: [letter.fileId],
         relatedType: 'letter',
@@ -305,15 +311,29 @@ async function rejectOne(id, { alasan }, user) {
     await audit.log(tx, {
       entity: 'application_students', entityId: id, action: 'status', oldValue: { status: applicant.status }, newValue: { status: 'ditolak' }, reason: alasan, userId: user.id,
     });
-    const recipients = [...new Set([applicant.email, applicant.application.contactEmail])];
-    for (const recipient of recipients) {
+    // Siswa atau mahasiswa dan instansi pengajunya menerima pesan masing-masing: siswa yang didaftarkan sekolah tidak bisa
+    // mendaftar sendiri, jadi diarahkan ke sekolahnya; mahasiswa yang melamar sendiri diarahkan ke Cari lowongan.
+    const mandiri = applicant.application.source === 'siswa';
+    const common = { nama: applicant.nama, noRegistrasiPeserta: applicant.noRegistrasiPeserta, penempatan: placementText(applicant.application.request), alasan };
+    await notifications.enqueue(tx, {
+      recipient: applicant.email,
+      template: 'hasil-ditolak',
+      data: {
+        ...common, name: applicant.nama, program: programOf(applicant), jenisPengajuan: mandiri ? 'lamaran Anda' : 'pengajuan Anda',
+        lanjut: mandiri
+          ? `Anda bisa melamar lowongan lain yang dibuka di menu Cari lowongan:\n${env.appBaseUrl}/cari-lowongan`
+          : 'Bila ingin mendaftar ke lowongan lain, hubungi sekolah atau kampus Anda yang mendaftarkan PKL.',
+      },
+      relatedType: 'application_student',
+      relatedId: id,
+      createdBy: user.id,
+    });
+    const contact = applicant.application.contactEmail;
+    if (contact && contact !== applicant.email) {
       await notifications.enqueue(tx, {
-        recipient,
-        template: 'hasil-ditolak',
-        data: {
-          name: recipient === applicant.email ? applicant.nama : applicant.application.contactName,
-          nama: applicant.nama, noRegistrasiPeserta: applicant.noRegistrasiPeserta, penempatan: placementText(applicant.application.request), alasan,
-        },
+        recipient: contact,
+        template: 'hasil-ditolak-instansi',
+        data: { ...common, name: applicant.application.contactName, url: `${env.appBaseUrl}/cari-lowongan` },
         relatedType: 'application_student',
         relatedId: id,
         createdBy: user.id,

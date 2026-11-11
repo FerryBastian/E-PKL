@@ -2,13 +2,16 @@ Subjek: Laporan nurturing: {{nama}}
 
 Halo {{name}},
 
-{{pelapor}} melaporkan pelanggaran peserta PKL berikut untuk ditindaklanjuti dengan nurturing.
+{{pelapor}} melaporkan pelanggaran peserta PKL berikut. Mohon jadwalkan pemanggilan siswa untuk nurturing.
 
-Peserta: {{nama}} ({{kodePeserta}}), {{divisi}}
+Peserta: {{nama}} ({{kodePeserta}})
+Sekolah/kampus: {{sekolah}}
+Penempatan: {{penempatan}}
 Kategori: {{kategori}}
 Tanggal kejadian: {{tanggalKejadian}}
 
 Kronologi:
 {{kronologi}}
 
-Jadwalkan pemanggilan siswa di {{url}}
+Buka laporan dan jadwalkan panggilan:
+{{url}}

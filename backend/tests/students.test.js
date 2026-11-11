@@ -81,6 +81,9 @@ describe('akun mahasiswa', () => {
     expect(incomplete.profile).toMatchObject({ nim: '2201001', nama: 'Rina Mahasiswa', jenjang: 's1', semester: 6, ipk: 3.45, lengkap: false, school: { name: 'Universitas Uji Coba' } });
     const school = await prisma.school.findFirst({ where: { name: 'Universitas Uji Coba' } });
     expect(school).toMatchObject({ type: 'universitas', contactEmail: null, contactName: null, selfRegistered: true });
+    // HRD diberi tahu kampus baru, tanpa menyebut mahasiswa itu sebagai pendaftar instansi.
+    const kampusMail = await prisma.notificationOutbox.findFirst({ where: { subject: 'Instansi baru tercatat: Universitas Uji Coba', channel: 'email' } });
+    expect(kampusMail.body).toContain('menyebut kampus berikut di profil mahasiswanya');
     expect((await prisma.user.findUnique({ where: { id: incomplete.user.id } })).phone).toBe('081234567890');
 
     const someoneElse = await upload(ctx.hrd.user, 'cv');
@@ -126,7 +129,7 @@ describe('lamaran mahasiswa', () => {
     expect(application.students[0]).toMatchObject({ nama: 'Rina Mahasiswa', nisnNim: '2201001', majorId: ctx.major.id });
     expect(application.students[0].studentDetail).toMatchObject({ cvFileId: mhs.cv.id, ktmFileId: mhs.ktm.id, semester: 6, motivasi: 'Ingin belajar proses produksi.' });
     const mails = await prisma.notificationOutbox.findMany({ where: { recipient: mhs.user.email, channel: 'email' } });
-    expect(mails.map((m) => m.subject)).toEqual([`Lamaran magang ${application.noRegistrasi} diterima`]);
+    expect(mails.map((m) => m.subject)).toEqual([`Lamaran magang DTECH ${application.noRegistrasi} terkirim`]);
     expect(mails[0].body).toContain('/lamaran-saya');
 
     // Lamaran yang sama dikirim lagi tertahan aturan satu lamaran diproses dalam satu waktu.
@@ -176,6 +179,12 @@ describe('lamaran mahasiswa', () => {
 
     const rejected = await api().post(`/api/v1/application-students/${sent.body.data.id}/reject`).set(auth(ctx.hrd.token)).send({ alasan: 'Kuota sudah penuh.' });
     expect(rejected.status).toBe(200);
+    // Mahasiswa yang melamar sendiri: satu pesan saja, menyebut magang, dan diarahkan ke Cari lowongan.
+    const rejectMails = await prisma.notificationOutbox.findMany({ where: { subject: { startsWith: 'Hasil seleksi' }, channel: 'email' } });
+    expect(rejectMails).toHaveLength(1);
+    expect(rejectMails[0].subject).toBe(`Hasil seleksi magang DTECH: ${sent.body.data.noRegistrasiPeserta}`);
+    expect(rejectMails[0].body).toContain('lamaran Anda dengan nomor registrasi');
+    expect(rejectMails[0].body).toContain('/cari-lowongan');
     expect((await me()).lamaranAktif).toBeNull();
     expect((await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(second, surat))).status).toBe(201);
   });

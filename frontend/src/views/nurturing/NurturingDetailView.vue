@@ -2,12 +2,13 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ErrorFilled from '@carbon/icons/es/error--filled/16';
-import { cancelNurturing, completeNurturing, getNurturing, scheduleNurturing } from '../../api/nurturings';
+import { cancelNurturing, completeNurturing, getNurturing, scheduleNurturing, updateNurturing } from '../../api/nurturings';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
+import SelectInput from '../../components/SelectInput.vue';
 import StageTrail from '../../components/StageTrail.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
@@ -43,6 +44,31 @@ const trail = computed(() => (n.value.status === 'dibatalkan'
   ? { current: n.value.tanggal ? 'dijadwalkan' : 'dilaporkan', stopped: { label: 'Dibatalkan', reason: n.value.cancelReason } }
   : { current: n.value.status, stopped: null }));
 const open = computed(() => ['dilaporkan', 'dijadwalkan'].includes(n.value?.status));
+
+// Ubah isi laporan (2026-11-11): kategori, tanggal kejadian, dan kronologi, selama belum selesai atau dibatalkan. HRD dan
+// admin untuk laporan siapa pun, Divisi hanya laporannya sendiri. Pesertanya tetap; laporan untuk peserta yang salah dibatalkan.
+const canEdit = computed(() => open.value && (isStaff || n.value.reporter.id === auth.user?.id));
+const categoryOptions = Object.entries(nurturingCategoryLabels).map(([value, label]) => ({ value, label }));
+const editDialog = ref(false);
+const report = reactive({ kategori: null, tanggalKejadian: '', kronologi: '', errors: {}, error: '', saving: false });
+const reportDirty = computed(() => n.value && (report.kategori !== n.value.kategori || report.tanggalKejadian !== n.value.tanggalKejadian || report.kronologi !== n.value.kronologi));
+function openEdit() {
+  Object.assign(report, { kategori: n.value.kategori, tanggalKejadian: n.value.tanggalKejadian, kronologi: n.value.kronologi, errors: {}, error: '', saving: false });
+  editDialog.value = true;
+}
+async function saveEdit() {
+  Object.assign(report, { errors: {}, error: '', saving: true });
+  try {
+    page.value.data = await updateNurturing(n.value.id, { kategori: report.kategori, tanggalKejadian: report.tanggalKejadian, kronologi: report.kronologi });
+    toast.success('Laporan diperbarui.');
+    editDialog.value = false;
+  } catch (error) {
+    if (error.details) report.errors = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
+    else report.error = error.message;
+  } finally {
+    report.saving = false;
+  }
+}
 
 // Jadwal panggilan: disimpan ulang untuk mengubah jadwal; setiap simpan mengirim panggilan baru ke siswa.
 const scheduleDialog = ref(false);
@@ -162,9 +188,19 @@ async function confirmCancel() {
 
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-6">
       <section class="rounded-lg border border-garis bg-permukaan px-4 py-4 md:px-6">
-        <h3 class="mb-3 text-lg font-semibold">
-          Laporan
-        </h3>
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h3 class="text-lg font-semibold">
+            Laporan
+          </h3>
+          <BaseButton
+            v-if="canEdit"
+            variant="secondary"
+            compact
+            @click="openEdit"
+          >
+            Ubah laporan
+          </BaseButton>
+        </div>
         <dl class="grid gap-x-6 gap-y-2 text-base sm:grid-cols-[11rem_1fr]">
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
             Tanggal kejadian
@@ -446,6 +482,94 @@ async function confirmCancel() {
             loading-text="Menyimpan…"
           >
             Simpan hasil
+          </BaseButton>
+        </div>
+      </form>
+    </BaseDialog>
+
+    <BaseDialog
+      v-model:open="editDialog"
+      title="Ubah laporan"
+      :dirty="reportDirty && !report.saving"
+    >
+      <form
+        class="flex flex-col gap-4"
+        novalidate
+        @submit.prevent="saveEdit"
+      >
+        <InlineAlert
+          v-if="report.error"
+          tone="bahaya"
+        >
+          {{ report.error }}
+        </InlineAlert>
+        <p class="text-base text-teks-lembut">
+          Peserta: <span class="text-teks">{{ n.participant.nama }} ({{ n.participant.kodePeserta }})</span>. Bila pesertanya salah, batalkan laporan ini lalu laporkan ulang.
+        </p>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <BaseField
+            v-slot="field"
+            label="Kategori pelanggaran"
+            :error="report.errors.kategori"
+          >
+            <SelectInput
+              :id="field.id"
+              v-model="report.kategori"
+              :options="categoryOptions"
+              placeholder="Pilih kategori"
+              :invalid="field.invalid"
+              :described-by="field.describedBy"
+            />
+          </BaseField>
+          <BaseField
+            v-slot="field"
+            label="Tanggal kejadian"
+            :error="report.errors.tanggalKejadian"
+          >
+            <TextInput
+              :id="field.id"
+              v-model="report.tanggalKejadian"
+              type="date"
+              :max="today()"
+              :invalid="field.invalid"
+              :described-by="field.describedBy"
+            />
+          </BaseField>
+        </div>
+        <BaseField
+          v-slot="field"
+          label="Kronologi"
+          hint="Apa yang terjadi, kapan, dan siapa saksinya. Hanya dibaca HRD dan Divisi, tidak ditampilkan ke instansi."
+          :error="report.errors.kronologi"
+        >
+          <TextArea
+            :id="field.id"
+            v-model="report.kronologi"
+            :rows="5"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <p
+          v-if="n.status === 'dijadwalkan'"
+          class="text-sm text-teks-lembut"
+        >
+          Panggilan yang sudah dikirim ke siswa tidak dikirim ulang.
+        </p>
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="editDialog = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            type="submit"
+            :loading="report.saving"
+            loading-text="Menyimpan…"
+            :disabled="!reportDirty"
+          >
+            Simpan perubahan
           </BaseButton>
         </div>
       </form>

@@ -60,8 +60,17 @@ describe('nurturing (review klien butir 6)', () => {
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ status: 'dilaporkan', kategori: 'absensi', participant: { nama: 'Andi' }, reporter: { role: 'divisi' } });
     const [mail] = await outbox('hrd@uji.test', 'Laporan nurturing');
-    expect(mail.body).toContain('Andi');
+    // Pelapor disebut dengan nama dan divisinya; kategori berhuruf besar seperti di aplikasi; sekolah dan penempatan ikut.
+    expect(mail.body).toContain(`${ctx.divisi.user.name} (Divisi Produksi) melaporkan pelanggaran peserta PKL berikut.`);
+    expect(mail.body).toContain(`Peserta: Andi (${p.kodePeserta})\nSekolah/kampus: SMK Nurturing\nPenempatan: Produksi\nKategori: Absensi`);
     expect(mail.body).toContain(`/nurturing/${res.body.data.id}`);
+
+    // Laporan dari admin tertulis atas nama admin itu, bukan "HRD".
+    const admin = await loginAs('admin');
+    await report(ctx, admin.token, { ...laporan, participantId: p.id });
+    const fromAdmin = await outbox('hrd@uji.test', 'Laporan nurturing');
+    expect(fromAdmin.some((m) => m.body.includes(`${admin.user.name} (Admin) melaporkan`))).toBe(true);
+    expect(fromAdmin.some((m) => m.body.includes('\nHRD melaporkan'))).toBe(false);
   });
 
   it('HRD memanggil siswa, mencatat hasil, dan hanya HRD yang bisa menindaklanjuti', async () => {
@@ -88,6 +97,41 @@ describe('nurturing (review klien butir 6)', () => {
     expect((await act(ctx, id, 'cancel', { alasan: 'Salah peserta.' })).status).toBe(409);
   });
 
+  // Ubah laporan (permintaan pengguna 2026-11-11).
+  it('pelapor dan HRD bisa mengubah laporan yang belum selesai; Divisi lain tidak; perubahan tercatat di audit log', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant();
+    const { id } = (await report(ctx, ctx.divisi.token, { ...laporan, participantId: p.id })).body.data;
+    const edit = (token, body) => api().patch(`/api/v1/nurturings/${id}`).set(auth(token)).send(body);
+    const ubah = { kategori: 'kedisiplinan', tanggalKejadian: addDays(T, -1), kronologi: 'Datang terlambat dua jam dan meninggalkan area kerja tanpa izin.' };
+
+    const res = await edit(ctx.divisi.token, ubah);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ ...ubah, status: 'dilaporkan', participant: { id: p.id } });
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'nurturings', entityId: id, action: 'update' } });
+    expect(log.oldValue).toEqual({ kategori: 'absensi', tanggalKejadian: T, kronologi: laporan.kronologi });
+    expect(log.newValue).toEqual(ubah);
+
+    expect((await edit(ctx.divisi.token, { ...ubah, tanggalKejadian: addDays(T, 1) })).body.error.details[0].field).toBe('tanggalKejadian');
+    expect((await edit(ctx.divisi.token, { ...ubah, kronologi: 'pendek' })).body.error.details[0].field).toBe('kronologi');
+    // Divisi lain dari divisi yang sama tetapi bukan pelapor ditolak.
+    const rekan = await loginAs('divisi', { divisionId: ctx.division.id });
+    expect((await edit(rekan.token, ubah)).status).toBe(403);
+    const lain = await loginAs('divisi', { divisionId: ctx.other.id });
+    expect((await edit(lain.token, ubah)).status).toBe(404);
+
+    // HRD tetap bisa mengubah setelah dijadwalkan; tanpa perubahan tidak menambah catatan audit.
+    await act(ctx, id, 'schedule', jadwal);
+    expect((await edit(ctx.hrd.token, { ...ubah, kategori: 'sikap_etika' })).body.data).toMatchObject({ kategori: 'sikap_etika', status: 'dijadwalkan' });
+    await edit(ctx.hrd.token, { ...ubah, kategori: 'sikap_etika' });
+    expect(await prisma.auditLog.count({ where: { entity: 'nurturings', entityId: id, action: 'update' } })).toBe(2);
+
+    await act(ctx, id, 'complete', { hasil: 'pembinaan', catatan: 'Sudah dibina dan berjanji tidak mengulangi.' });
+    const done = await edit(ctx.hrd.token, ubah);
+    expect(done.status).toBe(409);
+    expect(done.body.message).toBe('Laporan yang sudah selesai atau dibatalkan tidak bisa diubah.');
+  });
+
   it('membatalkan laporan yang sudah dijadwalkan memberi tahu siswa', async () => {
     const ctx = await setup();
     const p = await ctx.participant();
@@ -96,7 +140,7 @@ describe('nurturing (review klien butir 6)', () => {
     expect((await act(ctx, id, 'cancel', {})).body.error.details[0].field).toBe('alasan');
     const cancelled = await act(ctx, id, 'cancel', { alasan: 'Ternyata izin sudah disetujui pembimbing.' });
     expect(cancelled.body.data).toMatchObject({ status: 'dibatalkan', cancelReason: 'Ternyata izin sudah disetujui pembimbing.' });
-    expect(await outbox(p.email, 'Nurturing dibatalkan')).toHaveLength(1);
+    expect(await outbox(p.email, 'Nurturing DTECH dibatalkan')).toHaveLength(1);
   });
 
   it('Divisi hanya melihat nurturing divisinya; daftar membawa jumlah per status', async () => {

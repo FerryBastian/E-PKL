@@ -63,6 +63,8 @@ describe('form data diri lewat tautan', () => {
     const token = await newLink(ctx.participant);
     const mail = await prisma.notificationOutbox.findFirst({ where: { subject: { startsWith: 'Lengkapi data diri' } } });
     expect(mail.payload.sensitive).toBe(true);
+    // Daftar dokumen di pesan mengikuti pengaturan dokumen peserta, bukan teks tetap.
+    expect(mail.body).toContain('Dokumen wajib: Kartu pelajar atau KTM, Kartu Keluarga, dan Surat pernyataan bermaterai.\nBila ada, unggah juga: KTP dan Kartu BPJS Ketenagakerjaan.');
     const form = await api().get(`/api/v1/public/participant-form/${token}`);
     expect(form.status).toBe(200);
     expect(form.body.data).toMatchObject({ kodePeserta: 'PKL-2099-0001', nama: 'Rina', penempatan: 'Produksi, WS Perakitan' });

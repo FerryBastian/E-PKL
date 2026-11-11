@@ -66,3 +66,59 @@ describe('pilihan filter yang bisa dicari', () => {
     wrapper.unmount();
   });
 });
+
+// Mode pilih satu yang wajib (2026-11-11, laporan nurturing): tanpa Semua, ketikan dikirim untuk pencarian di server.
+describe('isian pilih satu yang bisa diketik', () => {
+  const people = [
+    { value: 4, label: 'Ferry Siagian (PKL-2026-0159)', hint: 'OP CNC' },
+    { value: 5, label: 'Mega Oktaviani (PKL-2026-0010)', hint: 'Produksi' },
+  ];
+  const mountPicker = (props = {}) => {
+    const updates = [];
+    const wrapper = mount(FilterCombobox, {
+      props: {
+        id: 'peserta', options: people, noun: 'peserta', allOption: false, placeholder: 'Ketik nama atau kode peserta',
+        modelValue: null, 'onUpdate:modelValue': (v) => { updates.push(v); wrapper.setProps({ modelValue: v }); }, ...props,
+      },
+      attachTo: document.body,
+    });
+    return { wrapper, updates };
+  };
+
+  it('tanpa pilihan Semua; ketikan dikirim sebagai pencarian dan memilih menyimpan id peserta', async () => {
+    const { wrapper, updates } = mountPicker();
+    const input = wrapper.find('input');
+    expect(input.attributes('placeholder')).toBe('Ketik nama atau kode peserta');
+    await input.trigger('focus');
+    expect(optionTexts(wrapper)).toEqual(['Ferry Siagian (PKL-2026-0159)OP CNC', 'Mega Oktaviani (PKL-2026-0010)Produksi']);
+    await input.setValue('mega');
+    expect(wrapper.emitted('search').at(-1)).toEqual(['mega']);
+    expect(optionTexts(wrapper)).toEqual(['Mega Oktaviani (PKL-2026-0010)Produksi']);
+    await input.trigger('keydown', { key: 'Enter' });
+    expect(updates).toEqual([5]);
+    expect(input.element.value).toBe('Mega Oktaviani (PKL-2026-0010)');
+    // Daftar dari server dikembalikan lengkap setelah memilih.
+    expect(wrapper.emitted('search').at(-1)).toEqual(['']);
+    wrapper.unmount();
+  });
+
+  it('pilihan tetap tertulis walau hasil pencarian server berganti; hapus mengosongkan ke null', async () => {
+    const { wrapper, updates } = mountPicker({ modelValue: 4 });
+    const input = wrapper.find('input');
+    expect(input.element.value).toBe('Ferry Siagian (PKL-2026-0159)');
+    await wrapper.setProps({ options: [people[1]] });
+    expect(input.element.value).toBe('Ferry Siagian (PKL-2026-0159)');
+    await wrapper.find('button[aria-label="Hapus pilihan peserta"]').trigger('click');
+    expect(updates.at(-1)).toBeNull();
+    wrapper.unmount();
+  });
+
+  it('daftar kosong menulis teks kosong; saat memuat tanpa hasil menulis Memuat', async () => {
+    const { wrapper } = mountPicker({ options: [], emptyText: 'Belum ada peserta Aktif yang bisa dilaporkan.' });
+    await wrapper.find('input').trigger('focus');
+    expect(wrapper.text()).toContain('Belum ada peserta Aktif yang bisa dilaporkan.');
+    await wrapper.setProps({ loading: true });
+    expect(wrapper.text()).toContain('Memuat peserta…');
+    wrapper.unmount();
+  });
+});

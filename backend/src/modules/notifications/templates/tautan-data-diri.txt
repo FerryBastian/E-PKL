@@ -1,10 +1,13 @@
-Subjek: Lengkapi data diri peserta PKL: {{kodePeserta}}
+Subjek: Lengkapi data diri peserta PKL {{perusahaanSingkat}}: {{kodePeserta}}
 
 Halo {{name}},
 
-Sebagai peserta PKL dengan kode {{kodePeserta}}, Anda perlu melengkapi data diri, nomor rekening, dan dokumen (kartu pelajar atau KTM dan Kartu Keluarga). Buka tautan berikut dari HP atau komputer:
+Sebagai peserta PKL di {{perusahaan}} dengan kode {{kodePeserta}}, Anda perlu melengkapi data diri, nomor rekening, dan dokumen. Buka tautan berikut dari HP atau komputer:
 
 {{url}}
+
+Dokumen wajib: {{dokumenWajib}}.
+{{dokumenOpsional}}
 
 Tautan ini berlaku {{ttlDays}} hari dan hanya bisa dipakai untuk satu kali pengiriman. Rekening harus rekening bank atas nama Anda sendiri atau orang tua; e-wallet tidak diterima.
 

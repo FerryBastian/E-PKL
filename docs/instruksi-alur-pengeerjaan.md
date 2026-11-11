@@ -445,9 +445,10 @@ Keputusan pengguna 2026-11-09 (review klien butir 6 dan 12), menggantikan keputu
 2. **Panggilan.** HRD menjadwalkan tanggal, jam, tempat, dan kontak HRD. Status `dijadwalkan`; siswa menerima panggilan lewat email dan WhatsApp. Mengubah jadwal mengirim panggilan baru.
 3. **Hasil.** Setelah nurturing, HRD mencatat hasil (Pembinaan, SP 1, SP 2, SP 3, atau Dikembalikan) dan catatan untuk instansi. Status `selesai`. Surat peringatan tetap diajukan di DBIS; E-PKL hanya mencatat tingkatnya. Hasil Dikembalikan tidak mengubah status peserta: HRD melanjutkan dengan Akhiri PKL di detail peserta supaya suratnya terbuat.
 4. **Batal.** HRD bisa membatalkan laporan yang belum selesai dengan alasan; bila sudah dijadwalkan, siswa diberi tahu.
+4a. **Ubah laporan** (permintaan pengguna 2026-11-11). Selama laporan `dilaporkan` atau `dijadwalkan`, kategori, tanggal kejadian, dan kronologi bisa diubah oleh HRD atau admin, atau oleh Divisi yang melaporkannya. Peserta tidak bisa diganti; laporan untuk peserta yang salah dibatalkan lalu dilaporkan ulang. Panggilan yang sudah terkirim tidak dikirim ulang. Perubahan tercatat di audit log.
 5. **Instansi.** Monitoring siswa menampilkan nurturing yang `selesai`: tanggal panggilan, kategori, hasil, dan catatan HRD. Kronologi pelapor tidak ditampilkan ke instansi.
 
-Divisi hanya melihat nurturing peserta divisinya dan tidak bisa menjadwalkan, mencatat hasil, atau membatalkan.
+Divisi hanya melihat nurturing peserta divisinya dan tidak bisa menjadwalkan, mencatat hasil, atau membatalkan; Divisi hanya bisa mengubah laporannya sendiri.
 
 ## 8. Integrasi DBIS
 
@@ -517,7 +518,16 @@ Semua pengiriman lewat tabel `notification_outbox`, bukan dikirim langsung di da
 - Pengiriman diberi jeda (`GOWA_SEND_DELAY_MS`, bawaan 3 detik, ditambah acak) supaya nomor tidak dianggap spam.
 - Selama `GOWA_BASE_URL` kosong tidak ada baris WhatsApp yang dibuat.
 
-Template email disimpan sebagai file/tabel template terpisah, bukan string di dalam kode. Peristiwa yang wajib mengirim notifikasi:
+Template email disimpan sebagai file/tabel template terpisah, bukan string di dalam kode.
+
+Aturan isi pesan (pemeriksaan menyeluruh 2026-11-11, dijaga `tests/notification-templates.test.js`):
+- Pesan menyebut perusahaan pengirimnya (DTECH atau BMI), diambil dari konteks perusahaan aktif. Kepala email memakai nama perusahaan; pesan ke siswa, mahasiswa, dan instansi ditutup "Salam, HRD <nama perusahaan>". Pesan untuk staf (HRD, Divisi, admin) dan pesan akun tidak memakai penutup itu.
+- Isian opsional yang kosong tidak meninggalkan baris kosong; WhatsApp memakai teks yang sama tanpa ajakan membalas email.
+- Bukti pengajuan berbunyi "tercatat" atau "terkirim", bukan "diterima", supaya tidak terbaca lolos seleksi.
+- Hasil seleksi ditolak dikirim terpisah: siswa yang didaftarkan instansi diarahkan ke sekolah atau kampusnya, mahasiswa yang melamar sendiri ke Cari lowongan, dan instansi pengaju mendapat pesannya sendiri dengan nama siswa. Lamaran mahasiswa menyebut "magang", lainnya "PKL".
+- Surat menyebut jenis suratnya sekali ("surat balasan PKL") dan nama pesertanya bila surat itu tentang satu peserta. Tautan data diri menyebut dokumen wajib dan opsional sesuai pengaturan dokumen peserta dan jenis instansinya. Permintaan perpanjangan ke Divisi menyebut tanggal selesai semula dan yang diusulkan.
+
+Peristiwa yang wajib mengirim notifikasi:
 
 | Peristiwa | Penerima | Channel |
 |---|---|---|

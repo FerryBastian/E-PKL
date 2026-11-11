@@ -119,7 +119,10 @@ describe('identitas instansi akun pemohon', () => {
     expect(school).toMatchObject({ selfRegistered: true, createdBy: user.id, contactName: 'Bu Sari', contactEmail: user.email });
     expect((await prisma.user.findUnique({ where: { id: user.id } })).schoolId).toBe(school.id);
     const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: 'hrd@uji.test' } });
-    expect(mail.subject).toBe('Instansi baru mendaftar: SMK Harapan Baru');
+    expect(mail.subject).toBe('Instansi baru tercatat: SMK Harapan Baru');
+    expect(mail.body).toContain('mendaftarkan instansi berikut di E-PKL sebagai perwakilan instansi');
+    // Aturan MOU lama ("baru bisa diterima setelah MOU aktif") tidak lagi tertulis.
+    expect(mail.body).toContain('Siswanya tetap bisa mendaftar dan diterima');
     expect(mail.body).toContain(`/sekolah/${school.id}`);
 
     // Profil sesi ikut memuat instansi, dipakai frontend untuk berhenti mengarahkan ke form identitas.

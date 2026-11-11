@@ -15,7 +15,11 @@ import * as users from '../users/users.repository.js';
 const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
 const notFound = () => new AppError('Nurturing tidak ditemukan.', 404, 'NOT_FOUND');
 const isStaff = (user) => user.role === 'admin' || user.role === 'hrd';
+// Huruf kecil untuk di tengah kalimat ("terkait kedisiplinan"); TITLE untuk baris "Kategori:" seperti label di aplikasi.
 export const CATEGORY_LABELS = { absensi: 'absensi', kedisiplinan: 'kedisiplinan', sikap_etika: 'sikap dan etika', k3: 'keselamatan kerja (K3)', lainnya: 'pelanggaran lain' };
+const CATEGORY_TITLES = { absensi: 'Absensi', kedisiplinan: 'Kedisiplinan', sikap_etika: 'Sikap dan etika', k3: 'Keselamatan kerja (K3)', lainnya: 'Lainnya' };
+const ROLE_TITLES = { admin: 'Admin', hrd: 'HRD' };
+// Pelapor ditulis dengan namanya (2026-11-11): sebelumnya semua pelapor selain Divisi tertulis "HRD", termasuk admin.
 const longDate = (value) => new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   .format(new Date(`${value}T00:00:00Z`));
 
@@ -64,7 +68,7 @@ export async function candidates({ search }, user) {
 export async function create(body, user) {
   if (body.tanggalKejadian > today()) throw invalid([{ field: 'tanggalKejadian', message: 'Tanggal kejadian tidak boleh setelah hari ini.' }]);
   const id = await prisma.$transaction(async (tx) => {
-    const p = await tx.participant.findFirst({ where: { id: body.participantId, deletedAt: null }, include: { division: true } });
+    const p = await tx.participant.findFirst({ where: { id: body.participantId, deletedAt: null }, include: { division: true, workshop: true, school: true } });
     if (!p || p.status !== 'aktif') throw invalid([{ field: 'participantId', message: 'Pilih peserta yang sedang PKL (status Aktif).' }]);
     if (!isStaff(user) && p.divisionId !== user.divisionId) throw invalid([{ field: 'participantId', message: 'Laporkan peserta di divisi Anda.' }]);
     const row = await tx.nurturing.create({
@@ -76,8 +80,9 @@ export async function create(body, user) {
       await notifications.enqueue(tx, {
         recipient: hrd.email, template: 'laporan-nurturing',
         data: {
-          name: hrd.name, pelapor: user.role === 'divisi' ? `Divisi ${p.division.name}` : 'HRD', nama: p.nama, kodePeserta: p.kodePeserta, divisi: p.division.name,
-          kategori: CATEGORY_LABELS[body.kategori], tanggalKejadian: longDate(body.tanggalKejadian), kronologi: body.kronologi, url: `${env.appBaseUrl}/nurturing/${row.id}`,
+          name: hrd.name, pelapor: `${user.name} (${user.role === 'divisi' ? `Divisi ${p.division.name}` : ROLE_TITLES[user.role] ?? 'HRD'})`,
+          nama: p.nama, kodePeserta: p.kodePeserta, sekolah: p.school?.name ?? '-', penempatan: [p.division.name, p.workshop?.name].filter(Boolean).join(', '),
+          kategori: CATEGORY_TITLES[body.kategori], tanggalKejadian: longDate(body.tanggalKejadian), kronologi: body.kronologi, url: `${env.appBaseUrl}/nurturing/${row.id}`,
         },
         relatedType: 'nurturing', relatedId: row.id, createdBy: user.id,
       });
@@ -90,6 +95,28 @@ export async function create(body, user) {
 const assertStatus = (row, allowed, message) => {
   if (!allowed.includes(row.status)) throw new AppError(message, 409, 'INVALID_STATE');
 };
+
+// Ubah isi laporan (permintaan pengguna 2026-11-11): kategori, tanggal kejadian, dan kronologi, selama laporan belum
+// selesai atau dibatalkan. HRD dan admin boleh mengubah laporan siapa pun; Divisi hanya laporannya sendiri. Peserta tidak
+// bisa diganti: laporan untuk peserta yang salah dibatalkan HRD lalu dilaporkan ulang. Panggilan yang sudah terkirim
+// tidak dikirim ulang.
+const REPORT_FIELDS = ['kategori', 'tanggalKejadian', 'kronologi'];
+export async function update(id, body, user) {
+  if (body.tanggalKejadian > today()) throw invalid([{ field: 'tanggalKejadian', message: 'Tanggal kejadian tidak boleh setelah hari ini.' }]);
+  await prisma.$transaction(async (tx) => {
+    const row = await getScoped(id, user, tx);
+    if (!isStaff(user) && row.reportedBy !== user.id) throw new AppError('Hanya pelapor atau HRD yang bisa mengubah laporan ini.', 403, 'FORBIDDEN');
+    assertStatus(row, ['dilaporkan', 'dijadwalkan'], 'Laporan yang sudah selesai atau dibatalkan tidak bisa diubah.');
+    const changed = REPORT_FIELDS.filter((field) => row[field] !== body[field]);
+    if (!changed.length) return;
+    await tx.nurturing.update({
+      where: { id }, data: { kategori: body.kategori, tanggalKejadian: fromDateString(body.tanggalKejadian), kronologi: body.kronologi },
+    });
+    const pick = (source) => Object.fromEntries(changed.map((field) => [field, source[field]]));
+    await audit.log(tx, { entity: 'nurturings', entityId: id, action: 'update', oldValue: pick(row), newValue: pick(body), userId: user.id });
+  });
+  return getScoped(id, user);
+}
 
 // Menjadwalkan atau mengubah jadwal. Setiap penyimpanan mengirim panggilan ke siswa (email, dan WhatsApp bila nomornya ada).
 export async function schedule(id, body, user) {

@@ -30,6 +30,9 @@ export async function list(query, user) {
   return { items, meta: pageMeta(query, total) };
 }
 
+const longDate = (value) => new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  .format(new Date(`${value}T00:00:00Z`));
+
 export async function create({ participantId, alasan, tanggalSelesaiBaru }, user) {
   const participant = await repository.findById(participantId);
   if (!participant || (user.role === 'divisi' && participant.divisionId !== user.divisionId)) throw new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND');
@@ -57,7 +60,10 @@ export async function create({ participantId, alasan, tanggalSelesaiBaru }, user
       for (const r of recipients) {
         await notifications.enqueue(tx, {
           recipient: r.email, template: 'perpanjangan-menunggu',
-          data: { name: r.name, nama: participant.nama, kodePeserta: participant.kodePeserta, alasan, url: `${env.appBaseUrl}/perpanjangan` },
+          data: {
+            name: r.name, nama: participant.nama, kodePeserta: participant.kodePeserta, alasan, url: `${env.appBaseUrl}/perpanjangan`,
+            selesaiLama: longDate(participant.tanggalSelesai), selesaiBaru: longDate(tanggalSelesaiBaru),
+          },
           relatedType: 'extension_request', relatedId: row.id, createdBy: user.id,
         });
       }

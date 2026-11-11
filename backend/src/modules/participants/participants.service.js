@@ -308,9 +308,16 @@ export async function markDataComplete(id, user) {
   return get(id, user);
 }
 
-// Tautan form data diri (sekali pakai). Tautan lama yang belum dipakai dibatalkan.
+// "A, B, dan C" untuk daftar dokumen di pesan.
+const listText = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')}${items.length > 2 ? ',' : ''} dan ${items.at(-1)}`);
+
+// Tautan form data diri (sekali pakai). Tautan lama yang belum dipakai dibatalkan. Daftar dokumen di pesan mengikuti
+// pengaturan participant_documents dan jenis instansinya (surat pernyataan opsional untuk mahasiswa).
 export async function sendDataLink(tx, participant, createdBy = null) {
   const ttlDays = await settings.get('data_form_ttl_days', tx);
+  const school = participant.school ?? (participant.schoolId ? await tx.school.findUnique({ where: { id: participant.schoolId }, select: { type: true } }) : null);
+  const { wajib, opsional } = await documentRules({ ...participant, school });
+  const label = (type) => DOCUMENT_LABELS[type] ?? type;
   const token = generateToken();
   await authRepository.expireUnusedSecureTokens('participant', participant.id, 'data_diri', tx);
   await authRepository.createSecureToken({
@@ -320,7 +327,10 @@ export async function sendDataLink(tx, participant, createdBy = null) {
   await notifications.enqueue(tx, {
     recipient: participant.email,
     template: 'tautan-data-diri',
-    data: { name: participant.nama, kodePeserta: participant.kodePeserta, url: `${env.appBaseUrl}/data-diri/${token}`, ttlDays },
+    data: {
+      name: participant.nama, kodePeserta: participant.kodePeserta, url: `${env.appBaseUrl}/data-diri/${token}`, ttlDays,
+      dokumenWajib: listText(wajib.map(label)), dokumenOpsional: opsional.length ? `Bila ada, unggah juga: ${listText(opsional.map(label))}.` : '',
+    },
     relatedType: 'participant',
     relatedId: participant.id,
     createdBy,

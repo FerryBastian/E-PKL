@@ -1,4 +1,4 @@
-Subjek: {{jumlah}} peserta PKL {{divisi}} menunggu nilai akhir
+Subjek: {{jumlah}} peserta PKL di divisi {{divisi}} menunggu nilai akhir
 
 Halo {{name}},
 

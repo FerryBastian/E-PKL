@@ -1,11 +1,11 @@
-Subjek: Instansi baru mendaftar: {{instansi}}
+Subjek: Instansi baru tercatat: {{instansi}}
 
 Halo {{name}},
 
-{{pendaftar}} ({{email}}) mendaftarkan instansi berikut di E-PKL:
+{{pendaftar}} ({{email}}) {{cara}}:
 
 {{instansi}}
 {{wilayah}}
 
-Instansi ini belum punya MOU dengan perusahaan. Pengajuan PKL dari instansi ini tetap diterima, tetapi peserta baru bisa diterima setelah MOU aktif. Periksa data instansinya lalu mulai proses MOU bila diperlukan:
+Instansi ini belum punya MOU dengan perusahaan. Siswanya tetap bisa mendaftar dan diterima; MOU dilengkapi setelah peserta bergabung. Periksa data instansinya lalu mulai proses MOU bila diperlukan:
 {{url}}

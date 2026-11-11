@@ -65,7 +65,7 @@ describe('sesi dan undangan pembekalan', () => {
     expect(ok.body.data.attendees).toHaveLength(1);
     expect(ok.body.data.attendees[0]).toMatchObject({ kehadiran: 'diundang', participant: { id: ready.id } });
     const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: ready.email } });
-    expect(mail.subject).toMatch(/^Undangan pembekalan peserta PKL: /);
+    expect(mail.subject).toMatch(/^Undangan pembekalan peserta PKL DTECH: /);
     expect(mail.body).toContain('Ruang Training Gedung A');
 
     const second = (await createSession(ctx, { tanggal: addDays(T, 14) })).body.data;
@@ -89,11 +89,11 @@ describe('kehadiran dan DBIS mode mock', () => {
     const onlyNote = await edit({ catatan: 'Bawa alat tulis.' });
     expect(onlyNote.status).toBe(200);
     expect(onlyNote.body.data.catatan).toBe('Bawa alat tulis.');
-    expect(await prisma.notificationOutbox.count({ where: { recipient: p.email, subject: { contains: 'Jadwal pembekalan berubah' } } })).toBe(0);
+    expect(await prisma.notificationOutbox.count({ where: { recipient: p.email, subject: { contains: 'Jadwal pembekalan DTECH berubah' } } })).toBe(0);
 
     const moved = await edit({ tanggal: addDays(T, 9), waktu: '13:00', lokasi: 'Aula Gedung B' });
     expect(moved.body.data).toMatchObject({ tanggal: addDays(T, 9), waktu: '13:00', lokasi: 'Aula Gedung B', catatan: 'Bawa alat tulis.' });
-    const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: p.email, subject: { contains: 'Jadwal pembekalan berubah' } } });
+    const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: p.email, subject: { contains: 'Jadwal pembekalan DTECH berubah' } } });
     expect(mail.body).toContain('13:00');
     expect(mail.body).toContain('Aula Gedung B');
     const log = await prisma.auditLog.findFirst({ where: { entity: 'orientation_sessions', entityId: session.id, action: 'update' }, orderBy: { id: 'desc' } });
@@ -109,7 +109,7 @@ describe('kehadiran dan DBIS mode mock', () => {
     const removed = await api().delete(`/api/v1/orientations/${session.id}`).set(auth(ctx.hrd.token));
     expect(removed.status).toBe(200);
     expect(await prisma.orientationSession.count({ where: { id: session.id } })).toBe(0);
-    expect(await prisma.notificationOutbox.count({ where: { recipient: p.email, subject: { contains: 'Pembekalan dibatalkan' } } })).toBe(1);
+    expect(await prisma.notificationOutbox.count({ where: { recipient: p.email, subject: { contains: 'Pembekalan DTECH dibatalkan' } } })).toBe(1);
     expect(await prisma.auditLog.count({ where: { entity: 'orientation_sessions', entityId: session.id, action: 'delete' } })).toBe(1);
     const next = (await createSession(ctx, { tanggal: addDays(T, 10) })).body.data;
     expect((await invite(ctx, next.id, [p.id])).status).toBe(200);

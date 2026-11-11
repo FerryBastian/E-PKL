@@ -1,8 +1,8 @@
-Subjek: Undangan pembekalan peserta PKL: {{tanggal}}
+Subjek: Undangan pembekalan peserta PKL {{perusahaanSingkat}}: {{tanggal}}
 
 Halo {{name}},
 
-Sebagai peserta PKL dengan kode {{kodePeserta}}, Anda diundang mengikuti pembekalan sebelum mulai PKL.
+Sebagai peserta PKL di {{perusahaan}} dengan kode {{kodePeserta}}, Anda diundang mengikuti pembekalan sebelum mulai PKL.
 
 Hari dan tanggal: {{tanggal}}
 Jam: {{waktu}} WIB

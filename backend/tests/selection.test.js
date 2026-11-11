@@ -82,7 +82,8 @@ describe('interview', () => {
     expect(first.status).toBe(201);
     expect(first.body.data.status).toBe('interview');
     const invite = await prisma.notificationOutbox.findFirst({ where: { recipient: 'siswa1@uji.test' } });
-    expect(invite.subject).toMatch(/^Undangan interview PKL: /);
+    expect(invite.subject).toMatch(/^Undangan interview PKL DTECH: /);
+    expect(invite.body).toContain('interview PKL di PT DTech Inovasi Indonesia untuk penempatan');
     expect(invite.body).toContain('https://zoom.us/j/123456789');
 
     const again = await schedule(ctx, id, { zoomUrl: 'https://zoom.us/j/999' });
@@ -133,7 +134,9 @@ describe('penerimaan', () => {
     const file = await prisma.file.findUnique({ where: { id: letter.fileId } });
     expect(readFileSync(resolveStoredPath(file.storedPath)).subarray(0, 5).toString()).toBe('%PDF-');
     const studentMail = await prisma.notificationOutbox.findFirst({ where: { recipient: 'siswa1@uji.test', subject: { startsWith: 'Selamat' } } });
-    expect(studentMail.subject).toBe(`Selamat, Anda diterima PKL: PKL-${YEAR}-0001`);
+    expect(studentMail.subject).toBe(`Selamat, Anda diterima PKL di DTECH: PKL-${YEAR}-0001`);
+    const schoolMail = await prisma.notificationOutbox.findFirst({ where: { recipient: 'guru@smk.test', subject: { startsWith: 'Surat balasan' } } });
+    expect(schoolMail.body).toContain(`/pendaftaran/${res.body.data.application.id}`);
     const dataLink = await prisma.notificationOutbox.findFirst({ where: { recipient: 'siswa1@uji.test', subject: { startsWith: 'Lengkapi data diri' } } });
     expect(dataLink.payload.sensitive).toBe(true);
     expect(dataLink.body).toMatch(/\/data-diri\/[\w-]+/);
@@ -247,6 +250,15 @@ describe('penolakan', () => {
     expect(res.body.data.interviews[0].status).toBe('dijadwal_ulang');
     const mails = await prisma.notificationOutbox.findMany({ where: { subject: { startsWith: 'Hasil seleksi PKL' } } });
     expect(mails.map((m) => m.recipient).sort()).toEqual(['guru@smk.test', 'siswa1@uji.test']);
+    // Siswa dan instansi menerima pesan masing-masing: siswa diarahkan ke sekolahnya (tidak bisa mendaftar sendiri),
+    // instansi ke lowongan lain; tidak ada "terima kasih atas minat <nama penerima sendiri>".
+    const toStudent = mails.find((m) => m.recipient === 'siswa1@uji.test');
+    expect(toStudent.body).toContain('Terima kasih telah mengikuti seleksi PKL di PT DTech Inovasi Indonesia');
+    expect(toStudent.body).toContain('hubungi sekolah atau kampus Anda yang mendaftarkan PKL');
+    expect(toStudent.body).toContain('Alasan: Tidak hadir interview.');
+    const toSchool = mails.find((m) => m.recipient === 'guru@smk.test');
+    expect(toSchool.body).toContain(`Pengajuan PKL untuk ${ctx.students[0].nama} (nomor registrasi`);
+    expect(toSchool.body).toContain('/cari-lowongan');
     expect((await accept(ctx, id)).body.error.code).toBe('INVALID_TRANSITION');
     // Pengajuan Masuk boleh langsung ditolak tanpa interview.
     expect((await api().post(`/api/v1/application-students/${ctx.students[1].id}/reject`).set(auth(ctx.hrd.token)).send({ alasan: 'Jurusan kurang sesuai.' })).status).toBe(200);

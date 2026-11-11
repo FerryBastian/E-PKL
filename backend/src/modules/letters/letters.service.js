@@ -106,6 +106,12 @@ const PERIHAL = {
   pengembalian_pelanggaran: 'Pengembalian peserta PKL', pemberhentian: 'Pemberhentian peserta PKL',
   keterangan_pkl: 'Keterangan pelaksanaan PKL', perpanjangan: 'Perpanjangan masa PKL',
 };
+// Nama surat di tengah kalimat pesan ("kami kirimkan surat balasan PKL"); PERIHAL dipakai di subjek.
+const JENIS_SURAT = {
+  permohonan: 'surat permohonan peserta PKL', balasan: 'surat balasan PKL', pengembalian: 'surat pengembalian peserta PKL',
+  pengembalian_pelanggaran: 'surat pengembalian peserta PKL', pemberhentian: 'surat pemberhentian peserta PKL',
+  keterangan_pkl: 'surat keterangan pelaksanaan PKL', perpanjangan: 'surat perpanjangan masa PKL',
+};
 const placement = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(', ');
 
 // Surat yang dibuat HRD dari halaman Surat atau detail peserta; mulai sebagai draft dan harus disetujui sebelum dikirim.
@@ -182,10 +188,17 @@ export async function hasSchoolContact(tx, letter) {
 // Dipakai juga oleh alur otomatis (perpanjangan, pengembalian) di transaksi pemanggil.
 export async function sendInTx(tx, letter, userId) {
   const recipients = await recipientsFor(letter, tx);
+  // Surat tentang satu peserta menyebut pesertanya di subjek dan isi pesan.
+  const peserta = letter.participantId ? await participants.findById(letter.participantId, tx) : null;
   const outbox = [];
   for (const r of recipients) {
     outbox.push(await notifications.enqueue(tx, {
-      recipient: r.email, template: 'surat-umum', data: { name: r.name, perihal: PERIHAL[letter.type], nomor: letter.nomor },
+      recipient: r.email,
+      template: 'surat-umum',
+      data: {
+        name: r.name, perihal: PERIHAL[letter.type], jenis: JENIS_SURAT[letter.type] ?? 'surat', nomor: letter.nomor,
+        untuk: peserta ? ` untuk ${peserta.nama}` : '', tentang: peserta ? `, untuk ${peserta.nama} (${peserta.kodePeserta})` : '',
+      },
       attachments: [letter.fileId], relatedType: 'letter', relatedId: letter.id, createdBy: userId,
     }));
   }

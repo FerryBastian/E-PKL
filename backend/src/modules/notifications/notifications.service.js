@@ -3,6 +3,7 @@ import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { logger } from '../../config/logger.js';
 import { AppError } from '../../utils/app-error.js';
+import { currentCompanyId } from '../../utils/company-context.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { channels } from './notifications.channels.js';
 import * as repository from './notifications.repository.js';
@@ -28,6 +29,16 @@ async function enqueueWhatsapp(db, { recipient, subject, text, template, sensiti
   }
 }
 
+// Perusahaan pengirim pesan diambil dari konteks perusahaan aktif (permintaan HRD, job per perusahaan, atau pengajuan ke
+// lowongan perusahaan itu). Pesan tanpa konteks (mis. lupa kata sandi) tidak menyebut perusahaan.
+const companyNames = new Map();
+async function messageCompany(db) {
+  const id = currentCompanyId();
+  if (!id) return null;
+  if (!companyNames.has(id)) companyNames.set(id, await db.company.findUnique({ where: { id }, select: { nama: true, namaSingkat: true } }));
+  return companyNames.get(id);
+}
+
 // Panggil dengan `tx` dari transaksi bisnis supaya notifikasi hanya tercatat jika perubahan datanya tersimpan.
 // `sensitive` untuk pesan berisi tautan token: isinya dihapus dari outbox setelah terkirim.
 export async function enqueue(db, {
@@ -35,7 +46,11 @@ export async function enqueue(db, {
 }) {
   // Peserta hasil impor sheet bisa belum punya email; tanpa penerima tidak ada yang diantrekan.
   if (!recipient) return null;
-  const { subject, text, html } = render(template, data);
+  const company = await messageCompany(db);
+  // `perusahaan` dan `perusahaanSingkat` tersedia untuk semua template; isian dari pemanggil tetap didahulukan.
+  const { subject, text, html } = render(template, {
+    perusahaan: company?.nama ?? 'perusahaan', perusahaanSingkat: company?.namaSingkat ?? company?.nama ?? 'perusahaan', ...data,
+  }, { company });
   const related = { relatedType, relatedId, createdBy };
   const row = await repository.create(db, {
     channel, recipient, subject, body: channel === 'whatsapp' ? toWhatsappText(subject, text) : text, payload: { template, html, sensitive, attachments }, ...related,

@@ -1,8 +1,8 @@
-Subjek: Panggilan nurturing: {{tanggal}}
+Subjek: Panggilan nurturing {{perusahaanSingkat}}: {{tanggal}}
 
 Halo {{name}},
 
-Sebagai peserta PKL dengan kode {{kodePeserta}}, Anda dipanggil HRD untuk mengikuti nurturing (pembinaan) terkait {{kategori}}.
+Sebagai peserta PKL di {{perusahaan}} dengan kode {{kodePeserta}}, Anda dipanggil HRD untuk mengikuti nurturing (pembinaan) terkait {{kategori}}.
 
 Hari dan tanggal: {{tanggal}}
 Jam: {{waktu}} WIB

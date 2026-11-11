@@ -1,9 +1,11 @@
-Subjek: Perpanjangan PKL menunggu persetujuan: {{kodePeserta}}
+Subjek: Perpanjangan PKL menunggu persetujuan: {{nama}} ({{kodePeserta}})
 
 Halo {{name}},
 
 HRD mengajukan perpanjangan masa PKL untuk {{nama}} ({{kodePeserta}}).
 
+Selesai semula: {{selesaiLama}}
+Diusulkan selesai: {{selesaiBaru}}
 Alasan: {{alasan}}
 
 Setujui atau tolak di E-PKL:

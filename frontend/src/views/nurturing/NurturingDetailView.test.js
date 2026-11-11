@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
-import { completeNurturing, getNurturing } from '../../api/nurturings';
+import { completeNurturing, getNurturing, updateNurturing } from '../../api/nurturings';
 import { useAuthStore } from '../../stores/auth';
 import NurturingDetailView from './NurturingDetailView.vue';
 
@@ -30,6 +30,35 @@ beforeEach(() => {
   vi.clearAllMocks();
   HTMLDialogElement.prototype.showModal = vi.fn(function show() { this.open = true; });
   HTMLDialogElement.prototype.close = vi.fn(function hide() { this.open = false; });
+});
+
+describe('ubah laporan', () => {
+  it('HRD dan Divisi pelapor bisa mengubah laporan yang belum selesai; Divisi lain dan laporan selesai tidak', async () => {
+    getNurturing.mockResolvedValue(nurturing());
+    expect(buttons(await open('hrd'))).toContain('Ubah laporan');
+    expect(buttons(await open('divisi'))).not.toContain('Ubah laporan');
+    getNurturing.mockResolvedValue(nurturing({ reporter: { id: 1, name: 'Akun', role: 'divisi' } }));
+    expect(buttons(await open('divisi'))).toContain('Ubah laporan');
+    getNurturing.mockResolvedValue(nurturing({ status: 'selesai', hasil: 'sp1', catatan: 'Sudah dibina.' }));
+    expect(buttons(await open('hrd'))).not.toContain('Ubah laporan');
+  });
+
+  it('dialog terisi laporan sekarang dan mengirim kategori, tanggal, dan kronologi baru', async () => {
+    getNurturing.mockResolvedValue(nurturing());
+    updateNurturing.mockResolvedValue(nurturing({ kategori: 'kedisiplinan', kronologi: 'Terlambat dua jam tanpa kabar.' }));
+    const wrapper = await open('hrd');
+    await wrapper.findAll('button').find((b) => b.text() === 'Ubah laporan').trigger('click');
+    const form = wrapper.findAll('dialog form').find((f) => f.text().includes('Bila pesertanya salah'));
+    expect(form.find('select').element.value).toBe('absensi');
+    expect(form.find('textarea').element.value).toBe('Tidak hadir tiga hari.');
+    expect(form.find('button[type="submit"]').attributes('disabled')).toBeDefined();
+    await form.find('select').setValue('kedisiplinan');
+    await form.find('textarea').setValue('Terlambat dua jam tanpa kabar.');
+    await form.trigger('submit');
+    await flushPromises();
+    expect(updateNurturing).toHaveBeenCalledWith(5, { kategori: 'kedisiplinan', tanggalKejadian: '2026-11-02', kronologi: 'Terlambat dua jam tanpa kabar.' });
+    expect(wrapper.text()).toContain('Terlambat dua jam tanpa kabar.');
+  });
 });
 
 describe('detail nurturing', () => {

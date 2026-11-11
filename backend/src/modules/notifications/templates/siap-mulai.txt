@@ -1,8 +1,8 @@
-Subjek: Anda siap mulai PKL: {{kodePeserta}}
+Subjek: Anda siap mulai PKL di {{perusahaanSingkat}}: {{kodePeserta}}
 
 Halo {{name}},
 
-Anda sudah mengikuti pembekalan dan akun DBIS Anda aktif. Status Anda sekarang Siap Mulai.
+Anda sudah mengikuti pembekalan dan akun DBIS Anda aktif. Status Anda sekarang Siap Mulai PKL di {{perusahaan}}.
 
 Penempatan: {{penempatan}}
 Hari pertama: {{tanggalMasuk}}

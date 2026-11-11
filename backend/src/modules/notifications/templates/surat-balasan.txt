@@ -1,9 +1,12 @@
-Subjek: Surat balasan PKL untuk {{nama}} ({{kodePeserta}})
+Subjek: Surat balasan PKL {{perusahaanSingkat}} untuk {{nama}} ({{kodePeserta}})
 
 Halo {{name}},
 
-{{nama}} dari {{sekolah}} diterima untuk melaksanakan PKL di {{penempatan}}, periode {{periode}}.
+{{nama}} dari {{sekolah}} diterima untuk melaksanakan PKL di {{perusahaan}}, penempatan {{penempatan}}, periode {{periode}}.
 
-Surat balasan resmi dengan nomor {{nomorSurat}} terlampir di email ini.
+Surat balasan resmi dengan nomor {{nomorSurat}} terlampir di email ini. Siswa menerima tautan untuk melengkapi data diri dan dokumen lewat emailnya sendiri.
+
+Pantau pengajuan dan siswa Anda di E-PKL:
+{{url}}
 
 {{catatanMou}}

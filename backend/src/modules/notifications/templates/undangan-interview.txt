@@ -1,8 +1,8 @@
-Subjek: Undangan interview PKL: {{tanggal}}, {{jam}}
+Subjek: Undangan interview {{program}} {{perusahaanSingkat}}: {{tanggal}}, {{jam}}
 
 Halo {{name}},
 
-Anda diundang mengikuti interview PKL untuk penempatan {{penempatan}} (nomor registrasi {{noRegistrasiPeserta}}).
+Anda diundang mengikuti interview {{program}} di {{perusahaan}} untuk penempatan {{penempatan}} (nomor registrasi {{noRegistrasiPeserta}}).
 
 Hari dan tanggal: {{tanggal}}
 Jam: {{jam}}

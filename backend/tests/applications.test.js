@@ -53,7 +53,11 @@ describe('pendaftaran jalur sekolah oleh pemohon', () => {
     ]);
 
     const receipt = await prisma.notificationOutbox.findFirst({ where: { recipient: 'guru@smk.test' } });
-    expect(receipt.subject).toBe(`Pengajuan PKL REG-${YEAR}-0001 diterima`);
+    // "Tercatat", bukan "diterima", supaya tidak terbaca sebagai lolos seleksi; perusahaan disebut di subjek, isi, dan penutup.
+    expect(receipt.subject).toBe(`Pengajuan PKL DTECH REG-${YEAR}-0001 tercatat`);
+    expect(receipt.body).toContain('Pengajuan PKL Anda ke PT DTech Inovasi Indonesia sudah kami terima');
+    expect(receipt.body.endsWith('Salam,\nHRD PT DTech Inovasi Indonesia')).toBe(true);
+    expect(receipt.payload.html).toContain('>PT DTech Inovasi Indonesia</p>');
     expect(receipt.body).toContain(`Siti (REG-${YEAR}-0001-02)`);
     const links = await prisma.notificationOutbox.findMany({ where: { recipient: { in: ['budi@uji.test', 'siti@uji.test'] }, relatedType: 'application_student' } });
     expect(links).toHaveLength(2);

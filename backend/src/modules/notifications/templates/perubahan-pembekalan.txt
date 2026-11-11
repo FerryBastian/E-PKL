@@ -1,4 +1,4 @@
-Subjek: Jadwal pembekalan berubah: {{tanggal}}
+Subjek: Jadwal pembekalan {{perusahaanSingkat}} berubah: {{tanggal}}
 
 Halo {{name}},
 

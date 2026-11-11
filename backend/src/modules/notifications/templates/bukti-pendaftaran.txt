@@ -1,10 +1,10 @@
-Subjek: Pengajuan PKL {{noRegistrasi}} diterima
+Subjek: Pengajuan PKL {{perusahaanSingkat}} {{noRegistrasi}} tercatat
 
 Halo {{name}},
 
-Pengajuan PKL Anda sudah kami terima dengan nomor registrasi {{noRegistrasi}}. Sebutkan nomor ini setiap kali menghubungi HRD.
+Pengajuan PKL Anda ke {{perusahaan}} sudah kami terima dengan nomor registrasi {{noRegistrasi}}. Sebutkan nomor ini setiap kali menghubungi HRD.
 
-Asal sekolah: {{sekolah}}
+Asal sekolah/kampus: {{sekolah}}
 Penempatan: {{penempatan}}
 Periode PKL: {{periode}}
 

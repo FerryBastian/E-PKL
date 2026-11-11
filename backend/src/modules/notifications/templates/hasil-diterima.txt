@@ -1,13 +1,13 @@
-Subjek: Selamat, Anda diterima PKL: {{kodePeserta}}
+Subjek: Selamat, Anda diterima {{program}} di {{perusahaanSingkat}}: {{kodePeserta}}
 
 Halo {{name}},
 
-Selamat, Anda diterima untuk melaksanakan PKL di {{penempatan}}.
+Selamat, Anda diterima untuk melaksanakan {{program}} di {{perusahaan}}, penempatan {{penempatan}}.
 
 Kode peserta: {{kodePeserta}}
-Periode PKL: {{periode}}
+Periode: {{periode}}
 Nomor surat balasan: {{nomorSurat}}
 
-Surat balasan penerimaan terlampir di email ini. Langkah berikutnya adalah melengkapi data diri, rekening, dan dokumen. Tautan untuk mengisinya dikirim dalam email terpisah.
+Surat balasan penerimaan terlampir di email ini. Langkah berikutnya adalah melengkapi data diri, rekening, dan dokumen. Tautan untuk mengisinya dikirim dalam pesan terpisah.
 
 {{catatanMou}}

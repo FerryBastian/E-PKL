@@ -16,6 +16,8 @@ export const createBody = z.object({
   tanggalKejadian: date,
   kronologi: z.string().trim().min(10, { error: 'Tulis kronologi minimal 10 karakter.' }).max(2000),
 });
+// Ubah isi laporan (2026-11-11): isian sama dengan laporan baru, tanpa peserta.
+export const updateBody = createBody.omit({ participantId: true });
 export const scheduleBody = z.object({
   tanggal: date,
   waktu: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Jam berformat HH:mm.' }),

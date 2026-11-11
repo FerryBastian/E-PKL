@@ -1,7 +1,7 @@
-Subjek: {{perihal}} ({{nomor}})
+Subjek: {{perihal}}{{untuk}} ({{nomor}})
 
 Yth. {{name}},
 
-Bersama email ini kami kirimkan surat {{perihal}} dengan nomor {{nomor}}. Surat resmi terlampir dalam format PDF.
+Bersama email ini kami kirimkan {{jenis}} dari {{perusahaan}} dengan nomor {{nomor}}{{tentang}}. Surat resmi terlampir dalam format PDF.
 
 Jika ada pertanyaan, balas email ini atau hubungi HRD dengan menyebut nomor surat tersebut.

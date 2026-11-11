@@ -1,8 +1,8 @@
-Subjek: Lamaran magang {{noRegistrasi}} diterima
+Subjek: Lamaran magang {{perusahaanSingkat}} {{noRegistrasi}} terkirim
 
 Halo {{name}},
 
-Lamaran magang Anda sudah kami terima dengan nomor registrasi {{noRegistrasi}}. Sebutkan nomor ini setiap kali menghubungi HRD.
+Lamaran magang Anda ke {{perusahaan}} sudah kami terima dengan nomor registrasi {{noRegistrasi}}. Sebutkan nomor ini setiap kali menghubungi HRD.
 
 Kampus: {{sekolah}}
 Penempatan: {{penempatan}}
@@ -10,4 +10,4 @@ Periode kuota: {{periode}}
 
 {{pantau}}
 
-Langkah berikutnya adalah seleksi oleh HRD. Undangan interview dikirim ke email ini.
+Langkah berikutnya adalah seleksi oleh HRD. Undangan interview dikirim ke email ini. Selama lamaran ini diproses, lowongan lain belum bisa dilamar.

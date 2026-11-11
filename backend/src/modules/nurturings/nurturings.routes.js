@@ -18,6 +18,8 @@ router.get('/', validate({ query: schema.listNurturingQuery }), asyncHandler(asy
 router.get('/candidates', validate({ query: schema.candidatesQuery }), asyncHandler(async (req, res) => success(res, await service.candidates(req.validatedQuery, req.user))));
 router.post('/', validate({ body: schema.createBody }), asyncHandler(async (req, res) => success(res, await service.create(req.body, req.user), 'Laporan nurturing dikirim ke HRD.', 201)));
 router.get('/:id', validate(byId), asyncHandler(async (req, res) => success(res, await service.get(req.params.id, req.user))));
+router.patch('/:id', validate({ ...byId, body: schema.updateBody }),
+  asyncHandler(async (req, res) => success(res, await service.update(req.params.id, req.body, req.user), 'Laporan nurturing diperbarui.')));
 router.post('/:id/schedule', staff, validate({ ...byId, body: schema.scheduleBody }),
   asyncHandler(async (req, res) => success(res, await service.schedule(req.params.id, req.body, req.user), 'Jadwal disimpan. Panggilan dikirim ke siswa.')));
 router.post('/:id/complete', staff, validate({ ...byId, body: schema.completeBody }),

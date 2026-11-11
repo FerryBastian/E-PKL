@@ -180,7 +180,10 @@ describe('perpanjangan', () => {
     const created = await create({ alasan: 'Proyek belum selesai.', tanggalSelesaiBaru: addDays(T, 50) });
     expect(created.body.data.status).toBe('diajukan');
     expect((await create({ alasan: 'lagi', tanggalSelesaiBaru: addDays(T, 60) })).status).toBe(409);
-    expect((await prisma.notificationOutbox.findFirst({ where: { recipient: 'pic@uji.test' } })).subject).toMatch(/^Perpanjangan PKL menunggu persetujuan/);
+    const extMail = await prisma.notificationOutbox.findFirst({ where: { recipient: 'pic@uji.test' } });
+    expect(extMail.subject).toMatch(/^Perpanjangan PKL menunggu persetujuan/);
+    // Tanggal selesai lama dan yang diusulkan ikut disebut supaya Divisi bisa memutuskan dari pesannya.
+    expect(extMail.body).toMatch(/Selesai semula: \w+, \d+ \w+ \d{4}\nDiusulkan selesai: \w+, \d+ \w+ \d{4}\nAlasan: Proyek belum selesai\./);
 
     const id = created.body.data.id;
     const approve = (token) => api().post(`/api/v1/extension-requests/${id}/approve`).set(auth(token));
@@ -230,6 +233,8 @@ describe('surat lanjutan dan akhiri PKL', () => {
     const sent = await api().post(`/api/v1/letters/${id}/send`).set(auth(ctx.hrd.token));
     expect(sent.body.data.status).toBe('terkirim');
     expect(sent.body.data.deliveries.map((x) => x.recipient)).toEqual(['tu@smk.test']);
+    const letterMail = await prisma.notificationOutbox.findFirst({ where: { recipient: 'tu@smk.test', channel: 'email' } });
+    expect(letterMail.body).toContain('Bersama email ini kami kirimkan surat permohonan peserta PKL dari PT DTech Inovasi Indonesia dengan nomor');
   });
 
   it('setujui dan kirim massal: draft dan disetujui terkirim, yang tanpa penerima atau sudah terkirim dilaporkan', async () => {

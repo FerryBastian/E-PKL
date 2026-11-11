@@ -1,4 +1,4 @@
-Subjek: Nurturing dibatalkan: {{tanggal}}
+Subjek: Nurturing {{perusahaanSingkat}} dibatalkan: {{tanggal}}
 
 Halo {{name}},
 

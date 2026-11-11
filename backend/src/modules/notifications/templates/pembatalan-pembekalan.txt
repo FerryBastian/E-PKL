@@ -1,4 +1,4 @@
-Subjek: Pembekalan dibatalkan: {{tanggal}}
+Subjek: Pembekalan {{perusahaanSingkat}} dibatalkan: {{tanggal}}
 
 Halo {{name}},
 

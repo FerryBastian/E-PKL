@@ -1,0 +1,10 @@
+Subjek: Hasil seleksi PKL {{perusahaanSingkat}}: {{nama}} ({{noRegistrasiPeserta}})
+
+Halo {{name}},
+
+Pengajuan PKL untuk {{nama}} (nomor registrasi {{noRegistrasiPeserta}}) di {{perusahaan}}, penempatan {{penempatan}}, belum dapat kami terima.
+
+Alasan: {{alasan}}
+
+Instansi Anda tetap bisa mendaftarkan siswa ke lowongan lain yang dibuka:
+{{url}}

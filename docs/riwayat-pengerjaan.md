@@ -30,6 +30,103 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-11: Pemeriksaan dan perbaikan semua pesan email dan WhatsApp
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** permintaan pengguna setelah anomali di pesan laporan nurturing: periksa semua pesan dan perbaiki semuanya, supaya tidak ditemukan satu per satu saat uji coba.
+
+**Temuan yang diperbaiki:**
+
+- Tidak ada pesan ke siswa, mahasiswa, atau instansi yang menyebut perusahaannya (DTECH atau BMI), dan kepala email hanya "E-PKL".
+- Isian opsional kosong di tengah pesan (catatan, perubahan jadwal) meninggalkan baris kosong ganda di email teks dan WhatsApp; isian kosong di akhir juga.
+- Pesan penolakan memakai teks yang sama untuk siswa dan instansi ("Halo Budi, terima kasih atas minat Budi…"), dan siswa SMK disuruh mendaftar sendiri ke kuota lain.
+- Bukti pendaftaran dan lamaran bersubjek "… diterima", yang bisa terbaca lolos seleksi.
+- Surat: "kami kirimkan surat Surat balasan PKL", tanpa nama peserta.
+- Aturan MOU lama masih tertulis di pesan instansi baru, MOU akan berakhir ("tidak bisa diterima"), dan MOU divalidasi ("bisa langsung diterima"); "MOU sekolah" untuk semua instansi.
+- Kampus yang tercatat dari profil mahasiswa dilaporkan seolah "didaftarkan" mahasiswa itu.
+- Tautan data diri menyebut dokumen tetap (kartu pelajar/KTM dan KK), tidak sesuai pengaturan dan tidak membedakan mahasiswa.
+- Permintaan perpanjangan ke Divisi tanpa tanggal selesai lama dan baru.
+- Subjek pengingat nilai "peserta PKL Produksi".
+
+**Perubahan:**
+
+- `backend/src/modules/notifications/notifications.templates.js`: `render(name, data, { company })`: kepala email nama perusahaan; penutup "Salam, HRD <perusahaan>" untuk pesan ke pihak luar (daftar `INTERNAL` untuk pesan staf dan akun); spasi di ujung baris dan baris kosong berlebih dirapikan setelah isian diisi.
+- `backend/src/modules/notifications/notifications.service.js`: perusahaan pesan dari `currentCompanyId()` (disimpan per proses); isian `perusahaan` dan `perusahaanSingkat` tersedia untuk semua template.
+- `backend/src/modules/notifications/templates/_layout.html`: `{{brand}}`.
+- Template diperbarui: `undangan-interview`, `hasil-diterima`, `surat-balasan` (tautan pantau untuk instansi), `hasil-ditolak` (untuk siswa/mahasiswa), `hasil-ditolak-instansi` (baru), `bukti-pendaftaran`, `bukti-lamaran`, `tautan-status`, `instansi-baru`, `mou-akan-berakhir`, `mou-divalidasi`, `mou-ditolak`, `surat-umum`, `tautan-data-diri`, `perpanjangan-menunggu`, `pengingat-penilaian`, `siap-mulai`, `sertifikat-siap`, `data-lengkap`, `undangan-pembekalan`, `panggilan-nurturing`, `pembatalan-nurturing`, `pembatalan-pembekalan`, `perubahan-pembekalan`.
+- `backend/src/modules/applications/applicants.service.js`: `program` (magang untuk mahasiswa yang melamar sendiri, PKL lainnya); penolakan dikirim terpisah ke siswa/mahasiswa dan ke instansi; surat balasan instansi membawa tautan `/pendaftaran/:id`.
+- `backend/src/modules/letters/letters.service.js`: `JENIS_SURAT` untuk kalimat pesan, nama peserta di subjek dan isi.
+- `backend/src/modules/participants/participants.service.js`: daftar dokumen wajib dan opsional di tautan data diri dari `documentRules`.
+- `backend/src/modules/participants/extensions.service.js`: tanggal selesai semula dan usulan.
+- `backend/src/modules/institutions/institutions.service.js`: kalimat pencatat instansi (perwakilan instansi atau profil mahasiswa).
+- `backend/tests/notification-templates.test.js` (baru): semua template dirender dengan isian contoh dan kosong; diperiksa sisa isian, baris kosong berlebih, penutup perusahaan pada pesan pihak luar saja, aturan MOU lama, kata ganda, subjek bukti tanpa "diterima", dan ajakan membalas di versi WhatsApp.
+- Tes lain disesuaikan dan ditambah isi: `applications`, `selection` (dua pesan penolakan), `students` (penolakan mahasiswa, kampus baru), `participants` (daftar dokumen), `monitoring` (tanggal perpanjangan, kalimat surat), `institutions`, `evaluations`, `mou`, `orientations`, `nurturing`.
+- `docs/instruksi-alur-pengeerjaan.md`: aturan isi pesan di bagian notifikasi.
+
+**Verifikasi:** `npx vitest run` backend: 371 lulus (35 file); `npm run lint` bersih. Semua template dirender dan dibaca ulang satu per satu.
+
+**Catatan:** pesan yang sudah ada di outbox tidak diubah. Pesan staf dan akun (lupa kata sandi, akun baru, instansi baru) tidak memakai penutup; pesan ke pihak luar yang terkirim tanpa konteks perusahaan ditutup "HRD E-PKL", tidak mengarang nama perusahaan.
+
+---
+
+## 2026-11-11: Email laporan nurturing menyebut pelapor dengan benar
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** laporan nurturing yang dibuat Superadmin Demo dikirim ke HRD dengan kalimat "HRD melaporkan pelanggaran …", karena semua pelapor selain Divisi tertulis "HRD" tanpa nama. Kategori juga tertulis huruf kecil ("kedisiplinan"), dan sekolah serta penempatan lengkap tidak ikut.
+
+**Perubahan:**
+
+- `backend/src/modules/notifications/templates/laporan-nurturing.txt`: kalimat pembuka "{pelapor} melaporkan pelanggaran peserta PKL berikut. Mohon jadwalkan pemanggilan siswa untuk nurturing."; baris Peserta, Sekolah/kampus, Penempatan, Kategori, Tanggal kejadian; tautan di baris sendiri "Buka laporan dan jadwalkan panggilan:".
+- `backend/src/modules/nurturings/nurturings.service.js`: pelapor ditulis "Nama (Divisi X)", "Nama (HRD)", atau "Nama (Admin)"; kategori memakai label berhuruf besar seperti di aplikasi (`CATEGORY_TITLES`), sedangkan email panggilan siswa tetap huruf kecil karena berada di tengah kalimat; data sekolah dan penempatan (divisi, workshop).
+- `backend/tests/nurturing.test.js`: isi email untuk pelapor Divisi dan pelapor admin.
+- `docs/api.md`: baris `POST /nurturings`.
+
+**Verifikasi:** `npx vitest run tests/nurturing.test.js tests/notifications.test.js`: 17 lulus; `npm run lint` bersih.
+
+**Catatan:** email yang sudah terkirim (laporan Ferry Siagian) tidak diubah; perbaikan berlaku untuk laporan berikutnya.
+
+---
+
+## 2026-11-11: Laporan nurturing bisa diubah
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: detail nurturing perlu fitur ubah laporan.
+
+**Perubahan:**
+
+- `backend/src/modules/nurturings/nurturings.schema.js`: `updateBody` (kategori, tanggal kejadian, kronologi; aturan sama dengan laporan baru, tanpa peserta).
+- `backend/src/modules/nurturings/nurturings.routes.js`, `nurturings.service.js`: `PATCH /nurturings/:id`. Hanya selama `dilaporkan` atau `dijadwalkan` (409 setelahnya); HRD dan admin untuk laporan siapa pun, Divisi hanya laporannya sendiri (403). Peserta tidak bisa diganti dan panggilan tidak dikirim ulang. Audit `update` hanya berisi isian yang berubah; tanpa perubahan tidak dicatat.
+- `frontend/src/api/nurturings.js`: `updateNurturing`.
+- `frontend/src/views/nurturing/NurturingDetailView.vue`: tombol **Ubah laporan** di kartu Laporan (sekunder ringkas, seperti Ubah data diri di detail peserta) dan dialog Ubah laporan: nama peserta dengan petunjuk batalkan lalu laporkan ulang bila salah, kategori, tanggal kejadian, kronologi, catatan bahwa panggilan tidak dikirim ulang (bila sudah dijadwalkan), dan Simpan perubahan yang aktif setelah ada perubahan.
+- `frontend/src/views/nurturing/NurturingsView.vue`: kategori di form laporan baru bernilai awal `null` supaya pilihan bertuliskan "Pilih kategori", tidak kosong.
+- Tes: `backend/tests/nurturing.test.js` (pelapor dan HRD mengubah, validasi tanggal dan kronologi, Divisi lain 403/404, setelah dijadwalkan, tanpa perubahan tidak menambah audit, selesai 409), `frontend/src/views/nurturing/NurturingDetailView.test.js` (siapa yang melihat tombol, isian terkirim).
+- `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md` (7.7 butir 4a), `docs/openapi.json` (dibuat ulang dengan `npm run docs:openapi`).
+
+**Verifikasi:** `npx vitest run` backend: 366 lulus (34 file); frontend: 434 lulus (61 file); `npm run lint` bersih. Browser uji sebagai Akun HRD Contoh pada laporan Ferry Siagian di data dev (tanpa menyimpan perubahan): tombol dan dialog di 1366px dan 375px.
+
+---
+
+## 2026-11-11: Isian Peserta di laporan nurturing jadi satu dan bisa diketik
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: dialog Laporkan pelanggaran punya dua isian (Cari peserta dan pilihan Peserta). Cukup satu isian teks; saat nama diketik, peserta yang cocok langsung terlihat.
+
+**Perubahan:**
+
+- `frontend/src/components/FilterCombobox.vue`: mode pilih satu yang wajib (`all-option` false): tanpa baris Semua, nilai kosong `null`, prop `placeholder`, `invalid` (garis `bahaya`), `loading` (tulisan Memuat hanya bila belum ada hasil), `empty-text`, dan event `search` berisi ketikan (dikosongkan lagi saat memilih atau menutup). Pilihan diingat sendiri supaya tetap tertulis walau hasil pencarian server berganti, termasuk pilihan yang diisi dari luar. Model menerima angka.
+- `frontend/src/views/nurturing/NurturingsView.vue`: isian Cari peserta dan `<select>` Peserta diganti satu `FilterCombobox` selebar dialog ("Ketik nama atau kode peserta", keterangan "Hanya peserta yang sedang PKL (status Aktif)."); ketikan mencari ke `/nurturings/candidates` dengan jeda 300 ms; opsi berupa nama dan kode dengan divisi di kanan.
+- `frontend/src/components/FilterCombobox.test.js`: tes mode pilih satu (tanpa Semua, event search, pilihan tersimpan sebagai id, tetap tertulis saat opsi berganti, hapus ke null, teks kosong dan memuat).
+- `frontend/src/views/nurturing/NurturingsView.test.js` (baru): satu isian Peserta, pencarian ke server, dan pilihan terkirim di laporan.
+- `docs/DESIGN.md`: mode pilih satu `FilterCombobox`.
+
+**Verifikasi:** `npx vitest run` frontend: 432 lulus (61 file); `npm run lint` bersih. Browser uji sebagai Akun HRD Contoh di data dev: ketik "fer" menampilkan Feri Irsa Setiawan dan Ferry Siagian dengan divisinya, Enter memilih; 1366px dan 375px.
+
+---
+
 ## 2026-11-11: Mahasiswa hanya bisa punya satu lamaran yang sedang diproses
 
 **Ruang lingkup:** backend | frontend | docs

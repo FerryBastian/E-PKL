@@ -1,8 +1,8 @@
-Subjek: Pengajuan PKL Anda tercatat: {{noRegistrasiPeserta}}
+Subjek: Pengajuan PKL {{perusahaanSingkat}} Anda tercatat: {{noRegistrasiPeserta}}
 
 Halo {{name}},
 
-{{sekolah}} telah mendaftarkan Anda untuk PKL di {{penempatan}} dengan nomor registrasi {{noRegistrasiPeserta}}.
+{{sekolah}} telah mendaftarkan Anda untuk PKL di {{perusahaan}}, penempatan {{penempatan}}, dengan nomor registrasi {{noRegistrasiPeserta}}.
 
 Pantau status pengajuan Anda lewat tautan berikut. Simpan email ini, karena tautan yang sama dipakai sampai seleksi selesai:
 

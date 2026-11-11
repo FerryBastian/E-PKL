@@ -7,6 +7,8 @@ import AppIcon from './AppIcon';
 // Pilihan satu nilai untuk panel filter, bisa dicari dengan mengetik (pola combobox WCAG, seperti MultiCombobox).
 // Dipakai untuk daftar panjang seperti divisi, sekolah, dan jurusan, yang sulit dicari di <select> biasa.
 // Nilai '' berarti semua; opsi berupa [{ value, label, hint? }], value berupa string seperti query di alamat.
+// Dengan `allOption` false komponen ini menjadi isian pilih satu yang wajib (mis. peserta di laporan nurturing): tanpa
+// baris Semua, nilai kosongnya null, dan ketikan dikirim lewat event `search` bila daftarnya dicari di server.
 const props = defineProps({
   id: { type: String, required: true },
   options: { type: Array, required: true },
@@ -14,8 +16,16 @@ const props = defineProps({
   noun: { type: String, required: true },
   disabled: { type: Boolean, default: false },
   describedBy: { type: String, default: undefined },
+  allOption: { type: Boolean, default: true },
+  placeholder: { type: String, default: '' },
+  invalid: { type: Boolean, default: false },
+  loading: { type: Boolean, default: false },
+  // Teks daftar kosong tanpa ketikan, mis. "Belum ada peserta Aktif".
+  emptyText: { type: String, default: '' },
 });
-const model = defineModel({ type: String, default: '' });
+const emit = defineEmits(['search']);
+const model = defineModel({ type: [String, Number], default: '' });
+const empty = computed(() => (props.allOption ? '' : null));
 
 const input = ref(null);
 const query = ref('');
@@ -23,14 +33,20 @@ const open = ref(false);
 const active = ref(-1);
 const listId = `${props.id}-daftar`;
 const allLabel = computed(() => `Semua ${props.noun}`);
-const selected = computed(() => props.options.find((o) => o.value === model.value) ?? null);
+// Pilihan diingat sendiri karena opsi dari pencarian server bisa berganti dan tidak lagi memuat pilihan itu.
+const remembered = ref(null);
+watch(() => props.options.find((o) => o.value === model.value), (row) => { if (row) remembered.value = row; }, { immediate: true });
+const selected = computed(() => {
+  if (model.value === '' || model.value === null) return null;
+  return props.options.find((o) => o.value === model.value) ?? (remembered.value?.value === model.value ? remembered.value : null);
+});
 const normalize = (text) => text.toLowerCase().replace(/\s+/g, ' ').trim();
 // Selama daftar terbuka isian berisi ketikan; saat tertutup berisi nama pilihan.
 watch(selected, (value) => { if (!open.value) query.value = value?.label ?? ''; }, { immediate: true });
 const rows = computed(() => {
   const needle = normalize(query.value === (selected.value?.label ?? '') ? '' : query.value);
   const matches = props.options.filter((o) => normalize(`${o.label} ${o.hint ?? ''}`).includes(needle));
-  return needle ? matches : [{ value: '', label: allLabel.value }, ...matches];
+  return needle || !props.allOption ? matches : [{ value: '', label: allLabel.value }, ...matches];
 });
 
 function openList() {
@@ -38,19 +54,29 @@ function openList() {
   open.value = true;
   active.value = rows.value.findIndex((r) => r.value === model.value);
 }
+// Pencarian di server dikembalikan ke daftar lengkap saat ketikan dibuang.
+let searched = '';
+function sendSearch(text) {
+  if (text === searched) return;
+  searched = text;
+  emit('search', text);
+}
 function close() {
   open.value = false;
   active.value = -1;
   query.value = selected.value?.label ?? '';
+  sendSearch('');
 }
 function choose(row) {
   model.value = row.value;
+  remembered.value = row.value === empty.value ? null : row;
   open.value = false;
-  query.value = row.value ? row.label : '';
+  query.value = row.value === empty.value ? '' : row.label;
   active.value = -1;
+  sendSearch('');
 }
 function clear() {
-  choose({ value: '' });
+  choose({ value: empty.value });
   input.value?.focus();
 }
 function onKeydown(event) {
@@ -82,6 +108,7 @@ function onFocus(event) {
 function onInput() {
   open.value = true;
   active.value = 0;
+  sendSearch(query.value.trim());
 }
 // Daftar ditutup sedikit terlambat supaya klik pada pilihan sempat tercatat sebelum isian kehilangan fokus.
 const closeLater = () => setTimeout(() => { if (open.value) close(); }, 150);
@@ -107,9 +134,10 @@ function toggle() {
       :aria-activedescendant="open && active >= 0 ? `${listId}-${active}` : undefined"
       :aria-describedby="describedBy"
       :disabled="disabled"
-      :placeholder="allLabel"
-      class="h-11 w-full rounded-md border bg-permukaan pl-3 text-base text-teks transition-colors duration-150 placeholder:text-teks disabled:bg-permukaan-2 disabled:placeholder:text-teks-samar"
-      :class="[model ? 'border-tautan pr-20' : 'border-garis-kuat pr-11']"
+      :aria-invalid="invalid ? 'true' : undefined"
+      :placeholder="placeholder || allLabel"
+      class="h-11 w-full rounded-md border bg-permukaan pl-3 text-base text-teks transition-colors duration-150 disabled:bg-permukaan-2 disabled:placeholder:text-teks-samar aria-invalid:border-bahaya"
+      :class="[selected ? 'pr-20' : 'pr-11', selected && allOption ? 'border-tautan' : 'border-garis-kuat', allOption ? 'placeholder:text-teks' : 'placeholder:text-teks-lembut']"
       @input="onInput"
       @keydown="onKeydown"
       @focus="onFocus"
@@ -117,7 +145,7 @@ function toggle() {
       @blur="closeLater"
     >
     <button
-      v-if="model && !disabled"
+      v-if="selected && !disabled"
       type="button"
       class="absolute right-9 top-0 inline-flex size-11 items-center justify-center text-teks-lembut hover:text-teks"
       :aria-label="`Hapus pilihan ${noun}`"
@@ -149,11 +177,23 @@ function toggle() {
       class="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-md border border-garis bg-permukaan py-1 shadow-lg"
     >
       <li
-        v-if="!rows.length"
+        v-if="loading && !rows.length"
         role="presentation"
         class="px-3 py-2.5 text-sm text-teks-lembut"
       >
-        Tidak ada {{ noun }} yang cocok dengan "{{ query.trim() }}".
+        Memuat {{ noun }}…
+      </li>
+      <li
+        v-else-if="!rows.length"
+        role="presentation"
+        class="px-3 py-2.5 text-sm text-teks-lembut"
+      >
+        <template v-if="query.trim() && query !== (selected?.label ?? '')">
+          Tidak ada {{ noun }} yang cocok dengan "{{ query.trim() }}".
+        </template>
+        <template v-else>
+          {{ emptyText || `Tidak ada ${noun}.` }}
+        </template>
       </li>
       <li
         v-for="(row, i) in rows"

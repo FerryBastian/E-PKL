@@ -141,7 +141,7 @@ describe('masa berlaku MOU', () => {
     expect(await sendMouExpiryReminders(T)).toEqual({ reminded: 1 });
     const sent = await prisma.notificationOutbox.findMany({ orderBy: { recipient: 'asc' } });
     expect(sent.map((r) => r.recipient)).toEqual(['hrd.a@uji.test', 'hrd.b@uji.test']);
-    expect(sent[0].subject).toBe('1 MOU sekolah akan berakhir');
+    expect(sent[0].subject).toBe('1 MOU instansi akan berakhir');
     expect(sent[0].body).toContain('SMK Pengingat');
     expect(sent[0].body).toContain('85 hari lagi');
 

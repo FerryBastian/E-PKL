@@ -42,14 +42,28 @@ export function toWhatsappText(subject, text) {
   return `*${subject}*\n\n${body}`;
 }
 
+// Pesan untuk staf perusahaan sendiri (HRD, Divisi, admin) dan pesan akun. Pesan lain dikirim ke siswa, mahasiswa, atau
+// instansi, dan ditutup dengan nama HRD perusahaannya supaya penerima tahu pengirimnya (DTECH atau BMI).
+const INTERNAL = new Set([
+  'instansi-baru', 'laporan-nurturing', 'mou-akan-berakhir', 'mou-diunggah', 'nilai-perlu-perbaikan', 'pengingat-kebutuhan',
+  'pengingat-penilaian', 'perpanjangan-menunggu', 'rolling-perbantuan', 'status-kebutuhan', 'akun-baru', 'atur-ulang-kata-sandi',
+  'uji-coba', 'uji-coba-whatsapp',
+]);
+
 // Format file template: baris pertama "Subjek: ...", baris kosong, lalu isi teks. HTML dibentuk dari teks yang sama.
-export function render(name, data = {}) {
+// Isian opsional yang kosong tidak meninggalkan baris kosong berlebih. `company` (perusahaan pesan, dari konteks
+// perusahaan aktif) menjadi kepala email dan penutup pesan untuk penerima di luar perusahaan.
+export function render(name, data = {}, { company = null } = {}) {
   if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`Invalid template name: ${name}`);
   const [firstLine, ...rest] = read(`${name}.txt`).split('\n');
   if (!firstLine.startsWith('Subjek:')) throw new Error(`Template ${name} must start with "Subjek:"`);
   const subject = fill(firstLine.slice('Subjek:'.length).trim(), data, name);
-  const text = fill(rest.join('\n').trim(), data, name);
+  let text = fill(rest.join('\n'), data, name).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (!INTERNAL.has(name)) text = `${text}\n\nSalam,\nHRD ${company?.nama ?? 'E-PKL'}`;
   const content = text.split(/\n{2,}/).map(paragraphHtml).join('\n    ');
-  const html = read('_layout.html').replace('{{subject}}', escapeHtml(subject)).replace('{{content}}', content);
+  const html = read('_layout.html')
+    .replace('{{brand}}', escapeHtml(company?.nama ?? 'E-PKL'))
+    .replace('{{subject}}', escapeHtml(subject))
+    .replace('{{content}}', content);
   return { subject, text, html };
 }

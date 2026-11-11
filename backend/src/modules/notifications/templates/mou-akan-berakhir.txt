@@ -1,10 +1,10 @@
-Subjek: {{jumlah}} MOU sekolah akan berakhir
+Subjek: {{jumlah}} MOU instansi akan berakhir
 
 Halo {{name}},
 
-MOU berikut akan berakhir dalam waktu dekat. Siapkan perpanjangan atau proposal MOU baru, karena peserta dari sekolah tanpa MOU aktif tidak bisa diterima.
+MOU berikut akan berakhir dalam waktu dekat. Siapkan perpanjangan atau proposal MOU baru supaya kerja sama dengan instansi tersebut tetap berjalan.
 
 {{daftar}}
 
-Daftar lengkap sekolah dengan MOU yang akan berakhir:
+Daftar lengkap instansi dengan MOU yang akan berakhir:
 {{url}}
