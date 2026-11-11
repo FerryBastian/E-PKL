@@ -14,7 +14,7 @@ const render = (q = quota) => mount(QuotaCard, { props: { quota: q }, global: { 
 const actions = (wrapper) => wrapper.findAll('.border-t a, .border-t button');
 
 describe('QuotaCard', () => {
-  beforeEach(() => auth.hasRole.mockReset());
+  beforeEach(() => { auth.hasRole.mockReset(); auth.user = null; });
 
   it('pengunjung hanya melihat detail, tanpa ajakan mendaftar', () => {
     auth.hasRole.mockReturnValue(false);
@@ -39,5 +39,11 @@ describe('QuotaCard', () => {
     expect(wrapper.find('dl').text()).toContain('Untuk Mahasiswa');
     as('pemohon');
     expect(render({ ...quota, sasaran: 'semua' }).text()).not.toContain('Untuk');
+  });
+
+  it('mahasiswa yang lamarannya masih diproses tidak mendapat Lamar; Lihat detail menjadi aksi utama', () => {
+    as('mahasiswa');
+    auth.user = { role: 'mahasiswa', lamaranAktif: { noRegistrasi: 'REG-2026-0016' } };
+    expect(actions(render({ ...quota, sasaran: 'mahasiswa' })).map((el) => el.text())).toEqual(['Lihat detail']);
   });
 });

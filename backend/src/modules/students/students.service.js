@@ -7,7 +7,7 @@ import { certificateForStudent } from '../evaluations/evaluations.service.js';
 import * as files from '../files/files.service.js';
 import { resolveSchool } from '../institutions/institutions.service.js';
 import { hasActiveMou } from '../schools/mou.service.js';
-import { findRunningInternship } from '../users/users.repository.js';
+import { PENDING_APPLICANT, findPendingApplication, findRunningInternship, toPendingApplication } from '../users/users.repository.js';
 import { runWithCompany } from '../../utils/company-context.js';
 
 // Jalur mahasiswa melamar sendiri (keputusan klien 2026-11-11). Siswa SMK/SMA tetap didaftarkan instansinya; mahasiswa
@@ -100,6 +100,15 @@ export async function saveProfile(user, body) {
   return getProfile(user);
 }
 
+// Satu lamaran diproses dalam satu waktu (2026-11-11): lamaran baru ditolak selama ada yang Pengajuan Masuk atau Interview.
+const LOCK_LAMARAN = 7301;
+const pendingError = (pending) => new AppError(
+  pending
+    ? `Anda masih punya lamaran yang sedang diproses (${pending.noRegistrasi}, ${pending.penempatan}, ${pending.perusahaan}). Lowongan lain bisa dilamar jika lamaran itu tidak diterima.`
+    : 'Anda masih punya lamaran yang sedang diproses. Lowongan lain bisa dilamar jika lamaran itu tidak diterima.',
+  409, 'APPLICATION_PENDING',
+);
+
 // Lamaran mahasiswa ke satu kuota: profil lengkap, surat pengantar kampus, jenis magang, dan periode yang diinginkan.
 // Validasi kuota sama dengan pengajuan instansi, ditambah sasaran kuota harus mahasiswa atau semua.
 export async function apply(user, body) {
@@ -113,6 +122,8 @@ export async function apply(user, body) {
     const perusahaan = running.company.namaSingkat ?? running.company.nama;
     throw new AppError(`Anda sedang magang di ${perusahaan}. Lowongan lain bisa dilamar setelah magang Anda selesai.`, 409, 'INTERNSHIP_RUNNING');
   }
+  const pending = toPendingApplication(await findPendingApplication(user.id));
+  if (pending) throw pendingError(pending);
   const details = [
     await checkFile(body.suratPengantarFileId, 'surat_pengajuan', user, 'suratPengantarFileId', 'Unggah surat pengantar dari kampus.'),
     body.periodeSelesai < body.periodeMulai && { field: 'periodeSelesai', message: 'Tanggal selesai harus setelah tanggal mulai.' },
@@ -133,13 +144,22 @@ export async function apply(user, body) {
   const id = await createInTransaction({
     ...validated, source: 'siswa', user, contact: { name: profile.user.name, email: profile.user.email, phone: profile.phone },
     students: [student], suratFileId: body.suratPengantarFileId,
-    afterCreate: (tx, application) => tx.studentApplicationDetail.create({
-      data: {
-        applicationStudentId: application.students[0].id, jenjang: profile.jenjang, semester: profile.semester, ipk: profile.ipk,
-        cvFileId: profile.cvFileId, ktmFileId: profile.ktmFileId, transkripFileId: profile.transkripFileId, portofolioUrl: profile.portofolioUrl,
-        jenisMagang: body.jenisMagang, periodeMulai: fromDateString(body.periodeMulai), periodeSelesai: fromDateString(body.periodeSelesai), motivasi: body.motivasi ?? null,
-      },
-    }),
+    afterCreate: async (tx, application) => {
+      // Dua lamaran yang dikirim bersamaan sama-sama lolos pemeriksaan di atas. Kunci per akun menahan lamaran kedua
+      // sampai yang pertama selesai, lalu hitungan di bawah melihat lamaran pertama dan menolak yang kedua.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LOCK_LAMARAN}::int, ${user.id}::int)`;
+      const open = await runWithCompany(null, () => tx.applicationStudent.count({
+        where: { status: { in: PENDING_APPLICANT }, application: { submittedByUserId: user.id, source: 'siswa' } },
+      }));
+      if (open > 1) throw pendingError(toPendingApplication(await findPendingApplication(user.id)));
+      await tx.studentApplicationDetail.create({
+        data: {
+          applicationStudentId: application.students[0].id, jenjang: profile.jenjang, semester: profile.semester, ipk: profile.ipk,
+          cvFileId: profile.cvFileId, ktmFileId: profile.ktmFileId, transkripFileId: profile.transkripFileId, portofolioUrl: profile.portofolioUrl,
+          jenisMagang: body.jenisMagang, periodeMulai: fromDateString(body.periodeMulai), periodeSelesai: fromDateString(body.periodeSelesai), motivasi: body.motivasi ?? null,
+        },
+      });
+    },
   });
   return (await listApplications(user)).find((item) => item.applicationId === id);
 }

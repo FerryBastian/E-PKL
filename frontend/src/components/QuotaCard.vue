@@ -22,6 +22,8 @@ const soon = computed(() => closingSoon(props.quota.batasPendaftaran));
 const auth = useAuthStore();
 const isInstitution = computed(() => auth.hasRole('pemohon', 'mahasiswa'));
 const isStudent = computed(() => auth.hasRole('mahasiswa'));
+// Mahasiswa yang lamarannya masih diproses tidak mendapat tombol Lamar (satu lamaran dalam satu waktu, 2026-11-11).
+const showApply = computed(() => isInstitution.value && !(isStudent.value && auth.user?.lamaranAktif));
 const detailRoute = computed(() => (isInstitution.value
   ? { name: 'lowongan-siswa-detail', params: { id: props.quota.id } }
   : { name: 'lowongan-detail', params: { id: props.quota.id } }));
@@ -106,7 +108,7 @@ const detailRoute = computed(() => (isInstitution.value
     </div>
     <div class="mt-auto flex flex-wrap gap-2 border-t border-garis px-5 py-4 md:px-6">
       <BaseButton
-        v-if="isInstitution"
+        v-if="showApply"
         class="max-md:flex-1"
         @click="$emit('apply', quota)"
       >
@@ -114,7 +116,7 @@ const detailRoute = computed(() => (isInstitution.value
       </BaseButton>
       <RouterLink
         :to="detailRoute"
-        :class="[buttonClasses(isInstitution ? 'secondary' : 'primary'), 'max-md:flex-1']"
+        :class="[buttonClasses(showApply ? 'secondary' : 'primary'), 'max-md:flex-1']"
       >
         Lihat detail
       </RouterLink>

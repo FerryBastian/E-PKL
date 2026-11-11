@@ -20,6 +20,7 @@ import { useAuthStore } from '../../stores/auth';
 // kartunya masing-masing. Selama magangnya berjalan, tombol dan menu Cari lowongan disembunyikan (2026-11-11).
 const RUNNING = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'];
 const isRunning = (item) => RUNNING.includes(item.peserta?.status);
+const isPending = (item) => ['pengajuan_masuk', 'interview'].includes(item.status);
 const auth = useAuthStore();
 const page = ref({ state: 'loading', items: [] });
 async function load() {
@@ -30,8 +31,12 @@ async function load() {
     page.value = { state: 'error', items: [] };
     return;
   }
-  // Lamaran bisa diterima atau magang selesai saat mahasiswa sedang masuk; profil dimuat ulang supaya menu ikut berubah.
-  if (page.value.items.some(isRunning) !== Boolean(auth.user?.pklBerjalan)) auth.reloadProfile().catch(() => {});
+  // Lamaran bisa diterima, ditolak, atau magang selesai saat mahasiswa sedang masuk; profil dimuat ulang supaya menu dan
+  // kunci lowongan ikut berubah.
+  const items = page.value.items;
+  if (items.some(isRunning) !== Boolean(auth.user?.pklBerjalan) || items.some(isPending) !== Boolean(auth.user?.lamaranAktif)) {
+    auth.reloadProfile().catch(() => {});
+  }
 }
 onMounted(load);
 
@@ -83,7 +88,7 @@ async function download(item) {
     <PageIntro description="Status lamaran diperbarui di sini dan dikirim ke email Anda.">
       <!-- Slot bersyarat, supaya PageIntro tidak menyisakan baris aksi kosong selama magang berjalan. -->
       <template
-        v-if="!auth.user?.pklBerjalan"
+        v-if="!auth.user?.pklBerjalan && !auth.user?.lamaranAktif"
         #default
       >
         <RouterLink

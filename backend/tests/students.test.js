@@ -129,8 +129,10 @@ describe('lamaran mahasiswa', () => {
     expect(mails.map((m) => m.subject)).toEqual([`Lamaran magang ${application.noRegistrasi} diterima`]);
     expect(mails[0].body).toContain('/lamaran-saya');
 
+    // Lamaran yang sama dikirim lagi tertahan aturan satu lamaran diproses dalam satu waktu.
     const again = await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(forStudents, surat));
-    expect(again.status).toBe(400);
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('APPLICATION_PENDING');
 
     const list = await api().get('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token));
     expect(list.body.data).toHaveLength(1);
@@ -148,6 +150,44 @@ describe('lamaran mahasiswa', () => {
     expect((await api().get('/api/v1/applications').set(auth(kampusAccount.token))).body.data).toEqual([]);
     expect((await api().get(`/api/v1/applications/${application.id}`).set(auth(kampusAccount.token))).status).toBe(404);
     expect((await api().get(`/api/v1/files/${surat.id}`).set(auth(kampusAccount.token))).status).toBe(403);
+  });
+
+  it('satu lamaran diproses dalam satu waktu: lowongan lain terkunci sampai lamaran itu ditolak', async () => {
+    const ctx = await setup();
+    const mhs = await student(ctx);
+    const first = await ctx.quota('mahasiswa');
+    const second = await ctx.quota('mahasiswa');
+    const surat = await upload(mhs.user, 'surat_pengajuan');
+    const me = async () => (await api().get('/api/v1/auth/me').set(auth(mhs.token))).body.data;
+    expect((await me()).lamaranAktif).toBeNull();
+
+    const sent = await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(first, surat));
+    expect(sent.status).toBe(201);
+    expect((await me()).lamaranAktif).toMatchObject({ requestId: first, noRegistrasi: sent.body.data.noRegistrasi, perusahaan: 'DTECH', penempatan: 'Produksi' });
+
+    const blocked = await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(second, surat));
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.code).toBe('APPLICATION_PENDING');
+    expect(blocked.body.message).toBe(`Anda masih punya lamaran yang sedang diproses (${sent.body.data.noRegistrasi}, Produksi, DTECH). Lowongan lain bisa dilamar jika lamaran itu tidak diterima.`);
+
+    // Interview masih dihitung diproses.
+    await prisma.applicationStudent.updateMany({ data: { status: 'interview' } });
+    expect((await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(second, surat))).status).toBe(409);
+
+    const rejected = await api().post(`/api/v1/application-students/${sent.body.data.id}/reject`).set(auth(ctx.hrd.token)).send({ alasan: 'Kuota sudah penuh.' });
+    expect(rejected.status).toBe(200);
+    expect((await me()).lamaranAktif).toBeNull();
+    expect((await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(second, surat))).status).toBe(201);
+  });
+
+  it('dua lamaran yang dikirim bersamaan: hanya satu yang tercatat', async () => {
+    const ctx = await setup();
+    const mhs = await student(ctx);
+    const quotas = [await ctx.quota('mahasiswa'), await ctx.quota('mahasiswa')];
+    const surat = await upload(mhs.user, 'surat_pengajuan');
+    const results = await Promise.all(quotas.map((q) => api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(q, surat))));
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await prisma.application.count({ where: { submittedByUserId: mhs.user.id } })).toBe(1);
   });
 
   it('selama magang berjalan mahasiswa tidak bisa melamar lagi; setelah selesai bisa', async () => {

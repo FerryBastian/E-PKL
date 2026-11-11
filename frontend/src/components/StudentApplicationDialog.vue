@@ -13,6 +13,8 @@ import TextInput from './TextInput.vue';
 import { buttonClasses } from './button-classes';
 import { formatPeriod } from '../lib/format';
 import { internshipTypeLabels, levelLabels } from '../lib/status';
+import { LOCK_ERRORS } from '../lib/student-lock';
+import { useAuthStore } from '../stores/auth';
 import { useToastStore } from '../stores/toast';
 
 // Lamaran mahasiswa ke satu lowongan (2026-11-11). Data diri, kampus, CV, dan KTM diambil dari profil; yang diisi di
@@ -22,6 +24,7 @@ const open = defineModel('open', { type: Boolean, default: false });
 const emit = defineEmits(['saved']);
 
 const toast = useToastStore();
+const auth = useAuthStore();
 const formId = useId();
 const dialog = ref(null);
 const profile = ref({ state: 'loading', data: null });
@@ -71,8 +74,11 @@ async function submit() {
     toast.success(`Lamaran ${item.noRegistrasi} terkirim. Pantau statusnya di Lamaran saya.`);
     snapshot.value = JSON.stringify(form);
     open.value = false;
+    // Profil memuat lamaranAktif yang mengunci lowongan lain; dimuat ulang supaya kunci langsung berlaku.
+    await auth.reloadProfile().catch(() => {});
     emit('saved', item);
   } catch (error) {
+    if (LOCK_ERRORS.includes(error.code)) auth.reloadProfile().catch(() => {});
     // Galat kuota (jurusan, sasaran, lamaran ganda) tampil di atas formulir karena bukan isian di dialog ini.
     const inForm = (error.details ?? []).filter((d) => ['suratPengantarFileId', 'jenisMagang', 'periodeMulai', 'periodeSelesai', 'motivasi'].includes(d.field));
     if (inForm.length) errors.value = Object.fromEntries(inForm.map((d) => [d.field, d.message]));

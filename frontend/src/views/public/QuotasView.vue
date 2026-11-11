@@ -12,8 +12,10 @@ import QuotaCard from '../../components/QuotaCard.vue';
 import SchoolApplicationDialog from '../../components/SchoolApplicationDialog.vue';
 import StudentApplicationDialog from '../../components/StudentApplicationDialog.vue';
 import SelectInput from '../../components/SelectInput.vue';
+import InlineAlert from '../../components/InlineAlert.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import { formatNumber } from '../../lib/format';
+import { pendingLockText } from '../../lib/student-lock';
 import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
 
@@ -26,6 +28,7 @@ const inApp = computed(() => route.meta.layout === 'app');
 const auth = useAuthStore();
 // Mahasiswa yang melamar sendiri hanya melihat lowongan yang terbuka untuk mahasiswa (2026-11-11).
 const isStudent = computed(() => auth.hasRole('mahasiswa'));
+const pending = computed(() => (isStudent.value ? auth.user?.lamaranAktif ?? null : null));
 const { filters, perPage, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   ({ perusahaan, majorId, divisionId, search, page, limit }) => listQuotas({
     perusahaan, majorId, divisionId, search, page, limit, sasaran: isStudent.value ? 'mahasiswa' : undefined,
@@ -106,6 +109,19 @@ const activeFilters = computed(() => [
       </p>
     </header>
 
+    <InlineAlert
+      v-if="pending"
+      tone="info"
+      title="Lowongan lain terkunci"
+    >
+      <p>{{ pendingLockText(pending) }}</p>
+      <RouterLink
+        :to="{ name: 'lamaran-saya' }"
+        class="inline-flex min-h-11 items-center font-medium text-tautan underline underline-offset-2 md:min-h-0"
+      >
+        Lihat lamaran saya
+      </RouterLink>
+    </InlineAlert>
     <CompanyFilter
       v-if="companies.length > 1"
       :model-value="filters.perusahaan ?? ''"

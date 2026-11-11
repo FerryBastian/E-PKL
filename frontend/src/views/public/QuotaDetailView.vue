@@ -11,6 +11,7 @@ import SeatMeter from '../../components/SeatMeter.vue';
 import SchoolApplicationDialog from '../../components/SchoolApplicationDialog.vue';
 import StudentApplicationDialog from '../../components/StudentApplicationDialog.vue';
 import { buttonClasses, segmentedGroup, segmentedItem } from '../../components/button-classes';
+import { pendingLockText } from '../../lib/student-lock';
 import { formatDate, formatDateLong } from '../../lib/format';
 import { bankRule, documents, workHours } from '../../lib/ketentuan-pkl';
 import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
@@ -32,7 +33,15 @@ const applyOpen = ref(false);
 const isStudent = computed(() => auth.hasRole('mahasiswa'));
 const forStudents = computed(() => page.value.quota?.sasaran !== 'sekolah');
 const forSchools = computed(() => page.value.quota?.sasaran !== 'mahasiswa');
-const canApply = computed(() => auth.hasRole('pemohon') || (isStudent.value && forStudents.value));
+// Satu lamaran mahasiswa diproses dalam satu waktu (2026-11-11): selama ada, tombol Lamar diganti keterangan.
+const pending = computed(() => (isStudent.value ? auth.user?.lamaranAktif ?? null : null));
+const lockText = computed(() => {
+  if (!pending.value) return '';
+  return pending.value.requestId === page.value.quota?.id
+    ? `Anda sudah melamar lowongan ini (${pending.value.noRegistrasi}). Pantau statusnya di Lamaran saya.`
+    : pendingLockText(pending.value);
+});
+const canApply = computed(() => auth.hasRole('pemohon') || (isStudent.value && forStudents.value && !pending.value));
 // Siswa membuka halaman ini di dalam layout aplikasi: judul halaman sudah ada di bilah atas dan tombol Kembali
 // sudah tersedia, jadi pembungkus dan tautan Semua lowongan versi publik tidak dipakai.
 const inApp = computed(() => route.meta.layout === 'app');
@@ -82,7 +91,7 @@ const MAHASISWA_STEPS = [
 const paths = computed(() => {
   const sasaran = quota.value?.sasaran ?? 'semua';
   const instansi = { key: 'instansi', label: { sekolah: 'Sekolah', mahasiswa: 'Kampus', semua: 'Sekolah/kampus' }[sasaran], steps: INSTANSI_STEPS,
-    note: 'Sekolah atau kampus yang belum punya perjanjian kerja sama (MOU) dengan perusahaan tetap bisa mendaftar. HRD membantu menyelesaikannya sebelum siswa diterima.' };
+    note: 'Sekolah atau kampus yang belum punya perjanjian kerja sama (MOU) dengan perusahaan tetap bisa mendaftar. Siswa tetap bisa diterima; MOU dilengkapi setelah siswa bergabung.' };
   const mahasiswa = { key: 'mahasiswa', label: 'Mahasiswa', steps: MAHASISWA_STEPS,
     note: 'Perjanjian kerja sama (MOU) tetap dibuat antara perusahaan dan kampus Anda. Bila belum ada, HRD yang menghubungi kampus.' };
   const open = [forSchools.value || forStudents.value ? instansi : null, forStudents.value ? mahasiswa : null].filter(Boolean);
@@ -242,6 +251,13 @@ async function shareLink() {
               >
                 {{ applyLabel }}
               </button>
+              <RouterLink
+                v-else-if="lockText"
+                :to="{ name: 'lamaran-saya' }"
+                class="inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover"
+              >
+                Lihat lamaran saya
+              </RouterLink>
               <a
                 v-else
                 href="#cara-daftar"
@@ -577,6 +593,17 @@ async function shareLink() {
               Lowongan ini hanya untuk siswa SMK/SMA sederajat. Cari lowongan lain yang terbuka untuk mahasiswa.
             </p>
           </template>
+          <template v-else-if="lockText">
+            <p class="text-base text-teks">
+              {{ lockText }}
+            </p>
+            <RouterLink
+              :to="{ name: 'lamaran-saya' }"
+              :class="buttonClasses('primary', { block: true })"
+            >
+              Lihat lamaran saya
+            </RouterLink>
+          </template>
           <BaseButton
             v-else-if="canApply"
             block
@@ -645,6 +672,13 @@ async function shareLink() {
         >
           {{ applyLabel }}
         </BaseButton>
+        <RouterLink
+          v-else-if="lockText"
+          :to="{ name: 'lamaran-saya' }"
+          :class="[buttonClasses('primary'), 'min-w-0 flex-1 px-3']"
+        >
+          Lihat lamaran saya
+        </RouterLink>
         <a
           v-else-if="!auth.isAuthenticated"
           href="#cara-daftar"

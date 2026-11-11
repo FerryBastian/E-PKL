@@ -23,6 +23,30 @@ export const findRunningInternship = (userId, db = prisma) => runWithCompany(nul
   select: { id: true, company: { select: { nama: true, namaSingkat: true } } },
 }));
 
+// Lamaran mandiri yang masih diseleksi (Pengajuan Masuk atau Interview), di perusahaan mana pun. Mahasiswa hanya boleh
+// punya satu lamaran yang sedang diproses; lowongan lain baru bisa dilamar bila lamaran itu ditolak (2026-11-11).
+export const PENDING_APPLICANT = ['pengajuan_masuk', 'interview'];
+export const findPendingApplication = (userId, db = prisma) => runWithCompany(null, () => db.applicationStudent.findFirst({
+  where: { status: { in: PENDING_APPLICANT }, application: { submittedByUserId: userId, source: 'siswa' } },
+  orderBy: { id: 'desc' },
+  select: {
+    id: true,
+    application: {
+      select: {
+        noRegistrasi: true, requestId: true, company: { select: { nama: true, namaSingkat: true } },
+        request: { select: { division: { select: { name: true } }, workshop: { select: { name: true } } } },
+      },
+    },
+  },
+}));
+export const toPendingApplication = (row) => row && ({
+  id: row.id,
+  requestId: row.application.requestId,
+  noRegistrasi: row.application.noRegistrasi,
+  perusahaan: row.application.company.namaSingkat ?? row.application.company.nama,
+  penempatan: [row.application.request.division.name, row.application.request.workshop?.name].filter(Boolean).join(', '),
+});
+
 export const findByEmail = (email, db = prisma) => db.user.findUnique({ where: { email } });
 export const findById = (id, db = prisma) => db.user.findUnique({ where: { id } });
 export const findProfileById = (id, db = prisma) => db.user.findUnique({ where: { id }, include: profileInclude });

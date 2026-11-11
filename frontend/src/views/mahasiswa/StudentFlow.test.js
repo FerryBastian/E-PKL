@@ -148,6 +148,19 @@ describe('lamaran saya', () => {
     expect(cards[3].text()).not.toContain('belum punya MOU');
   });
 
+  it('lamaran masih diproses: tombol Cari lowongan hilang; lamaran ditolak HRD membuat profil dimuat ulang', async () => {
+    const pending = { id: 1, requestId: 7, noRegistrasi: 'REG-2026-0009', perusahaan: 'DTECH', penempatan: 'Produksi' };
+    useAuthStore().user = { id: 5, role: 'mahasiswa', studentProfile: true, pklBerjalan: false, lamaranAktif: pending };
+    expect((await render([item({ id: 1 })])).text()).not.toContain('Cari lowongan');
+    expect(me).not.toHaveBeenCalled();
+
+    me.mockResolvedValue({ id: 5, role: 'mahasiswa', studentProfile: true, pklBerjalan: false, lamaranAktif: null });
+    const wrapper = await render([item({ id: 1, status: 'ditolak', alasanDitolak: 'Kuota sudah penuh.' })]);
+    await flushPromises();
+    expect(me).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).toContain('Cari lowongan');
+  });
+
   it('magang berjalan: tombol Cari lowongan hilang dan catatan MOU menyebut masa magang', async () => {
     useAuthStore().user = { id: 5, role: 'mahasiswa', studentProfile: true, pklBerjalan: true };
     const wrapper = await render([

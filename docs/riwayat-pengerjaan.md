@@ -30,6 +30,32 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-11: Mahasiswa hanya bisa punya satu lamaran yang sedang diproses
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: mahasiswa yang sudah melamar satu lowongan tidak boleh melamar lowongan lain sampai lamaran itu ditolak. Khusus peran mahasiswa; pengajuan instansi tidak berubah.
+
+**Perubahan:**
+
+- `backend/src/modules/users/users.repository.js`: `PENDING_APPLICANT`, `findPendingApplication(userId)` (lamaran mandiri Pengajuan Masuk atau Interview di perusahaan mana pun), dan `toPendingApplication`.
+- `backend/src/modules/auth/auth.service.js`: profil mahasiswa memuat `lamaranAktif` (`id, requestId, noRegistrasi, perusahaan, penempatan` atau `null`).
+- `backend/src/modules/students/students.service.js`: `apply` menolak 409 `APPLICATION_PENDING` dengan nomor, penempatan, dan perusahaan lamaran yang masih diproses. Di dalam transaksi, `pg_advisory_xact_lock` per akun lalu hitung ulang lamaran yang diproses, sehingga dua lamaran yang dikirim bersamaan hanya tercatat satu.
+- `frontend/src/lib/student-lock.js` (baru): kalimat kunci bersama dan daftar kode galat yang berarti keadaan akun berubah.
+- `frontend/src/components/StudentApplicationDialog.vue`: profil dimuat ulang setelah lamaran terkirim, dan saat server menolak karena lamaran lain diproses atau magang berjalan.
+- `frontend/src/components/QuotaCard.vue`: tombol Lamar tidak tampil bila ada lamaran yang diproses; Lihat detail menjadi aksi utama.
+- `frontend/src/views/public/QuotasView.vue`: banner "Lowongan lain terkunci" dengan lamaran yang diproses dan tautan Lihat lamaran saya.
+- `frontend/src/views/public/QuotaDetailView.vue`: tombol Lamar magang (hero, kartu Cara mendaftar, bilah aksi HP) diganti keterangan dan Lihat lamaran saya; lowongan yang sedang dilamar berbunyi "Anda sudah melamar lowongan ini". Catatan MOU jalur instansi yang masih menyebut MOU diselesaikan sebelum siswa diterima diperbarui.
+- `frontend/src/views/mahasiswa/StudentApplicationsView.vue`: tombol Cari lowongan juga disembunyikan selama ada lamaran yang diproses; profil dimuat ulang bila status lamaran tidak cocok dengan `lamaranAktif` (mis. HRD baru menolak).
+- Tes: `backend/tests/students.test.js` (kunci, interview tetap terkunci, terbuka setelah ditolak, dua kiriman bersamaan, lamaran ganda di kuota yang sama kini `APPLICATION_PENDING`), `frontend/src/components/QuotaCard.test.js`, `frontend/src/views/public/QuotaDetailView.test.js`, `frontend/src/views/mahasiswa/StudentFlow.test.js`.
+- `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`: aturan di atas.
+
+**Verifikasi:** `npx vitest run` backend: 365 lulus (34 file); frontend: 428 lulus (60 file); `npm run lint` bersih. Tampilan Cari lowongan dan detail lowongan dengan `lamaranAktif` contoh (disuntik lewat intersepsi refresh di browser uji, data dev tidak diubah) di 1366px, 800px, dan 375px tanpa geser horizontal.
+
+**Catatan:** setelah magang selesai atau diakhiri, mahasiswa bisa melamar lagi seperti sebelumnya.
+
+---
+
 ## 2026-11-11: Jejak tahap di setiap lamaran mahasiswa
 
 **Ruang lingkup:** frontend | docs

@@ -17,9 +17,9 @@ const quota = (patch = {}) => ({
   batasPendaftaran: '2026-11-19', persyaratan: 'Sehat jasmani.', sasaran: 'semua', ...patch,
 });
 const stubs = { RouterLink: { props: ['to'], template: '<a><slot /></a>' }, SchoolApplicationDialog: true, StudentApplicationDialog: true };
-async function open(patch, role = null) {
+async function open(patch, role = null, user = {}) {
   setActivePinia(createPinia());
-  if (role) useAuthStore().user = { id: 1, name: 'Akun', role };
+  if (role) useAuthStore().user = { id: 1, name: 'Akun', role, ...user };
   getQuota.mockResolvedValue(quota(patch));
   const wrapper = mount(QuotaDetailView, { global: { stubs } });
   await flushPromises();
@@ -104,5 +104,20 @@ describe('detail lowongan', () => {
     const ditolak = await open({ sasaran: 'sekolah' }, 'mahasiswa');
     expect(card(ditolak).text()).toContain('Lowongan ini hanya untuk siswa SMK/SMA sederajat.');
     expect(card(ditolak).findAll('button').map((b) => b.text())).not.toContain('Lamar magang');
+  });
+
+  // Satu lamaran mahasiswa diproses dalam satu waktu (2026-11-11).
+  it('mahasiswa yang lamarannya masih diproses: Lamar magang diganti keterangan dan tautan Lamaran saya', async () => {
+    const lamaranAktif = { id: 3, requestId: 8, noRegistrasi: 'REG-2026-0016', perusahaan: 'DTECH', penempatan: 'OP CNC' };
+    const lain = await open({}, 'mahasiswa', { lamaranAktif });
+    expect(lain.findAll('button').map((b) => b.text())).not.toContain('Lamar magang');
+    expect(card(lain).text()).toContain('Anda masih punya lamaran yang sedang diproses: OP CNC, DTECH (REG-2026-0016). Lowongan lain bisa dilamar jika lamaran itu tidak diterima.');
+    expect(card(lain).text()).toContain('Lihat lamaran saya');
+
+    const sama = await open({}, 'mahasiswa', { lamaranAktif: { ...lamaranAktif, requestId: 19 } });
+    expect(card(sama).text()).toContain('Anda sudah melamar lowongan ini (REG-2026-0016).');
+
+    const instansi = await open({}, 'pemohon', { lamaranAktif });
+    expect(card(instansi).findAll('button').map((b) => b.text())).toContain('Daftar PKL ini');
   });
 });
