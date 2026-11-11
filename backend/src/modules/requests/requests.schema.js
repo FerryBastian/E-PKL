@@ -25,6 +25,9 @@ const fields = {
   periodeSelesai: date.nullable().optional(),
   alasan: optionalText(2000),
   persyaratan: optionalText(4000),
+  // Isi lowongan untuk pelamar, satu butir per baris: tugas selama PKL (wajib saat diajukan) dan kompetensi yang dipelajari.
+  tugas: optionalText(4000),
+  kompetensi: optionalText(4000),
   batasPendaftaran: date.nullable().optional(),
   majorIds: z.array(id).max(30).transform((ids) => [...new Set(ids)]),
   // Jurusan yang belum ada di daftar, diketik PIC di form. Spasi berlebih dirapikan; huruf besar/kecil dicocokkan di service.

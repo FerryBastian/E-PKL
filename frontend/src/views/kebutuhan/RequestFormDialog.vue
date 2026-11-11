@@ -40,7 +40,7 @@ const audienceOptions = [
   { value: 'mahasiswa', label: 'Mahasiswa', hint: 'Mahasiswa aktif melamar sendiri, atau kampus mendaftarkan mahasiswanya.' },
 ];
 const blank = () => ({
-  workshopId: null, jenis: 'rutin', sasaran: 'semua', jumlah: '1', periodeMulai: '', periodeSelesai: '', majors: [], alasan: '', persyaratan: '', batasPendaftaran: '',
+  workshopId: null, jenis: 'rutin', sasaran: 'semua', jumlah: '1', periodeMulai: '', periodeSelesai: '', majors: [], alasan: '', persyaratan: '', tugas: '', kompetensi: '', batasPendaftaran: '',
 });
 const form = reactive(blank());
 const snapshot = ref('');
@@ -78,6 +78,7 @@ async function load() {
         workshopId: request.workshopId, jenis: request.jenis, sasaran: request.sasaran, jumlah: String(request.jumlah),
         periodeMulai: request.periodeMulai ?? '', periodeSelesai: request.periodeSelesai ?? '',
         majors: request.majors.map((m) => ({ id: m.id, name: m.name })), alasan: request.alasan ?? '', persyaratan: request.persyaratan ?? '',
+        tugas: request.tugas ?? '', kompetensi: request.kompetensi ?? '',
         batasPendaftaran: request.batasPendaftaran ?? '',
       });
     }
@@ -91,7 +92,7 @@ watch(open, (value) => { if (value) load(); }, { immediate: true });
 
 const fieldIds = {
   workshopId: 'f-workshop', jenis: 'f-jenis-rutin', sasaran: 'f-sasaran-semua', jumlah: 'f-jumlah', periodeMulai: 'f-mulai', periodeSelesai: 'f-selesai',
-  majorIds: 'f-jurusan', majorNames: 'f-jurusan', alasan: 'f-alasan', persyaratan: 'f-persyaratan', batasPendaftaran: 'f-batas',
+  majorIds: 'f-jurusan', majorNames: 'f-jurusan', alasan: 'f-alasan', persyaratan: 'f-persyaratan', tugas: 'f-tugas', kompetensi: 'f-kompetensi', batasPendaftaran: 'f-batas',
 };
 const summary = computed(() => Object.entries(errors.value).map(([field, message]) => ({ id: fieldIds[field] ?? 'f-jumlah', message })));
 
@@ -106,6 +107,8 @@ const payload = () => ({
   majorNames: form.majors.filter((m) => !m.id).map((m) => m.name),
   alasan: form.alasan,
   persyaratan: form.persyaratan,
+  tugas: form.tugas,
+  kompetensi: form.kompetensi,
   batasPendaftaran: form.batasPendaftaran || null,
 });
 
@@ -313,7 +316,7 @@ async function save(andSubmit) {
 
         <section class="flex flex-col gap-4 border-t border-garis pt-8 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
           <h3 class="text-lg font-semibold">
-            Jurusan dan persyaratan
+            Isi lowongan
           </h3>
           <BaseField
             id="f-jurusan"
@@ -356,6 +359,38 @@ async function save(andSubmit) {
             <TextArea
               :id="field.id"
               v-model="form.persyaratan"
+              :invalid="field.invalid"
+              :described-by="field.describedBy"
+            />
+          </BaseField>
+          <!-- Isi lowongan untuk pelamar (2026-11-11): tugas wajib sebelum diajukan, kompetensi opsional. -->
+          <BaseField
+            id="f-tugas"
+            v-slot="field"
+            label="Tugas selama PKL"
+            hint="Satu tugas per baris, misalnya Membantu operator merakit komponen. Tampil di portal lowongan dan wajib diisi sebelum diajukan."
+            :error="errors.tugas"
+          >
+            <TextArea
+              :id="field.id"
+              v-model="form.tugas"
+              :rows="4"
+              :invalid="field.invalid"
+              :described-by="field.describedBy"
+            />
+          </BaseField>
+          <BaseField
+            id="f-kompetensi"
+            v-slot="field"
+            label="Yang akan dipelajari"
+            optional
+            hint="Satu keterampilan per baris, misalnya Membaca gambar kerja. Tampil di portal lowongan."
+            :error="errors.kompetensi"
+          >
+            <TextArea
+              :id="field.id"
+              v-model="form.kompetensi"
+              :rows="3"
               :invalid="field.invalid"
               :described-by="field.describedBy"
             />

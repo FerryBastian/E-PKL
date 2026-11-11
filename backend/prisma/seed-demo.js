@@ -46,21 +46,46 @@ async function account(email, name, role, password, extra = {}) {
   });
 }
 
-async function references() {
-  const logistik = await prisma.division.upsert({
-    where: { companyId_name: { companyId: currentCompanyId(), name: 'Logistik' } },
-    update: {},
-    create: { name: 'Logistik', deskripsi: 'Mengelola penerimaan, penyimpanan, dan pengeluaran barang.' },
-  });
-  await prisma.workshop.upsert({
-    where: { divisionId_name: { divisionId: logistik.id, name: 'WS Gudang' } },
-    update: {},
-    create: { divisionId: logistik.id, name: 'WS Gudang', kegiatan: 'Membantu stock opname\nMenata ulang gudang suku cadang\nMencocokkan barang masuk dengan dokumen' },
-  });
-  for (const name of ['Teknik Otomasi Industri', 'Teknik Logistik']) await prisma.major.upsert({ where: { name }, update: {}, create: { name } });
+// Satuan kerja demo memakai divisi dan workshop asli dari sheet PKL Berjalan DTECH (koreksi klien 2026-11-11, menggantikan
+// divisi rekaan Produksi, Maintenance, Quality Control, dan Logistik). Dibuat bila belum ada (database tanpa impor sheet),
+// tanpa deskripsi atau kegiatan karena isinya belum dari klien.
+export const UNITS = {
+  perakitan: ['ASSEMBLY PART', 'WORKSHOP BENER'],
+  pengecatan: ['ASSEMBLY PART', 'WORKSHOP NOBOREJO'],
+  mekanik: ['Integrator Electrical', 'WORKSHOP NOBOREJO'],
+  elektrik: ['Integrator Electrical', 'WORKSHOP NOBOREJO'],
+  inspeksi: ['OP CNC', 'WORKSHOP NOBOREJO'],
+  gudang: ['INVENTORY PF', 'WORKSHOP BENER'],
+};
 
-  const divisions = Object.fromEntries((await prisma.division.findMany()).map((d) => [d.name, d]));
-  const workshops = Object.fromEntries((await prisma.workshop.findMany()).map((w) => [w.name, w]));
+// Tugas dan kompetensi contoh per divisi untuk detail lowongan (wajib saat kebutuhan diajukan sejak 2026-11-11).
+// Isi contoh pengembangan, bukan uraian pekerjaan resmi perusahaan.
+export const JOBDESK = {
+  'ASSEMBLY PART': ['Membantu operator merakit komponen sesuai gambar kerja\nMemeriksa kelengkapan komponen sebelum dirakit\nMencatat hasil perakitan per shift', 'Membaca gambar kerja\nMemakai perkakas tangan dan alat ukur\nMenerapkan K3 di area perakitan'],
+  'Integrator Electrical': ['Membantu teknisi memasang dan merapikan kabel panel\nMemeriksa sensor dan sambungan listrik\nMengisi lembar pemeriksaan harian', 'Membaca diagram kelistrikan\nMemakai multimeter\nMenerapkan K3 listrik'],
+  'OP CNC': ['Menyiapkan benda kerja dan alat potong\nMembantu operator menjalankan mesin CNC\nMengukur hasil potong dan mencatat hasilnya', 'Membaca gambar teknik\nMemakai jangka sorong dan mikrometer\nDasar pengoperasian mesin CNC'],
+  'INVENTORY PF': ['Mencatat barang masuk dan keluar\nMembantu stock opname bulanan\nMenata barang sesuai kode lokasi', 'Administrasi gudang\nMemakai aplikasi pencatatan stok\nMenyusun laporan stok sederhana'],
+  PRODUKSI: ['Membantu operator di lini produksi\nMemeriksa kualitas hasil produksi secara visual\nMenjaga kebersihan area kerja', 'Alur kerja lini produksi\nPemeriksaan kualitas dasar\nMenerapkan K3 dan 5R'],
+  CDI: ['Membantu merakit modul CDI\nMenguji modul dengan alat uji\nMencatat hasil pengujian', 'Dasar elektronika daya\nMemakai alat uji modul\nMembaca skema rangkaian'],
+  'AV Moto': ['Membantu pemeriksaan komponen sepeda motor\nMerakit komponen sesuai urutan kerja\nMencatat temuan pemeriksaan', 'Mengenal komponen sepeda motor\nMemakai perkakas bengkel\nMembaca urutan kerja perakitan'],
+  Marketing: ['Mencatat pesanan dan stok etalase\nMembantu menyiapkan bahan promosi\nMembalas pertanyaan pelanggan bersama tim', 'Administrasi penjualan\nDasar pemasaran daring\nKomunikasi dengan pelanggan'],
+};
+const jobdesk = (division) => ({ tugas: JOBDESK[division]?.[0] ?? 'Membantu pekerjaan harian divisi bersama pembimbing.', kompetensi: JOBDESK[division]?.[1] ?? null });
+
+async function references() {
+  const companyId = currentCompanyId();
+  const divisions = {};
+  const workshops = {};
+  for (const [unit, [divisionName, workshopName]] of Object.entries(UNITS)) {
+    const division = divisions[divisionName] ?? await prisma.division.upsert({
+      where: { companyId_name: { companyId, name: divisionName } }, update: {}, create: { name: divisionName },
+    });
+    divisions[divisionName] = division;
+    workshops[unit] = await prisma.workshop.upsert({
+      where: { divisionId_name: { divisionId: division.id, name: workshopName } }, update: {}, create: { divisionId: division.id, name: workshopName },
+    });
+  }
+  for (const name of ['Teknik Otomasi Industri', 'Teknik Logistik']) await prisma.major.upsert({ where: { name }, update: {}, create: { name } });
   const majors = Object.fromEntries((await prisma.major.findMany()).map((m) => [m.name, m.id]));
   return { divisions, workshops, majors };
 }
@@ -161,13 +186,13 @@ async function request(pic, hrd, { batas, catatanReview = null, ...body }, flow)
   return requests.publish(r.id, { batasPendaftaran: batas }, hrd);
 }
 
-// [PIC divisi, workshop, jumlah, jenis, jurusan, alasan, mulai, selesai, batas pendaftaran] dalam hari dari hari ini.
+// [PIC divisi, satuan kerja (UNITS), jumlah, jenis, jurusan, alasan, mulai, selesai, batas pendaftaran] dalam hari dari hari ini.
 export const OPEN_QUOTAS = [
-  ['maintenance', 'WS Mekanik', 2, 'rutin', ['Teknik Mesin'], 'Pendamping teknisi perawatan mesin bubut dan frais.', 25, 205, 5],
-  ['produksi', 'WS Pengecatan', 3, 'tambahan', ['Teknik Kendaraan Ringan'], 'Lonjakan pesanan rangka bercat untuk bulan depan.', 21, 111, 12],
-  ['logistik', 'WS Gudang', 2, 'rutin', ['Teknik Logistik', 'Akuntansi'], 'Pencatatan barang masuk dan keluar serta rekonsiliasi stok bulanan.', 35, 215, 25],
-  ['maintenance', 'WS Elektrik', 2, 'rutin', ['Teknik Elektro', 'Teknik Otomasi Industri'], 'Pemeriksaan panel kontrol dan pemasangan sensor lini perakitan.', 30, 210, 18],
-  ['qc', 'WS Inspeksi', 2, 'rutin', ['Teknik Mesin', 'Teknik Elektro'], 'Pengujian sampel produk dan pencatatan hasil uji harian.', 40, 220, 30],
+  ['maintenance', 'mekanik', 2, 'rutin', ['Teknik Mesin'], 'Pendamping teknisi perawatan mesin bubut dan frais.', 25, 205, 5],
+  ['produksi', 'pengecatan', 3, 'tambahan', ['Teknik Kendaraan Ringan'], 'Lonjakan pesanan rangka bercat untuk bulan depan.', 21, 111, 12],
+  ['logistik', 'gudang', 2, 'rutin', ['Teknik Logistik', 'Akuntansi'], 'Pencatatan barang masuk dan keluar serta rekonsiliasi stok bulanan.', 35, 215, 25],
+  ['maintenance', 'elektrik', 2, 'rutin', ['Teknik Elektro', 'Teknik Otomasi Industri'], 'Pemeriksaan panel kontrol dan pemasangan sensor lini perakitan.', 30, 210, 18],
+  ['qc', 'inspeksi', 2, 'rutin', ['Teknik Mesin', 'Teknik Elektro'], 'Pengujian sampel produk dan pencatatan hasil uji harian.', 40, 220, 30],
 ];
 
 const student = (nama, majorId, nisnNim, email, phone) => ({ nama, majorId, nisnNim, email, phone });
@@ -213,9 +238,13 @@ async function formLink(participantId) {
   return token;
 }
 
+// Surat pernyataan bermaterai wajib sejak 2026-11-10, jadi selalu ikut diunggah dan diverifikasi bersama dokumen lain;
+// tanpa itu peserta demo tidak bisa ditandai Data Lengkap.
+const withStatement = (documents) => [...new Set([...documents, 'surat_pernyataan'])];
+
 async function fillForm(participant, profile, documents = ['kartu_pelajar', 'kk']) {
   const uploads = {};
-  for (const type of documents) {
+  for (const type of withStatement(documents)) {
     uploads[type] = { buffer: await demoPdf(`Dokumen ${type}`, `Contoh dokumen ${type} milik ${participant.nama}.`), originalname: `${type}-${participant.kodePeserta}.pdf` };
   }
   await participants.submitForm(await formLink(participant.id), {
@@ -226,7 +255,7 @@ async function fillForm(participant, profile, documents = ['kartu_pelajar', 'kk'
 }
 
 async function completeData(participant, hrd, documents = ['kartu_pelajar', 'kk']) {
-  for (const type of documents) await participants.verifyDocument(participant.id, type, { status: 'terverifikasi' }, hrd);
+  for (const type of withStatement(documents)) await participants.verifyDocument(participant.id, type, { status: 'terverifikasi' }, hrd);
   await participants.markDataComplete(participant.id, hrd);
 }
 
@@ -305,11 +334,11 @@ async function run(password) {
   if (!hrd || !produksi) throw new Error('Data demo butuh akun hrd@epkl.test dan divisi@epkl.test (isi SEED_DEV_PASSWORD).');
 
   const { divisions: D, workshops: W, majors: M } = await references();
-  const maintenance = await account('maintenance@epkl.test', 'Bagus Wirawan', 'divisi', password, { divisionId: D.Maintenance.id });
-  const qc = await account('qc@epkl.test', 'Ratna Sari Dewi', 'divisi', password, { divisionId: D['Quality Control'].id });
-  const logistik = await account('logistik@epkl.test', 'Yudi Hartono', 'divisi', password, { divisionId: D.Logistik.id });
+  const maintenance = await account('maintenance@epkl.test', 'Bagus Wirawan', 'divisi', password, { divisionId: D['Integrator Electrical'].id });
+  const qc = await account('qc@epkl.test', 'Ratna Sari Dewi', 'divisi', password, { divisionId: D['OP CNC'].id });
+  const logistik = await account('logistik@epkl.test', 'Yudi Hartono', 'divisi', password, { divisionId: D['INVENTORY PF'].id });
   // Workshop tempat PIC bekerja (kelak dari data karyawan DBIS); hanya mengisi akun yang belum punya workshop.
-  const picWorkshops = { 'maintenance@epkl.test': 'WS Mekanik', 'qc@epkl.test': 'WS Inspeksi', 'logistik@epkl.test': 'WS Gudang' };
+  const picWorkshops = { 'maintenance@epkl.test': 'mekanik', 'qc@epkl.test': 'inspeksi', 'logistik@epkl.test': 'gudang' };
   for (const [email, workshop] of Object.entries(picWorkshops)) {
     await prisma.user.updateMany({ where: { email, workshopId: null }, data: { workshopId: W[workshop].id } });
   }
@@ -320,55 +349,56 @@ async function run(password) {
   const { s, users: schoolUsers } = await setupSchools(hrd, password);
   await setupProposals(s, hrd);
 
-  const place = (division, workshop) => ({ division: D[division], workshop: W[workshop] });
+  const place = (unit) => ({ division: D[UNITS[unit][0]], workshop: W[unit] });
   const syarat = 'Siswa kelas XI/XII atau mahasiswa semester 5 ke atas. Sehat jasmani, bersedia mengikuti shift pagi atau siang.';
-  const base = (workshop, jumlah, jenis, majorIds, alasan, mulai = day(30), selesai = day(210), batas = day(20)) => ({
-    workshopId: W[workshop].id, jumlah, jenis, periodeMulai: mulai, periodeSelesai: selesai, alasan, persyaratan: syarat, majorIds, batas,
+  const base = (unit, jumlah, jenis, majorIds, alasan, mulai = day(30), selesai = day(210), batas = day(20)) => ({
+    workshopId: W[unit].id, jumlah, jenis, periodeMulai: mulai, periodeSelesai: selesai, alasan, persyaratan: syarat, majorIds, batas,
+    ...jobdesk(UNITS[unit][0]),
   });
 
   // Kuota yang pesertanya sudah berjalan atau selesai: dibuka dulu, lalu periodenya digeser ke belakang.
-  const qMaint = await request(maintenance, hrd, base('WS Elektrik', 3, 'rutin', [M['Teknik Elektro'], M['Teknik Otomasi Industri']], 'Pengganti peserta periode lalu untuk perawatan panel listrik lini 2.', day(1), day(180), day(1)), 'dibuka');
-  const qProd = await request(produksi, hrd, base('WS Perakitan', 4, 'rutin', [M['Teknik Mesin'], M['Teknik Kendaraan Ringan']], 'Penambahan operator bantu perakitan rangka.', day(1), day(180), day(1)), 'dibuka');
-  const qQcOld = await request(qc, hrd, base('WS Inspeksi', 2, 'rutin', [M['Teknik Mesin'], M['Teknik Elektro']], 'Pendamping inspektor pengecekan dimensi.', day(1), day(180), day(1)), 'dibuka');
-  const qLog = await request(logistik, hrd, base('WS Gudang', 2, 'tambahan', [M['Teknik Logistik'], M.Akuntansi], 'Stock opname akhir tahun dan penataan ulang gudang suku cadang.', day(5), day(95), day(3)), 'dibuka');
+  const qMaint = await request(maintenance, hrd, base('elektrik', 3, 'rutin', [M['Teknik Elektro'], M['Teknik Otomasi Industri']], 'Pengganti peserta periode lalu untuk perawatan panel listrik lini 2.', day(1), day(180), day(1)), 'dibuka');
+  const qProd = await request(produksi, hrd, base('perakitan', 4, 'rutin', [M['Teknik Mesin'], M['Teknik Kendaraan Ringan']], 'Penambahan operator bantu perakitan rangka.', day(1), day(180), day(1)), 'dibuka');
+  const qQcOld = await request(qc, hrd, base('inspeksi', 2, 'rutin', [M['Teknik Mesin'], M['Teknik Elektro']], 'Pendamping inspektor pengecekan dimensi.', day(1), day(180), day(1)), 'dibuka');
+  const qLog = await request(logistik, hrd, base('gudang', 2, 'tambahan', [M['Teknik Logistik'], M.Akuntansi], 'Stock opname akhir tahun dan penataan ulang gudang suku cadang.', day(5), day(95), day(3)), 'dibuka');
 
   // Kuota yang sedang menerima pendaftaran dan pengajuan di tiap tahap review.
-  const qOpen = await request(produksi, hrd, base('WS Perakitan', 4, 'rutin', [M['Teknik Mesin'], M['Teknik Kendaraan Ringan']], 'Peserta periode berjalan selesai akhir bulan depan; dibutuhkan pengganti.'), 'dibuka');
-  const qQc = await request(qc, hrd, base('WS Inspeksi', 3, 'tambahan', [M['Teknik Mesin'], M['Teknik Otomasi Industri'], M['Teknik Elektro']], 'Audit pelanggan bulan depan, butuh tambahan pendamping inspeksi.', day(14), day(104), day(10)), 'dibuka');
+  const qOpen = await request(produksi, hrd, base('perakitan', 4, 'rutin', [M['Teknik Mesin'], M['Teknik Kendaraan Ringan']], 'Peserta periode berjalan selesai akhir bulan depan; dibutuhkan pengganti.'), 'dibuka');
+  const qQc = await request(qc, hrd, base('inspeksi', 3, 'tambahan', [M['Teknik Mesin'], M['Teknik Otomasi Industri'], M['Teknik Elektro']], 'Audit pelanggan bulan depan, butuh tambahan pendamping inspeksi.', day(14), day(104), day(10)), 'dibuka');
   // Lowongan dibuka tambahan tanpa pelamar, supaya portal publik punya contoh daftar yang lebih panjang
   // dan batas pendaftaran yang beragam (ada yang segera ditutup).
   for (const [pic, workshop, jumlah, jenis, majors, alasan, mulai, selesai, batas] of OPEN_QUOTAS) {
     await request({ maintenance, produksi, qc, logistik }[pic], hrd, base(workshop, jumlah, jenis, majors.map((m) => M[m]), alasan, day(mulai), day(selesai), day(batas)), 'dibuka');
   }
-  await request(maintenance, hrd, { ...base('WS Mekanik', 2, 'rutin', [M['Teknik Mesin']], 'Pemeliharaan preventif mesin press.', day(45), day(225)), catatanReview: 'Kuota disetujui sesuai jumlah pengajuan.' }, 'disetujui');
-  await request(produksi, hrd, base('WS Pengecatan', 2, 'rutin', [M['Teknik Kendaraan Ringan']], 'Bantuan persiapan permukaan sebelum pengecatan.', day(40), day(220)), 'diajukan');
-  await request(maintenance, hrd, { ...base('WS Mekanik', 5, 'tambahan', [M['Teknik Mesin'], M['Teknik Elektro']], 'Overhaul tahunan.', day(35), day(95)), catatanReview: 'Jumlah 5 orang terlalu banyak untuk satu pembimbing. Kurangi menjadi 3 atau tambahkan pembimbing kedua.' }, 'perlu_revisi');
-  await request(qc, hrd, { ...base('WS Inspeksi', 4, 'tambahan', [M['Teknik Mesin']], 'Pengecekan ulang stok lama.', day(30), day(90)), catatanReview: 'Tidak dapat menerima ajuan karena melebihi kuota bulanan.' }, 'ditolak');
-  await request(produksi, hrd, base('WS Perakitan', 2, 'tambahan', [M['Teknik Mesin']], 'Persiapan lini produk baru.', day(60), day(150)), 'draft');
+  await request(maintenance, hrd, { ...base('mekanik', 2, 'rutin', [M['Teknik Mesin']], 'Pemeliharaan preventif mesin press.', day(45), day(225)), catatanReview: 'Kuota disetujui sesuai jumlah pengajuan.' }, 'disetujui');
+  await request(produksi, hrd, base('pengecatan', 2, 'rutin', [M['Teknik Kendaraan Ringan']], 'Bantuan persiapan permukaan sebelum pengecatan.', day(40), day(220)), 'diajukan');
+  await request(maintenance, hrd, { ...base('mekanik', 5, 'tambahan', [M['Teknik Mesin'], M['Teknik Elektro']], 'Overhaul tahunan.', day(35), day(95)), catatanReview: 'Jumlah 5 orang terlalu banyak untuk satu pembimbing. Kurangi menjadi 3 atau tambahkan pembimbing kedua.' }, 'perlu_revisi');
+  await request(qc, hrd, { ...base('inspeksi', 4, 'tambahan', [M['Teknik Mesin']], 'Pengecekan ulang stok lama.', day(30), day(90)), catatanReview: 'Tidak dapat menerima ajuan karena melebihi kuota bulanan.' }, 'ditolak');
+  await request(produksi, hrd, base('perakitan', 2, 'tambahan', [M['Teknik Mesin']], 'Persiapan lini produk baru.', day(60), day(150)), 'draft');
 
   const contoh = { contactName: 'Drs. Sutrisno', contactEmail: 'sekolah@epkl.test', contactPhone: '0812-1100-3344' };
   const sukamaju = { contactName: 'Endang Kurnia', contactEmail: 'hubin@smkn2sukamaju.test', contactPhone: '0812-2200-5566' };
   const cendana = { contactName: 'Lina Marlina', contactEmail: 'kerjasama@polmancendana.test', contactPhone: '0812-3300-7788' };
 
-  // Kuota QC lama: dua peserta sudah selesai.
+  // Kuota OP CNC lama: dua peserta sudah selesai.
   const oldQcStart = day(-220), oldQcEnd = day(-35);
   const applicantHendra = (await applyBySchool(schoolUsers.cendana, qQcOld, cendana, [student('Hendra Gunawan', M['Teknik Mesin'], '2203110045', 'hendra.gunawan@mhs.test', '0857-1234-0001')]))['Hendra Gunawan'];
   const applicantLaras = await applyAsStudent(qQcOld, s.nusantara.id, student('Laras Wulandari', M['Teknik Elektro'], '0061234567', 'laras.wulandari@siswa.test', '0857-1234-0002'));
-  const hendra = await accept(applicantHendra.id, hrd, place('Quality Control', 'WS Inspeksi'), oldQcStart, oldQcEnd, -235);
-  const laras = await accept(applicantLaras.id, hrd, place('Quality Control', 'WS Inspeksi'), oldQcStart, oldQcEnd, -235);
+  const hendra = await accept(applicantHendra.id, hrd, place('inspeksi'), oldQcStart, oldQcEnd, -235);
+  const laras = await accept(applicantLaras.id, hrd, place('inspeksi'), oldQcStart, oldQcEnd, -235);
 
-  // Kuota Maintenance: tiga peserta aktif, satu selesai dalam 10 hari (pengingat H-14 dan perpanjangan).
+  // Kuota Integrator Electrical: tiga peserta aktif, satu selesai dalam 10 hari (pengingat H-14 dan perpanjangan).
   const maintStart = day(-75);
   const mApp = await applyBySchool(schoolUsers.sukamaju, qMaint, sukamaju, [
     student('Fajar Nugroho', M['Teknik Elektro'], '0059876001', 'fajar.nugroho@siswa.test', '0857-2222-1001'),
     student('Intan Permatasari', M['Teknik Elektro'], '0059876002', 'intan.permatasari@siswa.test', '0857-2222-1002'),
     student('Galih Prakoso', M['Teknik Otomasi Industri'], '0059876003', 'galih.prakoso@siswa.test', '0857-2222-1003'),
   ]);
-  const fajar = await accept(mApp['Fajar Nugroho'].id, hrd, place('Maintenance', 'WS Elektrik'), maintStart, day(10), -90);
-  const intan = await accept(mApp['Intan Permatasari'].id, hrd, place('Maintenance', 'WS Elektrik'), maintStart, day(40), -90);
-  const galih = await accept(mApp['Galih Prakoso'].id, hrd, place('Maintenance', 'WS Elektrik'), maintStart, day(20), -90);
+  const fajar = await accept(mApp['Fajar Nugroho'].id, hrd, place('elektrik'), maintStart, day(10), -90);
+  const intan = await accept(mApp['Intan Permatasari'].id, hrd, place('elektrik'), maintStart, day(40), -90);
+  const galih = await accept(mApp['Galih Prakoso'].id, hrd, place('elektrik'), maintStart, day(20), -90);
 
-  // Kuota Produksi: dua aktif, satu mengundurkan diri, satu dikembalikan ke kampus.
+  // Kuota ASSEMBLY PART: dua aktif, satu mengundurkan diri, satu dikembalikan ke kampus.
   const prodStart = day(-40), prodEnd = day(140);
   const pApp = await applyBySchool(schoolUsers.contoh, qProd, contoh, [
     student('Raka Aditya Pratama', M['Teknik Mesin'], '0081122001', 'raka.pratama@siswa.test', '0857-3333-2001'),
@@ -376,18 +406,18 @@ async function run(password) {
     student('Dimas Arya Saputra', M['Teknik Mesin'], '0081122003', 'dimas.saputra@siswa.test', '0857-3333-2003'),
   ]);
   const applicantSalsabila = (await applyBySchool(schoolUsers.cendana, qProd, cendana, [student('Salsabila Rahmawati', M['Teknik Mesin'], '2203110077', 'salsabila.r@mhs.test', '0857-3333-2004')]))['Salsabila Rahmawati'];
-  const raka = await accept(pApp['Raka Aditya Pratama'].id, hrd, place('Produksi', 'WS Perakitan'), prodStart, prodEnd, -55);
-  const nabila = await accept(pApp['Nabila Putri Lestari'].id, hrd, place('Produksi', 'WS Perakitan'), prodStart, prodEnd, -55);
-  const dimas = await accept(pApp['Dimas Arya Saputra'].id, hrd, place('Produksi', 'WS Perakitan'), prodStart, prodEnd, -55);
-  const salsabila = await accept(applicantSalsabila.id, hrd, place('Produksi', 'WS Perakitan'), prodStart, prodEnd, -55);
+  const raka = await accept(pApp['Raka Aditya Pratama'].id, hrd, place('perakitan'), prodStart, prodEnd, -55);
+  const nabila = await accept(pApp['Nabila Putri Lestari'].id, hrd, place('perakitan'), prodStart, prodEnd, -55);
+  const dimas = await accept(pApp['Dimas Arya Saputra'].id, hrd, place('perakitan'), prodStart, prodEnd, -55);
+  const salsabila = await accept(applicantSalsabila.id, hrd, place('perakitan'), prodStart, prodEnd, -55);
 
-  // Kuota Logistik: keduanya Data Lengkap; satu hadir pembekalan (Siap Mulai), satu tidak hadir.
+  // Kuota INVENTORY PF: keduanya Data Lengkap; satu hadir pembekalan (Siap Mulai), satu tidak hadir.
   const lApp = await applyBySchool(schoolUsers.contoh, qLog, contoh, [
     student('Mega Oktaviani', M.Akuntansi, '0081122010', 'mega.oktaviani@siswa.test', '0857-4444-3001'),
     student('Andre Kurniawan', M['Teknik Logistik'], '0081122011', 'andre.kurniawan@siswa.test', '0857-4444-3002'),
   ]);
-  const mega = await accept(lApp['Mega Oktaviani'].id, hrd, place('Logistik', 'WS Gudang'), day(5), day(95), -12);
-  const andre = await accept(lApp['Andre Kurniawan'].id, hrd, place('Logistik', 'WS Gudang'), day(5), day(95), -12);
+  const mega = await accept(lApp['Mega Oktaviani'].id, hrd, place('gudang'), day(5), day(95), -12);
+  const andre = await accept(lApp['Andre Kurniawan'].id, hrd, place('gudang'), day(5), day(95), -12);
 
   for (const [p, key, docs] of [
     [hendra, 'hendra', ['kartu_pelajar', 'kk', 'ktp']], [laras, 'laras'], [fajar, 'fajar', ['kartu_pelajar', 'kk', 'ktp', 'bpjs_tk']], [intan, 'intan'], [galih, 'galih', ['kartu_pelajar', 'kk', 'ktp']],
@@ -426,8 +456,8 @@ async function run(password) {
   ]);
   await applicants.scheduleInterview(bApp['Galang Pratama'].id, { scheduledAt: at(3, '09:00'), zoomUrl: ZOOM }, hrd);
 
-  const bima = await accept(oApp['Bima Satria Wicaksono'].id, hrd, place('Produksi', 'WS Perakitan'), day(30), day(210), -6);
-  const arif = await accept(sApp['Arif Setiawan'].id, hrd, place('Produksi', 'WS Perakitan'), day(30), day(210), -6);
+  const bima = await accept(oApp['Bima Satria Wicaksono'].id, hrd, place('perakitan'), day(30), day(210), -6);
+  const arif = await accept(sApp['Arif Setiawan'].id, hrd, place('perakitan'), day(30), day(210), -6);
   await applicants.scheduleInterview(oApp['Citra Ayuningtyas'].id, { scheduledAt: at(2, '10:00'), zoomUrl: ZOOM, catatan: 'Siapkan portofolio praktik bengkel.' }, hrd);
   await applicants.scheduleInterview(oApp['Yoga Mahendra'].id, { scheduledAt: at(2, '11:00'), zoomUrl: ZOOM }, hrd);
   await interviewDone(sApp['Rizky Maulana'].id, hrd, 'tidak_hadir', -3);
@@ -437,7 +467,7 @@ async function run(password) {
   await fillForm(arif, profiles.arif, ['kartu_pelajar', 'kk', 'ktp']);
   await participants.verifyDocument(arif.id, 'kk', { status: 'ditolak', note: 'Foto KK buram, nomor KK tidak terbaca. Unggah ulang hasil pindai yang jelas.' }, hrd);
 
-  // Kuota QC tambahan: pelamar mandiri, dua Data Lengkap menunggu pembekalan, satu ditolak tanpa interview.
+  // Kuota OP CNC tambahan: pelamar mandiri, dua Data Lengkap menunggu pembekalan, satu ditolak tanpa interview.
   const qcApplicants = [
     await applyAsStudent(qQc, s.nusantara.id, student('Wahyu Hidayat', M['Teknik Otomasi Industri'], '0061234570', 'wahyu.hidayat@siswa.test', '0857-8888-7001')),
     await applyAsStudent(qQc, s.cendana.id, student('Nadia Zahra', M['Teknik Elektro'], '2203110120', 'nadia.zahra@mhs.test', '0857-8888-7002')),
@@ -446,7 +476,7 @@ async function run(password) {
   await applicants.reject(taufik.id, { alasan: 'Nilai praktik belum memenuhi persyaratan inspeksi dimensi.' }, hrd);
   const ready = [];
   for (const [applicant, key] of [[qcApplicants[0], 'wahyu'], [qcApplicants[1], 'nadia']]) {
-    const p = await accept(applicant.id, hrd, place('Quality Control', 'WS Inspeksi'), day(14), day(104), -4);
+    const p = await accept(applicant.id, hrd, place('inspeksi'), day(14), day(104), -4);
     await fillForm(p, profiles[key]);
     await completeData(p, hrd);
     ready.push(p);
@@ -551,7 +581,7 @@ async function runBmi(password) {
     pics.add(pic.email);
     const body = {
       workshopId: w.id, jumlah, jenis, periodeMulai: day(mulai), periodeSelesai: day(selesai), alasan, persyaratan: syarat,
-      majorIds: await Promise.all(jurusan.map(majorId)), batas: day(batas),
+      majorIds: await Promise.all(jurusan.map(majorId)), batas: day(batas), ...jobdesk(divisi),
     };
     await request(pic, hrd, body, flow);
   }

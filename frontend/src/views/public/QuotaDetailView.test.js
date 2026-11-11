@@ -1,0 +1,108 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { reactive } from 'vue';
+import { getQuota, listPublicCompanies, listPublicDivisions } from '../../api/public';
+import { useAuthStore } from '../../stores/auth';
+import QuotaDetailView from './QuotaDetailView.vue';
+
+// Detail lowongan publik (desain ulang 2026-11-11): hero, panel fakta, dan Cara mendaftar per jalur.
+const route = reactive({ name: 'lowongan-detail', params: { id: '19' }, query: {}, meta: { layout: 'public-home' } });
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn(), replace: vi.fn(), resolve: () => ({ href: '/lowongan/19' }) }) }));
+vi.mock('../../api/public');
+
+const quota = (patch = {}) => ({
+  id: 19, company: { kode: 'bmi', namaSingkat: 'BMI' }, division: { name: 'CDI' }, workshop: { name: 'WORKSHOP PELITA' },
+  majors: [{ id: 1, name: 'Teknik Elektro' }], jumlah: 2, sisa: 2, periodeMulai: '2026-12-04', periodeSelesai: '2027-06-02',
+  batasPendaftaran: '2026-11-19', persyaratan: 'Sehat jasmani.', sasaran: 'semua', ...patch,
+});
+const stubs = { RouterLink: { props: ['to'], template: '<a><slot /></a>' }, SchoolApplicationDialog: true, StudentApplicationDialog: true };
+async function open(patch, role = null) {
+  setActivePinia(createPinia());
+  if (role) useAuthStore().user = { id: 1, name: 'Akun', role };
+  getQuota.mockResolvedValue(quota(patch));
+  const wrapper = mount(QuotaDetailView, { global: { stubs } });
+  await flushPromises();
+  return wrapper;
+}
+const card = (wrapper) => wrapper.find('#cara-daftar');
+const pathButtons = (wrapper) => wrapper.findAll('[aria-label="Pilih jalur pendaftaran"] button');
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  listPublicDivisions.mockResolvedValue([]);
+  listPublicCompanies.mockResolvedValue([{ kode: 'bmi', nama: 'PT Bakti Maju Inovasi', alamat: 'Jl. Hasanudin, Salatiga', mapsUrl: 'https://maps.example' }]);
+});
+
+describe('isi lowongan', () => {
+  it('tugas, kompetensi, pembimbing, fasilitas, profil perusahaan, dan kontak HRD', async () => {
+    listPublicCompanies.mockResolvedValue([{ kode: 'bmi', nama: 'PT Bakti Maju Inovasi', namaSingkat: 'BMI', alamat: 'Jl. Hasanudin', tentang: 'Produsen komponen sepeda motor.', fasilitasPkl: 'Makan siang\nBPJS Ketenagakerjaan' }]);
+    const wrapper = await open({
+      tugas: 'Merakit modul CDI\n\nMenguji modul', kompetensi: 'Membaca skema\nMemakai alat uji', kompetensiKeahlian: 'Perakitan Elektronika',
+      kontakHrd: { email: 'hrd@bmi.test', phone: '0298-1' },
+    });
+    const section = (id) => wrapper.find(`#${id}`).element.closest('section');
+    expect([...section('judul-tugas').querySelectorAll('li')].map((li) => li.textContent.trim())).toEqual(['Merakit modul CDI', 'Menguji modul']);
+    expect([...section('judul-belajar').querySelectorAll('li')].map((li) => li.textContent.trim())).toEqual(['Membaca skema', 'Memakai alat uji']);
+    expect(section('judul-belajar').textContent).toContain('dibimbing instruktur dari divisi CDI');
+    expect([...section('judul-fasilitas').querySelectorAll('li')].map((li) => li.textContent.trim())).toEqual([
+      'Sertifikat PKL kompetensi Perakitan Elektronika setelah dinilai pembimbing', 'Makan siang', 'BPJS Ketenagakerjaan',
+    ]);
+    expect(wrapper.find('#judul-lokasi').text()).toBe('Tentang BMI');
+    expect(wrapper.text()).toContain('Produsen komponen sepeda motor.');
+    expect(card(wrapper).find('a[href="mailto:hrd@bmi.test"]').exists()).toBe(true);
+    expect(card(wrapper).text()).toContain('tidak dipungut biaya');
+  });
+
+  it('lowongan lama tanpa tugas tidak menampilkan bagian Yang akan dikerjakan; fasilitas minimal sertifikat', async () => {
+    const wrapper = await open({ tugas: null, kompetensi: null, kompetensiKeahlian: null });
+    expect(wrapper.find('#judul-tugas').exists()).toBe(false);
+    expect(wrapper.find('#judul-fasilitas').element.closest('section').textContent).toContain('Sertifikat PKL setelah dinilai pembimbing');
+  });
+});
+
+describe('detail lowongan', () => {
+  it('hero memuat judul, jurusan, fakta kursi, batas, periode dan lamanya; lokasi di isi utama', async () => {
+    const wrapper = await open();
+    expect(wrapper.find('h1').text()).toBe('CDI');
+    expect(wrapper.text()).toContain('Untuk siswa SMK/SMA dan mahasiswa');
+    expect(wrapper.find('[aria-label="Jurusan yang dibuka"]').text()).toContain('Teknik Elektro');
+    expect(wrapper.find('dl').text()).toContain('2 dari 2');
+    expect(wrapper.find('dl').text()).toContain('sekitar 6 bulan');
+    expect(wrapper.find('#judul-lokasi').exists()).toBe(true);
+    expect(wrapper.text()).toContain('PT Bakti Maju Inovasi');
+  });
+
+  it('tamu memilih jalur: langkah dan tombol masuk mengikuti jalur terpilih', async () => {
+    const wrapper = await open();
+    expect(pathButtons(wrapper).map((b) => b.text())).toEqual(['Sekolah/kampus', 'Mahasiswa']);
+    expect(card(wrapper).text()).toContain('Daftarkan siswa');
+    expect(card(wrapper).text()).toContain('Masuk sebagai sekolah/kampus');
+    expect(card(wrapper).text()).not.toContain('Instansi');
+    await pathButtons(wrapper)[1].trigger('click');
+    expect(pathButtons(wrapper)[1].attributes('aria-pressed')).toBe('true');
+    expect(card(wrapper).text()).toContain('Isi profil');
+    expect(card(wrapper).text()).toContain('Masuk sebagai mahasiswa');
+  });
+
+  it('lowongan khusus SMK/SMA hanya punya jalur sekolah', async () => {
+    const wrapper = await open({ sasaran: 'sekolah' });
+    expect(pathButtons(wrapper)).toHaveLength(0);
+    expect(card(wrapper).text()).toContain('Masuk sebagai sekolah/kampus');
+    expect(wrapper.text()).toContain('Untuk siswa SMK/SMA sederajat');
+  });
+
+  it('akun yang sudah masuk hanya melihat jalurnya; mahasiswa tidak bisa melamar lowongan khusus SMK/SMA', async () => {
+    const instansi = await open({}, 'pemohon');
+    expect(pathButtons(instansi)).toHaveLength(0);
+    expect(card(instansi).findAll('button').map((b) => b.text())).toContain('Daftar PKL ini');
+
+    const mahasiswa = await open({}, 'mahasiswa');
+    expect(card(mahasiswa).text()).toContain('Isi profil');
+    expect(card(mahasiswa).findAll('button').map((b) => b.text())).toContain('Lamar magang');
+
+    const ditolak = await open({ sasaran: 'sekolah' }, 'mahasiswa');
+    expect(card(ditolak).text()).toContain('Lowongan ini hanya untuk siswa SMK/SMA sederajat.');
+    expect(card(ditolak).findAll('button').map((b) => b.text())).not.toContain('Lamar magang');
+  });
+});

@@ -351,6 +351,44 @@ async function confirmPublish() {
             {{ request.persyaratan || 'Tidak ada' }}
           </dd>
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
+            Tugas selama PKL
+          </dt>
+          <dd class="max-w-prose text-teks">
+            <ul
+              v-if="request.tugas"
+              class="list-disc pl-5"
+            >
+              <li
+                v-for="t in request.tugas.split('\n').filter((l) => l.trim())"
+                :key="t"
+              >
+                {{ t }}
+              </li>
+            </ul>
+            <template v-else>
+              Belum diisi
+            </template>
+          </dd>
+          <dt class="text-sm text-teks-lembut sm:pt-0.5">
+            Yang akan dipelajari
+          </dt>
+          <dd class="max-w-prose text-teks">
+            <ul
+              v-if="request.kompetensi"
+              class="list-disc pl-5"
+            >
+              <li
+                v-for="k in request.kompetensi.split('\n').filter((l) => l.trim())"
+                :key="k"
+              >
+                {{ k }}
+              </li>
+            </ul>
+            <template v-else>
+              Tidak diisi
+            </template>
+          </dd>
+          <dt class="text-sm text-teks-lembut sm:pt-0.5">
             Batas pendaftaran
           </dt>
           <dd class="tabular-nums text-teks">

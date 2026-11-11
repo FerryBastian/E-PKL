@@ -309,6 +309,10 @@ model Company {
   alamat                         String
   kota                           String
   mapsUrl                        String?  @map("maps_url")
+  // Isi detail lowongan publik (2026-11-11): profil singkat perusahaan dan fasilitas PKL (satu butir per baris, mis.
+  // uang saku, makan, BPJS). Diisi admin di Pengaturan, Identitas perusahaan.
+  tentang                        String?
+  fasilitasPkl                   String?  @map("fasilitas_pkl")
   logoFileId                     Int?     @map("logo_file_id")
   tema                           String   @default("biru")
   penandaTangan                  String   @map("penanda_tangan")
@@ -739,6 +743,10 @@ model PlacementRequest {
   periodeSelesai   DateTime?       @map("periode_selesai") @db.Date
   alasan           String?
   persyaratan      String?
+  // Isi lowongan untuk pelamar (2026-11-11): tugas selama PKL (wajib saat diajukan) dan kompetensi yang dipelajari,
+  // satu butir per baris. Tampil di detail lowongan publik.
+  tugas            String?
+  kompetensi       String?
   batasPendaftaran DateTime?       @map("batas_pendaftaran") @db.Date
   status           RequestStatus   @default(draft)
   reviewedBy       Int?            @map("reviewed_by")

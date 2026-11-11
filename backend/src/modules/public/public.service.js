@@ -7,6 +7,7 @@ import * as requests from '../requests/requests.repository.js';
 import { currentCompanyId, runWithCompany } from '../../utils/company-context.js';
 import { prisma } from '../../config/prisma.js';
 import * as companies from '../companies/companies.service.js';
+import * as settings from '../references/settings.service.js';
 
 const openWhere = () => ({ status: 'dibuka', batasPendaftaran: { gte: fromDateString(today()) } });
 
@@ -32,6 +33,10 @@ const toPublic = (request, filled, byId) => ({
   batasPendaftaran: request.batasPendaftaran,
   persyaratan: request.persyaratan,
   sasaran: request.sasaran,
+  // Isi lowongan (2026-11-11): tugas dan kompetensi dari kebutuhan, kompetensi keahlian sertifikat dari workshop atau divisi.
+  tugas: request.tugas ?? null,
+  kompetensi: request.kompetensi ?? null,
+  kompetensiKeahlian: request.workshop?.kompetensiKeahlian || request.division.kompetensiKeahlian || null,
 });
 
 export async function listQuotas(query) {
@@ -65,7 +70,9 @@ export async function getQuota(id) {
   }
   const filled = await countFilled([id]);
   if ((filled.get(id) ?? 0) >= request.jumlah) throw new AppError('Kuota ini sudah terpenuhi.', 404, 'NOT_FOUND');
-  return toPublic(request, filled, await companiesById());
+  // Kontak HRD untuk pertanyaan sebelum mendaftar (pengaturan hrd_contact), hanya di detail.
+  const contact = await settings.get('hrd_contact');
+  return { ...toPublic(request, filled, await companiesById()), kontakHrd: contact?.email || contact?.phone ? contact : null };
 }
 
 // Pilihan filter portal: hanya divisi dan jurusan yang sedang punya kuota dibuka. Nama divisi bisa sama di dua perusahaan,
@@ -111,7 +118,7 @@ export async function companyProfile() {
 export async function listCompanies() {
   const rows = await companies.listActive();
   return Promise.all(rows.map(async (c) => ({
-    ...companyCard(c), kota: c.kota, alamat: c.alamat, mapsUrl: c.mapsUrl,
+    ...companyCard(c), kota: c.kota, alamat: c.alamat, mapsUrl: c.mapsUrl, tentang: c.tentang, fasilitasPkl: c.fasilitasPkl,
     lowonganDibuka: await runWithCompany(c.id, async () => (await listQuotas({ page: 1, limit: 1 })).meta.total),
   })));
 }

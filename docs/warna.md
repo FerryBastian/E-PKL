@@ -213,7 +213,22 @@ E-PKL dipakai DTECH dan BMI (docs/multi-perusahaan.md). Akun BMI, dan superadmin
 
 **Sumber warna (permintaan pengguna 2026-11-10):** logo BMI, merah `#E62129` dan krem `#F8F2E8`. Netral halaman abu-arang hangat, supaya di dalam halaman merah hanya muncul di tempat yang butuh perhatian (tombol utama, tautan) dan mode gelap nyaman dipakai lama. Merah logo dipakai apa adanya untuk latar tombol utama (putih di atasnya 4.55:1); teks dan tautan memakai `#C0171F` supaya lolos AA juga di atas `dasar` dan `permukaan-2`. **Sidebar merah seperti logo (koreksi pengguna 2026-11-10):** nav (sidebar, bilah bawah HP, kartu sambutan Beranda, bilah pilihan) memakai merah logo `#E62129` di mode terang dan merah tua `#A3171D` di mode gelap supaya tidak menyilaukan. Di atas merah logo hanya putih yang lolos AA (krem logo 4.09:1), jadi teks, label kelompok, penanda fokus, dan lencana jumlah chat berwarna putih; menu aktif berupa pil putih bertulisan merah. Latar mode gelap arang berona merah tipis supaya serasi dengan sidebar tanpa membuat halaman kemerahan.
 
-Di portal publik halaman tetap bertema bawaan; hanya penanda perusahaan (`CompanyTag`) yang memakai token perusahaannya: `tautan` di atas `primer-lembut` (BMI 5.43 terang, 6.70 gelap) dan `nav-teks` di atas `nav-panel` untuk penanda di atas latar nav (BMI 6.03). Semuanya PASS.
+Di portal publik halaman tetap bertema bawaan; penanda perusahaan (`CompanyTag`) memakai token perusahaannya: `tautan` di atas `primer-lembut` (BMI 5.43 terang, 6.70 gelap) dan `nav-teks` di atas `nav-panel` untuk penanda di atas latar nav (BMI 6.03). Semuanya PASS.
+
+**Aksen perusahaan per lowongan (`data-aksen`, 2026-11-11):** kartu lowongan, baris daftar HP, dan isi detail lowongan memakai token merek perusahaan pemilik lowongan di atas **netral bawaan** (biru), bukan netral BMI. Blok `[data-aksen="dtech"]` dan `[data-aksen="bmi"]` ada di `main.css` sebelum `@layer base`; DTECH ditulis ulang supaya tetap biru di dalam halaman bertema BMI. Pasangan BMI yang diuji ulang dengan `contrast-check.py`:
+
+| Pasangan | Rasio | Hasil |
+|---|---|---|
+| `tautan` `#C0171F` di atas `permukaan` `#FFFFFF` | 6.21 | PASS |
+| `tautan` `#C0171F` di atas `dasar` `#F2F6FC` | 5.72 | PASS |
+| `tautan` `#C0171F` di atas `permukaan-2` `#EAF1FA` | 5.46 | PASS |
+| `tautan` `#C0171F` di atas `primer-lembut` `#FDECEC` | 5.43 | PASS |
+| `di-primer` `#FFFFFF` di atas `primer` `#E62129` | 4.55 | PASS |
+| Gelap: `tautan` `#FF8A8E` di atas `permukaan` `#1C304B` | 5.90 | PASS |
+| Gelap: `tautan` `#FF8A8E` di atas `permukaan-2` `#243B59` | 5.03 | PASS |
+| Gelap: `tautan` `#FF8A8E` di atas `primer-lembut` `#3D1C1F` | 6.70 | PASS |
+| Gelap: `di-primer` `#1A1212` di atas `primer` `#FF6166` | 6.28 | PASS |
+| Gelap: `primer` `#FF6166` (meter kursi) di atas `permukaan` `#1C304B` | 4.55 | PASS |
 
 | Token | Terang | Gelap |
 |---|---|---|

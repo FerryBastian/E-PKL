@@ -95,14 +95,14 @@ const activeFilters = computed(() => [
         v-if="!auth.isAuthenticated"
         class="max-w-prose text-base text-teks-lembut lg:text-lg"
       >
-        Hanya sekolah atau kampus yang bisa mendaftar, bukan siswa langsung.
+        Siswa SMK/SMA didaftarkan oleh sekolahnya, mahasiswa aktif bisa melamar sendiri.
         <RouterLink
           :to="{ name: 'masuk' }"
           class="inline-flex min-h-11 items-center text-tautan underline underline-offset-2"
         >
-          Masuk sebagai instansi
+          Masuk dengan akun Google
         </RouterLink>
-        untuk mendaftarkan siswa.
+        untuk mendaftar.
       </p>
     </header>
 

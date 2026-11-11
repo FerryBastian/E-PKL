@@ -217,6 +217,55 @@
   }
 }
 
+/* Aksen perusahaan untuk satu lowongan di portal (permintaan pengguna 2026-11-11, seperti portal rekrutmen grup): hanya
+   warna merek (tombol, tautan, meter kursi, bingkai) yang mengikuti perusahaan pemilik lowongan; netral halaman tetap,
+   jadi kartu DTECH dan BMI berdampingan di atas latar yang sama. DTECH ditulis juga supaya tetap biru di dalam halaman
+   bertema BMI. Kontras di atas netral bawaan: warna.md bagian 7. */
+[data-aksen="dtech"] {
+  --color-primer: #245FC7;
+  --color-primer-hover: #1D4FA8;
+  --color-di-primer: #FFFFFF;
+  --color-primer-lembut: #E8F0FF;
+  --color-tautan: #245FC7;
+}
+[data-aksen="bmi"] {
+  --color-primer: #E62129;
+  --color-primer-hover: #C4161E;
+  --color-di-primer: #FFFFFF;
+  --color-primer-lembut: #FDECEC;
+  --color-tautan: #C0171F;
+}
+:root[data-theme="dark"] [data-aksen="dtech"] {
+  --color-primer: #8AB4FF;
+  --color-primer-hover: #A6C6FF;
+  --color-di-primer: #14243A;
+  --color-primer-lembut: #1B3150;
+  --color-tautan: #8AB4FF;
+}
+:root[data-theme="dark"] [data-aksen="bmi"] {
+  --color-primer: #FF6166;
+  --color-primer-hover: #FF8A8E;
+  --color-di-primer: #1A1212;
+  --color-primer-lembut: #3D1C1F;
+  --color-tautan: #FF8A8E;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] [data-aksen="dtech"] {
+    --color-primer: #8AB4FF;
+    --color-primer-hover: #A6C6FF;
+    --color-di-primer: #14243A;
+    --color-primer-lembut: #1B3150;
+    --color-tautan: #8AB4FF;
+  }
+  :root[data-theme="system"] [data-aksen="bmi"] {
+    --color-primer: #FF6166;
+    --color-primer-hover: #FF8A8E;
+    --color-di-primer: #1A1212;
+    --color-primer-lembut: #3D1C1F;
+    --color-tautan: #FF8A8E;
+  }
+}
+
 @layer base {
   :root {
     color-scheme: light;

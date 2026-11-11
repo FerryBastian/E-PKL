@@ -30,6 +30,108 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-11: Isi lowongan lengkap: tugas, kompetensi, pembimbing, fasilitas, profil perusahaan, kontak HRD
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pertanyaan pengguna: detail lowongan belum berisi jobdesk. Riset isi lowongan magang (panduan lowongan magang, standar magang NACE, contoh lowongan magang Indonesia, MSIB, dan Permendikbud 50/2020) menunjukkan bagian yang lazim tetapi belum ada: tugas, yang dipelajari, pembimbing, fasilitas, profil perusahaan, kontak, dan pernyataan bebas biaya. Pengguna meminta yang paling masuk akal dimasukkan.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261111120000_isi_lowongan/migration.sql`: `placement_requests.tugas`, `placement_requests.kompetensi`, `companies.tentang`, `companies.fasilitas_pkl`.
+- `backend/src/modules/requests/`: isian `tugas` dan `kompetensi`; `tugas` wajib saat diajukan; divisi dan workshop membawa `kompetensiKeahlian`.
+- `backend/src/modules/public/public.service.js`: kuota publik membawa `tugas`, `kompetensi`, `kompetensiKeahlian`; detail membawa `kontakHrd`; daftar perusahaan publik membawa `tentang` dan `fasilitasPkl`.
+- `backend/src/modules/companies/`: profil perusahaan memuat dan menyimpan `tentang` dan `fasilitasPkl`.
+- `backend/prisma/seed-demo.js`: tugas dan kompetensi contoh per divisi (`JOBDESK`, diekspor) untuk kebutuhan demo DTECH dan BMI.
+- `backend/tests/requests.test.js`, `students.test.js`, `orientations.test.js`: kebutuhan uji berisi tugas; isian wajib, kolom kuota publik, dan test isi lowongan publik.
+- `frontend/src/views/public/QuotaDetailView.vue`: bagian Yang akan dikerjakan, Yang akan dipelajari (dengan kalimat pembimbing), Fasilitas (sertifikat selalu ada), kartu Tentang {perusahaan} beserta lokasi, serta kontak HRD dan pernyataan bebas biaya di kartu Cara mendaftar. Bagian Tentang penempatan ini digabung ke Yang akan dikerjakan.
+- `frontend/src/views/kebutuhan/RequestFormDialog.vue` (isian Tugas selama PKL dan Yang akan dipelajari, bagian kanan berjudul Isi lowongan), `RequestDetailView.vue` (keduanya tampil sebagai daftar), `frontend/src/views/admin/CompanyProfileSection.vue` (Tentang perusahaan dan Fasilitas peserta PKL).
+- Test `QuotaDetailView.test.js`. `docs/api.md`, `docs/openapi.json` (dibuat ulang), `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`.
+- Database dev (skrip sekali jalan, di luar repo): 22 kebutuhan tanpa tugas diisi tugas dan kompetensi contoh `JOBDESK` per divisi.
+
+**Verifikasi:** `npx prisma migrate deploy` ke DB dev berhasil. Backend `npx eslint src tests prisma` bersih, `npx vitest run`: 355 lulus (34 berkas). Frontend `npx eslint src` bersih, `npx vitest run`: 416 lulus (59 berkas). Seed dasar dan demo dari database sementara baru: selesai, 22 dari 22 kebutuhan bertugas dan berkompetensi; database lalu dihapus. Di browser lewat backend uji terpisah tanpa job: `/lowongan/13` (DTECH, terang) dan `/lowongan/19` (BMI, gelap) menampilkan semua bagian baru dengan aksen perusahaan, 1366px dan 375px tanpa gulir samping; form kebutuhan Divisi menampilkan Tugas selama PKL dan Yang akan dipelajari; Pengaturan admin menampilkan Tentang perusahaan dan Fasilitas peserta PKL.
+
+**Catatan:** Tentang perusahaan dan Fasilitas peserta PKL masih kosong untuk DTECH dan BMI karena isinya harus dari klien (termasuk apakah nominal uang saku ditampilkan); sampai diisi, fasilitas hanya menampilkan sertifikat. Tugas di database dev adalah contoh. Server backend dev perlu dijalankan ulang supaya isian baru tampil.
+
+## 2026-11-11: Teks pendaftaran publik disesuaikan dengan jalur mahasiswa, bahasa umum
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: deskripsi pendaftaran di detail lowongan masih menyebut instansi saja, padahal mahasiswa kini bisa melamar sendiri. Teks diminta memakai bahasa umum dan keterangan lain di portal ikut diperbarui.
+
+**Perubahan:**
+
+- `frontend/src/views/public/QuotaDetailView.vue`: langkah Cara mendaftar memakai pelaku "Sekolah atau kampus" (bukan "Instansi"), "Masuk dengan akun Google", dan "data sekolah atau kampus"; catatan MOU dijelaskan sebagai perjanjian kerja sama; tombol tamu Masuk sebagai sekolah/kampus. Grid isi dikunci `grid-cols-1` di HP (sebelumnya tombol panjang membuat halaman bergeser 21px di 320px).
+- `frontend/src/views/public/PublicHomeView.vue`: hero ("Siswa didaftarkan oleh sekolahnya, mahasiswa bisa melamar sendiri."), bagian Siapa yang bisa mendaftar (dua panel setara, panel siswa dan mahasiswa kini punya tombol Masuk sebagai mahasiswa), pengantar Lowongan, langkah pertama dan pengantar Alur pendaftaran, serta tanya jawab (mendaftar sendiri, MOU, cara memantau status, interview, perpanjangan).
+- `frontend/src/views/public/QuotasView.vue`: kalimat pembuka untuk tamu; `frontend/src/layouts/SiteLayout.vue`: kalimat kaki halaman.
+- Test `PublicHomeView.test.js` dan `QuotaDetailView.test.js` disesuaikan dengan aturan baru.
+- `docs/DESIGN.md`.
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 414 lulus (59 berkas). Di browser (server dev): beranda, `/lowongan`, `/lowongan/15`, dan `/lowongan/19` pada 320, 375, 768, dan 1366px tanpa gulir samping dan tanpa label tombol yang terpotong atau patah; kartu Cara mendaftar mode gelap dan bagian Siapa yang bisa mendaftar desktop serta HP diperiksa lewat tangkapan layar.
+
+## 2026-11-11: Aksen warna perusahaan pada lowongan
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: lowongan yang tampil diberi aksen tema per perusahaan seperti portal rekrutmen Nala Dinamika, bukan hanya nama perusahaan. Sebelumnya hanya label `CompanyTag` yang berwarna perusahaan.
+
+**Perubahan:**
+
+- `frontend/src/assets/main.css`: atribut `data-aksen="dtech"`/`"bmi"` (terang, gelap, dan ikut sistem) yang hanya mengganti token merek (`primer`, `primer-hover`, `di-primer`, `primer-lembut`, `tautan`); netral halaman tetap.
+- `frontend/src/components/QuotaCard.vue`: kartu memakai aksen perusahaan; bingkai `tautan` 30% (70% saat disentuh). Tombol utama, meter kursi, dan tautan judul ikut warna perusahaan. Berlaku juga di slider beranda.
+- `frontend/src/components/QuotaList.vue`: baris lowongan HP memakai aksen; panah baris berwarna `tautan`.
+- `frontend/src/views/public/QuotaDetailView.vue`: isi di bawah hero dan bilah aksi HP memakai aksen perusahaan (kartu Cara mendaftar, Jejak Tahap, tombol).
+- `docs/DESIGN.md`, `docs/warna.md` (tabel kontras aksen BMI di atas netral bawaan).
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 414 lulus (59 berkas). Kontras semua pasangan aksen BMI di atas netral bawaan diuji dengan `contrast-check.py`: terendah 4.55:1, PASS. Di browser (server dev): `/lowongan` 1366px terang dan gelap menampilkan tombol Lihat detail dan meter kursi biru untuk DTECH serta merah untuk BMI berdampingan; detail BMI `/lowongan/19` dengan kartu Cara mendaftar merah; beranda 1366px dan 375px tanpa gulir samping.
+
+## 2026-11-11: Detail lowongan publik: pita fakta di hero dan bagian Selama PKL
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** masukan pengguna atas desain ulang sebelumnya: tata letak masih kurang rapi. Hero menyisakan celah lebar di tengah bila nama divisi pendek, kolom kiri hanya berisi persyaratan dan lokasi sehingga jauh lebih pendek dari kartu Cara mendaftar, dan ketentuan yang dibutuhkan siswa (jam kerja, dokumen) hanya ada di beranda.
+
+**Perubahan:**
+
+- `frontend/src/views/public/QuotaDetailView.vue`: judul dan aksi sebaris mulai 1024px, lalu pita fakta tiga sel selebar hero (kursi, batas daftar, periode) menggantikan panel samping; bagian baru Selama PKL (waktu kerja dan shift, dokumen setelah diterima, rekening uang saku) sebelum Lokasi PKL.
+- `frontend/src/lib/ketentuan-pkl.js` (baru): jam kerja, daftar dokumen, dan aturan rekening dipakai bersama beranda dan detail lowongan. Daftar dokumen kini mencantumkan surat pernyataan bermaterai (wajib sejak 2026-11-10, tidak wajib untuk mahasiswa) yang sebelumnya belum ada di beranda.
+- `frontend/src/views/public/PublicHomeView.vue`: memakai data ketentuan bersama dan menampilkan catatan dokumen.
+- `docs/DESIGN.md`: uraian detail lowongan.
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 414 lulus (59 berkas). Di browser (server dev, `/lowongan/19`): lebar 2743px (setara layar 1920 di zoom 70%, seperti tangkapan layar pengguna), 1366px terang dan gelap, serta 375px tanpa gulir samping; tinggi kolom kiri 792px dan kartu Cara mendaftar 780px di desktop.
+
+## 2026-11-11: Desain ulang detail lowongan publik
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: halaman detail lowongan publik dibuat lebih bagus. Sebelumnya judul dan fakta utama tenggelam di kartu putih yang lebar, kartu Cara mendaftar berisi tiga paragraf dan dua tombol setara sehingga lebih tinggi dari isi utama, dan lokasi baru terlihat setelah menggulir kolom samping.
+
+**Perubahan:**
+
+- `frontend/src/views/public/QuotaDetailView.vue`: hero biru navigasi seperti beranda publik (panel bersudut di dalam aplikasi) dengan sasaran, nama divisi besar, workshop, jurusan, aksi utama, dan Salin tautan; panel fakta kursi (meter), batas daftar (sisa hari), dan periode (lamanya). Isi utama: persyaratan, tentang penempatan, dan kartu Lokasi PKL. Cara mendaftar memakai Jejak Tahap empat langkah per jalur dengan pilihan Sekolah/kampus atau Mahasiswa bila keduanya terbuka; akun yang sudah masuk hanya melihat jalurnya. Bilah aksi HP: Bagikan dan Cara mendaftar untuk tamu.
+- `frontend/src/views/public/QuotaDetailView.test.js` (baru): isi hero dan lokasi, pilihan jalur tamu, lowongan khusus SMK/SMA, dan jalur akun instansi serta mahasiswa.
+- `docs/DESIGN.md`: uraian detail lowongan.
+
+**Verifikasi:** frontend `npx eslint src` bersih, `npx vitest run`: 414 lulus (59 berkas). Di browser (server dev, `/lowongan/19`): 1920, 1366, dan 375px terang serta 1366px gelap tanpa gulir samping; tombol jalur setinggi 44px dan bisa dicapai dengan Tab; memilih Mahasiswa mengganti langkah dan tombol menjadi Masuk sebagai mahasiswa; sebagai akun instansi halaman `/cari-lowongan/19` tanpa pilihan jalur dan Daftar PKL ini membuka dialog Daftarkan siswa.
+
+**Catatan:** beranda publik (hero, bagian Siapa mendaftar, alur, tanya jawab) dan kaki halaman masih menyebut bahwa pendaftaran hanya oleh sekolah atau kampus, padahal mahasiswa kini bisa melamar sendiri.
+
+## 2026-11-11: Lowongan dan data demo memakai divisi dan workshop asli
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** permintaan pengguna: lowongan seed memakai nama divisi dan workshop yang sebenarnya, dan divisi rekaan dihapus. Lowongan BMI sudah memakai nama asli; lowongan dan data demo DTECH masih memakai divisi rekaan (Produksi, Maintenance, Quality Control, Logistik) dengan workshop rekaan (WS Perakitan, WS Pengecatan, WS Mekanik, WS Elektrik, WS Inspeksi, WS Gudang).
+
+**Perubahan:**
+
+- `backend/prisma/seed.js`: divisi contoh DTECH menjadi ASSEMBLY PART (WORKSHOP BENER, WORKSHOP NOBOREJO), Integrator Electrical (WORKSHOP NOBOREJO), dan OP CNC (WORKSHOP NOBOREJO), tanpa deskripsi dan kegiatan rekaan; workshop akun `divisi@epkl.test` menjadi WORKSHOP BENER.
+- `backend/prisma/seed-demo.js`: satuan kerja demo `UNITS` memetakan cerita demo ke divisi dan workshop asli (perakitan dan pengecatan ke ASSEMBLY PART, mekanik dan elektrik ke Integrator Electrical, inspeksi ke OP CNC, gudang ke INVENTORY PF); peta workshop berkunci satuan kerja karena nama workshop asli dipakai banyak divisi. Surat pernyataan selalu ikut diunggah dan diverifikasi supaya peserta demo bisa Data Lengkap (seed demo dari database kosong gagal sejak surat pernyataan wajib 2026-11-10).
+- Database dev (skrip sekali jalan, di luar repo): 16 kebutuhan, 17 peserta, 4 akun PIC, dan 1 rolling DTECH dipindah dari divisi dan workshop rekaan ke pasangan asli yang sama dengan `UNITS`; 4 divisi rekaan dan 6 workshop rekaan dihapus.
+
+**Verifikasi:** `npx eslint prisma` bersih. Seed dasar dan seed demo dijalankan pada database sementara yang baru dimigrasi (penyimpanan berkas sementara, tanpa GOWA): selesai tanpa galat, lowongan dibuka DTECH dan BMI semuanya bernama asli, tidak ada divisi rekaan, peserta demo tersebar dari Menunggu Data sampai Selesai; database dan berkas sementara lalu dihapus. Uji kering skrip database dev cocok dengan inventaris sebelum diterapkan. `GET /public/quotas` di server dev: 10 lowongan, semuanya bernama asli.
+
+**Catatan:** deskripsi divisi dan kegiatan workshop rekaan (tampil di beranda publik dan kartu lowongan) tidak dipindah ke divisi asli karena isinya bukan dari klien; kolomnya kosong sampai diisi HRD. Teks alasan kebutuhan demo tetap seperti semula. Email akun PIC demo (`maintenance@`, `qc@`, `logistik@epkl.test`) tidak diganti supaya login demo tetap sama. Surat dan sertifikat PDF demo yang sudah dibuat masih menyebut nama lama.
+
 ## 2026-11-11: Jalur mahasiswa melamar sendiri dan sasaran kuota
 
 **Ruang lingkup:** backend | frontend | docs

@@ -24,6 +24,9 @@ const updateBody = z.object({
   jabatanPenandaTanganSertifikat: optionalText(120),
   kodeFormulirSertifikat: optionalText(40),
   kodeFormulirPernyataan: optionalText(40),
+  // Detail lowongan publik: profil singkat perusahaan dan fasilitas PKL (satu butir per baris).
+  tentang: optionalText(1000),
+  fasilitasPkl: optionalText(1000),
 });
 const imageParams = z.object({ jenis: z.enum(Object.keys(service.IMAGE_FIELDS)) });
 // Format nomor per jenis surat dan sertifikat; wajib memuat urutan {nomor} (3 digit) atau {nomor4}.

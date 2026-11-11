@@ -5,6 +5,7 @@ import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import StateMessage from '../../components/StateMessage.vue';
+import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import CompanyImageField from './CompanyImageField.vue';
 import { useAuthStore } from '../../stores/auth';
@@ -29,6 +30,9 @@ const FIELDS = [
   { key: 'jabatanPenandaTanganSertifikat', label: 'Jabatan penanda tangan sertifikat', optional: true },
   { key: 'kodeFormulirSertifikat', label: 'Kode formulir sertifikat', optional: true, hint: 'Dicetak di pojok kanan bawah sertifikat, mis. HRD-FRM-SKM-37-2025.' },
   { key: 'kodeFormulirPernyataan', label: 'Kode formulir surat pernyataan', optional: true, hint: 'Dicetak di pojok kanan bawah surat pernyataan PKL, mis. HRD-FRM-SKM-45-2026.' },
+  // Detail lowongan publik (2026-11-11): profil singkat dan fasilitas PKL perusahaan ini.
+  { key: 'tentang', label: 'Tentang perusahaan', optional: true, multiline: true, hint: 'Dua sampai tiga kalimat tentang bidang usaha perusahaan. Tampil di setiap detail lowongan.' },
+  { key: 'fasilitasPkl', label: 'Fasilitas peserta PKL', optional: true, multiline: true, hint: 'Satu fasilitas per baris, mis. Uang saku sesuai kehadiran, Makan siang, BPJS Ketenagakerjaan. Tampil di setiap detail lowongan; sertifikat sudah ditulis otomatis.' },
 ];
 const IMAGES = [
   { jenis: 'logo', field: 'logoFileId', label: 'Logo', hint: 'Di kop sertifikat.' },
@@ -185,12 +189,22 @@ async function save() {
           v-for="f in FIELDS"
           :key="f.key"
           v-slot="field"
+          :class="f.multiline ? 'md:col-span-2' : undefined"
           :label="f.label"
           :hint="f.hint"
           :optional="f.optional"
           :error="errors[f.key]"
         >
+          <TextArea
+            v-if="f.multiline"
+            :id="field.id"
+            v-model="form[f.key]"
+            :rows="3"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
           <TextInput
+            v-else
             :id="field.id"
             v-model="form[f.key]"
             :type="f.type ?? 'text'"

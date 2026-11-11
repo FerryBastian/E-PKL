@@ -242,7 +242,7 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
             height-class="h-9"
           />
           <p class="mt-5 max-w-sm text-sm text-nav-lembut">
-            Sistem pendaftaran dan administrasi Praktik Kerja Lapangan. Pendaftaran dilakukan oleh sekolah atau kampus untuk siswa SMK dan mahasiswanya.
+            Sistem pendaftaran dan administrasi Praktik Kerja Lapangan untuk siswa SMK/SMA dan mahasiswa.
           </p>
         </div>
         <nav aria-label="Halaman ini">

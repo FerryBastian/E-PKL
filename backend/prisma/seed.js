@@ -6,31 +6,13 @@ import { settingDefinitions } from '../src/config/settings-definitions.js';
 const prisma = new PrismaClient();
 const isProduction = process.env.NODE_ENV === 'production';
 
-// Data contoh untuk pengembangan. Nama divisi, workshop, dan sekolah di bawah bukan data perusahaan;
-// di produksi data referensi diisi HRD/admin lewat aplikasi.
-// Deskripsi dan kegiatan tampil di beranda publik; hanya diisi bila kolomnya masih kosong.
+// Data contoh untuk pengembangan. Divisi dan workshop memakai nama asli dari sheet PKL Berjalan DTECH (koreksi klien
+// 2026-11-11, menggantikan divisi rekaan); sekolah tetap contoh. Deskripsi dan kegiatan (tampil di beranda publik) belum
+// dari klien, jadi dikosongkan dan diisi HRD lewat aplikasi. Data produksi diisi HRD/admin atau impor sheet.
 const sampleDivisions = [
-  {
-    name: 'Produksi',
-    deskripsi: 'Merakit dan menyelesaikan produk di lini produksi.',
-    workshops: {
-      'WS Perakitan': 'Membantu operator merakit rangka\nMemeriksa kelengkapan komponen sebelum perakitan\nMencatat hasil produksi per shift',
-      'WS Pengecatan': 'Menyiapkan permukaan sebelum dicat\nMembantu proses pengecatan dan pengeringan\nMenjaga kebersihan area cat',
-    },
-  },
-  {
-    name: 'Maintenance',
-    deskripsi: 'Merawat mesin dan instalasi listrik supaya lini produksi tidak berhenti.',
-    workshops: {
-      'WS Mekanik': 'Pemeliharaan preventif mesin press\nMembantu penggantian komponen aus\nMengisi lembar perawatan mesin',
-      'WS Elektrik': 'Membantu perawatan panel listrik lini produksi\nPengecekan kabel dan sensor\nMendokumentasikan pekerjaan perbaikan',
-    },
-  },
-  {
-    name: 'Quality Control',
-    deskripsi: 'Memastikan produk sesuai standar sebelum dikirim.',
-    workshops: { 'WS Inspeksi': 'Pengecekan dimensi dengan alat ukur\nMencatat hasil inspeksi\nMemisahkan produk yang tidak sesuai' },
-  },
+  { name: 'ASSEMBLY PART', workshops: ['WORKSHOP BENER', 'WORKSHOP NOBOREJO'] },
+  { name: 'Integrator Electrical', workshops: ['WORKSHOP NOBOREJO'] },
+  { name: 'OP CNC', workshops: ['WORKSHOP NOBOREJO'] },
 ];
 const sampleMajors = ['Teknik Mesin', 'Teknik Elektro', 'Teknik Kendaraan Ringan', 'Teknik Komputer dan Jaringan', 'Akuntansi'];
 
@@ -68,16 +50,10 @@ async function seedWorkshop(email, divisionId, name) {
 
 async function seedSampleReferences(companyId) {
   const divisions = [];
-  for (const { name, deskripsi, workshops } of sampleDivisions) {
-    const division = await prisma.division.upsert({ where: { companyId_name: { companyId, name } }, update: {}, create: { companyId, name, deskripsi } });
-    await prisma.division.updateMany({ where: { id: division.id, deskripsi: null }, data: { deskripsi } });
-    for (const [workshop, kegiatan] of Object.entries(workshops)) {
-      const row = await prisma.workshop.upsert({
-        where: { divisionId_name: { divisionId: division.id, name: workshop } },
-        update: {},
-        create: { divisionId: division.id, name: workshop, kegiatan },
-      });
-      await prisma.workshop.updateMany({ where: { id: row.id, kegiatan: null }, data: { kegiatan } });
+  for (const { name, workshops } of sampleDivisions) {
+    const division = await prisma.division.upsert({ where: { companyId_name: { companyId, name } }, update: {}, create: { companyId, name } });
+    for (const workshop of workshops) {
+      await prisma.workshop.upsert({ where: { divisionId_name: { divisionId: division.id, name: workshop } }, update: {}, create: { divisionId: division.id, name: workshop } });
     }
     divisions.push(division);
   }
@@ -105,7 +81,7 @@ async function main() {
   }
   await seedUser({ email: 'hrd@epkl.test', name: 'Akun HRD Contoh', role: 'hrd', password: devPassword, companyId: dtech });
   await seedUser({ email: 'divisi@epkl.test', name: 'Akun Divisi Contoh', role: 'divisi', password: devPassword, divisionId: divisions[0].id, companyId: dtech });
-  await seedWorkshop('divisi@epkl.test', divisions[0].id, 'WS Perakitan');
+  await seedWorkshop('divisi@epkl.test', divisions[0].id, 'WORKSHOP BENER');
   // Akun contoh BMI. Divisinya PRODUKSI, nama divisi di sheet PKL BMI (dipakai juga oleh data demo BMI); bila belum
   // diimpor, dibuat tanpa deskripsi supaya beranda publik tidak memuat kegiatan karangan.
   const bmiDivision = await prisma.division.upsert({ where: { companyId_name: { companyId: bmi, name: 'PRODUKSI' } }, update: {}, create: { companyId: bmi, name: 'PRODUKSI' } });

@@ -4,8 +4,8 @@ import { fromDateString, toDateString } from '../../utils/dates.js';
 const DATE_FIELDS = ['periodeMulai', 'periodeSelesai', 'batasPendaftaran'];
 
 const include = {
-  division: { select: { id: true, name: true } },
-  workshop: { select: { id: true, name: true } },
+  division: { select: { id: true, name: true, kompetensiKeahlian: true } },
+  workshop: { select: { id: true, name: true, kompetensiKeahlian: true } },
   pic: { select: { id: true, name: true, email: true } },
   reviewer: { select: { id: true, name: true } },
   closer: { select: { id: true, name: true } },

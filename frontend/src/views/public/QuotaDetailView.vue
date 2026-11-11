@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import Checkmark from '@carbon/icons/es/checkmark/16';
 import Share from '@carbon/icons/es/share/20';
 import { getQuota, listPublicDivisions } from '../../api/public';
 import AppIcon from '../../components/AppIcon';
@@ -9,14 +10,18 @@ import CompanyTag from '../../components/CompanyTag.vue';
 import SeatMeter from '../../components/SeatMeter.vue';
 import SchoolApplicationDialog from '../../components/SchoolApplicationDialog.vue';
 import StudentApplicationDialog from '../../components/StudentApplicationDialog.vue';
-import { buttonClasses } from '../../components/button-classes';
-import { formatDateLong, formatPeriod } from '../../lib/format';
+import { buttonClasses, segmentedGroup, segmentedItem } from '../../components/button-classes';
+import { formatDate, formatDateLong } from '../../lib/format';
+import { bankRule, documents, workHours } from '../../lib/ketentuan-pkl';
 import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
 import { useAuthStore } from '../../stores/auth';
 import { useCompanyStore } from '../../stores/company';
 import { useToastStore } from '../../stores/toast';
 
-// Detail satu lowongan untuk dibagikan ke sekolah. Kegiatan workshop diambil dari data divisi publik bila ada.
+// Detail satu lowongan untuk dibagikan ke sekolah, kampus, dan mahasiswa (desain ulang 2026-11-11). Hero biru navigasi
+// seperti beranda publik memuat judul, jurusan, satu aksi utama, dan panel fakta (kursi, batas daftar, periode). Isi
+// utama: persyaratan, tentang penempatan, dan lokasi. Kartu Cara mendaftar memakai Jejak Tahap untuk satu jalur sekaligus.
+// Kegiatan workshop diambil dari data divisi publik bila ada.
 const route = useRoute();
 const toast = useToastStore();
 const company = useCompanyStore();
@@ -60,6 +65,53 @@ watch(id, load, { immediate: true });
 const quota = computed(() => page.value.quota);
 const workshop = computed(() => page.value.division?.workshops.find((w) => w.name === quota.value?.workshop?.name) ?? null);
 
+// Jalur pendaftaran yang terbuka untuk lowongan ini. Sasaran `sekolah` hanya lewat instansi; `mahasiswa` lewat kampus
+// atau mahasiswa sendiri; `semua` keduanya. Akun yang sudah masuk hanya melihat jalurnya sendiri.
+const INSTANSI_STEPS = [
+  { who: 'Sekolah atau kampus', title: 'Masuk dengan akun Google', text: 'Guru pembimbing, BKK, atau bagian kerja sama mengisi data sekolah atau kampus sekali.' },
+  { who: 'Sekolah atau kampus', title: 'Daftarkan siswa', text: 'Pilih lowongan ini, isi data siswa, lalu unggah surat pengajuan resmi.' },
+  { who: 'HRD', title: 'Seleksi dan interview', text: 'Jadwal interview dan hasilnya dikirim ke email setiap siswa.' },
+  { who: 'Siswa', title: 'Lengkapi data diri', text: 'Siswa yang diterima mengisi data diri dan mengunggah dokumen lewat tautan di email.' },
+];
+const MAHASISWA_STEPS = [
+  { who: 'Mahasiswa', title: 'Masuk dengan akun Google', text: 'Pilih Mahasiswa saat pertama kali masuk.' },
+  { who: 'Mahasiswa', title: 'Isi profil', text: 'NIM, kampus, program studi, CV, dan KTM. Cukup sekali untuk semua lamaran.' },
+  { who: 'Mahasiswa', title: 'Lamar lowongan ini', text: 'Unggah surat pengantar dari kampus dan pilih periode magang.' },
+  { who: 'HRD', title: 'Seleksi dan interview', text: 'Pantau jadwal interview dan hasilnya di menu Lamaran saya.' },
+];
+const paths = computed(() => {
+  const sasaran = quota.value?.sasaran ?? 'semua';
+  const instansi = { key: 'instansi', label: { sekolah: 'Sekolah', mahasiswa: 'Kampus', semua: 'Sekolah/kampus' }[sasaran], steps: INSTANSI_STEPS,
+    note: 'Sekolah atau kampus yang belum punya perjanjian kerja sama (MOU) dengan perusahaan tetap bisa mendaftar. HRD membantu menyelesaikannya sebelum siswa diterima.' };
+  const mahasiswa = { key: 'mahasiswa', label: 'Mahasiswa', steps: MAHASISWA_STEPS,
+    note: 'Perjanjian kerja sama (MOU) tetap dibuat antara perusahaan dan kampus Anda. Bila belum ada, HRD yang menghubungi kampus.' };
+  const open = [forSchools.value || forStudents.value ? instansi : null, forStudents.value ? mahasiswa : null].filter(Boolean);
+  if (auth.hasRole('pemohon')) return [instansi];
+  if (isStudent.value) return [mahasiswa];
+  return open;
+});
+const chosenPath = ref(null);
+const path = computed(() => paths.value.find((p) => p.key === chosenPath.value) ?? paths.value[0]);
+const audienceLine = computed(() => ({ sekolah: 'Untuk siswa SMK/SMA sederajat', mahasiswa: 'Untuk mahasiswa', semua: 'Untuk siswa SMK/SMA dan mahasiswa' })[quota.value?.sasaran ?? 'semua']);
+// Lama PKL dibulatkan ke bulan, supaya pembaca langsung tahu panjangnya tanpa menghitung tanggal.
+const duration = computed(() => {
+  if (!quota.value?.periodeMulai || !quota.value?.periodeSelesai) return '';
+  const days = (new Date(quota.value.periodeSelesai) - new Date(quota.value.periodeMulai)) / 86400000 + 1;
+  const months = Math.round(days / 30.44);
+  return months >= 1 ? `sekitar ${months} bulan` : `${Math.round(days)} hari`;
+});
+// Isi lowongan (2026-11-11): tugas dan kompetensi dari kebutuhan (satu butir per baris). Lowongan lama tanpa tugas memakai
+// kegiatan workshop dari data divisi bila ada. Fasilitas dari profil perusahaan; sertifikat selalu ada karena nilai akhir
+// dan sertifikat terbit di E-PKL.
+const lines = (text) => (text ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+const tasks = computed(() => (lines(quota.value?.tugas).length ? lines(quota.value.tugas) : workshop.value?.kegiatan ?? []));
+const skills = computed(() => lines(quota.value?.kompetensi));
+const facilities = computed(() => [
+  `Sertifikat PKL${quota.value?.kompetensiKeahlian ? ` kompetensi ${quota.value.kompetensiKeahlian}` : ''} setelah dinilai pembimbing`,
+  ...lines(owner.value?.fasilitasPkl),
+]);
+const applyLabel = computed(() => (isStudent.value ? 'Lamar magang' : 'Daftar PKL ini'));
+
 const copyError = ref('');
 const publicUrl = () => new URL(router.resolve({ name: 'lowongan-detail', params: { id: id.value } }).href, window.location.origin).href;
 async function copyLink() {
@@ -88,18 +140,10 @@ async function shareLink() {
 </script>
 
 <template>
-  <div :class="inApp ? 'max-md:pb-20' : 'mx-auto max-w-6xl px-4 py-8 max-md:pb-24 max-md:pt-4 md:px-6 lg:px-8 lg:py-12'">
-    <RouterLink
-      v-if="!inApp"
-      :to="listRoute"
-      class="inline-flex min-h-11 items-center text-sm text-tautan underline-offset-2 hover:underline"
-    >
-      Semua lowongan
-    </RouterLink>
-
+  <div :class="inApp ? 'max-md:pb-20' : 'max-md:pb-24'">
     <p
       v-if="page.state === 'loading'"
-      class="mt-6 text-base text-teks-lembut"
+      :class="[inApp ? '' : 'mx-auto max-w-6xl px-4 py-10 md:px-6 lg:px-8', 'text-base text-teks-lembut']"
       role="status"
     >
       Memuat lowongan…
@@ -107,144 +151,178 @@ async function shareLink() {
 
     <div
       v-else-if="page.state !== 'ready'"
-      class="mt-6 flex flex-col items-start gap-4 rounded-lg border border-garis bg-permukaan px-6 py-10 md:items-center md:text-center"
-      :role="page.state === 'error' ? 'alert' : undefined"
+      :class="inApp ? '' : 'mx-auto max-w-6xl px-4 py-10 md:px-6 lg:px-8'"
     >
-      <p
-        class="max-w-prose text-base"
-        :class="page.state === 'error' ? 'text-bahaya' : 'text-teks-lembut'"
+      <div
+        class="flex flex-col items-start gap-4 rounded-lg border border-garis bg-permukaan px-6 py-10 md:items-center md:text-center"
+        :role="page.state === 'error' ? 'alert' : undefined"
       >
-        {{ page.state === 'missing'
-          ? 'Lowongan ini tidak ditemukan atau pendaftarannya sudah ditutup.'
-          : 'Lowongan tidak dapat dimuat. Periksa koneksi lalu coba lagi.' }}
-      </p>
-      <BaseButton
-        v-if="page.state === 'error'"
-        variant="secondary"
-        @click="load"
-      >
-        Coba lagi
-      </BaseButton>
-      <RouterLink
-        v-else
-        :to="listRoute"
-        :class="buttonClasses('secondary')"
-      >
-        Lihat lowongan lain
-      </RouterLink>
+        <p
+          class="max-w-prose text-base"
+          :class="page.state === 'error' ? 'text-bahaya' : 'text-teks-lembut'"
+        >
+          {{ page.state === 'missing'
+            ? 'Lowongan ini tidak ditemukan atau pendaftarannya sudah ditutup.'
+            : 'Lowongan tidak dapat dimuat. Periksa koneksi lalu coba lagi.' }}
+        </p>
+        <BaseButton
+          v-if="page.state === 'error'"
+          variant="secondary"
+          @click="load"
+        >
+          Coba lagi
+        </BaseButton>
+        <RouterLink
+          v-else
+          :to="listRoute"
+          :class="buttonClasses('secondary')"
+        >
+          Lihat lowongan lain
+        </RouterLink>
+      </div>
     </div>
 
     <template v-else>
-      <header
-        class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between"
-        :class="inApp ? '' : 'mt-4'"
+      <!-- Hero biru navigasi seperti beranda publik (ENERGY 3 portal): satu titik fokus berupa judul dan aksi utama,
+           fakta lowongan di panel sebelahnya. Di dalam aplikasi hero menjadi panel bersudut, bukan pita selebar layar. -->
+      <section
+        class="on-nav bg-nav text-nav-teks"
+        :class="inApp ? 'rounded-xl' : ''"
+        aria-labelledby="judul-lowongan"
       >
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <CompanyTag :company="quota.company" />
-            <span
-              class="inline-block rounded-sm px-2 py-0.5 text-xs font-medium"
-              :class="closingSoon(quota.batasPendaftaran) ? 'bg-warn-latar text-warn' : 'bg-info-latar text-info'"
-            >{{ dueLabel(quota.batasPendaftaran) }}</span>
-          </div>
-          <!-- Di layout aplikasi h1 sudah dipakai judul bilah atas. -->
-          <component
-            :is="inApp ? 'h2' : 'h1'"
-            class="mt-2 text-2xl font-semibold md:text-3xl"
+        <div :class="inApp ? 'p-5 md:p-8' : 'mx-auto max-w-6xl px-4 pb-10 pt-6 md:px-6 md:pb-12 lg:px-8 lg:pt-8'">
+          <RouterLink
+            v-if="!inApp"
+            :to="listRoute"
+            class="inline-flex min-h-11 items-center text-sm text-nav-lembut underline-offset-2 hover:text-white hover:underline"
           >
-            {{ quota.division.name }}
-          </component>
-          <p class="text-lg text-teks-lembut">
-            {{ quota.workshop?.name ?? 'Workshop ditentukan saat penempatan' }}
-          </p>
+            Semua lowongan
+          </RouterLink>
+          <!-- Judul dan aksi sebaris mulai 1024px, lalu fakta dalam satu pita selebar hero: tidak ada celah kosong
+               di tengah sependek apa pun nama divisinya. -->
+          <div class="mt-2 grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-10">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <CompanyTag
+                  :company="quota.company"
+                  on-nav
+                />
+                <span class="text-sm text-nav-lembut">{{ audienceLine }}</span>
+              </div>
+              <!-- Di layout aplikasi h1 sudah dipakai judul bilah atas. -->
+              <component
+                :is="inApp ? 'h2' : 'h1'"
+                id="judul-lowongan"
+                class="mt-3 break-words text-4xl font-extrabold leading-[1.08] text-white max-md:text-3xl lg:text-5xl"
+              >
+                {{ quota.division.name }}
+              </component>
+              <p class="mt-2 text-lg text-nav-lembut">
+                {{ quota.workshop?.name ?? 'Workshop ditentukan saat penempatan' }}
+              </p>
+              <ul
+                class="mt-4 flex flex-wrap gap-2"
+                aria-label="Jurusan yang dibuka"
+              >
+                <li
+                  v-for="m in quota.majors"
+                  :key="m.id"
+                  class="rounded-md bg-nav-panel px-3 py-1.5 text-sm font-medium text-white"
+                >
+                  {{ m.name }}
+                </li>
+              </ul>
+            </div>
+            <div class="flex flex-wrap gap-3 max-md:hidden lg:justify-end">
+              <button
+                v-if="canApply"
+                type="button"
+                class="inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover"
+                @click="applyOpen = true"
+              >
+                {{ applyLabel }}
+              </button>
+              <a
+                v-else
+                href="#cara-daftar"
+                class="inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover"
+              >
+                Cara mendaftar
+              </a>
+              <button
+                type="button"
+                class="inline-flex h-12 items-center rounded-full border border-nav-lembut px-6 text-base font-semibold transition-colors duration-150 hover:bg-white/10"
+                @click="copyLink"
+              >
+                Salin tautan
+              </button>
+            </div>
+          </div>
+
+          <dl class="mt-8 grid gap-px overflow-hidden rounded-lg bg-nav-lembut/25 sm:grid-cols-3">
+            <div class="flex flex-col gap-1 bg-nav-panel p-5 max-md:p-4">
+              <dt class="text-sm text-nav-lembut">
+                Kursi tersedia
+              </dt>
+              <dd>
+                <span class="text-3xl font-bold tabular-nums text-white">{{ quota.sisa }}</span>
+                <span class="text-base text-nav-lembut"> dari {{ quota.jumlah }}</span>
+                <SeatMeter
+                  class="mt-2"
+                  :sisa="quota.sisa"
+                  :jumlah="quota.jumlah"
+                  on-nav
+                />
+              </dd>
+            </div>
+            <div class="flex flex-col gap-1 bg-nav-panel p-5 max-md:p-4">
+              <dt class="text-sm text-nav-lembut">
+                Daftar sampai
+              </dt>
+              <dd>
+                <span class="block text-lg font-semibold text-white">{{ formatDateLong(quota.batasPendaftaran) }}</span>
+                <span
+                  class="text-sm"
+                  :class="closingSoon(quota.batasPendaftaran) ? 'font-semibold text-nav-sorot' : 'text-nav-lembut'"
+                >{{ dueLabel(quota.batasPendaftaran) }}</span>
+              </dd>
+            </div>
+            <div class="flex flex-col gap-1 bg-nav-panel p-5 max-md:p-4">
+              <dt class="text-sm text-nav-lembut">
+                Periode PKL
+              </dt>
+              <dd>
+                <span class="block text-lg font-semibold tabular-nums text-white">{{ formatDate(quota.periodeMulai) }} sampai {{ formatDate(quota.periodeSelesai) }}</span>
+                <span class="text-sm text-nav-lembut">{{ duration }}</span>
+              </dd>
+            </div>
+          </dl>
         </div>
-        <BaseButton
-          variant="secondary"
-          class="self-start max-md:hidden md:self-auto"
-          @click="copyLink"
-        >
-          Salin tautan
-        </BaseButton>
-      </header>
+      </section>
       <p
         v-if="copyError"
-        class="mt-3 break-all text-sm text-bahaya"
+        :class="[inApp ? 'mt-3' : 'mx-auto mt-3 max-w-6xl px-4 md:px-6 lg:px-8', 'break-all text-sm text-bahaya']"
         role="alert"
       >
         {{ copyError }}
       </p>
 
-      <div class="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6">
-        <div class="flex min-w-0 flex-col gap-4 lg:gap-6">
+      <!-- Isi di bawah hero memakai aksen perusahaan pemilik lowongan (data-aksen): kartu Cara mendaftar, Jejak Tahap,
+           dan tombol berwarna DTECH atau BMI. Hero tetap biru navigasi portal. -->
+      <div
+        :data-aksen="quota.company?.kode"
+        :class="[inApp ? 'mt-6' : 'mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-12 lg:px-8', 'grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10']"
+      >
+        <div class="flex min-w-0 flex-col gap-8">
           <section
-            class="rounded-lg border border-garis bg-permukaan p-5 md:p-6"
-            aria-labelledby="judul-ringkas"
+            v-if="tasks.length || page.division?.deskripsi"
+            aria-labelledby="judul-tugas"
           >
             <h2
-              id="judul-ringkas"
-              class="sr-only"
+              id="judul-tugas"
+              class="text-xl font-bold"
             >
-              Ringkasan lowongan
-            </h2>
-            <p class="flex justify-between text-sm text-teks-lembut">
-              <span>Kursi tersedia</span>
-              <span class="tabular-nums"><b class="font-semibold text-teks">{{ quota.sisa }}</b> dari {{ quota.jumlah }}</span>
-            </p>
-            <SeatMeter
-              class="mt-2"
-              :sisa="quota.sisa"
-              :jumlah="quota.jumlah"
-            />
-            <dl class="mt-5 grid gap-x-6 gap-y-3 text-base max-sm:grid-cols-[6.5rem_minmax(0,1fr)] max-sm:gap-x-3 sm:grid-cols-[10rem_1fr]">
-              <dt class="text-teks-lembut">
-                Jurusan
-              </dt>
-              <dd class="flex flex-wrap gap-1.5">
-                <span
-                  v-for="m in quota.majors"
-                  :key="m.id"
-                  class="rounded-sm bg-permukaan-2 px-2 py-0.5 text-sm font-medium text-teks-lembut"
-                >{{ m.name }}</span>
-              </dd>
-              <dt class="text-teks-lembut">
-                Periode PKL
-              </dt>
-              <dd class="tabular-nums">
-                {{ formatPeriod(quota.periodeMulai, quota.periodeSelesai) }}
-              </dd>
-              <dt class="text-teks-lembut">
-                Daftar sampai
-              </dt>
-              <dd>{{ formatDateLong(quota.batasPendaftaran) }}</dd>
-            </dl>
-          </section>
-
-          <section
-            v-if="quota.persyaratan"
-            class="rounded-lg border border-garis bg-permukaan p-5 md:p-6"
-            aria-labelledby="judul-syarat"
-          >
-            <h2
-              id="judul-syarat"
-              class="text-lg font-semibold"
-            >
-              Persyaratan peserta
-            </h2>
-            <p class="mt-2 max-w-prose whitespace-pre-line text-base">
-              {{ quota.persyaratan }}
-            </p>
-          </section>
-
-          <section
-            v-if="page.division?.deskripsi || workshop?.kegiatan.length"
-            class="rounded-lg border border-garis bg-permukaan p-5 md:p-6"
-            aria-labelledby="judul-kegiatan"
-          >
-            <h2
-              id="judul-kegiatan"
-              class="text-lg font-semibold"
-            >
-              Tentang penempatan ini
+              Yang akan dikerjakan
             </h2>
             <p
               v-if="page.division?.deskripsi"
@@ -252,123 +330,306 @@ async function shareLink() {
             >
               {{ page.division.deskripsi }}
             </p>
-            <template v-if="workshop?.kegiatan.length">
-              <h3 class="mt-4 font-semibold">
-                Kegiatan harian di {{ workshop.name }}
-              </h3>
-              <ul class="mt-2 grid list-disc gap-1 pl-5 text-base">
-                <li
-                  v-for="k in workshop.kegiatan"
-                  :key="k"
-                >
-                  {{ k }}
-                </li>
-              </ul>
-            </template>
+            <ul
+              v-if="tasks.length"
+              class="mt-3 grid max-w-prose list-disc gap-1.5 pl-5 text-base marker:text-tautan"
+            >
+              <li
+                v-for="t in tasks"
+                :key="t"
+              >
+                {{ t }}
+              </li>
+            </ul>
           </section>
-        </div>
 
-        <aside
-          class="flex flex-col gap-4 rounded-lg border border-tautan bg-primer-lembut p-5 md:p-6 lg:sticky lg:top-24"
-          aria-labelledby="judul-daftar"
-        >
-          <h2
-            id="judul-daftar"
-            class="text-lg font-semibold"
-          >
-            Cara mendaftar
-          </h2>
-          <p class="text-base text-teks-lembut">
-            {{ forStudents && forSchools
-              ? 'Siswa SMK/SMA didaftarkan sekolahnya. Mahasiswa aktif bisa melamar sendiri atau didaftarkan kampusnya.'
-              : forStudents ? 'Lowongan ini untuk mahasiswa. Mahasiswa aktif bisa melamar sendiri atau didaftarkan kampusnya.' : 'Lowongan ini untuk siswa SMK/SMA sederajat dan didaftarkan oleh sekolahnya.' }}
-            Instansi tanpa MOU tetap bisa mendaftar; MOU diselesaikan bersama HRD sebelum peserta diterima.
-          </p>
-          <!-- Akun mahasiswa: lamar sendiri dengan profil, surat pengantar kampus, dan periode yang diinginkan. -->
-          <template v-if="isStudent">
-            <template v-if="forStudents">
-              <BaseButton
-                block
-                @click="applyOpen = true"
+          <section aria-labelledby="judul-belajar">
+            <h2
+              id="judul-belajar"
+              class="text-xl font-bold"
+            >
+              Yang akan dipelajari
+            </h2>
+            <ul
+              v-if="skills.length"
+              class="mt-3 flex flex-wrap gap-2"
+            >
+              <li
+                v-for="k in skills"
+                :key="k"
+                class="rounded-md bg-primer-lembut px-3 py-1.5 text-sm font-medium text-tautan"
               >
-                Lamar magang
-              </BaseButton>
-              <p class="text-sm text-teks-lembut">
-                CV dan KTM diambil dari profil Anda. Siapkan surat pengantar dari kampus.
-              </p>
-            </template>
-            <p
-              v-else
-              class="text-sm text-teks"
-            >
-              Mahasiswa tidak bisa melamar lowongan ini. Cari lowongan lain yang terbuka untuk mahasiswa.
+                {{ k }}
+              </li>
+            </ul>
+            <!-- Permendikbud 50/2020 Pasal 12 dan 13: peserta dibimbing dan dinilai instruktur dari tempat PKL. -->
+            <p class="mt-3 max-w-prose text-base text-teks-lembut">
+              Selama PKL Anda dibimbing instruktur dari divisi {{ quota.division.name }}, yang juga memberi nilai akhir untuk sertifikat.
             </p>
-          </template>
-          <!-- Akun instansi yang sudah masuk cukup satu tombol; formulirnya dialog di halaman ini. -->
-          <template v-else-if="auth.hasRole('pemohon')">
-            <BaseButton
-              block
-              @click="applyOpen = true"
-            >
-              Daftar PKL ini
-            </BaseButton>
-            <p class="text-sm text-teks-lembut">
-              Daftarkan satu atau beberapa siswa dari instansi Anda. Siapkan surat pengajuan resmi.
-            </p>
-          </template>
-          <template v-else>
-            <RouterLink
-              :to="{ name: 'masuk', query: { redirect: `/lowongan/${quota.id}?daftar=1` } }"
-              :class="buttonClasses('primary', { block: true })"
-            >
-              Masuk sebagai instansi
-            </RouterLink>
-            <p class="text-sm text-teks-lembut">
-              Guru, BKK, atau bagian kerja sama masuk dengan Google, mengisi identitas instansi sekali, lalu mendaftarkan siswanya. Siswa SMK/SMA cukup mengirim tautan lowongan ini ke sekolahnya.
-            </p>
-            <template v-if="forStudents">
-              <RouterLink
-                :to="{ name: 'masuk', query: { redirect: `/lowongan/${quota.id}?daftar=1` } }"
-                :class="buttonClasses('secondary', { block: true })"
-              >
-                Masuk sebagai mahasiswa
-              </RouterLink>
-              <p class="text-sm text-teks-lembut">
-                Mahasiswa aktif masuk dengan Google, mengisi profil dengan CV dan KTM, lalu melamar dengan surat pengantar dari kampus.
-              </p>
-            </template>
-          </template>
-          <RouterLink
-            :to="{ name: 'beranda-publik', hash: '#alur' }"
-            :class="['self-start', buttonClasses('text', { compact: true })]"
+          </section>
+
+          <section
+            v-if="quota.persyaratan"
+            aria-labelledby="judul-syarat"
           >
-            Lihat alur pendaftaran
-          </RouterLink>
-          <div
+            <h2
+              id="judul-syarat"
+              class="text-xl font-bold"
+            >
+              Persyaratan peserta
+            </h2>
+            <p class="mt-3 max-w-prose whitespace-pre-line text-base">
+              {{ quota.persyaratan }}
+            </p>
+          </section>
+
+          <section aria-labelledby="judul-fasilitas">
+            <h2
+              id="judul-fasilitas"
+              class="text-xl font-bold"
+            >
+              Fasilitas
+            </h2>
+            <ul class="mt-3 grid max-w-prose gap-2 text-base">
+              <li
+                v-for="f in facilities"
+                :key="f"
+                class="flex items-start gap-2.5"
+              >
+                <AppIcon
+                  :icon="Checkmark"
+                  class="mt-1 shrink-0 text-tautan"
+                />
+                {{ f }}
+              </li>
+            </ul>
+          </section>
+
+          <!-- Ketentuan yang sama dengan bagian Ketentuan beranda (lib/ketentuan-pkl.js): yang perlu diketahui siswa
+               sebelum memutuskan mendaftar. -->
+          <section aria-labelledby="judul-selama">
+            <h2
+              id="judul-selama"
+              class="text-xl font-bold"
+            >
+              Selama PKL
+            </h2>
+            <p class="mt-1 text-base text-teks-lembut">
+              Berlaku untuk semua peserta.
+            </p>
+            <div class="mt-4 grid gap-4 md:grid-cols-2">
+              <div class="rounded-lg border border-garis bg-permukaan p-5">
+                <h3 class="font-semibold">
+                  Waktu kerja dan shift
+                </h3>
+                <dl class="mt-3 grid gap-3 text-[0.9375rem]">
+                  <div
+                    v-for="row in workHours"
+                    :key="row.day"
+                    class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3"
+                  >
+                    <dt class="font-medium">
+                      {{ row.day }}
+                    </dt>
+                    <dd class="text-right tabular-nums">
+                      {{ row.hours }}
+                    </dd>
+                    <dd
+                      v-if="row.shift !== '-'"
+                      class="col-span-2 text-sm tabular-nums text-teks-lembut"
+                    >
+                      Shift {{ row.shift }}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="rounded-lg border border-garis bg-permukaan p-5">
+                <h3 class="font-semibold">
+                  Dokumen setelah diterima
+                </h3>
+                <ul class="mt-3 grid gap-2 text-[0.9375rem]">
+                  <li
+                    v-for="d in documents"
+                    :key="d.name"
+                    class="flex items-baseline gap-2.5"
+                  >
+                    <span
+                      class="shrink-0 rounded-sm px-1.5 py-px text-xs font-medium"
+                      :class="d.required ? 'bg-info-latar text-info' : 'bg-permukaan-2 text-teks-lembut'"
+                    >{{ d.required ? 'Wajib' : 'Jika ada' }}</span>
+                    <span>{{ d.name }}<span
+                      v-if="d.note"
+                      class="text-teks-lembut"
+                    >, {{ d.note }}</span></span>
+                  </li>
+                </ul>
+                <p class="mt-3 text-sm text-teks-lembut">
+                  Diunggah lewat tautan data diri di email.
+                </p>
+              </div>
+            </div>
+            <p class="mt-4 max-w-prose text-[0.9375rem] text-teks-lembut">
+              <span class="font-medium text-teks">Rekening uang saku.</span> {{ bankRule }}
+            </p>
+          </section>
+
+          <section
             v-if="owner?.alamat"
-            class="border-t border-tautan/30 pt-4"
+            aria-labelledby="judul-lokasi"
+            class="rounded-lg border border-garis bg-permukaan p-5 md:p-6"
           >
-            <h3 class="text-sm font-semibold">
+            <h2
+              id="judul-lokasi"
+              class="text-xl font-bold"
+            >
+              Tentang {{ owner.namaSingkat ?? owner.nama }}
+            </h2>
+            <p
+              v-if="owner.tentang"
+              class="mt-3 max-w-prose whitespace-pre-line text-base"
+            >
+              {{ owner.tentang }}
+            </p>
+            <h3 class="mt-4 font-semibold">
               Lokasi PKL
             </h3>
-            <p class="mt-1 text-sm text-teks">
+            <p class="mt-1 font-medium text-teks">
               {{ owner.nama }}
             </p>
-            <p class="text-sm text-teks-lembut">
+            <p class="text-base text-teks-lembut">
               {{ owner.alamat }}
+            </p>
+            <p
+              v-if="quota.workshop"
+              class="mt-1 text-sm text-teks-lembut"
+            >
+              Penempatan di {{ quota.workshop.name }}.
             </p>
             <a
               v-if="owner.mapsUrl"
               :href="owner.mapsUrl"
               target="_blank"
               rel="noopener"
-              :class="['self-start', buttonClasses('text', { compact: true })]"
+              :class="['mt-3', buttonClasses('secondary', { compact: true })]"
             >Buka di Google Maps</a>
+          </section>
+        </div>
+
+        <!-- Cara mendaftar memakai Jejak Tahap (motif identitas, DESIGN.md bagian 2). Bila dua jalur terbuka, pembaca
+             memilih satu sehingga hanya langkah jalurnya yang tampil. -->
+        <aside
+          id="cara-daftar"
+          class="flex scroll-mt-24 flex-col gap-5 rounded-xl border border-tautan bg-primer-lembut p-5 md:p-6 lg:sticky lg:top-24"
+          aria-labelledby="judul-daftar"
+        >
+          <h2
+            id="judul-daftar"
+            class="text-xl font-bold"
+          >
+            Cara mendaftar
+          </h2>
+          <div
+            v-if="paths.length > 1"
+            role="group"
+            aria-label="Pilih jalur pendaftaran"
+            :class="[segmentedGroup, 'w-full']"
+          >
+            <button
+              v-for="p in paths"
+              :key="p.key"
+              type="button"
+              :class="[segmentedItem(p.key === path.key, { dense: true }), 'min-w-0 flex-1']"
+              :aria-pressed="p.key === path.key ? 'true' : 'false'"
+              @click="chosenPath = p.key"
+            >
+              {{ p.label }}
+            </button>
           </div>
+          <ol class="grid">
+            <li
+              v-for="(s, i) in path.steps"
+              :key="s.title"
+              class="relative grid grid-cols-[2rem_1fr] gap-3 pb-5 last:pb-0"
+            >
+              <span
+                v-if="i < path.steps.length - 1"
+                class="absolute bottom-0 left-[15px] top-8 w-0.5 bg-garis-kuat"
+                aria-hidden="true"
+              />
+              <!-- Tahap pertama berwarna penuh: di situlah pembaca mulai. -->
+              <span
+                class="relative z-10 grid size-8 place-items-center rounded-full border-2 border-tautan text-sm font-semibold"
+                :class="i === 0 ? 'bg-primer text-di-primer' : 'bg-primer-lembut text-tautan'"
+              >{{ i + 1 }}</span>
+              <div>
+                <span class="text-xs font-medium text-teks-lembut">{{ s.who }}</span>
+                <h3 class="font-semibold leading-snug">
+                  {{ s.title }}
+                </h3>
+                <p class="mt-0.5 text-sm text-teks-lembut">
+                  {{ s.text }}
+                </p>
+              </div>
+            </li>
+          </ol>
+          <template v-if="isStudent && !forStudents">
+            <p class="text-base text-teks">
+              Lowongan ini hanya untuk siswa SMK/SMA sederajat. Cari lowongan lain yang terbuka untuk mahasiswa.
+            </p>
+          </template>
+          <BaseButton
+            v-else-if="canApply"
+            block
+            @click="applyOpen = true"
+          >
+            {{ applyLabel }}
+          </BaseButton>
+          <RouterLink
+            v-else-if="!auth.isAuthenticated"
+            :to="{ name: 'masuk', query: { redirect: `/lowongan/${quota.id}?daftar=1` } }"
+            :class="buttonClasses('primary', { block: true })"
+          >
+            {{ path.key === 'mahasiswa' ? 'Masuk sebagai mahasiswa' : 'Masuk sebagai sekolah/kampus' }}
+          </RouterLink>
+          <p class="text-sm text-teks-lembut">
+            {{ path.note }}
+          </p>
+          <!-- Kontak HRD (pengaturan hrd_contact) dan peringatan biaya, seperti lowongan di portal kerja pada umumnya. -->
+          <div class="border-t border-tautan/30 pt-4 text-sm">
+            <p
+              v-if="quota.kontakHrd"
+              class="text-teks"
+            >
+              Ada pertanyaan? Hubungi HRD di
+              <a
+                v-if="quota.kontakHrd.email"
+                :href="`mailto:${quota.kontakHrd.email}`"
+                class="break-all font-medium text-tautan underline underline-offset-2"
+              >{{ quota.kontakHrd.email }}</a><template v-if="quota.kontakHrd.email && quota.kontakHrd.phone">
+                atau
+              </template><span
+                v-if="quota.kontakHrd.phone"
+                class="font-medium tabular-nums"
+              >{{ quota.kontakHrd.phone }}</span>.
+            </p>
+            <p class="mt-2 text-teks-lembut">
+              Pendaftaran PKL tidak dipungut biaya apa pun.
+            </p>
+          </div>
+          <RouterLink
+            v-if="!inApp"
+            :to="{ name: 'beranda-publik', hash: '#alur' }"
+            :class="['self-start', buttonClasses('text', { compact: true })]"
+          >
+            Lihat alur lengkap
+          </RouterLink>
         </aside>
       </div>
       <!-- Aksi tetap terjangkau di HP tanpa menggulir sampai kartu Cara mendaftar di bawah. -->
-      <div class="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-garis bg-permukaan px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 print:hidden md:hidden">
+      <div
+        :data-aksen="quota.company?.kode"
+        class="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-garis bg-permukaan px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 print:hidden md:hidden"
+      >
         <BaseButton
           variant="secondary"
           class="shrink-0 px-4"
@@ -382,15 +643,15 @@ async function shareLink() {
           class="min-w-0 flex-1 px-3"
           @click="applyOpen = true"
         >
-          {{ isStudent ? 'Lamar magang' : 'Daftar PKL ini' }}
+          {{ applyLabel }}
         </BaseButton>
-        <RouterLink
+        <a
           v-else-if="!auth.isAuthenticated"
-          :to="{ name: 'masuk', query: { redirect: `/lowongan/${quota.id}?daftar=1` } }"
+          href="#cara-daftar"
           :class="[buttonClasses('primary'), 'min-w-0 flex-1 px-3']"
         >
-          Masuk untuk mendaftar
-        </RouterLink>
+          Cara mendaftar
+        </a>
       </div>
     </template>
     <StudentApplicationDialog

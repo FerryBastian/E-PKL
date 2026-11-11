@@ -22,7 +22,8 @@ async function setup() {
 
 const complete = (ctx, extra = {}) => ({
   workshopId: ctx.workshop.id, jumlah: 3, jenis: 'rutin', periodeMulai: addDays(T, 30), periodeSelesai: addDays(T, 210),
-  alasan: 'Pengganti peserta yang selesai.', persyaratan: 'Kelas XII.', majorIds: [ctx.major.id], ...extra,
+  alasan: 'Pengganti peserta yang selesai.', persyaratan: 'Kelas XII.', tugas: 'Membantu operator perakitan.\nMencatat hasil produksi.',
+  kompetensi: 'Membaca gambar kerja.', majorIds: [ctx.major.id], ...extra,
 });
 
 describe('state machine pengajuan (instruksi 6.1)', () => {
@@ -74,7 +75,7 @@ describe('alur pengajuan sampai kuota dibuka', () => {
 
     const incomplete = await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));
     expect(incomplete.status).toBe(400);
-    expect(incomplete.body.error.details.map((d) => d.field)).toEqual(['periodeMulai', 'periodeSelesai', 'alasan', 'majorIds']);
+    expect(incomplete.body.error.details.map((d) => d.field)).toEqual(['periodeMulai', 'periodeSelesai', 'alasan', 'tugas', 'majorIds']);
 
     await api().patch(`/api/v1/requests/${id}`).set(auth(ctx.divisi.token)).send(complete(ctx));
     const submitted = await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));
@@ -268,13 +269,31 @@ describe('portal publik kuota', () => {
     expect(res.body.data).toHaveLength(1);
     const quota = res.body.data[0];
     expect(Object.keys(quota).sort()).toEqual([
-      'batasPendaftaran', 'company', 'division', 'id', 'jumlah', 'majors', 'periodeMulai', 'periodeSelesai', 'persyaratan', 'sasaran', 'sisa', 'workshop',
+      'batasPendaftaran', 'company', 'division', 'id', 'jumlah', 'kompetensi', 'kompetensiKeahlian', 'majors', 'periodeMulai', 'periodeSelesai', 'persyaratan',
+      'sasaran', 'sisa', 'tugas', 'workshop',
     ]);
     expect(quota).toMatchObject({ id: open, division: { name: 'Produksi' }, workshop: { name: 'WS Perakitan' }, jumlah: 3, sisa: 3 });
     expect(JSON.stringify(res.body)).not.toMatch(/REQ-|alasan|pic|Pengganti peserta/);
 
     expect((await api().get(`/api/v1/public/quotas/${open}`)).status).toBe(200);
     expect((await api().get(`/api/v1/public/quotas/${closed}`)).status).toBe(404);
+  });
+
+  // Isi lowongan (2026-11-11): tugas, kompetensi, kompetensi keahlian sertifikat, kontak HRD, dan profil perusahaan.
+  it('detail lowongan publik membawa tugas, kompetensi, kontak HRD, dan profil serta fasilitas perusahaan', async () => {
+    const ctx = await setup();
+    await prisma.workshop.update({ where: { id: ctx.workshop.id }, data: { kompetensiKeahlian: 'Operator Perakitan' } });
+    await prisma.setting.upsert({ where: { key: 'hrd_contact' }, update: { value: { email: 'hrd@uji.test', phone: '0298-123' } }, create: { key: 'hrd_contact', value: { email: 'hrd@uji.test', phone: '0298-123' } } });
+    await prisma.company.update({ where: { kode: 'dtech' }, data: { tentang: 'Produsen komponen.', fasilitasPkl: 'Makan siang\nSertifikat' } });
+    const id = await openQuota(ctx);
+    const res = await api().get(`/api/v1/public/quotas/${id}`);
+    expect(res.body.data).toMatchObject({
+      tugas: 'Membantu operator perakitan.\nMencatat hasil produksi.', kompetensi: 'Membaca gambar kerja.', kompetensiKeahlian: 'Operator Perakitan',
+      kontakHrd: { email: 'hrd@uji.test', phone: '0298-123' },
+    });
+    const companies = await api().get('/api/v1/public/companies');
+    expect(companies.body.data.find((c) => c.kode === 'dtech')).toMatchObject({ tentang: 'Produsen komponen.', fasilitasPkl: 'Makan siang\nSertifikat' });
+    await prisma.company.update({ where: { kode: 'dtech' }, data: { tentang: null, fasilitasPkl: null } });
   });
 
   it('kuota yang kursinya habis tidak tampil walau statusnya masih dibuka', async () => {

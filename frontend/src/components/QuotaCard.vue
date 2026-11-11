@@ -28,10 +28,13 @@ const detailRoute = computed(() => (isInstitution.value
 </script>
 
 <template>
+  <!-- Aksen perusahaan pemilik lowongan (data-aksen, 2026-11-11): bingkai bernuansa warna merek, tombol utama, meter
+       kursi, dan tautan judul memakai warna DTECH atau BMI; latar kartu tetap netral halaman. -->
   <article
     :id="`lowongan-${quota.id}`"
     :aria-labelledby="`judul-lowongan-${quota.id}`"
-    class="flex flex-col rounded-lg border border-garis bg-permukaan"
+    :data-aksen="quota.company?.kode"
+    class="flex flex-col rounded-lg border border-tautan/30 bg-permukaan transition-colors duration-150 hover:border-tautan/70"
   >
     <div class="flex flex-col gap-4 p-5 md:p-6">
       <CompanyTag

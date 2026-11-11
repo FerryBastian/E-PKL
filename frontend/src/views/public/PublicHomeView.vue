@@ -19,6 +19,7 @@ import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatNumber } from '../../lib/format';
 import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
 import { useCompanyStore } from '../../stores/company';
+import { documents, workHours } from '../../lib/ketentuan-pkl';
 
 // Beranda publik (DESIGN.md bagian 5): siapa yang mendaftar, lowongan yang dibuka, divisi dan kegiatannya, alur, dan
 // ketentuan PKL. Semua isi berasal dari API publik atau dokumen workflow; tidak ada angka atau kegiatan karangan.
@@ -196,34 +197,23 @@ function showDivisionQuotas(division) {
 
 // Dari dokumen workflow PKL: urutan tahap, waktu kerja, dan dokumen peserta.
 const steps = [
-  { who: 'Instansi', title: 'Ajukan pendaftaran', text: 'Masuk sebagai instansi, pilih lowongan, isi data siswa, lalu unggah surat pengajuan resmi.' },
-  { who: 'Sistem', title: 'Nomor registrasi', text: 'Bukti pendaftaran dan tautan cek status dikirim ke email.' },
-  { who: 'HRD dan siswa', title: 'Interview', text: 'Undangan berisi tanggal, jam, dan tautan Zoom.' },
+  { who: 'Sekolah, kampus, atau mahasiswa', title: 'Ajukan pendaftaran', text: 'Sekolah atau kampus mendaftarkan siswa dengan surat pengajuan resmi. Mahasiswa juga bisa melamar sendiri dengan surat pengantar kampus.' },
+  { who: 'Sistem', title: 'Nomor registrasi', text: 'Bukti pendaftaran dikirim ke email, berisi cara memantau statusnya.' },
+  { who: 'HRD dan pendaftar', title: 'Interview', text: 'Undangan berisi tanggal, jam, dan tautan Zoom.' },
   { who: 'HRD', title: 'Surat balasan', text: 'Siswa yang diterima mendapat surat balasan berisi penempatan dan periode.' },
   { who: 'Siswa', title: 'Lengkapi data diri', text: 'Isi identitas, rekening, dan unggah dokumen lewat tautan di email.' },
   { who: 'Siswa dan HRD', title: 'Pembekalan', text: 'Hadir di kantor HRD dan aktifkan akun DBIS dengan email yang terdaftar.' },
   { who: 'Siswa', title: 'PKL berjalan', text: 'Absensi dan izin dicatat di DBIS mulai tanggal masuk.' },
 ];
-const workHours = [
-  { day: 'Senin sampai Jumat', hours: '7 jam', shift: '08.00-16.00 atau 16.00-00.00' },
-  { day: 'Sabtu', hours: '5 jam', shift: '08.00-14.00 atau 14.00-20.00' },
-  { day: 'Minggu', hours: 'Libur', shift: '-' },
-];
-const documents = [
-  { name: 'Kartu pelajar atau KTM', required: true },
-  { name: 'Kartu Keluarga', required: true },
-  { name: 'KTP', required: false },
-  { name: 'Kartu BPJS Ketenagakerjaan', required: false },
-];
 const faqs = [
-  { q: 'Saya siswa. Bisakah saya mendaftar sendiri?', a: 'Tidak. Pendaftaran hanya bisa dilakukan oleh sekolah atau kampus. Pilih lowongan yang cocok, lalu minta guru hubin, BKK, atau bagian kerja sama kampus mendaftarkan Anda.' },
-  { q: 'Bagaimana sekolah atau kampus mulai mendaftar?', a: 'Masuk dengan Google, lalu isi identitas instansi sekali. Akun langsung bisa dipakai tanpa menunggu persetujuan HRD, dan beberapa akun boleh tertaut ke instansi yang sama.' },
-  { q: 'Sekolah saya belum punya MOU. Apakah tetap bisa mendaftar?', a: 'Bisa. Instansi tanpa MOU tetap bisa mendaftarkan siswa. HRD menghubungi instansi untuk menyelesaikan MOU, dan peserta baru diterima setelah MOU aktif.' },
+  { q: 'Bisakah saya mendaftar sendiri?', a: 'Mahasiswa aktif bisa: masuk dengan akun Google, isi profil dengan CV dan KTM, lalu lamar lowongan yang terbuka untuk mahasiswa dengan surat pengantar dari kampus. Siswa SMK/SMA didaftarkan oleh sekolahnya. Pilih lowongan yang cocok, lalu minta guru pembimbing atau BKK mendaftarkan Anda.' },
+  { q: 'Bagaimana sekolah atau kampus mulai mendaftar?', a: 'Masuk dengan akun Google, lalu isi data sekolah atau kampus sekali. Akun langsung bisa dipakai tanpa menunggu persetujuan HRD, dan beberapa guru dari sekolah yang sama boleh memakai akunnya masing-masing.' },
+  { q: 'Sekolah atau kampus saya belum punya MOU. Apakah tetap bisa mendaftar?', a: 'Bisa. MOU adalah perjanjian kerja sama antara sekolah atau kampus dan perusahaan. Pendaftaran tetap diterima; HRD menghubungi sekolah atau kampus untuk menyelesaikannya, dan peserta baru diterima setelah MOU berlaku.' },
   { q: 'Berapa lama periode PKL?', a: 'Berbeda per lowongan. Tanggal mulai dan selesai tertulis di setiap lowongan, dan periode pasti setiap peserta tertulis di surat balasan.' },
-  { q: 'Bagaimana cara melihat status pendaftaran?', a: 'Setiap siswa menerima email berisi tautan cek status. Sekolah atau kampus memantau semua siswanya di menu Pengajuan PKL setelah masuk.' },
-  { q: 'Interview dilakukan di mana?', a: 'Lewat Zoom. Tanggal, jam, dan tautannya dikirim ke email siswa.' },
+  { q: 'Bagaimana cara melihat status pendaftaran?', a: 'Siswa yang didaftarkan sekolah menerima email berisi tautan cek status, dan sekolah atau kampus memantau semua siswanya di menu Pengajuan PKL. Mahasiswa yang melamar sendiri memantau lamarannya di menu Lamaran saya.' },
+  { q: 'Interview dilakukan di mana?', a: 'Lewat Zoom. Tanggal, jam, dan tautannya dikirim ke email siswa atau mahasiswa.' },
   { q: 'Bolehkah rekening memakai dompet digital?', a: 'Tidak. Gunakan rekening bank atas nama sendiri atau orang tua.' },
-  { q: 'Bagaimana jika periode PKL perlu diperpanjang?', a: 'Perpanjangan diajukan sebelum tanggal selesai dan perlu persetujuan Divisi serta HRD. Surat perpanjangan dikirim ke sekolah.' },
+  { q: 'Bagaimana jika periode PKL perlu diperpanjang?', a: 'Perpanjangan diajukan sebelum tanggal selesai dan perlu persetujuan Divisi serta HRD. Surat perpanjangan dikirim ke sekolah atau kampus.' },
 ];
 
 const wrap = 'mx-auto w-full max-w-6xl px-4 md:px-6 lg:px-8';
@@ -254,7 +244,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           </template>
         </h1>
         <p class="mt-5 max-w-xl text-lg text-nav-lembut max-md:mt-3 max-md:text-base">
-          Untuk siswa SMK dan mahasiswa. <strong class="font-semibold text-white">Pendaftaran dilakukan oleh sekolah atau kampus</strong>, bukan oleh siswa langsung.<span class="max-md:hidden"> Setiap lowongan menyebut perusahaannya, dan pendaftaran masuk ke HRD perusahaan itu.</span>
+          Untuk siswa SMK/SMA dan mahasiswa. <strong class="font-semibold text-white">Siswa didaftarkan oleh sekolahnya, mahasiswa bisa melamar sendiri.</strong><span class="max-md:hidden"> Setiap lowongan menyebut perusahaannya, dan pendaftaran masuk ke HRD perusahaan itu.</span>
         </p>
         <!-- Di HP dua angka ini menggantikan kalimat ringkasan di bawahnya, supaya layar pertama langsung menjawab: ada lowongan atau tidak. -->
         <dl
@@ -386,12 +376,12 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         id="judul-jalur"
         :class="sectionHead"
       >
-        Hanya sekolah atau kampus yang bisa mendaftar
+        Siapa yang bisa mendaftar
       </h2>
       <p :class="sectionIntro">
-        Siswa dan mahasiswa tidak mendaftar sendiri dan tidak perlu membuat akun. Guru hubin, BKK, atau bagian kerja sama kampus yang mendaftarkan mereka.
+        Siswa SMK/SMA didaftarkan oleh sekolahnya. Mahasiswa aktif bisa melamar sendiri, atau didaftarkan oleh kampusnya.
       </p>
-      <!-- Di HP dua panel panjang ditampilkan satu per satu, supaya siswa tidak perlu melewati panel instansi. -->
+      <!-- Di HP dua panel panjang ditampilkan satu per satu, supaya pembaca langsung melihat jalurnya sendiri. -->
       <div
         role="group"
         aria-label="Tampilkan penjelasan untuk"
@@ -409,8 +399,9 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           {{ option.label }}
         </button>
       </div>
-      <!-- Satu jalur, bukan dua pilihan setara: panel instansi lebih lebar dan berwarna, sisi siswa hanya menjelaskan apa yang terjadi. -->
-      <div class="mt-6 grid gap-4 max-md:mt-3 lg:mt-10 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:gap-8">
+      <!-- Dua jalur (2026-11-11, mahasiswa boleh melamar sendiri): panel sekolah atau kampus berwarna karena di situlah
+           sebagian besar pendaftaran dimulai; panel siswa dan mahasiswa kini juga punya tindakan. -->
+      <div class="mt-6 grid grid-cols-1 gap-4 max-md:mt-3 lg:mt-10 lg:grid-cols-2 lg:gap-8">
         <div
           class="flex flex-col gap-3 rounded-xl bg-primer p-6 text-di-primer max-md:p-5 lg:gap-5 lg:p-10"
           :class="audience === 'instansi' ? '' : 'max-md:hidden'"
@@ -419,17 +410,17 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
             Sekolah atau kampus
           </h3>
           <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
-            <li>Masuk dengan Google, lalu isi identitas instansi sekali.</li>
-            <li>Satu pengajuan bisa memuat banyak siswa, dengan satu surat resmi dari instansi.</li>
-            <li>Belum punya MOU tetap bisa mendaftar; MOU diselesaikan bersama HRD sebelum peserta diterima.</li>
-            <li>Status setiap siswa dipantau di menu Pengajuan PKL, bersama rekan dari instansi yang sama.</li>
+            <li>Masuk dengan akun Google, lalu isi data sekolah atau kampus sekali.</li>
+            <li>Satu pendaftaran bisa berisi banyak siswa, cukup dengan satu surat pengajuan resmi.</li>
+            <li>Belum punya perjanjian kerja sama (MOU) dengan perusahaan tetap bisa mendaftar. HRD membantu menyelesaikannya sebelum siswa diterima.</li>
+            <li>Status setiap siswa dipantau di menu Pengajuan PKL, bersama guru lain dari sekolah yang sama.</li>
           </ul>
           <div class="mt-auto pt-2 lg:pt-4">
             <RouterLink
               :to="{ name: 'masuk' }"
-              class="inline-flex h-12 items-center rounded-full bg-nav px-6 text-base font-semibold text-nav-teks transition-colors duration-150 hover:bg-nav-panel focus-visible:!outline-di-primer"
+              class="inline-flex h-12 items-center whitespace-nowrap rounded-full bg-nav px-6 text-base font-semibold text-nav-teks transition-colors duration-150 hover:bg-nav-panel focus-visible:!outline-di-primer max-md:w-full max-md:justify-center max-md:px-3 max-md:text-sm"
             >
-              Masuk sebagai instansi
+              Masuk sebagai sekolah/kampus
             </RouterLink>
           </div>
         </div>
@@ -441,14 +432,19 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
             Siswa atau mahasiswa
           </h3>
           <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
-            <li>Pilih lowongan yang cocok, lalu kirim tautannya ke guru hubin, BKK, atau bagian kerja sama kampus Anda.</li>
-            <li>Setelah didaftarkan, tautan cek status dikirim ke email Anda.</li>
-            <li>Bila diterima, tautan form data diri menyusul lewat email.</li>
+            <li><span class="font-semibold">Siswa SMK/SMA:</span> pilih lowongan yang cocok, lalu kirim tautannya ke guru pembimbing atau BKK di sekolah. Tautan cek status dan form data diri dikirim ke email Anda.</li>
+            <li><span class="font-semibold">Mahasiswa aktif:</span> masuk dengan akun Google, isi profil dengan CV dan KTM, lalu lamar langsung dengan surat pengantar dari kampus.</li>
           </ul>
-          <div class="mt-auto pt-2 lg:pt-4">
+          <div class="mt-auto flex flex-wrap gap-3 pt-2 lg:pt-4">
+            <RouterLink
+              :to="{ name: 'masuk' }"
+              :class="buttonClasses('secondary')"
+            >
+              Masuk sebagai mahasiswa
+            </RouterLink>
             <RouterLink
               :to="{ name: 'beranda-publik', hash: '#lowongan' }"
-              :class="buttonClasses('secondary')"
+              :class="buttonClasses('text')"
             >
               Lihat lowongan
             </RouterLink>
@@ -475,7 +471,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         Lowongan PKL yang dibuka
       </h2>
       <p :class="sectionIntro">
-        Sekolah atau kampus boleh mendaftarkan lebih banyak siswa dari jumlah kursi, karena HRD melakukan seleksi dan interview.
+        Jumlah pendaftar boleh melebihi jumlah kursi, karena HRD memilih peserta lewat seleksi dan interview.
       </p>
 
       <CompanyFilter
@@ -827,7 +823,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         Alur pendaftaran
       </h2>
       <p :class="sectionIntro">
-        Dimulai dari sekolah atau kampus. Setiap tahap diberitahukan lewat email, jadi simpan email dari E-PKL karena berisi tautan cek status dan tautan data diri.
+        Dimulai dari sekolah, kampus, atau mahasiswa yang melamar sendiri. Setiap tahap diberitahukan lewat email, jadi simpan email dari E-PKL karena berisi cara memantau status dan tautan data diri.
       </p>
       <!-- Jejak Tahap (DESIGN.md bagian 2): menurun di HP, mendatar mulai 1024px. -->
       <ol class="mt-8 grid lg:mt-14 lg:grid-cols-7 lg:gap-5">
@@ -956,7 +952,10 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
                   class="rounded-sm px-1.5 py-px text-xs font-medium lg:text-sm"
                   :class="d.required ? 'bg-info-latar text-info' : 'bg-permukaan-2 text-teks-lembut'"
                 >{{ d.required ? 'Wajib' : 'Jika ada' }}</span>
-                {{ d.name }}
+                <span>{{ d.name }}<span
+                  v-if="d.note"
+                  class="text-teks-lembut"
+                >, {{ d.note }}</span></span>
               </li>
             </ul>
             <p class="mt-3 text-base text-teks-lembut lg:mt-5 lg:text-lg">

@@ -168,7 +168,7 @@ describe('kehadiran dan DBIS mode mock', () => {
     const divisi = await loginAs('divisi', { divisionId: division.id });
     const hrd = await loginAs('hrd');
     const { body } = await api().post('/api/v1/requests').set(auth(divisi.token)).send({
-      jumlah: 1, jenis: 'rutin', periodeMulai: addDays(T, 30), periodeSelesai: addDays(T, 90), alasan: 'x', majorIds: [major.id],
+      jumlah: 1, jenis: 'rutin', periodeMulai: addDays(T, 30), periodeSelesai: addDays(T, 90), alasan: 'x', tugas: 'Membantu operator.', majorIds: [major.id],
     });
     await api().post(`/api/v1/requests/${body.data.id}/submit`).set(auth(divisi.token));
     await api().post(`/api/v1/requests/${body.data.id}/review`).set(auth(hrd.token)).send({ keputusan: 'disetujui' });

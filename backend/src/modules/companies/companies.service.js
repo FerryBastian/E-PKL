@@ -7,7 +7,7 @@ import * as files from '../files/files.service.js';
 import { nextCompanySequence } from '../../utils/document-number.js';
 
 // Perusahaan pemakai E-PKL (docs/multi-perusahaan.md).
-const publicSelect = { id: true, kode: true, nama: true, namaSingkat: true, kota: true, alamat: true, mapsUrl: true, tema: true };
+const publicSelect = { id: true, kode: true, nama: true, namaSingkat: true, kota: true, alamat: true, mapsUrl: true, tema: true, tentang: true, fasilitasPkl: true };
 
 export const listActive = () => prisma.company.findMany({ where: { isActive: true }, orderBy: { id: 'asc' }, select: publicSelect });
 
@@ -29,7 +29,7 @@ export async function byKode(kode, db = prisma) {
 export const cardById = (id) => prisma.company.findUnique({ where: { id }, select: { kode: true, nama: true, namaSingkat: true, tema: true } });
 
 const profileSelect = {
-  id: true, kode: true, nama: true, namaSingkat: true, alamat: true, kota: true, mapsUrl: true, tema: true, penandaTangan: true, jabatanPenandaTangan: true,
+  id: true, kode: true, nama: true, namaSingkat: true, alamat: true, kota: true, mapsUrl: true, tema: true, tentang: true, fasilitasPkl: true, penandaTangan: true, jabatanPenandaTangan: true,
   penandaTanganSertifikat: true, jabatanPenandaTanganSertifikat: true, kodeFormulirSertifikat: true, kodeFormulirPernyataan: true, logoFileId: true, capFileId: true, tandaTanganFileId: true, kopFileId: true, formatNomor: true,
 };
 function activeId() {
