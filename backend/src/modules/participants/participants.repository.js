@@ -38,6 +38,8 @@ const listSelect = {
   division: { select: { id: true, name: true } }, workshop: { select: { id: true, name: true } },
   documents: { select: { type: true, status: true } },
   pic: true, keterangan: true, request: { select: { pic: { select: { name: true } } } },
+  // Kolom SERTIFIKAT di tab PKL Berjalan sheet klien: status penilaian akhir yang menjadi dasar sertifikat.
+  evaluation: { select: { status: true } },
 };
 // Data Diri PKL (permintaan klien 2026-11-10): identitas dan tempat PKL, lalu kolom empat kategori (uang saku, BPJS,
 // identitas sertifikat, dokumen dan kontak). Satu endpoint untuk keempat tab. NIK dan rekening masih terenkripsi di sini; service yang menyamarkannya.
@@ -59,6 +61,8 @@ export const findManyDataDiri = async (where, page) => {
 // Penanggung jawab di Master Data (permintaan klien 2026-11-10, seperti kolom PENANGGUNG JAWAB di sheet): nama PIC dari
 // sheet impor, atau PIC Divisi yang mengajukan kebutuhan peserta.
 const withPenanggungJawab = ({ pic, request, ...row }) => ({ ...row, pic, penanggungJawab: pic || request?.pic?.name || null });
+// `statusSertifikat`: status penilaian akhir (menunggu_verifikasi, perlu_perbaikan, siap_diunduh), null bila belum dinilai.
+const withSertifikat = ({ evaluation, ...row }) => ({ ...row, statusSertifikat: evaluation?.status ?? null });
 
 // Semua kolom untuk unduhan Excel Master Data (tanpa halaman), urut naik: tanggal masuk terlama dulu, lalu nama A sampai Z.
 export const findForExport = async (where) => (await prisma.participant.findMany({
@@ -66,9 +70,10 @@ export const findForExport = async (where) => (await prisma.participant.findMany
   include: {
     school: { select: { name: true } }, major: { select: { name: true } }, division: { select: { name: true } }, workshop: { select: { name: true } },
     applicant: { select: { noRegistrasiPeserta: true } }, documents: { select: { type: true, status: true }, orderBy: { type: 'asc' } },
+    request: { select: { pic: { select: { name: true } } } }, evaluation: { select: { status: true } },
   },
   orderBy: [{ tanggalMasuk: 'asc' }, { nama: 'asc' }, { id: 'asc' }],
-})).map(toParticipant);
+})).map((row) => withSertifikat(withPenanggungJawab(toParticipant(row))));
 
 export const findById = async (id, db = prisma) => toParticipant(await db.participant.findFirst({ where: { id, deletedAt: null }, include: detailInclude }));
 export const findMany = async (where, page) => {
@@ -76,7 +81,7 @@ export const findMany = async (where, page) => {
     prisma.participant.findMany({ where: { deletedAt: null, ...where }, ...page, select: listSelect }),
     prisma.participant.count({ where: { deletedAt: null, ...where } }),
   ]);
-  return [rows.map((row) => withPenanggungJawab(toParticipant(row))), total];
+  return [rows.map((row) => withSertifikat(withPenanggungJawab(toParticipant(row)))), total];
 };
 export const update = async (id, data, db) => {
   const out = { ...data };

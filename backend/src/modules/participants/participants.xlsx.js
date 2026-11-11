@@ -124,6 +124,24 @@ export const DATA_DIRI = {
 };
 export const dataDiriColumns = (kategori) => [...BASE, ...DATA_DIRI[kategori].columns];
 
+// PKL Berjalan (koreksi klien 2026-11-11): kolom dan urutan sama dengan tab "PKL Berjalan 2026 (new)" di sheet klien.
+// Keterangan berisi catatan HRD; Sertifikat berisi status penilaian akhir yang menjadi dasar sertifikat.
+// Label sama dengan halaman Penilaian dan sertifikat.
+const SERTIFIKAT = { menunggu_verifikasi: 'Menunggu Verifikasi HRD', perlu_perbaikan: 'Perlu Perbaikan', siap_diunduh: 'Siap Diunduh' };
+export const BERJALAN_COLUMNS = [
+  { header: 'No', width: 5, value: (p, i) => i + 1 },
+  { header: 'Nama', width: 28, value: (p) => p.nama },
+  { header: 'Asal sekolah', width: 30, value: (p) => p.school?.name },
+  { header: 'Mulai magang', width: 13, value: (p) => p.tanggalMasuk },
+  { header: 'Selesai magang', width: 14, value: (p) => p.tanggalSelesai },
+  { header: 'Area workshop', width: 22, value: (p) => p.workshop?.name },
+  { header: 'Divisi', width: 22, value: (p) => p.division?.name },
+  { header: 'Keterangan', width: 30, value: (p) => p.keterangan },
+  { header: 'Sertifikat', width: 22, value: (p) => SERTIFIKAT[p.statusSertifikat] ?? 'Belum Dinilai' },
+  { header: 'Jurusan', width: 24, value: (p) => p.major?.name },
+  { header: 'PIC', width: 18, value: (p) => p.penanggungJawab },
+];
+
 // `filters` adalah kalimat filter yang dipakai (mis. "Status Aktif, Divisi Produksi"), ditulis di baris kedua supaya
 // pembaca file tahu isinya tidak selalu seluruh peserta.
 export async function participantsWorkbook(rows, { judul, filters, columns = COLUMNS, sheetName = 'Master Data PKL', frozen = 3 }) {

@@ -42,13 +42,13 @@ beforeEach(() => {
   exportParticipants.mockResolvedValue();
 });
 
-describe('unduh Excel Master Data', () => {
-  it('tanpa filter mengunduh semua status', async () => {
+describe('unduh Excel PKL Berjalan', () => {
+  it('tanpa filter mengunduh kolom PKL Berjalan untuk peserta Aktif dan Siap Mulai', async () => {
     const wrapper = await open();
     await exportButton(wrapper).trigger('click');
     expect(exportParticipants).toHaveBeenCalledWith(
-      none,
-      expect.stringMatching(/^master-data-pkl-bmi-\d{4}-\d{2}-\d{2}\.xlsx$/),
+      { ...none, lingkup: 'berjalan' },
+      expect.stringMatching(/^pkl-berjalan-bmi-\d{4}-\d{2}-\d{2}\.xlsx$/),
     );
   });
 
@@ -57,7 +57,7 @@ describe('unduh Excel Master Data', () => {
     const wrapper = await open();
     await exportButton(wrapper).trigger('click');
     expect(exportParticipants.mock.calls[0][0]).toEqual({
-      ...none, status: 'menunggu_data', divisionId: '3', area: 'WORKSHOP BENER', masukDari: '2026-11-01', masukSampai: '2026-11-30', asal: 'impor', search: 'andi',
+      ...none, lingkup: 'berjalan', status: 'menunggu_data', divisionId: '3', area: 'WORKSHOP BENER', masukDari: '2026-11-01', masukSampai: '2026-11-30', asal: 'impor', search: 'andi',
     });
   });
 
@@ -170,7 +170,7 @@ describe('periode PKL (pengganti halaman Data PKL)', () => {
     await exportButton(wrapper).trigger('click');
     expect(exportParticipants).toHaveBeenCalledWith(
       expect.objectContaining({ periode: '2026-10', status: 'aktif' }),
-      expect.stringMatching(/^master-data-pkl-bmi-pkl-kunci-2026-10-\d{4}-\d{2}-\d{2}\.xlsx$/),
+      expect.stringMatching(/^pkl-berjalan-bmi-pkl-kunci-2026-10-\d{4}-\d{2}-\d{2}\.xlsx$/),
     );
   });
 
@@ -187,6 +187,20 @@ describe('periode PKL (pengganti halaman Data PKL)', () => {
 });
 
 describe('dua menu dari Master Data', () => {
+  // Koreksi klien 2026-11-11: isi PKL Berjalan berbeda dari Data Diri PKL.
+  it('PKL Berjalan hanya Aktif dan Siap Mulai, tanpa tombol bagian Data Diri', async () => {
+    listParticipants.mockResolvedValue({ items: [], meta: { total: 0, statusCounts: { aktif: 66, siap_mulai: 40 } } });
+    const berjalan = await open();
+    expect(listParticipants).toHaveBeenCalledWith(expect.objectContaining({ lingkup: 'berjalan' }));
+    expect(berjalan.find('nav[aria-label="Bagian data diri"]').exists()).toBe(false);
+    const tabs = berjalan.find('[aria-label="Saring menurut status"]').findAll('button').map((b) => b.text().replace(/\s+/g, ' '));
+    expect(tabs).toEqual(['Semua 106', 'Aktif 66', 'Siap Mulai 40']);
+    const diri = await open({ mode: 'data-diri' });
+    expect(listDataDiri).toHaveBeenCalledWith(expect.not.objectContaining({ lingkup: 'berjalan' }));
+    expect(diri.find('nav[aria-label="Bagian data diri"]').exists()).toBe(true);
+    expect(diri.find('[aria-label="Saring menurut status"]').findAll('button')).toHaveLength(8);
+  });
+
   it('PKL Berjalan memakai daftar peserta; Data Diri PKL memakai daftar data diri dengan saringan yang sama', async () => {
     route.query = { area: 'WORKSHOP BENER', periode: '2026' };
     const berjalan = await open();

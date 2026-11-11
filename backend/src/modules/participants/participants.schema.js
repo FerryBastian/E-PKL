@@ -15,6 +15,9 @@ export const tokenParams = z.object({ token: z.string().min(20).max(200) });
 
 const listFilters = {
   status: status.optional(),
+  // Halaman PKL Berjalan (koreksi klien 2026-11-11): hanya peserta yang sedang atau akan PKL (Aktif dan Siap Mulai), seperti
+  // tab PKL Berjalan di sheet klien. Data Diri PKL tetap semua status.
+  lingkup: z.enum(['berjalan']).optional(),
   divisionId: id.optional(),
   workshopId: id.optional(),
   // Area workshop menurut nama (mis. WORKSHOP BENER): satu area tercatat sebagai workshop terpisah di tiap divisi,

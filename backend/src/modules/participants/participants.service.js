@@ -82,11 +82,20 @@ async function periodRange(periode) {
   return { jenis: 'cutoff', ...range, judul: `PKL Kunci periode ${MONTHS[month - 1]} ${year}` };
 }
 
+// Status peserta di halaman PKL Berjalan: yang sedang PKL dan yang sudah siap masuk, sama dengan isi tab PKL Berjalan di
+// sheet klien (impor sheet hanya mengambil peserta yang tanggal selesainya hari ini atau nanti).
+const BERJALAN = ['aktif', 'siap_mulai'];
+// Jumlah per status untuk tab: di PKL Berjalan hanya status yang memang tampil di halaman itu.
+const countsFor = (query, counts) => (query.lingkup === 'berjalan'
+  ? Object.fromEntries(Object.entries(counts).filter(([status]) => BERJALAN.includes(status)))
+  : counts);
+
 function listWhere(query, user, range = null) {
   const where = {};
   if (user.role === 'divisi') where.divisionId = user.divisionId;
   else if (query.divisionId) where.divisionId = query.divisionId;
   if (query.status) where.status = query.status;
+  if (query.lingkup === 'berjalan') where.status = query.status ? (BERJALAN.includes(query.status) ? query.status : { in: [] }) : { in: BERJALAN };
   if (query.schoolId) where.schoolId = query.schoolId;
   if (query.workshopId) where.workshopId = query.workshopId;
   if (query.area) where.workshop = { name: { equals: query.area, mode: 'insensitive' } };
@@ -150,7 +159,7 @@ export async function list(query, user) {
     repository.findMany(where, { ...toPrismaPage(query), orderBy: [toPrismaPage(query).orderBy, { nama: 'asc' }, { id: 'asc' }] }),
     statusCounts(prisma.participant, { deletedAt: null, ...where }),
   ]);
-  const meta = { ...pageMeta(query, total), statusCounts: counts, ...(range ? { periode: range } : {}) };
+  const meta = { ...pageMeta(query, total), statusCounts: countsFor(query, counts), ...(range ? { periode: range } : {}) };
   return { items: items.map((p) => (isStaff(user) ? p : present(p, user))), meta };
 }
 
@@ -177,6 +186,7 @@ const STATUS_LABELS = {
 async function describeFilters(query, range) {
   const parts = [];
   if (range) parts.push(`${range.judul} (${formatDateLong(range.start)} sampai ${formatDateLong(range.end)})`);
+  if (query.lingkup === 'berjalan' && !query.status) parts.push('status Aktif dan Siap Mulai');
   if (query.status) parts.push(`status ${STATUS_LABELS[query.status]}`);
   if (query.divisionId) parts.push(`divisi ${(await prisma.division.findFirst({ where: { id: query.divisionId }, select: { name: true } }))?.name ?? query.divisionId}`);
   if (query.workshopId) parts.push(`workshop ${(await prisma.workshop.findUnique({ where: { id: query.workshopId }, select: { name: true } }))?.name ?? query.workshopId}`);

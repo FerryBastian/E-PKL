@@ -7836,6 +7836,17 @@
             }
           },
           {
+            "name": "lingkup",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "berjalan"
+              ]
+            }
+          },
+          {
             "name": "divisionId",
             "in": "query",
             "required": false,
@@ -8770,6 +8781,17 @@
             }
           },
           {
+            "name": "lingkup",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "berjalan"
+              ]
+            }
+          },
+          {
             "name": "divisionId",
             "in": "query",
             "required": false,
@@ -8961,6 +8983,17 @@
                 "selesai",
                 "mengundurkan_diri",
                 "dikembalikan"
+              ]
+            }
+          },
+          {
+            "name": "lingkup",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "berjalan"
               ]
             }
           },

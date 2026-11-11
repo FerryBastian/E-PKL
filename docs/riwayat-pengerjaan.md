@@ -30,6 +30,27 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-11: PKL Berjalan berisi data PKL berjalan dengan kolom sheet, tidak lagi sama dengan Data Diri PKL
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** koreksi klien: halaman PKL Berjalan dan Data Diri PKL isinya sama. Sejak perombakan tampilan 2026-11-10 tombol bagian Data Diri (Uang saku, BPJS, Identitas sertifikat, Dokumen dan kontak) ikut tampil di PKL Berjalan karena syarat `v-if="dataDiri"` terhapus, dan kedua halaman memuat semua status (117 peserta, termasuk Menunggu Data, Selesai, Dikembalikan). Klien meminta PKL Berjalan berisi data PKL berjalan seperti di spreadsheet, dengan kolom yang sama dengan sheet. Data Diri PKL sudah sesuai dan tidak diubah.
+
+**Perubahan:**
+
+- `backend/src/modules/participants/participants.schema.js`: query `lingkup=berjalan` di daftar dan unduhan peserta.
+- `participants.service.js`: `lingkup=berjalan` hanya memuat status `aktif` dan `siap_mulai` (status lain menghasilkan daftar kosong); `meta.statusCounts` hanya kedua status itu; keterangan filter Excel menyebut "status Aktif dan Siap Mulai".
+- `participants.repository.js`: item daftar dan baris ekspor membawa `statusSertifikat` (status penilaian akhir, `null` bila belum dinilai); baris ekspor membawa `penanggungJawab`.
+- `participants.xlsx.js`, `participants.controller.js`: Excel PKL Berjalan dengan kolom tab "PKL Berjalan 2026 (new)": No, Nama, Asal sekolah, Mulai magang, Selesai magang, Area workshop, Divisi, Keterangan, Sertifikat, Jurusan, PIC; lembar "PKL Berjalan", berkas `pkl-berjalan-{perusahaan}-{tanggal}.xlsx`.
+- `backend/tests/participants-export.test.js`: test lingkup berjalan (isi, jumlah per status, status lain kosong, tanpa lingkup tetap semua status, kolom dan isi Excel).
+- `frontend/src/views/peserta/ParticipantsView.vue`: tombol bagian Data Diri hanya di Data Diri PKL; PKL Berjalan mengirim `lingkup=berjalan`, tab status Semua, Aktif, Siap Mulai, Unduh Excel berkolom PKL Berjalan, pesan kosong sendiri.
+- `frontend/src/views/peserta/ParticipantRows.vue`: kolom Status dilepas; judul Mulai magang dan Selesai magang; kolom Sertifikat setelah Keterangan; kartu HP menyesuaikan. Test `ParticipantRows.test.js` dan `ParticipantsView.test.js` diperbarui.
+- `docs/api.md`, `docs/openapi.json` (dibuat ulang), `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md`.
+
+**Verifikasi:** backend `npx eslint src tests` bersih, `npx vitest run`: 346 lulus (33 berkas). Frontend `npx eslint src` bersih, `npx vitest run`: 400 lulus (56 berkas). Di browser sebagai HRD DTECH (1536px): PKL Berjalan 106 peserta (Aktif 66, Siap Mulai 40) tanpa tombol bagian, kolom sesuai sheet; Data Diri PKL tetap 117 peserta semua status dengan tombol bagian; 375px tanpa gulir samping; `/peserta?status=selesai` menampilkan daftar kosong. Excel PKL Berjalan diuji lewat fungsi backend dengan data dev: 106 baris, 11 kolom sheet.
+
+**Catatan:** server backend dev yang sedang berjalan (`node --watch`) berhenti memuat ulang sejak 08:10, jadi Unduh Excel PKL Berjalan di server itu masih galat 500 sampai server dijalankan ulang. Kolom Keterangan di sheet berisi nama perusahaan (DTECH/BMI/Kampus) dan catatan rolling ada di kolom SERTIFIKAT; di E-PKL Keterangan tetap catatan HRD (masih kosong untuk peserta impor) dan Sertifikat diisi status penilaian akhir. Peserta Menunggu Data dan Data Lengkap hanya tampil di Data Diri PKL.
+
 ## 2026-11-10: Modal tidak lagi menimpa sidebar
 
 **Ruang lingkup:** frontend | docs

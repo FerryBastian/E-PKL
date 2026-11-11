@@ -28,10 +28,11 @@ import PageIntro from '../../components/PageIntro.vue';
 import ParticipantRows from './ParticipantRows.vue';
 import { segmentedGroup, segmentedItem } from '../../components/button-classes';
 
-// Dua menu dari halaman ini (permintaan klien 2026-11-10, mengikuti sheet klien): `berjalan` = PKL Berjalan (gabungan tab
-// Data PKL dan PKL Berjalan; periode Semua, Tahunan, atau Cut-off) dan `data-diri` = Data Diri PKL. Keduanya memakai
-// saringan, pencarian, urutan, dan unduhan Excel yang sama; hanya tabelnya yang berbeda. Urut tanggal mulai seperti sheet;
-// Nama, Mulai, dan Selesai bisa diurutkan lewat kepala kolom.
+// Dua menu dari halaman ini (permintaan klien 2026-11-10, mengikuti sheet klien): `berjalan` = PKL Berjalan dan
+// `data-diri` = Data Diri PKL. Keduanya memakai saringan, pencarian, dan urutan yang sama, tetapi isinya berbeda (koreksi
+// klien 2026-11-11): PKL Berjalan hanya peserta Aktif dan Siap Mulai (`lingkup=berjalan`, seperti tab PKL Berjalan di
+// sheet) dengan kolom dan Excel tab itu; Data Diri PKL semua status dengan tombol bagian dan Excel per bagian. Urut tanggal
+// mulai seperti sheet; Nama, Mulai, dan Selesai bisa diurutkan lewat kepala kolom.
 const props = defineProps({ mode: { type: String, default: 'berjalan' } });
 const dataDiri = props.mode === 'data-diri';
 const listRoute = dataDiri ? 'peserta-data-diri' : 'peserta';
@@ -41,10 +42,11 @@ const FILTER_PARAMS = {
 };
 // Periode yang tidak berbentuk YYYY atau YYYY-MM (alamat diketik tangan) diabaikan, bukan dikirim lalu ditolak server.
 const validPeriode = (value) => (/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(value ?? '') ? value : '');
+const lingkup = dataDiri ? {} : { lingkup: 'berjalan' };
 const pick = (source) => ({ ...Object.fromEntries(Object.keys(FILTER_PARAMS).map((key) => [key, source[key]])), periode: validPeriode(source.periode) });
 const SORTS = ['tanggalMasuk', '-tanggalMasuk', 'nama', '-nama', 'tanggalSelesai', '-tanggalSelesai'];
 const { filters, perPage, pageSizes, setPerPage, list, pageCount, offset, load, apply } = useUrlList(
-  ({ urut, page, limit, ...rest }) => (dataDiri ? listDataDiri : listParticipants)({ ...pick(rest), page, limit, sort: SORTS.includes(urut) ? urut : 'tanggalMasuk' }),
+  ({ urut, page, limit, ...rest }) => (dataDiri ? listDataDiri : listParticipants)({ ...pick(rest), ...lingkup, page, limit, sort: SORTS.includes(urut) ? urut : 'tanggalMasuk' }),
   // Bawaan 100 baris per halaman (permintaan klien 2026-11-10), bisa diganti 20 atau 50; 100 batas terbesar server.
   // `kategori` (tab Data Diri) disimpan di alamat seperti urutan, bukan saringan: tidak ikut terhapus oleh Hapus semua.
   { params: { urut: 'urut', ...(dataDiri ? { kategori: 'kategori' } : {}), ...FILTER_PARAMS }, limit: 100 },
@@ -61,7 +63,8 @@ const clearPanel = () => apply(Object.fromEntries(panelKeys.map((key) => [key, '
 const clear = () => apply(Object.fromEntries(filterKeys.map((key) => [key, ''])));
 // Setelah modal detail ditutup, daftar dimuat ulang diam-diam supaya posisi gulir tetap.
 const refresh = () => load({ quiet: true });
-const statusOptions = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai', 'mengundurkan_diri', 'dikembalikan'].map((v) => ({ value: v, label: statusLabel(v) }));
+const statusOptions = (dataDiri ? ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai', 'mengundurkan_diri', 'dikembalikan'] : ['aktif', 'siap_mulai'])
+  .map((v) => ({ value: v, label: statusLabel(v) }));
 // Pilihan filter. Satu area (mis. WORKSHOP BENER) tercatat sebagai workshop terpisah di tiap divisi, jadi pilihan Area
 // workshop berisi nama unik dan disaring menurut nama di server. Area dan Divisi saling mempersempit: area terpilih
 // hanya menampilkan divisi yang ada di area itu, dan sebaliknya.
@@ -100,7 +103,8 @@ function chooseArea(value) {
   apply({ area: value, ...(value && dv && !hasArea(dv, value) ? { divisionId: '' } : {}) });
 }
 const asalOptions = [{ value: '', label: 'Semua' }, { value: 'pengajuan', label: 'Pengajuan' }, { value: 'impor', label: 'Impor' }];
-// Unduh Excel (review klien butir 1): semua status, mengikuti status, filter, dan pencarian yang sedang dipakai.
+// Unduh Excel (review klien butir 1) mengikuti status, filter, dan pencarian yang sedang dipakai; PKL Berjalan memakai
+// kolom tab PKL Berjalan sheet klien, Data Diri PKL kolom bagian yang dibuka.
 const auth = useAuthStore();
 const exporting = ref(false);
 const exportError = ref('');
@@ -113,7 +117,7 @@ async function exportExcel() {
     const company = auth.activeCompany?.kode ?? 'semua';
     // Data Diri mengunduh tab yang sedang dibuka saja (kolom dasar dan kolom kategorinya).
     if (dataDiri) await exportParticipants({ ...pick(filters.value), kategori: kategori.value }, `data-diri-pkl-${kategori.value}-${company}-${part}${today()}.xlsx`);
-    else await exportParticipants(pick(filters.value), `master-data-pkl-${company}-${part}${today()}.xlsx`);
+    else await exportParticipants({ ...pick(filters.value), ...lingkup }, `pkl-berjalan-${company}-${part}${today()}.xlsx`);
   } catch (error) {
     exportError.value = error.message || 'Excel tidak dapat diunduh. Periksa koneksi lalu coba lagi.';
   } finally {
@@ -157,7 +161,7 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
         variant="secondary"
         :loading="exporting"
         loading-text="Menyiapkan…"
-        :title="dataDiri ? `Mengunduh kolom ${kategoriOf(kategori).label} untuk peserta yang cocok dengan saringan saat ini` : hasFilter ? 'Mengunduh peserta yang cocok dengan filter dan periode saat ini' : 'Mengunduh semua peserta, semua status'"
+        :title="dataDiri ? `Mengunduh kolom ${kategoriOf(kategori).label} untuk peserta yang cocok dengan saringan saat ini` : hasFilter ? 'Mengunduh kolom PKL Berjalan untuk peserta yang cocok dengan filter dan periode saat ini' : 'Mengunduh kolom PKL Berjalan untuk semua peserta Aktif dan Siap Mulai'"
         class="whitespace-nowrap"
         @click="exportExcel"
       >
@@ -165,9 +169,10 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
         Unduh Excel
       </BaseButton>
     </PageIntro>
-    <!-- Bagian Data Diri PKL: baris sendiri di bawah judul (judul tidak berbagi baris), tombol berikon yang berbeda dari tab
+    <!-- Bagian Data Diri PKL (hanya di Data Diri PKL): baris sendiri di bawah judul (judul tidak berbagi baris), tombol berikon yang berbeda dari tab
          status bergaris bawah di dalam kartu (pindah bagian vs saring). Isi tiap bagian ada di tooltip dan untuk pembaca layar. -->
     <nav
+      v-if="dataDiri"
       aria-label="Bagian data diri"
       :class="[segmentedGroup, 'w-fit']"
     >
@@ -374,7 +379,7 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
       <StateMessage
         v-else-if="!list.items.length"
         kind="empty"
-        :message="hasFilter ? 'Tidak ada peserta yang cocok dengan filter ini.' : 'Belum ada peserta. Peserta tercatat di sini saat pelamar diterima di Seleksi pelamar.'"
+        :message="hasFilter ? 'Tidak ada peserta yang cocok dengan filter ini.' : dataDiri ? 'Belum ada peserta. Peserta tercatat di sini saat pelamar diterima di Seleksi pelamar.' : 'Belum ada peserta yang sedang PKL atau siap mulai. Peserta tampil di sini setelah berstatus Siap Mulai.'"
       >
         <BaseButton
           v-if="hasFilter"

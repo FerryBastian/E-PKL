@@ -165,6 +165,38 @@ describe('unduh Excel Master Data', () => {
     expect((await api().patch(`/api/v1/participants/${p.id}`).set(auth(ctx.divisi.token)).send({ keterangan: 'x' })).status).toBe(403);
   });
 
+  // Koreksi klien 2026-11-11: PKL Berjalan berisi peserta tab PKL Berjalan di sheet (Aktif dan Siap Mulai), bukan semua status.
+  it('PKL Berjalan (lingkup=berjalan): hanya Aktif dan Siap Mulai; tab status; Excel berkolom tab PKL Berjalan sheet', async () => {
+    const ctx = await setup();
+    const aktif = await ctx.participant({ nama: 'Berjalan Aktif', pic: 'Wisnu', keterangan: 'Perbantuan ke inventory PF' });
+    await ctx.participant({ nama: 'Berjalan Siap', status: 'siap_mulai', tanggalMasuk: d(addDays(T, 5)) });
+    await ctx.participant({ nama: 'Bukan Menunggu', status: 'menunggu_data' });
+    await ctx.participant({ nama: 'Bukan Selesai', status: 'selesai' });
+    await prisma.participantEvaluation.create({
+      data: { participantId: aktif.id, aspek: [], nilaiAkhir: 85, status: 'siap_diunduh', evaluatedBy: ctx.divisi.user.id, evaluatedAt: new Date() },
+    });
+
+    const list = await api().get('/api/v1/participants?lingkup=berjalan').set(auth(ctx.hrd.token));
+    expect(list.body.data.map((p) => p.nama).sort()).toEqual(['Berjalan Aktif', 'Berjalan Siap']);
+    expect(list.body.meta.statusCounts).toEqual({ aktif: 1, siap_mulai: 1 });
+    expect(list.body.data.find((p) => p.nama === 'Berjalan Aktif').statusSertifikat).toBe('siap_diunduh');
+    expect(list.body.data.find((p) => p.nama === 'Berjalan Siap').statusSertifikat).toBeNull();
+    // Status di luar PKL Berjalan tidak bocor lewat tab status.
+    const selesai = await api().get('/api/v1/participants?lingkup=berjalan&status=selesai').set(auth(ctx.hrd.token));
+    expect(selesai.body.data).toEqual([]);
+    // Tanpa lingkup (Data Diri, Excel lengkap) tetap semua status.
+    expect((await api().get('/api/v1/participants').set(auth(ctx.hrd.token))).body.data).toHaveLength(4);
+
+    const { res, sheet, header, rows } = await download('/api/v1/participants/export?lingkup=berjalan', ctx.hrd.token);
+    expect(res.headers['content-disposition']).toMatch(/pkl-berjalan-dtech-\d{4}-\d{2}-\d{2}\.xlsx/);
+    expect(sheet.name).toBe('PKL Berjalan');
+    expect(sheet.getRow(2).values[1]).toBe('2 peserta. Filter: status Aktif dan Siap Mulai.');
+    expect(header).toEqual(['No', 'Nama', 'Asal sekolah', 'Mulai magang', 'Selesai magang', 'Area workshop', 'Divisi', 'Keterangan', 'Sertifikat', 'Jurusan', 'PIC']);
+    const row = rows.find((r) => r.Nama === 'Berjalan Aktif');
+    expect(row).toMatchObject({ 'Asal sekolah': 'SMK Ekspor', Divisi: 'Produksi', Keterangan: 'Perbantuan ke inventory PF', Sertifikat: 'Siap Diunduh', PIC: 'Wisnu' });
+    expect(rows.find((r) => r.Nama === 'Berjalan Siap').Sertifikat).toBe('Belum Dinilai');
+  });
+
   it('unduhan per kategori Data Diri: kolom dasar dan kolom kategori; BPJS bertanggal DD-MM-YYYY dan HP diawali 08', async () => {
     const ctx = await setup();
     const workshop = await prisma.workshop.create({ data: { divisionId: ctx.division.id, name: 'WORKSHOP BENER' } });

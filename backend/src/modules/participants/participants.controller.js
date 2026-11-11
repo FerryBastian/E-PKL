@@ -2,7 +2,7 @@ import { success, successList } from '../../utils/api-response.js';
 import { formatDateLong, today } from '../../utils/dates.js';
 import * as extensions from './extensions.service.js';
 import * as service from './participants.service.js';
-import { DATA_DIRI, dataDiriColumns, participantsWorkbook } from './participants.xlsx.js';
+import { BERJALAN_COLUMNS, DATA_DIRI, dataDiriColumns, participantsWorkbook } from './participants.xlsx.js';
 
 export const list = async (req, res) => {
   const { items, meta } = await service.list(req.validatedQuery, req.user);
@@ -18,18 +18,24 @@ export const exportXlsx = async (req, res) => {
   const { rows, filters, range } = await service.exportRows(req.validatedQuery, req.user);
   const date = today();
   const company = req.company?.namaSingkat ?? '';
-  const { kategori } = req.validatedQuery;
+  const { kategori, lingkup } = req.validatedQuery;
   const periode = range ? `pkl-${range.jenis === 'tahun' ? 'berjalan' : 'kunci'}-${req.validatedQuery.periode}-` : '';
   const suffix = `${company ? ` ${company}` : ''}${range ? `, ${range.judul}` : ''}, diunduh ${formatDateLong(date)}`;
   // Satu tab Data Diri PKL: judul dan nama berkas menyebut kategorinya, mis. data-diri-pkl-bpjs-dtech-2026-11-10.xlsx.
-  const buffer = kategori
-    ? await participantsWorkbook(rows, {
+  // Halaman PKL Berjalan (`lingkup=berjalan`): kolom tab PKL Berjalan sheet klien, mis. pkl-berjalan-dtech-2026-11-11.xlsx.
+  let buffer;
+  if (kategori) {
+    buffer = await participantsWorkbook(rows, {
       judul: `Data Diri PKL: ${DATA_DIRI[kategori].label}${suffix}`, filters, columns: dataDiriColumns(kategori), sheetName: DATA_DIRI[kategori].label, frozen: 2,
-    })
-    : await participantsWorkbook(rows, {
+    });
+  } else if (lingkup === 'berjalan') {
+    buffer = await participantsWorkbook(rows, { judul: `PKL Berjalan${suffix}`, filters, columns: BERJALAN_COLUMNS, sheetName: 'PKL Berjalan', frozen: 2 });
+  } else {
+    buffer = await participantsWorkbook(rows, {
       judul: `${range ? `Data ${range.judul}` : 'Master Data PKL'}${company ? ` ${company}` : ''}, diunduh ${formatDateLong(date)}`, filters,
     });
-  const name = kategori ? `data-diri-pkl-${kategori}` : 'master-data-pkl';
+  }
+  const name = kategori ? `data-diri-pkl-${kategori}` : lingkup === 'berjalan' ? 'pkl-berjalan' : 'master-data-pkl';
   res.set({
     'Cache-Control': 'private, no-store',
     'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
