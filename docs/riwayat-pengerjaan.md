@@ -30,6 +30,23 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-12: Riwayat perubahan di detail peserta ringkas dan dilipat
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: di detail peserta PKL Berjalan, kartu Riwayat perubahan di kolom kanan terlalu panjang. Kolom kanan memanjang jauh melewati kolom kiri, dan tiap catatan mengulang judulnya ("Status diubah" lalu "status: … menjadi …"), jadi rinciannya tidak rapi.
+
+**Perubahan:**
+
+- `frontend/src/views/peserta/ParticipantDetailView.vue`:
+  - Riwayat tampil sebagai garis waktu (titik dan garis penyambung).
+  - Perubahan ditulis "lama → baru", dan nama kolom tidak diulang bila judulnya sudah menyebut (Status diubah, Status akun DBIS diubah).
+  - Alasan berwarna lebih lembut.
+  - Hanya empat catatan terbaru yang tampil; sisanya lewat tombol Tampilkan n riwayat lebih lama atau Sembunyikan riwayat lama, dan lipatan kembali tertutup saat berpindah peserta.
+- `docs/DESIGN.md`: bullet baru Riwayat perubahan di detail peserta.
+
+**Verifikasi:** `npx eslint src` bersih; `npx vitest run` frontend 62 file, 438 test lulus (detail peserta belum punya test komponen). Di browser (superadmin contoh, 1920×963, peserta dengan 7 catatan riwayat): tinggi kartu riwayat turun dari 765px menjadi 544px saat terlipat. Tombol membuka dan menutup 3 catatan lama, dan garis waktu tersambung.
+
 ## 2026-11-12: Isian Peserta rolling dan nurturing bisa diketik, hasil muncul setelah huruf pertama
 
 **Ruang lingkup:** backend | frontend | docs

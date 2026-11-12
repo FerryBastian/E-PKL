@@ -222,12 +222,24 @@ const nameOf = (field, value) => {
   return String(value);
 };
 const actionLabels = { dbis: 'Status akun DBIS diubah', create: 'Peserta tercatat', data_diri: 'Peserta mengirim data diri', update: 'Data diri diubah HRD', update_penempatan: 'Penempatan atau tanggal diubah', status: 'Status diubah', import: 'Diimpor dari spreadsheet PKL' };
+// Perubahan ditulis "lama → baru". Nama kolom tidak ditulis ulang bila judulnya sudah menyebut (Status diubah, Status akun
+// DBIS diubah), supaya riwayat di kolom kanan tetap ringkas (permintaan pengguna 2026-11-12).
+const titledFields = { status: ['status'], dbis: ['dbisStatus'] };
 function describe(entry) {
-  const changes = Object.keys(entry.newValue ?? {})
-    .filter((f) => fieldLabels[f] && entry.oldValue && f in entry.oldValue)
-    .map((f) => `${fieldLabels[f]}: ${nameOf(f, entry.oldValue[f])} menjadi ${nameOf(f, entry.newValue[f])}`);
+  const fields = Object.keys(entry.newValue ?? {}).filter((f) => fieldLabels[f] && entry.oldValue && f in entry.oldValue);
+  const skipLabel = fields.length === 1 && titledFields[entry.action]?.includes(fields[0]);
+  const changes = fields.map((f) => ({
+    field: f, label: skipLabel ? '' : fieldLabels[f].charAt(0).toUpperCase() + fieldLabels[f].slice(1),
+    from: nameOf(f, entry.oldValue[f]), to: nameOf(f, entry.newValue[f]),
+  }));
   return { title: actionLabels[entry.action] ?? entry.action, changes };
 }
+// Riwayat panjang dilipat: empat terbaru tampil, sisanya lewat tombol, supaya kolom kanan tidak memanjang jauh melewati kolom kiri.
+const HISTORY_SHOWN = 4;
+const showAllHistory = ref(false);
+watch(id, () => { showAllHistory.value = false; });
+const visibleHistory = computed(() => (showAllHistory.value ? page.value.history : page.value.history.slice(0, HISTORY_SHOWN)));
+const hiddenHistory = computed(() => Math.max(0, page.value.history.length - HISTORY_SHOWN));
 watch(() => page.value.history, async (history) => {
   if (history.some((h) => h.action === 'update_penempatan') && !divisions.value.length) divisions.value = (await listDivisions({ includeInactive: 'true' }).catch(() => ({ items: [] }))).items;
 });
@@ -945,25 +957,52 @@ async function saveEnd() {
             >
               Riwayat perubahan
             </h3>
-            <ol class="divide-y divide-garis">
+            <!-- Garis waktu: titik per catatan dan garis tipis yang menyambung ke catatan berikutnya. -->
+            <ol
+              id="daftar-riwayat"
+              class="flex flex-col px-4 pt-4 md:px-6"
+              :class="hiddenHistory ? 'pb-2' : 'pb-4'"
+            >
               <li
-                v-for="entry in page.history"
+                v-for="entry in visibleHistory"
                 :key="entry.id"
-                class="flex flex-col gap-1 px-4 py-3 md:px-6"
+                class="relative flex flex-col gap-0.5 pb-4 pl-5 last:pb-0 before:absolute before:top-3 before:-bottom-1.5 before:left-[3px] before:w-px before:bg-garis-kuat last:before:hidden"
               >
+                <span
+                  class="absolute left-0 top-1.5 size-2 rounded-full bg-teks-samar"
+                  aria-hidden="true"
+                />
                 <span class="text-sm font-medium text-teks">{{ describe(entry).title }}</span>
                 <span
-                  v-for="line in describe(entry).changes"
-                  :key="line"
-                  class="text-sm text-teks"
-                >{{ line }}</span>
+                  v-for="c in describe(entry).changes"
+                  :key="c.field"
+                  class="text-sm tabular-nums text-teks"
+                >
+                  <template v-if="c.label">{{ c.label }}: </template>{{ c.from }}
+                  <span aria-hidden="true">→</span><span class="sr-only">menjadi</span>
+                  {{ c.to }}
+                </span>
                 <span
                   v-if="entry.reason"
-                  class="text-sm text-teks"
+                  class="text-sm text-teks-lembut"
                 >Alasan: {{ entry.reason }}</span>
                 <span class="text-xs tabular-nums text-teks-samar">{{ entry.user?.name ?? 'Peserta atau sistem' }}, {{ formatDateTime(entry.createdAt) }}</span>
               </li>
             </ol>
+            <div
+              v-if="hiddenHistory"
+              class="border-t border-garis px-4 py-2 md:px-6"
+            >
+              <BaseButton
+                variant="text"
+                compact
+                aria-controls="daftar-riwayat"
+                :aria-expanded="showAllHistory ? 'true' : 'false'"
+                @click="showAllHistory = !showAllHistory"
+              >
+                {{ showAllHistory ? 'Sembunyikan riwayat lama' : `Tampilkan ${hiddenHistory} riwayat lebih lama` }}
+              </BaseButton>
+            </div>
           </section>
         </div>
       </div>
