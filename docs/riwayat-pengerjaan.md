@@ -30,6 +30,22 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-12: Halaman publik di HP dirampingkan
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: di HP semua isi versi desktop ikut tampil sehingga halaman publik terlalu padat. Pengguna memilih usulan perampingan; tampilan mulai 768px dan halaman di dalam aplikasi tidak berubah. Ketentuan selama PKL di beranda tetap seperti sebelumnya (tidak dipilih).
+
+**Perubahan:**
+
+- `frontend/src/views/public/PublicHomeView.vue`: di bawah 768px panel Segera ditutup di hero dan bagian Divisi dan kegiatan PKL tidak tampil; Siapa yang bisa mendaftar cukup dua butir inti per jalur; Alur pendaftaran hanya pelaku dan judul langkah.
+- `frontend/src/layouts/SiteLayout.vue`: tautan Divisi di menu laci dan kaki halaman tidak tampil di bawah 768px (`hideOnPhone`).
+- `frontend/src/views/public/QuotasView.vue`: halaman Lowongan publik di HP memakai daftar ringkas `QuotaList` dan jumlah hasil hanya di bilah pencarian; tab Lowongan di dalam aplikasi tetap memakai kartu.
+- `frontend/src/views/public/QuotaDetailView.vue`: khusus halaman publik, pita fakta di bawah 640px menjadi baris rapat (label kiri, nilai kanan, tanpa meter kursi), dan kartu Waktu kerja dan shift serta Dokumen setelah diterima dilipat di bawah 768px; mulai 768px dan di dalam aplikasi selalu terbuka.
+- `docs/DESIGN.md`: aturan HP beranda publik, detail lowongan, dan halaman Lowongan.
+
+**Verifikasi:** frontend `npx vitest run`: 434 lulus, `npx eslint src` bersih. Diperiksa di browser pada 390px: tinggi beranda 7.180 menjadi 5.220px, Lowongan 4.725 menjadi 2.738px, detail lowongan 3.960 menjadi 3.426px, tanpa gulir ke samping; kartu Selama PKL terbuka saat diketuk. Pada 1280px kartu Selama PKL tetap terbuka setelah judulnya diklik dan tanpa ikon panah; pada 800px dan 1280px panel Segera ditutup dan bagian Divisi tetap tampil.
+
 ## 2026-11-12: Pesan penolakan hanya berisi pemberitahuan dan alasan
 
 **Ruang lingkup:** backend | docs

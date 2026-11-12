@@ -18,7 +18,8 @@ const auth = useAuthStore();
 const sections = [
   { hash: '#jalur', label: 'Siapa mendaftar' },
   { hash: '#lowongan', label: 'Lowongan' },
-  { hash: '#divisi', label: 'Divisi' },
+  // Bagian Divisi tidak tampil di bawah 768px, jadi tautannya juga disembunyikan di sana.
+  { hash: '#divisi', label: 'Divisi', hideOnPhone: true },
   { hash: '#alur', label: 'Alur pendaftaran' },
   { hash: '#ketentuan', label: 'Ketentuan' },
   { hash: '#tanya', label: 'Tanya jawab' },
@@ -204,6 +205,7 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
           :key="s.hash"
           :to="sectionLink(s.hash)"
           class="flex h-11 items-center font-medium"
+          :class="s.hideOnPhone ? 'max-md:hidden' : ''"
           @click="menuOpen = false"
         >
           {{ s.label }}
@@ -253,6 +255,7 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
             <li
               v-for="s in sections.slice(0, 4)"
               :key="s.hash"
+              :class="s.hideOnPhone ? 'max-md:hidden' : ''"
             >
               <RouterLink
                 :to="sectionLink(s.hash)"

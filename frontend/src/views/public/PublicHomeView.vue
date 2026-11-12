@@ -304,8 +304,10 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         </div>
       </div>
 
+      <!-- Tidak tampil di HP (2026-11-12): bagian Lowongan tepat di bawah hero sudah menampilkan lowongan terdekat yang
+           sama, jadi hero cukup judul, dua angka, dan dua tombol. -->
       <aside
-        class="rounded-lg bg-nav-panel p-5 max-md:p-4"
+        class="rounded-lg bg-nav-panel p-5 max-md:hidden"
         aria-labelledby="judul-tenggat"
       >
         <h2
@@ -412,8 +414,13 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
             <li>Masuk dengan akun Google, lalu isi data sekolah atau kampus sekali.</li>
             <li>Satu pendaftaran bisa berisi banyak siswa, cukup dengan satu surat pengajuan resmi.</li>
-            <li>Belum punya perjanjian kerja sama (MOU) dengan perusahaan tetap bisa mendaftar, dan siswa tetap bisa diterima. MOU dilengkapi setelah siswa bergabung, dibantu HRD.</li>
-            <li>Status setiap siswa dipantau di menu Pengajuan PKL, bersama guru lain dari sekolah yang sama.</li>
+            <!-- Di HP cukup dua butir inti (2026-11-12); MOU dan pemantauan dijelaskan juga di Tanya jawab. -->
+            <li class="max-md:hidden">
+              Belum punya perjanjian kerja sama (MOU) dengan perusahaan tetap bisa mendaftar, dan siswa tetap bisa diterima. MOU dilengkapi setelah siswa bergabung, dibantu HRD.
+            </li>
+            <li class="max-md:hidden">
+              Status setiap siswa dipantau di menu Pengajuan PKL, bersama guru lain dari sekolah yang sama.
+            </li>
           </ul>
           <div class="mt-auto pt-2 lg:pt-4">
             <RouterLink
@@ -432,7 +439,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
             Siswa atau mahasiswa
           </h3>
           <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
-            <li><span class="font-semibold">Siswa SMK/SMA:</span> pilih lowongan yang cocok, lalu kirim tautannya ke guru pembimbing atau BKK di sekolah. Tautan cek status dan form data diri dikirim ke email Anda.</li>
+            <li><span class="font-semibold">Siswa SMK/SMA:</span> pilih lowongan yang cocok, lalu kirim tautannya ke guru pembimbing atau BKK di sekolah.<span class="max-md:hidden"> Tautan cek status dan form data diri dikirim ke email Anda.</span></li>
             <li><span class="font-semibold">Mahasiswa aktif:</span> masuk dengan akun Google, isi profil dengan CV dan KTM, lalu lamar langsung dengan surat pengantar dari kampus.</li>
           </ul>
           <div class="mt-auto flex flex-wrap gap-3 pt-2 lg:pt-4">
@@ -629,9 +636,10 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     </div>
   </section>
 
+  <!-- Tidak tampil di HP (2026-11-12): isinya panjang dan tumpang tindih dengan detail lowongan. -->
   <section
     id="divisi"
-    class="relative isolate flex snap-start flex-col justify-center md:min-h-dvh border-y border-garis bg-permukaan py-10 md:py-16 lg:py-20"
+    class="max-md:hidden relative isolate flex snap-start flex-col justify-center md:min-h-dvh border-y border-garis bg-permukaan py-10 md:py-16 lg:py-20"
     aria-labelledby="judul-divisi"
   >
     <SectionPhoto
@@ -830,7 +838,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         <li
           v-for="(s, i) in steps"
           :key="s.title"
-          class="relative grid grid-cols-[2rem_1fr] gap-4 pb-6 last:pb-0 lg:grid-cols-1 lg:content-start lg:gap-4 lg:pb-0"
+          class="relative grid grid-cols-[2rem_1fr] gap-4 pb-4 last:pb-0 md:pb-6 lg:grid-cols-1 lg:content-start lg:gap-4 lg:pb-0"
         >
           <span
             v-if="i < steps.length - 1"
@@ -847,7 +855,8 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
             <h3 class="font-semibold lg:mt-0.5 lg:text-lg lg:leading-snug">
               {{ s.title }}
             </h3>
-            <p class="mt-1 text-[0.9375rem] text-teks-lembut lg:mt-2 lg:text-base">
+            <!-- Di HP hanya pelaku dan judul langkah (2026-11-12), supaya tujuh langkah muat tanpa menggulir panjang. -->
+            <p class="mt-1 text-[0.9375rem] text-teks-lembut max-md:hidden lg:mt-2 lg:text-base">
               {{ s.text }}
             </p>
           </div>

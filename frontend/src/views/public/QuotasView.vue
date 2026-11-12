@@ -8,6 +8,7 @@ import BaseField from '../../components/BaseField.vue';
 import ListPager from '../../components/ListPager.vue';
 import ListToolbar from '../../components/ListToolbar.vue';
 import CompanyFilter from '../../components/CompanyFilter.vue';
+import QuotaList from '../../components/QuotaList.vue';
 import QuotaCard from '../../components/QuotaCard.vue';
 import SchoolApplicationDialog from '../../components/SchoolApplicationDialog.vue';
 import StudentApplicationDialog from '../../components/StudentApplicationDialog.vue';
@@ -207,10 +208,21 @@ const activeFilters = computed(() => [
         </StateMessage>
       </div>
       <template v-else>
-        <p class="mb-3 text-sm text-teks-lembut">
+        <!-- Di HP jumlah hasil cukup sekali, di bilah pencarian. -->
+        <p class="mb-3 text-sm text-teks-lembut max-md:hidden">
           {{ formatNumber(list.total) }} lowongan dibuka
         </p>
-        <div class="grid gap-4 md:grid-cols-2 lg:gap-6 xl:grid-cols-3">
+        <!-- Halaman publik di HP (2026-11-12): daftar ringkas satu baris per lowongan seperti di beranda, bukan kartu
+             besar. Di dalam aplikasi kartu tetap dipakai karena membawa tombol Daftar atau Lamar. -->
+        <QuotaList
+          v-if="!inApp"
+          class="md:hidden"
+          :items="list.items"
+        />
+        <div
+          class="grid gap-4 md:grid-cols-2 lg:gap-6 xl:grid-cols-3"
+          :class="inApp ? '' : 'max-md:hidden'"
+        >
           <QuotaCard
             v-for="quota in list.items"
             :key="quota.id"

@@ -1,7 +1,8 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Checkmark from '@carbon/icons/es/checkmark/16';
+import ChevronDown from '@carbon/icons/es/chevron--down/16';
 import Share from '@carbon/icons/es/share/20';
 import { getQuota, listPublicDivisions } from '../../api/public';
 import AppIcon from '../../components/AppIcon';
@@ -45,6 +46,17 @@ const canApply = computed(() => auth.hasRole('pemohon') || (isStudent.value && f
 // Siswa membuka halaman ini di dalam layout aplikasi: judul halaman sudah ada di bilah atas dan tombol Kembali
 // sudah tersedia, jadi pembungkus dan tautan Semua lowongan versi publik tidak dipakai.
 const inApp = computed(() => route.meta.layout === 'app');
+
+// Halaman publik di bawah 768px (2026-11-12): kartu Selama PKL dilipat dan pita fakta dirapatkan supaya detail lowongan
+// tidak terlalu panjang di HP. Mulai 768px, dan di dalam aplikasi, kartu selalu terbuka dan judulnya tidak bisa ditekan.
+const phoneQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(width < 48rem)') : null;
+const phone = ref(phoneQuery?.matches ?? false);
+const onPhoneChange = (event) => { phone.value = event.matches; };
+onMounted(() => phoneQuery?.addEventListener('change', onPhoneChange));
+onBeforeUnmount(() => phoneQuery?.removeEventListener('change', onPhoneChange));
+const foldable = computed(() => phone.value && !inApp.value);
+const keepOpen = (event) => { if (!foldable.value) event.preventDefault(); };
+const factRow = computed(() => (inApp.value ? '' : 'max-sm:flex-row max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:py-3'));
 const listRoute = computed(() => (inApp.value ? { name: 'lowongan-siswa' } : { name: 'kuota' }));
 // Identitas perusahaan pemilik lowongan (docs/multi-perusahaan.md) untuk blok Lokasi PKL: nama, alamat, dan peta.
 company.loadCompanies();
@@ -275,40 +287,67 @@ async function shareLink() {
             </div>
           </div>
 
-          <dl class="mt-8 grid gap-px overflow-hidden rounded-lg bg-nav-lembut/25 sm:grid-cols-3">
-            <div class="flex flex-col gap-1 bg-nav-panel p-5 max-md:p-4">
+          <!-- Di bawah 640px ketiga fakta bertumpuk, jadi tiap sel menjadi satu baris rapat: label kiri, nilai kanan
+               (2026-11-12). Meter kursi hanya mulai 640px karena angkanya sudah tertulis. -->
+          <dl
+            class="mt-8 grid gap-px overflow-hidden rounded-lg bg-nav-lembut/25 sm:grid-cols-3"
+            :class="inApp ? '' : 'max-md:mt-5'"
+          >
+            <div
+              class="flex flex-col gap-1 bg-nav-panel p-5 max-md:p-4"
+              :class="factRow"
+            >
               <dt class="text-sm text-nav-lembut">
                 Kursi tersedia
               </dt>
-              <dd>
-                <span class="text-3xl font-bold tabular-nums text-white">{{ quota.sisa }}</span>
-                <span class="text-base text-nav-lembut"> dari {{ quota.jumlah }}</span>
+              <dd :class="inApp ? '' : 'max-sm:text-right'">
+                <span
+                  class="text-3xl font-bold tabular-nums text-white"
+                  :class="inApp ? '' : 'max-sm:text-xl'"
+                >{{ quota.sisa }}</span>
+                <span
+                  class="text-base text-nav-lembut"
+                  :class="inApp ? '' : 'max-sm:text-sm'"
+                > dari {{ quota.jumlah }}</span>
                 <SeatMeter
                   class="mt-2"
+                  :class="inApp ? '' : 'max-sm:hidden'"
                   :sisa="quota.sisa"
                   :jumlah="quota.jumlah"
                   on-nav
                 />
               </dd>
             </div>
-            <div class="flex flex-col gap-1 bg-nav-panel p-5 max-md:p-4">
+            <div
+              class="flex flex-col gap-1 bg-nav-panel p-5 max-md:p-4"
+              :class="factRow"
+            >
               <dt class="text-sm text-nav-lembut">
                 Daftar sampai
               </dt>
-              <dd>
-                <span class="block text-lg font-semibold text-white">{{ formatDateLong(quota.batasPendaftaran) }}</span>
+              <dd :class="inApp ? '' : 'max-sm:text-right'">
+                <span
+                  class="block text-lg font-semibold text-white"
+                  :class="inApp ? '' : 'max-sm:text-base'"
+                >{{ formatDateLong(quota.batasPendaftaran) }}</span>
                 <span
                   class="text-sm"
                   :class="closingSoon(quota.batasPendaftaran) ? 'font-semibold text-nav-sorot' : 'text-nav-lembut'"
                 >{{ dueLabel(quota.batasPendaftaran) }}</span>
               </dd>
             </div>
-            <div class="flex flex-col gap-1 bg-nav-panel p-5 max-md:p-4">
-              <dt class="text-sm text-nav-lembut">
+            <div
+              class="flex flex-col gap-1 bg-nav-panel p-5 max-md:p-4"
+              :class="factRow"
+            >
+              <dt class="shrink-0 text-sm text-nav-lembut">
                 Periode PKL
               </dt>
-              <dd>
-                <span class="block text-lg font-semibold tabular-nums text-white">{{ formatDate(quota.periodeMulai) }} sampai {{ formatDate(quota.periodeSelesai) }}</span>
+              <dd :class="inApp ? '' : 'max-sm:text-right'">
+                <span
+                  class="block text-lg font-semibold tabular-nums text-white"
+                  :class="inApp ? '' : 'max-sm:text-base'"
+                >{{ formatDate(quota.periodeMulai) }} sampai {{ formatDate(quota.periodeSelesai) }}</span>
                 <span class="text-sm text-nav-lembut">{{ duration }}</span>
               </dd>
             </div>
@@ -434,11 +473,25 @@ async function shareLink() {
               Berlaku untuk semua peserta.
             </p>
             <div class="mt-4 grid gap-4 md:grid-cols-2">
-              <div class="rounded-lg border border-garis bg-permukaan p-5">
-                <h3 class="font-semibold">
-                  Waktu kerja dan shift
-                </h3>
-                <dl class="mt-3 grid gap-3 text-[0.9375rem]">
+              <details
+                class="group rounded-lg border border-garis bg-permukaan"
+                :open="!foldable"
+              >
+                <summary
+                  class="flex list-none items-center justify-between gap-3 px-5 pt-5 [&::-webkit-details-marker]:hidden"
+                  :class="foldable ? 'min-h-11 cursor-pointer py-3 group-open:pb-0' : ''"
+                  @click="keepOpen"
+                >
+                  <h3 class="font-semibold">
+                    Waktu kerja dan shift
+                  </h3>
+                  <AppIcon
+                    v-if="foldable"
+                    :icon="ChevronDown"
+                    class="shrink-0 text-teks-lembut transition-transform duration-150 group-open:rotate-180"
+                  />
+                </summary>
+                <dl class="mt-3 grid gap-3 px-5 pb-5 text-[0.9375rem]">
                   <div
                     v-for="row in workHours"
                     :key="row.day"
@@ -458,31 +511,47 @@ async function shareLink() {
                     </dd>
                   </div>
                 </dl>
-              </div>
-              <div class="rounded-lg border border-garis bg-permukaan p-5">
-                <h3 class="font-semibold">
-                  Dokumen setelah diterima
-                </h3>
-                <ul class="mt-3 grid gap-2 text-[0.9375rem]">
-                  <li
-                    v-for="d in documents"
-                    :key="d.name"
-                    class="flex items-baseline gap-2.5"
-                  >
-                    <span
-                      class="shrink-0 rounded-sm px-1.5 py-px text-xs font-medium"
-                      :class="d.required ? 'bg-info-latar text-info' : 'bg-permukaan-2 text-teks-lembut'"
-                    >{{ d.required ? 'Wajib' : 'Jika ada' }}</span>
-                    <span>{{ d.name }}<span
-                      v-if="d.note"
-                      class="text-teks-lembut"
-                    >, {{ d.note }}</span></span>
-                  </li>
-                </ul>
-                <p class="mt-3 text-sm text-teks-lembut">
-                  Diunggah lewat tautan data diri di email.
-                </p>
-              </div>
+              </details>
+              <details
+                class="group rounded-lg border border-garis bg-permukaan"
+                :open="!foldable"
+              >
+                <summary
+                  class="flex list-none items-center justify-between gap-3 px-5 pt-5 [&::-webkit-details-marker]:hidden"
+                  :class="foldable ? 'min-h-11 cursor-pointer py-3 group-open:pb-0' : ''"
+                  @click="keepOpen"
+                >
+                  <h3 class="font-semibold">
+                    Dokumen setelah diterima
+                  </h3>
+                  <AppIcon
+                    v-if="foldable"
+                    :icon="ChevronDown"
+                    class="shrink-0 text-teks-lembut transition-transform duration-150 group-open:rotate-180"
+                  />
+                </summary>
+                <div class="px-5 pb-5">
+                  <ul class="mt-3 grid gap-2 text-[0.9375rem]">
+                    <li
+                      v-for="d in documents"
+                      :key="d.name"
+                      class="flex items-baseline gap-2.5"
+                    >
+                      <span
+                        class="shrink-0 rounded-sm px-1.5 py-px text-xs font-medium"
+                        :class="d.required ? 'bg-info-latar text-info' : 'bg-permukaan-2 text-teks-lembut'"
+                      >{{ d.required ? 'Wajib' : 'Jika ada' }}</span>
+                      <span>{{ d.name }}<span
+                        v-if="d.note"
+                        class="text-teks-lembut"
+                      >, {{ d.note }}</span></span>
+                    </li>
+                  </ul>
+                  <p class="mt-3 text-sm text-teks-lembut">
+                    Diunggah lewat tautan data diri di email.
+                  </p>
+                </div>
+              </details>
             </div>
             <p class="mt-4 max-w-prose text-[0.9375rem] text-teks-lembut">
               <span class="font-medium text-teks">Rekening uang saku.</span> {{ bankRule }}
