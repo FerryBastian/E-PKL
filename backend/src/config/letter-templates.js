@@ -10,6 +10,11 @@
 const PKL = 'Praktik Kerja Lapangan';
 const numbered = (columns, rows, widths) => ({ table: { columns: ['NO', ...columns], rows: rows.map((row, i) => [String(i + 1), ...row]), widths } });
 const upper = (text) => String(text ?? '').toUpperCase();
+// Jenis pelanggaran di kalimat surat (2026-11-12): kategori nurturing atau pilihan HRD di Akhiri PKL. Tanpa kategori
+// (surat yang dibuat sebelumnya) tetap "absensi" seperti template klien; Lainnya tanpa kata tambahan.
+export const PELANGGARAN_KATEGORI = ['absensi', 'kedisiplinan', 'sikap_etika', 'k3', 'lainnya'];
+const PELANGGARAN = { absensi: ' absensi', kedisiplinan: ' kedisiplinan', sikap_etika: ' sikap dan etika', k3: ' keselamatan kerja (K3)', lainnya: '' };
+const jenisPelanggaran = (kategori) => PELANGGARAN[kategori ?? 'absensi'] ?? PELANGGARAN.absensi;
 const pengembalianPenutup = (d) => [
   `Maka dari itu kami mengembalikan siswa tersebut ke ${d.instansi}. Siswa tersebut selesai lebih awal dalam kegiatan Praktek Kerja Lapangan di ${upper(d.perusahaan)} terhitung sejak tanggal ${d.sejak}.`,
   'Demikian surat ini kami sampaikan atas perhatiannya diucapkan terima kasih.',
@@ -65,7 +70,7 @@ export const letterTemplates = {
     perihal: `Surat Pengembalian Siswa ${PKL}`,
     body: (d) => [
       'Dengan hormat,',
-      `Berdasarkan hasil keputusan manajemen perusahaan, mengenai pelanggaran absensi yang dilakukan oleh siswa dalam kegiatan ${PKL} di ${upper(d.perusahaan)}, atas nama:`,
+      `Berdasarkan hasil keputusan manajemen perusahaan, mengenai pelanggaran${jenisPelanggaran(d.kategori)} yang dilakukan oleh siswa dalam kegiatan ${PKL} di ${upper(d.perusahaan)}, atas nama:`,
       numbered(['NAMA', 'DIVISI'], d.peserta.map((p) => [p.nama, p.divisi]), [49, 217, 185]),
       ...pengembalianPenutup(d),
     ],
@@ -77,7 +82,9 @@ export const letterTemplates = {
       'Dengan hormat,',
       `Sehubungan dengan pelaksanaan ${PKL} (PKL) siswa ${d.instansi} di ${upper(d.perusahaan)}, bersama surat ini kami sampaikan bahwa perusahaan memutuskan untuk mengakhiri pelaksanaan PKL terhadap siswa berikut:`,
       numbered(['Nama', 'Kategori Pelanggaran'], d.peserta.map((p) => [p.nama, p.pelanggaran]), [38, 219, 189]),
-      'Keputusan tersebut diambil berdasarkan hasil pemantauan dan evaluasi Perusahaan terhadap kedisiplinan serta kepatuhan siswa selama menjalani kegiatan PKL. Berdasarkan catatan absensi yang ada, ditemukan ketidakhadiran siswa tanpa disertai keterangan atau pemberitahuan yang dapat dipertanggungjawabkan.',
+      // Kalimat catatan absensi hanya untuk kategori absensi (2026-11-12); surat tanpa kategori tetap seperti template klien.
+      ['Keputusan tersebut diambil berdasarkan hasil pemantauan dan evaluasi Perusahaan terhadap kedisiplinan serta kepatuhan siswa selama menjalani kegiatan PKL.',
+        ...((d.kategori ?? 'absensi') === 'absensi' ? ['Berdasarkan catatan absensi yang ada, ditemukan ketidakhadiran siswa tanpa disertai keterangan atau pemberitahuan yang dapat dipertanggungjawabkan.'] : [])].join(' '),
       'Demikian surat balasan ini dibuat untuk dipergunakan sebagaimana mestinya.',
     ],
   },

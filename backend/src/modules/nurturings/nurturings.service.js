@@ -6,6 +6,8 @@ import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import * as audit from '../audit/audit.service.js';
 import * as notifications from '../notifications/notifications.service.js';
+import * as participants from '../participants/participants.service.js';
+import * as participantRepository from '../participants/participants.repository.js';
 import * as users from '../users/users.repository.js';
 
 // Nurturing (keputusan pengguna 2026-11-09, review klien butir 6). Alur: Divisi atau HRD melaporkan pelanggaran peserta
@@ -145,14 +147,37 @@ export async function schedule(id, body, user) {
   return getScoped(id, user);
 }
 
+// Hasil Dikembalikan langsung mengakhiri PKL (permintaan pengguna 2026-11-12, menggantikan langkah Akhiri PKL terpisah):
+// status Dikembalikan dan draft surat pengembalian karena pelanggaran yang kalimatnya menyebut kategori laporan; catatan
+// HRD menjadi alasan di audit log. Peserta yang sudah berhenti lebih dulu (mis. mengundurkan diri) tidak diubah lagi.
 export async function complete(id, { hasil, catatan }, user) {
   await prisma.$transaction(async (tx) => {
     const row = await getScoped(id, user, tx);
     assertStatus(row, ['dijadwalkan'], 'Hasil dicatat setelah nurturing dijadwalkan.');
     await tx.nurturing.update({ where: { id }, data: { status: 'selesai', hasil, catatan, completedBy: user.id, completedAt: new Date() } });
     await audit.log(tx, { entity: 'nurturings', entityId: id, action: 'complete', newValue: { hasil }, reason: catatan, userId: user.id });
+    if (hasil === 'dikembalikan') await returnParticipant(tx, row, catatan, user.id);
   });
   return getScoped(id, user);
+}
+async function returnParticipant(tx, { participantId, kategori }, alasan, userId) {
+  const participant = await participantRepository.findById(participantId, tx);
+  if (!participant || !participants.canEnd(participant.status)) return false;
+  await participants.endInTx(tx, participant, { status: 'dikembalikan', jenis: 'pelanggaran', kategori, alasan }, userId);
+  return true;
+}
+
+// Susulan saat server menyala (keputusan pengguna 2026-11-12): nurturing berhasil Dikembalikan yang dicatat sebelum hasil
+// itu mengakhiri PKL, sementara pesertanya masih berjalan, diakhiri dengan kategori laporannya di surat dan catatan HRD
+// sebagai alasan. Pencatat hasil menjadi pelaku di audit dan pembuat suratnya.
+export async function endReturnedParticipants() {
+  const rows = await prisma.nurturing.findMany({
+    where: { status: 'selesai', hasil: 'dikembalikan', participant: { deletedAt: null, status: { in: ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'] } } },
+    orderBy: { completedAt: 'asc' }, select: { participantId: true, kategori: true, catatan: true, completedBy: true },
+  });
+  let ended = 0;
+  for (const r of rows) if (await prisma.$transaction((tx) => returnParticipant(tx, r, r.catatan, r.completedBy))) ended += 1;
+  return { ended };
 }
 
 export async function cancel(id, alasan, user) {

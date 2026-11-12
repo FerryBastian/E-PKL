@@ -1,4 +1,5 @@
 import { z } from '../../config/zod.js';
+import { PELANGGARAN_KATEGORI } from '../../config/letter-templates.js';
 import { isDateString } from '../../utils/dates.js';
 import { listQuery } from '../../utils/pagination.js';
 
@@ -48,11 +49,14 @@ export const exportParticipantsQuery = z.object({
 });
 export const participantStagesQuery = z.object({ search: z.string().trim().max(100).optional() });
 // Dikembalikan wajib memilih jenis surat (template klien): ditarik instansi, pelanggaran, atau dikeluarkan (pemberhentian).
+// Kategori pelanggaran (2026-11-12) menentukan kalimat surat pengembalian karena pelanggaran dan surat pemberhentian.
 export const endBody = z.object({
   status: z.enum(['dikembalikan', 'mengundurkan_diri']),
   jenis: z.enum(['ditarik_instansi', 'pelanggaran', 'dikeluarkan']).optional(),
+  kategori: z.enum(PELANGGARAN_KATEGORI).optional(),
   alasan: z.string().trim().min(1).max(1000),
-}).refine((body) => body.status !== 'dikembalikan' || body.jenis, { path: ['jenis'], message: 'Pilih alasan pengembalian.' });
+}).refine((body) => body.status !== 'dikembalikan' || body.jenis, { path: ['jenis'], message: 'Pilih alasan pengembalian.' })
+  .refine((body) => !['pelanggaran', 'dikeluarkan'].includes(body.jenis) || body.kategori, { path: ['kategori'], message: 'Pilih jenis pelanggaran.' });
 export const extensionListQuery = listQuery(['createdAt', 'updatedAt'], '-createdAt').extend({
   status: z.enum(['diajukan', 'disetujui_divisi', 'disetujui', 'ditolak']).optional(),
   participantId: id.optional(),

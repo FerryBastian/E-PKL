@@ -30,6 +30,121 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-12: Surat pengembalian dan pemberhentian menyebut jenis pelanggaran yang benar
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** laporan pengguna: nurturing seorang peserta berkategori Kedisiplinan, tetapi surat pengembaliannya menulis pelanggaran absensi. Template klien memang menulis kalimat tetap "mengenai pelanggaran absensi", dan template pemberhentian selalu mencetak paragraf catatan absensi. Ternyata pula isian "Pelanggaran yang ditulis di surat" yang ditambahkan pada entri sebelumnya tidak pernah tercetak, karena tabel surat hanya berisi NAMA dan DIVISI. Pengguna memilih:
+- kata pelanggaran mengikuti kategori;
+- isian tambahan dihapus;
+- paragraf absensi pemberhentian hanya untuk kategori absensi.
+
+**Perubahan:**
+
+- `backend/src/config/letter-templates.js`:
+  - `pengembalian_pelanggaran` menulis "mengenai pelanggaran {absensi | kedisiplinan | sikap dan etika | keselamatan kerja (K3)} yang dilakukan oleh siswa". Kategori Lainnya tanpa kata tambahan, dan surat tanpa kategori tetap "absensi".
+  - `pemberhentian` mencetak kalimat catatan absensi hanya untuk kategori absensi atau tanpa kategori.
+  - Ditambah `PELANGGARAN_KATEGORI`.
+- `backend/src/modules/participants/participants.schema.js`, `participants.service.js`: Akhiri PKL menerima `kategori`, wajib untuk jenis `pelanggaran` dan `dikeluarkan` ("Pilih jenis pelanggaran."). Kategori diteruskan ke data surat dan dicatat di audit `newValue`.
+- `backend/src/modules/nurturings/nurturings.schema.js`, `nurturings.service.js`: isian `pelanggaran` dihapus. Hasil Dikembalikan dan susulan hasil lama memakai kategori laporan untuk surat dan catatan HRD sebagai alasan di audit.
+- `frontend/src/lib/status.js`: `violationSentence(kategori)`, kalimat surat yang sama dengan template backend.
+- `frontend/src/views/nurturing/NurturingDetailView.vue`: isian Pelanggaran yang ditulis di surat dihapus. Peringatan Dikembalikan menyebut kalimat surat sesuai kategori.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: dialog Akhiri PKL menampilkan select Jenis pelanggaran untuk Dikembalikan karena pelanggaran dan Dikeluarkan, dengan petunjuk kalimat suratnya. Isian teks untuk Dikeluarkan berganti label menjadi Pelanggaran yang ditulis di surat, supaya tidak sama dengan select.
+- `docs/openapi.json`: dibuat ulang.
+- Test: `backend/tests/settings-audit.test.js` (kalimat per kategori dan paragraf absensi), `backend/tests/monitoring.test.js` (kategori wajib di Akhiri PKL), `backend/tests/nurturing.test.js`, `frontend/src/views/nurturing/NurturingDetailView.test.js`.
+- `docs/instruksi-alur-pengeerjaan.md` (7.7 butir 3), `docs/DESIGN.md`: aturan baru.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 35 file, 382 test lulus. Frontend `npx vitest run`: 62 file, 438 test lulus. `npx eslint` bersih.
+- Di browser (superadmin contoh), dialog Akhiri PKL dibuka lalu ditutup tanpa menyimpan. Memilih Dikembalikan karena pelanggaran dengan Kedisiplinan menampilkan petunjuk "mengenai pelanggaran kedisiplinan yang dilakukan oleh siswa". Memilih Dikeluarkan menampilkan petunjuk paragraf absensi.
+
+**Catatan:** surat pengembalian peserta contoh yang sudah dibuat sebelum perubahan ini, dan sudah berstatus Terkirim, tetap menulis "absensi". Surat yang sudah jadi tidak dibuat ulang.
+
+## 2026-11-12: Saringan jenis surat di halaman Surat selalu terlihat
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: di halaman Surat semua surat tampil bercampur, dan pembagiannya tersembunyi di dropdown "Semua asal surat", jadi tidak jelas surat mana masuk kelompok mana. Pengguna memilih saringan jenis surat yang selalu terlihat, tanpa menambah keterangan penerima per baris.
+
+**Perubahan:**
+
+- `frontend/src/views/surat/LettersView.vue`:
+  - Dropdown asal surat di toolbar diganti deretan tombol pilih (`chipItem`, `aria-pressed`) di bawah toolbar: Semua jenis, Balasan, Perpanjangan, Pengembalian, Pengembalian (pelanggaran), Pemberhentian, Keterangan PKL, dan Permohonan, masing-masing dengan jumlahnya. Labelnya sama dengan judul baris surat.
+  - Mulai 768px tombolnya turun baris, di HP digeser ke samping.
+  - Chip filter aktif "Asal: …" di toolbar dihapus karena tombol yang aktif sudah menunjukkannya.
+- `frontend/src/views/surat/LettersView.test.js`: test tombol jenis, jumlah, dan saringan menggantikan test dropdown.
+- `docs/DESIGN.md`: aturan Asal surat diperbarui.
+
+**Verifikasi:** `npx vitest run` frontend 62 file, 438 test lulus; `npx eslint src` bersih. Di browser (superadmin contoh): pada 1920×963 semua tombol muat satu baris dan menekan Pengembalian (pelanggaran) menyisakan satu surat. Pada 390×844 deretan tombol digeser ke samping tanpa membuat halaman melebar.
+
+## 2026-11-12: Hasil nurturing Dikembalikan langsung mengakhiri PKL
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: memilih hasil nurturing "Dikembalikan ke instansi" harus langsung mengakhiri PKL peserta, tanpa HRD membuka detail peserta lalu menekan Akhiri PKL. Ini mengubah dokumen acuan 7.7 butir 3. Pengguna memilih dua hal: alasan di surat berasal dari isian baru yang terisi kronologi, dan hasil Dikembalikan lama yang pesertanya masih berjalan ikut diakhiri.
+
+**Perubahan:**
+
+- `backend/src/modules/participants/participants.service.js`: logika Akhiri PKL dipisah menjadi `endInTx` (transaksi pemanggil) dan `canEnd`, supaya bisa dipakai nurturing; `endParticipation` memakai fungsi yang sama.
+- `backend/src/modules/nurturings/nurturings.schema.js`: `completeBody` menerima `pelanggaran`, wajib minimal 5 karakter bila hasil `dikembalikan`.
+- `backend/src/modules/nurturings/nurturings.service.js`:
+  - `complete` dengan hasil `dikembalikan` mengakhiri PKL dalam transaksi yang sama: status `dikembalikan`, jenis `pelanggaran`, dan draft surat `pengembalian_pelanggaran` berisi pelanggaran itu. Peserta yang sudah berhenti tidak diubah.
+  - `endReturnedParticipants` untuk hasil lama: alasannya catatan HRD, pelakunya pencatat hasil.
+- `backend/src/jobs/index.js`: `endReturnedParticipants` dijalankan sekali saat server menyala (`STARTUP_ONLY`) dan tidak dijadwalkan harian.
+- `frontend/src/views/nurturing/NurturingDetailView.vue`:
+  - Bila Dikembalikan dipilih, dialog Catat hasil menampilkan isian Pelanggaran yang ditulis di surat (terisi kronologi), peringatan bahwa PKL diakhiri, dan tombol `danger` Simpan dan akhiri PKL.
+  - Toast dan kartu Tindak lanjut menyebut PKL diakhiri, dengan tautan ke menu Surat.
+- `docs/openapi.json`: dibuat ulang (`npm run docs:openapi`).
+- `backend/tests/nurturing.test.js`, `frontend/src/views/nurturing/NurturingDetailView.test.js`: test hasil Dikembalikan, validasi pelanggaran, hasil lain, dan susulan hasil lama.
+- `docs/instruksi-alur-pengeerjaan.md` (7.7 butir 3), `docs/DESIGN.md`: aturan baru.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 35 file, 382 test lulus (`openapi.test.js` lulus setelah `docs:openapi`). Frontend `npx vitest run`: 62 file, 439 test lulus. `npx eslint` bersih.
+- Di dev, server yang restart menjalankan susulan: peserta contoh dengan nurturing Dikembalikan lama berubah menjadi Dikembalikan, dan draft surat `pengembalian_pelanggaran` terbuat. Detail nurturing di browser menampilkan "PKL peserta diakhiri dengan status Dikembalikan" dan tautan ke menu Surat.
+
+**Catatan:** dialog Catat hasil dengan pilihan Dikembalikan hanya diuji lewat test komponen, karena di data dev tidak ada nurturing berstatus Dijadwalkan.
+
+## 2026-11-12: Kartu Nurturing di Monitoring siswa menjelaskan bahwa hanya hasil yang tampil
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** laporan pengguna: nurturing seorang siswa sudah dijadwalkan, tetapi tidak muncul di halaman instansi. Perilaku ini sesuai dokumen acuan (7.7 butir 5: instansi hanya melihat nurturing yang selesai), dan pengguna memilih mempertahankannya tanpa pemberitahuan ke instansi. Masalahnya ada di kalimat kosong kartu, yang membuat instansi mengira belum ada nurturing sama sekali.
+
+**Perubahan:**
+
+- `frontend/src/views/instansi/StudentActivityView.vue`: kalimat kosong kartu Nurturing menjadi "Belum ada hasil nurturing untuk siswa ini. Yang tampil di sini hanya nurturing yang sudah selesai: tanggal panggilan, kategori, hasil, dan catatan HRD."
+- `frontend/src/views/instansi/StudentActivityView.test.js`: kalimat baru.
+- `docs/instruksi-alur-pengeerjaan.md`: 7.7 butir 5 mencatat konfirmasi pengguna bahwa panggilan yang masih dijadwalkan tidak ditampilkan dan instansi tidak diberi tahu.
+
+**Verifikasi:** `npx vitest run src/views/instansi/StudentActivityView.test.js` 31 test lulus; `npx eslint src/views/instansi` bersih.
+
+## 2026-11-12: Rolling dan perbantuan tercatat di Keterangan PKL Berjalan; job harian disusulkan saat server menyala
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** laporan pengguna: rolling Mega Oktaviani sudah disetujui, tetapi kolom Keterangan di PKL Berjalan kosong. Ada dua penyebab. Pertama, Keterangan hanya diisi tangan oleh HRD, sedangkan rolling dan perbantuan tidak pernah mencatatnya. Kedua, rolling itu berlaku 12 Nov 2026, tetapi job harian penerapan rolling (pukul 00.15) tidak berjalan karena server baru menyala pagi hari. Akibatnya penempatannya pun belum pindah.
+
+**Perubahan:**
+
+- `backend/src/modules/placement-changes/placement-changes.service.js`:
+  - Rolling yang diterapkan menambah baris "Rolling dari {divisi, workshop asal} mulai {tanggal}" ke Keterangan peserta, dan baris ini ikut tercatat di audit `update_penempatan`.
+  - Perbantuan yang disetujui HRD menambah baris "Perbantuan ke {divisi, workshop tujuan} {mulai} sampai {selesai}" dengan audit baru `perbantuan`.
+  - `appendNote`: catatan HRD yang ada tetap di depan dan catatan baru masuk di baris berikutnya. Bila gabungannya melewati 500 karakter, hanya catatan baru yang disimpan (nilai lama ada di audit log).
+- `backend/src/jobs/index.js`: job harian yang aman diulang (`participant-status`, `mou-expire`, `rolling-apply`) dijalankan sekali saat server menyala (`catchUpDailyJobs`), supaya yang terlewat karena server mati pada jam jadwalnya tidak menunggu sampai besok. Pengingat email tidak ikut.
+- `backend/prisma/migrations/20261112110000_keterangan_rolling_perbantuan/migration.sql`: mengisi Keterangan untuk rolling yang sudah diterapkan dan perbantuan yang sudah disetujui sebelum perubahan ini, dengan format yang sama. Baris yang sudah tertulis dilewati.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: label riwayat "Perbantuan disetujui". Baris perubahan dalam satu catatan riwayat diurutkan menurut daftar label, bukan urutan kunci jsonb, jadi Divisi dan Workshop tampil sebelum Keterangan.
+- `backend/tests/placement-changes.test.js`: keterangan rolling (langsung dan terjadwal, dengan catatan HRD yang sudah ada), perbantuan, `appendNote`, dan susulan job saat server menyala.
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`: keterangan otomatis.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 35 file, 380 test lulus. Frontend `npx vitest run`: 62 file, 438 test lulus. `npx eslint` frontend dan backend bersih.
+- `npx prisma migrate deploy` di database dev.
+- Di browser (superadmin contoh): Mega Oktaviani kini di Integrator Electrical, WORKSHOP NOBOREJO, dengan Keterangan "Rolling dari INVENTORY PF, WORKSHOP BENER mulai 12 Nov 2026". Riwayatnya menampilkan Divisi, Workshop, lalu Keterangan.
+
+**Catatan:**
+- Saat pengujian di dev, server sempat restart dan menerapkan rolling lebih dulu, lalu versi pertama migration menambah baris yang sama sekali lagi. Migration diperbaiki agar melewati baris yang sudah ada. Keterangan di dev dikembalikan ke satu baris dan migration diterapkan ulang (belum pernah di-push).
+- Pengisian lewat migration tidak menulis audit log.
+
 ## 2026-11-12: Riwayat perubahan di detail peserta ringkas dan dilipat
 
 **Ruang lingkup:** frontend | docs

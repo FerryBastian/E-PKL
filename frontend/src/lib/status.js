@@ -99,6 +99,9 @@ export const letterOrigins = {
 };
 // Nurturing: kategori pelanggaran dan hasil. SP diajukan di DBIS; E-PKL hanya mencatat tingkatnya.
 export const nurturingCategoryLabels = { absensi: 'Absensi', kedisiplinan: 'Kedisiplinan', sikap_etika: 'Sikap dan etika', k3: 'Keselamatan kerja (K3)', lainnya: 'Lainnya' };
+// Kalimat surat pengembalian karena pelanggaran per kategori, sama dengan config/letter-templates.js di backend (2026-11-12).
+const violationWords = { absensi: ' absensi', kedisiplinan: ' kedisiplinan', sikap_etika: ' sikap dan etika', k3: ' keselamatan kerja (K3)', lainnya: '' };
+export const violationSentence = (kategori) => `mengenai pelanggaran${violationWords[kategori] ?? ''} yang dilakukan oleh siswa`;
 export const nurturingResultLabels = { pembinaan: 'Pembinaan', sp1: 'SP 1', sp2: 'SP 2', sp3: 'SP 3', dikembalikan: 'Dikembalikan ke instansi' };
 export const sourceLabels = { sekolah: 'Diajukan instansi', siswa: 'Mahasiswa melamar sendiri' };
 

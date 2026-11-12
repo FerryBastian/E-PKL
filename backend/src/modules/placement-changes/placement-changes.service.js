@@ -18,6 +18,18 @@ const notFound = () => new AppError('Usulan tidak ditemukan.', 404, 'NOT_FOUND')
 const isStaff = (user) => user.role === 'admin' || user.role === 'hrd';
 const JENIS = { rolling: 'Rolling', perbantuan: 'Perbantuan' };
 const longDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
+const shortDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
+const placeName = (division, workshop) => [division?.name, workshop?.name].filter(Boolean).join(', ');
+
+// Keterangan PKL Berjalan (2026-11-12): rolling yang diterapkan dan perbantuan yang disetujui HRD ikut tercatat di kolom
+// Keterangan peserta, dengan gaya catatan klien ("Perbantuan ke elektro BMI"). Catatan HRD yang sudah ada tidak dihapus;
+// catatan baru masuk di baris berikutnya. Bila gabungannya melewati batas 500 karakter, hanya catatan baru yang disimpan
+// (nilai lama tetap ada di audit log).
+export const KETERANGAN_MAX = 500;
+export function appendNote(current, line) {
+  const text = current?.trim() ? `${current.trim()}\n${line}` : line;
+  return text.length <= KETERANGAN_MAX ? text : line;
+}
 
 const include = {
   participant: { select: { id: true, kodePeserta: true, nama: true, status: true, tanggalMasuk: true, tanggalSelesai: true, school: { select: { name: true } } } },
@@ -164,6 +176,7 @@ export async function approve(id, user) {
       await tx.placementChange.update({ where: { id }, data: { status: 'disetujui', hrdApprovedBy: user.id, hrdApprovedAt: new Date() } });
       await audit.log(tx, { entity: 'placement_changes', entityId: id, action: 'approve', oldValue: { status: 'disetujui_divisi' }, newValue: { status: 'disetujui' }, userId: user.id });
       if (change.jenis === 'rolling' && change.tanggalMulai <= today()) await applyRolling(tx, id);
+      if (change.jenis === 'perbantuan') await notePerbantuan(tx, change);
       const keterangan = change.jenis === 'rolling'
         ? `Disetujui HRD. Penempatan peserta berubah mulai ${longDate(change.tanggalMulai)}.`
         : 'Disetujui HRD. Peserta membantu divisi tujuan pada periode di atas; penempatan utamanya tidak berubah.';
@@ -190,14 +203,28 @@ export async function reject(id, alasan, user) {
   });
 }
 
-// Mengubah penempatan peserta untuk rolling yang disetujui; tercatat di audit log peserta beserta alasannya.
+// Perbantuan tidak mengubah penempatan, jadi satu-satunya jejaknya di PKL Berjalan adalah kolom Keterangan.
+async function notePerbantuan(tx, change) {
+  const p = await tx.participant.findUnique({ where: { id: change.participantId }, select: { keterangan: true } });
+  const line = `Perbantuan ke ${placeName(change.toDivision, change.toWorkshop)} ${shortDate(change.tanggalMulai)} sampai ${shortDate(change.tanggalSelesai)}`;
+  const keterangan = appendNote(p.keterangan, line);
+  await tx.participant.update({ where: { id: change.participantId }, data: { keterangan } });
+  await audit.log(tx, {
+    entity: 'participants', entityId: change.participantId, action: 'perbantuan', oldValue: { keterangan: p.keterangan }, newValue: { keterangan },
+    reason: `Perbantuan disetujui HRD (usulan #${change.id}): ${change.alasan}`,
+  });
+}
+
+// Mengubah penempatan peserta untuk rolling yang disetujui; tercatat di audit log peserta beserta alasannya, dan
+// penempatan asalnya dicatat di Keterangan.
 async function applyRolling(tx, id) {
-  const change = await tx.placementChange.findUnique({ where: { id }, include: { participant: true } });
+  const change = await tx.placementChange.findUnique({ where: { id }, include: { participant: true, fromDivision: true, fromWorkshop: true } });
   if (change.appliedAt || change.status !== 'disetujui' || change.jenis !== 'rolling') return false;
   // Peserta bisa berhenti di antara persetujuan dan tanggal efektif rolling.
   if (!ELIGIBLE.includes(change.participant.status)) return false;
-  const before = { divisionId: change.participant.divisionId, workshopId: change.participant.workshopId };
-  const after = { divisionId: change.toDivisionId, workshopId: change.toWorkshopId };
+  const line = `Rolling dari ${placeName(change.fromDivision, change.fromWorkshop)} mulai ${shortDate(toDateString(change.tanggalMulai))}`;
+  const before = { divisionId: change.participant.divisionId, workshopId: change.participant.workshopId, keterangan: change.participant.keterangan };
+  const after = { divisionId: change.toDivisionId, workshopId: change.toWorkshopId, keterangan: appendNote(change.participant.keterangan, line) };
   await tx.participant.update({ where: { id: change.participantId }, data: after });
   await tx.placementChange.update({ where: { id }, data: { appliedAt: new Date() } });
   await audit.log(tx, {

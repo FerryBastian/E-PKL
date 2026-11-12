@@ -260,7 +260,7 @@ describe('nurturing di Monitoring siswa', () => {
 
   it('tanpa riwayat menampilkan keterangan; respons untuk staf tidak memuat bagian ini', async () => {
     getStudentActivity.mockResolvedValue({ ...activity, nurturing: [] });
-    expect(section(await open()).text()).toContain('Belum ada nurturing untuk siswa ini.');
+    expect(section(await open()).text()).toContain('Belum ada hasil nurturing untuk siswa ini. Yang tampil di sini hanya nurturing yang sudah selesai');
     getStudentActivity.mockResolvedValue(activity);
     expect(section(await open()).exists()).toBe(false);
   });

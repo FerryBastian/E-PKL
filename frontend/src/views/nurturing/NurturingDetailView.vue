@@ -15,7 +15,7 @@ import StatusChip from '../../components/StatusChip.vue';
 import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { formatDate, formatDateLong, formatDateTime } from '../../lib/format';
-import { nurturingCategoryLabels, nurturingResultLabels } from '../../lib/status';
+import { nurturingCategoryLabels, nurturingResultLabels, violationSentence } from '../../lib/status';
 import { today } from '../../lib/today';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
@@ -98,10 +98,13 @@ const RESULTS = [
   { value: 'sp1', note: 'Surat peringatan pertama, diajukan di DBIS.' },
   { value: 'sp2', note: 'Surat peringatan kedua, diajukan di DBIS.' },
   { value: 'sp3', note: 'Surat peringatan ketiga, diajukan di DBIS.' },
-  { value: 'dikembalikan', note: 'Lanjutkan dengan Akhiri PKL di detail peserta untuk membuat suratnya.' },
+  { value: 'dikembalikan', note: 'PKL peserta langsung diakhiri dan draft surat pengembalian dibuat.' },
 ];
+// Hasil Dikembalikan langsung mengakhiri PKL (permintaan pengguna 2026-11-12). Surat pengembaliannya menyebut kategori
+// laporan ("pelanggaran kedisiplinan"), jadi tidak ada isian tambahan; dialog hanya memperingatkan.
 const completeDialog = ref(false);
 const result = reactive({ hasil: '', catatan: '', errors: {}, error: '', saving: false });
+const returning = computed(() => result.hasil === 'dikembalikan');
 function openComplete() {
   Object.assign(result, { hasil: '', catatan: '', errors: {}, error: '', saving: false });
   completeDialog.value = true;
@@ -109,8 +112,11 @@ function openComplete() {
 async function saveComplete() {
   Object.assign(result, { errors: {}, error: '', saving: true });
   try {
+    const ended = returning.value;
     page.value.data = await completeNurturing(n.value.id, { hasil: result.hasil || undefined, catatan: result.catatan });
-    toast.success('Hasil nurturing dicatat dan tampil di Monitoring siswa milik instansi.');
+    toast.success(ended && page.value.data.participant.status === 'dikembalikan'
+      ? `Hasil dicatat dan PKL ${page.value.data.participant.nama} diakhiri. Draft surat pengembalian ada di menu Surat.`
+      : 'Hasil nurturing dicatat dan tampil di Monitoring siswa milik instansi.');
     completeDialog.value = false;
   } catch (error) {
     if (error.details) result.errors = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
@@ -263,6 +269,9 @@ async function confirmCancel() {
           <template v-else-if="n.status === 'dijadwalkan'">
             {{ isStaff ? 'Setelah nurturing berlangsung, catat hasilnya. Hasil dan catatan tampil ke instansi di Monitoring siswa.' : 'Siswa sudah dipanggil HRD. Hasilnya tampil di sini setelah dicatat.' }}
           </template>
+          <template v-else-if="n.status === 'selesai' && n.hasil === 'dikembalikan' && n.participant.status === 'dikembalikan'">
+            Hasil sudah dicatat dan tampil ke instansi di Monitoring siswa. PKL peserta diakhiri dengan status Dikembalikan.
+          </template>
           <template v-else-if="n.status === 'selesai'">
             Hasil sudah dicatat dan tampil ke instansi di Monitoring siswa.
           </template>
@@ -270,6 +279,18 @@ async function confirmCancel() {
             Laporan dibatalkan: {{ n.cancelReason }}
           </template>
         </p>
+        <p
+          v-if="n.status === 'selesai' && n.hasil === 'dikembalikan' && isStaff && n.participant.status === 'dikembalikan'"
+          class="text-sm"
+        >
+          <RouterLink
+            :to="{ name: 'surat' }"
+            class="font-medium text-tautan underline underline-offset-2 hover:no-underline"
+          >
+            Periksa draft surat pengembalian di menu Surat
+          </RouterLink>
+        </p>
+        <!-- Peserta masih Aktif hanya bila susulan saat server menyala belum berjalan untuk hasil lama. -->
         <InlineAlert
           v-if="n.status === 'selesai' && n.hasil === 'dikembalikan' && isStaff && n.participant.status === 'aktif'"
           tone="info"
@@ -469,6 +490,12 @@ async function confirmCancel() {
             :described-by="field.describedBy"
           />
         </BaseField>
+        <InlineAlert
+          v-if="returning"
+          tone="warn"
+        >
+          Menyimpan hasil ini mengakhiri PKL {{ n.participant.nama }}: statusnya menjadi Dikembalikan dan draft surat pengembalian dibuat di menu Surat, dengan kalimat "{{ violationSentence(n.kategori) }}". Langkah ini tidak bisa dibatalkan.
+        </InlineAlert>
         <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
           <BaseButton
             variant="text"
@@ -478,10 +505,11 @@ async function confirmCancel() {
           </BaseButton>
           <BaseButton
             type="submit"
+            :variant="returning ? 'danger' : 'primary'"
             :loading="result.saving"
             loading-text="Menyimpan…"
           >
-            Simpan hasil
+            {{ returning ? 'Simpan dan akhiri PKL' : 'Simpan hasil' }}
           </BaseButton>
         </div>
       </form>

@@ -23,7 +23,7 @@ import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatDateTime, formatPeriod } from '../../lib/format';
-import { documentLabels, letterTypeLabels, nurturingCategoryLabels, nurturingResultLabels, ownerLabels, participantSteps, statusLabel } from '../../lib/status';
+import { documentLabels, letterTypeLabels, nurturingCategoryLabels, nurturingResultLabels, ownerLabels, participantSteps, statusLabel, violationSentence } from '../../lib/status';
 import { today } from '../../lib/today';
 import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
@@ -221,12 +221,13 @@ const nameOf = (field, value) => {
   if (/^tanggal/.test(field)) return formatDate(value);
   return String(value);
 };
-const actionLabels = { dbis: 'Status akun DBIS diubah', create: 'Peserta tercatat', data_diri: 'Peserta mengirim data diri', update: 'Data diri diubah HRD', update_penempatan: 'Penempatan atau tanggal diubah', status: 'Status diubah', import: 'Diimpor dari spreadsheet PKL' };
+const actionLabels = { dbis: 'Status akun DBIS diubah', create: 'Peserta tercatat', data_diri: 'Peserta mengirim data diri', update: 'Data diri diubah HRD', update_penempatan: 'Penempatan atau tanggal diubah', perbantuan: 'Perbantuan disetujui', status: 'Status diubah', import: 'Diimpor dari spreadsheet PKL' };
 // Perubahan ditulis "lama → baru". Nama kolom tidak ditulis ulang bila judulnya sudah menyebut (Status diubah, Status akun
 // DBIS diubah), supaya riwayat di kolom kanan tetap ringkas (permintaan pengguna 2026-11-12).
 const titledFields = { status: ['status'], dbis: ['dbisStatus'] };
 function describe(entry) {
-  const fields = Object.keys(entry.newValue ?? {}).filter((f) => fieldLabels[f] && entry.oldValue && f in entry.oldValue);
+  // Urutan mengikuti fieldLabels, bukan urutan kunci JSON dari database (jsonb mengurutkan kuncinya sendiri).
+  const fields = Object.keys(fieldLabels).filter((f) => entry.newValue && f in entry.newValue && entry.oldValue && f in entry.oldValue);
   const skipLabel = fields.length === 1 && titledFields[entry.action]?.includes(fields[0]);
   const changes = fields.map((f) => ({
     field: f, label: skipLabel ? '' : fieldLabels[f].charAt(0).toUpperCase() + fieldLabels[f].slice(1),
@@ -291,21 +292,31 @@ const extDialog = ref(false);
 // Akhiri PKL: tiga jenis pengembalian (masing-masing dengan suratnya sendiri, template klien) atau mengundurkan diri.
 const END_KINDS = [
   { value: 'ditarik_instansi', label: 'Dikembalikan, ditarik instansi', note: 'Surat pengembalian karena penarikan oleh instansi.', reason: 'Alasan', hint: 'Dicatat di audit log, tidak ditulis di surat.' },
-  { value: 'pelanggaran', label: 'Dikembalikan karena pelanggaran', note: 'Surat pengembalian karena pelanggaran absensi.', reason: 'Pelanggaran', hint: 'Dicatat di audit log, tidak ditulis di surat.' },
-  { value: 'dikeluarkan', label: 'Dikeluarkan dari PKL', note: 'Surat pemberhentian siswa PKL.', reason: 'Kategori pelanggaran', hint: 'Ditulis di surat untuk instansi.' },
+  { value: 'pelanggaran', label: 'Dikembalikan karena pelanggaran', note: 'Surat pengembalian yang menyebut jenis pelanggarannya.', reason: 'Pelanggaran', hint: 'Dicatat di audit log, tidak ditulis di surat.' },
+  { value: 'dikeluarkan', label: 'Dikeluarkan dari PKL', note: 'Surat pemberhentian siswa PKL.', reason: 'Pelanggaran yang ditulis di surat', hint: 'Ditulis di kolom Kategori Pelanggaran pada surat untuk instansi.' },
   { value: 'mengundurkan_diri', label: 'Mengundurkan diri', note: 'Tanpa surat.', reason: 'Alasan', hint: 'Dicatat di audit log.' },
 ];
+// Kategori pelanggaran (2026-11-12) menentukan kalimat surat: "pelanggaran kedisiplinan" di surat pengembalian, dan
+// paragraf catatan absensi di surat pemberhentian hanya untuk kategori absensi.
+const CATEGORY_KINDS = ['pelanggaran', 'dikeluarkan'];
+const categoryOptions = Object.entries(nurturingCategoryLabels).map(([value, label]) => ({ value, label }));
 const endDialog = ref(false);
-const ending = reactive({ kind: '', alasan: '', saving: false, error: '', kindError: '', fieldError: '' });
+const ending = reactive({ kind: '', kategori: '', alasan: '', saving: false, error: '', kindError: '', fieldError: '', kategoriError: '' });
 const endKind = computed(() => END_KINDS.find((k) => k.value === ending.kind));
+const needsCategory = computed(() => CATEGORY_KINDS.includes(ending.kind));
+const categoryHint = computed(() => {
+  if (ending.kind === 'pelanggaran') return ending.kategori ? `Ditulis di surat: "${violationSentence(ending.kategori)}".` : 'Menentukan jenis pelanggaran yang ditulis di surat.';
+  return 'Paragraf catatan absensi di surat hanya tercetak untuk kategori Absensi.';
+});
 function openEnd() {
-  Object.assign(ending, { kind: '', alasan: '', saving: false, error: '', kindError: '', fieldError: '' });
+  Object.assign(ending, { kind: '', kategori: '', alasan: '', saving: false, error: '', kindError: '', fieldError: '', kategoriError: '' });
   endDialog.value = true;
 }
 async function saveEnd() {
   ending.error = '';
   ending.kindError = '';
   ending.fieldError = '';
+  ending.kategoriError = '';
   if (!ending.kind) {
     ending.kindError = 'Pilih cara PKL berakhir.';
     return;
@@ -313,13 +324,19 @@ async function saveEnd() {
   ending.saving = true;
   const resigned = ending.kind === 'mengundurkan_diri';
   try {
-    const body = resigned ? { status: 'mengundurkan_diri', alasan: ending.alasan } : { status: 'dikembalikan', jenis: ending.kind, alasan: ending.alasan };
+    const body = resigned ? { status: 'mengundurkan_diri', alasan: ending.alasan } : {
+      status: 'dikembalikan', jenis: ending.kind, alasan: ending.alasan, ...(needsCategory.value && ending.kategori ? { kategori: ending.kategori } : {}),
+    };
     await refresh(await participantsApi.endParticipation(id.value, body));
     await loadLetters();
     toast.success(resigned ? 'Peserta dicatat mengundurkan diri.' : 'PKL peserta diakhiri. Periksa suratnya lalu kirim.');
     endDialog.value = false;
   } catch (error) {
-    if (error.details) ending.fieldError = error.details.find((d) => d.field === 'alasan')?.message ?? error.details[0].message;
+    if (error.details) {
+      // Galat field kategori ditampilkan di isian Jenis pelanggaran.
+      ending.kategoriError = error.details.find((d) => d.field === 'kategori')?.message ?? '';
+      ending.fieldError = error.details.find((d) => d.field === 'alasan')?.message ?? (ending.kategoriError ? '' : error.details[0].message);
+    }
     else ending.error = error.message;
   } finally {
     ending.saving = false;
@@ -1262,6 +1279,22 @@ async function saveEnd() {
             <span>{{ ending.kindError }}</span>
           </p>
         </fieldset>
+        <BaseField
+          v-if="needsCategory"
+          v-slot="field"
+          label="Jenis pelanggaran"
+          :hint="categoryHint"
+          :error="ending.kategoriError"
+        >
+          <SelectInput
+            :id="field.id"
+            v-model="ending.kategori"
+            :options="categoryOptions"
+            placeholder="Pilih jenis pelanggaran"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
         <BaseField
           v-slot="field"
           :label="endKind?.reason ?? 'Alasan'"

@@ -58,21 +58,21 @@ describe('asal surat', () => {
     ]);
   });
 
-  // Asal surat berupa dropdown di toolbar (dirender juga di panel Filter untuk HP); yang pertama milik layar lebar.
-  const originSelect = (wrapper) => wrapper.findAll('select').find((sel) => sel.findAll('option').some((o) => o.text().startsWith('Semua asal surat')));
+  // Jenis surat berupa deretan tombol pilih yang selalu terlihat (2026-11-12), menggantikan dropdown asal surat.
+  const chips = (wrapper) => wrapper.findAll('[aria-label="Saring menurut jenis surat"] button');
 
-  it('filter asal menampilkan jumlah per asal dan totalnya', async () => {
-    const options = originSelect(await open()).findAll('option').map((o) => o.text());
-    expect(options).toEqual(['Semua asal surat (24)', 'Pendaftaran (17)', 'Perpanjangan (1)', 'Pengembalian (ditarik) (1)', 'Pengembalian (pelanggaran) (0)', 'Pemberhentian (0)', 'Detail peserta (3)', 'Permohonan HRD (2)']);
-  });
-
-  it('memilih asal menyaring menurut jenis surat', async () => {
+  it('tombol jenis surat menampilkan jumlah per jenis dan totalnya; Semua jenis aktif tanpa saringan', async () => {
     const wrapper = await open();
-    await originSelect(wrapper).setValue('balasan');
-    expect(push.mock.calls.at(-1)[0].query).toMatchObject({ jenis: 'balasan' });
+    expect(chips(wrapper).map((b) => b.text().replace(/\s+/g, ' '))).toEqual([
+      'Semua jenis 24', 'Balasan 17', 'Perpanjangan 1', 'Pengembalian 1', 'Pengembalian (pelanggaran) 0', 'Pemberhentian 0', 'Keterangan PKL 3', 'Permohonan 2',
+    ]);
+    expect(chips(wrapper)[0].attributes('aria-pressed')).toBe('true');
+    expect(wrapper.findAll('select').some((sel) => sel.text().includes('Semua asal surat'))).toBe(false);
   });
 
-  it('dropdown jenis surat tidak lagi tampil, karena isinya sama dengan filter asal', async () => {
-    expect((await open()).text()).not.toContain('Jenis surat');
+  it('menekan jenis surat menyaring daftar', async () => {
+    const wrapper = await open();
+    await chips(wrapper).find((b) => b.text().startsWith('Balasan')).trigger('click');
+    expect(push.mock.calls.at(-1)[0].query).toMatchObject({ jenis: 'balasan' });
   });
 });

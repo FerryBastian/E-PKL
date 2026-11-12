@@ -701,7 +701,8 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
       </div>
     </template>
 
-    <!-- Riwayat nurturing yang sudah selesai (review klien butir 6). Hanya ada di respons untuk instansi. -->
+    <!-- Riwayat nurturing yang sudah selesai (review klien butir 6). Hanya ada di respons untuk instansi. Panggilan yang masih
+         dijadwalkan sengaja tidak tampil (keputusan pengguna 2026-11-12); kalimat kosongnya menyebut batasan ini. -->
     <section
       v-if="data.nurturing"
       aria-labelledby="judul-nurturing"
@@ -717,7 +718,7 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
         v-if="!data.nurturing.length"
         class="px-4 py-4 text-base text-teks-lembut md:px-6"
       >
-        Belum ada nurturing untuk siswa ini. Bila HRD memanggil siswa untuk pembinaan, hasilnya tampil di sini.
+        Belum ada hasil nurturing untuk siswa ini. Yang tampil di sini hanya nurturing yang sudah selesai: tanggal panggilan, kategori, hasil, dan catatan HRD.
       </p>
       <ul
         v-else

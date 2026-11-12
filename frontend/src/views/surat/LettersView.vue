@@ -19,25 +19,24 @@ import SelectionBar from '../../components/SelectionBar.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
+import { chipGroup, chipItem } from '../../components/button-classes';
 import { formatDate } from '../../lib/format';
 import { letterOrigins, letterTypeLabels } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 
 const toast = useToastStore();
 const statusOptions = [{ value: 'draft', label: 'Draft' }, { value: 'disetujui', label: 'Disetujui' }, { value: 'terkirim', label: 'Terkirim' }];
-const originOptions = Object.entries(letterOrigins).map(([value, { label }]) => ({ value, label }));
-// Asal surat sebagai dropdown di toolbar (satu deret tab hanya untuk status; GitLab Pajamas), jumlah per asal di labelnya.
-const originSelect = computed(() => {
+// Jenis surat sebagai deretan tombol pilih yang selalu terlihat (permintaan pengguna 2026-11-12, menggantikan dropdown
+// asal surat): setiap surat jelas masuk kelompok mana dan bisa disaring sekali klik. Label sama dengan judul baris surat,
+// urutan mengikuti alur (letterOrigins); tab di atasnya tetap untuk status.
+const typeChips = computed(() => {
   const counts = list.value.meta?.typeCounts ?? {};
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
   return [
-    { value: '', label: `Semua asal surat (${total})` },
-    ...originOptions.map((o) => ({ value: o.value, label: `${o.label} (${counts[o.value] ?? 0})` })),
+    { value: '', label: 'Semua jenis', count: total },
+    ...Object.keys(letterOrigins).map((value) => ({ value, label: letterTypeLabels[value], count: counts[value] ?? 0 })),
   ];
 });
-const activeFilters = computed(() => (filters.value.type
-  ? [{ key: 'type', label: `Asal: ${originOptions.find((o) => o.value === filters.value.type)?.label ?? filters.value.type}` }]
-  : []));
 const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ type, status, search, page, limit }) => listLetters({ type, status, search, page, limit, sort: 'antrean' }),
   { params: { type: 'jenis', status: 'status', search: 'cari' } },
@@ -163,29 +162,30 @@ const files = useFilePreviewStore();
       <ListToolbar
         :search="filters.search"
         search-label="Cari nomor, peserta, atau sekolah"
-        :active="activeFilters"
-        :inline-keys="['type']"
         :total="list.state === 'ready' ? list.total : null"
         noun="surat"
         @update:search="apply({ search: $event })"
-        @remove="apply({ type: '' })"
-        @clear="apply({ type: '' })"
+      />
+      <div
+        role="group"
+        aria-label="Saring menurut jenis surat"
+        :class="[chipGroup, 'border-b border-garis px-4 py-3 md:flex-wrap md:px-6']"
       >
-        <template #inline>
-          <BaseField
-            v-slot="field"
-            label="Asal surat"
-            hide-label
-          >
-            <SelectInput
-              :id="field.id"
-              :model-value="filters.type"
-              :options="originSelect"
-              @update:model-value="apply({ type: $event })"
-            />
-          </BaseField>
-        </template>
-      </ListToolbar>
+        <button
+          v-for="c in typeChips"
+          :key="c.value || 'semua'"
+          type="button"
+          :class="chipItem((filters.type ?? '') === c.value)"
+          :aria-pressed="(filters.type ?? '') === c.value ? 'true' : 'false'"
+          @click="apply({ type: c.value })"
+        >
+          {{ c.label }}
+          <span
+            v-if="list.meta"
+            class="tabular-nums"
+          >{{ c.count }}</span>
+        </button>
+      </div>
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"

@@ -275,7 +275,9 @@ describe('surat lanjutan dan akhiri PKL', () => {
     expect((await end(a, { status: 'dikembalikan', jenis: 'pelanggaran' })).status).toBe(400);
     const noKind = await end(a, { status: 'dikembalikan', alasan: 'Melanggar tata tertib berulang.' });
     expect(noKind.body.error.details[0].field).toBe('jenis');
-    expect((await end(a, { status: 'dikembalikan', jenis: 'pelanggaran', alasan: 'Melanggar tata tertib berulang.' })).body.data.status).toBe('dikembalikan');
+    const noCategory = await end(a, { status: 'dikembalikan', jenis: 'pelanggaran', alasan: 'Melanggar tata tertib berulang.' });
+    expect(noCategory.body.error.details[0].field).toBe('kategori');
+    expect((await end(a, { status: 'dikembalikan', jenis: 'pelanggaran', kategori: 'kedisiplinan', alasan: 'Melanggar tata tertib berulang.' })).body.data.status).toBe('dikembalikan');
     expect((await prisma.letter.findFirst({ where: { participantId: a.id } }))).toMatchObject({ type: 'pengembalian_pelanggaran', status: 'draft' });
     expect((await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: a.id, action: 'status' } })).reason).toBe('Melanggar tata tertib berulang.');
     expect((await end(a, { status: 'mengundurkan_diri', alasan: 'x' })).status).toBe(409);
@@ -289,7 +291,7 @@ describe('surat lanjutan dan akhiri PKL', () => {
     const ditarik = await ctx.participant({ masuk: addDays(T, -10), selesai: addDays(T, 30) });
     const keluar = await ctx.participant({ masuk: addDays(T, -10), selesai: addDays(T, 30) });
     await end(ditarik, { status: 'dikembalikan', jenis: 'ditarik_instansi', alasan: 'Ditarik sekolah untuk ujian.' });
-    await end(keluar, { status: 'dikembalikan', jenis: 'dikeluarkan', alasan: 'Tidak hadir dua minggu tanpa keterangan.' });
+    await end(keluar, { status: 'dikembalikan', jenis: 'dikeluarkan', kategori: 'absensi', alasan: 'Tidak hadir dua minggu tanpa keterangan.' });
     expect((await prisma.letter.findFirst({ where: { participantId: ditarik.id } })).type).toBe('pengembalian');
     const letter = await prisma.letter.findFirst({ where: { participantId: keluar.id } });
     expect(letter).toMatchObject({ type: 'pemberhentian', status: 'draft' });
@@ -297,7 +299,7 @@ describe('surat lanjutan dan akhiri PKL', () => {
     expect((await prisma.letter.findFirst({ where: { participantId: ditarik.id } })).nomor).toMatch(/^15\.001\/DTECH-HR\//);
     expect(letter.nomor).toMatch(/^15\.002\/DTECH-HR\//);
     const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: keluar.id, action: 'status' } });
-    expect(log.newValue).toEqual({ status: 'dikembalikan', jenis: 'dikeluarkan' });
+    expect(log.newValue).toEqual({ status: 'dikembalikan', jenis: 'dikeluarkan', kategori: 'absensi' });
   });
 
   it('nomor surat mengikuti format DTECH per jenis; jenis dengan format sama berbagi urutan', async () => {

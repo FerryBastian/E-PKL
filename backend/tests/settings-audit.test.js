@@ -82,6 +82,17 @@ describe('template surat ditanam di kode (template klien)', () => {
     expect(tableOf('pengembalian_pelanggaran').columns).toEqual(['NO', 'NAMA', 'DIVISI']);
     expect(text(letterTemplates.pengembalian_pelanggaran.body({ ...d, peserta }))).toContain('mengenai pelanggaran absensi yang dilakukan oleh siswa');
     expect(tableOf('pemberhentian')).toMatchObject({ columns: ['NO', 'Nama', 'Kategori Pelanggaran'], rows: [['1', 'Andi', 'Tidak hadir dua minggu tanpa keterangan.']] });
+    // Kategori pelanggaran (2026-11-12): kata di kalimat pengembalian dan paragraf absensi pemberhentian mengikuti kategori.
+    const kalimat = (kategori) => text(letterTemplates.pengembalian_pelanggaran.body({ ...d, peserta, kategori }));
+    expect(kalimat('kedisiplinan')).toContain('mengenai pelanggaran kedisiplinan yang dilakukan oleh siswa');
+    expect(kalimat('sikap_etika')).toContain('mengenai pelanggaran sikap dan etika yang dilakukan');
+    expect(kalimat('lainnya')).toContain('mengenai pelanggaran yang dilakukan oleh siswa');
+    expect(kalimat('absensi')).toContain('mengenai pelanggaran absensi yang dilakukan');
+    const henti = (kategori) => text(letterTemplates.pemberhentian.body({ ...d, peserta, kategori }));
+    expect(henti('absensi')).toContain('Berdasarkan catatan absensi yang ada');
+    expect(henti(undefined)).toContain('Berdasarkan catatan absensi yang ada');
+    expect(henti('k3')).not.toContain('catatan absensi');
+    expect(henti('k3')).toContain('kepatuhan siswa selama menjalani kegiatan PKL.');
     const ditarik = text(letterTemplates.pengembalian.body({ ...d, peserta }));
     expect(ditarik).toContain('mengenai Dilakukan penarikan oleh SMK Contoh dalam kegiatan Praktik Kerja Lapangan di PT DTECH INOVASI INDONESIA, atas nama: :');
     expect(ditarik).toContain('Praktek Kerja Lapangan di PT DTECH INOVASI INDONESIA terhitung sejak tanggal 9 November 2026.');

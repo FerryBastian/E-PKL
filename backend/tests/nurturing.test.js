@@ -160,6 +160,45 @@ describe('nurturing (review klien butir 6)', () => {
     expect((await api().get('/api/v1/nurturings').set(auth(ctx.pemohon.token))).status).toBe(403);
   });
 
+  it('hasil Dikembalikan langsung mengakhiri PKL dan membuat draft surat pengembalian sesuai kategori laporan', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant({ nama: 'Dodi' });
+    const { id } = (await report(ctx, ctx.divisi.token, { ...laporan, kategori: 'kedisiplinan', participantId: p.id })).body.data;
+    await act(ctx, id, 'schedule', jadwal);
+    const done = await act(ctx, id, 'complete', { hasil: 'dikembalikan', catatan: 'Dikembalikan ke sekolah.' });
+    expect(done.status).toBe(200);
+    expect(done.body.data).toMatchObject({ status: 'selesai', hasil: 'dikembalikan', participant: { status: 'dikembalikan' } });
+    const letter = await prisma.letter.findFirst({ where: { participantId: p.id } });
+    expect(letter).toMatchObject({ type: 'pengembalian_pelanggaran', status: 'draft' });
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: p.id, action: 'status' } });
+    expect(log).toMatchObject({ newValue: { status: 'dikembalikan', jenis: 'pelanggaran', kategori: 'kedisiplinan' }, reason: 'Dikembalikan ke sekolah.' });
+  });
+
+  it('hasil lain tidak mengubah status; Dikembalikan lama diakhiri saat server menyala', async () => {
+    const ctx = await setup();
+    const { endReturnedParticipants } = await import('../src/modules/nurturings/nurturings.service.js');
+    const a = await ctx.participant({ nama: 'Eka' });
+    const b = await ctx.participant({ nama: 'Fani' });
+    const mundur = await ctx.participant({ nama: 'Gita' });
+    const ids = [];
+    for (const p of [a, b, mundur]) {
+      const { id } = (await report(ctx, ctx.divisi.token, { ...laporan, participantId: p.id })).body.data;
+      await act(ctx, id, 'schedule', jadwal);
+      ids.push(id);
+    }
+    await act(ctx, ids[0], 'complete', { hasil: 'sp1', catatan: 'SP 1 diajukan di DBIS.' });
+    expect((await prisma.participant.findUnique({ where: { id: a.id } })).status).toBe('aktif');
+    // Data lama: hasil Dikembalikan tercatat tanpa mengakhiri PKL.
+    for (const id of ids.slice(1)) await prisma.nurturing.update({ where: { id }, data: { status: 'selesai', hasil: 'dikembalikan', catatan: 'Dikembalikan karena absensi.', completedAt: new Date() } });
+    await prisma.participant.update({ where: { id: mundur.id }, data: { status: 'mengundurkan_diri' } });
+    expect(await endReturnedParticipants()).toEqual({ ended: 1 });
+    expect((await prisma.participant.findUnique({ where: { id: b.id } })).status).toBe('dikembalikan');
+    expect((await prisma.participant.findUnique({ where: { id: mundur.id } })).status).toBe('mengundurkan_diri');
+    expect(await prisma.letter.findFirst({ where: { participantId: b.id } })).toMatchObject({ type: 'pengembalian_pelanggaran', status: 'draft' });
+    expect((await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: b.id, action: 'status' } })).reason).toBe('Dikembalikan karena absensi.');
+    expect(await endReturnedParticipants()).toEqual({ ended: 0 });
+  });
+
   it('instansi melihat nurturing yang selesai di Monitoring siswa, tanpa kronologi', async () => {
     const ctx = await setup();
     const p = await ctx.participant({ nama: 'Cici' });

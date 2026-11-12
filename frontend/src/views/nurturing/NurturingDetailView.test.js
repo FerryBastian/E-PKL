@@ -90,7 +90,30 @@ describe('detail nurturing', () => {
     expect(wrapper.text()).toContain('SP 1');
   });
 
-  it('hasil Dikembalikan mengarahkan HRD ke Akhiri PKL selama peserta masih Aktif', async () => {
+  it('hasil Dikembalikan memperingatkan bahwa PKL diakhiri dengan kalimat surat sesuai kategori, lalu menyimpan', async () => {
+    getNurturing.mockResolvedValue(nurturing({ status: 'dijadwalkan', kategori: 'kedisiplinan', tanggal: '2026-11-12', waktu: '09:00', lokasi: 'Ruang HRD', kontakHrd: 'Bu Ani' }));
+    const wrapper = await open('hrd');
+    await wrapper.findAll('button').find((b) => b.text() === 'Catat hasil').trigger('click');
+    const form = wrapper.findAll('dialog form').find((f) => f.text().includes('Catatan untuk instansi'));
+    expect(form.text()).not.toContain('Menyimpan hasil ini mengakhiri PKL');
+    await form.find('input[value="dikembalikan"]').setValue(true);
+    expect(form.text()).toContain('Menyimpan hasil ini mengakhiri PKL Andi');
+    expect(form.text()).toContain('"mengenai pelanggaran kedisiplinan yang dilakukan oleh siswa"');
+    expect(form.findAll('textarea')).toHaveLength(1);
+    await form.find('textarea').setValue('Dikembalikan ke sekolah.');
+    expect(form.find('button[type="submit"]').text()).toBe('Simpan dan akhiri PKL');
+
+    completeNurturing.mockResolvedValueOnce(nurturing({
+      status: 'selesai', kategori: 'kedisiplinan', hasil: 'dikembalikan', catatan: 'Dikembalikan ke sekolah.', participant: { ...nurturing().participant, status: 'dikembalikan' },
+    }));
+    await form.trigger('submit');
+    await flushPromises();
+    expect(completeNurturing).toHaveBeenLastCalledWith(5, { hasil: 'dikembalikan', catatan: 'Dikembalikan ke sekolah.' });
+    expect(wrapper.text()).toContain('PKL peserta diakhiri dengan status Dikembalikan.');
+    expect(wrapper.text()).toContain('Periksa draft surat pengembalian di menu Surat');
+  });
+
+  it('hasil Dikembalikan lama yang pesertanya masih Aktif tetap mengarahkan HRD ke Akhiri PKL', async () => {
     getNurturing.mockResolvedValue(nurturing({ status: 'selesai', hasil: 'dikembalikan', catatan: 'Pelanggaran berulang.', tanggal: '2026-11-12', waktu: '09:00', lokasi: 'Ruang HRD', kontakHrd: 'Bu Ani', completer: { name: 'HRD' }, completedAt: '2026-11-12T03:00:00.000Z' }));
     const wrapper = await open('hrd');
     expect(wrapper.text()).toContain('lalu pilih Akhiri PKL');

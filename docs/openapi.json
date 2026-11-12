@@ -9354,6 +9354,16 @@
                       "dikeluarkan"
                     ]
                   },
+                  "kategori": {
+                    "type": "string",
+                    "enum": [
+                      "absensi",
+                      "kedisiplinan",
+                      "sikap_etika",
+                      "k3",
+                      "lainnya"
+                    ]
+                  },
                   "alasan": {
                     "type": "string",
                     "minLength": 1,

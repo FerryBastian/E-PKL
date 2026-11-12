@@ -499,26 +499,32 @@ const END_LETTERS = { ditarik_instansi: 'pengembalian', pelanggaran: 'pengembali
 
 // Mengakhiri PKL sebelum waktunya (A8): Dikembalikan ke sekolah atau Mengundurkan Diri, alasan wajib.
 // Dikembalikan membuat surat (pengembalian atau pemberhentian, sesuai `jenis`) berstatus draft untuk diperiksa HRD.
-export async function endParticipation(id, { status, jenis, alasan }, user) {
-  await prisma.$transaction(async (tx) => {
-    const participant = await getScoped(id, user, tx);
-    if (TRANSITIONS[participant.status]?.[status] !== 'hrd') {
-      throw new AppError('Peserta yang sudah selesai atau sudah diakhiri tidak bisa diubah lagi.', 409, 'INVALID_TRANSITION');
-    }
-    const { count } = await repository.updateStatusIf(id, participant.status, { status }, tx);
-    if (!count) throw new AppError('Status peserta baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
-    await audit.log(tx, {
-      entity: 'participants', entityId: id, action: 'status', oldValue: { status: participant.status }, newValue: { status, ...(jenis ? { jenis } : {}) }, reason: alasan, userId: user.id,
-    });
-    if (status === 'dikembalikan') {
-      await letters.generate(tx, {
-        type: END_LETTERS[jenis], status: 'draft', schoolId: participant.schoolId, participantId: id, createdBy: user.id, jurusan: participant.major?.name ?? null,
-        data: { peserta: [{ nama: participant.nama, divisi: participant.division.name, pelanggaran: alasan }], sejak: letters.letterDate(today()) },
-      });
-    }
-  });
+export async function endParticipation(id, { status, jenis, kategori, alasan }, user) {
+  await prisma.$transaction(async (tx) => endInTx(tx, await getScoped(id, user, tx), { status, jenis, kategori, alasan }, user.id));
   return get(id, user);
 }
+
+// Bagian Akhiri PKL di dalam transaksi pemanggil; dipakai juga oleh hasil nurturing Dikembalikan (2026-11-12).
+// `participant` dari repository.findById (memuat jurusan dan divisi untuk surat).
+export async function endInTx(tx, participant, { status, jenis, kategori, alasan }, userId) {
+  const id = participant.id;
+  if (TRANSITIONS[participant.status]?.[status] !== 'hrd') {
+    throw new AppError('Peserta yang sudah selesai atau sudah diakhiri tidak bisa diubah lagi.', 409, 'INVALID_TRANSITION');
+  }
+  const { count } = await repository.updateStatusIf(id, participant.status, { status }, tx);
+  if (!count) throw new AppError('Status peserta baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
+  await audit.log(tx, {
+    entity: 'participants', entityId: id, action: 'status', oldValue: { status: participant.status }, newValue: { status, ...(jenis ? { jenis } : {}), ...(kategori ? { kategori } : {}) }, reason: alasan, userId,
+  });
+  if (status === 'dikembalikan') {
+    await letters.generate(tx, {
+      type: END_LETTERS[jenis], status: 'draft', schoolId: participant.schoolId, participantId: id, createdBy: userId, jurusan: participant.major?.name ?? null,
+      data: { peserta: [{ nama: participant.nama, divisi: participant.division.name, pelanggaran: alasan }], kategori, sejak: letters.letterDate(today()) },
+    });
+  }
+}
+// Bisa diakhiri HRD (belum selesai, mundur, atau dikembalikan).
+export const canEnd = (status) => TRANSITIONS[status]?.dikembalikan === 'hrd';
 
 // Surat pernyataan PKL (review klien butir 7): PDF terisi data siswa untuk ditandatangani di atas materai bersama
 // orang tua/wali dan guru pembimbing, lalu scan-nya diunggah sebagai dokumen `surat_pernyataan`.
