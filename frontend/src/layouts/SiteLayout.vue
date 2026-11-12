@@ -2,10 +2,14 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import Catalog from '@carbon/icons/es/catalog/20';
+import Email from '@carbon/icons/es/email/16';
 import Flow from '@carbon/icons/es/flow/20';
 import Help from '@carbon/icons/es/help/20';
 import Home from '@carbon/icons/es/home/20';
 import Login from '@carbon/icons/es/login/20';
+import Phone from '@carbon/icons/es/phone/16';
+import { getHrdContact } from '../api/public';
+import AppIcon from '../components/AppIcon';
 import BrandLogo from '../components/BrandLogo.vue';
 import MobileTabBar from '../components/MobileTabBar.vue';
 import ThemeToggle from '../components/ThemeToggle.vue';
@@ -113,7 +117,19 @@ const tabs = computed(() => {
   ];
 });
 
+// Kontak HRD di kaki halaman (2026-11-12). Gagal dimuat berarti kaki halaman tampil tanpa kontak.
+const contact = ref(null);
+const telOf = (phone) => phone.replace(/[^\d+]/g, '');
+async function loadContact() {
+  try {
+    contact.value = await getHrdContact();
+  } catch {
+    contact.value = null;
+  }
+}
+
 onMounted(() => {
+  loadContact();
   document.addEventListener('keydown', onKeydown);
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('wheel', onWheel, { passive: true });
@@ -236,18 +252,28 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
       <slot />
     </main>
 
+    <!-- Kaki halaman (2026-11-12): kontak HRD dan catatan biaya untuk semua lebar. Di HP daftar tautan disembunyikan
+         karena sudah ada di bilah bawah dan menu, dan logo dibuat lebih kecil tanpa tagline. -->
     <footer class="on-nav bg-nav text-nav-teks">
-      <div class="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-10 pb-[calc(2.5rem+var(--bilah-bawah))] md:grid-cols-[1.4fr_1fr_1fr] md:px-6 lg:px-8">
-        <div class="max-md:col-span-2">
+      <div class="mx-auto grid max-w-6xl gap-6 px-4 py-8 pb-[calc(2rem+var(--bilah-bawah))] md:grid-cols-[1.3fr_1fr_1fr_1.3fr] md:gap-8 md:px-6 md:py-10 lg:px-8">
+        <div>
           <BrandLogo
             tagline
             height-class="h-9"
+            class="max-md:hidden"
           />
-          <p class="mt-5 max-w-sm text-sm text-nav-lembut">
+          <BrandLogo
+            height-class="h-7"
+            class="md:hidden"
+          />
+          <p class="mt-3 max-w-sm text-sm text-nav-lembut md:mt-5">
             Sistem pendaftaran dan administrasi Praktik Kerja Lapangan untuk siswa SMK/SMA dan mahasiswa.
           </p>
         </div>
-        <nav aria-label="Halaman ini">
+        <nav
+          aria-label="Halaman ini"
+          class="max-md:hidden"
+        >
           <p class="mb-2 text-sm font-semibold text-white">
             Informasi
           </p>
@@ -255,18 +281,20 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
             <li
               v-for="s in sections.slice(0, 4)"
               :key="s.hash"
-              :class="s.hideOnPhone ? 'max-md:hidden' : ''"
             >
               <RouterLink
                 :to="sectionLink(s.hash)"
-                class="inline-flex min-h-11 items-center underline-offset-2 hover:underline md:min-h-8"
+                class="inline-flex min-h-8 items-center underline-offset-2 hover:underline"
               >
                 {{ s.label }}
               </RouterLink>
             </li>
           </ul>
         </nav>
-        <nav aria-label="Akun">
+        <nav
+          aria-label="Akun"
+          class="max-md:hidden"
+        >
           <p class="mb-2 text-sm font-semibold text-white">
             Akun
           </p>
@@ -274,7 +302,7 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
             <li>
               <RouterLink
                 :to="{ name: 'masuk' }"
-                class="inline-flex min-h-11 items-center underline-offset-2 hover:underline md:min-h-8"
+                class="inline-flex min-h-8 items-center underline-offset-2 hover:underline"
               >
                 Masuk
               </RouterLink>
@@ -282,13 +310,51 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
             <li>
               <RouterLink
                 :to="{ name: 'lupa-kata-sandi' }"
-                class="inline-flex min-h-11 items-center underline-offset-2 hover:underline md:min-h-8"
+                class="inline-flex min-h-8 items-center underline-offset-2 hover:underline"
               >
                 Lupa kata sandi
               </RouterLink>
             </li>
           </ul>
         </nav>
+        <section
+          v-if="contact"
+          aria-labelledby="judul-kontak-hrd"
+        >
+          <h2
+            id="judul-kontak-hrd"
+            class="mb-2 text-sm font-semibold text-white"
+          >
+            Hubungi HRD
+          </h2>
+          <ul class="grid gap-1 text-sm">
+            <li v-if="contact.email">
+              <a
+                :href="`mailto:${contact.email}`"
+                class="inline-flex min-h-11 items-center gap-2.5 break-all underline-offset-2 hover:underline md:min-h-8"
+              >
+                <AppIcon
+                  :icon="Email"
+                  class="text-nav-lembut"
+                />{{ contact.email }}
+              </a>
+            </li>
+            <li v-if="contact.phone">
+              <a
+                :href="`tel:${telOf(contact.phone)}`"
+                class="inline-flex min-h-11 items-center gap-2.5 tabular-nums underline-offset-2 hover:underline md:min-h-8"
+              >
+                <AppIcon
+                  :icon="Phone"
+                  class="text-nav-lembut"
+                />{{ contact.phone }}
+              </a>
+            </li>
+          </ul>
+        </section>
+        <p class="border-t border-nav-panel pt-4 text-sm text-nav-lembut md:col-span-4 md:pt-6">
+          Pendaftaran PKL tidak dipungut biaya apa pun.
+        </p>
       </div>
     </footer>
 

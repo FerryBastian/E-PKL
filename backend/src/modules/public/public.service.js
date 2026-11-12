@@ -70,9 +70,13 @@ export async function getQuota(id) {
   }
   const filled = await countFilled([id]);
   if ((filled.get(id) ?? 0) >= request.jumlah) throw new AppError('Kuota ini sudah terpenuhi.', 404, 'NOT_FOUND');
-  // Kontak HRD untuk pertanyaan sebelum mendaftar (pengaturan hrd_contact), hanya di detail.
+  return { ...toPublic(request, filled, await companiesById()), kontakHrd: await hrdContact() };
+}
+
+// Kontak HRD untuk pertanyaan sebelum mendaftar (pengaturan hrd_contact): di detail lowongan dan kaki halaman publik.
+export async function hrdContact() {
   const contact = await settings.get('hrd_contact');
-  return { ...toPublic(request, filled, await companiesById()), kontakHrd: contact?.email || contact?.phone ? contact : null };
+  return contact?.email || contact?.phone ? { email: contact.email || null, phone: contact.phone || null } : null;
 }
 
 // Pilihan filter portal: hanya divisi dan jurusan yang sedang punya kuota dibuka. Nama divisi bisa sama di dua perusahaan,

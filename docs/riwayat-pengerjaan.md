@@ -30,6 +30,23 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-12: Kaki halaman publik berisi kontak HRD, lebih ringkas di HP
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: kaki halaman publik di HP terlalu besar; diisi kontak dan saran lain yang berguna.
+
+**Perubahan:**
+
+- `backend/src/modules/public/public.service.js`, `public.routes.js`: `GET /public/contact` (tanpa login) mengembalikan kontak HRD dari pengaturan `hrd_contact`; detail lowongan memakai fungsi yang sama (`hrdContact`).
+- `frontend/src/api/public.js`: `getHrdContact`.
+- `frontend/src/layouts/SiteLayout.vue`: kaki halaman berisi kolom Hubungi HRD (email dan telepon yang bisa diketuk) dan baris catatan "Pendaftaran PKL tidak dipungut biaya apa pun." Di bawah 768px daftar Informasi dan Akun disembunyikan (sudah ada di bilah bawah dan menu) dan logo lebih kecil tanpa tagline. Mulai 768px empat kolom.
+- Test: `requests.test.js` (`/public/contact`), `openapi.test.js` (endpoint publik baru). `docs/openapi.json`, `docs/api.md`, `docs/DESIGN.md`.
+
+**Verifikasi:** backend test terkait lulus (`requests`, `openapi`), `npx eslint .` bersih. Frontend `npx vitest run`: 434 lulus, `npx eslint src` bersih. Diperiksa di browser: kaki halaman di 412px tanpa daftar tautan dan tanpa gulir ke samping; di 1280px empat kolom dengan kontak.
+
+**Catatan:** kontak yang tampil mengikuti pengaturan `hrd_contact` di server; di database dev isinya masih contoh (`hrd@epkl.test`, `021-5550-1234`).
+
 ## 2026-11-12: Halaman publik di HP dirampingkan
 
 **Ruang lingkup:** frontend | docs

@@ -40,6 +40,7 @@ router.get('/quotas', validate({ query: quotaQuery }), asyncHandler(async (req, 
 router.get('/quotas/filters', asyncHandler(async (req, res) => success(res, await service.quotaFilters())));
 router.get('/quotas/:id', validate({ params: idParams }), asyncHandler(async (req, res) => success(res, await service.getQuota(req.params.id))));
 router.get('/company', asyncHandler(async (req, res) => success(res, await service.companyProfile())));
+router.get('/contact', asyncHandler(async (req, res) => success(res, await service.hrdContact())));
 router.get('/divisions', asyncHandler(async (req, res) => success(res, await service.listDivisions())));
 router.get('/upload-rules', asyncHandler(async (req, res) => success(res, await settings.uploadRules())));
 router.get('/status/:token', validate({ params: applicationSchema.tokenParams }), asyncHandler(applications.statusByToken));

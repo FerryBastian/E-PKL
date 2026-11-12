@@ -30,6 +30,7 @@ describe('dokumentasi OpenAPI', () => {
       'GET /health',
       'GET /public/companies',
       'GET /public/company',
+      'GET /public/contact',
       'GET /public/divisions',
       'GET /public/participant-form/{token}',
       'GET /public/quotas',

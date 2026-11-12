@@ -291,6 +291,8 @@ describe('portal publik kuota', () => {
       tugas: 'Membantu operator perakitan.\nMencatat hasil produksi.', kompetensi: 'Membaca gambar kerja.', kompetensiKeahlian: 'Operator Perakitan',
       kontakHrd: { email: 'hrd@uji.test', phone: '0298-123' },
     });
+    // Kontak yang sama untuk kaki halaman publik, tanpa lowongan tertentu (2026-11-12).
+    expect((await api().get('/api/v1/public/contact')).body.data).toEqual({ email: 'hrd@uji.test', phone: '0298-123' });
     const companies = await api().get('/api/v1/public/companies');
     expect(companies.body.data.find((c) => c.kode === 'dtech')).toMatchObject({ tentang: 'Produsen komponen.', fasilitasPkl: 'Makan siang\nSertifikat' });
     await prisma.company.update({ where: { kode: 'dtech' }, data: { tentang: null, fasilitasPkl: null } });

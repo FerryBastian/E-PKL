@@ -11,6 +11,8 @@ export const getQuota = (id) => api(`/public/quotas/${id}`, open);
 export const listPublicDivisions = () => api('/public/divisions', open);
 export const getCompany = (kode) => api(withQuery('/public/company', { perusahaan: kode }), open);
 export const listPublicCompanies = () => api('/public/companies', open);
+// Kontak HRD untuk kaki halaman publik: { email, phone } atau null bila belum diatur.
+export const getHrdContact = () => api('/public/contact', open);
 export const publicSchools = () => api('/public/schools', open);
 export const publicUploadRules = () => api('/public/upload-rules', open);
 export const statusByToken = (token) => api(`/public/status/${encodeURIComponent(token)}`, open);
