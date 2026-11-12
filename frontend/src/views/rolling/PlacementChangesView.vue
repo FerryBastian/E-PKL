@@ -8,6 +8,7 @@ import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
 import DetailOutlet from '../../components/DetailOutlet.vue';
 import ErrorSummary from '../../components/ErrorSummary.vue';
+import FilterCombobox from '../../components/FilterCombobox.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
 import PageIntro from '../../components/PageIntro.vue';
@@ -88,7 +89,8 @@ if (route.query.usul) {
 }
 watch(() => form.jenis, () => { if (dialog.value) loadCandidates(); });
 watch(() => form.toDivisionId, () => { form.toWorkshopId = null; });
-const candidateOptions = computed(() => candidates.value.map((c) => ({ value: c.id, label: `${c.nama} (${c.kodePeserta}), ${placeOf(c.division, c.workshop)}` })));
+// Isian Peserta bisa diketik (permintaan pengguna 2026-11-12): nama atau kode dicari per kata, penempatan sebagai keterangan.
+const candidateOptions = computed(() => candidates.value.map((c) => ({ value: c.id, label: `${c.nama} (${c.kodePeserta})`, hint: placeOf(c.division, c.workshop) })));
 const chosen = computed(() => candidates.value.find((c) => c.id === form.participantId));
 // Divisi pengusul perbantuan selalu menjadi tujuannya sendiri; rolling dan HRD memilih tujuan.
 const fixedTarget = computed(() => !isStaff && form.jenis === 'perbantuan');
@@ -374,11 +376,14 @@ async function submit() {
           :hint="candidateOptions.length ? '' : 'Belum ada peserta Aktif atau Siap Mulai yang bisa dipilih.'"
           :error="errors.participantId"
         >
-          <SelectInput
+          <FilterCombobox
             :id="field.id"
             v-model="form.participantId"
             :options="candidateOptions"
-            placeholder="Pilih peserta"
+            noun="peserta"
+            :all-option="false"
+            type-to-search
+            placeholder="Ketik nama atau kode peserta"
             :invalid="field.invalid"
             :described-by="field.describedBy"
           />
@@ -387,7 +392,7 @@ async function submit() {
           v-if="chosen"
           class="-mt-3 text-sm tabular-nums text-teks-lembut"
         >
-          Periode PKL {{ formatDate(chosen.tanggalMasuk) }} sampai {{ formatDate(chosen.tanggalSelesai) }}.
+          {{ placeOf(chosen.division, chosen.workshop) }}, periode PKL {{ formatDate(chosen.tanggalMasuk) }} sampai {{ formatDate(chosen.tanggalSelesai) }}.
         </p>
         <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_12rem_12rem]">
           <BaseField

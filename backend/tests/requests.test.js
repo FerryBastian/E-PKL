@@ -75,7 +75,7 @@ describe('alur pengajuan sampai kuota dibuka', () => {
 
     const incomplete = await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));
     expect(incomplete.status).toBe(400);
-    expect(incomplete.body.error.details.map((d) => d.field)).toEqual(['periodeMulai', 'periodeSelesai', 'alasan', 'tugas', 'majorIds']);
+    expect(incomplete.body.error.details.map((d) => d.field)).toEqual(['periodeMulai', 'periodeSelesai', 'alasan', 'tugas', 'kompetensi', 'majorIds']);
 
     await api().patch(`/api/v1/requests/${id}`).set(auth(ctx.divisi.token)).send(complete(ctx));
     const submitted = await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));

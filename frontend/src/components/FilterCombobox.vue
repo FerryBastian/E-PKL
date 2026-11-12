@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import ChevronDown from '@carbon/icons/es/chevron--down/20';
 import Close from '@carbon/icons/es/close/16';
+import Search from '@carbon/icons/es/search/20';
 import AppIcon from './AppIcon';
 
 // Pilihan satu nilai untuk panel filter, bisa dicari dengan mengetik (pola combobox WCAG, seperti MultiCombobox).
@@ -22,6 +23,9 @@ const props = defineProps({
   loading: { type: Boolean, default: false },
   // Teks daftar kosong tanpa ketikan, mis. "Belum ada peserta Aktif".
   emptyText: { type: String, default: '' },
+  // Daftar baru muncul setelah huruf pertama diketik, bukan saat isian ditekan (permintaan pengguna 2026-11-12, isian
+  // Peserta rolling dan nurturing): isian tampil sebagai kolom cari tanpa panah dropdown.
+  typeToSearch: { type: Boolean, default: false },
 });
 const emit = defineEmits(['search']);
 const model = defineModel({ type: [String, Number], default: '' });
@@ -41,16 +45,20 @@ const selected = computed(() => {
   return props.options.find((o) => o.value === model.value) ?? (remembered.value?.value === model.value ? remembered.value : null);
 });
 const normalize = (text) => text.toLowerCase().replace(/\s+/g, ' ').trim();
+// Setiap kata ketikan harus ada, urutannya bebas: "ida jaya" menemukan "Ida Bagus Made Jaya".
+const matchesAll = (text, needle) => needle.split(' ').every((word) => text.includes(word));
 // Selama daftar terbuka isian berisi ketikan; saat tertutup berisi nama pilihan.
 watch(selected, (value) => { if (!open.value) query.value = value?.label ?? ''; }, { immediate: true });
+// Ketikan yang masih sama dengan nama pilihan dianggap belum mencari.
+const typed = computed(() => normalize(query.value === (selected.value?.label ?? '') ? '' : query.value));
 const rows = computed(() => {
-  const needle = normalize(query.value === (selected.value?.label ?? '') ? '' : query.value);
-  const matches = props.options.filter((o) => normalize(`${o.label} ${o.hint ?? ''}`).includes(needle));
+  const needle = typed.value;
+  const matches = props.options.filter((o) => matchesAll(normalize(`${o.label} ${o.hint ?? ''}`), needle));
   return needle || !props.allOption ? matches : [{ value: '', label: allLabel.value }, ...matches];
 });
 
 function openList() {
-  if (props.disabled) return;
+  if (props.disabled || (props.typeToSearch && !typed.value)) return;
   open.value = true;
   active.value = rows.value.findIndex((r) => r.value === model.value);
 }
@@ -106,7 +114,7 @@ function onFocus(event) {
   event.target.select();
 }
 function onInput() {
-  open.value = true;
+  open.value = !props.typeToSearch || Boolean(typed.value);
   active.value = 0;
   sendSearch(query.value.trim());
 }
@@ -121,6 +129,11 @@ function toggle() {
 
 <template>
   <div class="relative">
+    <AppIcon
+      v-if="typeToSearch"
+      :icon="Search"
+      class="pointer-events-none absolute left-3 top-3 text-teks-lembut"
+    />
     <input
       :id="id"
       ref="input"
@@ -136,8 +149,8 @@ function toggle() {
       :disabled="disabled"
       :aria-invalid="invalid ? 'true' : undefined"
       :placeholder="placeholder || allLabel"
-      class="h-11 w-full rounded-md border bg-permukaan pl-3 text-base text-teks transition-colors duration-150 disabled:bg-permukaan-2 disabled:placeholder:text-teks-samar aria-invalid:border-bahaya"
-      :class="[selected ? 'pr-20' : 'pr-11', selected && allOption ? 'border-tautan' : 'border-garis-kuat', allOption ? 'placeholder:text-teks' : 'placeholder:text-teks-lembut']"
+      class="h-11 w-full rounded-md border bg-permukaan text-base text-teks transition-colors duration-150 disabled:bg-permukaan-2 disabled:placeholder:text-teks-samar aria-invalid:border-bahaya"
+      :class="[typeToSearch ? (selected ? 'pl-10 pr-11' : 'pl-10 pr-3') : (selected ? 'pl-3 pr-20' : 'pl-3 pr-11'), selected && allOption ? 'border-tautan' : 'border-garis-kuat', allOption ? 'placeholder:text-teks' : 'placeholder:text-teks-lembut']"
       @input="onInput"
       @keydown="onKeydown"
       @focus="onFocus"
@@ -147,7 +160,8 @@ function toggle() {
     <button
       v-if="selected && !disabled"
       type="button"
-      class="absolute right-9 top-0 inline-flex size-11 items-center justify-center text-teks-lembut hover:text-teks"
+      class="absolute top-0 inline-flex size-11 items-center justify-center text-teks-lembut hover:text-teks"
+      :class="typeToSearch ? 'right-0' : 'right-9'"
       :aria-label="`Hapus pilihan ${noun}`"
       @mousedown.prevent
       @click="clear"
@@ -155,6 +169,7 @@ function toggle() {
       <AppIcon :icon="Close" />
     </button>
     <button
+      v-if="!typeToSearch"
       type="button"
       tabindex="-1"
       class="absolute right-0 top-0 inline-flex size-11 items-center justify-center text-teks-lembut disabled:text-teks-samar"

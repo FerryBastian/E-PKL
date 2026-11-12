@@ -174,7 +174,7 @@ describe('nurturing (review klien butir 6)', () => {
     expect(JSON.stringify(res.body.data)).not.toContain('Tidak hadir tiga hari');
   });
 
-  it('kandidat laporan: Divisi hanya peserta Aktif di divisinya', async () => {
+  it('kandidat laporan: Divisi hanya peserta Aktif di divisinya; pencarian per kata', async () => {
     const ctx = await setup();
     await ctx.participant({ nama: 'Aktif Sendiri' });
     await ctx.participant({ nama: 'Aktif Lain', divisionId: ctx.other.id });
@@ -182,5 +182,10 @@ describe('nurturing (review klien butir 6)', () => {
     const res = await api().get('/api/v1/nurturings/candidates').set(auth(ctx.divisi.token));
     expect(res.body.data.map((p) => p.nama)).toEqual(['Aktif Sendiri']);
     expect((await api().get('/api/v1/nurturings/candidates?search=lain').set(auth(ctx.hrd.token))).body.data.map((p) => p.nama)).toEqual(['Aktif Lain']);
+    // Pencarian per kata, urutan bebas.
+    const cari = async (q) => (await api().get(`/api/v1/nurturings/candidates?search=${encodeURIComponent(q)}`).set(auth(ctx.hrd.token))).body.data.map((p) => p.nama);
+    expect(await cari('lain aktif')).toEqual(['Aktif Lain']);
+    expect(await cari('aktif')).toEqual(['Aktif Lain', 'Aktif Sendiri']);
+    expect(await cari('lain sendiri')).toEqual([]);
   });
 });

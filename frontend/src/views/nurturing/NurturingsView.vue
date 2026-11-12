@@ -329,6 +329,7 @@ async function submit() {
               :options="candidateOptions"
               noun="peserta"
               :all-option="false"
+              type-to-search
               placeholder="Ketik nama atau kode peserta"
               :loading="candidates.state === 'loading'"
               empty-text="Belum ada peserta Aktif yang bisa dilaporkan."

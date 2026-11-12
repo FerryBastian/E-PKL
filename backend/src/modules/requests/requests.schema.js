@@ -25,7 +25,8 @@ const fields = {
   periodeSelesai: date.nullable().optional(),
   alasan: optionalText(2000),
   persyaratan: optionalText(4000),
-  // Isi lowongan untuk pelamar, satu butir per baris: tugas selama PKL (wajib saat diajukan) dan kompetensi yang dipelajari.
+  // Isi lowongan untuk pelamar, satu butir per baris: tugas selama PKL dan kompetensi yang dipelajari (keduanya wajib saat
+  // diajukan sejak 2026-11-12).
   tugas: optionalText(4000),
   kompetensi: optionalText(4000),
   batasPendaftaran: date.nullable().optional(),

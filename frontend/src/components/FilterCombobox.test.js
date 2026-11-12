@@ -122,3 +122,55 @@ describe('isian pilih satu yang bisa diketik', () => {
     wrapper.unmount();
   });
 });
+
+// Mode ketik dulu (2026-11-12, isian Peserta rolling dan nurturing): daftar baru muncul setelah huruf pertama diketik.
+describe('isian cari yang menunggu ketikan', () => {
+  const people = [
+    { value: 4, label: 'Ida Bagus Made Jaya (PKL-2026-0001)', hint: 'Integrator Electrical' },
+    { value: 5, label: 'Mega Oktaviani (PKL-2026-0010)', hint: 'Produksi' },
+  ];
+  const mountSearch = (modelValue = null) => {
+    const updates = [];
+    const wrapper = mount(FilterCombobox, {
+      props: {
+        id: 'peserta', options: people, noun: 'peserta', allOption: false, typeToSearch: true, modelValue,
+        'onUpdate:modelValue': (v) => { updates.push(v); wrapper.setProps({ modelValue: v }); },
+      },
+      attachTo: document.body,
+    });
+    return { wrapper, updates };
+  };
+
+  it('ditekan atau panah bawah tidak membuka daftar; huruf pertama langsung menampilkan yang cocok', async () => {
+    const { wrapper, updates } = mountSearch();
+    const input = wrapper.find('input');
+    expect(wrapper.find('button[aria-label="Tampilkan daftar peserta"]').exists()).toBe(false);
+    await input.trigger('focus');
+    await input.trigger('click');
+    await input.trigger('keydown', { key: 'ArrowDown' });
+    expect(input.attributes('aria-expanded')).toBe('false');
+    await input.setValue('m');
+    expect(input.attributes('aria-expanded')).toBe('true');
+    expect(optionTexts(wrapper)).toEqual(['Ida Bagus Made Jaya (PKL-2026-0001)Integrator Electrical', 'Mega Oktaviani (PKL-2026-0010)Produksi']);
+    await input.setValue('ida jaya');
+    expect(optionTexts(wrapper)).toEqual(['Ida Bagus Made Jaya (PKL-2026-0001)Integrator Electrical']);
+    await input.setValue('');
+    expect(input.attributes('aria-expanded')).toBe('false');
+    await input.setValue('oktav');
+    await input.trigger('keydown', { key: 'Enter' });
+    expect(updates).toEqual([5]);
+    wrapper.unmount();
+  });
+
+  it('saat sudah ada pilihan, menekan isian tidak membuka daftar; tombol hapus mengosongkan', async () => {
+    const { wrapper, updates } = mountSearch(4);
+    const input = wrapper.find('input');
+    expect(input.element.value).toBe('Ida Bagus Made Jaya (PKL-2026-0001)');
+    await input.trigger('focus');
+    expect(input.attributes('aria-expanded')).toBe('false');
+    await wrapper.find('button[aria-label="Hapus pilihan peserta"]').trigger('click');
+    expect(updates.at(-1)).toBeNull();
+    expect(input.attributes('aria-expanded')).toBe('false');
+    wrapper.unmount();
+  });
+});

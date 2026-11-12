@@ -35,16 +35,18 @@ beforeEach(() => {
 });
 
 describe('isi lowongan', () => {
-  it('tugas, kompetensi, pembimbing, fasilitas, profil perusahaan, dan kontak HRD', async () => {
+  it('tugas, kompetensi, persyaratan, pembimbing, fasilitas, profil perusahaan, dan kontak HRD', async () => {
     listPublicCompanies.mockResolvedValue([{ kode: 'bmi', nama: 'PT Bakti Maju Inovasi', namaSingkat: 'BMI', alamat: 'Jl. Hasanudin', tentang: 'Produsen komponen sepeda motor.', fasilitasPkl: 'Makan siang\nBPJS Ketenagakerjaan' }]);
     const wrapper = await open({
       tugas: 'Merakit modul CDI\n\nMenguji modul', kompetensi: 'Membaca skema\nMemakai alat uji', kompetensiKeahlian: 'Perakitan Elektronika',
+      persyaratan: 'Siswa kelas XI\nSehat jasmani',
       kontakHrd: { email: 'hrd@bmi.test', phone: '0298-1' },
     });
     const section = (id) => wrapper.find(`#${id}`).element.closest('section');
     expect([...section('judul-tugas').querySelectorAll('li')].map((li) => li.textContent.trim())).toEqual(['Merakit modul CDI', 'Menguji modul']);
     expect([...section('judul-belajar').querySelectorAll('li')].map((li) => li.textContent.trim())).toEqual(['Membaca skema', 'Memakai alat uji']);
     expect(section('judul-belajar').textContent).toContain('dibimbing instruktur dari divisi CDI');
+    expect([...section('judul-syarat').querySelectorAll('li')].map((li) => li.textContent.trim())).toEqual(['Siswa kelas XI', 'Sehat jasmani']);
     expect([...section('judul-fasilitas').querySelectorAll('li')].map((li) => li.textContent.trim())).toEqual([
       'Sertifikat PKL kompetensi Perakitan Elektronika setelah dinilai pembimbing', 'Makan siang', 'BPJS Ketenagakerjaan',
     ]);

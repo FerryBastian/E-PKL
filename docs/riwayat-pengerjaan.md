@@ -30,6 +30,74 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-12: Isian Peserta rolling dan nurturing bisa diketik, hasil muncul setelah huruf pertama
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: isian Peserta di dialog Ajukan rolling atau perbantuan bisa diketik, tidak perlu memilih dari dropdown, dan daftar tidak langsung tampil semua saat isian ditekan, tetapi baru muncul begitu huruf pertama diketik. Perilaku yang sama berlaku untuk isian Peserta nurturing yang sebelumnya sudah bisa diketik.
+
+**Perubahan:**
+
+- `frontend/src/components/FilterCombobox.vue`: prop baru `typeToSearch`. Pada mode ini isian berikon cari tanpa panah dropdown, dan daftar tidak terbuka saat isian ditekan atau saat panah bawah ditekan sebelum ada ketikan. Daftar terbuka saat huruf pertama diketik dan tertutup lagi bila ketikan dikosongkan. Pencarian di semua `FilterCombobox` kini mencocokkan setiap kata dengan urutan bebas.
+- `frontend/src/views/rolling/PlacementChangesView.vue`: isian Peserta memakai `FilterCombobox` (`type-to-search`, placeholder "Ketik nama atau kode peserta"), menggantikan `<select>`. Penempatan peserta tampil sebagai keterangan di kanan tiap hasil. Setelah dipilih, penempatan dan periode PKL tertulis di bawah isian.
+- `frontend/src/views/nurturing/NurturingsView.vue`: isian Peserta Laporkan pelanggaran memakai `type-to-search`.
+- `backend/src/modules/nurturings/nurturings.service.js`: pencarian kandidat nurturing mencocokkan setiap kata ke nama atau kode peserta (AND per kata), bukan seluruh ketikan sebagai satu frasa.
+- `frontend/src/components/FilterCombobox.test.js`, `frontend/src/views/nurturing/NurturingsView.test.js`, `backend/tests/nurturing.test.js`: test mode ketik dulu dan pencarian per kata.
+- `docs/DESIGN.md`: bagian `FilterCombobox` ditambah mode ketik dulu.
+
+**Verifikasi:** backend `npx vitest run` 35 file, 377 test lulus; frontend `npx vitest run` 62 file, 438 test lulus; `npx eslint` frontend dan backend bersih. Di browser (akun superadmin contoh, 1920×963): menekan isian Peserta rolling tidak membuka daftar; ketik "a" langsung menampilkan 50 pilihan, "akh" menyisakan satu peserta, dan Enter memilihnya dengan penempatan serta periode di bawah isian. Dialog ditutup tanpa menyimpan.
+
+**Catatan:** kandidat rolling dimuat sekali dari server lalu disaring di browser, sedangkan kandidat nurturing dicari di server (paling banyak 50 hasil).
+
+## 2026-11-12: Persyaratan peserta memakai isian per butir seperti tugas dan yang dipelajari
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: isian Persyaratan peserta di form kebutuhan harus sama bentuknya dengan Tugas dan Yang akan dipelajari, dan formulir tetap muat tanpa digulir.
+
+**Perubahan:**
+
+- `frontend/src/views/kebutuhan/RequestFormDialog.vue`: Persyaratan peserta memakai `ListItemsInput` (noun "Persyaratan", contoh "Misalnya Siswa kelas XI atau semester 5"), tetap opsional. Teks bantuan di bawahnya dihapus karena contohnya sudah di kotak pertama.
+- `frontend/src/views/kebutuhan/RequestDetailView.vue`: persyaratan di detail kebutuhan tampil sebagai daftar berpoin; isian persyaratan di dialog buka kuota HRD ikut memakai `ListItemsInput`.
+- `frontend/src/views/public/QuotaDetailView.vue`: Persyaratan peserta di detail lowongan publik tampil sebagai daftar berpoin, sama dengan Yang akan dikerjakan.
+- `frontend/src/components/ListItemsInput.vue`: mulai 1024px baris isian dan tombol hapusnya 36px (di bawahnya tetap 44px), supaya tiga daftar di dialog kebutuhan muat.
+- `frontend/src/views/public/QuotaDetailView.test.js`: memeriksa persyaratan tampil per butir.
+- `docs/DESIGN.md`: bullet form kebutuhan Divisi diperbarui.
+
+**Verifikasi:** `npx vitest run` frontend 62 file, 436 test lulus; `npx eslint src` bersih. Di browser (akun Divisi contoh, 1920×963): formulir kosong 716px dan setelah diisi 2 persyaratan, 3 tugas, dan 3 keterampilan tetap 716px, muat tanpa gulir (wadah 793px). Di 1366×680 masih perlu gulir (764 dari 510px). Formulir ditutup tanpa menyimpan.
+
+**Catatan:** data lama tidak berubah: persyaratan tetap teks satu butir per baris, jadi persyaratan lama yang berupa satu paragraf tampil sebagai satu butir.
+
+## 2026-11-12: Form kebutuhan PKL: tugas dan yang dipelajari seragam dan wajib, muat tanpa digulir
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** koreksi pengguna atas entri sebelumnya: isian Tugas dan Yang akan dipelajari harus sama bentuknya, Yang akan dipelajari wajib seperti Tugas, dan formulir harus muat tanpa digulir seperti keputusan 2026-11-10.
+
+**Perubahan:**
+
+- `backend/src/modules/requests/requests.service.js`, `requests.schema.js`: pengajuan ke HRD ditolak bila `kompetensi` kosong (`Tulis keterampilan yang akan dipelajari.`), sama seperti `tugas`. Draft tetap boleh kosong.
+- `frontend/src/views/kebutuhan/RequestFormDialog.vue`: Yang akan dipelajari memakai `ListItemsInput` seperti Tugas, tidak lagi opsional. Tata letak: kiri Penempatan dan kebutuhan (Jenis kebutuhan dan Peserta yang dicari menjadi tombol pilih dengan keterangan satu baris, Jumlah dengan Usulan batas dan dua tanggal dalam kisi dua kolom, Alasan kebutuhan pindah ke kiri), kanan Isi lowongan (Jurusan, Persyaratan, Tugas, Yang akan dipelajari); textarea 2 baris, teks bantuan diringkas, Salin dari REQ-… menjadi tautan di baris judul Tugas.
+- `frontend/src/components/ListItemsInput.vue`: prop `placeholder` untuk contoh isi di kotak pertama. `frontend/src/components/TagInput.vue` dari entri sebelumnya dihapus (tidak dipakai lagi), begitu pula test-nya.
+- Test: `backend/tests/requests.test.js` (kompetensi wajib), data uji `students.test.js` dan `orientations.test.js` diberi kompetensi. `docs/DESIGN.md`: aturan form kebutuhan.
+
+**Verifikasi:** backend `npx vitest run`: 377 lulus, `npx eslint .` bersih. Frontend `npx vitest run`: 436 lulus, `npx eslint src` bersih. Diukur di browser sebagai akun Divisi contoh pada 1920×963: tinggi isi dialog 764px kosong dan 788px setelah Salin (tiga tugas dan tiga keterampilan), sama dengan tinggi wadahnya sehingga tidak ada gulir; pada 1366×680 masih perlu gulir. Formulir ditutup tanpa disimpan.
+
+## 2026-11-12: Isian tugas dan kompetensi kebutuhan PKL mengikuti bentuk tampilannya
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: isian Tugas selama PKL dan Yang akan dipelajari di form Ajukan kebutuhan PKL berupa kotak teks bebas, padahal hasilnya tampil sebagai daftar berpoin dan label. Pengguna memilih tugas per kotak, kompetensi sebagai label, dan tombol salin dari pengajuan sebelumnya.
+
+**Perubahan:**
+
+- `frontend/src/components/ListItemsInput.vue` (baru): satu kotak per butir; Enter menambah kotak, Backspace pada kotak kosong menghapusnya, tombol hapus per kotak dan Tambah. Nilai tetap teks satu butir per baris.
+- `frontend/src/components/TagInput.vue` (baru): ketik lalu Enter atau koma menjadi label; tanpa duplikat; Backspace pada isian kosong menghapus label terakhir; ketikan tersimpan saat isian ditinggalkan.
+- `frontend/src/views/kebutuhan/RequestFormDialog.vue`: Tugas selama PKL memakai `ListItemsInput`, Yang akan dipelajari memakai `TagInput`, petunjuk diperbarui. Selama keduanya kosong, tombol **Salin dari REQ-…** mengisi tugas dan kompetensi dari pengajuan terakhir divisi untuk workshop yang sama (dari `GET /requests`, tanpa perubahan backend).
+- `frontend/src/components/ListItemsInput.test.js` (baru): test kedua komponen. `docs/DESIGN.md`: aturan isian form kebutuhan.
+
+**Verifikasi:** frontend `npx vitest run`: 438 lulus (62 berkas), `npx eslint src` bersih. Dicoba di browser sebagai akun Divisi contoh: Salin dari REQ-2026-0016 mengisi tiga tugas dan tiga label, Enter menambah kotak tugas, keterampilan baru menjadi label; formulir ditutup tanpa disimpan.
+
 ## 2026-11-12: Kaki halaman publik berisi kontak HRD, lebih ringkas di HP
 
 **Ruang lingkup:** backend | frontend | docs

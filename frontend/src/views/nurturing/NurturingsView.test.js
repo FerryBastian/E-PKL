@@ -44,6 +44,7 @@ describe('laporkan pelanggaran', () => {
     expect(input.attributes('role')).toBe('combobox');
 
     await input.trigger('focus');
+    expect(input.attributes('aria-expanded')).toBe('false');
     await input.setValue('mega');
     await new Promise((resolve) => { setTimeout(resolve, 350); });
     await flushPromises();

@@ -1,17 +1,19 @@
 <script setup>
 import { computed, reactive, ref, useId, watch } from 'vue';
-import { createRequest, getRequest, submitRequest, updateRequest } from '../../api/requests';
+import { createRequest, getRequest, listRequests, submitRequest, updateRequest } from '../../api/requests';
 import { listMajors, listWorkshops } from '../../api/references';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
 import ErrorSummary from '../../components/ErrorSummary.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
+import ListItemsInput from '../../components/ListItemsInput.vue';
 import MultiCombobox from '../../components/MultiCombobox.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
+import { segmentedGroup, segmentedItem } from '../../components/button-classes';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 
@@ -33,18 +35,44 @@ const page = ref({ state: 'loading', message: '' });
 const workshops = ref([]);
 const majors = ref([]);
 const reviewNote = ref('');
+// Pengajuan Divisi yang sudah pernah dibuat, sumber Salin dari pengajuan sebelumnya (2026-11-12).
+const previous = ref([]);
 
-const audienceOptions = [
-  { value: 'semua', label: 'SMK/SMA dan mahasiswa', hint: 'Sekolah, kampus, dan mahasiswa yang melamar sendiri bisa mendaftar.' },
-  { value: 'sekolah', label: 'SMK/SMA sederajat', hint: 'Hanya sekolah yang mendaftarkan siswanya.' },
-  { value: 'mahasiswa', label: 'Mahasiswa', hint: 'Mahasiswa aktif melamar sendiri, atau kampus mendaftarkan mahasiswanya.' },
+// Pilihan pendek di tombol pilih, keterangannya satu baris di bawah sesuai pilihan aktif (2026-11-12: formulir muat
+// tanpa digulir).
+const jenisOptions = [
+  { value: 'rutin', label: 'Rutin', hint: 'Berulang. PIC diingatkan sebulan sebelum peserta selesai.' },
+  { value: 'tambahan', label: 'Tambahan', hint: 'Sekali waktu, tanpa pengingat.' },
 ];
+const audienceOptions = [
+  { value: 'semua', label: 'SMK/SMA dan mahasiswa', short: 'Semua', hint: 'Sekolah, kampus, dan mahasiswa mandiri bisa mendaftar.' },
+  { value: 'sekolah', label: 'SMK/SMA sederajat', short: 'SMK/SMA', hint: 'Hanya sekolah yang mendaftarkan siswanya.' },
+  { value: 'mahasiswa', label: 'Mahasiswa', short: 'Mahasiswa', hint: 'Mahasiswa melamar sendiri, atau didaftarkan kampusnya.' },
+];
+const hintOf = (options, value) => options.find((o) => o.value === value)?.hint ?? '';
 const blank = () => ({
   workshopId: null, jenis: 'rutin', sasaran: 'semua', jumlah: '1', periodeMulai: '', periodeSelesai: '', majors: [], alasan: '', persyaratan: '', tugas: '', kompetensi: '', batasPendaftaran: '',
 });
 const form = reactive(blank());
 const snapshot = ref('');
 const dirty = computed(() => page.value.state === 'ready' && JSON.stringify(form) !== snapshot.value);
+
+// Salin tugas dan yang dipelajari dari pengajuan terakhir workshop yang sama (atau divisi, bila tanpa workshop) yang
+// sudah berisi tugas. Hanya ditawarkan selama kedua isian masih kosong, supaya ketikan tidak tertimpa.
+const copySource = computed(() => {
+  if (form.tugas.trim() || form.kompetensi.trim()) return null;
+  const candidates = previous.value
+    .filter((r) => r.id !== currentId.value && r.tugas?.trim() && (r.workshopId ?? null) === (form.workshopId ?? null))
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  return candidates[0] ?? null;
+});
+function copyPrevious() {
+  const source = copySource.value;
+  if (!source) return;
+  form.tugas = source.tugas ?? '';
+  form.kompetensi = source.kompetensi ?? '';
+  toast.success(`Tugas dan yang dipelajari disalin dari ${source.nomor}. Periksa lagi sebelum mengajukan.`);
+}
 
 const errors = ref({});
 const formError = ref('');
@@ -58,10 +86,12 @@ async function load() {
   Object.assign(form, blank());
   page.value = { state: 'loading', message: '' };
   try {
-    const [ws, mj] = await Promise.all([
+    const [ws, mj, past] = await Promise.all([
       listWorkshops({ divisionId: auth.user.division?.id }),
       listMajors(),
+      listRequests({ limit: 50 }).catch(() => ({ items: [] })),
     ]);
+    previous.value = past.items;
     workshops.value = ws.items.map((w) => ({ value: w.id, label: w.name }));
     majors.value = mj.items.map((m) => ({ id: m.id, name: m.name }));
     // Pengajuan baru langsung memakai workshop PIC bila workshop itu masih aktif di divisinya.
@@ -192,14 +222,15 @@ async function save(andSubmit) {
         {{ formError }}
       </InlineAlert>
 
-      <!-- Mulai 1024px kedua bagian berdampingan supaya formulir terlihat utuh tanpa digulir. -->
+      <!-- Mulai 1024px kedua bagian berdampingan supaya formulir terlihat utuh tanpa digulir (DESIGN.md bagian 4). Kiri:
+           penempatan dan kebutuhan untuk HRD; kanan: isi lowongan yang tampil di portal (ditata ulang 2026-11-12). -->
       <div class="grid gap-8 lg:grid-cols-2">
         <section class="flex flex-col gap-4">
           <div>
             <h3 class="text-lg font-semibold">
-              Penempatan
+              Penempatan dan kebutuhan
             </h3>
-            <p class="text-base text-teks-lembut">
+            <p class="text-sm text-teks-lembut">
               Divisi <span class="font-medium text-teks">{{ auth.user.division?.name }}</span>, sesuai akun Anda.
             </p>
           </div>
@@ -208,9 +239,7 @@ async function save(andSubmit) {
             v-slot="field"
             label="Workshop"
             optional
-            :hint="auth.user.workshop && !requestId
-              ? `Terisi ${auth.user.workshop.name} sesuai akun Anda. Ganti bila kebutuhan ini untuk workshop lain, atau pilih Semua workshop.`
-              : 'Pilih Semua workshop jika peserta bisa ditempatkan di workshop mana pun di divisi ini.'"
+            :hint="auth.user.workshop && !requestId ? 'Terisi sesuai akun Anda. Pilih Semua workshop bila bisa di mana saja.' : 'Pilih Semua workshop bila bisa ditempatkan di mana saja.'"
             :error="errors.workshopId"
           >
             <SelectInput
@@ -221,68 +250,98 @@ async function save(andSubmit) {
               :described-by="field.describedBy"
             />
           </BaseField>
-          <fieldset class="flex flex-col gap-1">
+          <fieldset aria-describedby="f-jenis-hint">
             <legend class="mb-1.5 text-sm font-medium text-teks-lembut">
               Jenis kebutuhan
             </legend>
-            <label class="flex min-h-11 items-start gap-3 py-2 text-base text-teks">
-              <input
-                id="f-jenis-rutin"
-                v-model="form.jenis"
-                type="radio"
-                value="rutin"
-                class="mt-1 size-4 accent-tautan"
+            <div :class="[segmentedGroup, 'w-full']">
+              <label
+                v-for="o in jenisOptions"
+                :key="o.value"
+                :class="[segmentedItem(form.jenis === o.value), 'flex-1 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-tautan']"
               >
-              <span>Rutin <span class="block text-sm text-teks-lembut">Kebutuhan berulang. PIC diingatkan sebulan sebelum peserta selesai agar pengganti direkrut tepat waktu.</span></span>
-            </label>
-            <label class="flex min-h-11 items-start gap-3 py-2 text-base text-teks">
-              <input
-                v-model="form.jenis"
-                type="radio"
-                value="tambahan"
-                class="mt-1 size-4 accent-tautan"
-              >
-              <span>Tambahan <span class="block text-sm text-teks-lembut">Kebutuhan sekali waktu, tanpa pengingat.</span></span>
-            </label>
+                <input
+                  :id="`f-jenis-${o.value}`"
+                  v-model="form.jenis"
+                  type="radio"
+                  name="f-jenis"
+                  :value="o.value"
+                  class="sr-only"
+                >
+                {{ o.label }}
+              </label>
+            </div>
+            <p
+              id="f-jenis-hint"
+              class="mt-1.5 text-sm text-teks-lembut"
+            >
+              {{ hintOf(jenisOptions, form.jenis) }}
+            </p>
           </fieldset>
           <!-- Sasaran kuota (2026-11-11): menentukan siapa yang bisa melamar di portal. -->
-          <fieldset class="flex flex-col gap-1">
+          <fieldset aria-describedby="f-sasaran-hint">
             <legend class="mb-1.5 text-sm font-medium text-teks-lembut">
               Peserta yang dicari
             </legend>
-            <label
-              v-for="o in audienceOptions"
-              :key="o.value"
-              class="flex min-h-11 items-start gap-3 py-2 text-base text-teks"
-            >
-              <input
-                :id="`f-sasaran-${o.value}`"
-                v-model="form.sasaran"
-                type="radio"
-                :value="o.value"
-                class="mt-1 size-4 accent-tautan"
+            <div :class="[segmentedGroup, 'w-full']">
+              <label
+                v-for="o in audienceOptions"
+                :key="o.value"
+                :title="o.label"
+                :class="[segmentedItem(form.sasaran === o.value, { dense: true }), 'flex-1 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-tautan']"
               >
-              <span>{{ o.label }} <span class="block text-sm text-teks-lembut">{{ o.hint }}</span></span>
-            </label>
+                <input
+                  :id="`f-sasaran-${o.value}`"
+                  v-model="form.sasaran"
+                  type="radio"
+                  name="f-sasaran"
+                  :value="o.value"
+                  :aria-label="o.label"
+                  class="sr-only"
+                >
+                <span aria-hidden="true">{{ o.short }}</span>
+              </label>
+            </div>
+            <p
+              id="f-sasaran-hint"
+              class="mt-1.5 text-sm text-teks-lembut"
+            >
+              {{ hintOf(audienceOptions, form.sasaran) }}
+            </p>
           </fieldset>
-          <BaseField
-            id="f-jumlah"
-            v-slot="field"
-            label="Jumlah peserta"
-            :error="errors.jumlah"
-          >
-            <TextInput
-              :id="field.id"
-              v-model="form.jumlah"
-              type="number"
-              inputmode="numeric"
-              min="1"
-              class="tabular-nums md:w-40"
-              :invalid="field.invalid"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
           <div class="grid gap-4 md:grid-cols-2">
+            <BaseField
+              id="f-jumlah"
+              v-slot="field"
+              label="Jumlah peserta"
+              :error="errors.jumlah"
+            >
+              <TextInput
+                :id="field.id"
+                v-model="form.jumlah"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                class="tabular-nums"
+                :invalid="field.invalid"
+                :described-by="field.describedBy"
+              />
+            </BaseField>
+            <BaseField
+              id="f-batas"
+              v-slot="field"
+              label="Usulan batas daftar"
+              optional
+              :error="errors.batasPendaftaran"
+            >
+              <TextInput
+                :id="field.id"
+                v-model="form.batasPendaftaran"
+                type="date"
+                :invalid="field.invalid"
+                :described-by="field.describedBy"
+              />
+            </BaseField>
             <BaseField
               id="f-mulai"
               v-slot="field"
@@ -312,6 +371,21 @@ async function save(andSubmit) {
               />
             </BaseField>
           </div>
+          <BaseField
+            id="f-alasan"
+            v-slot="field"
+            label="Alasan kebutuhan"
+            hint="Hanya dibaca HRD, tidak tampil di portal."
+            :error="errors.alasan"
+          >
+            <TextArea
+              :id="field.id"
+              v-model="form.alasan"
+              :rows="2"
+              :invalid="field.invalid"
+              :described-by="field.describedBy"
+            />
+          </BaseField>
         </section>
 
         <section class="flex flex-col gap-4 border-t border-garis pt-8 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
@@ -322,7 +396,7 @@ async function save(andSubmit) {
             id="f-jurusan"
             v-slot="field"
             label="Jurusan yang dibutuhkan"
-            hint="Pilih dari daftar atau ketik nama jurusan. Jurusan yang belum ada langsung ditambahkan ke daftar jurusan."
+            hint="Pilih dari daftar, atau ketik jurusan baru."
             :error="errors.majorIds || errors.majorNames"
           >
             <MultiCombobox
@@ -335,79 +409,60 @@ async function save(andSubmit) {
             />
           </BaseField>
           <BaseField
-            id="f-alasan"
-            v-slot="field"
-            label="Alasan kebutuhan"
-            hint="Hanya dibaca HRD, tidak tampil di portal publik."
-            :error="errors.alasan"
-          >
-            <TextArea
-              :id="field.id"
-              v-model="form.alasan"
-              :invalid="field.invalid"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
-          <BaseField
             id="f-persyaratan"
             v-slot="field"
             label="Persyaratan peserta"
             optional
-            hint="Tampil di portal kuota, misalnya kelas, keterampilan, atau dokumen yang perlu disiapkan."
             :error="errors.persyaratan"
           >
-            <TextArea
+            <ListItemsInput
               :id="field.id"
               v-model="form.persyaratan"
+              noun="Persyaratan"
+              placeholder="Misalnya Siswa kelas XI atau semester 5"
               :invalid="field.invalid"
               :described-by="field.describedBy"
             />
           </BaseField>
-          <!-- Isi lowongan untuk pelamar (2026-11-11): tugas wajib sebelum diajukan, kompetensi opsional. -->
-          <BaseField
-            id="f-tugas"
-            v-slot="field"
-            label="Tugas selama PKL"
-            hint="Satu tugas per baris, misalnya Membantu operator merakit komponen. Tampil di portal lowongan dan wajib diisi sebelum diajukan."
-            :error="errors.tugas"
-          >
-            <TextArea
-              :id="field.id"
-              v-model="form.tugas"
-              :rows="4"
-              :invalid="field.invalid"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
+          <!-- Persyaratan, tugas, dan yang dipelajari (2026-11-12): bentuk isian sama, satu kotak per butir. Tugas dan yang
+               dipelajari wajib saat diajukan, persyaratan boleh kosong.
+               Salin dari pengajuan sebelumnya ada di baris judul Tugas selama kedua isian kosong. -->
+          <div class="relative">
+            <button
+              v-if="copySource"
+              type="button"
+              class="absolute right-0 top-0 z-10 inline-flex min-h-6 items-center text-sm font-medium text-tautan underline underline-offset-2 hover:no-underline"
+              @click="copyPrevious"
+            >
+              Salin dari {{ copySource.nomor }}
+            </button>
+            <BaseField
+              id="f-tugas"
+              v-slot="field"
+              label="Tugas selama PKL"
+              :error="errors.tugas"
+            >
+              <ListItemsInput
+                :id="field.id"
+                v-model="form.tugas"
+                noun="Tugas"
+                placeholder="Misalnya Membantu operator merakit komponen"
+                :invalid="field.invalid"
+                :described-by="field.describedBy"
+              />
+            </BaseField>
+          </div>
           <BaseField
             id="f-kompetensi"
             v-slot="field"
             label="Yang akan dipelajari"
-            optional
-            hint="Satu keterampilan per baris, misalnya Membaca gambar kerja. Tampil di portal lowongan."
             :error="errors.kompetensi"
           >
-            <TextArea
+            <ListItemsInput
               :id="field.id"
               v-model="form.kompetensi"
-              :rows="3"
-              :invalid="field.invalid"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
-          <BaseField
-            id="f-batas"
-            v-slot="field"
-            label="Usulan batas pendaftaran"
-            optional
-            hint="HRD menetapkan batas akhirnya saat membuka kuota."
-            :error="errors.batasPendaftaran"
-          >
-            <TextInput
-              :id="field.id"
-              v-model="form.batasPendaftaran"
-              type="date"
-              class="md:w-60"
+              noun="Keterampilan"
+              placeholder="Misalnya Membaca gambar kerja"
               :invalid="field.invalid"
               :described-by="field.describedBy"
             />

@@ -21,7 +21,7 @@ async function setup() {
   const hrd = await loginAs('hrd');
   const quota = async (sasaran, majors = [major.id]) => {
     const { body } = await api().post('/api/v1/requests').set(auth(divisi.token)).send({
-      jumlah: 2, jenis: 'tambahan', sasaran, periodeMulai: addDays(T, 30), periodeSelesai: addDays(T, 180), alasan: 'Butuh peserta.', tugas: 'Membantu operator.', majorIds: majors,
+      jumlah: 2, jenis: 'tambahan', sasaran, periodeMulai: addDays(T, 30), periodeSelesai: addDays(T, 180), alasan: 'Butuh peserta.', tugas: 'Membantu operator.', kompetensi: 'Membaca gambar kerja.', majorIds: majors,
     });
     await api().post(`/api/v1/requests/${body.data.id}/submit`).set(auth(divisi.token));
     await api().post(`/api/v1/requests/${body.data.id}/review`).set(auth(hrd.token)).send({ keputusan: 'disetujui' });

@@ -7,6 +7,7 @@ import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
 import DocNumber from '../../components/DocNumber.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
+import ListItemsInput from '../../components/ListItemsInput.vue';
 import StageTrail from '../../components/StageTrail.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
@@ -347,8 +348,21 @@ async function confirmPublish() {
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
             Persyaratan
           </dt>
-          <dd class="max-w-prose whitespace-pre-line text-teks">
-            {{ request.persyaratan || 'Tidak ada' }}
+          <dd class="max-w-prose text-teks">
+            <ul
+              v-if="request.persyaratan"
+              class="list-disc pl-5"
+            >
+              <li
+                v-for="p in request.persyaratan.split('\n').filter((l) => l.trim())"
+                :key="p"
+              >
+                {{ p }}
+              </li>
+            </ul>
+            <template v-else>
+              Tidak ada
+            </template>
           </dd>
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
             Tugas selama PKL
@@ -541,9 +555,11 @@ async function confirmPublish() {
           optional
           :error="publish.errors.persyaratan"
         >
-          <TextArea
+          <ListItemsInput
             :id="field.id"
             v-model="publish.persyaratan"
+            noun="Persyaratan"
+            placeholder="Misalnya Siswa kelas XI atau semester 5"
             :described-by="field.describedBy"
           />
         </BaseField>

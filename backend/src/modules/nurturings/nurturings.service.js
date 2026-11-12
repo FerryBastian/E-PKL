@@ -58,7 +58,9 @@ export const get = (id, user) => getScoped(id, user);
 // Peserta yang bisa dilaporkan: berstatus Aktif; Divisi hanya divisinya.
 export async function candidates({ search }, user) {
   const where = { deletedAt: null, status: 'aktif', ...(isStaff(user) ? {} : { divisionId: user.divisionId ?? -1 }) };
-  if (search) where.OR = [{ nama: { contains: search, mode: 'insensitive' } }, { kodePeserta: { contains: search, mode: 'insensitive' } }];
+  // Setiap kata harus ada di nama atau kode, urutannya bebas (2026-11-12): "ida jaya" menemukan "Ida Bagus Made Jaya".
+  const words = (search ?? '').split(/\s+/).filter(Boolean);
+  if (words.length) where.AND = words.map((word) => ({ OR: [{ nama: { contains: word, mode: 'insensitive' } }, { kodePeserta: { contains: word, mode: 'insensitive' } }] }));
   return prisma.participant.findMany({
     where, take: 50, orderBy: { nama: 'asc' },
     select: { id: true, kodePeserta: true, nama: true, school: { select: { name: true } }, division: { select: { id: true, name: true } } },

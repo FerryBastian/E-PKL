@@ -127,6 +127,7 @@ const duration = computed(() => {
 const lines = (text) => (text ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
 const tasks = computed(() => (lines(quota.value?.tugas).length ? lines(quota.value.tugas) : workshop.value?.kegiatan ?? []));
 const skills = computed(() => lines(quota.value?.kompetensi));
+const requirements = computed(() => lines(quota.value?.persyaratan));
 const facilities = computed(() => [
   `Sertifikat PKL${quota.value?.kompetensiKeahlian ? ` kompetensi ${quota.value.kompetensiKeahlian}` : ''} setelah dinilai pembimbing`,
   ...lines(owner.value?.fasilitasPkl),
@@ -424,7 +425,7 @@ async function shareLink() {
           </section>
 
           <section
-            v-if="quota.persyaratan"
+            v-if="requirements.length"
             aria-labelledby="judul-syarat"
           >
             <h2
@@ -433,9 +434,14 @@ async function shareLink() {
             >
               Persyaratan peserta
             </h2>
-            <p class="mt-3 max-w-prose whitespace-pre-line text-base">
-              {{ quota.persyaratan }}
-            </p>
+            <ul class="mt-3 grid max-w-prose list-disc gap-1.5 pl-5 text-base marker:text-tautan">
+              <li
+                v-for="p in requirements"
+                :key="p"
+              >
+                {{ p }}
+              </li>
+            </ul>
           </section>
 
           <section aria-labelledby="judul-fasilitas">
