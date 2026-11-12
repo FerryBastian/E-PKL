@@ -101,7 +101,7 @@ Diubah 2026-11-09 atas permintaan pengguna: halaman pilih perusahaan dihapus, po
 ## Tema
 
 - DTECH memakai palet sekarang (warna.md).
-- BMI memakai palet merah. Token warna `primer`, `tautan`, `nav`, dan turunannya didefinisikan ulang di bawah `[data-perusahaan="bmi"]`, untuk mode terang dan gelap, dan diuji kontrasnya seperti palet DTECH (warna.md bagian 5). Warna status (sukses, warn, bahaya, info) tetap sama di kedua perusahaan; karena merah juga warna `bahaya`, palet BMI memakai merah yang dibedakan jelas dari merah bahaya dan tombol bahaya tetap memakai teks dan ikon.
+- BMI memakai palet sistem internal BMI (E-PROC, sejak 2026-11-12): sidebar maroon gelap, latar krem di mode terang, abu-hitam di mode gelap, dan tombol merah `#DF161E`; rinciannya di warna.md bagian 7. Token warna `primer`, `tautan`, `nav`, dan turunannya didefinisikan ulang di bawah `[data-perusahaan="bmi"]`, untuk mode terang dan gelap, dan diuji kontrasnya seperti palet DTECH (warna.md bagian 5). Warna status (sukses, warn, bahaya, info) tetap sama di kedua perusahaan; karena merah juga warna `bahaya`, palet BMI memakai merah yang dibedakan jelas dari merah bahaya dan tombol bahaya tetap memakai teks dan ikon.
 - Aplikasi internal memakai tema perusahaan akun. Superadmin melihat tema perusahaan yang sedang dipilih.
 
 ## Surat dan sertifikat
@@ -124,7 +124,7 @@ Setiap tahap selesai dengan test lulus, dicatat di riwayat, dan bisa dicoba sebe
 
 ## Yang masih dibutuhkan dari pengguna atau klien
 
-1. Identitas BMI: nama lengkap PT, alamat, kota, logo, penanda tangan surat dan jabatannya. Folder "Kop BMI" di Drive meminta login, jadi isinya belum terbaca; berkasnya bisa diunduh lalu diletakkan di luar repo, atau folder dibuka aksesnya.
+1. Identitas BMI: penanda tangan surat dan jabatannya, dan alamat yang benar. Kop BMI sudah diterima (berkas "KOP SURAT_PT BMI", 2026-11-12) dan dipasang di database lokal; alamat di kop (Nobowetan RT 02 RW 06, Kel. Noborejo, Kec. Argomulyo, Kota Salatiga) berbeda dengan alamat di tabel `companies` dari direktori portal rekrutmen grup (Jl. Hasanudin Gang Mangga, Mangunsari, Kec. Sidomukti).
 2. Kode warna merah BMI, bila ada. Bila tidak, warna dipilih dari logo BMI dan diuji kontrasnya.
 3. Perbantuan peserta lintas perusahaan: perlu dicatat di sistem atau cukup di catatan.
 4. Nomor WhatsApp pengirim terpisah untuk BMI atau tetap satu.

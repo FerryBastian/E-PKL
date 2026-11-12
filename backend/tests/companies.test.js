@@ -259,6 +259,18 @@ describe('surat dan identitas per perusahaan (tahap 4)', () => {
     expect((await api().patch('/api/v1/companies/active').set(asBmi).send({ ...body, nama: '' })).body.error.details[0].field).toBe('nama');
   });
 
+  it('telepon dan email kop sertifikat per perusahaan; email kosong disimpan sebagai null, email salah ditolak', async () => {
+    const admin = await loginAs('admin');
+    const body = {
+      nama: 'PT DTech Inovasi Indonesia', namaSingkat: 'DTECH', alamat: 'Jalan Nusantara 18 Canden, Salatiga 50742', kota: 'Salatiga',
+      penandaTangan: 'Penanda', jabatanPenandaTangan: 'HRD', telepon: '(0298) 343 0015', email: 'support@dtech-engineering.com',
+    };
+    const saved = await api().patch('/api/v1/companies/active').set(auth(admin.token)).send(body);
+    expect(saved.body.data).toMatchObject({ telepon: '(0298) 343 0015', email: 'support@dtech-engineering.com' });
+    expect((await api().patch('/api/v1/companies/active').set(auth(admin.token)).send({ ...body, email: '' })).body.data.email).toBeNull();
+    expect((await api().patch('/api/v1/companies/active').set(auth(admin.token)).send({ ...body, email: 'bukan-email' })).body.error.details[0].field).toBe('email');
+  });
+
   it('surat memakai identitas dan format nomor perusahaan pemiliknya; format mengenal {perusahaan} dan {jenis}', async () => {
     const bmi = await company('bmi', 'BM');
     await prisma.company.update({ where: { kode: 'bmi' }, data: { nama: 'PT Contoh BMI', kota: 'Semarang', penandaTangan: 'Penanda Tangan BMI' } });

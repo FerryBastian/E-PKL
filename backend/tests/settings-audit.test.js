@@ -55,20 +55,49 @@ describe('template surat ditanam di kode (template klien)', () => {
     expect((await api().put('/api/v1/letters/templates/balasan').set(auth(admin.token)).send({ perihal: 'x', body: 'y' })).status).toBe(404);
   });
 
-  it('surat balasan memakai tabel bernomor dan periode PKL', () => {
+  // Kalimat dan judul kolom disamakan kata per kata dengan dokumen "SURAT PKL" klien (2026-11-12).
+  const text = (body) => body.map((p) => (typeof p === 'string' ? p : p.runs ? p.runs.map(([t]) => t).join('') : '')).join(' ');
+
+  it('surat balasan mengikuti template: tabel NO, Nama, Jurusan dan periode "mulai A - B"', () => {
     const body = letterTemplates.balasan.body({ ...d, peserta: [{ nama: 'Andi', jurusan: 'Teknik Mesin' }] });
     expect(body[0]).toBe('Dengan hormat,');
-    expect(body.find((p) => p.table).table).toEqual({ columns: ['No', 'Nama', 'Jurusan'], rows: [['1', 'Andi', 'Teknik Mesin']] });
-    expect(body.join(' ')).toContain('dengan periode 1 Desember 2026 sampai 31 Maret 2027');
+    const { columns, rows } = body.find((p) => p.table).table;
+    expect({ columns, rows }).toEqual({ columns: ['NO', 'Nama', 'Jurusan'], rows: [['1', 'Andi', 'Teknik Mesin']] });
+    expect(text(body)).toContain('di PT DTech Inovasi Indonesia dengan periode mulai 1 Desember 2026 - 31 Maret 2027');
   });
 
-  it('surat pelanggaran dan pemberhentian menuliskan pelanggarannya, surat ditarik instansi tidak', () => {
+  it('surat permohonan memakai istilah Magang Kerja dan periode tebal, tanpa kalimat tambahan', () => {
+    const body = letterTemplates.permohonan.body({ ...d, kebutuhan: [{ divisi: 'Produksi', jumlah: '2 orang', jurusan: 'Teknik Mesin' }] });
+    expect(letterTemplates.permohonan.perihal).toBe('Surat Permohonan Magang Kerja');
+    expect(body.find((p) => p.table).table.columns).toEqual(['NO', 'DIVISI', 'JUMLAH', 'JURUSAN']);
+    expect(text(body)).toContain('permohonan untuk siswa SMK Contoh agar dapat melaksanakan Magang Kerja di PT DTech Inovasi Indonesia.');
+    expect(body.find((p) => p.runs).runs.at(-1)).toEqual(['1 Desember 2026 - 31 Maret 2027', true]);
+    expect(text(body)).not.toContain('portal');
+  });
+
+  it('pengembalian pelanggaran hanya memuat nama dan divisi; pemberhentian menuliskan kategori pelanggaran', () => {
     const peserta = [{ nama: 'Andi', divisi: 'Produksi', pelanggaran: 'Tidak hadir dua minggu tanpa keterangan.' }];
     const tableOf = (type) => letterTemplates[type].body({ ...d, peserta }).find((p) => p.table).table;
-    expect(tableOf('pengembalian').columns).toEqual(['No', 'Nama', 'Divisi']);
-    expect(tableOf('pengembalian_pelanggaran').rows[0]).toContain('Tidak hadir dua minggu tanpa keterangan.');
-    expect(tableOf('pemberhentian').columns).toEqual(['No', 'Nama', 'Kategori Pelanggaran']);
-    expect(letterTemplates.pengembalian.body({ ...d, peserta }).join(' ')).toContain('terhitung sejak tanggal 9 November 2026');
+    expect(tableOf('pengembalian').columns).toEqual(['NO', 'NAMA', 'DIVISI']);
+    expect(tableOf('pengembalian_pelanggaran').columns).toEqual(['NO', 'NAMA', 'DIVISI']);
+    expect(text(letterTemplates.pengembalian_pelanggaran.body({ ...d, peserta }))).toContain('mengenai pelanggaran absensi yang dilakukan oleh siswa');
+    expect(tableOf('pemberhentian')).toMatchObject({ columns: ['NO', 'Nama', 'Kategori Pelanggaran'], rows: [['1', 'Andi', 'Tidak hadir dua minggu tanpa keterangan.']] });
+    const ditarik = text(letterTemplates.pengembalian.body({ ...d, peserta }));
+    expect(ditarik).toContain('mengenai Dilakukan penarikan oleh SMK Contoh dalam kegiatan Praktik Kerja Lapangan di PT DTECH INOVASI INDONESIA, atas nama: :');
+    expect(ditarik).toContain('Praktek Kerja Lapangan di PT DTECH INOVASI INDONESIA terhitung sejak tanggal 9 November 2026.');
+  });
+
+  it('surat keterangan seperti template: tanpa nomor dan judul, istilah Kerja Praktek, kompetensi 1-5 kosong tanpa penilaian', () => {
+    const tpl = letterTemplates.keterangan_pkl;
+    expect(tpl).toMatchObject({ kepada: false, nomor: false });
+    expect(tpl.title).toBeUndefined();
+    const body = tpl.body({ ...d, nama: 'Andi', divisi: 'Produksi', kompetensi: ['Finishing'], predikat: 'Baik' });
+    expect(body.find((p) => p.fields && p.fields[0][0] === 'Periode Magang Kerja').fields[0][1]).toBe('1 Desember 2026 - 31 Maret 2027');
+    expect(text(body)).toContain('Telah melaksanakan Kerja Praktek di PT DTECH INOVASI INDONESIA pada:');
+    expect(text(body)).toContain('Predikat Umum: BAIK');
+    const kosong = tpl.body({ ...d, nama: 'Andi', divisi: 'Produksi' });
+    expect(kosong.find((p) => p.list).list).toEqual(['', '', '', '', '']);
+    expect(text(kosong)).toContain('Kompetensi Keahlian yang Dipelajari:');
   });
 
   it('tujuan surat: Kepala Sekolah untuk sekolah, Kaprodi untuk kampus; surat keterangan tanpa tujuan', () => {

@@ -30,6 +30,125 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-12: Panduan pendaftaran PKL mencakup jalur mandiri mahasiswa
+
+**Ruang lingkup:** docs
+
+**Alasan:** pengguna menanyakan pendaftaran yang dilakukan sendiri oleh siswa dan meminta jalur itu disatukan dalam PDF yang sama, dengan penanda jelas antara pendaftaran lewat instansi dan pendaftaran mandiri oleh mahasiswa. Di aplikasi, siswa SMK/SMA tidak bisa mendaftar sendiri; hanya mahasiswa aktif yang bisa melamar sendiri.
+
+**Perubahan:**
+
+- `docs/panduan/Panduan-Pendaftaran-PKL.pdf` (21 halaman) dan sumbernya `docs/panduan/pendaftaran-pkl.html` menggantikan `Panduan-Pendaftaran-PKL-Sekolah-dan-Kampus.pdf` dan `pendaftaran-instansi.html` dari entri sebelumnya (keduanya dihapus, belum pernah di-commit). Sampul berisi pilihan Jalur A (lewat instansi, biru) dan Jalur B (mandiri oleh mahasiswa, hijau) serta catatan bahwa siswa SMK/SMA didaftarkan sekolahnya. Setiap jalur punya halaman pembatas dengan alur singkat, dan setiap langkah berlabel jalur (A1 sampai A10, B1 sampai B7). Bagian akhir untuk kedua jalur: arti status, email per jalur, MOU per jalur, dan bantuan.
+- Jalur B memuat: pilih lowongan untuk mahasiswa, masuk dan pilih Mahasiswa, profil mahasiswa, Lamar magang (surat pengantar kampus, jenis magang, periode, motivasi), Lamaran saya dan aturan satu lamaran dalam satu waktu, interview dan hasil, data diri sampai Siap Mulai (surat pernyataan tidak wajib), dan sertifikat di Lamaran saya.
+- `docs/panduan/gambar/`: enam tangkapan layar baru (15 sampai 20). Halaman mahasiswa dirender dengan sesi dan data tiruan di browser (intersep `/auth/refresh`, `/my/mahasiswa/*`, `/majors`; endpoint publik diteruskan tanpa token), karena satu-satunya akun mahasiswa di database dev adalah akun pribadi pengguna. Dialog Lamar magang diisi lalu ditutup tanpa dikirim; tidak ada data yang ditulis ke database.
+
+**Verifikasi:** isi Jalur B dicocokkan dengan teks halaman dan kode (`StudentProfileView.vue`, `StudentApplicationDialog.vue`, `StudentApplicationsView.vue`, `lib/student-lock.js`, `lib/navigation.js`, `students.service.js`, templat `bukti-lamaran`, penerima email di `applicants.service.js`, label sasaran di `QuotaDetailView.vue`). PDF dicetak ulang dan semua halamannya diperiksa sebagai gambar.
+
+**Catatan:** alamat situs E-PKL untuk publik masih belum dicantumkan. Cara cetak ulang sama dengan entri sebelumnya, dengan berkas sumber `docs/panduan/pendaftaran-pkl.html`.
+
+## 2026-11-12: Panduan pendaftaran PKL untuk instansi (PDF) dan teks MOU yang sudah tidak berlaku
+
+**Ruang lingkup:** docs | frontend
+
+**Alasan:** review klien butir 10 ("Flow pendaftaran instansi untuk melakukan pengajuan PKL", PDF untuk dibagikan ke instansi). Pengguna meminta satu PDF berbahasa sederhana dari halaman publik sampai pendaftaran selesai, disusun dari aplikasi dan kode, bukan hanya dokumen acuan.
+
+**Perubahan:**
+
+- `docs/panduan/Panduan-Pendaftaran-PKL-Sekolah-dan-Kampus.pdf` (baru, 15 halaman A4): sampul dengan alur singkat 10 tahap, persiapan, sepuluh langkah bergambar (halaman lowongan, pilih lowongan, masuk dengan Google dan pilih jenis akun, identitas instansi, daftarkan siswa, setelah terkirim, seleksi dan interview, hasil seleksi, data diri siswa, data lengkap sampai Siap Mulai), arti status, daftar email, cara melengkapi MOU, dan bantuan.
+- `docs/panduan/pendaftaran-instansi.html` (baru): sumber PDF. `docs/panduan/gambar/` (baru): 14 tangkapan layar 1280px dari server dev. Data sekolah dan siswa berasal dari seed demo atau isian fiktif; halaman cek status dan data diri siswa dirender dengan respons API tiruan lewat intersep jaringan di browser, tanpa mengubah database. Formulir Daftarkan siswa diisi data fiktif lalu ditutup tanpa dikirim.
+- `frontend/src/components/InstitutionMouSection.vue`, `frontend/src/views/public/PublicHomeView.vue`: tiga teks yang masih menyebut peserta baru bisa diterima setelah MOU berlaku (kartu MOU di Identitas instansi, kartu Sekolah atau kampus, dan tanya jawab MOU di beranda) disamakan dengan keputusan klien 2026-11-11 dan kode penerimaan: siswa tetap bisa diterima, MOU dilengkapi setelah siswa bergabung.
+
+**Verifikasi:** isi panduan dicocokkan dengan teks halaman yang berjalan, templat email (`backend/src/modules/notifications/templates`), aturan duplikat siswa dan jurusan di `applications.service.js`, penerima email di `applicants.service.js`, dan pengaturan `data_form_ttl_days` (14 hari). PDF dicetak dengan Chromium (`page.pdf`, A4, huruf tertanam) dan semua halamannya diperiksa sebagai gambar. Frontend `npx vitest run`: 434 lulus, `npx eslint src` bersih.
+
+**Catatan:**
+
+- Cetak ulang PDF: buka `docs/panduan/pendaftaran-instansi.html` di Chromium lewat Playwright dan jalankan `page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true })` dengan kaki halaman bernomor. Huruf diambil dari `node_modules`, jadi jalankan dari repo yang sudah `npm install`.
+- Alamat situs E-PKL untuk publik belum dicantumkan karena belum ada di repo.
+- Masa berlaku tautan data diri (14 hari) mengikuti pengaturan saat ini; bila HRD mengubahnya, panduan perlu dicetak ulang.
+
+## 2026-11-12: Sisa perbedaan surat dan sertifikat dengan template klien ditutup
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna meminta semua disamakan dengan template, tanpa pengecualian ("pertahankan template"), melanjutkan entri sebelumnya.
+
+**Perubahan:**
+
+- `backend/src/config/letter-templates.js`: surat keterangan tanpa judul "SURAT KETERANGAN" dan tanpa baris nomor (`nomor: false`); bagian kompetensi dan predikat selalu tampil, dengan nomor 1 sampai 5 dan predikat kosong bila penilaian belum diverifikasi; pengembalian ditarik instansi kembali ke kalimat template ("mengenai Dilakukan penarikan oleh ... atas nama: :", nama instansi menggantikan "Universitas" pada contoh).
+- `backend/src/modules/letters/letters.pdf.js`, `letters.service.js`: opsi `title` diganti `showNumber`; baris daftar kosong tetap memakan satu baris; bagian tebal yang kosong dilewati.
+- `backend/src/modules/participants/statement.pdf.js`: "PKLdengan" ditulis seperti template.
+- Migration `20261112100000_kontak_perusahaan`, `schema.prisma`, `companies.routes.js`, `companies.service.js`, `evaluations.service.js`: `companies.telepon` dan `email` untuk kop sertifikat ("Telp. ... | Email: ..."); kosong berarti `hrd_contact`.
+- `frontend/src/views/admin/CompanyProfileSection.vue`: isian Telepon dan Email di Identitas.
+- Test: `settings-audit.test.js`, `letters-pdf.test.js`, `companies.test.js`.
+- `docs/api.md`, `docs/openapi.json`.
+- Di luar git: identitas DTECH di database dev diubah lewat `PATCH /companies/active` mengikuti template sertifikat: alamat "Jalan Nusantara 18 Canden, Salatiga 50742", telepon "(0298) 343 0015", email "support@dtech-engineering.com". Alamat ini juga tampil di blok Lokasi PKL portal.
+
+**Verifikasi:** backend `npx vitest run`: 377 lulus setelah `npm run docs:openapi`, `npx eslint .` bersih. Frontend `npx vitest run`: 434 lulus, `npx eslint src` bersih, `npx vite build` berhasil. Surat DTECH dirender ulang (termasuk surat keterangan dengan dan tanpa penilaian), semua satu halaman; sertifikat dirender dengan identitas DTECH dari database dev dan kop teksnya sama dengan template.
+
+**Catatan:** yang belum sama dengan template hanya gambar: logo "D", cap, dan tanda tangan direktur di sertifikat (perlu berkas asli), serta nama penanda tangan surat (menunggu pengguna). Pada entri sebelumnya, catatan tentang judul dan nomor surat keterangan serta penyesuaian "oleh Universitas" dan "atas nama: :" tidak berlaku lagi.
+
+## 2026-11-12: Surat, surat pernyataan, dan sertifikat disamakan persis dengan template klien
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: semua surat dari sistem disamakan dengan template di spreadsheet review, karena E-PKL memakai template yang sama dengan surat manual sebelumnya. Penyesuaian istilah dan kalimat dari 2026-11-09 dibatalkan.
+
+**Perubahan:**
+
+- `backend/src/config/letter-templates.js`: kalimat ketujuh surat kata per kata seperti dokumen "SURAT PKL": "Magang Kerja" di permohonan (perihal "Surat Permohonan Magang Kerja", kalimat batas pendaftaran portal dihapus), periode "mulai A - B", periode tebal di permohonan dan perpanjangan, "pelanggaran absensi" dan tabel NO/NAMA/DIVISI di pengembalian pelanggaran (kolom Pelanggaran dihapus), kalimat catatan absensi di pemberhentian, "Kerja Praktek" dan "Periode Magang Kerja" di surat keterangan, judul kolom tabel persis template. Paragraf baru `{ runs }` untuk bagian tebal.
+- `backend/src/modules/letters/letters.pdf.js`: Times New Roman 11pt hitam (Times-Roman bawaan PDF), margin 72pt, kop di kepala halaman, tanggal rata kanan di baris sendiri, tabel bergaris hitam dengan judul tebal di tengah, blok "Hormat Kami" 288pt dari kiri dengan tanda tangan dan logo/cap surat di belakang teks pada posisi template.
+- Migration `20261112090000_tanda_tangan_surat`, `backend/prisma/schema.prisma`, `companies.service.js`: `companies.tanda_tangan_surat_file_id` dan `cap_surat_file_id`, jenis gambar `tanda_tangan_surat` dan `cap_surat`, dibawa `letterProfile`. Penanda tangan surat (HRD) berbeda dengan penanda tangan sertifikat.
+- `backend/src/modules/participants/statement.pdf.js`, `participants.service.js`: surat pernyataan Arial 11pt (Helvetica), margin 1 cm, label dan kalimat persis template ("Asal Universitas/Sekolah", "Nama Orang tua", "Pekerjaan", "mentaati", "dibawah", "diatas", "periode yang tertera", "Orang tua/Wali Murid", "Guru Pembimbing"); kode peserta di kaki halaman dan periode di tabel uang saku dihapus.
+- `backend/src/modules/evaluations/certificate.pdf.js`: "PRAKTEK KERJA INDUSTRI" dan "Praktek Kerja Industri" di depan, "DAFTAR NILAI PRAKTIK KERJA INDUSTRI" di belakang, huruf Helvetica (Arial).
+- `backend/src/modules/letters/letters.service.js`: data `batas` permohonan dihapus.
+- `frontend/src/views/admin/CompanyProfileSection.vue`, `api/companies.js`: unggah Tanda tangan surat dan Cap atau logo surat di Pengaturan, Identitas. `views/peserta/ParticipantDetailView.vue`: keterangan Dikembalikan karena pelanggaran menjadi "pelanggaran absensi", alasannya hanya di audit log.
+- Test: `settings-audit.test.js` (kalimat dan judul kolom template), `letters-pdf.test.js` (tanda tangan dan cap surat, huruf Times), `helpers.js`.
+- `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/openapi.json`.
+- Di luar git: tanda tangan dan logo DTECH-ENGINEERING dari dokumen "SURAT PKL" diunggah ke database dev sebagai `tanda_tangan_surat` dan `cap_surat` DTECH. Server lain perlu mengunggahnya sendiri.
+
+**Verifikasi:** backend `npx vitest run`: 375 lulus (35 berkas), `npx eslint .` bersih. Frontend `npx vitest run`: 434 lulus, `npx eslint src` bersih, `npx vite build` berhasil. Ketujuh surat DTECH dan BMI dirender dengan data contoh template dan diperiksa sebagai gambar: semua satu halaman, kop, tabel, dan blok tanda tangan sesuai template. Surat pernyataan dirender dan diunduh lewat `GET /participants/:id/surat-pernyataan` sebagai HRD BMI (satu halaman). Sertifikat dirender: istilah dan huruf sesuai.
+
+**Catatan:**
+
+- Surat keterangan tetap punya judul "SURAT KETERANGAN" dan nomor (format `69.{nomor}/.../SKM/...` dari pengguna), padahal template tidak memuat keduanya; menunggu keputusan pengguna.
+- Template "oleh Universitas" di pengembalian ditarik instansi diganti nama instansi supaya benar untuk sekolah; "atas nama: :" dan "PKLdengan" di template dianggap salah ketik.
+- Alasan pelanggaran pada pengembalian pelanggaran tidak lagi tertulis di surat (template tidak memuatnya).
+- Penanda tangan surat masih isian sementara (diisi nanti atas permintaan pengguna); gambar tanda tangan DTECH di database dev adalah tanda tangan HRD General Manager dari template.
+- Logo, cap, dan tanda tangan sertifikat belum ada gambarnya; gambar di Excel review terlalu kecil untuk dipakai.
+
+## 2026-11-12: Kop surat BMI dipasang
+
+**Ruang lingkup:** docs (data di database lokal, di luar git)
+
+**Alasan:** pengguna mengirim tautan berkas kop BMI ("KOP SURAT_PT BMI", Google Drive), melengkapi review klien butir 9. Sebelumnya surat BMI memakai kop teks karena folder "Kop BMI" meminta login.
+
+**Perubahan:**
+
+- Di luar git: berkas kop BMI (JPEG 2480×439 px, logo BMI, nama PT, alamat Noborejo, telepon) diunggah ke database dev lewat `PUT /companies/active/images/kop` sebagai superadmin dengan `X-Company: bmi`. Server lain perlu mengunggahnya sendiri di Pengaturan, Identitas, dengan BMI terpilih.
+- `docs/multi-perusahaan.md`: butir identitas BMI yang masih dibutuhkan diperbarui (kop sudah ada; penanda tangan dan alamat belum).
+
+**Verifikasi:** `letterProfile` untuk BMI membawa gambar kop (211.304 byte). Contoh surat balasan BMI dirender ke PDF dan diperiksa sebagai gambar: kop tampil selebar area tulis di atas nomor dan tanggal. Kop DTECH di database dibandingkan dengan gambar header Google Doc "SURAT PKL": sha256 sama.
+
+**Catatan:** alamat di kop BMI (Nobowetan, Kel. Noborejo, Kec. Argomulyo) berbeda dengan alamat BMI di tabel `companies` (Jl. Hasanudin Gang Mangga, Mangunsari, Kec. Sidomukti) yang dipakai di blok Lokasi PKL portal dan kop teks cadangan; menunggu konfirmasi pengguna. Penanda tangan surat DTECH dan BMI di database masih isian sementara.
+
+## 2026-11-12: Tema BMI disamakan dengan sistem internal BMI (E-PROC)
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: tema BMI di aplikasi setelah masuk dibuat seperti E-PROC, sistem internal BMI, khusus BMI. Tema DTECH tidak berubah.
+
+**Perubahan:**
+
+- `frontend/src/assets/main.css`: token `[data-perusahaan="bmi"]` terang dan gelap diganti palet E-PROC (sidebar maroon `#301213`/`#210D0D`, latar krem `#F4F1E8` dan teks biru tua `#131C33` di mode terang, abu-hitam `#111214`/`#18191C` di mode gelap, tombol merah `#DF161E` bertulisan putih di kedua mode). Token baru `nav-aktif`, `di-nav-aktif`, `ikon-nav-aktif` (nilai bawaan sama dengan tampilan DTECH sebelumnya). `[data-perusahaan="bmi"] .on-nav` membuat tombol utama di atas sidebar dan kartu sambutan tetap merah. Aksen BMI terang di portal (`data-aksen="bmi"`) ikut merah baru.
+- `frontend/src/components/SidebarLink.vue`, `SidebarRail.vue`, `MobileTabBar.vue`: menu aktif memakai token `nav-aktif`, jadi BMI tampil sebagai latar maroon lebih terang bertulisan putih dengan ikon merah, DTECH tetap pil terang.
+- `frontend/src/lib/active-company.js`: warna bilah browser HP untuk BMI menjadi `#301213`.
+- `docs/warna.md`: token baru di bagian 2; bagian 7 ditulis ulang dengan palet dan tabel kontras baru.
+- `docs/multi-perusahaan.md`: keterangan tema BMI.
+
+**Verifikasi:** semua pasangan warna diuji dengan rumus WCAG (tabel di warna.md bagian 7, semua teks ≥ 4.5:1 dan batas komponen ≥ 3:1). `npx vitest run`: 434 lulus, 0 gagal. `npx vite build` berhasil. Diperiksa di browser dengan akun HRD BMI contoh: Beranda dan PKL Berjalan mode terang dan gelap, serta Beranda di lebar 390px (tanpa gulir ke samping). Menu aktif DTECH dicek lewat computed style: tetap `#DCE9FF` bertulisan `#203B68`.
+
+**Catatan:** lencana jumlah chat BMI berwarna merah terang bertulisan maroon, bukan merah bertulisan putih seperti E-PROC, karena angka lencana memakai warna `nav` dan maroon di atas merah `#DF161E` hanya 3.50:1. Lencana merah bertulisan putih bisa dibuat dengan token teks lencana tambahan bila diminta. Logo E-PKL di sidebar masih bertitik biru (`BrandLogo`, warna logo tetap) di tema BMI.
+
 ## 2026-11-11: Pemeriksaan dan perbaikan semua pesan email dan WhatsApp
 
 **Ruang lingkup:** backend | docs

@@ -23,6 +23,8 @@ const FIELDS = [
   { key: 'alamat', label: 'Alamat' },
   { key: 'kota', label: 'Kota', hint: 'Ditulis sebelum tanggal surat.' },
   { key: 'mapsUrl', label: 'Tautan peta', optional: true, type: 'url' },
+  { key: 'telepon', label: 'Telepon', optional: true, hint: 'Di kop sertifikat, mis. (0298) 343 0015. Kosong berarti memakai kontak HRD.' },
+  { key: 'email', label: 'Email', optional: true, type: 'email', hint: 'Di kop sertifikat. Kosong berarti memakai kontak HRD.' },
   { key: 'penandaTangan', label: 'Nama penanda tangan surat' },
   { key: 'jabatanPenandaTangan', label: 'Jabatan penanda tangan' },
   // Sertifikat PKL (template klien): penanda tangan bisa berbeda dari surat; kosong berarti memakai penanda tangan surat.
@@ -39,6 +41,8 @@ const IMAGES = [
   { jenis: 'cap', field: 'capFileId', label: 'Cap perusahaan', hint: 'Di atas tanda tangan. PNG berlatar transparan.' },
   { jenis: 'tanda_tangan', field: 'tandaTanganFileId', label: 'Tanda tangan', hint: 'Penanda tangan sertifikat. PNG berlatar transparan.' },
   { jenis: 'kop', field: 'kopFileId', label: 'Kop surat', hint: 'Gambar selebar halaman di atas setiap surat. Kosong berarti kop teks nama dan alamat.' },
+  { jenis: 'tanda_tangan_surat', field: 'tandaTanganSuratFileId', label: 'Tanda tangan surat', hint: 'Penanda tangan surat, di blok Hormat Kami.' },
+  { jenis: 'cap_surat', field: 'capSuratFileId', label: 'Cap atau logo surat', hint: 'Di atas tanda tangan surat. PNG berlatar transparan.' },
 ];
 // Format nomor per jenis surat dan sertifikat (nomor yang biasa dipakai klien). Jenis dengan format sama berbagi satu
 // urutan, dan urutan direset setiap tahun.

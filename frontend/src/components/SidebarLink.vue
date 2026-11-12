@@ -17,10 +17,13 @@ const active = computed(() => isMenuActive(props.item, route));
   <RouterLink
     :to="menuLink(item)"
     class="flex h-11 items-center gap-3 rounded-full px-4 text-sm font-medium transition-colors duration-150"
-    :class="active ? 'bg-primer font-semibold text-di-primer' : 'hover:bg-white/10'"
+    :class="active ? 'bg-nav-aktif font-semibold text-di-nav-aktif' : 'hover:bg-white/10'"
     :aria-current="active ? 'page' : undefined"
   >
-    <AppIcon :icon="item.icon" />
+    <AppIcon
+      :icon="item.icon"
+      :class="active ? 'text-ikon-nav-aktif' : ''"
+    />
     {{ item.label }}
     <span
       v-if="unread"

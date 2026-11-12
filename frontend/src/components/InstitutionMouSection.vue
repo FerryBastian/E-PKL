@@ -81,7 +81,7 @@ const files = useFilePreviewStore();
         MOU dengan {{ company.namaSingkat }}
       </h2>
       <p class="text-sm text-teks-lembut">
-        Siswa bisa didaftarkan ke lowongan {{ company.namaSingkat }} kapan saja. Peserta baru bisa diterima setelah MOU dengan {{ company.namaSingkat }} divalidasi HRD-nya.
+        Siswa bisa didaftarkan ke lowongan {{ company.namaSingkat }} dan diterima sebelum MOU ada. MOU dengan {{ company.namaSingkat }} dilengkapi setelah siswa bergabung.
       </p>
     </div>
 

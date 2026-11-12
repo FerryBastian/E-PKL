@@ -279,7 +279,7 @@ const extDialog = ref(false);
 // Akhiri PKL: tiga jenis pengembalian (masing-masing dengan suratnya sendiri, template klien) atau mengundurkan diri.
 const END_KINDS = [
   { value: 'ditarik_instansi', label: 'Dikembalikan, ditarik instansi', note: 'Surat pengembalian karena penarikan oleh instansi.', reason: 'Alasan', hint: 'Dicatat di audit log, tidak ditulis di surat.' },
-  { value: 'pelanggaran', label: 'Dikembalikan karena pelanggaran', note: 'Surat pengembalian yang menyebut pelanggarannya.', reason: 'Pelanggaran', hint: 'Ditulis di surat untuk instansi.' },
+  { value: 'pelanggaran', label: 'Dikembalikan karena pelanggaran', note: 'Surat pengembalian karena pelanggaran absensi.', reason: 'Pelanggaran', hint: 'Dicatat di audit log, tidak ditulis di surat.' },
   { value: 'dikeluarkan', label: 'Dikeluarkan dari PKL', note: 'Surat pemberhentian siswa PKL.', reason: 'Kategori pelanggaran', hint: 'Ditulis di surat untuk instansi.' },
   { value: 'mengundurkan_diri', label: 'Mengundurkan diri', note: 'Tanpa surat.', reason: 'Alasan', hint: 'Dicatat di audit log.' },
 ];

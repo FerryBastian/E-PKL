@@ -1,12 +1,8 @@
-import { createRequire } from 'node:module';
 import PDFDocument from 'pdfkit';
 
-const require = createRequire(import.meta.url);
-const fonts = {
-  regular: require.resolve('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff'),
-  semibold: require.resolve('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff'),
-  bold: require.resolve('@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff'),
-};
+// Huruf template sertifikat klien berjenis Arial; dipakai Helvetica bawaan PDF (2026-11-12). Template hanya memakai
+// tebal dan biasa, jadi "semibold" ikut tebal.
+const fonts = { regular: 'Helvetica', semibold: 'Helvetica-Bold', bold: 'Helvetica-Bold' };
 const TEXT = '#222222';
 const MUTED = '#555555';
 const LINE = '#333333';
@@ -16,7 +12,8 @@ const ACCENTS = {
   merah: { strong: '#A31D35', soft: '#E7B3BC' },
 };
 
-// Sertifikat PKL dua halaman A4 mendatar, mengikuti template klien (review butir 11, 18, 19):
+// Sertifikat PKL dua halaman A4 mendatar, mengikuti template klien (review butir 11, 18, 19), termasuk istilahnya:
+// "PRAKTEK KERJA INDUSTRI" di depan dan "PRAKTIK KERJA INDUSTRI" di daftar nilai, persis seperti template.
 // - depan: kop dengan logo, judul, nomor, nama dan instansi peserta, periode, predikat, tanggal, lalu tanda tangan
 //   penanda tangan sertifikat dengan cap di atasnya dan kode formulir;
 // - belakang: daftar nilai berisi tabel kompetensi/sub kompetensi dan tabel unsur kepribadian (angka dan predikat huruf,
@@ -70,7 +67,7 @@ function drawFront(doc, { company, nomor, tanggal, peserta, predikat, accent }) 
   const x = 168;
   const w = 470;
   doc.font('bold').fontSize(40).fillColor(accent.strong).text('SERTIFIKAT', x, 170, { width: w, lineGap: -6 });
-  doc.font('bold').fontSize(16).fillColor(MUTED).text('PRAKTIK KERJA LAPANGAN', x, doc.y, { width: w });
+  doc.font('bold').fontSize(16).fillColor(MUTED).text('PRAKTEK KERJA INDUSTRI', x, doc.y, { width: w });
   doc.font('semibold').fontSize(10).fillColor(TEXT).text(`No: ${nomor}`, x, doc.y + 2, { width: w });
 
   doc.font('regular').fontSize(11).fillColor(MUTED).text('Diberikan kepada:', x, doc.y + 24, { width: w });
@@ -78,7 +75,7 @@ function drawFront(doc, { company, nomor, tanggal, peserta, predikat, accent }) 
   doc.font('semibold').fontSize(11).fillColor(TEXT).text(peserta.sekolah.toUpperCase(), x, doc.y, { width: w });
 
   doc.font('regular').fontSize(10.5).fillColor(MUTED);
-  doc.text(`telah melaksanakan Praktik Kerja Lapangan di ${company.name.toUpperCase()}`, x, doc.y + 22, { width: w });
+  doc.text(`telah melaksanakan Praktek Kerja Industri di ${company.name.toUpperCase()}`, x, doc.y + 22, { width: w });
   const periodY = doc.y + 2;
   doc.text('dari tanggal', x, periodY);
   doc.font('semibold').fillColor(TEXT).text(peserta.mulai, x + 62, periodY);
@@ -110,7 +107,7 @@ function drawBack(doc, { company, peserta, kompetensi, kepribadian, penanggungJa
   const { width: W } = doc.page;
   const left = 48;
   const width = W - left * 2;
-  doc.font('bold').fontSize(16).fillColor(TEXT).text('DAFTAR NILAI PRAKTIK KERJA LAPANGAN', left, 36, { width, align: 'center' });
+  doc.font('bold').fontSize(16).fillColor(TEXT).text('DAFTAR NILAI PRAKTIK KERJA INDUSTRI', left, 36, { width, align: 'center' });
   doc.text(company.name.toUpperCase(), left, doc.y, { width, align: 'center' });
 
   // Identitas peserta: dua kolom seperti template.

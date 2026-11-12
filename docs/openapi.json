@@ -1782,6 +1782,38 @@
                       }
                     ]
                   },
+                  "telepon": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 120,
+                            "format": "email",
+                            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "penandaTangan": {
                     "type": "string",
                     "minLength": 1,
@@ -1916,7 +1948,9 @@
                 "logo",
                 "cap",
                 "tanda_tangan",
-                "kop"
+                "kop",
+                "tanda_tangan_surat",
+                "cap_surat"
               ]
             }
           }
@@ -1981,7 +2015,9 @@
                 "logo",
                 "cap",
                 "tanda_tangan",
-                "kop"
+                "kop",
+                "tanda_tangan_surat",
+                "cap_surat"
               ]
             }
           }

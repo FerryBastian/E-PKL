@@ -29,8 +29,8 @@ export async function byKode(kode, db = prisma) {
 export const cardById = (id) => prisma.company.findUnique({ where: { id }, select: { kode: true, nama: true, namaSingkat: true, tema: true } });
 
 const profileSelect = {
-  id: true, kode: true, nama: true, namaSingkat: true, alamat: true, kota: true, mapsUrl: true, tema: true, tentang: true, fasilitasPkl: true, penandaTangan: true, jabatanPenandaTangan: true,
-  penandaTanganSertifikat: true, jabatanPenandaTanganSertifikat: true, kodeFormulirSertifikat: true, kodeFormulirPernyataan: true, logoFileId: true, capFileId: true, tandaTanganFileId: true, kopFileId: true, formatNomor: true,
+  id: true, kode: true, nama: true, namaSingkat: true, alamat: true, kota: true, mapsUrl: true, telepon: true, email: true, tema: true, tentang: true, fasilitasPkl: true, penandaTangan: true, jabatanPenandaTangan: true,
+  penandaTanganSertifikat: true, jabatanPenandaTanganSertifikat: true, kodeFormulirSertifikat: true, kodeFormulirPernyataan: true, logoFileId: true, capFileId: true, tandaTanganFileId: true, kopFileId: true, tandaTanganSuratFileId: true, capSuratFileId: true, formatNomor: true,
 };
 function activeId() {
   const id = currentCompanyId();
@@ -47,6 +47,7 @@ export async function letterProfile(db = prisma) {
   return {
     kode: c.kode, namaSingkat: c.namaSingkat, name: c.nama, address: c.alamat, city: c.kota, mapsUrl: c.mapsUrl, signerName: c.penandaTangan, signerTitle: c.jabatanPenandaTangan,
     kop: await readImage(c.kopFileId),
+    signature: await readImage(c.tandaTanganSuratFileId), stamp: await readImage(c.capSuratFileId),
   };
 }
 
@@ -77,10 +78,13 @@ export async function updateActive(body, user) {
   });
 }
 
-// Gambar identitas (template klien): logo kop sertifikat, cap, tanda tangan penanda tangan sertifikat, dan kop surat
-// selebar halaman. Hanya PNG atau JPG; PNG berlatar transparan disarankan untuk cap dan tanda tangan.
-export const IMAGE_FIELDS = { logo: 'logoFileId', cap: 'capFileId', tanda_tangan: 'tandaTanganFileId', kop: 'kopFileId' };
-const IMAGE_LABELS = { logo: 'Logo', cap: 'Cap', tanda_tangan: 'Tanda tangan', kop: 'Kop surat' };
+// Gambar identitas (template klien): logo kop sertifikat, cap, tanda tangan penanda tangan sertifikat, kop surat selebar
+// halaman, serta tanda tangan dan cap atau logo di blok tanda tangan surat. Hanya PNG atau JPG; PNG berlatar transparan
+// disarankan untuk cap dan tanda tangan.
+export const IMAGE_FIELDS = {
+  logo: 'logoFileId', cap: 'capFileId', tanda_tangan: 'tandaTanganFileId', kop: 'kopFileId', tanda_tangan_surat: 'tandaTanganSuratFileId', cap_surat: 'capSuratFileId',
+};
+const IMAGE_LABELS = { logo: 'Logo', cap: 'Cap', tanda_tangan: 'Tanda tangan', kop: 'Kop surat', tanda_tangan_surat: 'Tanda tangan surat', cap_surat: 'Cap surat' };
 const IMAGE_MIMES = ['image/png', 'image/jpeg'];
 
 export async function setImage(jenis, upload, user) {

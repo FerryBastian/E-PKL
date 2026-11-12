@@ -29,6 +29,10 @@
   --color-nav-lembut: #B9CCEB;
   --color-nav-panel: #2A4A7F;
   --color-nav-sorot: #F2C66D;
+  /* Menu aktif di sidebar, sidebar kecil, dan bilah bawah HP. */
+  --color-nav-aktif: #DCE9FF;
+  --color-di-nav-aktif: #203B68;
+  --color-ikon-nav-aktif: #203B68;
 
   --color-sukses: #176B43;
   --color-sukses-latar: #E2F5E9;
@@ -140,81 +144,87 @@
   }
 }
 
-/* Tema BMI (docs/multi-perusahaan.md, warna.md bagian 7), diambil dari logo BMI (2026-11-10): merah #E62129 dan krem
-   #F8F2E8 di atas abu-arang hangat, supaya merahnya menonjol seperti di logo dan mode gelap tidak kemerahan di seluruh
-   halaman. Dipasang lewat data-perusahaan="bmi" di <html> untuk aplikasi setelah masuk, atau di satu elemen (penanda
-   perusahaan di portal publik). Hanya warna identitas dan netral yang diganti; warna status sama untuk kedua perusahaan. */
+/* Tema BMI (docs/multi-perusahaan.md, warna.md bagian 7), disamakan dengan sistem internal BMI (E-PROC, permintaan
+   pengguna 2026-11-12): sidebar maroon gelap di kedua mode, latar krem dan teks biru tua di mode terang, abu-hitam
+   netral di mode gelap, dan merah #DF161E hanya untuk tombol utama, tautan, dan ikon menu aktif. Dipasang lewat
+   data-perusahaan="bmi" di <html> untuk aplikasi setelah masuk, atau di satu elemen (penanda perusahaan di portal
+   publik). Hanya warna identitas dan netral yang diganti; warna status sama untuk kedua perusahaan. */
 [data-perusahaan="bmi"] {
-  --color-dasar: #F7F5F2;
-  --color-permukaan: #FFFFFF;
-  --color-permukaan-2: #F2EDE8;
-  --color-teks: #231C1B;
-  --color-teks-lembut: #564A47;
-  --color-teks-samar: #6A5D5A;
-  --color-garis: #E5DDD8;
-  --color-garis-kuat: #8E7F7B;
-  --color-primer: #E62129;
-  --color-primer-hover: #C4161E;
+  --color-dasar: #F4F1E8;
+  --color-permukaan: #FDFCF9;
+  --color-permukaan-2: #F1ECE0;
+  --color-teks: #131C33;
+  --color-teks-lembut: #454E66;
+  --color-teks-samar: #5D6680;
+  --color-garis: #E6E1D4;
+  --color-garis-kuat: #858072;
+  --color-primer: #DF161E;
+  --color-primer-hover: #C21219;
   --color-di-primer: #FFFFFF;
-  --color-primer-lembut: #FDECEC;
-  /* Merah logo untuk latar tombol (4.55:1 dengan putih); teks dan tautan memakai merah yang lebih gelap supaya lolos AA
-     juga di atas dasar dan permukaan-2. */
-  --color-tautan: #C0171F;
-  /* Sidebar, bilah bawah HP, kartu sambutan, dan bilah pilihan berwarna merah logo seperti biru DTECH. Di atasnya hanya
-     putih yang lolos AA (4.55:1; krem logo 4.09:1), termasuk label kelompok, penanda fokus, dan lencana jumlah chat.
-     Menu aktif berupa pil putih bertulisan merah (.on-nav). */
-  --color-nav: #E62129;
-  --color-nav-teks: #FFFFFF;
-  --color-aksen-nav: #FFFFFF;
-  --color-nav-lembut: #FFFFFF;
-  --color-nav-panel: #C4161E;
-  --color-nav-sorot: #FFFFFF;
+  --color-primer-lembut: #FAE5E6;
+  /* Merah tombol hanya 4.35:1 di atas dasar, jadi teks dan tautan memakai merah yang lebih gelap. */
+  --color-tautan: #C0141B;
+  /* Sidebar, bilah bawah HP, kartu sambutan, dan bilah pilihan berwarna maroon. Menu aktif berupa latar maroon yang
+     sedikit lebih terang bertulisan putih dengan ikon merah, bukan pil terang seperti DTECH. */
+  --color-nav: #301213;
+  --color-nav-teks: #D9D2D2;
+  --color-aksen-nav: #FF5A60;
+  --color-nav-lembut: #A0A3AA;
+  --color-nav-panel: #461B1C;
+  --color-nav-sorot: #FF5A60;
+  --color-nav-aktif: #461B1C;
+  --color-di-nav-aktif: #FFFFFF;
+  --color-ikon-nav-aktif: #FF5A60;
 }
 :root[data-theme="dark"][data-perusahaan="bmi"],
 :root[data-theme="dark"] [data-perusahaan="bmi"] {
-    --color-dasar: #161112;
-    --color-permukaan: #201819;
-    --color-permukaan-2: #2B2122;
-    --color-teks: #F6F0EA;
-    --color-teks-lembut: #D6CCC6;
-    --color-teks-samar: #B6AAA4;
-    --color-garis: #3D3132;
-    --color-garis-kuat: #8A7B7C;
-    --color-primer: #FF6166;
-    --color-primer-hover: #FF8A8E;
-    --color-di-primer: #1A1212;
-    --color-primer-lembut: #3D1C1F;
-    --color-tautan: #FF8A8E;
-    --color-di-bahaya: #1A1212;
-    /* Mode gelap: merah logo yang lebih dalam supaya tidak menyilaukan; latar arang berona merah supaya serasi. */
-    --color-nav: #A3171D;
-    --color-nav-lembut: #F5D9DA;
-    --color-nav-panel: #861217;
-    --color-nav-sorot: #F2C66D;
+  --color-dasar: #111214;
+  --color-permukaan: #18191C;
+  --color-permukaan-2: #212226;
+  --color-teks: #ECECEE;
+  --color-teks-lembut: #C4C6CB;
+  --color-teks-samar: #A0A3AA;
+  --color-garis: #2B2D31;
+  --color-garis-kuat: #73767E;
+  --color-primer: #DF161E;
+  --color-primer-hover: #C21219;
+  --color-di-primer: #FFFFFF;
+  --color-primer-lembut: #3A1517;
+  --color-tautan: #FF7A80;
+  --color-di-bahaya: #111214;
+  /* Sidebar maroon yang lebih pekat di atas latar abu-hitam netral. */
+  --color-nav: #210D0D;
+  --color-nav-panel: #371516;
+  --color-nav-aktif: #371516;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"][data-perusahaan="bmi"],
   :root[data-theme="system"] [data-perusahaan="bmi"] {
-    --color-dasar: #161112;
-    --color-permukaan: #201819;
-    --color-permukaan-2: #2B2122;
-    --color-teks: #F6F0EA;
-    --color-teks-lembut: #D6CCC6;
-    --color-teks-samar: #B6AAA4;
-    --color-garis: #3D3132;
-    --color-garis-kuat: #8A7B7C;
-    --color-primer: #FF6166;
-    --color-primer-hover: #FF8A8E;
-    --color-di-primer: #1A1212;
-    --color-primer-lembut: #3D1C1F;
-    --color-tautan: #FF8A8E;
-    --color-di-bahaya: #1A1212;
-    /* Mode gelap: merah logo yang lebih dalam supaya tidak menyilaukan; latar arang berona merah supaya serasi. */
-    --color-nav: #A3171D;
-    --color-nav-lembut: #F5D9DA;
-    --color-nav-panel: #861217;
-    --color-nav-sorot: #F2C66D;
+    --color-dasar: #111214;
+    --color-permukaan: #18191C;
+    --color-permukaan-2: #212226;
+    --color-teks: #ECECEE;
+    --color-teks-lembut: #C4C6CB;
+    --color-teks-samar: #A0A3AA;
+    --color-garis: #2B2D31;
+    --color-garis-kuat: #73767E;
+    --color-primer: #DF161E;
+    --color-primer-hover: #C21219;
+    --color-di-primer: #FFFFFF;
+    --color-primer-lembut: #3A1517;
+    --color-tautan: #FF7A80;
+    --color-di-bahaya: #111214;
+    /* Sidebar maroon yang lebih pekat di atas latar abu-hitam netral. */
+    --color-nav: #210D0D;
+    --color-nav-panel: #371516;
+    --color-nav-aktif: #371516;
   }
+}
+/* Di atas maroon tombol utama tetap merah (putih di atasnya 4.92:1, tepinya 3.50:1 terhadap nav), seperti E-PROC. */
+[data-perusahaan="bmi"] .on-nav {
+  --color-primer: #DF161E;
+  --color-primer-hover: #C21219;
+  --color-di-primer: #FFFFFF;
 }
 
 /* Aksen perusahaan untuk satu lowongan di portal (permintaan pengguna 2026-11-11, seperti portal rekrutmen grup): hanya
@@ -229,11 +239,11 @@
   --color-tautan: #245FC7;
 }
 [data-aksen="bmi"] {
-  --color-primer: #E62129;
-  --color-primer-hover: #C4161E;
+  --color-primer: #DF161E;
+  --color-primer-hover: #C21219;
   --color-di-primer: #FFFFFF;
-  --color-primer-lembut: #FDECEC;
-  --color-tautan: #C0171F;
+  --color-primer-lembut: #FAE5E6;
+  --color-tautan: #C0141B;
 }
 :root[data-theme="dark"] [data-aksen="dtech"] {
   --color-primer: #8AB4FF;

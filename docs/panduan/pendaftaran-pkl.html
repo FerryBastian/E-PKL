@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Panduan Pendaftaran PKL</title>
+<!--
+  Sumber PDF docs/panduan/Panduan-Pendaftaran-PKL.pdf. Isinya disusun dari aplikasi yang berjalan dan kodenya
+  (12 November 2026), dua jalur: A lewat instansi, B mandiri oleh mahasiswa. Gambar di folder gambar/ diambil dari
+  server dev dengan data contoh fiktif; halaman mahasiswa dan halaman siswa bertoken dirender dengan respons API
+  tiruan di browser. Cara cetak ulang ada di docs/riwayat-pengerjaan.md (entri 2026-11-12, panduan pendaftaran PKL).
+-->
+<style>
+  @font-face {
+    font-family: "Plus Jakarta Sans";
+    src: url("../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+    font-weight: 200 800;
+  }
+  @font-face {
+    font-family: "IBM Plex Mono";
+    src: url("../../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+    font-weight: 500;
+  }
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  :root {
+    --nav: #203B68;
+    --primer: #245FC7;
+    --primer-lembut: #E8F0FF;
+    --teks: #172B4D;
+    --teks-lembut: #405675;
+    --garis: #D3DEEC;
+    --dasar: #F2F6FC;
+    --sukses: #176B43;
+    --sukses-latar: #E2F5E9;
+    --warn: #8A5700;
+    --warn-latar: #FFF3D6;
+    --bahaya: #B42332;
+    --bahaya-latar: #FDEBEC;
+    --info-latar: #E8F0FF;
+    /* Penanda jalur: A biru (instansi), B hijau (mahasiswa mandiri). */
+    --jalur-a: #245FC7;
+    --jalur-a-latar: #E8F0FF;
+    --jalur-b: #176B43;
+    --jalur-b-latar: #E2F5E9;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: "Plus Jakarta Sans", sans-serif; font-size: 10.5pt; line-height: 1.55; word-spacing: 0.06em; color: var(--teks); background: #fff; }
+  h1, h2, h3 { line-height: 1.2; letter-spacing: -0.01em; margin: 0; }
+  h2 { font-size: 17pt; font-weight: 800; color: var(--nav); margin: 0 0 4mm; break-after: avoid; }
+  h3 { break-after: avoid; }
+  h3 { font-size: 12pt; font-weight: 700; margin: 5mm 0 2mm; }
+  p { margin: 0 0 2.6mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
+  li { margin-bottom: 1.2mm; }
+  strong { font-weight: 700; }
+  .mono { font-family: "IBM Plex Mono", monospace; font-weight: 500; font-size: 0.92em; }
+  .ui { font-weight: 700; color: var(--nav); }
+  .page-break { break-before: page; }
+
+  /* Sampul */
+  .cover { break-after: page; }
+  .cover-band { background: var(--nav); color: #fff; border-radius: 5mm; padding: 11mm 11mm 10mm; }
+  .wordmark { font-size: 15pt; font-weight: 800; letter-spacing: 0.04em; color: #DCE9FF; margin-bottom: 10mm; }
+  .wordmark b { color: #76A7FF; }
+  .cover h1 { font-size: 30pt; font-weight: 800; color: #fff; margin-bottom: 5mm; }
+  .cover-lead { font-size: 12pt; color: #DCE9FF; max-width: 150mm; margin: 0; }
+  .cover-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 9mm; }
+  .cover-meta div { background: #2A4A7F; border-radius: 3mm; padding: 3.5mm 4mm; }
+  .cover-meta dt { font-size: 8.5pt; color: #B9CCEB; margin-bottom: 1mm; }
+  .cover-meta dd { margin: 0; font-weight: 700; font-size: 10pt; }
+  .pick { margin-top: 9mm; }
+  .pick h2 { font-size: 14pt; margin-bottom: 1.5mm; }
+  .pick > p { color: var(--teks-lembut); }
+  .paths { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 4mm; }
+  .path { border-radius: 4mm; padding: 5mm; border: 0.5mm solid; }
+  .path-a { border-color: var(--jalur-a); background: var(--jalur-a-latar); }
+  .path-b { border-color: var(--jalur-b); background: var(--jalur-b-latar); }
+  .path .badge { margin-bottom: 2.5mm; }
+  .path h3 { font-size: 14pt; margin: 0 0 2mm; }
+  .path p { font-size: 9.6pt; }
+  .path ol { font-size: 9.4pt; padding-left: 5mm; margin: 0; }
+  .path li { margin-bottom: 0.6mm; }
+  .smk-note { margin-top: 5mm; border-radius: 3mm; padding: 3.5mm 4.5mm; background: var(--warn-latar); }
+  .smk-note p { margin: 0; }
+
+  /* Penanda jalur */
+  .badge { display: inline-block; font-size: 8pt; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; border-radius: 99px; padding: 0.8mm 3mm; }
+  .badge-a { background: var(--jalur-a); }
+  .badge-b { background: var(--jalur-b); }
+  .divider { border-radius: 5mm; padding: 9mm 10mm; margin-bottom: 7mm; break-inside: avoid; }
+  .divider-a { background: var(--jalur-a-latar); border-left: 3mm solid var(--jalur-a); }
+  .divider-b { background: var(--jalur-b-latar); border-left: 3mm solid var(--jalur-b); }
+  .divider h2 { font-size: 22pt; margin: 3mm 0 2mm; }
+  .divider p { max-width: 160mm; }
+  .flow { list-style: none; padding: 0; margin: 4mm 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 6mm; }
+  .flow li { display: grid; grid-template-columns: 9mm 1fr; gap: 2.5mm; align-items: start; margin: 0; padding: 2mm 2.6mm; background: #fff; border-radius: 2.5mm; }
+  .flow .n { width: 9mm; height: 7mm; border-radius: 99px; color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 8.6pt; }
+  .divider-a .flow .n { background: var(--jalur-a); }
+  .divider-b .flow .n { background: var(--jalur-b); }
+  .flow b { display: block; font-size: 9.8pt; }
+  .flow span.t { display: block; font-size: 8.6pt; color: var(--teks-lembut); line-height: 1.4; }
+
+  /* Langkah */
+  .step-head { break-after: avoid; display: grid; grid-template-columns: 13mm 1fr; gap: 4mm; align-items: center; margin: 0 0 3mm; }
+  .step-no { width: 13mm; height: 11mm; border-radius: 99px; color: #fff; font-weight: 800; font-size: 12pt; display: flex; align-items: center; justify-content: center; }
+  .a .step-no { background: var(--jalur-a); }
+  .b .step-no { background: var(--jalur-b); }
+  .step-head h2 { margin: 0; }
+  .meta-line { display: flex; gap: 2mm; align-items: center; margin-bottom: 1mm; }
+  .who-tag { display: inline-block; font-size: 8pt; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--teks-lembut); background: var(--dasar); border-radius: 99px; padding: 0.6mm 2.6mm; }
+  section.step { margin-bottom: 6mm; }
+  section.step > p:first-of-type { break-after: avoid; }
+
+  figure { margin: 3mm 0 4mm; break-inside: avoid; }
+  figure img { display: block; width: 64%; margin: 0 auto; border: 0.3mm solid var(--garis); border-radius: 2.5mm; }
+  figure.narrow img { width: 50%; }
+  figure.half img { width: 46%; }
+  figure.tall img { width: 38%; }
+  figcaption { font-size: 8.8pt; color: var(--teks-lembut); margin-top: 1.6mm; text-align: center; }
+
+  .note { border-radius: 3mm; padding: 3mm 4mm; margin: 3mm 0 4mm; break-inside: avoid; }
+  .note p:last-child, .note ul:last-child { margin-bottom: 0; }
+  .note-info { background: var(--info-latar); }
+  .note-warn { background: var(--warn-latar); }
+  .note-title { font-weight: 700; margin-bottom: 1mm; }
+
+  .checklist { list-style: none; padding: 0; }
+  .checklist li { padding-left: 7mm; position: relative; }
+  .checklist li::before { content: ""; position: absolute; left: 0; top: 1.3mm; width: 3.6mm; height: 3.6mm; border: 0.4mm solid var(--primer); border-radius: 0.8mm; }
+
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.6pt; break-inside: avoid; }
+  th, td { text-align: left; vertical-align: top; padding: 2mm 2.6mm; border-bottom: 0.3mm solid var(--garis); }
+  th { background: var(--dasar); font-weight: 700; color: var(--nav); }
+  .pill { display: inline-block; white-space: nowrap; font-weight: 700; font-size: 8.8pt; border-radius: 99px; padding: 0.4mm 2.4mm; }
+  .p-warn { background: var(--warn-latar); color: var(--warn); }
+  .p-info { background: var(--info-latar); color: var(--primer); }
+  .p-ok { background: var(--sukses-latar); color: var(--sukses); }
+  .p-no { background: var(--bahaya-latar); color: var(--bahaya); }
+  .ja { color: var(--jalur-a); font-weight: 800; }
+  .jb { color: var(--jalur-b); font-weight: 800; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+</style>
+</head>
+<body>
+
+<!-- Sampul: pilih jalur -->
+<div class="cover">
+  <div class="cover-band">
+    <div class="wordmark">E-<b>P</b>KL</div>
+    <h1>Panduan Pendaftaran PKL</h1>
+    <p class="cover-lead">Cara mendaftar PKL dan magang di DTECH dan BMI lewat E-PKL, mulai dari membuka halaman lowongan sampai siap memulai PKL.</p>
+    <dl class="cover-meta">
+      <div><dt>Perusahaan</dt><dd>PT DTech Inovasi Indonesia dan PT Bakti Maju Inovasi</dd></div>
+      <div><dt>Biaya pendaftaran</dt><dd>Tidak dipungut biaya apa pun</dd></div>
+    </dl>
+  </div>
+
+  <div class="pick">
+    <h2>Pilih jalur pendaftaran</h2>
+    <p>Ada dua jalur. Setiap halaman di panduan ini diberi tanda jalurnya.</p>
+    <div class="paths">
+      <div class="path path-a">
+        <span class="badge badge-a">Jalur A</span>
+        <h3>Lewat instansi</h3>
+        <p>Sekolah atau kampus mendaftarkan siswa atau mahasiswanya. Satu pendaftaran bisa berisi banyak siswa. <strong>Siswa SMK/SMA selalu lewat jalur ini.</strong></p>
+        <p>Yang menjalankan: guru pembimbing, BKK, atau bagian kerja sama.</p>
+        <ol>
+          <li>Pilih lowongan</li>
+          <li>Masuk dengan Google, isi identitas instansi</li>
+          <li>Daftarkan siswa dengan surat pengajuan resmi</li>
+          <li>Seleksi, hasil, dan data diri siswa</li>
+        </ol>
+      </div>
+      <div class="path path-b">
+        <span class="badge badge-b">Jalur B</span>
+        <h3>Mandiri oleh mahasiswa</h3>
+        <p>Mahasiswa aktif melamar magang sendiri dengan surat pengantar dari kampus. Satu lamaran diproses dalam satu waktu.</p>
+        <p>Yang menjalankan: mahasiswa sendiri.</p>
+        <ol>
+          <li>Pilih lowongan untuk mahasiswa</li>
+          <li>Masuk dengan Google, isi profil mahasiswa</li>
+          <li>Lamar dengan surat pengantar kampus</li>
+          <li>Seleksi, hasil, dan data diri</li>
+        </ol>
+      </div>
+    </div>
+    <div class="smk-note">
+      <p><strong>Siswa SMK/SMA tidak bisa mendaftar sendiri.</strong> Pilih lowongan yang cocok di halaman lowongan, lalu kirim tautannya ke guru pembimbing atau BKK di sekolah agar didaftarkan lewat Jalur A. Tautan cek status dan formulir data diri nanti dikirim ke email siswa.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== JALUR A ===================== -->
+<div class="divider divider-a">
+  <span class="badge badge-a">Jalur A</span>
+  <h2>Pendaftaran lewat instansi</h2>
+  <p>Untuk guru pembimbing, BKK, atau bagian kerja sama sekolah dan kampus. Setiap tahap diberitahukan lewat email, jadi pastikan email pemohon dan email setiap siswa ditulis dengan benar.</p>
+  <ol class="flow">
+    <li><span class="n">A1</span><div><b>Buka halaman lowongan</b><span class="t">Lihat lowongan yang sedang dibuka.</span></div></li>
+    <li><span class="n">A2</span><div><b>Pilih lowongan</b><span class="t">Cocokkan jurusan, periode, dan batas daftar.</span></div></li>
+    <li><span class="n">A3</span><div><b>Masuk dengan Google</b><span class="t">Pilih jenis akun Sekolah atau kampus.</span></div></li>
+    <li><span class="n">A4</span><div><b>Isi identitas instansi</b><span class="t">Cukup sekali untuk semua pendaftaran.</span></div></li>
+    <li><span class="n">A5</span><div><b>Daftarkan siswa</b><span class="t">Data siswa dan surat pengajuan resmi.</span></div></li>
+    <li><span class="n">A6</span><div><b>Pantau pendaftaran</b><span class="t">Nomor registrasi dan status setiap siswa.</span></div></li>
+    <li><span class="n">A7</span><div><b>Seleksi dan interview</b><span class="t">Undangan Zoom dikirim ke email siswa.</span></div></li>
+    <li><span class="n">A8</span><div><b>Hasil seleksi</b><span class="t">Surat balasan untuk siswa yang diterima.</span></div></li>
+    <li><span class="n">A9</span><div><b>Siswa melengkapi data diri</b><span class="t">Data, rekening, dan dokumen lewat email.</span></div></li>
+    <li><span class="n">A10</span><div><b>Pembekalan, Siap Mulai</b><span class="t">Pendaftaran selesai.</span></div></li>
+  </ol>
+</div>
+
+<section class="a">
+  <h2>Sebelum mulai, siapkan ini</h2>
+  <p>Semua data di bawah diminta dalam satu formulir. Menyiapkannya lebih dulu membuat pendaftaran selesai dalam sekali duduk. Gambar layar di panduan ini memakai data contoh.</p>
+  <div class="two-col">
+    <div>
+      <h3>Dari sekolah atau kampus</h3>
+      <ul class="checklist">
+        <li>Akun Google untuk masuk ke E-PKL. Boleh email sekolah atau email guru.</li>
+        <li>Nama, nomor HP atau WhatsApp, dan email pemohon (guru atau staf yang mendaftarkan).</li>
+        <li>Surat pengajuan resmi bertanda tangan pihak sekolah atau kampus, dalam bentuk PDF, JPG, PNG, atau WEBP, paling besar 5 MB.</li>
+        <li>Alamat lengkap sekolah atau kampus, kabupaten/kota, dan provinsi. NPSN boleh diisi bila ada.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Untuk setiap siswa</h3>
+      <ul class="checklist">
+        <li>Nama lengkap.</li>
+        <li>Jurusan.</li>
+        <li>NISN (atau NIM untuk mahasiswa).</li>
+        <li>Nomor HP atau WhatsApp.</li>
+        <li>Email aktif milik siswa sendiri. Undangan interview, hasil seleksi, dan tautan data diri dikirim ke email ini.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="note note-info">
+    <p class="note-title">Belum punya MOU dengan perusahaan?</p>
+    <p>Tetap bisa mendaftar, dan siswa tetap bisa diterima. MOU (perjanjian kerja sama) dilengkapi setelah siswa bergabung. Caranya ada di bagian Melengkapi MOU di akhir panduan.</p>
+  </div>
+</section>
+
+<section class="step a">
+  <div class="step-head"><div class="step-no">A1</div><div><div class="meta-line"><span class="badge badge-a">Jalur A</span><span class="who-tag">Sekolah</span></div><h2>Buka halaman lowongan</h2></div></div>
+  <p>Buka situs E-PKL di browser HP atau komputer. Halaman depan menampilkan lowongan PKL DTECH dan BMI yang sedang dibuka. Tekan <span class="ui">Lihat lowongan</span> untuk melihat semuanya. Tidak perlu masuk dulu untuk melihat lowongan.</p>
+  <figure><img src="gambar/01-beranda.png" alt="Halaman depan E-PKL"><figcaption>Halaman depan E-PKL.</figcaption></figure>
+</section>
+
+<section class="step a">
+  <div class="step-head"><div class="step-no">A2</div><div><div class="meta-line"><span class="badge badge-a">Jalur A</span><span class="who-tag">Sekolah</span></div><h2>Pilih lowongan yang cocok</h2></div></div>
+  <p>Di halaman Lowongan PKL, saring lowongan menurut perusahaan (DTECH atau BMI), jurusan, atau divisi. Setiap kartu lowongan menunjukkan:</p>
+  <ul>
+    <li><strong>Perusahaan</strong>: label DTECH atau BMI di pojok kartu.</li>
+    <li><strong>Kursi tersedia</strong>: jumlah kursi yang masih kosong.</li>
+    <li><strong>Jurusan</strong>: hanya siswa dari jurusan ini yang bisa didaftarkan.</li>
+    <li><strong>Periode</strong>: tanggal mulai dan selesai PKL.</li>
+    <li><strong>Daftar sampai</strong>: batas akhir pendaftaran.</li>
+  </ul>
+  <figure><img src="gambar/02-lowongan.png" alt="Daftar lowongan PKL"><figcaption>Daftar lowongan dengan saringan perusahaan, jurusan, dan divisi.</figcaption></figure>
+</section>
+
+<section class="step a">
+  <p>Buka salah satu lowongan untuk melihat detailnya: pekerjaan yang akan dilakukan, yang akan dipelajari, persyaratan peserta, dan fasilitas. Di bagian atas tertulis untuk siapa lowongan ini, misalnya <em>Untuk siswa SMK/SMA dan mahasiswa</em>.</p>
+  <figure><img src="gambar/03-detail-lowongan.png" alt="Detail lowongan"><figcaption>Detail lowongan. Tombol Cara mendaftar membawa ke langkah pendaftaran.</figcaption></figure>
+</section>
+
+<section class="step a">
+  <p>Di sisi kanan halaman detail ada kotak <span class="ui">Cara mendaftar</span>. Pilih tab <span class="ui">Sekolah/kampus</span>, lalu tekan <span class="ui">Masuk sebagai sekolah/kampus</span>.</p>
+  <figure><img src="gambar/04-cara-mendaftar.png" alt="Kotak cara mendaftar untuk sekolah atau kampus"><figcaption>Kotak Cara mendaftar, tab Sekolah/kampus.</figcaption></figure>
+  <div class="note note-info">
+    <p>Jumlah siswa yang didaftarkan boleh lebih banyak dari kursi yang tersedia. HRD yang menyeleksi.</p>
+  </div>
+</section>
+
+<section class="step a">
+  <div class="step-head"><div class="step-no">A3</div><div><div class="meta-line"><span class="badge badge-a">Jalur A</span><span class="who-tag">Sekolah</span></div><h2>Masuk dengan akun Google</h2></div></div>
+  <p>Di halaman Masuk, tekan <span class="ui">Masuk dengan Google</span> lalu pilih akun Google yang akan dipakai. Akun langsung bisa dipakai tanpa menunggu persetujuan HRD.</p>
+  <figure class="narrow"><img src="gambar/05-masuk.png" alt="Halaman masuk E-PKL"><figcaption>Halaman Masuk.</figcaption></figure>
+  <p>Saat pertama kali masuk, E-PKL meminta Anda memilih jenis akun. Pilih <span class="ui">Sekolah atau kampus</span>, lalu tekan <span class="ui">Isi identitas instansi</span>.</p>
+  <figure class="narrow"><img src="gambar/06-jenis-akun.png" alt="Pilih jenis akun"><figcaption>Pilih jenis akun. Pilihan ini hanya sekali dan tidak bisa diganti sendiri.</figcaption></figure>
+  <div class="note note-warn">
+    <p>Jangan memilih <strong>Mahasiswa</strong>. Pilihan itu untuk Jalur B, mahasiswa yang melamar magang sendiri.</p>
+  </div>
+</section>
+
+<section class="step a">
+  <div class="step-head"><div class="step-no">A4</div><div><div class="meta-line"><span class="badge badge-a">Jalur A</span><span class="who-tag">Sekolah</span></div><h2>Isi identitas instansi</h2></div></div>
+  <p>Identitas instansi cukup diisi sekali. Isinya:</p>
+  <ol>
+    <li><strong>Jenis instansi</strong>: SMK sederajat atau Perguruan tinggi.</li>
+    <li><strong>Nama sekolah atau kampus</strong>. Ketik minimal 3 huruf, lalu pilih dari saran yang muncul. Bila tidak ada di saran, lanjutkan mengetik nama lengkapnya.</li>
+    <li><strong>NPSN</strong> (boleh dikosongkan, 8 angka).</li>
+    <li><strong>Alamat lengkap</strong>: nama jalan, nomor, kelurahan, dan kecamatan.</li>
+    <li><strong>Kabupaten/kota</strong> dan <strong>provinsi</strong>.</li>
+  </ol>
+  <p>Tekan <span class="ui">Simpan identitas instansi</span>. Setelah tersimpan, halaman ini menampilkan identitas sekolah dan status MOU dengan DTECH dan BMI.</p>
+  <figure><img src="gambar/07-identitas-instansi.png" alt="Identitas instansi"><figcaption>Identitas instansi setelah disimpan, menu Identitas instansi.</figcaption></figure>
+  <div class="note note-info">
+    <p>Guru lain dari sekolah yang sama boleh masuk dengan akun Google masing-masing dan memilih sekolah yang sama. Semuanya melihat pendaftaran yang sama. Setelah akun mengirim pendaftaran, instansinya tidak bisa diganti sendiri; hubungi HRD bila perlu dikoreksi.</p>
+  </div>
+</section>
+
+<section class="step a">
+  <div class="step-head"><div class="step-no">A5</div><div><div class="meta-line"><span class="badge badge-a">Jalur A</span><span class="who-tag">Sekolah</span></div><h2>Daftarkan siswa</h2></div></div>
+  <p>Buka menu <span class="ui">Pengajuan PKL</span>, pilih tab <span class="ui">Lowongan dibuka</span>, lalu tekan <span class="ui">Daftar</span> pada lowongan yang dipilih.</p>
+  <figure><img src="gambar/08-lowongan-dibuka.png" alt="Tab lowongan dibuka"><figcaption>Menu Pengajuan PKL, tab Lowongan dibuka. Setiap kartu punya tombol Daftar.</figcaption></figure>
+</section>
+
+<section class="step a">
+  <p>Formulir <span class="ui">Daftarkan siswa</span> terbuka. Isi tiga bagian berikut:</p>
+  <ol>
+    <li><strong>Kuota dan instansi.</strong> Lowongan yang dipilih sudah terisi. Periksa periode, batas pendaftaran, dan sisa kuota.</li>
+    <li><strong>Pemohon dan surat pengajuan.</strong> Nama, HP atau WhatsApp, dan email pemohon, lalu tekan <span class="ui">Pilih file</span> untuk mengunggah surat pengajuan resmi. Bukti penerimaan pendaftaran dikirim ke email pemohon.</li>
+    <li><strong>Siswa yang diajukan.</strong> Nama lengkap, jurusan, NISN atau NIM, nomor HP atau WhatsApp, dan email aktif siswa. Tekan <span class="ui">Tambah siswa</span> untuk menambah siswa berikutnya.</li>
+  </ol>
+  <p>Tekan <span class="ui">Kirim pengajuan</span> bila semua sudah benar.</p>
+  <figure class="half"><img src="gambar/09-daftarkan-siswa.png" alt="Formulir daftarkan siswa"><figcaption>Formulir Daftarkan siswa yang sudah diisi (data contoh).</figcaption></figure>
+  <div class="note note-warn">
+    <ul>
+      <li>Pilihan jurusan hanya berisi jurusan yang diminta lowongan itu.</li>
+      <li>Siswa yang sama tidak bisa didaftarkan dua kali ke lowongan yang sama selama pendaftarannya masih diproses.</li>
+      <li>Bila formulir ditutup sebelum dikirim, E-PKL bertanya dulu. Isian yang belum dikirim tidak tersimpan.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="step a">
+  <div class="step-head"><div class="step-no">A6</div><div><div class="meta-line"><span class="badge badge-a">Jalur A</span><span class="who-tag">Sekolah dan siswa</span></div><h2>Pantau pendaftaran</h2></div></div>
+  <p>Pendaftaran langsung mendapat nomor registrasi, misalnya <span class="mono">REG-2026-0007</span>, dan setiap siswa mendapat nomor sendiri, misalnya <span class="mono">REG-2026-0007-01</span>. Sebutkan nomor ini setiap kali menghubungi HRD.</p>
+  <ul>
+    <li><strong>Email pemohon</strong> menerima bukti pendaftaran berisi daftar siswa, penempatan, dan periode.</li>
+    <li><strong>Email setiap siswa</strong> menerima tautan cek status. Tautan yang sama dipakai sampai seleksi selesai, jadi minta siswa menyimpan email itu.</li>
+  </ul>
+  <p>Sekolah memantau semua pendaftarannya di menu <span class="ui">Pengajuan PKL</span>, tab <span class="ui">Pengajuan</span>. Kolom Status siswa menunjukkan berapa siswa di setiap status.</p>
+  <figure><img src="gambar/10-daftar-pengajuan.png" alt="Daftar pengajuan"><figcaption>Daftar pengajuan sekolah. Tekan nomor pengajuan untuk melihat detailnya.</figcaption></figure>
+</section>
+
+<section class="step a">
+  <p>Detail pengajuan menampilkan status setiap siswa, data pemohon, dan surat pengajuan yang diunggah.</p>
+  <figure><img src="gambar/11-detail-pengajuan.png" alt="Detail pengajuan"><figcaption>Detail pengajuan dengan status per siswa.</figcaption></figure>
+  <p>Siswa melihat status pendaftarannya sendiri lewat tautan cek status di emailnya, tanpa perlu akun.</p>
+  <figure class="half"><img src="gambar/13-cek-status-siswa.png" alt="Halaman cek status siswa"><figcaption>Halaman cek status yang dibuka siswa dari emailnya (data contoh).</figcaption></figure>
+</section>
+
+<section class="step a">
+  <div class="step-head"><div class="step-no">A7</div><div><div class="meta-line"><span class="badge badge-a">Jalur A</span><span class="who-tag">HRD dan siswa</span></div><h2>Seleksi dan interview</h2></div></div>
+  <p>HRD perusahaan memeriksa pendaftaran dan surat pengajuannya. Siswa yang dipanggil menerima undangan interview di emailnya, berisi hari, tanggal, jam, dan tautan Zoom. Interview dilakukan lewat Zoom.</p>
+  <p>Undangan interview hanya dikirim ke email siswa. Sekolah melihat statusnya berubah menjadi <span class="pill p-info">Interview</span> di menu Pengajuan PKL. Bila jadwal berubah, siswa menerima email baru.</p>
+  <div class="note note-info">
+    <p>Ingatkan siswa untuk rajin memeriksa email, termasuk folder spam, selama masa seleksi.</p>
+  </div>
+
+  <div class="step-head" style="margin-top:8mm"><div class="step-no">A8</div><div><div class="meta-line"><span class="badge badge-a">Jalur A</span><span class="who-tag">HRD</span></div><h2>Hasil seleksi</h2></div></div>
+  <table>
+    <tr><th style="width:20%">Hasil</th><th>Yang diterima siswa</th><th>Yang diterima sekolah</th></tr>
+    <tr>
+      <td><span class="pill p-ok">Diterima</span></td>
+      <td>Email ucapan selamat berisi kode peserta (misalnya <span class="mono">PKL-2026-0042</span>), periode, dan surat balasan. Lalu email terpisah berisi tautan untuk melengkapi data diri.</td>
+      <td>Email surat balasan resmi untuk siswa tersebut, dengan surat terlampir dalam PDF.</td>
+    </tr>
+    <tr>
+      <td><span class="pill p-no">Ditolak</span></td>
+      <td>Email pemberitahuan beserta alasannya.</td>
+      <td>Email pemberitahuan beserta alasannya. Sekolah tetap bisa mendaftarkan siswa ke lowongan lain yang dibuka.</td>
+    </tr>
+  </table>
+  <p>HRD juga bisa menolak pendaftaran tanpa interview.</p>
+</section>
+
+<section class="step a">
+  <div class="step-head"><div class="step-no">A9</div><div><div class="meta-line"><span class="badge badge-a">Jalur A</span><span class="who-tag">Siswa</span></div><h2>Siswa melengkapi data diri</h2></div></div>
+  <p>Siswa yang diterima membuka tautan data diri dari emailnya, dari HP atau komputer. Tautan ini berlaku 14 hari dan formulirnya hanya bisa dikirim satu kali. Isinya lima bagian:</p>
+  <ol>
+    <li><strong>Identitas</strong>: tempat dan tanggal lahir, alamat tempat tinggal.</li>
+    <li><strong>Kontak</strong>: nomor HP atau WhatsApp siswa dan orang tua atau wali.</li>
+    <li><strong>Rekening</strong>: rekening bank atas nama siswa sendiri atau orang tua. Dompet digital (GoPay, OVO, DANA, dan sejenisnya) tidak diterima.</li>
+    <li><strong>Surat pernyataan</strong>: isi data orang tua dan pilihan uang saku, unduh suratnya, cetak, tanda tangani, lalu unggah hasil scan atau fotonya.</li>
+    <li><strong>Dokumen</strong>: unggah dokumen wajib dan dokumen tambahan bila ada.</li>
+  </ol>
+  <figure class="half"><img src="gambar/14-data-diri.png" alt="Formulir data diri siswa"><figcaption>Formulir data diri yang dibuka siswa dari emailnya (data contoh).</figcaption></figure>
+</section>
+
+<section class="step a">
+  <table>
+    <tr><th style="width:34%">Dokumen</th><th>Keterangan</th></tr>
+    <tr><td>Kartu pelajar atau KTM</td><td>Wajib</td></tr>
+    <tr><td>Kartu Keluarga</td><td>Wajib</td></tr>
+    <tr><td>Surat pernyataan bermaterai</td><td>Wajib untuk siswa SMK/SMA, tidak wajib untuk mahasiswa</td></tr>
+    <tr><td>KTP</td><td>Jika ada</td></tr>
+    <tr><td>Kartu BPJS Ketenagakerjaan</td><td>Jika ada</td></tr>
+  </table>
+  <div class="note note-warn">
+    <p class="note-title">Peran sekolah di langkah ini</p>
+    <p>Surat pernyataan ditandatangani tiga pihak: siswa di atas materai 10.000, orang tua atau wali, dan <strong>guru pembimbing</strong>. Bantu siswa mendapatkan tanda tangan guru pembimbing agar suratnya bisa segera diunggah.</p>
+  </div>
+  <ul>
+    <li>Bila surat pernyataan belum ditandatangani, siswa boleh mengirim data diri dulu. Tautan yang sama tetap bisa dibuka untuk mengunggah scan suratnya nanti.</li>
+    <li>Siswa di bawah 18 tahun wajib menuliskan nomor HP orang tua atau wali dan menyatakan persetujuan orang tua atau wali.</li>
+    <li>Bila ada dokumen yang ditolak saat diperiksa HRD, siswa menerima tautan baru untuk mengunggah ulang.</li>
+  </ul>
+
+  <div class="step-head" style="margin-top:8mm"><div class="step-no">A10</div><div><div class="meta-line"><span class="badge badge-a">Jalur A</span><span class="who-tag">Siswa dan HRD</span></div><h2>Pembekalan dan Siap Mulai</h2></div></div>
+  <ol>
+    <li>HRD memeriksa data dan dokumen. Bila sudah benar, status siswa menjadi <span class="pill p-ok">Data Lengkap</span> dan siswa menerima email pemberitahuan.</li>
+    <li>Siswa menerima undangan pembekalan berisi tanggal, jam, lokasi, dan kontak HRD. Di pembekalan, HRD menjelaskan tata tertib dan cara memakai DBIS untuk absensi dan izin. Akun DBIS siswa memakai email yang didaftarkan.</li>
+    <li>Setelah hadir di pembekalan dan akun DBIS aktif, status siswa menjadi <span class="pill p-info">Siap Mulai</span> dan siswa menerima email berisi hari pertama PKL. <strong>Sampai di sini pendaftaran selesai.</strong></li>
+    <li>Pada tanggal masuk, status berubah sendiri menjadi <span class="pill p-ok">Aktif</span>. Absensi dan izin selama PKL dicatat di DBIS.</li>
+  </ol>
+  <p>Setelah PKL berjalan, sekolah memantau absensi, izin, lost time, dan penilaian siswanya di menu <span class="ui">Monitoring siswa</span>.</p>
+  <figure class="narrow"><img src="gambar/12-monitoring.png" alt="Monitoring siswa"><figcaption>Menu Monitoring siswa di akun sekolah.</figcaption></figure>
+</section>
+
+<!-- ===================== JALUR B ===================== -->
+<div class="divider divider-b page-break">
+  <span class="badge badge-b">Jalur B</span>
+  <h2>Pendaftaran mandiri oleh mahasiswa</h2>
+  <p>Untuk mahasiswa aktif yang melamar magang sendiri. Siapkan CV, KTM, dan surat pengantar dari kampus. Hasil seleksi dan semua pemberitahuan dikirim ke email akun Google mahasiswa.</p>
+  <ol class="flow">
+    <li><span class="n">B1</span><div><b>Pilih lowongan</b><span class="t">Lowongan yang terbuka untuk mahasiswa.</span></div></li>
+    <li><span class="n">B2</span><div><b>Masuk dengan Google</b><span class="t">Pilih jenis akun Mahasiswa.</span></div></li>
+    <li><span class="n">B3</span><div><b>Isi profil mahasiswa</b><span class="t">Cukup sekali untuk semua lamaran.</span></div></li>
+    <li><span class="n">B4</span><div><b>Lamar magang</b><span class="t">Surat pengantar kampus dan periode.</span></div></li>
+    <li><span class="n">B5</span><div><b>Pantau di Lamaran saya</b><span class="t">Satu lamaran diproses dalam satu waktu.</span></div></li>
+    <li><span class="n">B6</span><div><b>Interview dan hasil</b><span class="t">Jadwal Zoom dan surat balasan.</span></div></li>
+    <li><span class="n">B7</span><div><b>Data diri, pembekalan</b><span class="t">Sampai Siap Mulai. Pendaftaran selesai.</span></div></li>
+  </ol>
+</div>
+
+<section class="step b">
+  <div class="step-head"><div class="step-no">B1</div><div><div class="meta-line"><span class="badge badge-b">Jalur B</span><span class="who-tag">Mahasiswa</span></div><h2>Pilih lowongan untuk mahasiswa</h2></div></div>
+  <p>Cara membuka dan memilih lowongan sama dengan langkah A1 dan A2. Pastikan lowongannya terbuka untuk mahasiswa (tertulis <em>Untuk mahasiswa</em> atau <em>Untuk siswa SMK/SMA dan mahasiswa</em>) dan program studi Anda termasuk jurusan yang dibuka.</p>
+  <p>Di kotak <span class="ui">Cara mendaftar</span> pada detail lowongan, pilih tab <span class="ui">Mahasiswa</span>, lalu tekan <span class="ui">Masuk sebagai mahasiswa</span>.</p>
+  <figure><img src="gambar/20-cara-mendaftar-mahasiswa.png" alt="Kotak cara mendaftar untuk mahasiswa"><figcaption>Kotak Cara mendaftar, tab Mahasiswa.</figcaption></figure>
+</section>
+
+<section class="step b">
+  <div class="step-head"><div class="step-no">B2</div><div><div class="meta-line"><span class="badge badge-b">Jalur B</span><span class="who-tag">Mahasiswa</span></div><h2>Masuk dengan Google, pilih Mahasiswa</h2></div></div>
+  <p>Tekan <span class="ui">Masuk dengan Google</span> dan pilih akun Google Anda. Saat pertama kali masuk, pilih jenis akun <span class="ui">Mahasiswa</span> dengan tombol <span class="ui">Lanjut sebagai mahasiswa</span> (lihat gambar Pilih jenis akun di langkah A3). Pilihan ini hanya sekali dan tidak bisa diganti sendiri.</p>
+
+  <div class="step-head" style="margin-top:7mm"><div class="step-no">B3</div><div><div class="meta-line"><span class="badge badge-b">Jalur B</span><span class="who-tag">Mahasiswa</span></div><h2>Isi profil mahasiswa</h2></div></div>
+  <p>Profil dipakai untuk setiap lamaran, jadi cukup diisi sekali. Isinya tiga bagian:</p>
+  <ol>
+    <li><strong>Data diri</strong>: nama lengkap sesuai KTM (bukan nama akun Google, karena nama ini dipakai di undangan interview, surat balasan, dan sertifikat) dan nomor WhatsApp aktif. Email terisi otomatis dari akun Google.</li>
+    <li><strong>Kampus dan studi</strong>: nama kampus (ketik minimal 3 huruf untuk melihat saran), jenis kampus, alamat kampus, kabupaten/kota, provinsi, NIM, program studi, jenjang, semester, dan IPK (boleh dikosongkan).</li>
+    <li><strong>Berkas lamaran</strong>: CV dan KTM wajib. Transkrip nilai dan tautan portofolio boleh dikosongkan.</li>
+  </ol>
+  <p>Centang <span class="ui">Saya masih terdaftar sebagai mahasiswa aktif di kampus di atas</span>, lalu tekan <span class="ui">Simpan profil</span>.</p>
+  <figure class="tall"><img src="gambar/15-profil-mahasiswa.png" alt="Formulir profil mahasiswa"><figcaption>Profil mahasiswa yang masih kosong (data contoh).</figcaption></figure>
+  <div class="note note-warn">
+    <p>Lowongan hanya bisa dilamar bila program studi di profil termasuk jurusan yang dibuka lowongan itu.</p>
+  </div>
+</section>
+
+<section class="step b">
+  <div class="step-head"><div class="step-no">B4</div><div><div class="meta-line"><span class="badge badge-b">Jalur B</span><span class="who-tag">Mahasiswa</span></div><h2>Lamar magang</h2></div></div>
+  <p>Buka menu <span class="ui">Cari lowongan</span>, lalu tekan <span class="ui">Lamar</span> pada lowongan yang dipilih. Tombol yang sama juga ada di halaman detail lowongan dengan nama <span class="ui">Lamar magang</span>.</p>
+  <figure><img src="gambar/16-cari-lowongan-mahasiswa.png" alt="Menu cari lowongan mahasiswa"><figcaption>Menu Cari lowongan di akun mahasiswa. Setiap kartu punya tombol Lamar.</figcaption></figure>
+</section>
+
+<section class="step b">
+  <p>Formulir <span class="ui">Lamar magang</span> terbuka. Data dari profil (nama, NIM, program studi, kampus, CV, dan KTM) ikut terkirim otomatis. Lengkapi:</p>
+  <ol>
+    <li><strong>Surat pengantar dari kampus</strong>: unggah suratnya. Surat ini diunggah di setiap lamaran karena ditujukan ke lowongan tertentu.</li>
+    <li><strong>Jenis magang</strong>: Magang wajib kurikulum, MBKM, atau Magang mandiri.</li>
+    <li><strong>Mulai magang</strong> dan <strong>Selesai magang</strong>: periode yang Anda butuhkan. Periode lowongan tertulis di atasnya; HRD menetapkan tanggal akhirnya saat menerima.</li>
+    <li><strong>Motivasi singkat</strong> (boleh dikosongkan): apa yang ingin dipelajari di divisi ini.</li>
+  </ol>
+  <p>Tekan <span class="ui">Kirim lamaran</span>. Bukti lamaran dengan nomor registrasi dikirim ke email Anda.</p>
+  <figure class="half"><img src="gambar/17-lamar-magang.png" alt="Formulir lamar magang"><figcaption>Formulir Lamar magang yang sudah diisi (data contoh).</figcaption></figure>
+</section>
+
+<section class="step b">
+  <div class="step-head"><div class="step-no">B5</div><div><div class="meta-line"><span class="badge badge-b">Jalur B</span><span class="who-tag">Mahasiswa</span></div><h2>Pantau di Lamaran saya</h2></div></div>
+  <p>Menu <span class="ui">Lamaran saya</span> menampilkan setiap lamaran dengan jejak tahapnya, dari Pengajuan Masuk sampai Selesai, beserta langkah berikutnya. Jadwal interview dan tautan Zoom juga muncul di sini.</p>
+  <figure><img src="gambar/18-lamaran-saya.png" alt="Lamaran saya"><figcaption>Lamaran saya saat tahap interview (data contoh).</figcaption></figure>
+  <div class="note note-warn">
+    <p class="note-title">Satu lamaran dalam satu waktu</p>
+    <p>Selama lamaran masih diproses, lowongan lain terkunci dan tombol Lamar tidak muncul. Lowongan lain bisa dilamar lagi bila lamaran itu tidak diterima. Selama magang berjalan, menu Cari lowongan disembunyikan.</p>
+  </div>
+  <figure><img src="gambar/19-lowongan-terkunci.png" alt="Lowongan lain terkunci"><figcaption>Pemberitahuan lowongan lain terkunci di menu Cari lowongan.</figcaption></figure>
+</section>
+
+<section class="step b">
+  <div class="step-head"><div class="step-no">B6</div><div><div class="meta-line"><span class="badge badge-b">Jalur B</span><span class="who-tag">HRD dan mahasiswa</span></div><h2>Interview dan hasil seleksi</h2></div></div>
+  <ul>
+    <li><strong>Interview</strong>: undangan berisi hari, tanggal, jam, dan tautan Zoom dikirim ke email Anda dan tampil di Lamaran saya.</li>
+    <li><strong>Diterima</strong>: email ucapan selamat berisi kode peserta, periode, dan surat balasan terlampir, lalu email terpisah berisi tautan data diri. Bila kampus Anda punya akun E-PKL, lamaran Anda juga muncul di menu Pengajuan PKL akun kampus.</li>
+    <li><strong>Ditolak</strong>: email pemberitahuan beserta alasannya. Lowongan lain langsung bisa dilamar lagi.</li>
+  </ul>
+  <div class="note note-info">
+    <p class="note-title">MOU tetap urusan kampus</p>
+    <p>Bila kampus Anda belum punya MOU dengan perusahaan, lamaran tetap diproses dan Anda tetap bisa diterima. MOU wajib dilengkapi setelah Anda bergabung. HRD menghubungi kampus; sampaikan juga ke bagian kerja sama kampus Anda.</p>
+  </div>
+
+  <div class="step-head" style="margin-top:8mm"><div class="step-no">B7</div><div><div class="meta-line"><span class="badge badge-b">Jalur B</span><span class="who-tag">Mahasiswa dan HRD</span></div><h2>Data diri, pembekalan, Siap Mulai</h2></div></div>
+  <p>Langkahnya sama dengan A9 dan A10: isi data diri, rekening, dan dokumen lewat tautan di email (berlaku 14 hari), tunggu verifikasi HRD, ikuti pembekalan, lalu status menjadi <span class="pill p-info">Siap Mulai</span>. <strong>Sampai di sini pendaftaran selesai.</strong></p>
+  <ul>
+    <li>Surat pernyataan bermaterai <strong>tidak wajib</strong> untuk mahasiswa. Dokumen wajibnya kartu tanda mahasiswa (KTM) dan Kartu Keluarga.</li>
+    <li>Semua tahap terlihat di Lamaran saya. Setelah magang selesai dan sertifikat diterbitkan HRD, sertifikat bisa diunduh dari menu yang sama.</li>
+  </ul>
+</section>
+
+<!-- ===================== UNTUK SEMUA JALUR ===================== -->
+<section class="page-break">
+  <h2>Arti status</h2>
+  <p>Status ini sama untuk kedua jalur. Sekolah melihatnya di menu Pengajuan PKL, siswa di halaman cek status, dan mahasiswa di menu Lamaran saya.</p>
+  <h3>Selama seleksi</h3>
+  <table>
+    <tr><th style="width:24%">Status</th><th>Artinya</th></tr>
+    <tr><td><span class="pill p-warn">Pengajuan Masuk</span></td><td>Pendaftaran sudah diterima sistem dan menunggu diperiksa HRD.</td></tr>
+    <tr><td><span class="pill p-info">Interview</span></td><td>Dijadwalkan interview. Jadwal dan tautan Zoom ada di email.</td></tr>
+    <tr><td><span class="pill p-ok">Diterima</span></td><td>Lolos seleksi. Surat balasan sudah dikirim.</td></tr>
+    <tr><td><span class="pill p-no">Ditolak</span></td><td>Belum dapat diterima di lowongan ini. Alasannya dikirim lewat email.</td></tr>
+  </table>
+  <h3>Setelah diterima</h3>
+  <table>
+    <tr><th style="width:24%">Status</th><th>Artinya</th></tr>
+    <tr><td><span class="pill p-warn">Menunggu Data</span></td><td>Data diri dan dokumen perlu dilengkapi lewat tautan di email.</td></tr>
+    <tr><td><span class="pill p-ok">Data Lengkap</span></td><td>Data dan dokumen sudah diverifikasi HRD. Berikutnya pembekalan.</td></tr>
+    <tr><td><span class="pill p-info">Siap Mulai</span></td><td>Sudah ikut pembekalan dan akun DBIS aktif. Pendaftaran selesai.</td></tr>
+    <tr><td><span class="pill p-ok">Aktif</span></td><td>PKL atau magang sedang berjalan.</td></tr>
+    <tr><td><span class="pill p-info">Selesai</span></td><td>Periode PKL atau magang sudah berakhir.</td></tr>
+  </table>
+
+  <h2 style="margin-top:8mm">Email yang akan diterima</h2>
+  <table>
+    <tr><th style="width:11%">Jalur</th><th style="width:24%">Kapan</th><th style="width:20%">Penerima</th><th>Isi</th></tr>
+    <tr><td class="ja">A</td><td>Pendaftaran terkirim</td><td>Pemohon</td><td>Bukti pendaftaran dan nomor registrasi.</td></tr>
+    <tr><td class="ja">A</td><td>Pendaftaran terkirim</td><td>Setiap siswa</td><td>Tautan cek status.</td></tr>
+    <tr><td class="jb">B</td><td>Lamaran terkirim</td><td>Mahasiswa</td><td>Bukti lamaran dan nomor registrasi.</td></tr>
+    <tr><td>A dan B</td><td>Dipanggil interview</td><td>Siswa atau mahasiswa</td><td>Hari, tanggal, jam, dan tautan Zoom.</td></tr>
+    <tr><td>A dan B</td><td>Diterima</td><td>Siswa atau mahasiswa</td><td>Kode peserta, periode, dan surat balasan. Lalu tautan data diri.</td></tr>
+    <tr><td class="ja">A</td><td>Diterima</td><td>Sekolah</td><td>Surat balasan resmi untuk siswa tersebut.</td></tr>
+    <tr><td>A dan B</td><td>Ditolak</td><td>Siswa atau mahasiswa, dan sekolah di Jalur A</td><td>Pemberitahuan dan alasannya.</td></tr>
+    <tr><td>A dan B</td><td>Data diverifikasi</td><td>Siswa atau mahasiswa</td><td>Pemberitahuan data lengkap.</td></tr>
+    <tr><td>A dan B</td><td>Sebelum pembekalan</td><td>Siswa atau mahasiswa</td><td>Undangan pembekalan.</td></tr>
+    <tr><td>A dan B</td><td>Setelah pembekalan</td><td>Siswa atau mahasiswa</td><td>Pemberitahuan siap mulai dan hari pertama.</td></tr>
+  </table>
+  <p>Bila nomor WhatsApp penerima tercatat, pemberitahuan yang sama juga dikirim lewat WhatsApp.</p>
+</section>
+
+<section>
+  <h2 style="margin-top:8mm">Melengkapi MOU</h2>
+  <p>MOU adalah perjanjian kerja sama antara sekolah atau kampus dan perusahaan. Tanpa MOU, pendaftaran tetap bisa dikirim dan siswa atau mahasiswa tetap bisa diterima. MOU wajib dilengkapi setelah mereka bergabung.</p>
+  <h3><span class="badge badge-a">Jalur A</span> Sekolah atau kampus mengunggah sendiri</h3>
+  <ol>
+    <li>Buka menu <span class="ui">Identitas instansi</span>. Ada bagian <span class="ui">MOU dengan DTECH</span> dan <span class="ui">MOU dengan BMI</span>.</li>
+    <li>Pada perusahaan yang dituju, tekan <span class="ui">Pilih file</span> dan unggah MOU yang sudah ditandatangani kedua pihak.</li>
+    <li>Isi nomor MOU persis seperti di dokumen, tanggal berlaku mulai, dan tanggal berlaku sampai.</li>
+    <li>Tekan <span class="ui">Kirim ke HRD</span>. HRD memvalidasinya, lalu statusnya menjadi MOU aktif.</li>
+  </ol>
+  <p>Bila sekolah belum punya MOU sama sekali, hubungi HRD untuk memulai prosesnya.</p>
+  <h3><span class="badge badge-b">Jalur B</span> Diurus kampus bersama HRD</h3>
+  <p>Mahasiswa tidak mengunggah MOU. HRD menghubungi kampus, dan mahasiswa cukup menyampaikannya ke bagian kerja sama kampus.</p>
+
+  <h2 style="margin-top:9mm">Butuh bantuan?</h2>
+  <ul>
+    <li><span class="badge badge-a">Jalur A</span> Kirim pesan ke HRD lewat menu <span class="ui">Chat HRD</span> di akun sekolah.</li>
+    <li><span class="badge badge-b">Jalur B</span> Hubungi HRD lewat email atau telepon yang tertulis di kotak Cara mendaftar pada halaman detail lowongan.</li>
+    <li>Sebutkan nomor registrasi (<span class="mono">REG-…</span>) atau kode peserta (<span class="mono">PKL-…</span>) agar HRD cepat menemukan datanya.</li>
+  </ul>
+</section>
+
+</body>
+</html>

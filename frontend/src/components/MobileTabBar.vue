@@ -34,7 +34,7 @@ const itemClass = 'group flex h-14 w-full flex-col items-center justify-center g
           <!-- Kapsul pada ikon mengulang tanda menu aktif di sidebar. -->
           <span
             class="relative inline-flex h-7 w-12 items-center justify-center rounded-full"
-            :class="item.active ? 'bg-primer text-di-primer' : ''"
+            :class="item.active ? 'bg-nav-aktif text-ikon-nav-aktif' : ''"
           >
             <AppIcon :icon="item.icon" />
             <span

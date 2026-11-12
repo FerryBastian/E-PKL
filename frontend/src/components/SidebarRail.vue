@@ -102,7 +102,7 @@ onBeforeUnmount(() => {
 
 const tile = 'relative inline-flex size-12 shrink-0 items-center justify-center rounded-lg transition-colors duration-150';
 const tileState = (active, open = false) => {
-  if (active) return 'bg-primer text-di-primer';
+  if (active) return 'bg-nav-aktif text-ikon-nav-aktif';
   return open ? 'bg-white/10' : 'hover:bg-white/10';
 };
 const dot = 'absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-nav-sorot px-1 text-xs font-bold tabular-nums text-nav';

@@ -43,7 +43,7 @@ export async function generate(tx, {
   const school = schoolId ? await tx.school.findUnique({ where: { id: schoolId }, select: { name: true, type: true } }) : null;
   const values = { perusahaan: company.name, instansi: school?.name, penandaTangan: company.signerName, jabatan: company.signerTitle, ...data };
   const pdf = await renderLetterPdf({
-    company, nomor, tanggal: letterDate(date), perihal: template.perihal, title: template.title ?? null,
+    company, nomor, tanggal: letterDate(date), perihal: template.perihal, showNumber: template.nomor !== false,
     kepada: template.kepada === false ? null : kepadaFor(school, jurusan), paragraphs: template.body(values),
   });
   const safeName = nomor.replace(/[^\w.-]+/g, '-');
@@ -125,7 +125,6 @@ export async function generateManual(body, user) {
       return generate(tx, {
         type: 'permohonan', status: 'draft', schoolId: school.id, createdBy: user.id,
         data: {
-          batas: quota.batasPendaftaran ? letterDate(quota.batasPendaftaran) : 'batas yang diumumkan di portal',
           mulai: letterDate(quota.periodeMulai), selesai: letterDate(quota.periodeSelesai),
           kebutuhan: [{ divisi: placement(quota), jumlah: `${quota.jumlah} orang`, jurusan: quota.majors.map((m) => m.name).join(', ') }],
         },

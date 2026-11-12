@@ -259,7 +259,7 @@ async function certificateCompany(db) {
   const c = await companies.getActive(db);
   const contact = await settings.get('hrd_contact', db);
   return {
-    name: c.nama, address: c.alamat, city: c.kota, tema: c.tema, phone: contact?.phone ?? null, email: contact?.email ?? null,
+    name: c.nama, address: c.alamat, city: c.kota, tema: c.tema, phone: c.telepon ?? contact?.phone ?? null, email: c.email ?? contact?.email ?? null,
     signerName: c.penandaTanganSertifikat || c.penandaTangan, signerTitle: c.jabatanPenandaTanganSertifikat || c.jabatanPenandaTangan,
     formCode: c.kodeFormulirSertifikat ?? null,
     logo: await readImage(c.logoFileId), stamp: await readImage(c.capFileId), signature: await readImage(c.tandaTanganFileId),

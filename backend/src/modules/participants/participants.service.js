@@ -493,7 +493,8 @@ export async function setDbisActivation(id, value, user) {
   return get(id, user);
 }
 
-// Jenis surat untuk peserta yang dikembalikan. Alasan HRD ditulis di surat pelanggaran dan pemberhentian.
+// Jenis surat untuk peserta yang dikembalikan. Alasan HRD ditulis di surat pemberhentian (kolom Kategori Pelanggaran);
+// surat pengembalian karena pelanggaran mengikuti template klien yang hanya memuat nama dan divisi.
 const END_LETTERS = { ditarik_instansi: 'pengembalian', pelanggaran: 'pengembalian_pelanggaran', dikeluarkan: 'pemberhentian' };
 
 // Mengakhiri PKL sebelum waktunya (A8): Dikembalikan ke sekolah atau Mengundurkan Diri, alasan wajib.
@@ -530,14 +531,13 @@ async function statementPdf(participant, isian) {
   return renderStatementPdf({
     company: { name: company?.nama ?? '', kota: company?.kota ?? '', formCode: company?.kodeFormulirPernyataan ?? null },
     peserta: {
-      nama: participant.nama, kodePeserta: participant.kodePeserta, sekolah: participant.school.name,
+      nama: participant.nama, sekolah: participant.school.name,
       tempatLahir: isian.tempatLahir ?? participant.tempatLahir,
       tanggalLahir: (isian.tanggalLahir ?? participant.tanggalLahir) ? formatDateLong(isian.tanggalLahir ?? participant.tanggalLahir) : null,
       alamat: isian.alamat ?? participant.alamat,
       namaOrangTua: isian.namaOrangTua ?? participant.namaOrangTua, pekerjaanOrangTua: isian.pekerjaanOrangTua ?? participant.pekerjaanOrangTua,
       butuhUangSaku: butuh === 'ya' ? true : butuh === 'tidak' ? false : null,
       alasanUangSaku: isian.alasanUangSaku ?? participant.alasanUangSaku,
-      periode: `${formatDateLong(participant.tanggalMasuk)} sampai ${formatDateLong(participant.tanggalSelesai)}`,
     },
   });
 }

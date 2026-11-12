@@ -309,6 +309,9 @@ model Company {
   alamat                         String
   kota                           String
   mapsUrl                        String?  @map("maps_url")
+  // Kontak di kop sertifikat (template klien); kosong berarti memakai pengaturan hrd_contact.
+  telepon                        String?
+  email                          String?
   // Isi detail lowongan publik (2026-11-11): profil singkat perusahaan dan fasilitas PKL (satu butir per baris, mis.
   // uang saku, makan, BPJS). Diisi admin di Pengaturan, Identitas perusahaan.
   tentang                        String?
@@ -327,6 +330,9 @@ model Company {
   tandaTanganFileId              Int?     @map("tanda_tangan_file_id")
   // Gambar kop surat selebar halaman; kosong berarti kop teks.
   kopFileId                      Int?     @map("kop_file_id")
+  // Tanda tangan penanda tangan surat dan logo atau cap di belakang blok "Hormat Kami", seperti template surat klien.
+  tandaTanganSuratFileId         Int?     @map("tanda_tangan_surat_file_id")
+  capSuratFileId                 Int?     @map("cap_surat_file_id")
   // Format nomor per jenis surat dan "sertifikat"; jenis dengan format sama berbagi urutan, direset tiap tahun.
   formatNomor                    Json?    @map("format_nomor")
   isActive                       Boolean  @default(true) @map("is_active")

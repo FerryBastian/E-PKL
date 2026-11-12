@@ -2,7 +2,7 @@
 // localStorage bisa tidak tersedia (mode privat, data situs diblokir); pilihan lalu jatuh ke perusahaan pertama.
 const STORAGE_KEY = 'epkl-perusahaan';
 // Warna bilah browser di HP mengikuti warna navigasi perusahaan.
-const NAV_COLORS = { dtech: '#203B68', bmi: '#4A1520' };
+const NAV_COLORS = { dtech: '#203B68', bmi: '#301213' };
 
 export function readStoredCompany() {
   try {

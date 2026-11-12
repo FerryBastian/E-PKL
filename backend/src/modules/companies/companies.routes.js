@@ -17,6 +17,9 @@ const updateBody = z.object({
   alamat: text(300, 'Isi alamat.'),
   kota: text(60, 'Isi kota.'),
   mapsUrl: z.string().trim().url({ error: 'Tautan peta harus alamat web lengkap.' }).startsWith('https://').max(300).nullable().optional(),
+  // Kontak di kop sertifikat; kosong berarti memakai kontak HRD di Pengaturan.
+  telepon: optionalText(40),
+  email: z.string().trim().email({ error: 'Email tidak valid.' }).max(120).or(z.literal('')).transform((value) => value || null).nullable().optional(),
   penandaTangan: text(120, 'Isi nama penanda tangan surat.'),
   jabatanPenandaTangan: text(120, 'Isi jabatan penanda tangan.'),
   // Sertifikat PKL: kosong berarti memakai penanda tangan surat; kode formulir dicetak di pojok kanan bawah.
