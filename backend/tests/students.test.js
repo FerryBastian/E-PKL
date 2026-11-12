@@ -179,12 +179,13 @@ describe('lamaran mahasiswa', () => {
 
     const rejected = await api().post(`/api/v1/application-students/${sent.body.data.id}/reject`).set(auth(ctx.hrd.token)).send({ alasan: 'Kuota sudah penuh.' });
     expect(rejected.status).toBe(200);
-    // Mahasiswa yang melamar sendiri: satu pesan saja, menyebut magang, dan diarahkan ke Cari lowongan.
+    // Mahasiswa yang melamar sendiri: satu pesan saja, menyebut magang, berisi penolakan dan alasannya saja.
     const rejectMails = await prisma.notificationOutbox.findMany({ where: { subject: { startsWith: 'Hasil seleksi' }, channel: 'email' } });
     expect(rejectMails).toHaveLength(1);
     expect(rejectMails[0].subject).toBe(`Hasil seleksi magang DTECH: ${sent.body.data.noRegistrasiPeserta}`);
     expect(rejectMails[0].body).toContain('lamaran Anda dengan nomor registrasi');
-    expect(rejectMails[0].body).toContain('/cari-lowongan');
+    expect(rejectMails[0].body).toContain('Alasan: Kuota sudah penuh.');
+    expect(rejectMails[0].body).not.toMatch(/lowongan lain|cari-lowongan/);
     expect((await me()).lamaranAktif).toBeNull();
     expect((await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(second, surat))).status).toBe(201);
   });

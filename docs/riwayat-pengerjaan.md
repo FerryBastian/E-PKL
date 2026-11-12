@@ -30,6 +30,24 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-12: Pesan penolakan hanya berisi pemberitahuan dan alasan
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** permintaan klien: kalimat terakhir pesan penolakan ("Anda tetap bisa mendaftar…") dihapus, sehingga pesan hanya berisi penolakan beserta alasannya. Berlaku untuk email dan WhatsApp, karena keduanya memakai templat yang sama.
+
+**Perubahan:**
+
+- `backend/src/modules/notifications/templates/hasil-ditolak.txt`: isian `{{lanjut}}` (ajakan melamar lowongan lain untuk mahasiswa, atau menghubungi sekolah untuk siswa) dihapus.
+- `backend/src/modules/notifications/templates/hasil-ditolak-instansi.txt`: kalimat "Instansi Anda tetap bisa mendaftarkan siswa ke lowongan lain yang dibuka" beserta tautannya dihapus.
+- `backend/src/modules/applications/applicants.service.js`: data `lanjut` dan `url` untuk kedua templat dihapus.
+- Test: `selection.test.js` dan `students.test.js` memastikan pesan memuat alasan dan tidak memuat ajakan ke lowongan lain; `notification-templates.test.js` tanpa isian `lanjut`.
+- `docs/panduan/pendaftaran-pkl.html` dan PDF-nya: tabel hasil seleksi Jalur A tidak lagi menyebut kalimat itu sebagai isi email sekolah; keterangan bahwa siswa tetap bisa didaftarkan ke lowongan lain dipindah ke bawah tabel.
+
+**Verifikasi:** backend `npx vitest run`: 377 lulus (35 berkas), `npx eslint .` bersih. PDF panduan dicetak ulang (21 halaman).
+
+**Catatan:** pesan yang sudah terkirim sebelumnya (seperti contoh di WhatsApp klien yang masih memakai teks lama "portal kuota PKL") tidak berubah.
+
 ## 2026-11-12: Panduan pendaftaran PKL mencakup jalur mandiri mahasiswa
 
 **Ruang lingkup:** docs

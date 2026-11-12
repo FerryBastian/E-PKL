@@ -5,5 +5,3 @@ Halo {{name}},
 Terima kasih telah mengikuti seleksi {{program}} di {{perusahaan}} untuk penempatan {{penempatan}}. Setelah seleksi, {{jenisPengajuan}} dengan nomor registrasi {{noRegistrasiPeserta}} belum dapat kami terima.
 
 Alasan: {{alasan}}
-
-{{lanjut}}

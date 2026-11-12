@@ -250,15 +250,16 @@ describe('penolakan', () => {
     expect(res.body.data.interviews[0].status).toBe('dijadwal_ulang');
     const mails = await prisma.notificationOutbox.findMany({ where: { subject: { startsWith: 'Hasil seleksi PKL' } } });
     expect(mails.map((m) => m.recipient).sort()).toEqual(['guru@smk.test', 'siswa1@uji.test']);
-    // Siswa dan instansi menerima pesan masing-masing: siswa diarahkan ke sekolahnya (tidak bisa mendaftar sendiri),
-    // instansi ke lowongan lain; tidak ada "terima kasih atas minat <nama penerima sendiri>".
+    // Siswa dan instansi menerima pesan masing-masing berisi penolakan dan alasannya saja (permintaan klien 2026-11-12);
+    // tidak ada "terima kasih atas minat <nama penerima sendiri>" dan tidak ada ajakan mendaftar ke lowongan lain.
     const toStudent = mails.find((m) => m.recipient === 'siswa1@uji.test');
     expect(toStudent.body).toContain('Terima kasih telah mengikuti seleksi PKL di PT DTech Inovasi Indonesia');
-    expect(toStudent.body).toContain('hubungi sekolah atau kampus Anda yang mendaftarkan PKL');
     expect(toStudent.body).toContain('Alasan: Tidak hadir interview.');
+    expect(toStudent.body).not.toMatch(/lowongan lain|tetap bisa/);
     const toSchool = mails.find((m) => m.recipient === 'guru@smk.test');
     expect(toSchool.body).toContain(`Pengajuan PKL untuk ${ctx.students[0].nama} (nomor registrasi`);
-    expect(toSchool.body).toContain('/cari-lowongan');
+    expect(toSchool.body).toContain('Alasan: Tidak hadir interview.');
+    expect(toSchool.body).not.toMatch(/lowongan lain|tetap bisa|cari-lowongan/);
     expect((await accept(ctx, id)).body.error.code).toBe('INVALID_TRANSITION');
     // Pengajuan Masuk boleh langsung ditolak tanpa interview.
     expect((await api().post(`/api/v1/application-students/${ctx.students[1].id}/reject`).set(auth(ctx.hrd.token)).send({ alasan: 'Jurusan kurang sesuai.' })).status).toBe(200);

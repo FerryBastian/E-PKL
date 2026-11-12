@@ -311,8 +311,8 @@ async function rejectOne(id, { alasan }, user) {
     await audit.log(tx, {
       entity: 'application_students', entityId: id, action: 'status', oldValue: { status: applicant.status }, newValue: { status: 'ditolak' }, reason: alasan, userId: user.id,
     });
-    // Siswa atau mahasiswa dan instansi pengajunya menerima pesan masing-masing: siswa yang didaftarkan sekolah tidak bisa
-    // mendaftar sendiri, jadi diarahkan ke sekolahnya; mahasiswa yang melamar sendiri diarahkan ke Cari lowongan.
+    // Siswa atau mahasiswa dan instansi pengajunya menerima pesan masing-masing, berisi penolakan dan alasannya saja
+    // (permintaan klien 2026-11-12: tanpa ajakan mendaftar ke lowongan lain).
     const mandiri = applicant.application.source === 'siswa';
     const common = { nama: applicant.nama, noRegistrasiPeserta: applicant.noRegistrasiPeserta, penempatan: placementText(applicant.application.request), alasan };
     await notifications.enqueue(tx, {
@@ -320,9 +320,6 @@ async function rejectOne(id, { alasan }, user) {
       template: 'hasil-ditolak',
       data: {
         ...common, name: applicant.nama, program: programOf(applicant), jenisPengajuan: mandiri ? 'lamaran Anda' : 'pengajuan Anda',
-        lanjut: mandiri
-          ? `Anda bisa melamar lowongan lain yang dibuka di menu Cari lowongan:\n${env.appBaseUrl}/cari-lowongan`
-          : 'Bila ingin mendaftar ke lowongan lain, hubungi sekolah atau kampus Anda yang mendaftarkan PKL.',
       },
       relatedType: 'application_student',
       relatedId: id,
@@ -333,7 +330,7 @@ async function rejectOne(id, { alasan }, user) {
       await notifications.enqueue(tx, {
         recipient: contact,
         template: 'hasil-ditolak-instansi',
-        data: { ...common, name: applicant.application.contactName, url: `${env.appBaseUrl}/cari-lowongan` },
+        data: { ...common, name: applicant.application.contactName },
         relatedType: 'application_student',
         relatedId: id,
         createdBy: user.id,
