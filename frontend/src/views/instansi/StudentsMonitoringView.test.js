@@ -59,3 +59,37 @@ describe('unduh rekap absensi di Monitoring siswa', () => {
     expect(wrapper.find('dialog').text()).toContain('Tidak ada siswa yang PKL pada periode ini.');
   });
 });
+
+// Riwayat siswa yang berhenti lebih awal (2026-11-12): tab Berhenti dan Semua, kartu menyebut cara dan tanggal berhenti.
+describe('riwayat siswa di Monitoring siswa', () => {
+  const student = (patch) => ({
+    id: 1, kodePeserta: 'PKL-2026-0001', nama: 'Budi', status: 'aktif', tanggalMasuk: '2026-10-01', tanggalSelesai: '2026-12-31',
+    division: { name: 'Produksi' }, workshop: null, berakhir: null, ...patch,
+  });
+  const mountCards = async () => {
+    const wrapper = mount(StudentsMonitoringView, { attachTo: document.body, global: { stubs: { RouterLink: { template: '<a><slot /></a>' }, DetailOutlet: true } } });
+    await flushPromises();
+    return wrapper;
+  };
+
+  it('tab Sedang PKL, Selesai, Berhenti, Semua; kartu siswa yang berhenti menyebut caranya', async () => {
+    listMyStudents.mockResolvedValue({
+      items: [
+        student({ id: 2, nama: 'Cici', status: 'dikembalikan', berakhir: { tanggal: '2026-11-12', jenis: 'pelanggaran', kategori: 'kedisiplinan' } }),
+        student({ id: 3, nama: 'Dodi', status: 'dikembalikan', berakhir: { tanggal: '2026-11-10', jenis: 'dikeluarkan', kategori: 'absensi' } }),
+        student({ id: 4, nama: 'Eka', status: 'mengundurkan_diri', berakhir: { tanggal: '2026-11-05', jenis: null, kategori: null } }),
+        student({ id: 5, nama: 'Fani', status: 'dikembalikan', berakhir: { tanggal: '2026-11-04', jenis: 'ditarik_instansi', kategori: null } }),
+      ],
+      meta: { total: 4, statusCounts: { aktif: 1, selesai: 0, berhenti: 4, semua: 5 }, periodeBerjalan: '2026-11', periodePertama: '2026-10' },
+    });
+    const wrapper = await mountCards();
+    const tabs = wrapper.findAll('[role="group"] button[aria-pressed]').map((t) => t.text().replace(/\s+/g, ' '));
+    expect(tabs).toEqual(['Sedang PKL 1', 'Selesai 0', 'Berhenti 4', 'Semua 5']);
+    const text = wrapper.text();
+    expect(text).toContain('Dikembalikan karena pelanggaran kedisiplinan, 12 Nov 2026');
+    expect(text).toContain('Dikeluarkan dari PKL karena pelanggaran absensi, 10 Nov 2026');
+    expect(text).toContain('Berhenti 5 Nov 2026');
+    expect(text).toContain('Dikembalikan, ditarik instansi, 4 Nov 2026');
+    wrapper.unmount();
+  });
+});

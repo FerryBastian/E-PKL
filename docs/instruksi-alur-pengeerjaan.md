@@ -477,7 +477,7 @@ Aturan:
 - Mulai dengan `mock`. Semua panggilan DBIS lewat outbox/retry dan dicatat di `dbis_sync_logs`.
 - Status aktivasi bisa diubah HRD secara manual (`orientation_attendees.dbis_status`) selama integrasi API belum ada.
 - Data yang dikirim ke DBIS: akun peserta, penempatan, periode, notifikasi. Data yang diterima kembali (absensi, lost time, nilai) **tidak** disimpan di sistem ini pada fase ini.
-- **Monitoring siswa untuk instansi (keputusan pengguna, 2026-11-02):** akun instansi melihat absensi harian (status, jam masuk/pulang), izin/sakit/cuti, lost time, dan penilaian (berkala dan nilai akhir) setiap siswanya.
+- **Monitoring siswa untuk instansi (keputusan pengguna, 2026-11-02):** akun instansi melihat absensi harian (status, jam masuk/pulang), izin/sakit/cuti, lost time, dan penilaian (berkala dan nilai akhir) setiap siswanya. Sejak 2026-11-12 (permintaan pengguna) siswa yang berhenti lebih awal, yaitu `dikembalikan` (ditarik instansi, karena pelanggaran, atau dikeluarkan) dan `mengundurkan_diri`, tetap tampil sebagai riwayat di tab Berhenti dan Semua. Cara berhentinya ikut tampil: jenis pengembalian, kategori pelanggaran, dan tanggal, diambil dari audit log status. Alasan bebas dari HRD tidak tampil. `GET /my/students?status=` menerima `aktif`, `selesai`, `berhenti`, `semua`.
   - Data **dibaca langsung dari DBIS saat halaman dibuka** lewat adapter `getActivity(participant, { from, to, today })`, per bulan dalam periode PKL, dan tidak disimpan.
   - Setiap pembacaan dicatat di `dbis_sync_logs` (arah `masuk`) hanya dengan rentang tanggal dan jumlah baris, bukan isinya.
   - Mode `mock` mengembalikan data contoh yang tetap sama per peserta dan tanggal, untuk pengembangan dan demo.

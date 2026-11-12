@@ -43,7 +43,7 @@ async function setup() {
 }
 
 describe('monitoring siswa untuk akun instansi', () => {
-  it('hanya menampilkan siswa instansinya yang aktif atau selesai, dengan jumlah per status', async () => {
+  it('hanya menampilkan siswa instansinya yang sedang atau sudah PKL, dengan jumlah per kelompok', async () => {
     const ctx = await setup();
     await ctx.participant({ nama: 'Andi Aktif', masuk: addDays(T, -40), selesai: addDays(T, 60) });
     await ctx.participant({ nama: 'Sari Selesai', masuk: addDays(T, -200), selesai: addDays(T, -20), status: 'selesai' });
@@ -53,7 +53,7 @@ describe('monitoring siswa untuk akun instansi', () => {
     const res = await api().get('/api/v1/my/students').set(auth(ctx.pemohon.token));
     expect(res.status).toBe(200);
     expect(res.body.data.map((s) => s.nama)).toEqual(['Andi Aktif']);
-    expect(res.body.meta.statusCounts).toEqual({ aktif: 1, selesai: 1 });
+    expect(res.body.meta.statusCounts).toEqual({ aktif: 1, selesai: 1, berhenti: 0, semua: 2 });
     expect(res.body.data[0]).not.toHaveProperty('noRekening');
     const done = await api().get('/api/v1/my/students?status=selesai').set(auth(ctx.pemohon.token));
     expect(done.body.data.map((s) => s.nama)).toEqual(['Sari Selesai']);
@@ -90,6 +90,34 @@ describe('monitoring siswa untuk akun instansi', () => {
 
     const outside = await api().get(`${url}?bulan=2001-01`).set(auth(ctx.pemohon.token));
     expect(outside.status).toBe(400);
+  });
+
+  it('siswa yang berhenti lebih awal tampil di tab Berhenti dengan cara berhentinya, tanpa alasan bebas dari HRD', async () => {
+    const ctx = await setup();
+    const hrd = await loginAs('hrd');
+    const kembali = await ctx.participant({ nama: 'Budi Kembali', masuk: addDays(T, -40), selesai: addDays(T, 60) });
+    const mundur = await ctx.participant({ nama: 'Cici Mundur', masuk: addDays(T, -40), selesai: addDays(T, 60) });
+    await ctx.participant({ nama: 'Andi Aktif', masuk: addDays(T, -40), selesai: addDays(T, 60) });
+    const end = (p, body) => api().post(`/api/v1/participants/${p.id}/end`).set(auth(hrd.token)).send(body);
+    expect((await end(kembali, { status: 'dikembalikan', jenis: 'pelanggaran', kategori: 'kedisiplinan', alasan: 'Rahasia internal HRD.' })).status).toBe(200);
+    await end(mundur, { status: 'mengundurkan_diri', alasan: 'Pindah sekolah.' });
+    // Berhenti sepuluh hari lalu: bulan dan hari ke- di detail tidak melewati tanggal itu.
+    await prisma.auditLog.updateMany({ where: { entity: 'participants', entityId: kembali.id, action: 'status' }, data: { createdAt: d(addDays(T, -10)) } });
+
+    const res = await api().get('/api/v1/my/students?status=berhenti').set(auth(ctx.pemohon.token));
+    expect(res.body.meta.statusCounts).toEqual({ aktif: 1, selesai: 0, berhenti: 2, semua: 3 });
+    const byName = Object.fromEntries(res.body.data.map((s) => [s.nama, s]));
+    expect(byName['Budi Kembali']).toMatchObject({ status: 'dikembalikan', berakhir: { tanggal: addDays(T, -10), jenis: 'pelanggaran', kategori: 'kedisiplinan' } });
+    expect(byName['Cici Mundur']).toMatchObject({ status: 'mengundurkan_diri', berakhir: { tanggal: T, jenis: null, kategori: null } });
+    expect(JSON.stringify(res.body)).not.toContain('Rahasia internal HRD');
+    expect((await api().get('/api/v1/my/students?status=semua').set(auth(ctx.pemohon.token))).body.data).toHaveLength(3);
+
+    env.dbis.mode = 'manual';
+    const detail = await api().get(`/api/v1/my/students/${kembali.id}/activity`).set(auth(ctx.pemohon.token));
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.student.berakhir).toMatchObject({ jenis: 'pelanggaran', kategori: 'kedisiplinan' });
+    expect(detail.body.data.progress.hariKe).toBe(31);
+    expect(JSON.stringify(detail.body)).not.toContain('Rahasia internal HRD');
   });
 
   it('siswa instansi lain tidak bisa dibuka; mode manual menyatakan data belum tersambung', async () => {

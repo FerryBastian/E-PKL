@@ -12,7 +12,7 @@ import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { formatDate, formatDateTime, formatNumber, formatPeriod } from '../../lib/format';
-import { letterTypeLabels, nurturingCategoryLabels, nurturingResultLabels, statusLabel } from '../../lib/status';
+import { endingLine, letterTypeLabels, nurturingCategoryLabels, nurturingResultLabels, statusLabel } from '../../lib/status';
 import { today } from '../../lib/today';
 import { useFilePreviewStore } from '../../stores/file-preview';
 import { buttonClasses } from '../../components/button-classes';
@@ -46,6 +46,7 @@ watch(() => [route.params.id, route.query.bulan], () => {
 const filePreview = useFilePreviewStore();
 const data = computed(() => page.value.data);
 const student = computed(() => data.value?.student);
+const ended = computed(() => ['dikembalikan', 'mengundurkan_diri'].includes(student.value?.status));
 const placement = computed(() => [student.value?.division.name, student.value?.workshop?.name].filter(Boolean).join(', '));
 
 const monthName = (month) => new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`));
@@ -225,7 +226,18 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
         </p>
       </div>
       <div class="flex w-full flex-col gap-1.5 lg:w-80">
-        <span class="text-sm tabular-nums text-teks-lembut">
+        <!-- Siswa yang berhenti lebih awal menyebut caranya dan tanggalnya (2026-11-12); hari ke- berhenti di tanggal itu. -->
+        <span
+          v-if="ended"
+          class="flex flex-col text-sm"
+        >
+          <span class="text-bahaya">{{ endingLine(student.status, student.berakhir, formatDate) }}</span>
+          <span class="tabular-nums text-teks-lembut">Hari ke-{{ data.progress.hariKe }} dari {{ data.progress.totalHari }}</span>
+        </span>
+        <span
+          v-else
+          class="text-sm tabular-nums text-teks-lembut"
+        >
           {{ student.status === 'selesai' ? 'PKL selesai' : `Hari ke-${data.progress.hariKe} dari ${data.progress.totalHari}` }}
         </span>
         <div
@@ -234,7 +246,7 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
         >
           <div
             class="h-full rounded-full"
-            :class="student.status === 'selesai' ? 'bg-sukses' : 'bg-tautan'"
+            :class="student.status === 'selesai' ? 'bg-sukses' : ended ? 'bg-bahaya' : 'bg-tautan'"
             :style="{ width: `${Math.round((data.progress.hariKe / data.progress.totalHari) * 100)}%` }"
           />
         </div>

@@ -30,6 +30,60 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-12: Seeder hanya mengisi data awal; peserta demo dihapus dari database dev
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** permintaan pengguna: sistem mulai dicoba dengan data asli, jadi data peserta dari seeder dihapus dan seeder lain dirapikan. Setelah klarifikasi, yang dihapus dari database hanya peserta demo seeder beserta datanya. Akun seed, data uji pengguna, 141 peserta hasil impor sheet, kebutuhan, MOU, sekolah, dan chat tetap ada.
+
+**Perubahan:**
+
+- `backend/prisma/seed-demo.js`: dihapus.
+- `backend/prisma/seed.js`: hanya mengisi pengaturan dan akun admin (`SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD`). Divisi, jurusan, sekolah, akun contoh, dan pemanggilan data demo dihapus.
+- `backend/.env.example`: `SEED_DEV_PASSWORD` dan `SEED_DEMO_DATA` dihapus.
+- `README.md`: bagian akun seed dan Data demo diganti penjelasan seed data awal, impor sheet, dan Ganti akun.
+- `docs/DESIGN.md`: deskripsi divisi di beranda publik tidak lagi disebut berasal dari seed.
+- Database dev (bukan isi repo; dicadangkan lebih dulu dengan `pg_dump -Fc` ke folder sementara sesi):
+  - Dihapus 17 peserta demo (email `.test`) beserta 13 pengajuan contoh, 24 pelamar, 21 interview, 23 surat dan pengirimannya, 4 perpanjangan, 1 rolling, 36 dokumen, 14 kehadiran pembekalan, dan 72 berkas (baris `files` dan berkasnya di `storage/`).
+  - Audit log, antrean notifikasi, token, dan log DBIS yang merujuk data itu ikut dihapus.
+  - Sisa 142 peserta (141 hasil impor dan 1 data uji pengguna), 2 pengajuan uji, dan 19 akun.
+
+**Verifikasi:** penghapusan dijalankan lebih dulu sebagai transaksi yang dibatalkan untuk memeriksa jumlahnya, lalu dijalankan sungguhan. Tidak ada peserta `.test` tersisa. `npm run prisma:seed` berjalan di database dev tanpa menimpa nilai yang ada. Backend `npx vitest run`: 35 file, 383 test lulus; `npx eslint` bersih. `GET /api/v1/health` 200.
+
+**Catatan:**
+- Akun seed `.test` (HRD, Divisi, sekolah, superadmin demo) masih ada di database dev atas pilihan pengguna dan perlu dihapus sebelum produksi. Seeder tidak akan membuatnya lagi.
+- Sekolah, kebutuhan, MOU, dan sesi pembekalan contoh juga masih ada, karena pengguna memilih hanya data peserta yang dihapus.
+
+## 2026-11-12: Monitoring siswa instansi menampilkan siswa yang berhenti lebih awal
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: Monitoring siswa milik instansi harus menampilkan riwayat semua siswa yang pernah PKL, termasuk yang dikeluarkan. Setiap siswa juga harus jelas statusnya: masih PKL, sudah selesai, atau berhenti karena pelanggaran. Sebelumnya hanya status Aktif dan Selesai yang tampil, jadi siswa yang Dikembalikan atau Mengundurkan diri hilang dari halaman instansi.
+
+**Perubahan:**
+
+- `backend/src/modules/student-monitoring/student-monitoring.service.js`:
+  - Siswa `dikembalikan` dan `mengundurkan_diri` ikut tampil.
+  - Daftar dikelompokkan `aktif`, `selesai`, `berhenti`, dan `semua`, dengan jumlah per kelompok.
+  - Setiap siswa yang berhenti membawa `berakhir` (tanggal menurut zona perusahaan, jenis pengembalian, kategori pelanggaran) dari audit log status terakhir, tanpa alasan bebas.
+  - Detail siswa yang berhenti bisa dibuka.
+- `backend/src/modules/student-monitoring/student-monitoring.schema.js`: `status` menerima `berhenti` dan `semua`.
+- `backend/src/modules/attendance/attendance.service.js`: `participantActivity` menerima `until`, supaya bulan dan hari ke- tidak melewati tanggal berhenti.
+- `frontend/src/lib/status.js`: `endingLabel` dan `endingLine`.
+- `frontend/src/views/instansi/StudentsMonitoringView.vue`:
+  - Tab Sedang PKL, Selesai, Berhenti, Semua.
+  - Lencana status di kartu.
+  - Siswa yang berhenti mendapat batang `bahaya` sampai hari berhenti dan baris cara berhenti beserta tanggalnya.
+- `frontend/src/views/instansi/StudentActivityView.vue`: kepala detail menyebut cara dan tanggal berhenti serta hari ke- terakhir.
+- `docs/openapi.json`: dibuat ulang.
+- Test: `backend/tests/student-monitoring.test.js`, `frontend/src/views/instansi/StudentsMonitoringView.test.js`, `frontend/src/views/instansi/StudentActivityView.test.js`.
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`: aturan baru.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 35 file, 383 test lulus (OpenAPI dibuat ulang). Frontend `npx vitest run`: 62 file, 440 test lulus. `npx eslint` bersih.
+- Di browser dengan akun instansi contoh (`sekolah@epkl.test`), tab Berhenti menampilkan siswa yang mengundurkan diri ("Berhenti 2 Nov 2026"), dan tab Semua menampilkan 4 siswa dengan lencana statusnya.
+- Detail siswa itu menampilkan baris berhenti dan "Hari ke-41 dari 181", dan pilihan bulannya berhenti di November.
+
 ## 2026-11-12: Surat pengembalian dan pemberhentian menyebut jenis pelanggaran yang benar
 
 **Ruang lingkup:** backend | frontend | docs

@@ -102,6 +102,21 @@ export const nurturingCategoryLabels = { absensi: 'Absensi', kedisiplinan: 'Kedi
 // Kalimat surat pengembalian karena pelanggaran per kategori, sama dengan config/letter-templates.js di backend (2026-11-12).
 const violationWords = { absensi: ' absensi', kedisiplinan: ' kedisiplinan', sikap_etika: ' sikap dan etika', k3: ' keselamatan kerja (K3)', lainnya: '' };
 export const violationSentence = (kategori) => `mengenai pelanggaran${violationWords[kategori] ?? ''} yang dilakukan oleh siswa`;
+// Cara peserta berhenti lebih awal untuk instansi (Monitoring siswa, 2026-11-12), dari `berakhir` { jenis, kategori }.
+// `endingLine` untuk baris di bawah lencana status: mengundurkan diri cukup tanggalnya, karena lencana sudah menyebutnya.
+export function endingLine(status, berakhir, formatDate) {
+  const tanggal = berakhir?.tanggal ? formatDate(berakhir.tanggal) : '';
+  if (status === 'mengundurkan_diri') return tanggal ? `Berhenti ${tanggal}` : 'Berhenti sebelum PKL selesai';
+  return tanggal ? `${endingLabel(status, berakhir)}, ${tanggal}` : endingLabel(status, berakhir);
+}
+export function endingLabel(status, berakhir) {
+  if (status === 'mengundurkan_diri') return 'Mengundurkan diri';
+  const word = violationWords[berakhir?.kategori] ?? '';
+  if (berakhir?.jenis === 'ditarik_instansi') return 'Dikembalikan, ditarik instansi';
+  if (berakhir?.jenis === 'pelanggaran') return `Dikembalikan karena pelanggaran${word}`;
+  if (berakhir?.jenis === 'dikeluarkan') return `Dikeluarkan dari PKL karena pelanggaran${word}`;
+  return 'Dikembalikan ke instansi';
+}
 export const nurturingResultLabels = { pembinaan: 'Pembinaan', sp1: 'SP 1', sp2: 'SP 2', sp3: 'SP 3', dikembalikan: 'Dikembalikan ke instansi' };
 export const sourceLabels = { sekolah: 'Diajukan instansi', siswa: 'Mahasiswa melamar sendiri' };
 

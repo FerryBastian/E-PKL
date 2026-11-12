@@ -7048,7 +7048,9 @@
               "type": "string",
               "enum": [
                 "aktif",
-                "selesai"
+                "selesai",
+                "berhenti",
+                "semua"
               ]
             }
           }

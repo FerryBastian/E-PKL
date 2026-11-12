@@ -47,9 +47,10 @@ function summarize(attendance, worktimeMenit) {
 }
 
 // Aktivitas satu peserta per bulan kalender dalam periode PKL (Monitoring siswa instansi, dan detail untuk HRD/Divisi).
-export async function participantActivity(row, query) {
+// `until`: tanggal PKL berhenti lebih awal (dikembalikan atau mengundurkan diri); bulan dan hari ke- tidak melewatinya.
+export async function participantActivity(row, query, { until } = {}) {
   const student = toParticipant(row);
-  const date = today();
+  const date = until && until < today() ? until : today();
   const last = monthOf(student.tanggalSelesai < date ? student.tanggalSelesai : date);
   const months = [];
   for (let m = monthOf(student.tanggalMasuk); m <= last; m = nextMonth(m)) months.push(m);

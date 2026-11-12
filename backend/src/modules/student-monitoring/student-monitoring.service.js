@@ -1,6 +1,6 @@
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
-import { toDateString } from '../../utils/dates.js';
+import { toDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { currentPeriode, nextMonth, participantActivity, participantSelect, recapForSchool } from '../attendance/attendance.service.js';
 import { recapAllWorkbook, recapWorkbook } from '../attendance/attendance.xlsx.js';
@@ -8,7 +8,11 @@ import { finishedForParticipant } from '../nurturings/nurturings.service.js';
 
 // Monitoring siswa untuk akun instansi (keputusan pengguna 2026-11-02): siswa instansi itu yang sedang atau sudah PKL,
 // beserta absensi, izin, lost time, dan penilaian dari DBIS. Data DBIS dibaca saat dibuka dan tidak disimpan.
-const VISIBLE = ['aktif', 'selesai'];
+// Sejak 2026-11-12 siswa yang berhenti lebih awal (dikembalikan atau mengundurkan diri) ikut tampil sebagai riwayat,
+// dengan cara berhentinya (`berakhir`: tanggal, jenis pengembalian, kategori pelanggaran) tanpa alasan bebas dari HRD.
+const ENDED = ['dikembalikan', 'mengundurkan_diri'];
+const VISIBLE = ['aktif', 'selesai', ...ENDED];
+const GROUPS = { aktif: ['aktif'], selesai: ['selesai'], berhenti: ENDED, semua: VISIBLE };
 const select = {
   id: true, kodePeserta: true, nama: true, status: true, tanggalMasuk: true, tanggalSelesai: true,
   division: { select: { id: true, name: true } }, workshop: { select: { id: true, name: true } },
@@ -16,19 +20,39 @@ const select = {
 const toStudent = (row) => ({ ...row, tanggalMasuk: toDateString(row.tanggalMasuk), tanggalSelesai: toDateString(row.tanggalSelesai) });
 const scope = (user) => ({ schoolId: user.schoolId ?? -1 });
 
+// Cara berhenti dari audit log status terakhir: jenis (ditarik_instansi, pelanggaran, dikeluarkan) dan kategori.
+async function endings(rows) {
+  const ended = rows.filter((r) => ENDED.includes(r.status));
+  if (!ended.length) return new Map();
+  const logs = await prisma.auditLog.findMany({
+    where: { entity: 'participants', action: 'status', entityId: { in: ended.map((r) => r.id) } },
+    orderBy: { createdAt: 'desc' }, select: { entityId: true, newValue: true, createdAt: true },
+  });
+  const map = new Map();
+  for (const r of ended) {
+    const log = logs.find((l) => l.entityId === r.id && l.newValue?.status === r.status);
+    map.set(r.id, {
+      tanggal: log ? today(log.createdAt) : null, jenis: log?.newValue?.jenis ?? null, kategori: log?.newValue?.kategori ?? null,
+    });
+  }
+  return map;
+}
+const withEnding = (map) => (row) => ({ ...row, berakhir: map.get(row.id) ?? null });
+
 export async function list(query, user) {
-  const where = { ...scope(user), status: query.status };
+  const where = { ...scope(user), status: { in: GROUPS[query.status] } };
   if (query.search) where.OR = [{ nama: { contains: query.search, mode: 'insensitive' } }, { kodePeserta: { contains: query.search, mode: 'insensitive' } }];
   const [rows, total, counts] = await prisma.$transaction([
     prisma.participant.findMany({ where, ...toPrismaPage(query), select }),
     prisma.participant.count({ where }),
     prisma.participant.groupBy({ by: ['status'], where: { ...scope(user), status: { in: VISIBLE } }, _count: true, orderBy: { status: 'asc' } }),
   ]);
-  const statusCounts = Object.fromEntries(VISIBLE.map((s) => [s, counts.find((c) => c.status === s)?._count ?? 0]));
+  const count = (statuses) => statuses.reduce((sum, s) => sum + (counts.find((c) => c.status === s)?._count ?? 0), 0);
+  const statusCounts = Object.fromEntries(Object.entries(GROUPS).map(([key, statuses]) => [key, count(statuses)]));
   // periodeBerjalan dan periodePertama (periode tanggal masuk siswa paling awal) membatasi pilihan unduhan rekap absensi.
   const range = await periodRange(user);
   return {
-    items: rows.map(toStudent),
+    items: rows.map(toStudent).map(withEnding(await endings(rows))),
     meta: { ...pageMeta(query, total), statusCounts, periodeBerjalan: await currentPeriode(), periodePertama: range?.pertama ?? null },
   };
 }
@@ -36,6 +60,7 @@ export async function list(query, user) {
 export async function activity(id, query, user) {
   const row = await prisma.participant.findFirst({ where: { id, ...scope(user), status: { in: VISIBLE } }, select: participantSelect });
   if (!row) throw new AppError('Siswa tidak ditemukan.', 404, 'NOT_FOUND');
+  const berakhir = (await endings([row])).get(row.id) ?? null;
   // Riwayat nurturing yang selesai ikut tampil ke instansi (review klien butir 6), tanpa kronologi pelapor. Surat tentang
   // siswa ini (perpanjangan, keterangan PKL, pengembalian) tampil setelah dikirim, supaya instansi tidak hanya bergantung
   // pada email.
@@ -44,8 +69,9 @@ export async function activity(id, query, user) {
     select: { id: true, type: true, nomor: true, tanggal: true, file: { select: { id: true, originalName: true } } },
     orderBy: [{ tanggal: 'desc' }, { id: 'desc' }],
   });
+  const result = await participantActivity(row, query, { until: berakhir?.tanggal });
   return {
-    ...await participantActivity(row, query), nurturing: await finishedForParticipant(id),
+    ...result, student: { ...result.student, berakhir }, nurturing: await finishedForParticipant(id),
     surat: surat.map((s) => ({ ...s, tanggal: toDateString(s.tanggal) })),
   };
 }

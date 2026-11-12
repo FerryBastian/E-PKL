@@ -11,8 +11,10 @@ import ListToolbar from '../../components/ListToolbar.vue';
 import PageIntro from '../../components/PageIntro.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
+import StatusChip from '../../components/StatusChip.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
 import { formatDate, formatMonth, formatPeriod } from '../../lib/format';
+import { endingLine } from '../../lib/status';
 import { today } from '../../lib/today';
 import { useUrlList } from '../../lib/use-url-list';
 
@@ -23,22 +25,29 @@ const { filters, perPage, hasFilter, list, pageCount, load, apply, clear } = use
   { params: { status: 'status', search: 'cari' }, sort: 'nama', limit: 24 },
 );
 const status = computed(() => filters.value.status || 'aktif');
-const statusOptions = [{ value: 'aktif', label: 'Sedang PKL' }, { value: 'selesai', label: 'Selesai' }];
+// Berhenti dan Semua (2026-11-12): siswa yang dikembalikan atau mengundurkan diri tetap terlihat sebagai riwayat.
+const statusOptions = [{ value: 'aktif', label: 'Sedang PKL' }, { value: 'selesai', label: 'Selesai' }, { value: 'berhenti', label: 'Berhenti' }, { value: 'semua', label: 'Semua' }];
+const ENDED = ['dikembalikan', 'mengundurkan_diri'];
+const isEnded = (s) => ENDED.includes(s.status);
 
 // Hari ke berapa dari seluruh periode, dihitung dengan tanggal kalender seperti di detail siswa.
 const DAY = 86400000;
 const dayCount = (from, to) => Math.round((new Date(`${to}T00:00:00Z`) - new Date(`${from}T00:00:00Z`)) / DAY) + 1;
 function progress(student) {
   const total = dayCount(student.tanggalMasuk, student.tanggalSelesai);
-  const done = Math.min(Math.max(dayCount(student.tanggalMasuk, today()), 0), total);
+  const until = isEnded(student) && student.berakhir?.tanggal && student.berakhir.tanggal < today() ? student.berakhir.tanggal : today();
+  const done = Math.min(Math.max(dayCount(student.tanggalMasuk, until), 0), total);
   return { total, done, percent: Math.round((done / total) * 100) };
 }
 const placement = (s) => [s.division.name, s.workshop?.name].filter(Boolean).join(', ');
 const emptyMessage = computed(() => {
   if (filters.value.search) return `Tidak ada siswa yang cocok dengan "${filters.value.search}".`;
-  return status.value === 'aktif'
-    ? 'Belum ada siswa yang sedang PKL. Siswa tampil di sini setelah diterima dan mulai PKL.'
-    : 'Belum ada siswa yang menyelesaikan PKL.';
+  return {
+    aktif: 'Belum ada siswa yang sedang PKL. Siswa tampil di sini setelah diterima dan mulai PKL.',
+    selesai: 'Belum ada siswa yang menyelesaikan PKL.',
+    berhenti: 'Tidak ada siswa yang berhenti sebelum PKL selesai.',
+    semua: 'Belum ada siswa yang PKL.',
+  }[status.value];
 });
 
 // Unduh rekap absensi (permintaan klien, review 2026-11-09) untuk semua siswa instansi ini: semua periode sekaligus, atau
@@ -150,9 +159,15 @@ async function downloadRecap() {
               :to="{ name: 'monitoring-siswa-detail', params: { id: s.id } }"
               class="flex h-full flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 transition-colors duration-150 hover:border-garis-kuat hover:bg-permukaan-2 md:p-5"
             >
-              <div class="flex flex-col gap-0.5">
-                <span class="text-lg font-semibold text-tautan">{{ s.nama }}</span>
-                <span class="font-mono text-sm text-teks-lembut">{{ s.kodePeserta }}</span>
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex min-w-0 flex-col gap-0.5">
+                  <span class="text-lg font-semibold text-tautan">{{ s.nama }}</span>
+                  <span class="font-mono text-sm text-teks-lembut">{{ s.kodePeserta }}</span>
+                </div>
+                <StatusChip
+                  :value="s.status"
+                  class="shrink-0"
+                />
               </div>
               <dl class="grid gap-1 text-sm">
                 <div class="flex gap-2">
@@ -179,11 +194,20 @@ async function downloadRecap() {
                 >
                   <div
                     class="h-full rounded-full"
-                    :class="s.status === 'selesai' ? 'bg-sukses' : 'bg-tautan'"
+                    :class="s.status === 'selesai' ? 'bg-sukses' : isEnded(s) ? 'bg-bahaya' : 'bg-tautan'"
                     :style="{ width: `${progress(s).percent}%` }"
                   />
                 </div>
-                <span class="text-sm tabular-nums text-teks-lembut">
+                <span
+                  v-if="isEnded(s)"
+                  class="text-sm text-bahaya"
+                >
+                  {{ endingLine(s.status, s.berakhir, formatDate) }}
+                </span>
+                <span
+                  v-else
+                  class="text-sm tabular-nums text-teks-lembut"
+                >
                   {{ s.status === 'selesai'
                     ? `Selesai ${formatDate(s.tanggalSelesai)}`
                     : `Hari ke-${progress(s).done} dari ${progress(s).total}` }}

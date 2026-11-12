@@ -289,3 +289,16 @@ describe('surat siswa di Monitoring siswa', () => {
     expect(section(await open()).exists()).toBe(false);
   });
 });
+
+// Siswa yang berhenti lebih awal (2026-11-12): kepala detail menyebut cara dan tanggal berhenti serta hari terakhirnya.
+describe('siswa yang berhenti di Monitoring siswa', () => {
+  it('kepala detail menyebut cara berhenti, tanggalnya, dan hari ke- terakhir', async () => {
+    getStudentActivity.mockResolvedValue({
+      ...activity, progress: { hariKe: 41, totalHari: 92 },
+      student: { ...activity.student, status: 'dikembalikan', berakhir: { tanggal: '2026-10-11', jenis: 'pelanggaran', kategori: 'k3' } },
+    });
+    const text = (await open()).text();
+    expect(text).toContain('Dikembalikan karena pelanggaran keselamatan kerja (K3), 11 Okt 2026');
+    expect(text).toContain('Hari ke-41 dari 92');
+  });
+});
