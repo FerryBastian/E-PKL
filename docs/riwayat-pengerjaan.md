@@ -30,6 +30,27 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-13: Chat instansi otomatis ditangani saat dibuka HRD
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: chat instansi seharusnya otomatis ditandai ditangani begitu dibuka, tanpa harus menekan tombol Tandai ditangani.
+
+**Perubahan:**
+
+- `backend/src/modules/messages/messages.service.js`: `get` membuat chat `menunggu_hrd` menjadi `ditangani` bila dibuka akun HRD (`handledAt`, `handledBy`, audit `dibuka_hrd`). Penulisannya bersyarat pesan terakhir yang sama, supaya pesan instansi yang masuk tepat saat chat dibuka tetap menunggu. Perubahan status dan tanda baca diumumkan sekali. Admin yang membuka tidak dihitung. `markHandled` dihapus.
+- `backend/src/modules/messages/messages.routes.js`: `POST /institution-messages/:id/handled` dihapus.
+- `frontend/src/views/pesan/MessageThreadView.vue`, `frontend/src/api/messages.js`: tombol Tandai ditangani dihapus. Catatan di bawah pesan menjadi "Dibaca oleh <nama> pada <waktu>" dan kini juga tampil di chat instansi (dengan "(HRD)" di belakang nama), supaya instansi tahu pesannya sudah dibaca walau belum dibalas.
+- `backend/tests/messages.test.js`, `frontend/src/views/pesan/MessageThreadView.test.js`: tes disesuaikan, ditambah cek admin tidak menandai, audit hanya sekali, dan catatan dibaca di sisi instansi.
+- `docs/openapi.json` dibuat ulang. `docs/instruksi-alur-pengeerjaan.md` (tabel `message_threads` dan aturan chat HRD), `docs/api.md`, `docs/DESIGN.md`: aturan baru.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 390 lulus, 0 gagal. `npx eslint src tests` bersih.
+- Frontend `npx vitest run`: 442 lulus, 0 gagal. `npx eslint src` bersih.
+- Belum dicoba di browser.
+
+**Catatan:** saringan "Perlu dibalas" kini praktis berarti chat yang belum dibuka HRD sejak pesan instansi terakhir. Chat yang ditandai manual sebelum perubahan ini juga tampil dengan kalimat "Dibaca oleh".
+
 ## 2026-11-13: Draft surat bisa dicetak ulang dari data terbaru
 
 **Ruang lingkup:** backend | frontend | docs

@@ -87,18 +87,23 @@ describe('centang status di chat', () => {
   });
 });
 
-describe('catatan ditandai ditangani', () => {
+describe('catatan dibaca HRD', () => {
   afterEach(() => vi.resetAllMocks());
   const marked = { handledAt: '2026-11-04T02:00:00.000Z', handler: hrd };
 
   it('tampil selama percakapan masih ditangani', async () => {
     getThread.mockResolvedValue(chat({ ...marked, status: 'ditangani' }));
-    expect((await open(hrd)).text()).toContain('Ditandai ditangani oleh Bu HRD');
+    expect((await open(hrd)).text()).toContain('Dibaca oleh Bu HRD pada');
   });
 
   it('hilang saat instansi mengirim pesan baru, walau waktu tandanya tetap tersimpan', async () => {
     getThread.mockResolvedValue(chat({ ...marked, status: 'menunggu_hrd' }));
-    expect((await open(hrd)).text()).not.toContain('Ditandai ditangani');
+    expect((await open(hrd)).text()).not.toContain('Dibaca oleh');
+  });
+
+  it('instansi juga melihatnya, dengan keterangan HRD', async () => {
+    getMyChat.mockResolvedValue(chat({ ...marked, status: 'ditangani' }));
+    expect((await open(guru)).text()).toContain('Dibaca oleh Bu HRD (HRD) pada');
   });
 });
 

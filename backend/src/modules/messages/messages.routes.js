@@ -55,5 +55,3 @@ staffMessagesRouter.post('/:id/typing', validate({ ...byId, body: schema.typingB
 }));
 staffMessagesRouter.delete('/messages/:id', validate(byId),
   asyncHandler(async (req, res) => success(res, await service.removeMessage(req.params.id, req.user), 'Pesan dihapus.')));
-staffMessagesRouter.post('/:id/handled', validate(byId),
-  asyncHandler(async (req, res) => success(res, await service.markHandled(req.params.id, req.user), 'Percakapan ditandai ditangani.')));

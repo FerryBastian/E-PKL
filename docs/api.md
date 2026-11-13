@@ -274,11 +274,10 @@ Sumber data diatur di `backend/.env`: `APIINDONESIA_API_KEY` (apiindonesia.id, h
 | `GET /institution-messages` | admin, hrd | Satu item per instansi. Query `page, limit, search` (nama instansi), `sort` (`-lastMessageAt` bawaan), `status` (`menunggu_hrd`, `ditangani`). Item: `school, status, lastMessageAt, pesanTerakhir { isi, createdAt, author }`. `meta.statusCounts` |
 | `GET /institution-messages/unread` | admin, hrd | Sama dengan `GET /my/messages/unread`, dengan `count` jumlah instansi yang pesannya belum dibaca HRD. Admin menghitung sendiri, jadi dibuka admin tidak mengubah milik HRD |
 | `GET /institution-messages/stream` | admin, hrd | Stream SSE yang sama untuk semua instansi |
-| `GET /institution-messages/:id` | admin, hrd | Sama dengan `GET /my/messages` untuk chat instansi itu. Dibuka HRD memperbarui `hrdReadAt`; dibuka admin memperbarui `adminReadAt` |
+| `GET /institution-messages/:id` | admin, hrd | Sama dengan `GET /my/messages` untuk chat instansi itu. Dibuka HRD memperbarui `hrdReadAt` dan, bila chat `menunggu_hrd`, membuatnya `ditangani` (`handledAt`, `handler`, audit `dibuka_hrd`; sejak 2026-11-13, menggantikan `POST /institution-messages/:id/handled`); dibuka admin hanya memperbarui `adminReadAt` |
 | `POST /institution-messages/:id/replies` | admin, hrd | Sama dengan `POST /my/messages`. Status `ditangani`. |
 | `POST /institution-messages/:id/typing` | admin, hrd | Sama dengan `POST /my/messages/typing`, hanya sampai ke stream akun instansi itu. Chat tidak ada → 404. |
 | `DELETE /institution-messages/messages/:id` | admin, hrd | Sama dengan `DELETE /my/messages/:id`, untuk pesan yang ditulis akun ini. |
-| `POST /institution-messages/:id/handled` | admin, hrd | Tandai ditangani tanpa membalas (mis. ucapan terima kasih); sudah ditangani → 409. Audit `tandai_ditangani` |
 | `GET /settings`, `PATCH /settings/:key` | admin (hrd membaca) | Kunci baru: `evaluation_aspects` (daftar aspek nilai akhir umum), `evaluation_personality` (unsur kepribadian, sama untuk semua divisi), `evaluation_predicates` (baris "nilai_minimal huruf nama", mis. `90 A Sangat Baik`; wajib ada baris bernilai minimal 0), dan `uang_saku_maksimal`. `letter_number_format` dan `certificate_number_format` dihapus 2026-11-10 (format nomor kini per perusahaan). Halaman Pengaturan sistem (admin) mengubah semua kunci |
 
 Job harian baru: `evaluation-reminder` (07.10) dan `rolling-apply` (00.15).

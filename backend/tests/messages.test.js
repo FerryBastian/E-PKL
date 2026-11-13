@@ -62,13 +62,18 @@ describe('chat instansi dengan HRD', () => {
     const replied = await api().post(`/api/v1/institution-messages/${id}/replies`).set(auth(ctx.hrd.token)).send({ isi: 'Silakan unggah draf MOU baru.' });
     expect(replied.status).toBe(201);
     expect(replied.body.data.status).toBe('ditangani');
-    expect((await api().post(`/api/v1/institution-messages/${id}/handled`).set(auth(ctx.hrd.token))).status).toBe(409);
 
+    // Chat yang dibuka HRD langsung ditangani (2026-11-13); admin yang membuka tidak dihitung.
     await send(ctx.rekan, 'Terima kasih.');
-    const handled = await api().post(`/api/v1/institution-messages/${id}/handled`).set(auth(ctx.hrd.token));
-    expect(handled.body.data).toMatchObject({ status: 'ditangani', handler: { id: ctx.hrd.user.id } });
-    expect(handled.body.data.messages).toHaveLength(4);
+    const admin = await loginAs('admin');
+    expect((await api().get(`/api/v1/institution-messages/${id}`).set(auth(admin.token))).body.data.status).toBe('menunggu_hrd');
+    const opened = await api().get(`/api/v1/institution-messages/${id}`).set(auth(ctx.hrd.token));
+    expect(opened.body.data).toMatchObject({ status: 'ditangani', handler: { id: ctx.hrd.user.id } });
+    expect(opened.body.data.messages).toHaveLength(4);
+    expect(await prisma.auditLog.findMany({ where: { entity: 'message_threads' }, orderBy: { id: 'asc' }, select: { action: true } })).toEqual([{ action: 'create' }, { action: 'dibuka_hrd' }]);
+    await api().get(`/api/v1/institution-messages/${id}`).set(auth(ctx.hrd.token));
     expect(await prisma.auditLog.count({ where: { entity: 'message_threads' } })).toBe(2);
+    expect((await api().post(`/api/v1/institution-messages/${id}/handled`).set(auth(ctx.hrd.token))).status).toBe(404);
     expect((await api().get('/api/v1/institution-messages/999').set(auth(ctx.hrd.token))).status).toBe(404);
 
     expect(await prisma.notificationOutbox.count()).toBe(0);
@@ -407,7 +412,7 @@ describe('hapus pesan chat', () => {
     expect((await thread(id)).status).toBe('ditangani');
   });
 
-  it('balasan HRD yang dihapus membuat pertanyaan instansi kembali menunggu, kecuali sudah ditandai ditangani', async () => {
+  it('balasan HRD yang dihapus membuat pertanyaan instansi kembali menunggu, kecuali chatnya sudah dibuka HRD sesudahnya', async () => {
     const ctx = await setup();
     const { body } = await send(ctx.guru, 'Pertanyaan.');
     const id = body.data.id;
@@ -416,10 +421,11 @@ describe('hapus pesan chat', () => {
     await removeStaff(ctx.hrd, replied.body.data.messages[1].id);
     expect((await thread(id)).status).toBe('menunggu_hrd');
 
-    await api().post(`/api/v1/institution-messages/${id}/handled`).set(auth(ctx.hrd.token));
+    const openChat = () => api().get(`/api/v1/institution-messages/${id}`).set(auth(ctx.hrd.token));
+    await openChat();
     const again = await replyTo(ctx.hrd, id, 'Balasan kedua.');
     await api().post(`/api/v1/my/messages`).set(auth(ctx.guru.token)).send({ isi: 'Terima kasih.' });
-    await api().post(`/api/v1/institution-messages/${id}/handled`).set(auth(ctx.hrd.token));
+    await openChat();
     await removeStaff(ctx.hrd, again.body.data.messages[2].id);
     expect((await thread(id)).status).toBe('ditangani');
   });
@@ -555,7 +561,7 @@ describe('stream SSE chat', () => {
     expect(lain.seen).toEqual([]);
   });
 
-  it('balasan dan tanda ditangani diumumkan ke instansi', async () => {
+  it('balasan dan chat yang dibuka HRD diumumkan ke instansi', async () => {
     const ctx = await setup();
     const { body } = await send(ctx.guru, 'Halo HRD.');
     const id = body.data.id;
@@ -565,7 +571,7 @@ describe('stream SSE chat', () => {
     await vi.waitFor(() => expect(guru.seen).toHaveLength(1));
     await send(ctx.rekan, 'Terima kasih.');
     await vi.waitFor(() => expect(guru.seen).toHaveLength(2));
-    await api().post(`/api/v1/institution-messages/${id}/handled`).set(auth(ctx.hrd.token));
+    await api().get(`/api/v1/institution-messages/${id}`).set(auth(ctx.hrd.token));
     await vi.waitFor(() => expect(guru.seen).toHaveLength(3));
   });
 

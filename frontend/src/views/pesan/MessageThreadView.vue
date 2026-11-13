@@ -9,7 +9,7 @@ import Close from '@carbon/icons/es/close/16';
 import DocumentIcon from '@carbon/icons/es/document/20';
 import Send from '@carbon/icons/es/send/20';
 import TrashCan from '@carbon/icons/es/trash-can/16';
-import { deleteChatMessage, getMyChat, getThread, markThreadHandled, replyThread, sendMyMessage, signalTyping } from '../../api/messages';
+import { deleteChatMessage, getMyChat, getThread, replyThread, sendMyMessage, signalTyping } from '../../api/messages';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
@@ -218,6 +218,11 @@ onBeforeUnmount(() => {
 });
 
 const t = computed(() => page.value.data);
+// Instansi diberi keterangan (HRD) di belakang nama, seperti nama pengirim balasan HRD di chatnya.
+const readNote = computed(() => {
+  const name = t.value.handler ? `${t.value.handler.name}${isStaff ? '' : ' (HRD)'}` : 'HRD';
+  return `Dibaca oleh ${name} pada ${formatDateTime(t.value.handledAt)}`;
+});
 const fromHrd = (m) => m.author.role !== 'pemohon';
 const mine = (m) => fromHrd(m) === isStaff;
 const byMe = (m) => m.author.id === auth.user?.id;
@@ -320,21 +325,6 @@ async function confirmRemove() {
 function onRemovalClosed() {
   if (removal.value.done && window.matchMedia('(pointer: fine)').matches) composer.value?.focus();
 }
-
-const marking = ref(false);
-async function markHandled() {
-  marking.value = true;
-  replyError.value = '';
-  try {
-    page.value = { state: 'ready', data: await markThreadHandled(t.value.id) };
-    emit('changed');
-    toast.success('Ditandai ditangani. Percakapan keluar dari antrean.');
-  } catch (error) {
-    replyError.value = error.message;
-  } finally {
-    marking.value = false;
-  }
-}
 </script>
 
 <template>
@@ -391,16 +381,6 @@ async function markHandled() {
               : `Semua akun ${t.school.name} melihat chat ini.` }}
           </p>
         </div>
-        <BaseButton
-          v-if="isStaff && t.status === 'menunggu_hrd'"
-          variant="secondary"
-          compact
-          :loading="marking"
-          loading-text="Menandai…"
-          @click="markHandled"
-        >
-          Tandai ditangani
-        </BaseButton>
       </header>
 
       <div
@@ -519,11 +499,12 @@ async function markHandled() {
               <span class="size-1.5 rounded-full bg-current" />
             </span>
           </div>
+          <!-- Chat yang dibuka HRD tanpa dibalas (2026-11-13). Instansi juga melihatnya, supaya tahu pesannya sudah dibaca. -->
           <p
-            v-if="isStaff && t.status === 'ditangani' && t.handledAt"
+            v-if="t.status === 'ditangani' && t.handledAt"
             class="mt-4 self-center rounded-sm bg-permukaan-2 px-2.5 py-1 text-center text-xs text-teks-lembut"
           >
-            Ditandai ditangani oleh {{ t.handler?.name ?? 'HRD' }}, {{ formatDateTime(t.handledAt) }}.
+            {{ readNote }}
           </p>
         </div>
       </div>

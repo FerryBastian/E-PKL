@@ -19,7 +19,6 @@ export const sendMyMessage = (isi, file) => api('/my/messages', mine({ method: '
 export const listThreads = (params) => apiList(withQuery('/institution-messages', params));
 export const getThread = (id) => api(`/institution-messages/${id}`);
 export const replyThread = (id, isi, file) => api(`/institution-messages/${id}/replies`, { method: 'POST', body: messageBody(isi, file) });
-export const markThreadHandled = (id) => api(`/institution-messages/${id}/handled`, { method: 'POST' });
 export const deleteChatMessage = (isStaff, id) => (isStaff ? api(`/institution-messages/messages/${id}`, { method: 'DELETE' }) : api(`/my/messages/${id}`, mine({ method: 'DELETE' })));
 export const signalTyping = (isStaff, id, active) => (isStaff
   ? api(`/institution-messages/${id}/typing`, { method: 'POST', body: { active } })

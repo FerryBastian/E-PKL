@@ -14,7 +14,7 @@ const myThreadKey = async (user, db) => ({ schoolId_companyId: { schoolId: user.
 import * as events from './messages.events.js';
 
 // Chat instansi dengan HRD (keputusan pengguna 2026-11-03): satu percakapan berkelanjutan per instansi, tanpa topik atau
-// subjek. Pesan instansi membuat status Menunggu HRD; balasan HRD (atau tanda ditangani) membuatnya Ditangani. Chat tidak
+// subjek. Pesan instansi membuat status Menunggu HRD; balasan HRD, atau HRD membuka chatnya, membuatnya Ditangani. Chat tidak
 // mengirim email (keputusan pengguna 2026-11-04): pemberitahuannya di dalam aplikasi, lewat SSE.
 const notFound = () => new AppError('Percakapan tidak ditemukan.', 404, 'NOT_FOUND');
 const author = { select: { id: true, name: true, role: true } };
@@ -50,19 +50,37 @@ export async function list(query) {
 
 // Terbaca dicatat per pihak, bukan per orang, karena satu chat dipakai bersama banyak akun. Nilainya waktu pesan terakhir
 // yang diterima pembaca, jadi pesan yang masuk sesudahnya tetap belum terbaca dan polling tanpa pesan baru tidak menulis.
-async function markRead(thread, field) {
+// `changed`: thread sudah berubah di pemanggil (mis. baru ditangani), jadi tetap diumumkan walau tanda baca tidak berubah.
+async function markRead(thread, field, changed = false) {
   const last = thread.messages.at(-1)?.createdAt;
-  if (!last || thread[field] >= last) return thread;
+  if (!last || thread[field] >= last) return changed ? announce(thread) : thread;
   await prisma.messageThread.update({ where: { id: thread.id }, data: { [field]: last } });
   return announce({ ...thread, [field]: last });
 }
 
+// Chat yang dibuka akun HRD langsung ditangani (permintaan pengguna 2026-11-13, menggantikan tombol Tandai ditangani).
+// Syarat pesan terakhir yang sama menjaga pesan instansi yang masuk tepat saat chat dibuka tetap menunggu HRD.
+async function markOpened(thread, user) {
+  const { count } = await prisma.$transaction(async (tx) => {
+    const result = await tx.messageThread.updateMany({
+      where: { id: thread.id, status: 'menunggu_hrd', lastMessageAt: thread.lastMessageAt },
+      data: { status: 'ditangani', handledAt: new Date(), handledBy: user.id },
+    });
+    if (result.count) {
+      await audit.log(tx, { entity: 'message_threads', entityId: thread.id, action: 'dibuka_hrd', oldValue: { status: 'menunggu_hrd' }, newValue: { status: 'ditangani' }, userId: user.id });
+    }
+    return result;
+  });
+  return count ? prisma.messageThread.findUnique({ where: { id: thread.id }, include: detailInclude }) : null;
+}
+
 // Admin punya catatan baca sendiri untuk penandanya, dan tidak dihitung HRD membaca supaya instansi tidak mengira
-// pesannya sudah dilihat HRD.
+// pesannya sudah dilihat HRD. Karena itu admin yang membuka chat juga tidak membuatnya ditangani.
 export async function get(id, user) {
   const row = await prisma.messageThread.findUnique({ where: { id }, include: detailInclude });
   if (!row) throw notFound();
-  return markRead(row, user.role === 'hrd' ? 'hrdReadAt' : 'adminReadAt');
+  const opened = user.role === 'hrd' && row.status === 'menunggu_hrd' ? await markOpened(row, user) : null;
+  return markRead(opened ?? row, user.role === 'hrd' ? 'hrdReadAt' : 'adminReadAt', Boolean(opened));
 }
 
 const requireSchool = (user) => {
@@ -182,16 +200,4 @@ export async function signalThreadTyping(id, user, active) {
   const thread = await prisma.messageThread.findUnique({ where: { id }, select: threadKeys });
   if (!thread) throw notFound();
   events.publishTyping(thread, user, active);
-}
-
-// HRD menandai pesan yang tidak perlu dibalas (mis. ucapan terima kasih) supaya keluar dari antrean.
-export async function markHandled(id, user) {
-  return prisma.$transaction(async (tx) => {
-    const thread = await tx.messageThread.findUnique({ where: { id } });
-    if (!thread) throw notFound();
-    if (thread.status === 'ditangani') throw new AppError('Percakapan ini sudah ditangani.', 409, 'INVALID_STATE');
-    await tx.messageThread.update({ where: { id }, data: { status: 'ditangani', handledAt: new Date(), handledBy: user.id } });
-    await audit.log(tx, { entity: 'message_threads', entityId: id, action: 'tandai_ditangani', oldValue: { status: thread.status }, newValue: { status: 'ditangani' }, userId: user.id });
-    return tx.messageThread.findUnique({ where: { id }, include: detailInclude });
-  }).then(announce);
 }
