@@ -487,7 +487,7 @@ Aturan:
   - Setiap pembacaan dicatat di `dbis_sync_logs` (arah `masuk`) hanya dengan rentang tanggal dan jumlah baris, bukan isinya.
   - Mode `mock` mengembalikan data contoh yang tetap sama per peserta dan tanggal, untuk pengembangan dan demo.
   - Mode `manual` menyatakan data belum tersambung (`supportsActivity: false`).
-  - Mode `api` diisi setelah dokumentasi API DBIS tersedia; bila DBIS gagal dihubungi, endpoint menjawab 503 `DBIS_UNAVAILABLE`.
+  - Mode `api` (2026-11-13, hasil diskusi dengan developer DBIS: E-PKL merumuskan permintaan absensinya lebih dulu, DBIS membuat endpoint-nya belakangan) memanggil `GET /pkl/attendance` DBIS per peserta lewat `dbis.client.js`; bentuk permintaan dan jawabannya di `docs/api.md` (bagian DBIS) dan masih [ASUMSI] sampai DBIS selesai. Bila DBIS gagal dihubungi atau jawabannya tidak sesuai bentuk, endpoint menjawab 503 `DBIS_UNAVAILABLE`. Akun, notifikasi, dan status akun di mode `api` masih menunggu API DBIS.
 - **Chat instansi dengan HRD (keputusan pengguna, 2026-11-03):** satu percakapan berkelanjutan per instansi, seperti chat biasa, tanpa topik, subjek, atau formulir. Akun instansi membukanya di menu Chat HRD dan langsung mengetik; HRD melihat satu baris per instansi di menu Pesan instansi.
   - Semua akun instansi itu melihat dan menulis di chat yang sama; HRD (dan admin) melihat semua instansi.
   - Pesan instansi → `menunggu_hrd`. Balasan HRD → `ditangani`. Sejak 2026-11-13 (permintaan pengguna, menggantikan tombol Tandai ditangani) chat yang dibuka akun HRD juga langsung `ditangani`, dicatat di audit log sebagai `dibuka_hrd`. Admin yang membuka chat tidak dihitung, sama seperti tanda baca. Pesan instansi yang masuk tepat saat chat dibuka tetap menunggu HRD.

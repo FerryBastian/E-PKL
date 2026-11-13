@@ -228,6 +228,16 @@ describe('unduh Excel Master Data', () => {
 
     const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', action: 'export' }, orderBy: { id: 'desc' } });
     expect(log.newValue).toMatchObject({ kategori: 'dokumen', jumlah: 1 });
+
+    // Semua data diri sekaligus (2026-11-13): satu sheet berisi semua kolom.
+    const semua = await get('semua');
+    expect(semua.sheet.name).toBe('Semua data');
+    expect(semua.sheet.getRow(1).values[1]).toMatch(/^Data Diri PKL: Semua data/);
+    expect(semua.rows[0]).toMatchObject({
+      Nama: 'Kategori', NIK: '3201010101010001', 'NISN/NIM': '0091234567', 'No rekening': '675501013354502', Alamat: 'Jl. Merbabu 1', 'No HP wali': '081200000002',
+    });
+    expect(semua.res.headers['content-disposition']).toMatch(/data-diri-pkl-semua-/);
+    expect((await prisma.auditLog.findFirst({ where: { entity: 'participants', action: 'export' }, orderBy: { id: 'desc' } })).newValue).toMatchObject({ kategori: 'semua' });
     expect((await api().get('/api/v1/participants/export?kategori=lain').set(auth(ctx.hrd.token))).status).toBe(400);
   });
 
