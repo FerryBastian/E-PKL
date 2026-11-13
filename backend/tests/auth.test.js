@@ -33,7 +33,8 @@ describe('POST /auth/login', () => {
   });
 
   it('mengembalikan error per field untuk isian tidak valid', async () => {
-    const res = await api().post('/api/v1/auth/login').send({ email: 'bukan-email' });
+    // Isian tanpa "@" adalah username karyawan DBIS (2026-11-13), jadi yang diuji email yang salah bentuk.
+    const res = await api().post('/api/v1/auth/login').send({ email: 'bukan@email' });
     expect(res.status).toBe(400);
     expect(res.body.error.details).toEqual(expect.arrayContaining([
       { field: 'email', message: 'Alamat email tidak valid.' },

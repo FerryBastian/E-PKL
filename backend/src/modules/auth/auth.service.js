@@ -50,7 +50,7 @@ async function profileFor(userId, actor, db) {
   return { ...users.toProfile(profile), roleSwitch, ...extra };
 }
 
-async function issueSession(user, meta, db, actor = null) {
+export async function issueSession(user, meta, db, actor = null) {
   const refreshToken = generateToken();
   await repository.createRefreshToken({
     userId: user.id,

@@ -41,9 +41,9 @@ const reason = (res) => new URL(res.headers.location).searchParams.get('alasan')
 
 describe('masuk dengan Google', () => {
   it('opsi login menyebut Google aktif hanya bila client ID dan secret diisi', async () => {
-    expect((await api().get('/api/v1/auth/options')).body.data).toEqual({ google: true });
+    expect((await api().get('/api/v1/auth/options')).body.data).toEqual({ google: true, dbis: true });
     env.google = { clientId: '', clientSecret: '' };
-    expect((await api().get('/api/v1/auth/options')).body.data).toEqual({ google: false });
+    expect((await api().get('/api/v1/auth/options')).body.data).toEqual({ google: false, dbis: true });
     const res = await api().get('/api/v1/auth/google');
     expect(res.status).toBe(302);
     expect(reason(res)).toBe('google-belum-aktif');

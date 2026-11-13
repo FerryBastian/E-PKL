@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { applicantsRouter, interviewsRouter } from './modules/applications/applicants.routes.js';
 import applicationsRoutes from './modules/applications/applications.routes.js';
 import dbisRoutes from './modules/dbis/dbis.routes.js';
+import jobMappingsRoutes from './modules/employees/employees.routes.js';
 import lettersRoutes from './modules/letters/letters.routes.js';
 import orientationsRoutes from './modules/orientations/orientations.routes.js';
 import { extensionsRouter, participantFormRouter, participantsRouter } from './modules/participants/participants.routes.js';
@@ -50,6 +51,7 @@ export const mounts = [
   ['/extension-requests', extensionsRouter],
   ['/orientations', orientationsRoutes],
   ['/dbis', dbisRoutes],
+  ['/job-mappings', jobMappingsRoutes],
   ['/public/participant-form', participantFormRouter],
   ['/public', publicRoutes],
   ['/notifications', notificationsRoutes],

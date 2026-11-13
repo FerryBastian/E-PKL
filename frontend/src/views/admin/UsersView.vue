@@ -102,6 +102,23 @@ async function save() {
   }
 }
 
+// Kembalikan peran karyawan DBIS ke Pemetaan jabatan (2026-11-13).
+const following = ref(false);
+async function followJabatan() {
+  formError.value = '';
+  following.value = true;
+  try {
+    await updateUser(editing.value.id, { ikutiJabatan: true });
+    toast.success(`Peran ${editing.value.name} kembali mengikuti Pemetaan jabatan.`);
+    dialog.value = false;
+    await load();
+  } catch (error) {
+    formError.value = error.details?.[0]?.message ?? error.message;
+  } finally {
+    following.value = false;
+  }
+}
+
 // Hapus permanen (2026-11-11): hanya untuk akun tanpa jejak kerja, mis. akun Google yang salah memilih jenis akun. Akun
 // berdata ditolak server dengan alasannya; untuk akun seperti itu pakai Nonaktif di atas.
 const removeDialog = ref(false);
@@ -242,6 +259,10 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
               />
             </div>
             <span class="break-all text-sm text-teks-lembut">{{ user.email }}</span>
+            <span
+              v-if="user.dbisId"
+              class="text-sm text-teks-lembut"
+            >Karyawan DBIS, {{ user.jabatan }}</span>
             <span class="text-sm text-teks-lembut">{{ roleLabels[user.role] }}<template v-if="placement(user)">, {{ placement(user) }}</template></span>
             <div class="mt-2 flex flex-col gap-2">
               <BaseButton
@@ -318,6 +339,10 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
                     class="ml-2"
                   />
                   <span class="block break-all text-teks-lembut">{{ user.email }}</span>
+                  <span
+                    v-if="user.dbisId"
+                    class="block text-teks-lembut"
+                  >Karyawan DBIS, {{ user.jabatan }}</span>
                 </td>
                 <td class="px-3 py-2 text-teks">
                   {{ roleLabels[user.role] }}
@@ -382,6 +407,31 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
           tone="bahaya"
         >
           {{ formError }}
+        </InlineAlert>
+        <!-- Karyawan dari DBIS (2026-11-13): nama dan divisi diperbarui dari DBIS setiap masuk; role dari Pemetaan jabatan
+             kecuali diubah di sini. -->
+        <InlineAlert
+          v-if="editing?.dbisId"
+          tone="info"
+          :title="`Karyawan DBIS, ${editing.jabatan}`"
+        >
+          <p>
+            Nama, divisi, dan workshop akun ini diperbarui dari DBIS setiap kali masuk.
+            {{ editing.roleManual
+              ? 'Perannya diatur manual di sini, jadi tidak mengikuti Pemetaan jabatan.'
+              : 'Perannya mengikuti Pemetaan jabatan; mengubah peran di sini membuatnya diatur manual.' }}
+          </p>
+          <BaseButton
+            v-if="editing.roleManual"
+            variant="secondary"
+            compact
+            class="mt-2"
+            :loading="following"
+            loading-text="Menyimpan…"
+            @click="followJabatan"
+          >
+            Ikuti Pemetaan jabatan
+          </BaseButton>
         </InlineAlert>
         <div class="grid items-start gap-4 md:grid-cols-2">
           <BaseField

@@ -1,6 +1,7 @@
 import Activity from '@carbon/icons/es/activity/20';
 import ArrowsHorizontal from '@carbon/icons/es/arrows--horizontal/20';
 import Settings from '@carbon/icons/es/settings/20';
+import UserRole from '@carbon/icons/es/user--role/20';
 import Certificate from '@carbon/icons/es/certificate/20';
 import CalendarHeatMap from '@carbon/icons/es/calendar--heat-map/20';
 import Dashboard from '@carbon/icons/es/dashboard/20';
@@ -59,6 +60,8 @@ export const menuItems = [
   { group: 'Mitra sekolah', to: { name: 'pesan-instansi' }, label: 'Pesan instansi', icon: Chat, roles: ['admin', 'hrd'] },
   { group: 'Pengaturan', to: { name: 'pengaturan' }, label: 'Pengaturan sistem', icon: Settings, roles: ['admin'] },
   { group: 'Pengaturan', to: { name: 'pengguna' }, label: 'Pengguna', icon: UserMultiple, roles: ['admin'] },
+  // Jabatan DBIS ke role E-PKL untuk karyawan yang masuk lewat DBIS (2026-11-13).
+  { group: 'Pengaturan', to: { name: 'pemetaan-jabatan' }, label: 'Pemetaan jabatan', icon: UserRole, roles: ['admin'] },
   { group: 'Pengaturan', to: { name: 'pesan-keluar' }, label: 'Pesan keluar', icon: Email, roles: ['admin', 'hrd'] },
   { group: 'Pengaturan', to: { name: 'audit-log' }, label: 'Audit log', icon: RecentlyViewed, roles: ['admin', 'hrd'] },
 ];

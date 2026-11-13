@@ -2,6 +2,8 @@ import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { noContent, success } from '../../utils/api-response.js';
 import { generateToken } from '../../utils/tokens.js';
+import { dbisAdapter } from '../dbis/dbis.adapter.js';
+import * as employees from '../employees/employees.service.js';
 import * as service from './auth.service.js';
 import * as google from './google.js';
 
@@ -20,7 +22,14 @@ function sendSession(res, { accessToken, refreshToken, user }, message) {
   success(res, { accessToken, user }, message);
 }
 
-export const login = async (req, res) => sendSession(res, await service.login(req.body.email, req.body.password, meta(req)), 'Berhasil masuk.');
+// Isian tanpa "@" adalah username karyawan DBIS (2026-11-13); email tetap masuk dengan akun E-PKL.
+export const login = async (req, res) => {
+  const { email: identifier, password } = req.body;
+  const session = identifier.includes('@')
+    ? await service.login(identifier, password, meta(req))
+    : await employees.loginWithDbis(identifier, password, meta(req));
+  sendSession(res, session, 'Berhasil masuk.');
+};
 export const refresh = async (req, res) => sendSession(res, await service.refresh(req.cookies?.[REFRESH_COOKIE], meta(req)));
 
 export const logout = async (req, res) => {
@@ -50,7 +59,7 @@ export const resetPassword = async (req, res) => {
   else success(res, null, 'Kata sandi berhasil diubah. Silakan masuk dengan kata sandi baru.');
 };
 
-export const options = async (req, res) => success(res, { google: google.googleEnabled() });
+export const options = async (req, res) => success(res, { google: google.googleEnabled(), dbis: dbisAdapter().supportsLogin });
 
 // State dan nonce disimpan di cookie singkat. SameSite lax karena Google mengembalikan pengguna lewat navigasi
 // lintas situs; cookie strict tidak akan ikut terkirim ke callback.

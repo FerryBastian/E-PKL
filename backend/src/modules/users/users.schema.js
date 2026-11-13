@@ -32,4 +32,6 @@ export const updateUserBody = z.object({
   divisionId: optionalId,
   workshopId: optionalId,
   isActive: z.boolean().optional(),
+  // Akun karyawan DBIS: kembali mengikuti pemetaan jabatan setelah rolenya diatur manual (2026-11-13).
+  ikutiJabatan: z.literal(true).optional(),
 }).refine((body) => Object.keys(body).length > 0, { message: 'Tidak ada perubahan yang dikirim.' });

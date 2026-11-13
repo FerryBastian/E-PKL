@@ -39,9 +39,13 @@ const googleNotices = {
 // Susunan mengikuti contoh pilihan pengguna: email dan kata sandi di atas, lalu pemisah dan tombol Google. Tombol
 // Google hanya tampil bila backend sudah diberi client ID dan secret.
 const googleEnabled = ref(false);
+// Karyawan DTECH dan BMI masuk dengan username DBIS di isian yang sama (2026-11-13); isian tanpa "@" dikirim ke DBIS.
+const dbisEnabled = ref(false);
 onMounted(async () => {
   try {
-    googleEnabled.value = (await authOptions()).google;
+    const options = await authOptions();
+    googleEnabled.value = options.google;
+    dbisEnabled.value = Boolean(options.dbis);
   } catch {
     googleEnabled.value = false;
   }
@@ -96,15 +100,17 @@ async function submit() {
         </InlineAlert>
         <BaseField
           v-slot="field"
-          label="Email"
+          :label="dbisEnabled ? 'Email atau username karyawan' : 'Email'"
+          :hint="dbisEnabled ? 'Karyawan memakai username dan kata sandi DBIS.' : ''"
           :error="fieldErrors.email"
         >
           <TextInput
             :id="field.id"
             v-model="form.email"
-            type="email"
+            :type="dbisEnabled ? 'text' : 'email'"
             autocomplete="username"
-            inputmode="email"
+            :inputmode="dbisEnabled ? 'text' : 'email'"
+            autocapitalize="none"
             :invalid="field.invalid"
             :described-by="field.describedBy"
           />

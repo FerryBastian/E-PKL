@@ -30,6 +30,50 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-13: Login karyawan lewat DBIS dan Pemetaan jabatan ke role (adapter mock)
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna, dengan contoh sistem E-PROC yang sudah login lewat DBIS: karyawan masuk dengan akun DBIS, divisinya ikut dari DBIS, dan role E-PKL diatur lewat pemetaan jabatan serta pengaturan per akun. Pengguna meminta saran itu dikerjakan sekarang. API DBIS belum terdokumentasi, jadi dikerjakan lewat adapter dengan mode mock.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261113130000_login_dbis_pemetaan_jabatan/migration.sql`:
+  - `users.dbis_id`, `jabatan`, `role_manual` (bawaan true; akun staf yang sudah ada tetap manual).
+  - `divisions.dbis_id`, `workshops.dbis_id`.
+  - Tabel baru `job_mappings`.
+- `backend/src/modules/dbis/dbis.adapter.js`, `dbis.mock-employees.js` (baru): kontrak `verifyEmployee` dan `supportsLogin`, dengan 6 karyawan contoh DTECH/BMI untuk mode mock. Mode manual dan api belum menampilkan login karyawan.
+- `backend/src/config/env.js`, `backend/.env.example`: `DBIS_MOCK_PASSWORD` (bawaan `SEED_DEV_PASSWORD`, kosong di production).
+- `backend/src/modules/employees/employees.service.js`, `employees.routes.js` (baru):
+  - Login karyawan: jabatan tercatat, akun dibuat atau diperbarui, dan divisi/workshop PIC Divisi dicocokkan lewat id DBIS lalu nama, atau dibuat bila belum ada.
+  - CRUD `/job-mappings`, dengan penerapan langsung ke akun karyawan dan pencabutan sesinya.
+- `backend/src/modules/auth/auth.controller.js`, `auth.schema.js`, `auth.service.js`:
+  - Isian tanpa "@" diarahkan ke login DBIS.
+  - `GET /auth/options` memuat `dbis`.
+  - `issueSession` diekspor.
+- `backend/src/modules/users/*`: daftar memuat `dbisId`, `jabatan`, `roleManual`. Mengubah role karyawan membuatnya manual, dan `ikutiJabatan` mengembalikannya ke pemetaan.
+- `backend/src/routes.js`, `backend/vitest.config.js` (mode mock dan kata sandi karyawan untuk test).
+- `frontend/src/views/admin/JobMappingsView.vue` (baru), `api/job-mappings.js`, `router/index.js`, `lib/navigation.js`, `lib/status.js`: halaman Pemetaan jabatan untuk superadmin.
+- `frontend/src/views/public/LoginView.vue`: label "Email atau username karyawan" bila login DBIS tersedia.
+- `frontend/src/views/admin/UsersView.vue`: keterangan karyawan DBIS dan tombol Ikuti Pemetaan jabatan.
+- Tes:
+  - `backend/tests/employees.test.js` (6 tes baru).
+  - `auth.test.js` (login tanpa "@" kini username).
+  - `google-auth.test.js` (`/auth/options` memuat `dbis`).
+  - `frontend/src/views/admin/JobMappingsView.test.js` (baru).
+- `docs/instruksi-alur-pengeerjaan.md` (bagian 4), `docs/api.md`, `docs/DESIGN.md`, `docs/keamanan.md`, `docs/openapi.json`.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 409 lulus dan 1 gagal (`google-auth.test.js`, karena opsi login kini memuat `dbis`). Setelah ekspektasinya diperbarui, file itu 6 lulus. `npx eslint src tests prisma` bersih.
+- Frontend `npx vitest run`: 450 lulus, 0 gagal. `npx eslint src` bersih.
+- Migration diterapkan ke database dev, dan `prisma migrate diff` terhadap schema kosong.
+- Belum dicoba di browser.
+
+**Catatan:**
+- **[ASUMSI]** bentuk data karyawan DBIS (dbisId, username, nama, email, jabatan, kode perusahaan, divisi dan workshop beserta id) menunggu dokumentasi API dari tim E-PROC; saat itu hanya `verifyEmployee` mode api yang perlu diisi.
+- Belum ada pemetaan jabatan di database dev; superadmin perlu memetakan "Staff HRD" dan "Supervisor Produksi"/"Kepala Divisi" dulu untuk mencoba karyawan contoh.
+- Karyawan contoh (username `maya.hrd`, `budi.welding`, `rina.design`, `agus.cnc`, `sari.hrd`, `dedi.casting`) memakai kata sandi `SEED_DEV_PASSWORD` di `.env` dev.
+
 ## 2026-11-13: Kontak HRD sesi pembekalan dipisah menjadi nama dan nomor
 
 **Ruang lingkup:** backend | frontend | docs
