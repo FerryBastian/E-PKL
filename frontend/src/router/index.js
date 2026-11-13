@@ -481,6 +481,10 @@ router.beforeEach(async (to) => {
   // Akun pemohon dan mahasiswa tidak punya antrean kerja; berandanya adalah daftar pengajuan atau lamarannya.
   if (to.name === 'beranda' && auth.hasRole('pemohon')) return { name: 'pengajuan-saya' };
   if (to.name === 'beranda' && auth.hasRole('mahasiswa')) return { name: 'lamaran-saya' };
+  // Akun instansi yang menunggu persetujuan bergabung belum bisa membuka data bersama instansi (2026-11-13).
+  if (auth.hasRole('pemohon') && auth.user.institutionPending && ['monitoring-siswa', 'monitoring-siswa-detail', 'pesan-hrd'].includes(to.name)) {
+    return { name: 'identitas-instansi' };
+  }
   // Mahasiswa yang magangnya sedang berjalan sudah bekerja di perusahaan, jadi tidak mencari lowongan lagi.
   // Mahasiswa yang pernah dikembalikan dari magangnya juga tidak bisa melamar lagi (2026-11-13).
   if (auth.hasRole('mahasiswa') && (auth.user.pklBerjalan || auth.user.pklDikembalikan) && ['lowongan-siswa', 'lowongan-siswa-detail'].includes(to.name)) return { name: 'lamaran-saya' };

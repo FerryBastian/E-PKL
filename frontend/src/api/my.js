@@ -5,6 +5,9 @@ export const getInstitution = () => api('/my/institution');
 export const saveInstitution = (body) => apiWithMessage('/my/institution', { method: 'PUT', body });
 export const searchInstitutions = (jenis, q) => api(withQuery('/my/institution/search', { jenis, q }));
 export const institutionDetail = (jenis, id) => api(withQuery('/my/institution/detail', { jenis, id }));
+// Akun instansi dan permintaan bergabung (2026-11-13).
+export const listInstitutionAccounts = () => api('/my/institution/accounts');
+export const decideInstitutionAccount = (id, approve) => api(`/my/institution/accounts/${id}/${approve ? 'approve' : 'reject'}`, { method: 'POST' });
 
 // MOU instansi: diunggah instansi, divalidasi atau ditolak HRD.
 // MOU adalah hubungan instansi dengan satu perusahaan (docs/multi-perusahaan.md); perusahaannya dikirim lewat X-Company.

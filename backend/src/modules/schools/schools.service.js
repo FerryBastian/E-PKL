@@ -1,3 +1,4 @@
+import { assertSchoolEditable } from '../../utils/shared-data.js';
 import { AppError } from '../../utils/app-error.js';
 import { addDays, fromDateString, toDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
@@ -26,7 +27,7 @@ export function summarizeMou(mous, date, warnDays) {
 }
 
 function mouFilter(mou, date, warnDays) {
-  const runningWhere = { status: 'aktif', tanggalMulai: { lte: fromDateString(date) }, tanggalBerakhir: { gte: fromDateString(date) } };
+  const runningWhere = { status: 'aktif', tanggalMulai: { lte: fromDateString(date) }, tanggalBerakhir: { gte: fromDateString(date) }, ...repository.mouOfCompany() };
   if (mou === 'aktif') return { mous: { some: runningWhere } };
   if (mou === 'akan_berakhir') {
     return { mous: { some: { ...runningWhere, tanggalBerakhir: { gte: fromDateString(date), lte: fromDateString(addDays(date, warnDays)) } } } };
@@ -61,13 +62,15 @@ export async function create(body, actor) {
   return get(school.id);
 }
 
-export async function update(id, body) {
+export async function update(id, body, actor) {
   if (!await repository.findActiveById(id)) throw new AppError('Sekolah tidak ditemukan.', 404, 'NOT_FOUND');
+  await assertSchoolEditable(id, actor);
   await repository.update(id, body);
   return get(id);
 }
 
-export async function remove(id) {
+export async function remove(id, actor) {
   if (!await repository.findActiveById(id)) throw new AppError('Sekolah tidak ditemukan.', 404, 'NOT_FOUND');
+  await assertSchoolEditable(id, actor);
   await repository.update(id, { deletedAt: new Date() });
 }

@@ -28,7 +28,6 @@ export const visibleToInstitution = (schoolId) => ({
   OR: [{ source: 'sekolah' }, { source: 'siswa', students: { some: { status: 'diterima' } } }],
 });
 
-export const isVisibleToInstitution = async (id, schoolId) => Boolean(await prisma.application.count({ where: { id, ...visibleToInstitution(schoolId) } }));
 
 export const findById = async (id, db = prisma) => toApplication(await db.application.findUnique({ where: { id }, include }));
 

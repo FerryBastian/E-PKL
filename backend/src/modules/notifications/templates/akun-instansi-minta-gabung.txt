@@ -1,0 +1,10 @@
+Subjek: Permintaan bergabung dengan akun {{instansi}}
+
+Halo {{name}},
+
+{{pemohon}} ({{email}}) menautkan akunnya ke {{instansi}} di E-PKL dan menunggu persetujuan Anda.
+
+Setelah disetujui, akun itu bisa melihat semua pengajuan, Monitoring siswa, MOU, dan chat HRD milik {{instansi}}. Setujui hanya bila Anda mengenal orang tersebut sebagai rekan di instansi Anda.
+
+Setujui atau tolak di bagian Akun instansi pada halaman Identitas instansi:
+{{url}}

@@ -306,3 +306,100 @@ describe('surat dan identitas per perusahaan (tahap 4)', () => {
     }
   });
 });
+
+// Temuan audit keamanan 2026-11-13: celah lintas perusahaan dan data pribadi untuk Divisi.
+describe('audit keamanan 2026-11-13', () => {
+  it('HRD tidak bisa menempelkan berkas orang lain ke MOU untuk mengunduhnya; berkas MOU unggahannya sendiri bisa', async () => {
+    const dtech = await company('dtech', 'DT');
+    const bmi = await company('bmi', 'BM');
+    const app = await prisma.application.findFirst({ where: { noRegistrasi: 'REG-DT' } });
+    const attach = (fileId) => api().post(`/api/v1/schools/${bmi.school.id}/mou`).set(auth(bmi.hrd.token)).send({ fileId });
+    const pasted = await attach(app.suratPengajuanFileId);
+    expect(pasted.status).toBe(400);
+    expect((await api().get(`/api/v1/files/${app.suratPengajuanFileId}`).set(auth(bmi.hrd.token))).status).toBe(404);
+    const own = await createFile('mou', bmi.hrd.user.id);
+    expect((await attach(own.id)).status).toBe(201);
+    expect(dtech.id).not.toBe(bmi.id);
+  });
+
+  it('hitungan chat belum dibaca HRD hanya dari perusahaannya', async () => {
+    const dtech = await company('dtech', 'DT');
+    const bmi = await company('bmi', 'BM');
+    const pemohon = await loginAs('pemohon', { schoolId: dtech.school.id });
+    await api().post('/api/v1/my/messages').set({ ...auth(pemohon.token), 'X-Company': 'dtech' }).send({ isi: 'Rahasia untuk HRD DTECH.' });
+    const unread = async (token) => (await api().get('/api/v1/institution-messages/unread').set(auth(token))).body.data;
+    expect(await unread(bmi.hrd.token)).toEqual({ count: 0, latest: null });
+    expect((await unread(dtech.hrd.token)).count).toBe(1);
+  });
+
+  it('ringkasan MOU sekolah dan saringan MOU aktif hanya memakai MOU perusahaan sendiri', async () => {
+    const dtech = await company('dtech', 'DT');
+    const bmi = await company('bmi', 'BM');
+    await runWithCompany(dtech.id, () => createMou(dtech.school.id, { tanggalMulai: addDays(T, -10), tanggalBerakhir: addDays(T, 300) }));
+    const detail = (token) => api().get(`/api/v1/schools/${dtech.school.id}`).set(auth(token));
+    expect((await detail(dtech.hrd.token)).body.data.mou.state).toBe('aktif');
+    expect((await detail(bmi.hrd.token)).body.data.mou.state).toBe('tidak_ada');
+    const aktif = await api().get('/api/v1/schools?mou=aktif').set(auth(bmi.hrd.token));
+    expect(aktif.body.data).toEqual([]);
+  });
+
+  it('log sinkronisasi DBIS dipisah per perusahaan', async () => {
+    const dtech = await company('dtech', 'DT');
+    const bmi = await company('bmi', 'BM');
+    await runWithCompany(dtech.id, async () => prisma.dbisSyncLog.create({ data: { direction: 'impor', entity: 'participants', status: 'sukses', response: { tidakDitemukan: ['p-dtech@uji.test'] } } }));
+    const logs = async (token) => (await api().get('/api/v1/dbis/logs').set(auth(token))).body.data;
+    expect(await logs(bmi.hrd.token)).toEqual([]);
+    expect(await logs(dtech.hrd.token)).toHaveLength(1);
+  });
+
+  it('Divisi tidak menerima email dan NISN peserta di penilaian dan nurturing', async () => {
+    const dtech = await company('dtech', 'DT');
+    const evaluation = await api().get(`/api/v1/evaluations/${dtech.participant.id}`).set(auth(dtech.divisi.token));
+    expect(evaluation.status).toBe(200);
+    expect(evaluation.body.data).not.toHaveProperty('email');
+    expect(evaluation.body.data).not.toHaveProperty('nisnNim');
+    const report = await api().post('/api/v1/nurturings').set(auth(dtech.divisi.token))
+      .send({ participantId: dtech.participant.id, kategori: 'kedisiplinan', tanggalKejadian: T, kronologi: 'Terlambat tiga hari berturut-turut.' });
+    expect(report.status).toBe(201);
+    expect(report.body.data.participant).not.toHaveProperty('email');
+    const asHrd = await api().get(`/api/v1/nurturings/${report.body.data.id}`).set(auth(dtech.hrd.token));
+    expect(asHrd.body.data.participant.email).toBe('p-dtech@uji.test');
+  });
+
+  it('Divisi tidak bisa menolak perpanjangan yang sudah menunggu keputusan HRD', async () => {
+    const dtech = await company('dtech', 'DT');
+    const created = await api().post('/api/v1/extension-requests').set(auth(dtech.divisi.token))
+      .send({ participantId: dtech.participant.id, alasan: 'Proyek belum selesai.', tanggalSelesaiBaru: addDays(T, 90) });
+    expect(created.body.data.status).toBe('disetujui_divisi');
+    const reject = (token) => api().post(`/api/v1/extension-requests/${created.body.data.id}/reject`).set(auth(token)).send({ alasan: 'Batal.' });
+    expect((await reject(dtech.divisi.token)).status).toBe(409);
+    expect((await reject(dtech.hrd.token)).status).toBe(200);
+  });
+});
+
+// Sekolah dan jurusan yang dipakai kedua perusahaan hanya diubah superadmin (2026-11-13).
+describe('data bersama sekolah dan jurusan', () => {
+  it('HRD mengubah sekolah yang hanya dipakai perusahaannya; sekolah yang juga dipakai perusahaan lain hanya oleh superadmin', async () => {
+    const dtech = await company('dtech', 'DT');
+    const bmi = await company('bmi', 'BM');
+    const patch = (token, schoolId) => api().patch(`/api/v1/schools/${schoolId}`).set(auth(token)).send({ contactEmail: 'tu@sekolah.test' });
+    expect((await patch(dtech.hrd.token, dtech.school.id)).status).toBe(200);
+    // BMI tidak memakai sekolah DTECH, tetapi DTECH memakainya: HRD BMI ditolak.
+    const blocked = await patch(bmi.hrd.token, dtech.school.id);
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error.code).toBe('SHARED_DATA');
+    expect((await api().delete(`/api/v1/schools/${dtech.school.id}`).set(auth(bmi.hrd.token))).status).toBe(403);
+    const admin = await loginAs('admin');
+    expect((await patch(admin.token, dtech.school.id)).status).toBe(200);
+  });
+
+  it('jurusan yang dipakai kedua perusahaan hanya diubah superadmin', async () => {
+    const dtech = await company('dtech', 'DT');
+    await company('bmi', 'BM');
+    const rename = (token) => api().patch(`/api/v1/majors/${dtech.major.id}`).set(auth(token)).send({ name: 'Teknik Mesin Industri' });
+    expect((await rename(dtech.hrd.token)).status).toBe(403);
+    expect((await rename((await loginAs('admin')).token)).status).toBe(200);
+    const own = await prisma.major.create({ data: { name: 'Jurusan Baru' } });
+    expect((await api().patch(`/api/v1/majors/${own.id}`).set(auth(dtech.hrd.token)).send({ name: 'Jurusan Baru Sekali' })).status).toBe(200);
+  });
+});

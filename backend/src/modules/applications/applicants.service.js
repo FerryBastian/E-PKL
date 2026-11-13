@@ -210,8 +210,11 @@ export async function accept(id, body, user) {
     const applicant = await getOr404(id, tx);
     assertTransition(applicant.status, 'diterima');
     // Pengajuan yang masuk sebelum siswanya dikembalikan dari PKL lain tidak bisa diterima (2026-11-13).
-    const [returned] = await participants.findBlockingReturns({ schoolId: applicant.application.school.id, students: [applicant] });
-    if (returned) throw new AppError(`Siswa ini pernah dikembalikan dari PKL (${returned.kodePeserta}) dan tidak bisa diterima lagi. Tolak pengajuan ini.`, 409, 'PARTICIPATION_RETURNED');
+    const [returned] = await participants.findBlockingReturns({ schoolId: applicant.application.school.id, students: [applicant], anySchoolEmail: true });
+    if (returned) {
+      const di = returned.company.namaSingkat ?? returned.company.nama;
+      throw new AppError(`Siswa ini pernah dikembalikan dari PKL di ${di} dan tidak bisa diterima lagi. Tolak pengajuan ini.`, 409, 'PARTICIPATION_RETURNED');
+    }
     // Peserta boleh diterima tanpa MOU aktif (keputusan klien 2026-11-11, mengganti keputusan 2026-11-02 di instruksi 7.2).
     // MOU tetap wajib dilengkapi setelah bergabung: email penerimaan memintanya dan Monitoring mendaftar instansinya.
     const mouAktif = await hasActiveMou(applicant.application.school.id, undefined, tx);

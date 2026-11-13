@@ -69,3 +69,13 @@ describe('menu mahasiswa', () => {
     expect(hasMoreMenu('mahasiswa', { pklBerjalan: true })).toBe(false);
   });
 });
+
+describe('menu instansi', () => {
+  const names = (user) => menuFor('pemohon', user).map((item) => item.to.name);
+
+  it('Monitoring siswa dan Chat HRD disembunyikan selama akun menunggu persetujuan bergabung', () => {
+    expect(names({ institutionPending: false })).toEqual(['pengajuan-saya', 'monitoring-siswa', 'identitas-instansi', 'pesan-hrd']);
+    expect(names({ institutionPending: true })).toEqual(['pengajuan-saya', 'identitas-instansi']);
+    expect(tabsFor('pemohon', { institutionPending: true }).map((tab) => tab.to.name)).toEqual(['pengajuan-saya', 'identitas-instansi']);
+  });
+});

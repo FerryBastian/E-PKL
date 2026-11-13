@@ -44,7 +44,7 @@ describe('alur MOU berjalan', () => {
   it('unggah, lengkapi data, validasi, lalu terkunci dari perubahan', async () => {
     const { token, user } = await loginAs('hrd');
     const school = await createSchool();
-    const file = await createFile();
+    const file = await createFile('mou', user.id);
 
     const created = await api().post(`/api/v1/schools/${school.id}/mou`).set(auth(token)).send({ fileId: file.id });
     expect(created.status).toBe(201);

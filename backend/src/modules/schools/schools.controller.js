@@ -11,9 +11,9 @@ const list = (fn) => async (req, res) => {
 export const listSchools = list(schools.list);
 export const getSchool = async (req, res) => success(res, await schools.get(req.params.id));
 export const createSchool = async (req, res) => success(res, await schools.create(req.body, req.user), 'Sekolah ditambahkan.', 201);
-export const updateSchool = async (req, res) => success(res, await schools.update(req.params.id, req.body), 'Data sekolah disimpan.');
+export const updateSchool = async (req, res) => success(res, await schools.update(req.params.id, req.body, req.user), 'Data sekolah disimpan.');
 export const removeSchool = async (req, res) => {
-  await schools.remove(req.params.id);
+  await schools.remove(req.params.id, req.user);
   noContent(res);
 };
 

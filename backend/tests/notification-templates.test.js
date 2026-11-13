@@ -11,7 +11,7 @@ const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/modu
 const names = readdirSync(dir).filter((f) => f.endsWith('.txt')).map((f) => f.replace(/\.txt$/, ''));
 const company = { nama: 'PT DTech Inovasi Indonesia', namaSingkat: 'DTECH' };
 const INTERNAL = [
-  'instansi-baru', 'laporan-nurturing', 'mou-akan-berakhir', 'mou-diunggah', 'nilai-perlu-perbaikan', 'pengingat-kebutuhan',
+  'instansi-baru', 'akun-instansi-perlu-persetujuan', 'laporan-nurturing', 'mou-akan-berakhir', 'mou-diunggah', 'nilai-perlu-perbaikan', 'pengingat-kebutuhan',
   'pengingat-penilaian', 'perpanjangan-menunggu', 'rolling-perbantuan', 'status-kebutuhan', 'akun-baru', 'atur-ulang-kata-sandi',
   'uji-coba', 'uji-coba-whatsapp',
 ];

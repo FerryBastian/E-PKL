@@ -117,6 +117,15 @@ async function window(date = today()) {
 // Peserta yang sudah boleh dinilai: Aktif dengan tanggal selesai dalam rentang pengingat, atau sudah Selesai.
 const eligibleWhere = (deadline) => ({ deletedAt: null, status: { in: ['aktif', 'selesai'] }, tanggalSelesai: { lte: fromDateString(deadline) } });
 const scope = (user) => (user.role === 'divisi' ? { divisionId: user.divisionId ?? -1 } : {});
+// Divisi hanya menerima data kerja (instruksi bagian 12 butir 5): email dan NISN/NIM tetap dipakai di dalam, misalnya
+// untuk email sertifikat, tetapi tidak dikirim ke Divisi (audit keamanan 2026-11-13).
+const forViewer = (item, user) => {
+  if (user.role !== 'divisi') return item;
+  const rest = { ...item };
+  delete rest.email;
+  delete rest.nisnNim;
+  return rest;
+};
 const stateWhere = (state) => (state === 'belum_dinilai' ? { evaluation: { is: null } } : { evaluation: { is: { status: state } } });
 
 async function baseWhere(query, user) {
@@ -138,7 +147,7 @@ export async function list(query, user) {
     ...states.map((state) => prisma.participant.count({ where: { ...base, ...stateWhere(state) } })),
   ]);
   const predicates = await settings.get('evaluation_predicates');
-  return { items: rows.map((row) => toItem(row, predicates)), meta: { ...pageMeta(query, total), hariSebelumSelesai: days, statusCounts: Object.fromEntries(states.map((s, i) => [s, counts[i]])) } };
+  return { items: rows.map((row) => forViewer(toItem(row, predicates), user)), meta: { ...pageMeta(query, total), hariSebelumSelesai: days, statusCounts: Object.fromEntries(states.map((s, i) => [s, counts[i]])) } };
 }
 
 // Penilaian per divisi untuk HRD: kepala kelompok menunjukkan yang menunggu verifikasi HRD dan yang terlambat dinilai
@@ -180,7 +189,7 @@ export async function get(participantId, user) {
   const item = await getScoped(participantId, user);
   const { deadline, days } = await window();
   return {
-    ...item,
+    ...forViewer(item, user),
     bisaDinilai: ['aktif', 'selesai'].includes(item.status) && item.tanggalSelesai <= deadline,
     hariSebelumSelesai: days,
     ...await aspectsFor(item).then(({ list, sumber }) => ({ aspekPenilaian: list, sumberAspek: sumber })),

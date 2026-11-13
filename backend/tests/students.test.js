@@ -263,6 +263,16 @@ describe('lamaran mahasiswa', () => {
     const byEmail = await submit([row({ nisnNim: '9999999', email: mhs.user.email.toUpperCase() })]);
     expect(byEmail.status).toBe(400);
     expect((await submit([row({ nama: 'Budi Mahasiswa', nisnNim: '2201002', email: 'budi@uji.test' })])).status).toBe(201);
+
+    // Instansi lain tidak bisa menebak status ini lewat email: pengajuannya tidak ditolak, HRD yang menahannya saat menerima.
+    const lain = await loginAs('pemohon', { schoolId: (await createSchool({ name: 'Universitas Lain', type: 'universitas' })).id });
+    const suratLain = await upload(lain.user, 'surat_pengajuan');
+    const other = await api().post('/api/v1/applications').set(auth(lain.token)).send({
+      requestId: second, contactName: 'Pak Dosen', contactEmail: 'dosen@lain.test', contactPhone: '081200000002', suratFileId: suratLain.id,
+      students: [row({ nisnNim: '2201001', email: mhs.user.email })],
+    });
+    expect(other.status).toBe(201);
+    expect(JSON.stringify(other.body)).not.toContain(participant.kodePeserta);
   });
 
   it('pengajuan yang masuk sebelum siswanya dikembalikan tidak bisa diterima HRD sesudahnya', async () => {

@@ -47,7 +47,7 @@ export const get = (id) => getOr404(id);
 
 export async function create(body, actor) {
   if (!await schools.findActiveById(body.schoolId)) throw invalid('schoolId', 'Sekolah tidak ditemukan.');
-  if (body.fileId) await mouService.assertMouFile(body.fileId);
+  if (body.fileId) await mouService.assertMouFile(body.fileId, actor, { category: 'proposal_mou' });
   const id = await prisma.$transaction(async (tx) => {
     const proposal = await repository.create({ ...body, status: 'draft', createdBy: actor.id }, tx);
     await repository.addLog({ proposalId: proposal.id, event: 'dibuat', toStatus: 'draft', catatan: body.catatan ?? null, actorId: actor.id }, tx);
@@ -61,7 +61,7 @@ export async function update(id, body, actor) {
   if (!EDITABLE.includes(current.status)) {
     throw new AppError('Proposal hanya bisa diubah saat berstatus Draft atau Pembahasan.', 409, 'INVALID_STATE');
   }
-  if (body.fileId) await mouService.assertMouFile(body.fileId);
+  if (body.fileId) await mouService.assertMouFile(body.fileId, actor, { category: 'proposal_mou', keep: current.fileId });
   // Riwayat hanya mencatat isian yang benar-benar berubah, dengan nama yang dipahami pengguna.
   const fieldNames = { judul: 'judul', fileId: 'file proposal', catatan: 'catatan' };
   const changed = Object.keys(body).filter((key) => (body[key] ?? null) !== (current[key] ?? null));

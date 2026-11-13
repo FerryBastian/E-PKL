@@ -7,6 +7,9 @@ export const updateSchool = (id, body) => api(`/schools/${id}`, { method: 'PATCH
 export const deleteSchool = (id) => api(`/schools/${id}`, { method: 'DELETE' });
 
 export const listSchoolMou = (schoolId) => api(`/schools/${schoolId}/mou`);
+// Akun instansi dan permintaan bergabung (2026-11-13).
+export const listSchoolAccounts = (schoolId) => api(`/schools/${schoolId}/accounts`);
+export const decideSchoolAccount = (schoolId, id, approve) => api(`/schools/${schoolId}/accounts/${id}/${approve ? 'approve' : 'reject'}`, { method: 'POST' });
 export const createMou = (schoolId, body) => api(`/schools/${schoolId}/mou`, { method: 'POST', body });
 export const updateMou = (id, body) => api(`/mou/${id}`, { method: 'PATCH', body });
 export const validateMou = (id) => api(`/mou/${id}/validate`, { method: 'POST' });

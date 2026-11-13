@@ -3,9 +3,10 @@ import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import * as repository from './audit.repository.js';
 
 // Wajib dipanggil dengan `tx` dari transaksi yang mengubah data, supaya log dan perubahan selalu tersimpan bersama.
-export function log(tx, { entity, entityId = null, action, oldValue = null, newValue = null, reason = null, userId = null }) {
+// `companyId` (boleh null) menggantikan perusahaan aktif, untuk data yang perusahaannya tidak sama dengan pilihan admin.
+export function log(tx, { entity, entityId = null, action, oldValue = null, newValue = null, reason = null, userId = null, companyId }) {
   if (!tx) throw new Error('audit.log requires a transaction client');
-  return repository.create(tx, { entity, entityId, action, oldValue, newValue, reason, userId });
+  return repository.create(tx, { entity, entityId, action, oldValue, newValue, reason, userId, ...(companyId !== undefined ? { companyId } : {}) });
 }
 
 export async function list(query) {

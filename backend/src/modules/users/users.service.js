@@ -58,7 +58,8 @@ export async function create(body, actor) {
     const user = await repository.create({
       name: body.name, email: body.email, phone: body.phone ?? null, role: body.role, companyId: companyOf(body.role, actor), ...assignment, passwordHash, createdBy: actor.id, approvedAt: new Date(), approvedBy: actor.id,
     }, tx);
-    await audit.log(tx, { entity: 'users', entityId: user.id, action: 'create', newValue: auditFields(user), userId: actor.id });
+    // Log akun mengikuti perusahaan akun itu, bukan perusahaan yang sedang dipilih admin (audit keamanan 2026-11-13).
+    await audit.log(tx, { entity: 'users', entityId: user.id, action: 'create', newValue: auditFields(user), userId: actor.id, companyId: user.companyId ?? null });
     await sendPasswordLink(tx, user, { template: 'akun-baru', ttlMinutes: ttlHours * 60, createdBy: actor.id });
     return user.id;
   });
@@ -89,7 +90,7 @@ export async function update(id, body, actor) {
   await prisma.$transaction(async (tx) => {
     const updated = await repository.update(id, data, tx);
     if (current.isActive && !updated.isActive) await authRepository.revokeAllRefreshTokens(id, tx);
-    await audit.log(tx, { entity: 'users', entityId: id, action: 'update', oldValue: auditFields(current), newValue: auditFields(updated), userId: actor.id });
+    await audit.log(tx, { entity: 'users', entityId: id, action: 'update', oldValue: auditFields(current), newValue: auditFields(updated), userId: actor.id, companyId: current.companyId ?? null });
   });
   return repository.findListItem(id);
 }
@@ -149,7 +150,7 @@ export async function remove(id, actor) {
       await tx.secureToken.deleteMany({ where: { subjectType: 'user', subjectId: id } });
       await tx.user.delete({ where: { id } });
       // Audit log lama akun ini tetap ada dengan pelaku kosong (ON DELETE SET NULL); penghapusannya sendiri dicatat di sini.
-      await audit.log(tx, { entity: 'users', entityId: id, action: 'delete', oldValue: { email: current.email, name: current.name, role: current.role }, userId: actor.id });
+      await audit.log(tx, { entity: 'users', entityId: id, action: 'delete', oldValue: { email: current.email, name: current.name, role: current.role }, userId: actor.id, companyId: current.companyId ?? null });
     });
     // Berkas di penyimpanan dilepas setelah transaksi berhasil, supaya kegagalan tidak menghilangkan berkas.
     await Promise.all(removeStored.map((unlink) => unlink()));

@@ -150,12 +150,15 @@ export async function createInTransaction({ quota, school, source, user, contact
 // Hanya instansi yang mendaftarkan PKL (instruksi bagian 4): pemohon mendaftarkan banyak siswa dari instansi yang
 // ditautkan ke akunnya. Surat resmi diunggah lebih dulu lewat /files oleh akun yang sama.
 export async function createBySchool(body, user) {
-  if (!user.schoolId) {
+  // Akun yang menunggu persetujuan bergabung tetap boleh mengirim pengajuan untuk instansinya (2026-11-13).
+  const schoolId = user.schoolId ?? user.pendingSchoolId;
+  if (!schoolId) {
     throw new AppError('Lengkapi identitas instansi Anda sebelum mendaftarkan siswa.', 409, 'INSTITUTION_REQUIRED');
   }
-  const { quota, school } = await validateApplication({ requestId: body.requestId, schoolId: user.schoolId, students: body.students });
+  // Surat dicek lebih dulu, supaya isian siswa tidak bisa diperiksa tanpa surat resmi (audit keamanan 2026-11-13).
   const surat = await files.findActive(body.suratFileId);
   if (!surat || surat.uploadedBy !== user.id) throw invalid([{ field: 'suratFileId', message: 'Unggah surat pengajuan dari sekolah.' }]);
+  const { quota, school } = await validateApplication({ requestId: body.requestId, schoolId, students: body.students });
   const id = await createInTransaction({
     quota, school, source: 'sekolah', user, contact: { name: body.contactName, email: body.contactEmail, phone: body.contactPhone }, students: body.students, suratFileId: surat.id,
   });
@@ -163,8 +166,12 @@ export async function createBySchool(body, user) {
 }
 
 // Pemohon melihat semua pengajuan instansinya, termasuk yang dikirim akun lain dari instansi yang sama, dan lamaran
-// mandiri mahasiswanya yang sudah diterima (repository.visibleToInstitution); admin dan HRD melihat semua.
-const scope = (user) => (user.role === 'pemohon' ? repository.visibleToInstitution(user.schoolId) : {});
+// mandiri mahasiswanya yang sudah diterima (repository.visibleToInstitution); admin dan HRD melihat semua. Akun yang
+// menunggu persetujuan bergabung hanya melihat pengajuan kirimannya sendiri (2026-11-13).
+const scope = (user) => {
+  if (user.role !== 'pemohon') return {};
+  return user.schoolId ? repository.visibleToInstitution(user.schoolId) : { submittedByUserId: user.id };
+};
 
 export async function list(query, user) {
   const conditions = [scope(user)];
@@ -184,7 +191,7 @@ export async function list(query, user) {
 
 export async function get(id, user) {
   const application = await repository.findById(id);
-  if (!application || (user.role === 'pemohon' && !await repository.isVisibleToInstitution(id, user.schoolId))) {
+  if (!application || (user.role === 'pemohon' && !await prisma.application.count({ where: { id, ...scope(user) } }))) {
     throw new AppError('Pengajuan tidak ditemukan.', 404, 'NOT_FOUND');
   }
   return application;

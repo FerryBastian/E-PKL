@@ -27,6 +27,8 @@ export const companyId = async (kode = 'dtech') => (await prisma.company.findUni
 export async function createUser(role, data = {}) {
   counter += 1;
   const company = ['hrd', 'divisi'].includes(role) && !('companyId' in data) ? { companyId: await companyId() } : {};
+  // Akun instansi uji yang langsung diberi instansi dianggap sudah disetujui bergabung, kecuali dinyatakan lain.
+  const verified = role === 'pemohon' && data.schoolId && !('schoolVerifiedAt' in data) ? { schoolVerifiedAt: new Date() } : {};
   return prisma.user.create({
     data: {
       name: `Pengguna ${role} ${counter}`,
@@ -36,6 +38,7 @@ export async function createUser(role, data = {}) {
       emailVerifiedAt: new Date(),
       approvedAt: new Date(),
       ...company,
+      ...verified,
       ...data,
     },
   });
@@ -50,8 +53,9 @@ export async function loginAs(role, data) {
 
 export const auth = (token) => ({ Authorization: `Bearer ${token}` });
 
-export const createFile = (category = 'mou') => prisma.file.create({
-  data: { originalName: 'mou.pdf', storedPath: '2026/01/uji.pdf', mime: 'application/pdf', size: 10, sha256: 'x'.repeat(64), category },
+// `uploadedBy`: akun pengunggah. Berkas MOU dan proposal hanya bisa ditautkan oleh pengunggahnya sendiri.
+export const createFile = (category = 'mou', uploadedBy = null) => prisma.file.create({
+  data: { originalName: 'mou.pdf', storedPath: '2026/01/uji.pdf', mime: 'application/pdf', size: 10, sha256: 'x'.repeat(64), category, uploadedBy },
 });
 
 export const createSchool = (data = {}) => prisma.school.create({ data: { name: `SMK Uji ${++counter}`, type: 'smk', ...data } });

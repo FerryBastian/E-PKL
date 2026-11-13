@@ -9,7 +9,7 @@ const move = (token, id, body) => api().post(`/api/v1/mou-proposals/${id}/transi
 
 describe('proposal MOU', () => {
   it('menjalani seluruh alur sampai MOU final masuk sebagai draft', async () => {
-    const { token } = await loginAs('hrd');
+    const { token, user } = await loginAs('hrd');
     const school = await createSchool();
     const created = await api().post('/api/v1/mou-proposals').set(auth(token)).send({ schoolId: school.id, judul: 'MOU baru 2027' });
     expect(created.status).toBe(201);
@@ -19,7 +19,7 @@ describe('proposal MOU', () => {
     expect(noFile.status).toBe(400);
     expect(noFile.body.error.details[0].field).toBe('fileId');
 
-    const proposalFile = await createFile('proposal_mou');
+    const proposalFile = await createFile('proposal_mou', user.id);
     await api().patch(`/api/v1/mou-proposals/${id}`).set(auth(token)).send({ fileId: proposalFile.id });
     expect((await move(token, id, { to: 'review_internal' })).body.data.status).toBe('review_internal');
 
@@ -35,7 +35,7 @@ describe('proposal MOU', () => {
     expect((await move(token, id, { to: 'final' })).body.data.status).toBe('final');
 
     expect((await move(token, id, { to: 'ditandatangani' })).status).toBe(400);
-    const mouFile = await createFile('mou');
+    const mouFile = await createFile('mou', user.id);
     const signed = await move(token, id, {
       to: 'ditandatangani',
       mou: { fileId: mouFile.id, nomor: '07/MOU/2027', tanggalMulai: today(), tanggalBerakhir: addDays(today(), 1095) },
@@ -64,9 +64,9 @@ describe('proposal MOU', () => {
   });
 
   it('perubahan isi hanya saat Draft atau Pembahasan, catatan bisa kapan saja', async () => {
-    const { token } = await loginAs('hrd');
+    const { token, user } = await loginAs('hrd');
     const school = await createSchool();
-    const file = await createFile('proposal_mou');
+    const file = await createFile('proposal_mou', user.id);
     const { body } = await api().post('/api/v1/mou-proposals').set(auth(token)).send({ schoolId: school.id, judul: 'Uji', fileId: file.id });
     await move(token, body.data.id, { to: 'review_internal' });
     expect((await api().patch(`/api/v1/mou-proposals/${body.data.id}`).set(auth(token)).send({ judul: 'X' })).status).toBe(409);
@@ -89,10 +89,10 @@ describe('proposal MOU', () => {
 
 describe('riwayat perubahan proposal', () => {
   it('hanya mencatat isian yang berubah dengan nama yang dipahami pengguna', async () => {
-    const { token } = await loginAs('hrd');
+    const { token, user } = await loginAs('hrd');
     const school = await createSchool();
     const { body } = await api().post('/api/v1/mou-proposals').set(auth(token)).send({ schoolId: school.id, judul: 'Tetap' });
-    const file = await createFile('proposal_mou');
+    const file = await createFile('proposal_mou', user.id);
     const res = await api().patch(`/api/v1/mou-proposals/${body.data.id}`).set(auth(token)).send({ judul: 'Tetap', fileId: file.id });
     expect(res.body.data.logs.at(-1).catatan).toBe('Yang diubah: file proposal.');
     const same = await api().patch(`/api/v1/mou-proposals/${body.data.id}`).set(auth(token)).send({ judul: 'Tetap', fileId: file.id });

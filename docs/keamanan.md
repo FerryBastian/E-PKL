@@ -17,7 +17,7 @@ Hasil review Fase 8 terhadap instruksi bagian 12 (Keamanan dan Data Pribadi) dan
 | 3 | File di luar folder publik, nama acak, tipe dari isi, ukuran dibatasi, akses lewat endpoint berperan | Terpenuhi | `modules/files`: `STORAGE_PATH` di luar `public` dan di luar git, nama acak 16 byte heksadesimal, `file-type` membaca isi, batas `settings.upload_max_size_mb`. `GET /files/:id` memeriksa `canAccess`. Dokumen peserta diunggah tanpa login, jadi hanya HRD/admin yang bisa membukanya. Antivirus belum ada (opsional di instruksi) |
 | 4 | Tidak ada data sensitif di portal publik; samarkan rekening dan NIK di log dan daftar | Terpenuhi | Portal hanya memakai field aman (`public.service.js`). Rekening terenkripsi AES-256-GCM dan disamarkan (`•••• 1234`) di daftar dan audit log. NIK peserta hasil impor sheet disimpan terenkripsi dengan cara yang sama di `participants.nik`, hanya dibuka untuk HRD dan admin, dan disamarkan di layar sampai HRD memilih Tampilkan. Divisi dan daftar peserta tidak menerima NIK. Unduhan Excel Master Data (`GET /participants/export`, HRD dan admin) memuat NIK dan rekening lengkap sebagai pengganti sheet data diri HRD; setiap unduhan tercatat di audit log beserta filter dan jumlah barisnya, dan responsnya `Cache-Control: no-store`. Log request hanya mencatat metode, path, status, dan durasi, dengan token di path disamarkan |
 | 5 | Dokumen pribadi hanya HRD/admin; Divisi hanya data kerja divisinya | Terpenuhi | `participants.service.js` `present()` memotong data pribadi untuk Divisi. Scoping divisi diuji di `participants.test.js` dan `monitoring.test.js` |
-| 6 | Helmet, CORS whitelist, HTTPS di produksi, query berparameter | Terpenuhi | `app.js`: `helmet()`, CORS satu origin (`FRONTEND_ORIGIN`), `trust proxy`, cookie `Secure` di produksi. Semua `$queryRaw` memakai tagged template, tanpa `Unsafe` dan tanpa `Prisma.raw`. HTTPS dipasang di reverse proxy saat deploy |
+| 6 | Helmet, CORS whitelist, HTTPS di produksi, query berparameter | Terpenuhi | `app.js`: `helmet()`, CORS satu origin (`FRONTEND_ORIGIN`), `trust proxy`, cookie `Secure` di produksi. Semua `$queryRaw` memakai tagged template, tanpa `Unsafe`. Satu `Prisma.raw` di `messages.service.js` hanya berisi nama kolom tetap, bukan input pengguna (dicatat 2026-11-13). HTTPS dipasang di reverse proxy saat deploy |
 | 7 | Masa simpan data di `settings`; job hapus/anonimisasi setelah kebijakan HRD | Sebagian (sesuai instruksi) | `settings.data_retention_days` tersedia. Job penghapusan belum dibuat karena kebijakannya belum ditetapkan HRD **[ASUMSI]** |
 | 8 | Persetujuan orang tua/wali untuk rekening dan dokumen peserta di bawah umur | Sebagian | Ditambahkan di Fase 8: centang persetujuan wajib di form data diri bila umur di bawah 18 tahun, waktunya disimpan di `participants.persetujuan_wali_at`, dan ditampilkan di detail peserta. Bentuk persetujuan (tanda tangan, dokumen) menunggu keputusan Legal |
 
@@ -103,6 +103,42 @@ Lihat [multi-perusahaan.md](multi-perusahaan.md).
 - Outbox notifikasi dan audit log juga dipisah: HRD hanya melihat catatan perusahaannya.
 - Unduh berkas lewat id diperiksa: HRD hanya berkas yang tertaut ke data perusahaannya, supaya dokumen peserta perusahaan lain tidak terbuka dengan menebak id.
 - `tests/companies.test.js` menguji pemisahan ini dan wajib tetap lulus.
+
+## Audit sebelum rilis (2026-11-13)
+
+Cakupan: akses data dan isi respons untuk fitur yang masuk sesudah review Fase 8 (lamaran mahasiswa, chat, surat, nurturing, rolling, pemisahan DTECH/BMI), pemindaian rahasia di riwayat Git, dan pemindaian dependency. Setiap temuan yang diperbaiki punya tes di `tests/companies.test.js`, `tests/students.test.js`, `tests/mou.test.js`, atau `tests/proposals.test.js`.
+
+### Diperbaiki
+
+| No | Temuan | Tingkat | Perbaikan |
+|---|---|---|---|
+| 1 | HRD bisa menempelkan id berkas apa pun (dokumen peserta, CV, berkas perusahaan lain) ke MOU atau proposal, lalu mengunduhnya | Tinggi | `assertMouFile` mensyaratkan berkas unggahan akun itu sendiri dengan kategori `mou`/`proposal_mou`; berkas yang sudah tertaut boleh dikirim ulang |
+| 2 | `GET /institution-messages/unread` (`$queryRaw`) memuat chat perusahaan lain, termasuk isi pesan terakhir; SSE staf juga disiarkan ke kedua perusahaan | Tinggi | Kueri disaring `t.company_id`; kanal SSE staf dipisah per perusahaan |
+| 3 | Ringkasan MOU di daftar dan detail sekolah memakai MOU perusahaan lain (relasi yang di-include dari model bersama tidak ikut tersaring ekstensi Prisma) | Sedang | `mouOfCompany()` di `schools.repository.js` dan saringan `?mou=` |
+| 4 | Akun instansi bisa menebak status "pernah dikembalikan" siswa instansi lain lewat email | Sedang | Pengajuan instansi hanya mencocokkan email di instansinya sendiri; HRD tetap memeriksa lintas instansi saat menerima, dengan pesan tanpa kode peserta. Surat diperiksa sebelum isian siswa |
+| 5 | Log sinkronisasi DBIS tidak dipisah per perusahaan | Rendah | Kolom `dbis_sync_logs.company_id` (migration `20261113100000_log_dbis_per_perusahaan`) dan disaring seperti audit log |
+| 6 | Divisi menerima email dan NISN peserta di penilaian dan nurturing | Rendah | Dipotong untuk Divisi; tetap dipakai di dalam untuk email |
+| 7 | Divisi bisa menolak perpanjangan yang sudah menunggu HRD | Rendah | Divisi hanya menolak yang masih `diajukan` |
+| 8 | Audit log perubahan akun oleh superadmin tercatat di perusahaan yang sedang dipilih, bukan perusahaan akun itu | Rendah | `audit.log` menerima `companyId`; log akun memakai perusahaan akunnya |
+| 9 | Aksi akun luar yang menyimpan data atau mengirim email tidak dibatasi, padahal akun bisa dibuat bebas lewat Google | Rendah | Batas per akun (bukan per IP) untuk akun instansi dan mahasiswa: pengajuan dan lamaran 10/15 menit, unggah berkas 40/15 menit, identitas instansi dan profil 10/15 menit, chat 30/menit. Batas disimpan di memori proses |
+
+### Pemindaian rahasia di riwayat Git
+
+Seluruh 95 commit di semua branch dipindai dengan pola kunci privat, kunci AWS/Google/GitHub/Slack/OpenAI/Anthropic, JWT, kredensial di URL, dan penugasan password/secret/token. Hasilnya bersih: tidak ada `.env` yang pernah ter-commit, kredensial hanya contoh (`USER:PASSWORD`, `user:kata-sandi`) dan kata sandi tes. Nomor pengirim WhatsApp tidak ada di riwayat. Berkas `docs/Review E-PKL.xlsx` di-ignore. Satu folder skill pihak ketiga (`.claude/skills/design-taste-frontend`) ikut ter-commit; isinya bukan rahasia.
+
+### Dependency
+
+`npm audit --omit=dev` (skrip `npm run audit:prod` di root) masih 5 temuan yang sama dengan bagian "Dependency" di atas. `.github/dependabot.yml` mengusulkan pembaruan minor dan patch setiap Senin ke branch `fondasi`. Peringatan keamanan (Dependabot alerts) perlu dinyalakan di Settings, Code security, repositori GitHub.
+
+### Diputuskan pengguna dan diperbaiki (2026-11-13)
+
+| No | Temuan | Tingkat | Perbaikan |
+|---|---|---|---|
+| 10 | Akun Google mana pun bisa menautkan diri ke instansi yang sudah ada lalu melihat seluruh pengajuan (nama, NISN, email, HP siswa), Monitoring siswa, MOU, dan chat HRD instansi itu, serta bertindak atas namanya | Tinggi | Persetujuan bergabung: akun ke instansi yang sudah punya akun disetujui atau data menunggu persetujuan akun instansi itu, atau HRD bila belum ada. Akun pertama instansi tanpa data langsung disetujui. Akun yang menunggu tidak membawa `schoolId` di `req.user` (`src/utils/institution.js`), jadi semua data bersama instansi tertutup. Akun instansi lama dianggap sudah disetujui (migration `20261113110000_persetujuan_akun_instansi`) |
+| 11 | Isian akun luar melengkapi data induk sekolah yang sudah dipakai | Rendah | Hanya dilengkapi bila instansi belum punya akun disetujui maupun data. Email `instansi-baru` dibatasi lewat batas per akun pada `PUT /my/institution` |
+| 12 | HRD satu perusahaan bisa mengubah atau menghapus sekolah dan jurusan yang juga dipakai perusahaan lain, termasuk email kontak sekolah tujuan surat | Sedang | `src/utils/shared-data.js`: sekolah atau jurusan yang dipakai perusahaan lain hanya diubah superadmin (403 `SHARED_DATA`) |
+
+Catatan: akun instansi yang sudah disetujui belum bisa mengeluarkan rekan yang sudah tidak bekerja di instansinya; untuk sementara superadmin menonaktifkan akunnya di menu Pengguna.
 
 ## Belum dikerjakan (menunggu keputusan)
 

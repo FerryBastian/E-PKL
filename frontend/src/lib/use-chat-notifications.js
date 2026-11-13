@@ -20,7 +20,7 @@ export function useChatNotifications() {
   const toast = useToastStore();
 
   const isStaff = computed(() => auth.hasRole('admin', 'hrd'));
-  const enabled = computed(() => isStaff.value || (auth.hasRole('pemohon') && Boolean(auth.user?.school)));
+  const enabled = computed(() => isStaff.value || (auth.hasRole('pemohon') && Boolean(auth.user?.school) && !auth.user?.institutionPending));
   const inChat = (latest) => (isStaff.value
     ? route.name === 'pesan-instansi-detail' && Number(route.params.id) === latest.threadId
     : route.name === 'pesan-hrd');

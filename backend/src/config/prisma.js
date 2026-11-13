@@ -24,7 +24,7 @@ const VIA = {
   mouProposalLog: (id) => ({ proposal: { companyId: id } }),
 };
 // Catatan yang bisa tanpa perusahaan: diisi perusahaan aktif saat dibuat; superadmin juga melihat yang kosong.
-const OPTIONAL = ['notificationOutbox', 'auditLog'];
+const OPTIONAL = ['notificationOutbox', 'auditLog', 'dbisSyncLog'];
 const READ_WRITE = ['findUnique', 'findUniqueOrThrow', 'findFirst', 'findFirstOrThrow', 'findMany', 'count', 'aggregate', 'groupBy', 'update', 'updateMany', 'delete', 'deleteMany', 'upsert'];
 
 // Kunci unik tetap di tingkat atas `where` (findUnique, update, delete); filter perusahaan ditambahkan lewat AND.

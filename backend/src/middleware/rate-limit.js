@@ -28,3 +28,15 @@ export const googleLimiter = build(15, 30, '', {
 export const passwordResetLimiter = build(15, 5, 'Terlalu banyak permintaan. Tunggu 15 menit lalu coba lagi.');
 export const publicLimiter = build(1, 60, 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.');
 export const applyLimiter = build(15, 10, 'Terlalu banyak pengajuan dari perangkat ini. Tunggu 15 menit lalu coba lagi.');
+
+// Akun luar (instansi, mahasiswa) bisa dibuat siapa saja lewat Google, jadi aksi yang menyimpan data atau mengirim email
+// dibatasi per akun, bukan per IP (satu sekolah sering berbagi IP). Akun staf tidak dibatasi (audit keamanan 2026-11-13).
+const EXTERNAL = ['pemohon', 'mahasiswa'];
+const perAccount = (windowMinutes, limit, message) => build(windowMinutes, limit, message, {
+  keyGenerator: (req) => `akun:${req.user.id}`,
+  skip: (req) => env.nodeEnv === 'test' || !EXTERNAL.includes(req.user?.role),
+});
+export const accountApplyLimiter = perAccount(15, 10, 'Terlalu banyak pengajuan dari akun ini. Tunggu 15 menit lalu coba lagi.');
+export const accountUploadLimiter = perAccount(15, 40, 'Terlalu banyak unggahan dari akun ini. Tunggu 15 menit lalu coba lagi.');
+export const accountProfileLimiter = perAccount(15, 10, 'Terlalu banyak perubahan identitas. Tunggu 15 menit lalu coba lagi.');
+export const accountChatLimiter = perAccount(1, 30, 'Terlalu banyak pesan dalam waktu singkat. Tunggu sebentar lalu kirim lagi.');

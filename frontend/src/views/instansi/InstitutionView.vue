@@ -1,12 +1,13 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { getInstitution, saveInstitution, searchInstitutions } from '../../api/my';
+import { decideInstitutionAccount, getInstitution, listInstitutionAccounts, saveInstitution, searchInstitutions } from '../../api/my';
 import { listPublicCompanies } from '../../api/public';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ErrorSummary from '../../components/ErrorSummary.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
+import InstitutionAccountsSection from '../../components/InstitutionAccountsSection.vue';
 import InstitutionMouSection from '../../components/InstitutionMouSection.vue';
 import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
@@ -32,6 +33,8 @@ async function load() {
     const data = await getInstitution();
     page.value = { state: 'ready', ...data };
     editing.value = !data.school;
+    // Persetujuan bergabung bisa terjadi saat akun ini sedang masuk; profil dimuat ulang supaya menu ikut terbuka.
+    if (Boolean(data.menunggu) !== Boolean(auth.user?.institutionPending)) auth.reloadProfile().catch(() => {});
   } catch {
     page.value = { ...page.value, state: 'error' };
   }
@@ -188,7 +191,9 @@ async function submit() {
     await auth.reloadProfile();
     page.value = { state: 'ready', ...data };
     editing.value = false;
-    toast.success(`Akun Anda tertaut ke ${data.school.name}.`);
+    toast.success(data.menunggu
+      ? `Permintaan bergabung dengan ${data.school.name} dikirim. Sambil menunggu, Anda tetap bisa mendaftarkan siswa.`
+      : `Akun Anda tertaut ke ${data.school.name}.`);
     if (firstTime) router.replace(redirectTarget());
   } catch (error) {
     if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
@@ -270,17 +275,33 @@ async function submit() {
           </p>
         </div>
       </section>
-      <!-- Status, unggah, dan riwayat MOU instansi per perusahaan; tampil setelah instansi tersimpan. -->
-      <template v-if="page.school && !editing">
+      <!-- Akun yang menunggu persetujuan bergabung (2026-11-13): data bersama instansi belum terbuka. -->
+      <InlineAlert
+        v-if="page.school && !editing && page.menunggu"
+        tone="warn"
+        title="Menunggu persetujuan"
+      >
+        {{ page.penyetuju === 'hrd'
+          ? `${page.school.name} sudah punya data di E-PKL, jadi HRD memeriksa dulu bahwa akun ini milik perwakilan instansi.`
+          : `Akun Anda menunggu persetujuan rekan yang sudah memakai akun ${page.school.name}. Mereka sudah diberi tahu lewat email.` }}
+        Sambil menunggu, Anda bisa mendaftarkan siswa dan melihat pengajuan kiriman Anda sendiri. Pengajuan rekan, Monitoring siswa, MOU, dan Chat HRD terbuka setelah disetujui.
+      </InlineAlert>
+      <!-- Status, unggah, dan riwayat MOU instansi per perusahaan, lalu akun instansi; tampil setelah instansi tersimpan
+           dan akun ini disetujui. -->
+      <template v-if="page.school && !editing && !page.menunggu">
         <InstitutionMouSection
           v-for="c in companies"
           :key="c.kode"
           :company="c"
         />
+        <InstitutionAccountsSection
+          :load="listInstitutionAccounts"
+          :decide="decideInstitutionAccount"
+        />
       </template>
 
       <form
-        v-else
+        v-if="!page.school || editing"
         class="flex flex-col rounded-lg border border-garis bg-permukaan"
         novalidate
         @submit.prevent="submit"

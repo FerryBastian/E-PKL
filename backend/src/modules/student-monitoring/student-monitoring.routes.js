@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { verifiedInstitution } from '../../utils/institution.js';
 import { authenticate, authorize } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { success, successList } from '../../utils/api-response.js';
@@ -8,7 +9,7 @@ import * as service from './student-monitoring.service.js';
 
 // Akun pemohon: siswa instansinya yang sedang atau sudah PKL, dan aktivitasnya dari DBIS.
 const router = Router();
-router.use(authenticate, authorize('pemohon'));
+router.use(authenticate, authorize('pemohon'), verifiedInstitution);
 router.get('/', validate({ query: schema.listStudentsQuery }), asyncHandler(async (req, res) => {
   const { items, meta } = await service.list(req.validatedQuery, req.user);
   return successList(res, items, meta);

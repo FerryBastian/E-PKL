@@ -1,7 +1,10 @@
 import { Router } from 'express';
+import { z } from '../../config/zod.js';
 import { authenticate, authorize } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
+import { success } from '../../utils/api-response.js';
 import { asyncHandler } from '../../utils/async-handler.js';
+import * as institutions from '../institutions/institutions.service.js';
 import * as controller from './schools.controller.js';
 import * as schema from './schools.schema.js';
 
@@ -17,6 +20,13 @@ schoolsRouter.patch('/:id', validate({ ...byId, body: schema.updateSchoolBody })
 schoolsRouter.delete('/:id', validate(byId), asyncHandler(controller.removeSchool));
 schoolsRouter.get('/:id/mou', validate(byId), asyncHandler(controller.listSchoolMou));
 schoolsRouter.post('/:id/mou', validate({ ...byId, body: schema.createMouBody }), asyncHandler(controller.createMou));
+// Akun instansi dan permintaan bergabung (2026-11-13); HRD memutuskan bila instansi belum punya akun yang disetujui.
+const byAccount = { params: schema.idParams.extend({ userId: z.coerce.number().int().positive() }) };
+schoolsRouter.get('/:id/accounts', validate(byId), asyncHandler(async (req, res) => success(res, await institutions.listAccounts(req.params.id))));
+schoolsRouter.post('/:id/accounts/:userId/approve', validate(byAccount),
+  asyncHandler(async (req, res) => success(res, await institutions.decideJoin(req.params.id, req.params.userId, true, req.user), 'Akun disetujui bergabung.')));
+schoolsRouter.post('/:id/accounts/:userId/reject', validate(byAccount),
+  asyncHandler(async (req, res) => success(res, await institutions.decideJoin(req.params.id, req.params.userId, false, req.user), 'Permintaan bergabung ditolak.')));
 
 export const mouRouter = Router();
 mouRouter.use(...staff);

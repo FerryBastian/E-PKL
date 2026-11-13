@@ -142,7 +142,9 @@ describe('identitas instansi akun pemohon', () => {
     await createMou(existing.id, { tanggalMulai: addDays(today(), -10), tanggalBerakhir: addDays(today(), 300) });
     const third = await loginAs('pemohon');
     const res = await save(third.token, { ...manual, name: 'smk bermou', npsn: '20111111' });
-    expect(res.body.data.school).toMatchObject({ id: existing.id, name: 'SMK Bermou', npsn: '20111111', mouAktif: true });
+    // Instansi yang sudah punya data tidak dilengkapi dari isian akun luar, dan akunnya menunggu persetujuan HRD.
+    expect(res.body.data.school).toMatchObject({ id: existing.id, name: 'SMK Bermou', npsn: null, mouAktif: true });
+    expect(res.body.data).toMatchObject({ menunggu: true, penyetuju: 'hrd' });
     expect(await prisma.school.count()).toBe(2);
   });
 
@@ -177,5 +179,86 @@ describe('identitas instansi akun pemohon', () => {
     const res = await save(token, { ...manual, name: 'SMK Lain' });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('INVALID_STATE');
+  });
+});
+
+// Persetujuan bergabung dengan instansi (audit keamanan 2026-11-13).
+describe('persetujuan akun instansi', () => {
+  const quotaFor = async (school) => {
+    const division = await prisma.division.create({ data: { name: 'Produksi' } });
+    const pic = await createUser('divisi', { divisionId: division.id });
+    const quota = await prisma.placementRequest.create({
+      data: { nomor: 'REQ-2099-0009', divisionId: division.id, picUserId: pic.id, jumlah: 1, jenis: 'rutin', status: 'dibuka', alasan: 'x', periodeMulai: new Date(), periodeSelesai: new Date(), batasPendaftaran: new Date() },
+    });
+    return async (submittedByUserId) => prisma.application.create({
+      data: {
+        noRegistrasi: `REG-2099-${submittedByUserId}`, requestId: quota.id, schoolId: school.id, source: 'sekolah', submittedByUserId,
+        contactName: 'x', contactEmail: 'x@uji.test', contactPhone: '0811', suratPengajuanFileId: (await createFile('surat_pengajuan')).id,
+      },
+    });
+  };
+  const get = (token, path) => api().get(`/api/v1${path}`).set(auth(token));
+  const sent = (recipient, template) => prisma.notificationOutbox.count({ where: { recipient, channel: 'email', payload: { path: ['template'], equals: template } } });
+
+  it('akun pertama instansi baru langsung aktif; akun berikutnya menunggu persetujuan dan hanya melihat kirimannya sendiri', async () => {
+    const first = await loginAs('pemohon');
+    expect((await save(first.token, manual)).body.data).toMatchObject({ menunggu: false, penyetuju: null });
+    const school = await prisma.school.findFirst({ where: { name: manual.name } });
+    const second = await loginAs('pemohon');
+    expect((await save(second.token, manual)).body.data).toMatchObject({ menunggu: true, penyetuju: 'instansi' });
+    expect(await sent(first.user.email, 'akun-instansi-minta-gabung')).toBe(1);
+    expect((await get(second.token, '/auth/me')).body.data.institutionPending).toBe(true);
+
+    const application = await quotaFor(school);
+    await application(first.user.id);
+    expect((await get(first.token, '/applications')).body.data).toHaveLength(1);
+    expect((await get(second.token, '/applications')).body.data).toEqual([]);
+    for (const path of ['/my/students', '/my/messages', '/my/mou', '/my/institution/accounts']) {
+      const res = await get(second.token, path);
+      expect(res.status, path).toBe(403);
+      expect(res.body.error.code, path).toBe('INSTITUTION_PENDING');
+    }
+
+    const accounts = (await get(first.token, '/my/institution/accounts')).body.data;
+    expect(accounts.map((a) => [a.email, a.menunggu])).toEqual([[second.user.email, true], [first.user.email, false]]);
+    const approved = await api().post(`/api/v1/my/institution/accounts/${second.user.id}/approve`).set(auth(first.token));
+    expect(approved.status).toBe(200);
+    expect((await get(second.token, '/applications')).body.data).toHaveLength(1);
+    expect((await get(second.token, '/my/students')).status).toBe(200);
+    expect(await sent(second.user.email, 'akun-instansi-disetujui')).toBe(1);
+    expect((await api().post(`/api/v1/my/institution/accounts/${second.user.id}/approve`).set(auth(first.token))).status).toBe(404);
+  });
+
+  it('permintaan yang ditolak melepas tautan instansi; pengajuan kiriman sendiri tetap terlihat dan instansi bisa dipilih lagi', async () => {
+    const first = await loginAs('pemohon');
+    await save(first.token, manual);
+    const school = await prisma.school.findFirst({ where: { name: manual.name } });
+    const stranger = await loginAs('pemohon');
+    await save(stranger.token, manual);
+    const application = await quotaFor(school);
+    await application(stranger.user.id);
+    const rejected = await api().post(`/api/v1/my/institution/accounts/${stranger.user.id}/reject`).set(auth(first.token));
+    expect(rejected.body.data.map((a) => a.email)).toEqual([first.user.email]);
+    expect((await prisma.user.findUnique({ where: { id: stranger.user.id } })).schoolId).toBeNull();
+    expect((await get(stranger.token, '/applications')).body.data).toHaveLength(1);
+    expect((await get(stranger.token, '/my/institution')).body.data).toMatchObject({ school: null, locked: false });
+    expect(await sent(stranger.user.email, 'akun-instansi-ditolak')).toBe(1);
+  });
+
+  it('instansi yang sudah punya data tanpa akun disetujui: akun pertama menunggu HRD, dan HRD yang memutuskan', async () => {
+    const hrd = await loginAs('hrd');
+    const imported = await createSchool({ name: 'SMK Impor Sheet' });
+    await createMou(imported.id, { tanggalMulai: addDays(today(), -10), tanggalBerakhir: addDays(today(), 300) });
+    const claimant = await loginAs('pemohon');
+    expect((await save(claimant.token, { ...manual, name: 'smk impor sheet' })).body.data).toMatchObject({ menunggu: true, penyetuju: 'hrd' });
+    expect(await sent(hrd.user.email, 'akun-instansi-perlu-persetujuan')).toBe(1);
+    expect((await get(claimant.token, '/my/mou')).status).toBe(403);
+
+    const accounts = await get(hrd.token, `/schools/${imported.id}/accounts`);
+    expect(accounts.body.data).toEqual([expect.objectContaining({ email: claimant.user.email, menunggu: true })]);
+    expect((await api().post(`/api/v1/schools/${imported.id}/accounts/${claimant.user.id}/approve`).set(auth(hrd.token))).status).toBe(200);
+    expect((await get(claimant.token, '/my/mou')).status).toBe(200);
+    const divisi = await loginAs('divisi');
+    expect((await get(divisi.token, `/schools/${imported.id}/accounts`)).status).toBe(403);
   });
 });

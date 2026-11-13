@@ -30,6 +30,88 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-13: Akun instansi perlu persetujuan untuk bergabung; sekolah dan jurusan bersama hanya diubah superadmin
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** keputusan pengguna atas dua temuan audit keamanan yang menunggu keputusan, mengikuti saran.
+
+- Akun Google mana pun bisa menautkan diri ke instansi yang sudah ada lalu melihat semua data siswanya.
+- HRD satu perusahaan bisa mengubah sekolah dan jurusan yang juga dipakai perusahaan lain.
+
+Penyempurnaan dari saran: akun pertama hanya langsung aktif bila instansinya belum punya data. Banyak sekolah hasil impor sheet sudah punya peserta tanpa akun instansi.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261113110000_persetujuan_akun_instansi/migration.sql`: kolom `users.school_verified_at` dan `school_verified_by`. Akun instansi yang sudah tertaut sebelumnya diisi sebagai sudah disetujui.
+- `backend/src/middleware/auth.js`, `backend/src/utils/institution.js`: akun instansi yang menunggu tidak membawa `schoolId` (memakai `pendingSchoolId`). `requireInstitution`/`verifiedInstitution` menjawab 403 `INSTITUTION_PENDING`.
+- `backend/src/modules/institutions/institutions.service.js`, `institutions.routes.js`:
+  - Penentuan disetujui atau menunggu saat menautkan instansi.
+  - Email ke penyetuju.
+  - Daftar akun, setujui, dan tolak.
+  - Data induk sekolah hanya dilengkapi untuk instansi tanpa akun disetujui maupun data.
+- `backend/src/modules/schools/schools.routes.js`: `GET /schools/:id/accounts` dan setujui/tolak untuk HRD.
+- `backend/src/modules/applications/applications.service.js`, `applications.repository.js`: akun yang menunggu bisa mengirim pengajuan dan hanya melihat kirimannya sendiri.
+- `backend/src/modules/student-monitoring/student-monitoring.routes.js`, `messages/messages.service.js`, `schools/mou.service.js`, `students/students.service.js`: data bersama instansi tertutup untuk akun yang menunggu.
+- `backend/src/modules/users/users.repository.js`: profil memuat `institutionPending`.
+- `backend/src/modules/notifications/templates/akun-instansi-*.txt` (4 template), `notifications.templates.js`: email minta bergabung, perlu persetujuan HRD, disetujui, dan ditolak.
+- `backend/src/utils/shared-data.js`, `schools/schools.service.js`, `schools.controller.js`, `references/references.service.js`, `references.controller.js`: sekolah atau jurusan yang dipakai perusahaan lain hanya diubah superadmin (403 `SHARED_DATA`).
+- `frontend/src/components/InstitutionAccountsSection.vue` (baru), `views/instansi/InstitutionView.vue`, `views/admin/SchoolDetailView.vue`:
+  - Peringatan Menunggu persetujuan.
+  - Kartu Akun instansi dengan tombol Setujui dan Tolak, di Identitas instansi dan detail sekolah.
+- `frontend/src/lib/navigation.js`, `router/index.js`, `lib/use-chat-notifications.js`, `api/my.js`, `api/schools.js`, `lib/status.js`: menu Monitoring siswa dan Chat HRD disembunyikan untuk akun yang menunggu, rute dialihkan, dan penanda chat tidak berjalan.
+- Tes: `backend/tests/institutions.test.js` (3 tes baru), `companies.test.js` (2 tes baru), `helpers.js` (akun instansi uji dengan instansi dianggap disetujui), `frontend/src/components/InstitutionAccountsSection.test.js`, `lib/navigation.test.js`.
+- `docs/instruksi-alur-pengeerjaan.md` (peran `pemohon`), `docs/api.md`, `docs/DESIGN.md`, `docs/keamanan.md`, `docs/openapi.json`.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 401 lulus, 0 gagal. `npx eslint src tests` bersih.
+- Frontend `npx vitest run`: 445 lulus, 0 gagal. `npx eslint src` bersih.
+- Migration diterapkan ke database dev, dan `prisma migrate diff` terhadap schema kosong.
+- Belum dicoba di browser.
+
+**Catatan:**
+- Akun instansi yang sudah disetujui belum bisa mengeluarkan rekan yang sudah keluar dari instansinya; superadmin menonaktifkan akunnya di menu Pengguna.
+- Panduan pendaftaran (`docs/panduan`) belum menyebut langkah persetujuan.
+- Server ngrok perlu `prisma migrate deploy`.
+
+## 2026-11-13: Audit keamanan sebelum rilis: celah akses data diperbaiki, riwayat Git dipindai, Dependabot dipasang
+
+**Ruang lingkup:** backend | docs | infra
+
+**Alasan:** persiapan rilis. Pengguna memilih tiga butir dari daftar pengamanan: audit akses data dan isi respons untuk fitur sesudah review Fase 8, pemindaian rahasia di riwayat Git, dan pemindaian dependency otomatis.
+
+**Perubahan:**
+
+- `backend/src/modules/schools/mou.service.js`, `mou-proposals.service.js`: berkas MOU dan proposal wajib unggahan akun itu sendiri dengan kategori yang sesuai. Sebelumnya HRD bisa menempelkan id berkas siapa pun lalu mengunduhnya.
+- `backend/src/modules/messages/messages.service.js`, `messages.events.js`: hitungan chat belum dibaca HRD disaring per perusahaan, dan kanal SSE staf dipisah per perusahaan.
+- `backend/src/modules/schools/schools.repository.js`, `schools.service.js`: ringkasan dan saringan MOU sekolah hanya memakai MOU perusahaan aktif.
+- `backend/src/modules/participants/participants.repository.js`, `applications/applications.service.js`, `applications/applicants.service.js`:
+  - Cek siswa yang pernah dikembalikan pada pengajuan instansi hanya mencocokkan email di instansi yang sama.
+  - Pesan ke HRD tidak lagi menyebut kode peserta.
+  - Surat pengajuan diperiksa sebelum isian siswa.
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261113100000_log_dbis_per_perusahaan/migration.sql`, `backend/src/config/prisma.js`: log sinkronisasi DBIS punya `company_id` dan disaring per perusahaan.
+- `backend/src/modules/evaluations/evaluations.service.js`, `nurturings/nurturings.service.js`: Divisi tidak lagi menerima email dan NISN peserta.
+- `backend/src/modules/participants/extensions.service.js`: Divisi hanya bisa menolak perpanjangan yang masih `diajukan`.
+- `backend/src/modules/audit/audit.service.js`, `users/users.service.js`: audit log perubahan akun memakai perusahaan akun itu.
+- `backend/src/middleware/rate-limit.js` beserta route files, applications, students, institutions, dan messages: batas per akun untuk akun instansi dan mahasiswa (pengajuan, lamaran, unggah berkas, identitas atau profil, chat).
+- `.github/dependabot.yml`: pembaruan minor dan patch npm setiap Senin ke `fondasi`. `package.json`: skrip `audit:prod`.
+- Tes: `backend/tests/companies.test.js` (6 tes baru), `students.test.js`, `mou.test.js`, `proposals.test.js`, `helpers.js` (`createFile` menerima pengunggah).
+- `docs/keamanan.md`: bagian "Audit sebelum rilis (2026-11-13)" berisi temuan, hasil pemindaian rahasia, dependency, dan hal yang menunggu keputusan. `docs/openapi.json` dibuat ulang.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 396 lulus, 0 gagal. `npx eslint src tests` bersih. Frontend tidak berubah.
+- Migration diterapkan ke database dev, dan `prisma migrate diff` terhadap schema kosong.
+- Pemindaian rahasia: 95 commit di semua branch, tanpa temuan.
+- `npm run audit:prod`: 5 temuan lama yang sudah diterima.
+
+**Catatan:**
+- Tiga temuan menunggu keputusan pengguna dan belum diubah:
+  - Akun mana pun bisa menautkan diri ke instansi yang sudah ada lalu melihat datanya (tingkat tinggi).
+  - Isian akun luar mengisi data induk sekolah.
+  - HRD bisa mengubah sekolah dan jurusan yang dipakai bersama kedua perusahaan.
+- Dependabot alerts perlu dinyalakan manual di pengaturan repositori GitHub.
+- Server ngrok perlu `prisma migrate deploy`.
+
 ## 2026-11-13: Chat instansi otomatis ditangani saat dibuka HRD
 
 **Ruang lingkup:** backend | frontend | docs

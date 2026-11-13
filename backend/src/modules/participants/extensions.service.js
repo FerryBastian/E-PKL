@@ -119,6 +119,8 @@ export async function reject(id, alasan, user) {
   await prisma.$transaction(async (tx) => {
     const ext = await getScoped(id, user, tx);
     if (!TRANSITIONS[ext.status].includes('ditolak')) throw new AppError('Pengajuan perpanjangan ini sudah diproses.', 409, 'INVALID_TRANSITION');
+    // Setelah disetujui Divisi, keputusan ada di HRD; Divisi tidak bisa menolaknya lagi (audit keamanan 2026-11-13).
+    if (user.role === 'divisi' && ext.status !== 'diajukan') throw new AppError('Pengajuan ini sudah menunggu keputusan HRD.', 409, 'INVALID_TRANSITION');
     await extensions.update(id, { status: 'ditolak', rejectedBy: user.id, rejectReason: alasan }, tx);
     await audit.log(tx, { entity: 'extension_requests', entityId: id, action: 'reject', oldValue: { status: ext.status }, newValue: { status: 'ditolak' }, reason: alasan, userId: user.id });
   });

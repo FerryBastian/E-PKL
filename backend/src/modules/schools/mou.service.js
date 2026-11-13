@@ -2,6 +2,7 @@ import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { currentCompanyId, runWithCompany } from '../../utils/company-context.js';
 import { defaultCompanyId } from '../companies/companies.service.js';
+import { requireInstitution } from '../../utils/institution.js';
 import { AppError } from '../../utils/app-error.js';
 import { addDays, daysBetween, today } from '../../utils/dates.js';
 import { pageMeta } from '../../utils/pagination.js';
@@ -41,9 +42,15 @@ async function getOr404(id, db) {
   return mou;
 }
 
-export async function assertMouFile(fileId, db = prisma) {
+// Berkas MOU dan proposal harus unggahan akun itu sendiri dengan kategori yang sesuai; berkas yang sudah tertaut boleh
+// dikirim ulang apa adanya (`keep`). Tanpa syarat ini HRD bisa menempelkan id berkas lain (dokumen peserta, CV, berkas
+// perusahaan lain) ke MOU lalu mengunduhnya (audit keamanan 2026-11-13).
+export async function assertMouFile(fileId, actor, { db = prisma, category = 'mou', keep = null, field = 'fileId' } = {}) {
+  if (fileId === keep) return;
   const file = await repository.findFile(fileId, db);
-  if (!file) throw invalid([{ field: 'fileId', message: 'File tidak ditemukan. Unggah ulang file MOU.' }]);
+  if (!file || file.uploadedBy !== actor.id || file.category !== category) {
+    throw invalid([{ field, message: 'File tidak ditemukan. Unggah ulang file.' }]);
+  }
 }
 
 function checkDates({ tanggalMulai, tanggalBerakhir }) {
@@ -62,7 +69,7 @@ export async function listBySchool(schoolId) {
 // MOU dari instansi menjadi milik perusahaan yang dipilih di halaman Identitas instansi (header X-Company), atau perusahaan
 // pertama; pembuatan dan notifikasi HRD berjalan di dalam konteks perusahaan itu (docs/multi-perusahaan.md).
 export async function submitByInstitution(user, body) {
-  if (!user.schoolId) throw new AppError('Akun Anda belum terhubung ke instansi. Isi identitas instansi dulu.', 409, 'INVALID_STATE');
+  requireInstitution(user);
   checkDates(body);
   return runWithCompany(currentCompanyId() ?? await defaultCompanyId(), () => prisma.$transaction(async (tx) => {
     const file = await repository.findFile(body.fileId, tx);
@@ -110,7 +117,7 @@ export async function listPending(query) {
 export async function create(schoolId, body, actor, db = null) {
   const run = async (tx) => {
     if (!await schools.findActiveById(schoolId, tx)) throw new AppError('Sekolah tidak ditemukan.', 404, 'NOT_FOUND');
-    if (body.fileId) await assertMouFile(body.fileId, tx);
+    if (body.fileId) await assertMouFile(body.fileId, actor, { db: tx, field: db ? 'mou.fileId' : 'fileId' });
     checkDates(body);
     const mou = await repository.create({ ...body, schoolId, status: 'draft', createdBy: actor.id }, tx);
     await audit.log(tx, { entity: 'mou', entityId: mou.id, action: 'create', newValue: auditFields(mou), userId: actor.id });
@@ -126,7 +133,7 @@ export async function update(id, body, actor) {
     if (current.status !== 'draft') {
       throw new AppError('MOU yang sudah divalidasi tidak bisa diubah. Arsipkan lalu unggah MOU baru.', 409, 'INVALID_STATE');
     }
-    if (body.fileId) await assertMouFile(body.fileId, tx);
+    if (body.fileId) await assertMouFile(body.fileId, actor, { db: tx, keep: current.fileId });
     checkDates({ ...current, ...body });
     const mou = await repository.update(id, body, tx);
     await audit.log(tx, { entity: 'mou', entityId: id, action: 'update', oldValue: auditFields(current), newValue: auditFields(mou), userId: actor.id });

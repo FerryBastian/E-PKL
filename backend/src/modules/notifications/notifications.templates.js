@@ -45,7 +45,7 @@ export function toWhatsappText(subject, text) {
 // Pesan untuk staf perusahaan sendiri (HRD, Divisi, admin) dan pesan akun. Pesan lain dikirim ke siswa, mahasiswa, atau
 // instansi, dan ditutup dengan nama HRD perusahaannya supaya penerima tahu pengirimnya (DTECH atau BMI).
 const INTERNAL = new Set([
-  'instansi-baru', 'laporan-nurturing', 'mou-akan-berakhir', 'mou-diunggah', 'nilai-perlu-perbaikan', 'pengingat-kebutuhan',
+  'instansi-baru', 'akun-instansi-perlu-persetujuan', 'laporan-nurturing', 'mou-akan-berakhir', 'mou-diunggah', 'nilai-perlu-perbaikan', 'pengingat-kebutuhan',
   'pengingat-penilaian', 'perpanjangan-menunggu', 'rolling-perbantuan', 'status-kebutuhan', 'akun-baru', 'atur-ulang-kata-sandi',
   'uji-coba', 'uji-coba-whatsapp',
 ]);

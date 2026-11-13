@@ -83,4 +83,6 @@ export const toProfile = (user) => ({
   school: user.school ?? null,
   company: user.company ?? null,
   ...(user.role === 'mahasiswa' ? { studentProfile: Boolean(user.studentProfile) } : {}),
+  // Akun instansi yang menunggu persetujuan bergabung (2026-11-13): menu data bersama instansi disembunyikan.
+  ...(user.role === 'pemohon' ? { institutionPending: Boolean(user.schoolId && !user.schoolVerifiedAt) } : {}),
 });

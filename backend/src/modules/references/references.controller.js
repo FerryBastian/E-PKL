@@ -16,4 +16,4 @@ export const updateWorkshop = async (req, res) => success(res, await service.upd
 
 export const listMajors = list(service.listMajors);
 export const createMajor = async (req, res) => success(res, await service.createMajor(req.body, req.user), 'Jurusan ditambahkan.', 201);
-export const updateMajor = async (req, res) => success(res, await service.updateMajor(req.params.id, req.body), 'Jurusan disimpan.');
+export const updateMajor = async (req, res) => success(res, await service.updateMajor(req.params.id, req.body, req.user), 'Jurusan disimpan.');

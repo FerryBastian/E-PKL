@@ -141,12 +141,18 @@ export const findRoutineEnding = (from, to) => prisma.participant.findMany({
 // pengembalian tanpa jenis di log ikut dihitung.
 // Siswa dikenali dari akun mahasiswanya (`userId`), NISN/NIM di instansi yang sama, atau email. Peserta impor tanpa
 // NISN/NIM dan email tidak bisa dikenali.
-export async function findBlockingReturns({ userId = null, schoolId = null, students = [] }) {
+// Email dicocokkan di instansi yang sama, kecuali `anySchoolEmail` (email akun mahasiswa sendiri dan pemeriksaan HRD).
+// Tanpa batas ini akun instansi bisa menebak status disipliner siswa instansi lain lewat email (audit keamanan 2026-11-13).
+export async function findBlockingReturns({ userId = null, schoolId = null, students = [], anySchoolEmail = false }) {
   const or = [];
   if (userId) or.push({ applicant: { application: { submittedByUserId: userId, source: 'siswa' } } });
+  const emailScope = anySchoolEmail ? {} : { schoolId: schoolId ?? -1 };
   for (const s of students) {
     if (s.nisnNim && schoolId) or.push({ schoolId, nisnNim: s.nisnNim }, { schoolId, applicant: { nisnNim: s.nisnNim } });
-    if (s.email) or.push({ email: { equals: s.email, mode: 'insensitive' } }, { applicant: { email: { equals: s.email, mode: 'insensitive' } } });
+    if (s.email) {
+      const email = { equals: s.email, mode: 'insensitive' };
+      or.push({ ...emailScope, email }, { ...emailScope, applicant: { email } });
+    }
   }
   if (!or.length) return [];
   return runWithCompany(null, async () => {
@@ -179,7 +185,7 @@ export async function findBlockingReturnForStudent(userId, db = prisma) {
   const user = await db.user.findUnique({ where: { id: userId }, select: { email: true, studentProfile: { select: { nim: true, schoolId: true } } } });
   if (!user) return null;
   const [row] = await findBlockingReturns({
-    userId, schoolId: user.studentProfile?.schoolId ?? null, students: [{ nisnNim: user.studentProfile?.nim, email: user.email }],
+    userId, schoolId: user.studentProfile?.schoolId ?? null, students: [{ nisnNim: user.studentProfile?.nim, email: user.email }], anySchoolEmail: true,
   });
   return row ?? null;
 }

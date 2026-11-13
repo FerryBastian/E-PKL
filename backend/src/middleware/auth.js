@@ -29,8 +29,11 @@ export const authenticate = asyncHandler(async (req, res, next) => {
     req.actor = { id: actor.id, name: actor.name };
   }
   const company = await activeCompany(user, req.get('x-company'));
+  // Akun instansi yang belum disetujui bergabung tidak membawa schoolId, supaya data bersama instansi tertutup (src/utils/institution.js).
+  const pending = user.role === 'pemohon' && user.schoolId && !user.schoolVerifiedAt;
   req.user = {
-    id: user.id, name: user.name, email: user.email, role: user.role, divisionId: user.divisionId, schoolId: user.schoolId, companyId: company?.id ?? null,
+    id: user.id, name: user.name, email: user.email, role: user.role, divisionId: user.divisionId, schoolId: pending ? null : user.schoolId,
+    pendingSchoolId: pending ? user.schoolId : null, companyId: company?.id ?? null,
   };
   req.company = company;
   if (company) enterCompany(company.id, { includeShared: user.role === 'admin' });

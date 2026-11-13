@@ -36,6 +36,13 @@ const include = {
   reporter: person, scheduler: person, completer: person,
 };
 const toNurturing = (row) => row && { ...row, tanggalKejadian: toDateString(row.tanggalKejadian), tanggal: row.tanggal ? toDateString(row.tanggal) : null };
+// Email peserta dipakai untuk undangan nurturing, tetapi tidak dikirim ke Divisi (audit keamanan 2026-11-13).
+const forViewer = (row, user) => {
+  if (isStaff(user) || !row) return row;
+  const participant = { ...row.participant };
+  delete participant.email;
+  return { ...row, participant };
+};
 const scope = (user) => (isStaff(user) ? {} : { participant: { divisionId: user.divisionId ?? -1 } });
 
 export async function list(query, user) {
@@ -47,7 +54,7 @@ export async function list(query, user) {
     prisma.$transaction([prisma.nurturing.findMany({ where: filtered, ...toPrismaPage(query), include }), prisma.nurturing.count({ where: filtered })]),
     statusCounts(prisma.nurturing, where),
   ]);
-  return { items: rows.map(toNurturing), meta: { ...pageMeta(query, total), statusCounts: counts } };
+  return { items: rows.map((row) => forViewer(toNurturing(row), user)), meta: { ...pageMeta(query, total), statusCounts: counts } };
 }
 
 async function getScoped(id, user, db = prisma) {
@@ -55,7 +62,7 @@ async function getScoped(id, user, db = prisma) {
   if (!row) throw notFound();
   return toNurturing(row);
 }
-export const get = (id, user) => getScoped(id, user);
+export const get = async (id, user) => forViewer(await getScoped(id, user), user);
 
 // Peserta yang bisa dilaporkan: berstatus Aktif; Divisi hanya divisinya.
 export async function candidates({ search }, user) {
@@ -93,7 +100,7 @@ export async function create(body, user) {
     }
     return row.id;
   });
-  return getScoped(id, user);
+  return get(id, user);
 }
 
 const assertStatus = (row, allowed, message) => {
@@ -119,7 +126,7 @@ export async function update(id, body, user) {
     const pick = (source) => Object.fromEntries(changed.map((field) => [field, source[field]]));
     await audit.log(tx, { entity: 'nurturings', entityId: id, action: 'update', oldValue: pick(row), newValue: pick(body), userId: user.id });
   });
-  return getScoped(id, user);
+  return get(id, user);
 }
 
 // Menjadwalkan atau mengubah jadwal. Setiap penyimpanan mengirim panggilan ke siswa (email, dan WhatsApp bila nomornya ada).
@@ -144,7 +151,7 @@ export async function schedule(id, body, user) {
       relatedType: 'nurturing', relatedId: id, createdBy: user.id,
     });
   });
-  return getScoped(id, user);
+  return get(id, user);
 }
 
 // Hasil Dikembalikan langsung mengakhiri PKL (permintaan pengguna 2026-11-12, menggantikan langkah Akhiri PKL terpisah):
@@ -158,7 +165,7 @@ export async function complete(id, { hasil, catatan }, user) {
     await audit.log(tx, { entity: 'nurturings', entityId: id, action: 'complete', newValue: { hasil }, reason: catatan, userId: user.id });
     if (hasil === 'dikembalikan') await returnParticipant(tx, row, catatan, user.id);
   });
-  return getScoped(id, user);
+  return get(id, user);
 }
 async function returnParticipant(tx, { participantId, kategori }, alasan, userId) {
   const participant = await participantRepository.findById(participantId, tx);
@@ -193,7 +200,7 @@ export async function cancel(id, alasan, user) {
       relatedType: 'nurturing', relatedId: id, createdBy: user.id,
     });
   });
-  return getScoped(id, user);
+  return get(id, user);
 }
 
 // Riwayat untuk instansi (Monitoring siswa): hanya yang selesai, tanpa kronologi pelapor.

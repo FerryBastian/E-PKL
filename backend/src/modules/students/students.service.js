@@ -23,7 +23,7 @@ const fileSelect = { id: true, originalName: true, mime: true, size: true };
 // mahasiswa; setelah menautkan instansi atau mengirim pengajuan, jenis akun tidak bisa diganti sendiri.
 export async function becomeStudent(user) {
   const submitted = await prisma.application.count({ where: { submittedByUserId: user.id } });
-  if (user.schoolId || submitted) {
+  if (user.schoolId || user.pendingSchoolId || submitted) {
     throw new AppError('Akun ini sudah dipakai sebagai akun instansi. Hubungi HRD bila perlu diubah.', 409, 'INVALID_STATE');
   }
   await prisma.$transaction(async (tx) => {

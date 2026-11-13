@@ -803,7 +803,7 @@
           "applications"
         ],
         "operationId": "postApplications",
-        "description": "Perlu login. Peran: pemohon.",
+        "description": "Perlu login. Peran: pemohon.\n\nRate limit: accountApplyLimiter per alamat IP.",
         "requestBody": {
           "required": true,
           "content": {
@@ -913,6 +913,9 @@
           },
           "403": {
             "$ref": "#/components/responses/TanpaAkses"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
           },
           "default": {
             "$ref": "#/components/responses/Galat"
@@ -3687,7 +3690,7 @@
           "files"
         ],
         "operationId": "postFiles",
-        "description": "Perlu login. Peran: semua peran yang login.",
+        "description": "Perlu login. Peran: semua peran yang login.\n\nRate limit: accountUploadLimiter per alamat IP.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3735,6 +3738,9 @@
           },
           "401": {
             "$ref": "#/components/responses/BelumLogin"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
           },
           "default": {
             "$ref": "#/components/responses/Galat"
@@ -5840,7 +5846,7 @@
           "my"
         ],
         "operationId": "putMyInstitution",
-        "description": "Perlu login. Peran: pemohon.",
+        "description": "Perlu login. Peran: pemohon.\n\nRate limit: accountProfileLimiter per alamat IP.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5914,6 +5920,132 @@
             }
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "pemohon"
+        ]
+      }
+    },
+    "/api/v1/my/institution/accounts": {
+      "get": {
+        "tags": [
+          "my"
+        ],
+        "operationId": "getMyInstitutionAccounts",
+        "description": "Perlu login. Peran: pemohon.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "pemohon"
+        ]
+      }
+    },
+    "/api/v1/my/institution/accounts/{userId}/approve": {
+      "post": {
+        "tags": [
+          "my"
+        ],
+        "operationId": "postMyInstitutionAccounts/UserIdApprove",
+        "description": "Perlu login. Peran: pemohon.",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "pemohon"
+        ]
+      }
+    },
+    "/api/v1/my/institution/accounts/{userId}/reject": {
+      "post": {
+        "tags": [
+          "my"
+        ],
+        "operationId": "postMyInstitutionAccounts/UserIdReject",
+        "description": "Perlu login. Peran: pemohon.",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -6273,7 +6405,7 @@
           "my/mahasiswa"
         ],
         "operationId": "postMyMahasiswaLamaran",
-        "description": "Perlu login. Peran: mahasiswa.",
+        "description": "Perlu login. Peran: mahasiswa.\n\nRate limit: accountApplyLimiter per alamat IP.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6345,6 +6477,9 @@
           },
           "403": {
             "$ref": "#/components/responses/TanpaAkses"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
           },
           "default": {
             "$ref": "#/components/responses/Galat"
@@ -6436,7 +6571,7 @@
           "my/mahasiswa"
         ],
         "operationId": "putMyMahasiswaProfil",
-        "description": "Perlu login. Peran: mahasiswa.",
+        "description": "Perlu login. Peran: mahasiswa.\n\nRate limit: accountProfileLimiter per alamat IP.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6640,6 +6775,9 @@
           "403": {
             "$ref": "#/components/responses/TanpaAkses"
           },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
+          },
           "default": {
             "$ref": "#/components/responses/Galat"
           }
@@ -6684,7 +6822,7 @@
           "my/messages"
         ],
         "operationId": "postMyMessages",
-        "description": "Perlu login. Peran: pemohon.",
+        "description": "Perlu login. Peran: pemohon.\n\nRate limit: accountChatLimiter per alamat IP.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6724,6 +6862,9 @@
           },
           "403": {
             "$ref": "#/components/responses/TanpaAkses"
+          },
+          "429": {
+            "$ref": "#/components/responses/TerlaluBanyak"
           },
           "default": {
             "$ref": "#/components/responses/Galat"
@@ -12204,6 +12345,167 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin",
+          "hrd"
+        ]
+      }
+    },
+    "/api/v1/schools/{id}/accounts": {
+      "get": {
+        "tags": [
+          "schools"
+        ],
+        "operationId": "getSchools/IdAccounts",
+        "description": "Perlu login. Peran: admin, hrd.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin",
+          "hrd"
+        ]
+      }
+    },
+    "/api/v1/schools/{id}/accounts/{userId}/approve": {
+      "post": {
+        "tags": [
+          "schools"
+        ],
+        "operationId": "postSchools/IdAccounts/UserIdApprove",
+        "description": "Perlu login. Peran: admin, hrd.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin",
+          "hrd"
+        ]
+      }
+    },
+    "/api/v1/schools/{id}/accounts/{userId}/reject": {
+      "post": {
+        "tags": [
+          "schools"
+        ],
+        "operationId": "postSchools/IdAccounts/UserIdReject",
+        "description": "Perlu login. Peran: admin, hrd.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "userId",
             "in": "path",
             "required": true,
             "schema": {

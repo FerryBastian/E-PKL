@@ -1,3 +1,4 @@
+import { assertMajorEditable } from '../../utils/shared-data.js';
 import { AppError } from '../../utils/app-error.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import * as repository from './references.repository.js';
@@ -71,9 +72,10 @@ export async function createMajor({ name }, user) {
   return repository.createMajor({ name, createdBy: user.id });
 }
 
-export async function updateMajor(id, data) {
+export async function updateMajor(id, data, actor) {
   const current = await repository.findMajorById(id);
   if (!current) throw notFound('Jurusan');
+  await assertMajorEditable(id, actor);
   if (data.name) {
     const other = await repository.findMajorByName(data.name);
     if (other && other.id !== id) throw duplicate('Nama jurusan sudah dipakai.');

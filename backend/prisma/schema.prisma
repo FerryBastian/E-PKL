@@ -352,32 +352,37 @@ model Company {
   worktimeValidations WorktimeValidation[]
   notifications       NotificationOutbox[]
   auditLogs           AuditLog[]
+  dbisSyncLogs        DbisSyncLog[]
 
   @@map("companies")
 }
 
 model User {
-  id              Int       @id @default(autoincrement())
-  name            String
-  email           String    @unique
-  passwordHash    String    @map("password_hash")
-  role            Role
-  divisionId      Int?      @map("division_id")
+  id               Int       @id @default(autoincrement())
+  name             String
+  email            String    @unique
+  passwordHash     String    @map("password_hash")
+  role             Role
+  divisionId       Int?      @map("division_id")
   // Workshop tempat PIC Divisi bekerja; mengisi otomatis form kebutuhan. Diisi admin, kelak dari data karyawan DBIS.
-  workshopId      Int?      @map("workshop_id")
-  schoolId        Int?      @map("school_id")
-  isActive        Boolean   @default(true) @map("is_active")
-  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
-  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(6)
+  workshopId       Int?      @map("workshop_id")
+  schoolId         Int?      @map("school_id")
+  // Akun instansi yang menautkan diri ke instansi yang sudah punya akun atau data menunggu persetujuan akun instansi itu
+  // atau HRD (audit keamanan 2026-11-13). Kosong berarti masih menunggu; tidak dipakai untuk peran lain.
+  schoolVerifiedAt DateTime? @map("school_verified_at") @db.Timestamptz(6)
+  schoolVerifiedBy Int?      @map("school_verified_by")
+  isActive         Boolean   @default(true) @map("is_active")
+  emailVerifiedAt  DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz(6)
   // Akun sekolah hasil registrasi mandiri baru bisa masuk setelah disetujui HRD. Akun buatan admin langsung terisi.
-  approvedAt      DateTime? @map("approved_at") @db.Timestamptz(6)
-  approvedBy      Int?      @map("approved_by")
-  phone           String?
+  approvedAt       DateTime? @map("approved_at") @db.Timestamptz(6)
+  approvedBy       Int?      @map("approved_by")
+  phone            String?
   // Akun demo (superadmin) yang boleh beralih ke akun lain. Hanya berlaku bila ROLE_SWITCH_ENABLED=true dan bukan produksi.
-  canSwitchRole   Boolean   @default(false) @map("can_switch_role")
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy       Int?      @map("created_by")
+  canSwitchRole    Boolean   @default(false) @map("can_switch_role")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy        Int?      @map("created_by")
 
   division                         Division?               @relation(fields: [divisionId], references: [id])
   workshop                         Workshop?               @relation(fields: [workshopId], references: [id])
@@ -1165,9 +1170,13 @@ model DbisSyncLog {
   request   Json?
   response  Json?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  // Perusahaan yang menjalankan sinkronisasi (audit keamanan 2026-11-13); kosong untuk log sebelum kolom ini ada.
+  companyId Int?     @map("company_id")
+  company   Company? @relation(fields: [companyId], references: [id])
 
   @@index([entity, entityId])
   @@index([createdAt])
+  @@index([companyId])
   @@map("dbis_sync_logs")
 }
 

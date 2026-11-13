@@ -10,6 +10,7 @@ import BaseField from '../../components/BaseField.vue';
 import DocNumber from '../../components/DocNumber.vue';
 import FileField from '../../components/FileField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
+import InstitutionAccountsSection from '../../components/InstitutionAccountsSection.vue';
 import SchoolForm from '../../components/SchoolForm.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
@@ -25,6 +26,9 @@ const route = useRoute();
 const router = useRouter();
 const toast = useToastStore();
 const schoolId = computed(() => Number(route.params.id));
+// Akun instansi dan permintaan bergabung (2026-11-13): HRD memutuskan bila instansi belum punya akun yang disetujui.
+const loadAccounts = () => schoolsApi.listSchoolAccounts(schoolId.value);
+const decideAccount = (id, approve) => schoolsApi.decideSchoolAccount(schoolId.value, id, approve);
 
 const page = ref({ state: 'loading', school: null, mous: [], proposals: [] });
 async function load() {
@@ -428,6 +432,12 @@ async function confirmDelete() {
           </section>
         </div>
         <div class="@container flex min-w-0 flex-col gap-4 lg:gap-6">
+          <InstitutionAccountsSection
+            :key="schoolId"
+            :load="loadAccounts"
+            :decide="decideAccount"
+            for-staff
+          />
           <section
             aria-labelledby="judul-data-sekolah"
             class="rounded-lg border border-garis bg-permukaan p-4 md:p-6"

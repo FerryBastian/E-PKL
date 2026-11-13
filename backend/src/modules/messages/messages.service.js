@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
 import { defaultCompanyId } from '../companies/companies.service.js';
 import { currentCompanyId } from '../../utils/company-context.js';
+import { requireInstitution } from '../../utils/institution.js';
 import { AppError } from '../../utils/app-error.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
@@ -83,9 +84,7 @@ export async function get(id, user) {
   return markRead(opened ?? row, user.role === 'hrd' ? 'hrdReadAt' : 'adminReadAt', Boolean(opened));
 }
 
-const requireSchool = (user) => {
-  if (!user.schoolId) throw new AppError('Akun Anda belum terhubung ke instansi. Isi identitas instansi dulu.', 409, 'INVALID_STATE');
-};
+const requireSchool = (user) => requireInstitution(user);
 
 // Chat yang punya pesan belum dibaca dari pihak lain, untuk penanda di menu dan toast. Yang dihitung pengirimnya, bukan
 // pesannya: dua instansi tetap dua, berapa pun pesannya. Aturannya sama dengan centang: per pihak, dan membandingkan waktu
@@ -97,7 +96,7 @@ export async function unread(user) {
   if (instansi && !user.schoolId) return { count: 0, latest: null };
   const scope = instansi
     ? Prisma.sql`t.school_id = ${user.schoolId} AND a.role <> 'pemohon' AND (t.instansi_read_at IS NULL OR m.created_at > t.instansi_read_at)`
-    : Prisma.sql`a.role = 'pemohon' AND (${readAtColumn(user)} IS NULL OR m.created_at > ${readAtColumn(user)})`;
+    : Prisma.sql`t.company_id = ${currentCompanyId() ?? -1} AND a.role = 'pemohon' AND (${readAtColumn(user)} IS NULL OR m.created_at > ${readAtColumn(user)})`;
   const [row] = await prisma.$queryRaw`
     WITH belum AS (
       SELECT m.id, m.thread_id AS "threadId", s.name AS "schoolName", a.name AS "authorName", m.isi, f.original_name AS "fileName", f.mime AS "fileMime", m.created_at
@@ -118,7 +117,7 @@ export async function unread(user) {
 }
 
 export function subscribe(user, listener) {
-  if (user.role !== 'pemohon') return events.subscribeStaff(listener);
+  if (user.role !== 'pemohon') return events.subscribeStaff(currentCompanyId(), listener);
   requireSchool(user);
   return events.subscribeSchool(user.schoolId, listener);
 }
@@ -190,7 +189,7 @@ export async function removeMessage(id, user) {
 
 // Sinyal mengetik tidak disimpan dan tidak dicatat: hanya berlaku selama beberapa detik. Instansi yang belum punya chat tidak
 // mengumumkan apa pun, karena belum ada percakapan yang bisa dibuka lawan bicara.
-const threadKeys = { id: true, schoolId: true };
+const threadKeys = { id: true, schoolId: true, companyId: true };
 export async function signalMyTyping(user, active) {
   requireSchool(user);
   const thread = await prisma.messageThread.findUnique({ where: await myThreadKey(user), select: threadKeys });

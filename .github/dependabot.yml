@@ -1,0 +1,22 @@
+# Pemindaian dependency otomatis (persiapan rilis, 2026-11-13). Satu lockfile di root untuk workspace frontend dan
+# backend. Versi mayor tidak diusulkan otomatis karena sering mengubah API (mis. Prisma 7 mengubah konfigurasi skema);
+# peringatan keamanan untuk versi mayor tetap muncul di tab Security GitHub bila Dependabot alerts dinyalakan.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    target-branch: fondasi
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: Asia/Jakarta
+    open-pull-requests-limit: 5
+    groups:
+      minor-dan-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: "Dependency"

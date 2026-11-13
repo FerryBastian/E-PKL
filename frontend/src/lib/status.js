@@ -5,6 +5,8 @@ export const statuses = {
   diajukan: { label: 'Diajukan', tone: 'warn' },
   perlu_revisi: { label: 'Perlu Revisi', tone: 'warn' },
   disetujui: { label: 'Disetujui', tone: 'info' },
+  // Akun instansi yang menunggu persetujuan bergabung (2026-11-13).
+  menunggu_persetujuan: { label: 'Menunggu persetujuan', tone: 'warn' },
   disetujui_divisi: { label: 'Disetujui Divisi', tone: 'warn' },
   ditolak: { label: 'Ditolak', tone: 'bahaya' },
   dibuka: { label: 'Dibuka', tone: 'info' },

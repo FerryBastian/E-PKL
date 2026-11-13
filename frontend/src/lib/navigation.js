@@ -31,9 +31,10 @@ export const menuItems = [
   { to: { name: 'beranda' }, label: 'Beranda', icon: Home, roles: ['admin', 'hrd', 'divisi'] },
   { to: { name: 'monitoring' }, label: 'Monitoring', icon: Dashboard, roles: ['admin', 'hrd'] },
   { to: { name: 'pengajuan-saya' }, label: 'Pengajuan PKL', icon: DocumentAdd, roles: ['pemohon'] },
-  { to: { name: 'monitoring-siswa' }, label: 'Monitoring siswa', icon: Activity, roles: ['pemohon'] },
+  // Monitoring dan Chat HRD disembunyikan selama akun menunggu persetujuan bergabung dengan instansinya (2026-11-13).
+  { to: { name: 'monitoring-siswa' }, label: 'Monitoring siswa', icon: Activity, roles: ['pemohon'], hidden: (user) => Boolean(user?.institutionPending) },
   { to: { name: 'identitas-instansi' }, label: 'Identitas instansi', icon: Education, roles: ['pemohon'] },
-  { to: { name: 'pesan-hrd' }, label: 'Chat HRD', icon: Chat, roles: ['pemohon'] },
+  { to: { name: 'pesan-hrd' }, label: 'Chat HRD', icon: Chat, roles: ['pemohon'], hidden: (user) => Boolean(user?.institutionPending) },
   // Mahasiswa yang melamar sendiri (2026-11-11).
   { to: { name: 'lamaran-saya' }, label: 'Lamaran saya', icon: DocumentAdd, roles: ['mahasiswa'] },
   // Disembunyikan selama magangnya berjalan (pklBerjalan dari profil): mahasiswa itu sudah bekerja di perusahaan.

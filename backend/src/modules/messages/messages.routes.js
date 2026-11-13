@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate, authorize } from '../../middleware/auth.js';
 import { singleFile } from '../../middleware/upload.js';
 import { validate } from '../../middleware/validate.js';
+import { accountChatLimiter } from '../../middleware/rate-limit.js';
 import { noContent, success, successList } from '../../utils/api-response.js';
 import { asyncHandler } from '../../utils/async-handler.js';
 import * as schema from './messages.schema.js';
@@ -28,7 +29,7 @@ institutionMessagesRouter.use(authenticate, authorize('pemohon'));
 institutionMessagesRouter.get('/stream', stream);
 institutionMessagesRouter.get('/unread', asyncHandler(async (req, res) => success(res, await service.unread(req.user))));
 institutionMessagesRouter.get('/', asyncHandler(async (req, res) => success(res, await service.mine(req.user))));
-institutionMessagesRouter.post('/', singleFile('file'), validate({ body: schema.messageBody }),
+institutionMessagesRouter.post('/', accountChatLimiter, singleFile('file'), validate({ body: schema.messageBody }),
   asyncHandler(async (req, res) => success(res, await service.send(req.body.isi, req.user, req.file), 'Pesan terkirim.', 201)));
 institutionMessagesRouter.post('/typing', validate({ body: schema.typingBody }), asyncHandler(async (req, res) => {
   await service.signalMyTyping(req.user, req.body.active);
