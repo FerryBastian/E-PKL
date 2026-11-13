@@ -18,6 +18,7 @@ router.post('/bulk/approve-send', validate({ body: schema.bulkBody }), asyncHand
   success(res, done, `${done.berhasil.length} surat disetujui dan dikirim${done.gagal.length ? `, ${done.gagal.length} gagal` : ''}.`);
 }));
 router.post('/:id/approve', validate({ params: schema.idParams }), asyncHandler(async (req, res) => success(res, await service.approve(req.params.id, req.user), 'Surat disetujui.')));
+router.post('/:id/reprint', validate({ params: schema.idParams }), asyncHandler(async (req, res) => success(res, await service.reprint(req.params.id, req.user), 'Surat dicetak ulang dari data terbaru.')));
 router.post('/:id/send', validate({ params: schema.idParams }), asyncHandler(async (req, res) => success(res, await service.send(req.params.id, req.user), 'Surat dikirim ke penerima.')));
 router.get('/:id', validate({ params: schema.idParams }), asyncHandler(async (req, res) => success(res, await service.get(req.params.id))));
 export default router;

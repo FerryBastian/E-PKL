@@ -5,7 +5,7 @@ import ErrorFilled from '@carbon/icons/es/error--filled/16';
 import View from '@carbon/icons/es/view/16';
 import * as participantsApi from '../../api/participants';
 import { setDbisActivation } from '../../api/dbis';
-import { approveLetter, generateLetter, listLetters, sendLetter } from '../../api/letters';
+import { approveLetter, generateLetter, listLetters, reprintLetter, sendLetter } from '../../api/letters';
 import { listNurturings } from '../../api/nurturings';
 import { listDivisions } from '../../api/references';
 import AppIcon from '../../components/AppIcon';
@@ -285,6 +285,7 @@ async function letterAction(key, fn, message) {
 }
 const makeCertificate = () => letterAction('keterangan', () => generateLetter({ type: 'keterangan_pkl', participantId: id.value }), 'Surat keterangan dibuat sebagai draft. Setujui lalu kirim.');
 const approveOne = (letter) => letterAction(`approve-${letter.id}`, () => approveLetter(letter.id), 'Surat disetujui.');
+const reprintOne = (letter) => letterAction(`reprint-${letter.id}`, () => reprintLetter(letter.id), 'Surat dicetak ulang dari data terbaru.');
 const sendOne = (letter) => letterAction(`send-${letter.id}`, () => sendLetter(letter.id), 'Surat dikirim ke peserta dan sekolah.');
 
 const extDialog = ref(false);
@@ -792,6 +793,17 @@ async function saveEnd() {
                     @click="approveOne(letter)"
                   >
                     Setujui
+                  </BaseButton>
+                  <BaseButton
+                    v-if="letter.status === 'draft'"
+                    variant="secondary"
+                    compact
+                    :loading="busy === `reprint-${letter.id}`"
+                    loading-text="Mencetak…"
+                    title="Buat ulang PDF dari data peserta, sekolah, dan identitas perusahaan saat ini"
+                    @click="reprintOne(letter)"
+                  >
+                    Cetak ulang
                   </BaseButton>
                   <BaseButton
                     v-if="letter.status === 'disetujui'"

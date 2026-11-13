@@ -30,6 +30,30 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-13: Draft surat bisa dicetak ulang dari data terbaru
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pertanyaan pengguna: bagaimana mengedit surat yang masih Draft (contoh surat pengembalian Salsabila) bila isinya tidak pas. Sebelumnya draft tidak bisa diubah sama sekali, karena PDF dicetak sekali saat surat dibuat. Pengguna memilih saran cetak ulang dari data terbaru, bukan form edit isian.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261113090000_cetak_ulang_surat/migration.sql`: kolom `letters.request_id` (kuota sumber surat permohonan), kosong untuk surat lama.
+- `backend/src/modules/letters/letters.service.js`: pembuatan PDF dipisah ke `renderFile`. Isian surat disusun lewat `permohonanData`, `keteranganData`, dan `endLetterData`. Ditambah `reprint`: hanya Draft, nomor dan tanggal tetap, `version` bertambah, PDF lama dihapus, audit log `reprint`. Surat permohonan baru menyimpan `requestId`.
+- `backend/src/modules/letters/letters.routes.js`: `POST /letters/:id/reprint` (admin, hrd).
+- `backend/src/modules/participants/participants.service.js`: isian surat pengembalian dan pemberhentian memakai `letters.endLetterData`.
+- `frontend/src/api/letters.js`, `frontend/src/views/surat/LettersView.vue`, `frontend/src/views/peserta/ParticipantDetailView.vue`: tombol **Cetak ulang** di surat Draft.
+- `backend/tests/letters-reprint.test.js`, `frontend/src/views/surat/LettersView.test.js`: tes cetak ulang.
+- `docs/openapi.json` dibuat ulang. `docs/instruksi-alur-pengeerjaan.md` (5.6), `docs/api.md`, `docs/DESIGN.md`: aturan cetak ulang.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 389 lulus, 1 gagal (`openapi.test.js`, karena `openapi.json` belum dibuat ulang). Setelah `npm run docs:openapi`, `openapi.test.js` 5 lulus. `npx eslint src tests` bersih.
+- Frontend `npx vitest run`: 441 lulus, 0 gagal. `npx eslint src` bersih.
+- Migration diterapkan ke database dev (`prisma migrate deploy`), dan `prisma migrate diff` terhadap schema kosong.
+- Belum dicoba di browser, karena server aplikasi tidak berjalan di mesin ini.
+
+**Catatan:** server yang dipakai lewat ngrok perlu `prisma migrate deploy` dan dijalankan ulang. Surat permohonan yang dibuat sebelum perubahan ini tidak bisa dicetak ulang (di database dev hanya 1 yang masih Draft), karena kuotanya tidak tercatat (409 `REPRINT_UNAVAILABLE`). Isi kalimat surat tetap dari template di kode; yang berubah hanya data yang dimasukkan.
+
 ## 2026-11-13: Siswa yang dikembalikan tidak bisa mendaftar atau melamar lagi
 
 **Ruang lingkup:** backend | frontend | docs

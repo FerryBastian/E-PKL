@@ -194,6 +194,7 @@ Tautan data diri dikirim otomatis saat pelamar diterima (`settings.data_form_ttl
 | `POST /letters/generate` | admin, hrd | Body `{ type: permohonan, schoolId, requestId }` atau `{ type: keterangan_pkl, participantId }` (Aktif/Selesai). Hasil draft |
 | `POST /letters/bulk/approve-send` | admin, hrd | Body `{ ids (1-50, unik) }`. Draft disetujui lalu dikirim; Disetujui langsung dikirim. Tiap surat diproses terpisah; Draft yang gagal dikirim tetap Disetujui. Respons `{ berhasil: [id], gagal: [{ id, nomor, message }] }` |
 | `POST /letters/:id/approve` | admin, hrd | Draft → Disetujui |
+| `POST /letters/:id/reprint` | admin, hrd | Hanya Draft (selain itu 409 `INVALID_STATE`). PDF dibuat ulang dari data peserta, sekolah, kuota, dan identitas perusahaan saat ini dengan nomor dan tanggal yang sama; `version` bertambah dan PDF lama dihapus. Surat permohonan tanpa `requestId` (dibuat sebelum 2026-11-13) → 409 `REPRINT_UNAVAILABLE`. Sejak 2026-11-13 |
 | `POST /letters/:id/send` | admin, hrd | Disetujui → Terkirim. Penerima: kontak sekolah (permohonan); peserta dan kontak sekolah/pemohon (surat tentang peserta). Tanpa email kontak → `NO_RECIPIENT` |
 | `GET /letters` | admin, hrd | Filter tambahan `status, participantId`. `sort=antrean` menaruh surat menurut status (Draft, Diperiksa, Disetujui, Terkirim) lalu yang terbaru. `meta.typeCounts` berisi jumlah per jenis dengan filter yang sama, kecuali filter jenis, untuk filter Asal surat |
 

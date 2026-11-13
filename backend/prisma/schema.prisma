@@ -775,6 +775,7 @@ model PlacementRequest {
   closer       User?                   @relation("RequestCloser", fields: [closedBy], references: [id])
   majors       PlacementRequestMajor[]
   applications Application[]
+  letters      Letter[]
   participants Participant[]
 
   // Perusahaan pemilik data (docs/multi-perusahaan.md).
@@ -1050,6 +1051,8 @@ model Letter {
   schoolId      Int?         @map("school_id")
   participantId Int?         @map("participant_id")
   applicationId Int?         @map("application_id")
+  // Kuota sumber surat permohonan, supaya draft bisa dicetak ulang dari data terbaru (2026-11-13).
+  requestId     Int?         @map("request_id")
   fileId        Int          @map("file_id")
   version       Int          @default(1)
   status        LetterStatus @default(draft)
@@ -1059,11 +1062,12 @@ model Letter {
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  template    LetterTemplate?  @relation(fields: [templateId], references: [id])
-  school      School?          @relation(fields: [schoolId], references: [id])
-  participant Participant?     @relation(fields: [participantId], references: [id])
-  application Application?     @relation(fields: [applicationId], references: [id])
-  file        File             @relation(fields: [fileId], references: [id])
+  template    LetterTemplate?   @relation(fields: [templateId], references: [id])
+  school      School?           @relation(fields: [schoolId], references: [id])
+  participant Participant?      @relation(fields: [participantId], references: [id])
+  application Application?      @relation(fields: [applicationId], references: [id])
+  request     PlacementRequest? @relation(fields: [requestId], references: [id])
+  file        File              @relation(fields: [fileId], references: [id])
   deliveries  LetterDelivery[]
 
   // Perusahaan pemilik data (docs/multi-perusahaan.md).

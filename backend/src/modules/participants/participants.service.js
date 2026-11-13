@@ -519,7 +519,7 @@ export async function endInTx(tx, participant, { status, jenis, kategori, alasan
   if (status === 'dikembalikan') {
     await letters.generate(tx, {
       type: END_LETTERS[jenis], status: 'draft', schoolId: participant.schoolId, participantId: id, createdBy: userId, jurusan: participant.major?.name ?? null,
-      data: { peserta: [{ nama: participant.nama, divisi: participant.division.name, pelanggaran: alasan }], kategori, sejak: letters.letterDate(today()) },
+      data: letters.endLetterData(participant, { alasan, kategori, sejak: today() }),
     });
   }
 }

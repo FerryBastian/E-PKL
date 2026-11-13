@@ -29,16 +29,10 @@ export function kepadaFor(school, jurusan = null) {
   return [campus ? (jurusan ? `Kaprodi ${jurusan}` : 'Ketua Program Studi') : 'Kepala Sekolah', school.name];
 }
 
-// Membuat surat (nomor, PDF, file, baris letters) di dalam transaksi pemanggil dari template di config/letter-templates.js.
-// `data` berisi isian khusus jenis surat; nama perusahaan, instansi, dan penanda tangan diisi di sini. Status awal
-// `disetujui` karena surat otomatis tidak melewati pemeriksaan manual; pemanggil menandai `terkirim` setelah email masuk antrean.
-export async function generate(tx, {
-  type, data = {}, jurusan = null, schoolId = null, participantId = null, applicationId = null, createdBy = null, status = 'disetujui',
-}) {
+// PDF surat dari template di config/letter-templates.js, disimpan sebagai file. `data` berisi isian khusus jenis surat;
+// nama perusahaan, instansi, dan penanda tangan diisi di sini. Dipakai saat surat dibuat dan saat draft dicetak ulang.
+async function renderFile(tx, { type, data = {}, jurusan = null, schoolId = null, nomor, date, createdBy = null }) {
   const template = letterTemplates[type];
-  if (!template) throw new Error(`No letter template for type ${type}`);
-  const date = today();
-  const nomor = await nextLetterNumber(tx, type, date);
   const company = await companies.letterProfile(tx);
   const school = schoolId ? await tx.school.findUnique({ where: { id: schoolId }, select: { name: true, type: true } }) : null;
   const values = { perusahaan: company.name, instansi: school?.name, penandaTangan: company.signerName, jabatan: company.signerTitle, ...data };
@@ -47,9 +41,20 @@ export async function generate(tx, {
     kepada: template.kepada === false ? null : kepadaFor(school, jurusan), paragraphs: template.body(values),
   });
   const safeName = nomor.replace(/[^\w.-]+/g, '-');
-  const file = await files.storeGenerated({ buffer: pdf, originalName: `Surat-${type}-${safeName}.pdf`, mime: 'application/pdf', ext: 'pdf', category: 'surat', uploadedBy: createdBy }, tx);
+  return files.storeGenerated({ buffer: pdf, originalName: `Surat-${type}-${safeName}.pdf`, mime: 'application/pdf', ext: 'pdf', category: 'surat', uploadedBy: createdBy }, tx);
+}
+
+// Membuat surat (nomor, PDF, file, baris letters) di dalam transaksi pemanggil. Status awal `disetujui` karena surat
+// otomatis tidak melewati pemeriksaan manual; pemanggil menandai `terkirim` setelah email masuk antrean.
+export async function generate(tx, {
+  type, data = {}, jurusan = null, schoolId = null, participantId = null, applicationId = null, requestId = null, createdBy = null, status = 'disetujui',
+}) {
+  if (!letterTemplates[type]) throw new Error(`No letter template for type ${type}`);
+  const date = today();
+  const nomor = await nextLetterNumber(tx, type, date);
+  const file = await renderFile(tx, { type, data, jurusan, schoolId, nomor, date, createdBy });
   return repository.create({
-    type, nomor, tanggal: date, templateId: null, schoolId, participantId, applicationId, fileId: file.id, status, createdBy,
+    type, nomor, tanggal: date, templateId: null, schoolId, participantId, applicationId, requestId, fileId: file.id, status, createdBy,
     approvedBy: status === 'disetujui' ? createdBy : null,
   }, tx);
 }
@@ -114,6 +119,28 @@ const JENIS_SURAT = {
 };
 const placement = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(', ');
 
+// Isian surat per jenis, dari data saat ini. Dipakai saat surat dibuat dan saat draft dicetak ulang.
+const permohonanData = (quota) => ({
+  mulai: letterDate(quota.periodeMulai), selesai: letterDate(quota.periodeSelesai),
+  kebutuhan: [{ divisi: placement(quota), jumlah: `${quota.jumlah} orang`, jurusan: quota.majors.map((m) => m.name).join(', ') }],
+});
+// Penilaian yang sudah diverifikasi HRD mengisi kompetensi yang dipelajari dan predikat umum.
+async function keteranganData(tx, participant) {
+  const evaluation = await tx.participantEvaluation.findUnique({ where: { participantId: participant.id }, select: { status: true, aspek: true, nilaiAkhir: true } });
+  const verified = evaluation?.status === 'siap_diunduh';
+  return {
+    nama: participant.nama, divisi: placement(participant), mulai: letterDate(participant.tanggalMasuk), selesai: letterDate(participant.tanggalSelesai),
+    kompetensi: verified ? evaluation.aspek.map((a) => a.nama) : [],
+    predikat: verified ? predicateOf(evaluation.nilaiAkhir, await settings.get('evaluation_predicates', tx)) : null,
+  };
+}
+// Surat pengembalian dan pemberhentian (Akhiri PKL dan hasil nurturing Dikembalikan). `participant` dari
+// participants.findById; `sejak` tanggal PKL diakhiri ("YYYY-MM-DD").
+export const endLetterData = (participant, { alasan, kategori, sejak }) => ({
+  peserta: [{ nama: participant.nama, divisi: participant.division.name, pelanggaran: alasan }], kategori, sejak: letterDate(sejak),
+});
+const END_TYPES = ['pengembalian', 'pengembalian_pelanggaran', 'pemberhentian'];
+
 // Surat yang dibuat HRD dari halaman Surat atau detail peserta; mulai sebagai draft dan harus disetujui sebelum dikirim.
 export async function generateManual(body, user) {
   const letter = await prisma.$transaction(async (tx) => {
@@ -122,30 +149,62 @@ export async function generateManual(body, user) {
       const quota = await requests.findById(body.requestId, tx);
       if (!school) throw new AppError('Sekolah tidak ditemukan.', 404, 'NOT_FOUND');
       if (!quota || !['disetujui', 'dibuka'].includes(quota.status)) throw new AppError('Pilih kuota yang sudah disetujui atau dibuka.', 409, 'INVALID_STATE');
-      return generate(tx, {
-        type: 'permohonan', status: 'draft', schoolId: school.id, createdBy: user.id,
-        data: {
-          mulai: letterDate(quota.periodeMulai), selesai: letterDate(quota.periodeSelesai),
-          kebutuhan: [{ divisi: placement(quota), jumlah: `${quota.jumlah} orang`, jurusan: quota.majors.map((m) => m.name).join(', ') }],
-        },
-      });
+      return generate(tx, { type: 'permohonan', status: 'draft', schoolId: school.id, requestId: quota.id, createdBy: user.id, data: permohonanData(quota) });
     }
     const participant = await participants.findById(body.participantId, tx);
     if (!participant) throw new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND');
     if (!['aktif', 'selesai'].includes(participant.status)) throw new AppError('Surat keterangan hanya untuk peserta berstatus Aktif atau Selesai.', 409, 'INVALID_STATE');
-    // Penilaian yang sudah diverifikasi HRD mengisi kompetensi yang dipelajari dan predikat umum.
-    const evaluation = await tx.participantEvaluation.findUnique({ where: { participantId: participant.id }, select: { status: true, aspek: true, nilaiAkhir: true } });
-    const verified = evaluation?.status === 'siap_diunduh';
     return generate(tx, {
-      type: 'keterangan_pkl', status: 'draft', schoolId: participant.schoolId, participantId: participant.id, createdBy: user.id,
-      data: {
-        nama: participant.nama, divisi: placement(participant), mulai: letterDate(participant.tanggalMasuk), selesai: letterDate(participant.tanggalSelesai),
-        kompetensi: verified ? evaluation.aspek.map((a) => a.nama) : [],
-        predikat: verified ? predicateOf(evaluation.nilaiAkhir, await settings.get('evaluation_predicates', tx)) : null,
-      },
+      type: 'keterangan_pkl', status: 'draft', schoolId: participant.schoolId, participantId: participant.id, createdBy: user.id, data: await keteranganData(tx, participant),
     });
   });
   return get(letter.id);
+}
+
+// Isian draft yang dicetak ulang, disusun lagi dari sumbernya: kuota untuk permohonan, data peserta untuk surat lain.
+// Alasan, kategori, dan tanggal berhenti surat pengembalian dan pemberhentian diambil dari audit log status peserta.
+const unavailable = (message) => new AppError(message, 409, 'REPRINT_UNAVAILABLE');
+async function reprintSource(tx, letter) {
+  if (letter.type === 'permohonan') {
+    const quota = letter.requestId ? await requests.findById(letter.requestId, tx) : null;
+    if (!quota) throw unavailable('Kuota surat permohonan ini tidak tercatat karena suratnya dibuat sebelum ada fitur cetak ulang. Buat surat permohonan baru dari kuota yang benar.');
+    return { schoolId: letter.schoolId, data: permohonanData(quota) };
+  }
+  const participant = letter.participantId ? await participants.findById(letter.participantId, tx) : null;
+  if (!participant) throw unavailable('Peserta surat ini tidak ditemukan.');
+  if (letter.type === 'keterangan_pkl') return { schoolId: participant.schoolId, data: await keteranganData(tx, participant) };
+  if (END_TYPES.includes(letter.type)) {
+    const logs = await tx.auditLog.findMany({
+      where: { entity: 'participants', entityId: participant.id, action: 'status' }, orderBy: { createdAt: 'desc' }, select: { newValue: true, reason: true, createdAt: true },
+    });
+    const ended = logs.find((l) => l.newValue?.status === 'dikembalikan');
+    return {
+      schoolId: participant.schoolId, jurusan: participant.major?.name ?? null,
+      data: endLetterData(participant, { alasan: ended?.reason ?? null, kategori: ended?.newValue?.kategori, sejak: ended ? today(ended.createdAt) : letter.tanggal }),
+    };
+  }
+  throw unavailable('Surat jenis ini tidak bisa dicetak ulang.');
+}
+
+// Draft surat dicetak ulang dari data terbaru (2026-11-13). HRD membetulkan data di tempat asalnya (peserta, sekolah, kuota,
+// identitas perusahaan), lalu PDF dibuat lagi dengan nomor dan tanggal yang sama; isinya tetap dari template. PDF lama
+// dihapus karena draft belum pernah dikirim.
+export async function reprint(id, user) {
+  const letter = await get(id);
+  if (letter.status !== 'draft') throw new AppError('Hanya surat berstatus Draft yang bisa dicetak ulang.', 409, 'INVALID_STATE');
+  let release = null;
+  await prisma.$transaction(async (tx) => {
+    const source = await reprintSource(tx, letter);
+    const file = await renderFile(tx, { type: letter.type, nomor: letter.nomor, date: letter.tanggal, createdBy: user.id, ...source });
+    const { count } = await tx.letter.updateMany({ where: { id, status: 'draft' }, data: { fileId: file.id, schoolId: source.schoolId, version: { increment: 1 } } });
+    if (!count) throw new AppError('Surat ini baru saja disetujui. Muat ulang halaman.', 409, 'INVALID_STATE');
+    await audit.log(tx, {
+      entity: 'letters', entityId: id, action: 'reprint', oldValue: { fileId: letter.fileId, version: letter.version }, newValue: { fileId: file.id, version: letter.version + 1 }, userId: user.id,
+    });
+    release = await files.purge(letter.fileId, tx);
+  });
+  await release?.();
+  return get(id);
 }
 
 export async function approve(id, user) {

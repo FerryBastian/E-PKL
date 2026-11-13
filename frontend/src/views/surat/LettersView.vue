@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import View from '@carbon/icons/es/view/16';
-import { approveLetter, approveSendLetters, generateLetter, listLetters, sendLetter } from '../../api/letters';
+import { approveLetter, approveSendLetters, generateLetter, listLetters, reprintLetter, sendLetter } from '../../api/letters';
 import { listRequests } from '../../api/requests';
 import { listSchools } from '../../api/schools';
 import BaseDialog from '../../components/BaseDialog.vue';
@@ -307,6 +307,19 @@ const files = useFilePreviewStore();
                   @click="act(`a${letter.id}`, () => approveLetter(letter.id), 'Surat disetujui.')"
                 >
                   Setujui
+                </BaseButton>
+                <!-- Draft yang isinya tidak pas: data dibetulkan di tempat asalnya, lalu PDF dibuat lagi (2026-11-13). -->
+                <BaseButton
+                  v-if="letter.status === 'draft'"
+                  variant="secondary"
+                  compact
+                  :loading="busy === `r${letter.id}`"
+                  loading-text="Mencetak…"
+                  :aria-label="`Cetak ulang surat ${letter.nomor} dari data terbaru`"
+                  title="Buat ulang PDF dari data peserta, sekolah, kuota, dan identitas perusahaan saat ini"
+                  @click="act(`r${letter.id}`, () => reprintLetter(letter.id), 'Surat dicetak ulang dari data terbaru.')"
+                >
+                  Cetak ulang
                 </BaseButton>
                 <BaseButton
                   v-if="letter.status === 'disetujui'"

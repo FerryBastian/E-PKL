@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
-import { listLetters } from '../../api/letters';
+import { listLetters, reprintLetter } from '../../api/letters';
 import LettersView from './LettersView.vue';
 
 const route = reactive({ name: 'surat', query: {}, matched: [{ name: 'surat' }] });
@@ -74,5 +74,21 @@ describe('asal surat', () => {
     const wrapper = await open();
     await chips(wrapper).find((b) => b.text().startsWith('Balasan')).trigger('click');
     expect(push.mock.calls.at(-1)[0].query).toMatchObject({ jenis: 'balasan' });
+  });
+});
+
+// Draft yang isinya tidak pas dicetak ulang dari data terbaru (2026-11-13); surat lain tidak punya tombolnya.
+describe('cetak ulang draft', () => {
+  it('tombol Cetak ulang hanya di surat Draft dan memuat ulang daftar', async () => {
+    listLetters.mockResolvedValue({ items: [letter(3, 'pengembalian', { status: 'draft' }), letter(4, 'keterangan_pkl')], meta: { total: 2, statusCounts: {}, typeCounts: {} } });
+    reprintLetter.mockResolvedValue({});
+    const wrapper = await open();
+    const buttons = wrapper.findAll('button').filter((b) => b.text() === 'Cetak ulang');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].attributes('aria-label')).toBe('Cetak ulang surat 003/SRT dari data terbaru');
+    await buttons[0].trigger('click');
+    await flushPromises();
+    expect(reprintLetter).toHaveBeenCalledWith(3);
+    expect(listLetters).toHaveBeenCalledTimes(2);
   });
 });
