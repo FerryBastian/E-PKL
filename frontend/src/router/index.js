@@ -482,7 +482,8 @@ router.beforeEach(async (to) => {
   if (to.name === 'beranda' && auth.hasRole('pemohon')) return { name: 'pengajuan-saya' };
   if (to.name === 'beranda' && auth.hasRole('mahasiswa')) return { name: 'lamaran-saya' };
   // Mahasiswa yang magangnya sedang berjalan sudah bekerja di perusahaan, jadi tidak mencari lowongan lagi.
-  if (auth.hasRole('mahasiswa') && auth.user.pklBerjalan && ['lowongan-siswa', 'lowongan-siswa-detail'].includes(to.name)) return { name: 'lamaran-saya' };
+  // Mahasiswa yang pernah dikembalikan dari magangnya juga tidak bisa melamar lagi (2026-11-13).
+  if (auth.hasRole('mahasiswa') && (auth.user.pklBerjalan || auth.user.pklDikembalikan) && ['lowongan-siswa', 'lowongan-siswa-detail'].includes(to.name)) return { name: 'lamaran-saya' };
   // Staf membuka pendaftaran di atas Seleksi pelamar; alamat /pendaftaran/:id (tautan email) milik pemohon.
   if (to.name === 'pendaftaran-detail' && auth.hasRole('admin', 'hrd')) return { name: 'seleksi-pendaftaran', params: to.params };
   if (to.meta.roles && !auth.hasRole(...to.meta.roles)) return { name: 'tanpa-akses', query: { peran: to.meta.roles.join(',') } };

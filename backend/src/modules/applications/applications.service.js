@@ -11,6 +11,7 @@ import * as authRepository from '../auth/auth.repository.js';
 import { certificateForStudent } from '../evaluations/evaluations.service.js';
 import * as files from '../files/files.service.js';
 import * as notifications from '../notifications/notifications.service.js';
+import * as participants from '../participants/participants.repository.js';
 import * as settings from '../references/settings.service.js';
 import * as requests from '../requests/requests.repository.js';
 import { hasActiveMou } from '../schools/mou.service.js';
@@ -71,6 +72,11 @@ export async function validateApplication({ requestId, schoolId, students, audie
     const i = students.findIndex((s) => s.nisnNim === duplicate.nisnNim && s.email === duplicate.email);
     details.push({ field: `students.${i}.nisnNim`, message: `Siswa ini sudah punya pengajuan aktif pada kuota yang sama (${duplicate.noRegistrasiPeserta}).` });
   }
+  const returned = await participants.findBlockingReturns({ schoolId: school.id, students });
+  students.forEach((student, i) => {
+    const row = returned.find((r) => participants.returnMatches(r, student, school.id));
+    if (row) details.push({ field: `students.${i}.nisnNim`, message: `Siswa ini pernah dikembalikan dari PKL (${row.kodePeserta}) dan tidak bisa didaftarkan lagi.` });
+  });
   if (details.length) throw invalid(details);
   return { quota, school };
 }

@@ -30,6 +30,56 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-13: Siswa yang dikembalikan tidak bisa mendaftar atau melamar lagi
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pertanyaan klien setelah uji coba: mahasiswa yang hasil nurturing-nya Dikembalikan, apakah masih bisa mendaftar lagi atau akunnya dikunci. Jawaban pengguna: instansinya masih boleh mendaftarkan siswa, tetapi siswa atas nama tersebut tidak boleh.
+
+**Perubahan:**
+
+- `backend/src/modules/participants/participants.repository.js`: `findBlockingReturns` mencari peserta berstatus `dikembalikan` di perusahaan mana pun lewat akun mahasiswa, NISN/NIM di instansi yang sama, atau email. Jenis ditarik instansi dikecualikan (dibaca dari audit log status). Ditambah `returnMatches` dan `findBlockingReturnForStudent`.
+- `backend/src/modules/applications/applications.service.js`: pengajuan instansi menolak siswa yang pernah dikembalikan, per baris siswa ("Siswa ini pernah dikembalikan dari PKL (kode) dan tidak bisa didaftarkan lagi.").
+- `backend/src/modules/students/students.service.js`: lamaran mahasiswa yang pernah dikembalikan ditolak 409 `PARTICIPATION_RETURNED`.
+- `backend/src/modules/applications/applicants.service.js`: HRD tidak bisa menerima pengajuan yang masuk sebelum siswanya dikembalikan (409 `PARTICIPATION_RETURNED`).
+- `backend/src/modules/auth/auth.service.js`: profil akun mahasiswa memuat `pklDikembalikan`.
+- `frontend/src/lib/navigation.js`, `frontend/src/router/index.js`: menu Cari lowongan disembunyikan dan halaman lowongan dialihkan ke Lamaran saya bila `pklDikembalikan`.
+- `frontend/src/views/mahasiswa/StudentApplicationsView.vue`: tombol Cari lowongan disembunyikan, keterangan "Tidak bisa melamar lagi" tampil, dan profil dimuat ulang saat ada lamaran yang pesertanya baru dikembalikan.
+- `frontend/src/lib/student-lock.js`: `PARTICIPATION_RETURNED` masuk `LOCK_ERRORS`, jadi dialog lamaran memuat ulang profil saat galat ini muncul.
+- `backend/tests/students.test.js`, `frontend/src/lib/navigation.test.js`: tes kunci lamaran, pengajuan kampus (NIM dan email), pengecualian ditarik instansi, penerimaan HRD, dan menu.
+- `docs/instruksi-alur-pengeerjaan.md` (bagian 7.3), `docs/api.md`: aturan dan kode galat baru.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 386 lulus, 0 gagal. `npx eslint src tests` bersih.
+- Frontend `npx vitest run`: 440 lulus, 0 gagal (sebelum tes navigasi tambahan; `navigation.test.js` sesudahnya 9 lulus). `npx eslint src` bersih.
+- Belum dicoba di browser.
+
+**Catatan:** akun mahasiswa tidak dinonaktifkan, supaya riwayat lamarannya tetap bisa dilihat. Peserta impor tanpa NISN/NIM dan email tidak bisa dikenali. Nama saja tidak dipakai untuk mencocokkan karena nama yang sama bisa milik siswa lain. Pengajuan lain siswa itu yang masih diseleksi tidak ditolak otomatis; HRD menolaknya sendiri.
+
+## 2026-11-12: Data demo dan seeder demo dikembalikan
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** permintaan pengguna: data demo ternyata masih dibutuhkan untuk demo dan uji alur, karena data asli tidak boleh dirusak, misalnya untuk mencoba mengembalikan satu peserta. Pengguna meminta data demo yang lengkap dibuat lagi. Entri sebelumnya ("Seeder hanya mengisi data awal; peserta demo dihapus dari database dev") dibatalkan.
+
+**Perubahan:**
+
+- `backend/prisma/seed-demo.js`, `backend/prisma/seed.js`, `backend/.env.example`, `README.md`: dikembalikan seperti commit 495f6ba. Seeder kembali membuat akun, divisi, jurusan, dan sekolah contoh di luar produksi, serta data demo lengkap bila `SEED_DEMO_DATA=true`.
+- Database dev (bukan isi repo):
+  - Dipulihkan dari cadangan sebelum penghapusan (`pg_restore --clean --single-transaction`). Sejak cadangan dibuat tidak ada perubahan lain, jadi tidak ada pekerjaan yang hilang. Keadaan sesudah penghapusan juga dicadangkan dulu.
+  - Hasilnya kembali 159 peserta (17 demo), 15 pengajuan, dan 111 berkas.
+- Berkas di `storage/`: 72 berkas yang terhapus dibuat ulang di path yang sama, lalu `size` dan `sha256` di tabel `files` diperbarui.
+  - 23 surat (17 balasan, 3 keterangan PKL, 2 perpanjangan, 1 pengembalian) dicetak ulang dari template dengan nomor, tanggal, data peserta, dan kop perusahaan yang sama.
+  - 49 dokumen contoh dibuat ulang seperti buatan seed demo ("Berkas contoh untuk …").
+
+**Verifikasi:**
+- Semua 111 baris `files` punya berkas di disk.
+- Contoh surat balasan dan pengembalian hasil cetak ulang diperiksa sebagai gambar.
+- Di aplikasi (superadmin contoh), saringan Balasan menampilkan 18 surat dan Lihat PDF membuka surat (HTTP 200, `application/pdf`).
+- `npx eslint prisma` bersih.
+
+**Catatan:** isi surat hasil cetak ulang mengikuti template dan data peserta saat ini. Untuk peserta yang diperpanjang, tanggal selesai di surat balasan diambil dari tanggal selesai sebelum perpanjangan pertama.
+
 ## 2026-11-12: Seeder hanya mengisi data awal; peserta demo dihapus dari database dev
 
 **Ruang lingkup:** backend | docs

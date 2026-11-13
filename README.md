@@ -7,7 +7,7 @@ Dokumen acuan ada di `docs/`: ruang lingkup dan fase di `instruksi-alur-pengeerj
 ## Setup
 
 1. Buat database, misalnya `createdb pkl_db`. Pengguna database perlu hak `CREATEDB`, karena `prisma migrate dev` dan test membuat database bantu.
-2. Salin `backend/.env.example` ke `backend/.env`, lalu isi minimal `DATABASE_URL`, `JWT_SECRET` dan `DATA_ENCRYPTION_KEY` (masing-masing 32 karakter acak atau lebih; kunci enkripsi jangan diganti setelah ada data karena nomor rekening tersimpan terenkripsi), dan `SEED_ADMIN_PASSWORD` (12 karakter atau lebih).
+2. Salin `backend/.env.example` ke `backend/.env`, lalu isi minimal `DATABASE_URL`, `JWT_SECRET` dan `DATA_ENCRYPTION_KEY` (masing-masing 32 karakter acak atau lebih; kunci enkripsi jangan diganti setelah ada data karena nomor rekening tersimpan terenkripsi), dan `SEED_ADMIN_PASSWORD` (12 karakter atau lebih). Isi `SEED_DEV_PASSWORD` jika ingin akun contoh hrd, divisi, dan sekolah.
 3. Salin `frontend/.env.example` ke `frontend/.env`.
 4. Pasang dependency, jalankan migration, dan isi data awal:
    ```bash
@@ -37,13 +37,31 @@ Alamatnya tetap, yaitu domain ngrok yang tertulis di skrip `online` pada `packag
 
 `APP_BASE_URL` dipakai untuk tautan di email dan alamat kembali Masuk dengan Google. Masuk dengan Google lewat ngrok hanya berjalan bila `<APP_BASE_URL>/api/v1/auth/google/callback` sudah didaftarkan di Authorized redirect URI pada Google Cloud Console. Selama `npm run online` berjalan, Masuk dengan Google dari localhost ikut kembali ke alamat ngrok.
 
-Tunnel membuka server pengembangan ke internet, termasuk tombol Ganti akun bila aktif. Bagikan alamatnya hanya ke orang yang perlu, dan matikan tunnel setelah selesai.
+Tunnel membuka server pengembangan ke internet, termasuk akun seed dan tombol Ganti akun. Bagikan alamatnya hanya ke orang yang perlu, dan matikan tunnel setelah selesai.
 
-`/` adalah beranda publik (lowongan, divisi, alur, ketentuan) tanpa login, dan `/lowongan/:id` detail satu lowongan. Setelah masuk, beranda aplikasi ada di `/beranda`. Divisi dan workshop berasal dari impor sheet PKL atau diisi HRD; kelak diisi dari data karyawan DBIS.
+`/` adalah beranda publik (lowongan, divisi, alur, ketentuan) tanpa login, dan `/lowongan/:id` detail satu lowongan. Setelah masuk, beranda aplikasi ada di `/beranda`. Deskripsi divisi dan kegiatan workshop yang tampil di beranda publik berasal dari seed, karena menu Referensi sudah dihapus; kelak divisi dan workshop diisi dari data karyawan DBIS.
 
-Seed hanya mengisi data awal: pengaturan dan akun admin (`SEED_ADMIN_EMAIL`, bawaan `admin@epkl.test`, kata sandi dari `SEED_ADMIN_PASSWORD`). Perusahaan DTECH dan BMI dibuat oleh migration, jadi jalankan `prisma migrate deploy` lebih dulu. Akun HRD, Divisi, dan instansi dibuat lewat aplikasi; peserta PKL berjalan bisa diimpor dari sheet dengan `backend/scripts/impor-sheet-pkl.js`. Sejak 2026-11-12 seeder tidak lagi membuat akun, divisi, sekolah, atau data demo contoh, karena sistem mulai memakai data asli.
+Akun hasil seed: `admin@epkl.test` (kata sandi dari `SEED_ADMIN_PASSWORD`). Di luar produksi juga `hrd@epkl.test` dan `divisi@epkl.test` (DTECH), `hrd-bmi@epkl.test` dan `divisi-bmi@epkl.test` (BMI), `sekolah@epkl.test`, dan `superadmin@epkl.test` (kata sandi dari `SEED_DEV_PASSWORD`). Akun Divisi BMI memakai divisi PRODUKSI BMI (nama di sheet PKL BMI; dibuat tanpa deskripsi bila belum diimpor). Seed butuh tabel `companies` dari migration, jadi jalankan `prisma migrate deploy` lebih dulu. Data demo (`SEED_DEMO_DATA=true`) diisi untuk DTECH dan BMI; data demo BMI berisi lima lowongan dibuka dan satu pengajuan menunggu review di divisi PRODUKSI, CDI, AV Moto, dan Marketing, dengan akun PIC contoh `cdi-bmi@epkl.test`, `avmoto-bmi@epkl.test`, dan `marketing-bmi@epkl.test`. Bagian DTECH dan BMI masing-masing dilewati bila perusahaannya sudah punya pengajuan kebutuhan.
 
-Dengan `ROLE_SWITCH_ENABLED=true` di `backend/.env`, akun yang ditandai `can_switch_role` mendapat tombol **Ganti akun** di bilah atas untuk berpindah ke akun Admin, HRD, Divisi, dan Sekolah yang aktif tanpa keluar dan masuk lagi. Setiap peralihan tercatat di audit log. Server menolak menyala bila flag ini aktif di production.
+Akun `superadmin@epkl.test` untuk demo dan uji manual. Dengan `ROLE_SWITCH_ENABLED=true` di `backend/.env`, setelah masuk muncul tombol **Ganti akun** di bilah atas, di sebelah menu pengguna. Tombol itu membuka daftar nama akun Admin, HRD, Divisi, dan Sekolah yang aktif, dikelompokkan per peran, dengan label DTECH atau BMI di akun HRD dan Divisi; memilih salah satunya memindahkan sesi tanpa keluar dan masuk lagi. Nama paling atas mengembalikan ke akun superadmin, dan selama memakai akun lain tombolnya berwarna biru info. Data yang tampil mengikuti akun yang dipakai, termasuk divisi atau sekolahnya, dan tindakan selama memakai akun lain tercatat atas nama akun tersebut. Setiap peralihan tercatat di audit log. Server menolak menyala bila flag ini aktif di production.
+
+### Data demo
+
+Untuk melihat setiap halaman dalam keadaan berisi, jalankan seed dengan `SEED_DEMO_DATA=true` (di `backend/.env` atau langsung di perintah) pada database yang belum punya pengajuan kebutuhan:
+
+```bash
+SEED_DEMO_DATA=true npm run prisma:seed --workspace=backend
+```
+
+Isinya dibuat lewat service aplikasi, jadi nomor dokumen, PDF surat, audit log, dan antrean email terbentuk seperti pemakaian biasa. Semua tanggal dihitung dari hari seed dijalankan:
+
+- 7 sekolah dengan MOU aktif, hampir habis, kedaluwarsa, arsip, dan draft; 4 proposal MOU di tahap berbeda; satu akun sekolah menunggu persetujuan HRD.
+- 11 pengajuan kebutuhan di semua status (draft sampai terpenuhi), termasuk penolakan "melebihi kuota bulanan".
+- 22 pelamar dari jalur sekolah dan siswa mandiri: pengajuan masuk, interview terjadwal, tidak hadir lalu ditolak, ditolak tanpa interview, dan diterima.
+- 15 peserta di semua status: Menunggu Data (satu dengan KK ditolak), Data Lengkap, Siap Mulai, Aktif (termasuk peserta di bawah umur dan yang selesai 10 hari lagi), Selesai, Mengundurkan Diri, dan Dikembalikan.
+- 6 sesi pembekalan (lewat dan mendatang), 4 perpanjangan (menunggu Divisi, menunggu HRD, disetujui, ditolak), surat semua jenis, pengingat H-14 dan MOU, serta 3 notifikasi gagal.
+
+Akun tambahan (kata sandi `SEED_DEV_PASSWORD`): Divisi `maintenance@epkl.test`, `qc@epkl.test`, `logistik@epkl.test`; Sekolah `hubin@smkn2sukamaju.test`, `kerjasama@polmancendana.test`. Di akhir, seed mencetak tautan form data diri dan tautan cek status untuk dicoba tanpa login. Seed yang dijalankan ulang melewati data demo bila pengajuan kebutuhan sudah ada.
 
 `DBIS_MODE` bawaan `mock`: semua panggilan DBIS hanya dicatat di `dbis_sync_logs` dan akun dianggap langsung aktif.
 
@@ -80,7 +98,7 @@ npm run docs:openapi --workspace=backend    # menulis docs/openapi.json
 
 ```
 backend/
-  prisma/              schema.prisma, migrations/, seed.js
+  prisma/              schema.prisma, migrations/, seed.js, seed-demo.js
   src/
     app.js, server.js, routes.js
     config/            env, prisma, logger, mail, zod, definisi settings

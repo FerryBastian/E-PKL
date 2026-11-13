@@ -64,6 +64,7 @@ describe('menu mahasiswa', () => {
   it('Cari lowongan tampil sebelum diterima dan hilang selama magang berjalan', () => {
     expect(names({ pklBerjalan: false })).toEqual(['lamaran-saya', 'lowongan-siswa', 'profil-mahasiswa']);
     expect(names({ pklBerjalan: true })).toEqual(['lamaran-saya', 'profil-mahasiswa']);
+    expect(names({ pklBerjalan: false, pklDikembalikan: true })).toEqual(['lamaran-saya', 'profil-mahasiswa']);
     expect(tabs({ pklBerjalan: true })).toEqual(['lamaran-saya', 'profil-mahasiswa']);
     expect(hasMoreMenu('mahasiswa', { pklBerjalan: true })).toBe(false);
   });

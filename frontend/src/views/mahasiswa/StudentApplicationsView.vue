@@ -34,7 +34,9 @@ async function load() {
   // Lamaran bisa diterima, ditolak, atau magang selesai saat mahasiswa sedang masuk; profil dimuat ulang supaya menu dan
   // kunci lowongan ikut berubah.
   const items = page.value.items;
-  if (items.some(isRunning) !== Boolean(auth.user?.pklBerjalan) || items.some(isPending) !== Boolean(auth.user?.lamaranAktif)) {
+  // Peserta yang baru dikembalikan juga memuat ulang profil, supaya kunci lamaran (pklDikembalikan) ikut terbaca.
+  const returned = items.some((item) => item.peserta?.status === 'dikembalikan') && !auth.user?.pklDikembalikan;
+  if (returned || items.some(isRunning) !== Boolean(auth.user?.pklBerjalan) || items.some(isPending) !== Boolean(auth.user?.lamaranAktif)) {
     auth.reloadProfile().catch(() => {});
   }
 }
@@ -88,7 +90,7 @@ async function download(item) {
     <PageIntro description="Status lamaran diperbarui di sini dan dikirim ke email Anda.">
       <!-- Slot bersyarat, supaya PageIntro tidak menyisakan baris aksi kosong selama magang berjalan. -->
       <template
-        v-if="!auth.user?.pklBerjalan && !auth.user?.lamaranAktif"
+        v-if="!auth.user?.pklBerjalan && !auth.user?.lamaranAktif && !auth.user?.pklDikembalikan"
         #default
       >
         <RouterLink
@@ -99,6 +101,13 @@ async function download(item) {
         </RouterLink>
       </template>
     </PageIntro>
+    <InlineAlert
+      v-if="auth.user?.pklDikembalikan"
+      tone="info"
+      title="Tidak bisa melamar lagi"
+    >
+      Magang Anda sebelumnya diakhiri dengan status Dikembalikan, jadi Anda tidak bisa melamar lowongan lagi. Riwayat lamaran tetap bisa dilihat di sini. Hubungi HRD bila ada pertanyaan.
+    </InlineAlert>
     <InlineAlert
       v-if="downloadError"
       tone="bahaya"

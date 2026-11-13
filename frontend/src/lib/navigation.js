@@ -37,7 +37,8 @@ export const menuItems = [
   // Mahasiswa yang melamar sendiri (2026-11-11).
   { to: { name: 'lamaran-saya' }, label: 'Lamaran saya', icon: DocumentAdd, roles: ['mahasiswa'] },
   // Disembunyikan selama magangnya berjalan (pklBerjalan dari profil): mahasiswa itu sudah bekerja di perusahaan.
-  { to: { name: 'lowongan-siswa' }, label: 'Cari lowongan', icon: Search, roles: ['mahasiswa'], hidden: (user) => Boolean(user?.pklBerjalan) },
+  // Juga untuk mahasiswa yang pernah dikembalikan dari magangnya (pklDikembalikan, 2026-11-13): ia tidak bisa melamar lagi.
+  { to: { name: 'lowongan-siswa' }, label: 'Cari lowongan', icon: Search, roles: ['mahasiswa'], hidden: (user) => Boolean(user?.pklBerjalan || user?.pklDikembalikan) },
   { to: { name: 'profil-mahasiswa' }, label: 'Profil', icon: UserProfile, roles: ['mahasiswa'] },
   { group: 'Rekrutmen', to: { name: 'kebutuhan' }, label: 'Kebutuhan PKL', icon: ListChecked, roles: ['admin', 'hrd', 'divisi'] },
   { group: 'Rekrutmen', to: { name: 'seleksi' }, label: 'Seleksi pelamar', icon: TaskApproved, roles: ['admin', 'hrd'] },

@@ -225,6 +225,93 @@ describe('lamaran mahasiswa', () => {
     expect((await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(second, surat))).status).toBe(201);
   });
 
+  // Permintaan pengguna 2026-11-13: siswa yang dikembalikan tidak bisa mendaftar lagi, instansinya tetap boleh.
+  it('setelah dikembalikan karena pelanggaran, mahasiswa itu tidak bisa melamar atau didaftarkan kampusnya lagi', async () => {
+    const ctx = await setup();
+    const mhs = await student(ctx);
+    const first = await ctx.quota('mahasiswa');
+    const second = await ctx.quota('mahasiswa');
+    const surat = await upload(mhs.user, 'surat_pengajuan');
+    await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(first, surat));
+    const applicant = await prisma.applicationStudent.findFirst();
+    await prisma.applicationStudent.update({ where: { id: applicant.id }, data: { status: 'interview' } });
+    await api().post(`/api/v1/application-students/${applicant.id}/accept`).set(auth(ctx.hrd.token))
+      .send({ divisionId: ctx.division.id, tanggalMasuk: addDays(T, 30), tanggalSelesai: addDays(T, 120) });
+    const participant = await prisma.participant.findFirst();
+    const ended = await api().post(`/api/v1/participants/${participant.id}/end`).set(auth(ctx.hrd.token))
+      .send({ status: 'dikembalikan', jenis: 'pelanggaran', kategori: 'kedisiplinan', alasan: 'Hasil nurturing.' });
+    expect(ended.status).toBe(200);
+
+    const me = (await api().get('/api/v1/auth/me').set(auth(mhs.token))).body.data;
+    expect(me).toMatchObject({ pklBerjalan: false, pklDikembalikan: true });
+    const blocked = await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(second, surat));
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.code).toBe('PARTICIPATION_RETURNED');
+    expect(blocked.body.message).toContain('Magang Anda di DTECH diakhiri dengan status Dikembalikan');
+
+    // Kampusnya tetap bisa mendaftarkan mahasiswa lain, tetapi tidak mahasiswa ini (NIM sama, atau email sama).
+    const kampusId = mhs.profile.schoolId;
+    const instansi = await loginAs('pemohon', { schoolId: kampusId });
+    const suratKampus = await upload(instansi.user, 'surat_pengajuan');
+    const submit = (students) => api().post('/api/v1/applications').set(auth(instansi.token)).send({
+      requestId: second, contactName: 'Bu Dosen', contactEmail: 'dosen@uji.test', contactPhone: '081200000000', suratFileId: suratKampus.id, students,
+    });
+    const row = (data) => ({ nama: 'Rina Mahasiswa', majorId: ctx.major.id, phone: '081200000001', ...data });
+    const byNim = await submit([row({ nisnNim: '2201001', email: 'rina.lain@uji.test' })]);
+    expect(byNim.status).toBe(400);
+    expect(byNim.body.error.details).toEqual([{ field: 'students.0.nisnNim', message: `Siswa ini pernah dikembalikan dari PKL (${participant.kodePeserta}) dan tidak bisa didaftarkan lagi.` }]);
+    const byEmail = await submit([row({ nisnNim: '9999999', email: mhs.user.email.toUpperCase() })]);
+    expect(byEmail.status).toBe(400);
+    expect((await submit([row({ nama: 'Budi Mahasiswa', nisnNim: '2201002', email: 'budi@uji.test' })])).status).toBe(201);
+  });
+
+  it('pengajuan yang masuk sebelum siswanya dikembalikan tidak bisa diterima HRD sesudahnya', async () => {
+    const ctx = await setup();
+    const quota = await ctx.quota('sekolah');
+    const other = await ctx.quota('sekolah');
+    const school = await createSchool();
+    const instansi = await loginAs('pemohon', { schoolId: school.id });
+    const surat = await upload(instansi.user, 'surat_pengajuan');
+    const submit = (requestId) => api().post('/api/v1/applications').set(auth(instansi.token)).send({
+      requestId, contactName: 'Bu Guru', contactEmail: 'guru@uji.test', contactPhone: '081200000000', suratFileId: surat.id,
+      students: [{ nama: 'Siswa SMK', majorId: ctx.major.id, nisnNim: '0012345678', email: 'siswa@uji.test', phone: '081200000001' }],
+    });
+    expect((await submit(quota)).status).toBe(201);
+    expect((await submit(other)).status).toBe(201);
+    const [first, pending] = await prisma.applicationStudent.findMany({ orderBy: { id: 'asc' } });
+    await prisma.applicationStudent.updateMany({ data: { status: 'interview' } });
+    const accept = (id) => api().post(`/api/v1/application-students/${id}/accept`).set(auth(ctx.hrd.token))
+      .send({ divisionId: ctx.division.id, tanggalMasuk: addDays(T, 30), tanggalSelesai: addDays(T, 120) });
+    expect((await accept(first.id)).status).toBe(200);
+    const participant = await prisma.participant.findFirst();
+    await api().post(`/api/v1/participants/${participant.id}/end`).set(auth(ctx.hrd.token))
+      .send({ status: 'dikembalikan', jenis: 'dikeluarkan', kategori: 'absensi', alasan: 'Tidak hadir berturut-turut.' });
+
+    const res = await accept(pending.id);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('PARTICIPATION_RETURNED');
+    expect(await prisma.participant.count()).toBe(1);
+  });
+
+  it('dikembalikan karena ditarik instansi tidak mengunci lamaran berikutnya', async () => {
+    const ctx = await setup();
+    const mhs = await student(ctx);
+    const first = await ctx.quota('mahasiswa');
+    const second = await ctx.quota('mahasiswa');
+    const surat = await upload(mhs.user, 'surat_pengajuan');
+    await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(first, surat));
+    const applicant = await prisma.applicationStudent.findFirst();
+    await prisma.applicationStudent.update({ where: { id: applicant.id }, data: { status: 'interview' } });
+    await api().post(`/api/v1/application-students/${applicant.id}/accept`).set(auth(ctx.hrd.token))
+      .send({ divisionId: ctx.division.id, tanggalMasuk: addDays(T, 30), tanggalSelesai: addDays(T, 120) });
+    const participant = await prisma.participant.findFirst();
+    await api().post(`/api/v1/participants/${participant.id}/end`).set(auth(ctx.hrd.token))
+      .send({ status: 'dikembalikan', jenis: 'ditarik_instansi', alasan: 'Ditarik kampus untuk ujian.' });
+
+    expect((await api().get('/api/v1/auth/me').set(auth(mhs.token))).body.data.pklDikembalikan).toBe(false);
+    expect((await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(second, surat))).status).toBe(201);
+  });
+
   it('lamaran mandiri yang diterima tampil di akun kampusnya beserta surat pengantar, tanpa CV; kampus lain tidak', async () => {
     const ctx = await setup();
     const mhs = await student(ctx);

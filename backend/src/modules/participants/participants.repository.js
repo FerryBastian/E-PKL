@@ -1,4 +1,5 @@
 import { prisma } from '../../config/prisma.js';
+import { runWithCompany } from '../../utils/company-context.js';
 import { fromDateString, toDateString } from '../../utils/dates.js';
 
 const DATE_FIELDS = ['tanggalMasuk', 'tanggalSelesai', 'tanggalLahir'];
@@ -133,3 +134,52 @@ export const findRoutineEnding = (from, to) => prisma.participant.findMany({
   },
   orderBy: { tanggalSelesai: 'asc' },
 });
+
+// Siswa yang PKL-nya diakhiri Dikembalikan karena pelanggaran atau dikeluarkan tidak bisa didaftarkan atau melamar lagi,
+// di perusahaan mana pun; instansinya tetap boleh mendaftarkan siswa lain (permintaan pengguna 2026-11-13). Ditarik
+// instansi tidak dihitung karena bukan keputusan atas kesalahan siswa. Jenisnya hanya tercatat di audit log status;
+// pengembalian tanpa jenis di log ikut dihitung.
+// Siswa dikenali dari akun mahasiswanya (`userId`), NISN/NIM di instansi yang sama, atau email. Peserta impor tanpa
+// NISN/NIM dan email tidak bisa dikenali.
+export async function findBlockingReturns({ userId = null, schoolId = null, students = [] }) {
+  const or = [];
+  if (userId) or.push({ applicant: { application: { submittedByUserId: userId, source: 'siswa' } } });
+  for (const s of students) {
+    if (s.nisnNim && schoolId) or.push({ schoolId, nisnNim: s.nisnNim }, { schoolId, applicant: { nisnNim: s.nisnNim } });
+    if (s.email) or.push({ email: { equals: s.email, mode: 'insensitive' } }, { applicant: { email: { equals: s.email, mode: 'insensitive' } } });
+  }
+  if (!or.length) return [];
+  return runWithCompany(null, async () => {
+    const rows = await prisma.participant.findMany({
+      where: { status: 'dikembalikan', deletedAt: null, OR: or },
+      select: {
+        id: true, kodePeserta: true, schoolId: true, nisnNim: true, email: true,
+        applicant: { select: { nisnNim: true, email: true, application: { select: { submittedByUserId: true, source: true } } } },
+        company: { select: { nama: true, namaSingkat: true } },
+      },
+    });
+    if (!rows.length) return [];
+    const logs = await prisma.auditLog.findMany({
+      where: { entity: 'participants', action: 'status', entityId: { in: rows.map((r) => r.id) } },
+      orderBy: { createdAt: 'desc' }, select: { entityId: true, newValue: true },
+    });
+    return rows.filter((r) => logs.find((l) => l.entityId === r.id && l.newValue?.status === 'dikembalikan')?.newValue?.jenis !== 'ditarik_instansi');
+  });
+}
+
+// Baris dari findBlockingReturns yang cocok dengan satu siswa di form pendaftaran.
+export const returnMatches = (row, student, schoolId) => {
+  const same = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
+  return (row.schoolId === schoolId && (row.nisnNim === student.nisnNim || row.applicant?.nisnNim === student.nisnNim))
+    || same(row.email, student.email) || same(row.applicant?.email, student.email);
+};
+
+// Akun mahasiswa yang pernah dikembalikan: dicek dari akun, NIM di kampus profilnya, dan email akun.
+export async function findBlockingReturnForStudent(userId, db = prisma) {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { email: true, studentProfile: { select: { nim: true, schoolId: true } } } });
+  if (!user) return null;
+  const [row] = await findBlockingReturns({
+    userId, schoolId: user.studentProfile?.schoolId ?? null, students: [{ nisnNim: user.studentProfile?.nim, email: user.email }],
+  });
+  return row ?? null;
+}

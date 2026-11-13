@@ -6,6 +6,7 @@ import * as audit from '../audit/audit.service.js';
 import { certificateForStudent } from '../evaluations/evaluations.service.js';
 import * as files from '../files/files.service.js';
 import { resolveSchool } from '../institutions/institutions.service.js';
+import { findBlockingReturnForStudent } from '../participants/participants.repository.js';
 import { hasActiveMou } from '../schools/mou.service.js';
 import { PENDING_APPLICANT, findPendingApplication, findRunningInternship, toPendingApplication } from '../users/users.repository.js';
 import { runWithCompany } from '../../utils/company-context.js';
@@ -109,6 +110,12 @@ const pendingError = (pending) => new AppError(
   409, 'APPLICATION_PENDING',
 );
 
+// Mahasiswa yang pernah dikembalikan tidak bisa melamar lagi, akunnya tetap aktif untuk melihat riwayat (2026-11-13).
+const returnedError = (row) => new AppError(
+  `Magang Anda di ${row.company.namaSingkat ?? row.company.nama} diakhiri dengan status Dikembalikan, jadi Anda tidak bisa melamar lowongan lagi. Hubungi HRD bila ada pertanyaan.`,
+  409, 'PARTICIPATION_RETURNED',
+);
+
 // Lamaran mahasiswa ke satu kuota: profil lengkap, surat pengantar kampus, jenis magang, dan periode yang diinginkan.
 // Validasi kuota sama dengan pengajuan instansi, ditambah sasaran kuota harus mahasiswa atau semua.
 export async function apply(user, body) {
@@ -122,6 +129,8 @@ export async function apply(user, body) {
     const perusahaan = running.company.namaSingkat ?? running.company.nama;
     throw new AppError(`Anda sedang magang di ${perusahaan}. Lowongan lain bisa dilamar setelah magang Anda selesai.`, 409, 'INTERNSHIP_RUNNING');
   }
+  const returned = await findBlockingReturnForStudent(user.id);
+  if (returned) throw returnedError(returned);
   const pending = toPendingApplication(await findPendingApplication(user.id));
   if (pending) throw pendingError(pending);
   const details = [

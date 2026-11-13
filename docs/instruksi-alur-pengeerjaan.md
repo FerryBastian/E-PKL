@@ -372,6 +372,7 @@ Status yang dilihat pemohon: jika belum `diterima`, tampilkan status pengajuan. 
 - Jurusan siswa harus termasuk dalam `placement_request_majors` kuota tersebut.
 - Email wajib valid. Email akun instansi terverifikasi lewat Google atau tautan kata sandi. Untuk siswa, email dianggap terverifikasi ketika tautan data diri dibuka dan form dikirim (`email_verified_at`) **[ASUMSI]**.
 - Satu siswa (kombinasi NISN/NIM + email) tidak boleh punya dua pengajuan aktif pada kuota yang sama.
+- Siswa yang PKL-nya diakhiri `dikembalikan` karena pelanggaran atau dikeluarkan tidak bisa didaftarkan atau melamar lagi, di perusahaan mana pun; instansinya tetap boleh mendaftarkan siswa lain dan akun mahasiswanya tetap aktif untuk melihat riwayat (permintaan pengguna 2026-11-13). Dikembalikan karena ditarik instansi tidak mengunci. Siswa dikenali dari akun mahasiswanya, NISN/NIM di instansi yang sama, atau email (tanpa membedakan huruf besar); jenisnya dibaca dari audit log status. Pengajuan instansi ditolak per baris siswa (400, field `students.N.nisnNim`), lamaran mahasiswa ditolak 409 `PARTICIPATION_RETURNED`, dan pengajuan yang masuk sebelum siswanya dikembalikan tidak bisa diterima HRD (409 `PARTICIPATION_RETURNED`). Peserta impor tanpa NISN/NIM dan email tidak bisa dikenali.
 - Setelah pengajuan dibuat: buat nomor registrasi dan kirim bukti penerimaan ke email.
 
 ### 7.4 Rekening

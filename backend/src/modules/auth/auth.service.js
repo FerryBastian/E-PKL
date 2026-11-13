@@ -7,6 +7,7 @@ import { AppError } from '../../utils/app-error.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
 import * as audit from '../audit/audit.service.js';
 import * as notifications from '../notifications/notifications.service.js';
+import { findBlockingReturnForStudent } from '../participants/participants.repository.js';
 import * as settings from '../references/settings.service.js';
 import * as users from '../users/users.repository.js';
 import * as companies from '../companies/companies.service.js';
@@ -41,6 +42,8 @@ async function profileFor(userId, actor, db) {
   // Mahasiswa yang magangnya sedang berjalan tidak melihat menu Cari lowongan.
   if (profile.role === 'mahasiswa') {
     extra.pklBerjalan = Boolean(await users.findRunningInternship(profile.id, db));
+    // Mahasiswa yang pernah dikembalikan dari magangnya tidak bisa melamar lagi (2026-11-13).
+    extra.pklDikembalikan = Boolean(await findBlockingReturnForStudent(profile.id, db));
     // Lamaran yang masih diseleksi mengunci tombol Lamar di lowongan lain.
     extra.lamaranAktif = users.toPendingApplication(await users.findPendingApplication(profile.id, db));
   }
