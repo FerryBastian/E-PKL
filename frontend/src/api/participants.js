@@ -16,7 +16,8 @@ export function uploadDocument(id, type, file) {
 // Surat pernyataan terisi data peserta tersimpan, untuk dicetakkan HRD.
 export const downloadStatement = async (id, kodePeserta) => saveBlob(await apiBlob(`/participants/${id}/surat-pernyataan`), `Surat-pernyataan-${kodePeserta}.pdf`);
 export const markDataComplete = (id) => api(`/participants/${id}/data-complete`, { method: 'POST' });
-export const resendDataLink = (id) => apiWithMessage(`/participants/${id}/data-link`, { method: 'POST' });
+// Tautan form data diri ke email dan/atau WhatsApp peserta: { url, email, whatsapp } (2026-11-13).
+export const requestDataLink = (id) => apiWithMessage(`/participants/${id}/data-link`, { method: 'POST' });
 export const participantHistory = (id) => apiList(withQuery('/audit-logs', { entity: 'participants', entityId: id, limit: 50, sort: '-createdAt' }));
 export const endParticipation = (id, body) => api(`/participants/${id}/end`, { method: 'POST', body });
 // Master Data per angkatan (tanggal masuk); isi tiap angkatan diambil dengan listParticipants({ tanggalMasuk }).

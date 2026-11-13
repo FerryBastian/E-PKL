@@ -25,6 +25,8 @@ const page = ref({ state: 'loading', data: null, message: '' });
 const form = reactive({
   tempatLahir: '', tanggalLahir: '', alamat: '', phone: '', phoneWali: '', bankName: null, noRekening: '', namaPemilikRekening: '', hubunganPemilik: '', persetujuanWali: false,
   namaOrangTua: '', pekerjaanOrangTua: '', butuhUangSaku: '', alasanUangSaku: '',
+  // Opsional sejak 2026-11-13; NIK kosong berarti tidak diubah (yang tersimpan hanya ditampilkan tersamar).
+  nik: '', nisnNim: '',
 });
 const documents = reactive({});
 
@@ -34,6 +36,7 @@ onMounted(async () => {
     // Identitas di kepala halaman mengikuti perusahaan tempat siswa PKL (docs/multi-perusahaan.md); temanya tetap bawaan.
     company.use(data.company?.kode ?? null);
     for (const key of Object.keys(form)) if (data.data[key]) form[key] = data.data[key];
+    form.nisnNim = data.nisnNim ?? '';
     page.value = { state: 'ready', data, message: '' };
   } catch (error) {
     page.value = { state: 'error', data: null, message: error.status ? error.message : 'Formulir tidak dapat dimuat. Periksa koneksi lalu muat ulang halaman.' };
@@ -50,6 +53,9 @@ const isMinor = computed(() => {
 });
 const bankOptions = computed(() => page.value.data?.banks.map((b) => ({ value: b, label: b })) ?? []);
 const savedAccount = computed(() => page.value.data?.data.noRekeningTersimpan);
+const savedNik = computed(() => page.value.data?.data.nikTersimpan);
+// Peserta yang PKL-nya sudah berjalan memperbarui datanya (2026-11-13): isian lama sudah terisi dan boleh dibetulkan.
+const updating = computed(() => page.value.data?.mode === 'pembaruan');
 // Surat pernyataan (review klien butir 7) punya bagiannya sendiri: isian, unduh PDF terisi, lalu unggah scan.
 const statementDoc = computed(() => page.value.data?.documents.find((d) => d.type === 'surat_pernyataan'));
 const otherDocs = computed(() => page.value.data?.documents.filter((d) => d.type !== 'surat_pernyataan') ?? []);
@@ -88,7 +94,7 @@ function goToSection(id) {
 }
 
 const ids = {
-  tempatLahir: 'd-tempat', tanggalLahir: 'd-tanggal', alamat: 'd-alamat', phone: 'd-hp', phoneWali: 'd-wali', bankName: 'd-bank', noRekening: 'd-rekening',
+  nisnNim: 'd-nisn', nik: 'd-nik', tempatLahir: 'd-tempat', tanggalLahir: 'd-tanggal', alamat: 'd-alamat', phone: 'd-hp', phoneWali: 'd-wali', bankName: 'd-bank', noRekening: 'd-rekening',
   namaPemilikRekening: 'd-pemilik', hubunganPemilik: 'd-hubungan-sendiri', persetujuanWali: 'd-persetujuan',
   namaOrangTua: 'd-ortu', pekerjaanOrangTua: 'd-pekerjaan', butuhUangSaku: 'd-uangsaku-ya', alasanUangSaku: 'd-alasan',
 };
@@ -201,7 +207,16 @@ async function submit() {
         </p>
       </section>
 
-      <p class="max-w-prose text-base text-teks-lembut">
+      <p
+        v-if="updating"
+        class="max-w-prose text-base text-teks-lembut"
+      >
+        Data yang sudah tercatat di HRD sudah terisi di formulir ini. Lengkapi yang masih kosong, betulkan yang salah, lalu tekan Kirim data diri di bagian bawah. Formulir hanya bisa dikirim satu kali.
+      </p>
+      <p
+        v-else
+        class="max-w-prose text-base text-teks-lembut"
+      >
         Isi semua bagian lalu tekan Kirim data diri di bagian bawah. Formulir hanya bisa dikirim satu kali; siapkan foto atau PDF kartu pelajar dan Kartu Keluarga sebelum mulai.
       </p>
 
@@ -220,6 +235,40 @@ async function submit() {
         <h2 class="text-lg font-semibold">
           Identitas
         </h2>
+        <BaseField
+          :id="ids.nisnNim"
+          v-slot="field"
+          label="NISN atau NIM"
+          hint="NISN untuk siswa SMK/SMA, NIM untuk mahasiswa."
+          optional
+          :error="errors.nisnNim"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.nisnNim"
+            autocomplete="off"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <BaseField
+          :id="ids.nik"
+          v-slot="field"
+          label="NIK"
+          :hint="savedNik ? `NIK tersimpan: ${savedNik}. Kosongkan bila tidak berubah.` : '16 angka sesuai KTP atau Kartu Keluarga.'"
+          optional
+          :error="errors.nik"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.nik"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="16"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
         <BaseField
           :id="ids.tempatLahir"
           v-slot="field"
@@ -273,9 +322,18 @@ async function submit() {
         <h2 class="text-lg font-semibold">
           Kontak
         </h2>
-        <p class="text-base text-teks">
+        <p
+          v-if="page.data.email"
+          class="text-base text-teks"
+        >
           Email: <span class="break-all">{{ page.data.email }}</span>
           <span class="block text-sm text-teks-lembut">Email ini dipakai untuk akun DBIS. Hubungi HRD jika perlu diganti.</span>
+        </p>
+        <p
+          v-else
+          class="text-base text-teks-lembut"
+        >
+          Belum ada email yang tercatat. Hubungi HRD bila ingin menambahkannya.
         </p>
         <BaseField
           :id="ids.phone"

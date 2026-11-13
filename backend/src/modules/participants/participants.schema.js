@@ -111,6 +111,9 @@ export const dataFormBody = z.object({
   namaPemilikRekening: z.string().trim().min(1).max(120),
   hubunganPemilik: z.enum(['sendiri', 'orang_tua'], { error: 'Pilih pemilik rekening: sendiri atau orang tua.' }),
   persetujuanWali: z.enum(['true', 'false', '']).optional().transform((v) => v === 'true'),
+  // Opsional sejak 2026-11-13: kosong berarti tidak diubah (NIK tersimpan hanya ditampilkan tersamar).
+  nik: z.union([z.literal(''), z.string().trim().regex(/^\d{16}$/, { message: 'NIK berisi 16 angka.' })]).optional(),
+  nisnNim: z.union([z.literal(''), z.string().trim().regex(/^[0-9A-Za-z.-]{4,30}$/, { message: 'NISN/NIM berisi 4 sampai 30 huruf atau angka.' })]).optional(),
   ...statementFields,
 });
 

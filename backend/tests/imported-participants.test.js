@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { env } from '../src/config/env.js';
 import { prisma } from '../src/config/prisma.js';
 import { addDays, today } from '../src/utils/dates.js';
 import { encrypt } from '../src/utils/crypto.js';
@@ -131,5 +132,60 @@ describe('peserta hasil impor spreadsheet', () => {
     expect(json.body.data.map((r) => r.nama)).toContain('Budi Impor');
     const xlsx = await api().get(`/api/v1/participants/export?periode=${year}`).set(auth(ctx.hrd.token));
     expect(xlsx.status).toBe(200);
+  });
+});
+
+// Minta lengkapi data (2026-11-13): tautan form data diri untuk peserta yang PKL-nya sudah berjalan.
+describe('minta lengkapi data diri peserta impor', () => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+  const whatsappBefore = { ...env.whatsapp };
+  afterEach(() => Object.assign(env.whatsapp, whatsappBefore));
+  const running = { tanggalMasuk: d(addDays(T, -10)), tanggalSelesai: d(addDays(T, 60)), status: 'aktif' };
+  const request = (ctx, id) => api().post(`/api/v1/participants/${id}/data-link`).set(auth(ctx.hrd.token));
+
+  it('peserta yang hanya punya nomor HP menerima tautan lewat WhatsApp, dengan daftar isian yang masih kosong', async () => {
+    Object.assign(env.whatsapp, { baseUrl: 'http://gowa.test' });
+    const ctx = await setup();
+    const p = await ctx.imported({ kodePeserta: 'PKL-2099-0001', phone: '81200000000', ...running });
+    const res = await request(ctx, p.id);
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe('Tautan data diri dikirim ke WhatsApp peserta.');
+    expect(res.body.data).toMatchObject({ email: null, whatsapp: '6281200000000', url: expect.stringContaining('/data-diri/') });
+    const rows = await prisma.notificationOutbox.findMany();
+    expect(rows.map((r) => [r.channel, r.recipient])).toEqual([['whatsapp', '6281200000000']]);
+    expect(rows[0].body).toContain('Yang masih kosong: NISN/NIM, tempat lahir, tanggal lahir, alamat');
+    expect(await prisma.auditLog.count({ where: { entityId: p.id, action: 'minta_data_diri' } })).toBe(1);
+  });
+
+  it('peserta tanpa email dan nomor HP: tidak ada pesan, HRD menerima tautan untuk disalin; PKL yang berakhir ditolak', async () => {
+    const ctx = await setup();
+    const p = await ctx.imported({ kodePeserta: 'PKL-2099-0002', phone: null, ...running });
+    const res = await request(ctx, p.id);
+    expect(res.body.message).toBe('Peserta belum punya email atau nomor HP. Salin tautannya lalu teruskan sendiri.');
+    expect(res.body.data).toMatchObject({ email: null, whatsapp: null });
+    expect(await prisma.notificationOutbox.count()).toBe(0);
+    const done = await ctx.imported({ kodePeserta: 'PKL-2099-0003', ...running, status: 'selesai' });
+    expect((await request(ctx, done.id)).status).toBe(409);
+  });
+
+  it('form pembaruan: isian lama tampil (NIK tersamar), NIK dan NISN bisa dilengkapi, status tetap Aktif', async () => {
+    const ctx = await setup();
+    const p = await ctx.imported({ kodePeserta: 'PKL-2099-0004', ...running });
+    const token = (await request(ctx, p.id)).body.data.url.split('/data-diri/')[1];
+    const form = await api().get(`/api/v1/public/participant-form/${token}`);
+    expect(form.body.data).toMatchObject({ mode: 'pembaruan', nisnNim: null, data: { nikTersimpan: '•••• 0001', phone: '081200000000' } });
+    let req = api().post(`/api/v1/public/participant-form/${token}`);
+    const fields = {
+      tempatLahir: 'Magelang', tanggalLahir: '2008-05-01', alamat: 'Jl. Kenanga 3, Magelang', phone: '081200000000', phoneWali: '081211112222',
+      bankName: 'Bank Rakyat Indonesia (BRI)', noRekening: '123456789012', namaPemilikRekening: 'Budi Impor Santoso', hubunganPemilik: 'sendiri', persetujuanWali: 'true',
+      namaOrangTua: 'Joko Santoso', pekerjaanOrangTua: 'Petani', butuhUangSaku: 'tidak', alasanUangSaku: '', nik: '', nisnNim: '0081234567',
+    };
+    for (const [k, v] of Object.entries(fields)) req = req.field(k, v);
+    for (const type of ['kartu_pelajar', 'kk']) req = req.attach(type, png, `${type}.png`);
+    expect((await req).status).toBe(200);
+    const saved = await api().get(`/api/v1/participants/${p.id}`).set(auth(ctx.hrd.token));
+    expect(saved.body.data).toMatchObject({ status: 'aktif', nisnNim: '0081234567', nik: '3201010101010001', alamat: 'Jl. Kenanga 3, Magelang' });
+    // Surat pernyataan kertas sudah tercatat di sheet, jadi tautan langsung terpakai.
+    expect((await api().get(`/api/v1/public/participant-form/${token}`)).status).toBe(404);
   });
 });

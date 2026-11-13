@@ -30,6 +30,44 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-13: Minta lengkapi data diri lewat WhatsApp atau email, termasuk untuk peserta yang sudah berjalan
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: banyak peserta, terutama hasil impor sheet, yang data dirinya belum lengkap. HRD ingin satu tombol yang mengirim tautan pembaruan data diri ke WhatsApp atau email peserta. Keputusan pengguna: isian lama boleh diubah peserta, kirim massal ditunda, dan satu tombol untuk semua status yang masih berjalan.
+
+**Perubahan:**
+
+- `backend/src/modules/participants/participants.service.js`:
+  - `sendDataLink` mengirim ke email (WhatsApp ikut), atau langsung ke WhatsApp bila hanya ada nomor HP, lalu mengembalikan `{ url, email, whatsapp }`.
+  - `requestDataLink` menggantikan `resendDataLink` untuk status Menunggu Data sampai Aktif, dan tercatat di audit `minta_data_diri`.
+  - Form data diri terbuka untuk status itu juga, dengan `mode` `pembaruan`.
+  - Form kini menerima NIK (tersimpan terenkripsi; kosong berarti tidak diubah) dan NISN/NIM.
+  - Surat pernyataan kertas yang tercatat di sheet tidak lagi membuat tautan tetap berlaku.
+- `participants.controller.js`, `participants.routes.js`, `participants.schema.js`: pesan hasil menyebut tujuan kiriman; isian `nik` dan `nisnNim` opsional.
+- `backend/src/modules/notifications/templates/pembaruan-data-diri.txt` (baru): menyebut isian yang masih kosong.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`, `frontend/src/api/participants.js`: tombol Minta lengkapi data, dan dialog Tautan data diri berisi tujuan kiriman serta tombol Salin tautan.
+- `frontend/src/views/public/DataFormView.vue`:
+  - Kalimat pembuka untuk mode pembaruan.
+  - Isian NISN atau NIM dan NIK.
+  - Keterangan bila belum ada email.
+- Tes:
+  - `backend/tests/imported-participants.test.js` (3 tes baru: WhatsApp saja, tanpa kontak dan PKL berakhir, form pembaruan).
+  - `participants.test.js` (setelah Data Lengkap kini mode pembaruan).
+  - `notification-templates.test.js`.
+  - `frontend/src/views/public/DataFormView.test.js` (baru).
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/api.md`, `docs/DESIGN.md`, `docs/openapi.json`.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 404 lulus, 0 gagal. `npx eslint src tests` bersih.
+- Frontend `npx vitest run`: 447 lulus, 0 gagal. `npx eslint src` bersih.
+- Belum dicoba di browser, dan belum ada pesan WhatsApp sungguhan yang dikirim.
+
+**Catatan:**
+- Di database dev, dari 141 peserta impor yang masih berjalan, 56 punya nomor HP, 14 punya email, dan 85 tanpa kontak sama sekali. Untuk yang tanpa kontak, HRD memakai Salin tautan.
+- Belum ada pemberitahuan ke HRD saat peserta mengirim pembaruan, sama seperti pengisian pertama; perubahannya terlihat di Riwayat perubahan.
+- Kirim massal ditunda sesuai keputusan pengguna.
+
 ## 2026-11-13: Akun instansi perlu persetujuan untuk bergabung; sekolah dan jurusan bersama hanya diubah superadmin
 
 **Ruang lingkup:** backend | frontend | docs

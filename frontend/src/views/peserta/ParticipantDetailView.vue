@@ -92,7 +92,34 @@ const files = useFilePreviewStore();
 const verify = (type) => run(`verify-${type}`, () => participantsApi.verifyDocument(id.value, type, { status: 'terverifikasi' }), `${documentLabels[type]} diverifikasi.`);
 const complete = () => run('complete', () => participantsApi.markDataComplete(id.value), 'Status peserta menjadi Data Lengkap.');
 const toggleDbis = () => run('dbis', () => setDbisActivation(id.value, p.value.dbisStatus === 'aktif' ? 'belum' : 'aktif'), 'Status akun DBIS disimpan.');
-const resendLink = () => run('link', async () => { await participantsApi.resendDataLink(id.value); return null; }, 'Tautan data diri baru dikirim ke email peserta.');
+// Minta lengkapi data (2026-11-13): tautan form data diri dikirim ke WhatsApp dan/atau email peserta, dan HRD bisa
+// menyalinnya, terutama untuk peserta impor tanpa kontak. Hasilnya ditampilkan di dialog, bukan toast.
+const linkResult = ref(null);
+const linkDialog = ref(false);
+async function requestLink() {
+  actionError.value = '';
+  busy.value = 'link';
+  try {
+    const { data, message } = await participantsApi.requestDataLink(id.value);
+    linkResult.value = { ...data, message };
+    linkDialog.value = true;
+    participantsApi.participantHistory(id.value).then((h) => { page.value.history = h.items; }).catch(() => {});
+  } catch (error) {
+    actionError.value = error.message;
+  } finally {
+    busy.value = '';
+  }
+}
+const copyError = ref('');
+async function copyLink() {
+  copyError.value = '';
+  try {
+    await navigator.clipboard.writeText(linkResult.value.url);
+    toast.success('Tautan disalin.');
+  } catch {
+    copyError.value = 'Tautan tidak bisa disalin otomatis. Pilih teksnya lalu salin manual.';
+  }
+}
 // Surat pernyataan terisi untuk dicetakkan, mis. bagi peserta yang belum mengisi lewat tautan (review klien butir 7).
 const downloadStatement = () => run('statement', async () => { await participantsApi.downloadStatement(id.value, p.value.kodePeserta); return null; }, 'Surat pernyataan diunduh.');
 
@@ -397,7 +424,7 @@ async function saveEnd() {
             v-if="p.importedAt"
             class="text-sm text-teks-lembut"
           >
-            Diimpor dari spreadsheet PKL, {{ formatDate(p.importedAt) }}. Isian kosong dilengkapi lewat Ubah data diri.
+            Diimpor dari spreadsheet PKL, {{ formatDate(p.importedAt) }}. Isian kosong dilengkapi lewat Ubah data diri, atau minta peserta melengkapinya lewat Minta lengkapi data.
           </p>
         </div>
         <div class="rounded-lg border border-garis bg-permukaan px-4 py-3 xl:w-[34rem] xl:shrink-0">
@@ -454,9 +481,9 @@ async function saveEnd() {
                 variant="secondary"
                 :loading="busy === 'link'"
                 loading-text="Mengirim…"
-                @click="resendLink"
+                @click="requestLink"
               >
-                Kirim tautan data diri baru
+                Minta lengkapi data
               </BaseButton>
             </div>
           </section>
@@ -469,14 +496,27 @@ async function saveEnd() {
               <h3 class="text-lg font-semibold">
                 Data diri dan rekening
               </h3>
-              <BaseButton
-                ref="dataButton"
-                variant="secondary"
-                compact
-                @click="dataDialog = true"
-              >
-                Ubah data diri
-              </BaseButton>
+              <div class="flex flex-wrap gap-2">
+                <!-- Peserta Menunggu Data punya tombol yang sama di kartu Lengkapi data peserta. -->
+                <BaseButton
+                  v-if="ongoing && p.status !== 'menunggu_data'"
+                  variant="text"
+                  compact
+                  :loading="busy === 'link'"
+                  loading-text="Mengirim…"
+                  @click="requestLink"
+                >
+                  Minta lengkapi data
+                </BaseButton>
+                <BaseButton
+                  ref="dataButton"
+                  variant="secondary"
+                  compact
+                  @click="dataDialog = true"
+                >
+                  Ubah data diri
+                </BaseButton>
+              </div>
             </div>
             <dl class="grid gap-x-5 gap-y-1.5 text-base @sm:grid-cols-[9rem_1fr]">
               <dt class="text-sm text-teks-lembut sm:pt-0.5">
@@ -1036,6 +1076,72 @@ async function saveEnd() {
         </div>
       </div>
     </template>
+
+    <BaseDialog
+      v-model:open="linkDialog"
+      title="Tautan data diri"
+    >
+      <div
+        v-if="linkResult"
+        class="flex flex-col gap-4"
+      >
+        <InlineAlert :tone="linkResult.email || linkResult.whatsapp ? 'sukses' : 'warn'">
+          {{ linkResult.message }}
+        </InlineAlert>
+        <dl
+          v-if="linkResult.email || linkResult.whatsapp"
+          class="grid gap-x-4 gap-y-1 text-base sm:grid-cols-[7rem_1fr]"
+        >
+          <template v-if="linkResult.whatsapp">
+            <dt class="text-sm text-teks-lembut sm:pt-0.5">
+              WhatsApp
+            </dt>
+            <dd class="font-mono">
+              +{{ linkResult.whatsapp }}
+            </dd>
+          </template>
+          <template v-if="linkResult.email">
+            <dt class="text-sm text-teks-lembut sm:pt-0.5">
+              Email
+            </dt>
+            <dd class="break-all">
+              {{ linkResult.email }}
+            </dd>
+          </template>
+        </dl>
+        <div class="flex flex-col gap-2">
+          <label
+            for="tautan-data-diri"
+            class="text-sm font-medium text-teks"
+          >Tautan untuk diteruskan sendiri</label>
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <input
+              id="tautan-data-diri"
+              :value="linkResult.url"
+              readonly
+              class="min-h-11 w-full min-w-0 rounded-md border border-garis bg-permukaan-2 px-3 font-mono text-sm text-teks"
+              @focus="$event.target.select()"
+            >
+            <BaseButton
+              variant="secondary"
+              @click="copyLink"
+            >
+              Salin tautan
+            </BaseButton>
+          </div>
+          <p
+            v-if="copyError"
+            class="text-sm text-bahaya"
+            role="alert"
+          >
+            {{ copyError }}
+          </p>
+          <p class="text-sm text-teks-lembut">
+            Tautan sebelumnya tidak berlaku lagi. Tautan ini hanya untuk satu kali pengiriman, jadi teruskan hanya ke peserta yang bersangkutan.
+          </p>
+        </div>
+      </div>
+    </BaseDialog>
 
     <BaseDialog
       v-model:open="uploadDialog"

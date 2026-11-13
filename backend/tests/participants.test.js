@@ -192,7 +192,11 @@ describe('Master Data dan verifikasi HRD', () => {
     const done = await api().post(`/api/v1/participants/${id}/data-complete`).set(auth(ctx.hrd.token));
     expect(done.body.data.status).toBe('data_lengkap');
     expect(await prisma.notificationOutbox.count({ where: { subject: { startsWith: 'Data peserta PKL' } } })).toBe(1);
-    expect((await api().post(`/api/v1/participants/${id}/data-link`).set(auth(ctx.hrd.token))).status).toBe(409);
+    // Sejak 2026-11-13 data diri tetap bisa diminta setelah Data Lengkap (mode pembaruan); statusnya tidak berubah.
+    const update = await api().post(`/api/v1/participants/${id}/data-link`).set(auth(ctx.hrd.token));
+    expect(update.status).toBe(200);
+    const token = update.body.data.url.match(/\/data-diri\/([\w-]+)/)[1];
+    expect((await api().get(`/api/v1/public/participant-form/${token}`)).body.data.mode).toBe('pembaruan');
   });
 
   it('dokumen ditolak: tautan baru, form menampilkan catatan, unggah ulang wajib', async () => {

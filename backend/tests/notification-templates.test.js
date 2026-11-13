@@ -16,7 +16,7 @@ const INTERNAL = [
   'uji-coba', 'uji-coba-whatsapp',
 ];
 // Setiap isian diberi teks contoh "<nama isian>"; isian opsional dicoba juga dalam keadaan kosong.
-const OPTIONAL = ['catatanMou', 'catatan', 'perubahan', 'keterangan', 'dokumenOpsional', 'untuk', 'tentang'];
+const OPTIONAL = ['catatanMou', 'catatan', 'perubahan', 'keterangan', 'dokumenOpsional', 'untuk', 'tentang', 'kurang'];
 const sample = (empty) => new Proxy({}, {
   get: (_, key) => (typeof key !== 'string' ? undefined : empty && OPTIONAL.includes(key) ? '' : `<${key}>`),
 });

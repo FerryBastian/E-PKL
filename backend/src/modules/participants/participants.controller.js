@@ -51,9 +51,10 @@ export const verifyDocument = async (req, res) => success(
   req.body.status === 'terverifikasi' ? 'Dokumen diverifikasi.' : 'Dokumen ditolak.',
 );
 export const markDataComplete = async (req, res) => success(res, await service.markDataComplete(req.params.id, req.user), 'Status peserta menjadi Data Lengkap.');
-export const resendDataLink = async (req, res) => {
-  await service.resendDataLink(req.params.id, req.user);
-  success(res, null, 'Tautan data diri baru dikirim ke email peserta.');
+export const requestDataLink = async (req, res) => {
+  const sent = await service.requestDataLink(req.params.id, req.user);
+  const to = [sent.whatsapp && 'WhatsApp', sent.email && 'email'].filter(Boolean).join(' dan ');
+  success(res, sent, to ? `Tautan data diri dikirim ke ${to} peserta.` : 'Peserta belum punya email atau nomor HP. Salin tautannya lalu teruskan sendiri.');
 };
 export const getForm = async (req, res) => success(res, await service.getForm(req.params.token));
 export const submitForm = async (req, res) => {

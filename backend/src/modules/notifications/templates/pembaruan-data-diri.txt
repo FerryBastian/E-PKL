@@ -1,0 +1,11 @@
+Subjek: Lengkapi data diri peserta PKL {{perusahaanSingkat}}: {{kodePeserta}}
+
+Halo {{name}},
+
+HRD {{perusahaan}} meminta Anda melengkapi data diri sebagai peserta PKL dengan kode {{kodePeserta}}. Buka tautan berikut dari HP atau komputer:
+
+{{url}}
+
+{{kurang}}
+
+Data yang sudah tercatat tampil di form dan boleh dibetulkan bila ada yang salah. Tautan ini berlaku {{ttlDays}} hari dan hanya bisa dipakai untuk satu kali pengiriman. Rekening harus rekening bank atas nama Anda sendiri atau orang tua; e-wallet tidak diterima.

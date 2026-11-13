@@ -10766,6 +10766,30 @@
                       ""
                     ]
                   },
+                  "nik": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{16}$"
+                      }
+                    ]
+                  },
+                  "nisnNim": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9A-Za-z.-]{4,30}$"
+                      }
+                    ]
+                  },
                   "namaOrangTua": {
                     "type": "string",
                     "minLength": 1,

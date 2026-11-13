@@ -7,11 +7,13 @@ import { getCutoffRange } from '../../utils/cutoff.js';
 import { addDays, formatDateLong, fromDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
+import { toWhatsappNumber } from '../../utils/phone.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
 import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
 import * as files from '../files/files.service.js';
 import * as letters from '../letters/letters.service.js';
+import { findWhatsappNumber } from '../notifications/notifications.repository.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as references from '../references/references.repository.js';
 import * as settings from '../references/settings.service.js';
@@ -311,8 +313,31 @@ export async function markDataComplete(id, user) {
 // "A, B, dan C" untuk daftar dokumen di pesan.
 const listText = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')}${items.length > 2 ? ',' : ''} dan ${items.at(-1)}`);
 
+// Form data diri bisa dibuka selama PKL belum berakhir (2026-11-13): Menunggu Data untuk pengisian pertama, status
+// berikutnya untuk pembaruan (mis. peserta hasil impor sheet yang datanya belum lengkap). Status tidak berubah karenanya.
+const FORM_STATUSES = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'];
+
+// Isian yang masih kosong, disebut di pesan pembaruan supaya peserta tahu apa yang perlu dilengkapi.
+function missingItems(participant, wajib) {
+  const fields = [
+    ['nik', 'NIK'], ['nisnNim', 'NISN/NIM'], ['tempatLahir', 'tempat lahir'], ['tanggalLahir', 'tanggal lahir'], ['alamat', 'alamat'],
+    ['phone', 'nomor HP'], ['noRekening', 'nomor rekening'], ['namaOrangTua', 'nama orang tua atau wali'],
+  ];
+  const items = fields.filter(([key]) => !participant[key]).map(([, label]) => label);
+  if (participant.isMinor && !participant.phoneWali) items.push('nomor HP orang tua atau wali');
+  for (const type of wajib) {
+    if (type === STATEMENT && participant.suratPernyataan === true) continue;
+    const doc = participant.documents?.find((d) => d.type === type);
+    if (!doc || doc.status === 'ditolak') items.push(DOCUMENT_LABELS[type] ?? type);
+  }
+  return items;
+}
+
 // Tautan form data diri (sekali pakai). Tautan lama yang belum dipakai dibatalkan. Daftar dokumen di pesan mengikuti
 // pengaturan participant_documents dan jenis instansinya (surat pernyataan opsional untuk mahasiswa).
+// Sejak 2026-11-13 dikirim ke email bila ada (WhatsApp ikut lewat nomor yang dikenal dari email itu), atau langsung ke
+// WhatsApp bila peserta hanya punya nomor HP. Mengembalikan alamat tautan dan ke mana pesannya dikirim, supaya HRD bisa
+// menyalin tautan untuk peserta tanpa kontak.
 export async function sendDataLink(tx, participant, createdBy = null) {
   const ttlDays = await settings.get('data_form_ttl_days', tx);
   const school = participant.school ?? (participant.schoolId ? await tx.school.findUnique({ where: { id: participant.schoolId }, select: { type: true } }) : null);
@@ -324,25 +349,44 @@ export async function sendDataLink(tx, participant, createdBy = null) {
     tokenHash: hashToken(token), purpose: 'data_diri', subjectType: 'participant', subjectId: participant.id,
     expiresAt: new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000),
   }, tx);
-  await notifications.enqueue(tx, {
-    recipient: participant.email,
-    template: 'tautan-data-diri',
+  const url = `${env.appBaseUrl}/data-diri/${token}`;
+  const first = participant.status === 'menunggu_data';
+  const kurang = first ? [] : missingItems(participant, wajib);
+  const message = {
+    template: first ? 'tautan-data-diri' : 'pembaruan-data-diri',
     data: {
-      name: participant.nama, kodePeserta: participant.kodePeserta, url: `${env.appBaseUrl}/data-diri/${token}`, ttlDays,
+      name: participant.nama, kodePeserta: participant.kodePeserta, url, ttlDays,
       dokumenWajib: listText(wajib.map(label)), dokumenOpsional: opsional.length ? `Bila ada, unggah juga: ${listText(opsional.map(label))}.` : '',
+      kurang: kurang.length ? `Yang masih kosong: ${listText(kurang)}.` : '',
     },
-    relatedType: 'participant',
-    relatedId: participant.id,
-    createdBy,
-    sensitive: true,
-  });
+    relatedType: 'participant', relatedId: participant.id, createdBy, sensitive: true,
+  };
+  const whatsappOn = Boolean(env.whatsapp.baseUrl);
+  let whatsapp = null;
+  if (participant.email) {
+    await notifications.enqueue(tx, { ...message, recipient: participant.email });
+    whatsapp = whatsappOn ? await findWhatsappNumber(tx, participant.email) : null;
+  } else if (whatsappOn && toWhatsappNumber(participant.phone)) {
+    whatsapp = toWhatsappNumber(participant.phone);
+    await notifications.enqueue(tx, { ...message, channel: 'whatsapp', recipient: whatsapp });
+  }
+  return { url, email: participant.email ?? null, whatsapp };
 }
 
-export async function resendDataLink(id, user) {
+// Tombol "Minta lengkapi data" di detail peserta (2026-11-13), menggantikan Kirim ulang tautan yang hanya untuk Menunggu Data.
+export async function requestDataLink(id, user) {
   const participant = await getScoped(id, user);
-  if (participant.status !== 'menunggu_data') throw new AppError('Tautan data diri hanya untuk peserta berstatus Menunggu Data.', 409, 'INVALID_STATE');
-  if (!participant.email) throw new AppError('Peserta ini belum punya email. Isi email peserta dulu, lalu kirim tautannya.', 409, 'NO_EMAIL');
-  await prisma.$transaction((tx) => sendDataLink(tx, participant, user.id));
+  if (!FORM_STATUSES.includes(participant.status)) {
+    throw new AppError('Data diri hanya bisa diminta selama PKL peserta belum berakhir.', 409, 'INVALID_STATE');
+  }
+  return prisma.$transaction(async (tx) => {
+    const sent = await sendDataLink(tx, participant, user.id);
+    await audit.log(tx, {
+      entity: 'participants', entityId: id, action: 'minta_data_diri',
+      newValue: { email: Boolean(sent.email), whatsapp: sent.whatsapp ? maskTail(sent.whatsapp) : null }, userId: user.id,
+    });
+    return sent;
+  });
 }
 
 async function participantFromToken(rawToken, db = prisma) {
@@ -355,7 +399,9 @@ async function participantFromToken(rawToken, db = prisma) {
   }
   const participant = await repository.findById(stored.subjectId, db);
   if (!participant) throw new AppError(expired, 404, 'TOKEN_INVALID');
-  if (participant.status !== 'menunggu_data') throw new AppError('Data Anda sudah diverifikasi HRD. Tidak ada yang perlu diisi lagi.', 409, 'INVALID_STATE');
+  if (!FORM_STATUSES.includes(participant.status)) {
+    throw new AppError(`Masa PKL Anda sudah berakhir, jadi data diri tidak bisa diubah lagi. Hubungi HRD${reach ? ` di ${reach}` : ''} bila ada yang perlu dibetulkan.`, 409, 'INVALID_STATE');
+  }
   return { stored, participant };
 }
 
@@ -366,6 +412,8 @@ export async function getForm(rawToken) {
   return {
     company: await companies.cardById(participant.companyId),
     kodePeserta: participant.kodePeserta,
+    // `pembaruan`: peserta yang PKL-nya sudah berjalan memperbarui datanya; status tidak berubah (2026-11-13).
+    mode: participant.status === 'menunggu_data' ? 'lengkapi' : 'pembaruan',
     nama: participant.nama,
     nisnNim: participant.nisnNim,
     email: participant.email,
@@ -377,6 +425,8 @@ export async function getForm(rawToken) {
       tempatLahir: participant.tempatLahir, tanggalLahir: participant.tanggalLahir, alamat: participant.alamat, phone: participant.phone, phoneWali: participant.phoneWali,
       bankName: participant.bankName, namaPemilikRekening: participant.namaPemilikRekening, hubunganPemilik: participant.hubunganPemilik,
       noRekeningTersimpan: maskTail(decrypt(participant.noRekening)),
+      // NIK tersimpan hanya ditampilkan tersamar; kosong saat dikirim berarti tidak diubah.
+      nikTersimpan: maskTail(decrypt(participant.nik)),
       namaOrangTua: participant.namaOrangTua, pekerjaanOrangTua: participant.pekerjaanOrangTua,
       butuhUangSaku: yesNo(participant.butuhUangSaku), alasanUangSaku: participant.alasanUangSaku,
     },
@@ -417,7 +467,8 @@ export async function submitForm(rawToken, body, uploads = {}) {
   }
   if (details.length) throw invalid(details);
 
-  const statementPending = wajib.includes(STATEMENT) && !hasDocument(STATEMENT);
+  // Peserta impor yang sheet-nya mencatat surat pernyataan kertas sudah diserahkan tidak perlu mengunggahnya.
+  const statementPending = wajib.includes(STATEMENT) && participant.suratPernyataan !== true && !hasDocument(STATEMENT);
 
   // File disimpan setelah semua isian lolos validasi; tipe dan ukuran diperiksa oleh files.store.
   const savedFiles = {};
@@ -444,12 +495,15 @@ export async function submitForm(rawToken, body, uploads = {}) {
       butuhUangSaku: body.butuhUangSaku === 'ya', alasanUangSaku: body.alasanUangSaku || null,
     };
     if (body.noRekening) data.noRekening = encrypt(body.noRekening);
+    if (body.nik) data.nik = encrypt(body.nik);
+    if (body.nisnNim) data.nisnNim = body.nisnNim;
     await repository.update(participant.id, data, tx);
     for (const [type, file] of Object.entries(savedFiles)) await repository.upsertDocument(participant.id, type, file.id, tx);
     await audit.log(tx, {
       entity: 'participants', entityId: participant.id, action: 'data_diri',
       newValue: {
         ...Object.fromEntries(PERSONAL_FIELDS.map((f) => [f, data[f] ?? null])), bankName: bank, noRekening: body.noRekening ? maskTail(body.noRekening) : 'tidak diubah',
+        nik: body.nik ? maskTail(body.nik) : 'tidak diubah', nisnNim: body.nisnNim || 'tidak diubah', pembaruan: participant.status !== 'menunggu_data',
         persetujuanWali: isMinor, butuhUangSaku: data.butuhUangSaku, dokumen: Object.keys(savedFiles), menungguSuratPernyataan: statementPending,
       },
     });

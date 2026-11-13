@@ -26,7 +26,7 @@ participantsRouter.get('/:id/surat-pernyataan', staff, validate(byId), asyncHand
 participantsRouter.post('/:id/data-complete', staff, validate(byId), asyncHandler(controller.markDataComplete));
 participantsRouter.patch('/:id/dbis-activation', staff, validate({ ...byId, body: schema.dbisActivationBody }), asyncHandler(controller.setDbisActivation));
 participantsRouter.post('/:id/end', staff, validate({ ...byId, body: schema.endBody }), asyncHandler(controller.endParticipation));
-participantsRouter.post('/:id/data-link', staff, validate(byId), asyncHandler(controller.resendDataLink));
+participantsRouter.post('/:id/data-link', staff, validate(byId), asyncHandler(controller.requestDataLink));
 
 // Form data diri lewat tautan token, tanpa login.
 export const participantFormRouter = Router();
