@@ -13,8 +13,9 @@ const open = defineModel('open', { type: Boolean, default: false });
 const props = defineProps({ session: { type: Object, default: null } });
 const emit = defineEmits(['saved']);
 
-const blank = () => ({ tanggal: '', waktu: '08:00', lokasi: '', kontakHrd: '', catatan: '' });
-const fromSession = (s) => ({ tanggal: s.tanggal, waktu: s.waktu, lokasi: s.lokasi, kontakHrd: s.kontakHrd, catatan: s.catatan ?? '' });
+// Kontak HRD dipisah menjadi nama dan nomor (2026-11-13).
+const blank = () => ({ tanggal: '', waktu: '08:00', lokasi: '', kontakNama: '', kontakNomor: '', catatan: '' });
+const fromSession = (s) => ({ tanggal: s.tanggal, waktu: s.waktu, lokasi: s.lokasi, kontakNama: s.kontakNama, kontakNomor: s.kontakNomor, catatan: s.catatan ?? '' });
 const form = reactive(blank());
 const initial = ref(blank());
 const errors = ref({});
@@ -123,20 +124,38 @@ async function save() {
           :described-by="field.describedBy"
         />
       </BaseField>
-      <BaseField
-        v-slot="field"
-        label="Kontak HRD"
-        hint="Nama dan nomor yang bisa dihubungi peserta."
-        :error="errors.kontakHrd"
-      >
-        <TextInput
-          :id="field.id"
-          v-model="form.kontakHrd"
-          autocomplete="off"
-          :invalid="field.invalid"
-          :described-by="field.describedBy"
-        />
-      </BaseField>
+      <!-- Kontak yang bisa dihubungi peserta; keduanya dikirim di undangan pembekalan. -->
+      <div class="grid gap-4 md:grid-cols-2">
+        <BaseField
+          v-slot="field"
+          label="Nama kontak HRD"
+          :error="errors.kontakNama"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.kontakNama"
+            autocomplete="off"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <BaseField
+          v-slot="field"
+          label="Nomor HP kontak"
+          hint="Mis. 0812-3456-7890."
+          :error="errors.kontakNomor"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.kontakNomor"
+            type="tel"
+            inputmode="tel"
+            autocomplete="off"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+      </div>
       <BaseField
         v-slot="field"
         label="Catatan untuk peserta"

@@ -1123,16 +1123,18 @@ model ParticipantDocument {
 }
 
 model OrientationSession {
-  id        Int      @id @default(autoincrement())
-  tanggal   DateTime @db.Date
+  id          Int      @id @default(autoincrement())
+  tanggal     DateTime @db.Date
   // Jam mulai "HH:mm" WIB.
-  waktu     String
-  lokasi    String
-  kontakHrd String   @map("kontak_hrd")
-  catatan   String?
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-  createdBy Int?     @map("created_by")
+  waktu       String
+  lokasi      String
+  // Kontak HRD untuk peserta, nama dan nomornya dipisah (2026-11-13).
+  kontakNama  String   @map("kontak_nama")
+  kontakNomor String   @map("kontak_nomor")
+  catatan     String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy   Int?     @map("created_by")
 
   attendees OrientationAttendee[]
 

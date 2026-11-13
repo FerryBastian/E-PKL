@@ -44,7 +44,7 @@ async function setup() {
 }
 
 const createSession = (ctx, extra = {}) => api().post('/api/v1/orientations').set(auth(ctx.hrd.token))
-  .send({ tanggal: addDays(T, 7), waktu: '08:30', lokasi: 'Ruang Training Gedung A', kontakHrd: 'Bu Ani, 0812-0000-1111', ...extra });
+  .send({ tanggal: addDays(T, 7), waktu: '08:30', lokasi: 'Ruang Training Gedung A', kontakNama: 'Bu Ani', kontakNomor: '0812-0000-1111', ...extra });
 const invite = (ctx, sessionId, ids) => api().post(`/api/v1/orientations/${sessionId}/invite`).set(auth(ctx.hrd.token)).send({ participantIds: ids });
 const attend = (ctx, sessionId, items) => api().patch(`/api/v1/orientations/${sessionId}/attendance`).set(auth(ctx.hrd.token)).send({ items });
 
@@ -53,6 +53,10 @@ describe('sesi dan undangan pembekalan', () => {
     const ctx = await setup();
     expect((await createSession(ctx, { tanggal: addDays(T, -1) })).body.error.details[0].field).toBe('tanggal');
     expect((await createSession(ctx, { waktu: '8.30' })).body.error.details[0].field).toBe('waktu');
+    // Kontak HRD terdiri dari nama dan nomor terpisah (2026-11-13).
+    const noNumber = await createSession(ctx, { kontakNomor: 'Bu Ani' });
+    expect(noNumber.body.error.details).toEqual([{ field: 'kontakNomor', message: 'Tulis nomor HP atau telepon, mis. 0812-3456-7890.' }]);
+    expect((await createSession(ctx, { kontakNama: '' })).body.error.details[0].field).toBe('kontakNama');
     const session = (await createSession(ctx)).body.data;
     const ready = await makeParticipant(ctx);
     const waiting = await makeParticipant(ctx, 'menunggu_data');

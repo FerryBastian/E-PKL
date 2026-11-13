@@ -262,7 +262,7 @@ async function completeData(participant, hrd, documents = ['kartu_pelajar', 'kk'
 // Sesi dibuat bertanggal hari ini karena undangan hanya untuk sesi yang belum lewat, lalu digeser ke tanggalnya.
 async function orientation(hrd, onDay, waktu, attendees) {
   const session = await orientations.create({
-    tanggal: T, waktu, lokasi: 'Ruang Pembekalan HRD, Gedung A lantai 2', kontakHrd: 'Maya Lestari (HRD), 0812-3456-7801',
+    tanggal: T, waktu, lokasi: 'Ruang Pembekalan HRD, Gedung A lantai 2', kontakNama: 'Maya Lestari (HRD)', kontakNomor: '0812-3456-7801',
     catatan: 'Bawa kartu pelajar/KTM dan HP yang sudah terpasang aplikasi DBIS.',
   }, hrd);
   await orientations.invite(session.id, attendees.map((a) => a.participant.id), hrd);
@@ -483,10 +483,10 @@ async function run(password) {
   }
 
   const upcoming = await orientations.create({
-    tanggal: day(4), waktu: '08:30', lokasi: 'Ruang Pembekalan HRD, Gedung A lantai 2', kontakHrd: 'Maya Lestari (HRD), 0812-3456-7801', catatan: 'Peserta QC membawa sepatu keselamatan.',
+    tanggal: day(4), waktu: '08:30', lokasi: 'Ruang Pembekalan HRD, Gedung A lantai 2', kontakNama: 'Maya Lestari (HRD)', kontakNomor: '0812-3456-7801', catatan: 'Peserta QC membawa sepatu keselamatan.',
   }, hrd);
   await orientations.invite(upcoming.id, ready.map((p) => p.id), hrd);
-  await orientations.create({ tanggal: day(18), waktu: '13:00', lokasi: 'Ruang Pembekalan HRD, Gedung A lantai 2', kontakHrd: 'Maya Lestari (HRD), 0812-3456-7801' }, hrd);
+  await orientations.create({ tanggal: day(18), waktu: '13:00', lokasi: 'Ruang Pembekalan HRD, Gedung A lantai 2', kontakNama: 'Maya Lestari (HRD)', kontakNomor: '0812-3456-7801' }, hrd);
 
   await updateDailyStatuses(T);
 

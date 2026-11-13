@@ -176,7 +176,12 @@ async function sendInvites() {
           {{ session.lokasi }}
         </p>
         <p class="text-base text-teks-lembut">
-          Kontak: {{ session.kontakHrd }}
+          Kontak: {{ session.kontakNama }}{{ session.kontakNomor ? ',' : '' }}
+          <a
+            v-if="session.kontakNomor"
+            :href="`tel:${session.kontakNomor.replace(/[^\d+]/g, '')}`"
+            class="tabular-nums text-tautan underline underline-offset-2"
+          >{{ session.kontakNomor }}</a>
         </p>
         <p
           v-if="session.catatan"

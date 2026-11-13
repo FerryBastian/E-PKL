@@ -30,6 +30,32 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-13: Kontak HRD sesi pembekalan dipisah menjadi nama dan nomor
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: isian Kontak HRD di form Buat sesi pembekalan seharusnya dua kolom, nama dan kontak.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261113120000_kontak_pembekalan_terpisah/migration.sql`: `kontak_hrd` diganti `kontak_nama` dan `kontak_nomor`.
+  - Isian lama dipisah otomatis: deretan angka pertama yang mirip nomor telepon menjadi nomor, sisanya menjadi nama ("HRD" bila kosong).
+  - Di database dev, 6 sesi menjadi "Maya Lestari (HRD)" dan "0812-3456-7801", dan 1 sesi menjadi "HRD" dan "08123456789".
+- `backend/src/modules/orientations/orientations.schema.js`, `orientations.service.js`: validasi nama dan nomor kontak; undangan, perubahan jadwal, dan pembatalan menulis kontak "nama, nomor".
+- `backend/prisma/seed-demo.js`: sesi demo memakai dua isian.
+- `frontend/src/views/pembekalan/OrientationFormDialog.vue`: Nama kontak HRD dan Nomor HP kontak berdampingan mulai 768px.
+- `frontend/src/views/pembekalan/OrientationDetailView.vue`: nomor kontak menjadi tautan telepon.
+- Tes: `backend/tests/orientations.test.js` (validasi kontak), `frontend/src/views/pembekalan/OrientationFormDialog.test.js`.
+- `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/openapi.json`.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 404 lulus, 0 gagal. `npx eslint src tests prisma` bersih.
+- Frontend `npx vitest run`: 447 lulus, 0 gagal. `npx eslint src` bersih.
+- Migration diterapkan ke database dev, dan `prisma migrate diff` terhadap schema kosong.
+- Belum dicoba di browser.
+
+**Catatan:** jadwal nurturing juga punya satu isian Kontak HRD gabungan; belum diubah karena permintaannya untuk pembekalan.
+
 ## 2026-11-13: Minta lengkapi data diri lewat WhatsApp atau email, termasuk untuk peserta yang sudah berjalan
 
 **Ruang lingkup:** backend | frontend | docs

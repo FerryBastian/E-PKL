@@ -12,7 +12,9 @@ export const createBody = z.object({
   tanggal: z.string().refine(isDateString, { message: 'Tanggal tidak valid.' }),
   waktu: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Jam berformat HH:mm.' }),
   lokasi: z.string().trim().min(1).max(200),
-  kontakHrd: z.string().trim().min(1).max(200),
+  // Kontak HRD untuk peserta: nama dan nomor dipisah (2026-11-13).
+  kontakNama: z.string().trim().min(1, { message: 'Isi nama kontak.' }).max(120),
+  kontakNomor: z.string().trim().regex(/^\+?[0-9][0-9 ().-]{6,18}[0-9]$/, { message: 'Tulis nomor HP atau telepon, mis. 0812-3456-7890.' }),
   catatan: z.string().trim().max(1000).optional(),
 });
 // Ubah sesi: semua isian opsional, minimal satu. Catatan kosong menghapus catatan.

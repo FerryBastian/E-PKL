@@ -6,7 +6,7 @@ import OrientationFormDialog from './OrientationFormDialog.vue';
 vi.mock('../../api/orientations');
 
 const session = {
-  id: 4, tanggal: '2099-01-10', waktu: '08:30', lokasi: 'Ruang Training', kontakHrd: 'Bu Ani, 0812', catatan: null,
+  id: 4, tanggal: '2099-01-10', waktu: '08:30', lokasi: 'Ruang Training', kontakNama: 'Bu Ani', kontakNomor: '0812-0000-1111', catatan: null,
   attendees: [{ id: 1, kehadiran: 'diundang' }, { id: 2, kehadiran: 'diundang' }],
 };
 const open = async (props = {}) => {

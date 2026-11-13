@@ -19,6 +19,9 @@ async function getOr404(id, db) {
   return session;
 }
 
+// Kontak di pesan untuk peserta: "Maya Lestari, 0812-3456-7801" (nomor kosong hanya pada sesi lama yang belum diubah).
+const kontakText = (session) => [session.kontakNama, session.kontakNomor].filter(Boolean).join(', ');
+
 export async function list(query) {
   const where = {};
   if (query.waktu === 'mendatang') where.tanggal = { gte: fromDateString(today()) };
@@ -67,7 +70,7 @@ export async function update(id, body, user) {
         template: 'perubahan-pembekalan',
         data: {
           name: participant.nama, kodePeserta: participant.kodePeserta, tanggal: longDate(updated.tanggal), waktu: updated.waktu, lokasi: updated.lokasi,
-          kontak: updated.kontakHrd, jadwalLama: `${longDate(session.tanggal)} pukul ${session.waktu} WIB di ${session.lokasi}`,
+          kontak: kontakText(updated), jadwalLama: `${longDate(session.tanggal)} pukul ${session.waktu} WIB di ${session.lokasi}`,
           catatan: updated.catatan ? `Catatan: ${updated.catatan}` : 'Bawa kartu pelajar atau KTM.',
         },
         relatedType: 'orientation',
@@ -88,7 +91,7 @@ export async function remove(id, user) {
       await notifications.enqueue(tx, {
         recipient: participant.email,
         template: 'pembatalan-pembekalan',
-        data: { name: participant.nama, kodePeserta: participant.kodePeserta, tanggal: longDate(session.tanggal), waktu: session.waktu, kontak: session.kontakHrd },
+        data: { name: participant.nama, kodePeserta: participant.kodePeserta, tanggal: longDate(session.tanggal), waktu: session.waktu, kontak: kontakText(session) },
         relatedType: 'orientation',
         relatedId: id,
         createdBy: user.id,
@@ -127,7 +130,7 @@ export async function invite(sessionId, participantIds, user) {
         template: 'undangan-pembekalan',
         data: {
           name: participant.nama, kodePeserta: participant.kodePeserta, tanggal: longDate(session.tanggal), waktu: session.waktu, lokasi: session.lokasi,
-          kontak: session.kontakHrd, catatan: session.catatan ? `Catatan: ${session.catatan}` : 'Bawa kartu pelajar atau KTM.',
+          kontak: kontakText(session), catatan: session.catatan ? `Catatan: ${session.catatan}` : 'Bawa kartu pelajar atau KTM.',
         },
         relatedType: 'orientation',
         relatedId: sessionId,

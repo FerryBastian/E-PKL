@@ -167,7 +167,7 @@ Tautan data diri dikirim otomatis saat pelamar diterima (`settings.data_form_ttl
 | Metode dan path | Akses | Keterangan |
 |---|---|---|
 | `GET /orientations` | admin, hrd | Sesi pembekalan dengan jumlah peserta (`total, hadir, tidakHadir, diundang`). Query `page, limit, waktu` (`mendatang`, `lewat`) |
-| `POST /orientations` | admin, hrd | Body `{ tanggal, waktu (HH:mm WIB), lokasi, kontakHrd, catatan? }`; tanggal tidak boleh lewat |
+| `POST /orientations` | admin, hrd | Body `{ tanggal, waktu (HH:mm WIB), lokasi, kontakNama, kontakNomor, catatan? }` (kontak dipisah sejak 2026-11-13; nomor berupa angka telepon, boleh dengan spasi, tanda hubung, atau +); tanggal tidak boleh lewat. Undangan dan pemberitahuan menulis kontaknya "nama, nomor" |
 | `GET /orientations/:id` | admin, hrd | Sesi beserta peserta, kehadiran, status peserta, dan status DBIS |
 | `POST /orientations/:id/invite` | admin, hrd | Body `{ participantIds }`. Hanya peserta Data Lengkap yang belum punya undangan aktif (diundang/hadir) di sesi mana pun. Undangan dikirim lewat email |
 | `PATCH /orientations/:id` | admin, hrd | Body sebagian dari isian `POST` (minimal satu); `catatan: ""` menghapus catatan. Hanya selama kehadiran belum dicatat (selain itu 409). Bila tanggal, jam, atau lokasi berubah, peserta yang diundang menerima email `perubahan-pembekalan`. Audit `update` dengan nilai lama dan baru |
