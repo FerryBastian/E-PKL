@@ -44,8 +44,9 @@ export const dataDiriQuery = listParticipantsQuery;
 // Unduhan Excel memakai filter yang sama dengan daftar Master Data, tanpa halaman.
 // `kategori` mengunduh satu tab Data Diri PKL (kolom dasar dan kolom kategorinya); tanpa kategori semua kolom.
 export const DATA_DIRI_KATEGORI = ['uang-saku', 'bpjs', 'sertifikat', 'dokumen'];
+// `semua` (2026-11-13): seluruh kolom data diri dalam satu sheet, dari halaman Data Diri PKL.
 export const exportParticipantsQuery = z.object({
-  ...listFilters, search: z.string().trim().max(100).optional(), kategori: z.enum(DATA_DIRI_KATEGORI).optional(),
+  ...listFilters, search: z.string().trim().max(100).optional(), kategori: z.enum([...DATA_DIRI_KATEGORI, 'semua']).optional(),
 });
 export const participantStagesQuery = z.object({ search: z.string().trim().max(100).optional() });
 // Dikembalikan wajib memilih jenis surat (template klien): ditarik instansi, pelanggaran, atau dikeluarkan (pemberhentian).

@@ -106,22 +106,25 @@ const asalOptions = [{ value: '', label: 'Semua' }, { value: 'pengajuan', label:
 // Unduh Excel (review klien butir 1) mengikuti status, filter, dan pencarian yang sedang dipakai; PKL Berjalan memakai
 // kolom tab PKL Berjalan sheet klien, Data Diri PKL kolom bagian yang dibuka.
 const auth = useAuthStore();
-const exporting = ref(false);
+// `exporting` berisi tombol yang sedang mengunduh: 'tab' (bagian yang dibuka) atau 'semua' (2026-11-13, semua kolom data
+// diri dalam satu sheet).
+const exporting = ref('');
 const exportError = ref('');
-async function exportExcel() {
-  exporting.value = true;
+async function exportExcel(which = 'tab') {
+  exporting.value = which;
   exportError.value = '';
   try {
     const periode = validPeriode(filters.value.periode);
     const part = periode ? `pkl-${periode.length === 4 ? 'berjalan' : 'kunci'}-${periode}-` : '';
     const company = auth.activeCompany?.kode ?? 'semua';
-    // Data Diri mengunduh tab yang sedang dibuka saja (kolom dasar dan kolom kategorinya).
-    if (dataDiri) await exportParticipants({ ...pick(filters.value), kategori: kategori.value }, `data-diri-pkl-${kategori.value}-${company}-${part}${today()}.xlsx`);
+    // Data Diri mengunduh tab yang sedang dibuka (kolom dasar dan kolom kategorinya), atau semua kolom sekaligus.
+    const target = which === 'semua' ? 'semua' : kategori.value;
+    if (dataDiri) await exportParticipants({ ...pick(filters.value), kategori: target }, `data-diri-pkl-${target}-${company}-${part}${today()}.xlsx`);
     else await exportParticipants({ ...pick(filters.value), ...lingkup }, `pkl-berjalan-${company}-${part}${today()}.xlsx`);
   } catch (error) {
     exportError.value = error.message || 'Excel tidak dapat diunduh. Periksa koneksi lalu coba lagi.';
   } finally {
-    exporting.value = false;
+    exporting.value = '';
   }
 }
 const labelIn = (items, value, fallback) => items.find((o) => o.value === value)?.label ?? fallback;
@@ -157,17 +160,35 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
   <div class="flex flex-col gap-4">
     <!-- Aksi halaman: dipindah PageIntro ke ujung kanan toolbar daftar. -->
     <PageIntro>
-      <BaseButton
-        variant="secondary"
-        :loading="exporting"
-        loading-text="Menyiapkan…"
-        :title="dataDiri ? `Mengunduh kolom ${kategoriOf(kategori).label} untuk peserta yang cocok dengan saringan saat ini` : hasFilter ? 'Mengunduh kolom PKL Berjalan untuk peserta yang cocok dengan filter dan periode saat ini' : 'Mengunduh kolom PKL Berjalan untuk semua peserta Aktif dan Siap Mulai'"
-        class="whitespace-nowrap"
-        @click="exportExcel"
-      >
-        <AppIcon :icon="Download" />
-        Unduh Excel
-      </BaseButton>
+      <!-- Data Diri PKL: tombol bagian yang dibuka menyebut bagiannya, ditambah Unduh semua data (2026-11-13). Di HP keduanya
+           turun ke baris sendiri dan berbagi lebar. -->
+      <div class="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
+        <BaseButton
+          variant="secondary"
+          :loading="exporting === 'tab'"
+          :disabled="Boolean(exporting)"
+          loading-text="Menyiapkan…"
+          :title="dataDiri ? `Mengunduh kolom ${kategoriOf(kategori).label} untuk peserta yang cocok dengan saringan saat ini` : hasFilter ? 'Mengunduh kolom PKL Berjalan untuk peserta yang cocok dengan filter dan periode saat ini' : 'Mengunduh kolom PKL Berjalan untuk semua peserta Aktif dan Siap Mulai'"
+          class="whitespace-nowrap"
+          @click="exportExcel('tab')"
+        >
+          <AppIcon :icon="Download" />
+          {{ dataDiri ? `Unduh ${kategoriOf(kategori).label}` : 'Unduh Excel' }}
+        </BaseButton>
+        <BaseButton
+          v-if="dataDiri"
+          variant="text"
+          :loading="exporting === 'semua'"
+          :disabled="Boolean(exporting)"
+          loading-text="Menyiapkan…"
+          title="Mengunduh semua kolom data diri dalam satu sheet untuk peserta yang cocok dengan saringan saat ini"
+          class="whitespace-nowrap"
+          @click="exportExcel('semua')"
+        >
+          <AppIcon :icon="Download" />
+          Unduh semua data
+        </BaseButton>
+      </div>
     </PageIntro>
     <!-- Bagian Data Diri PKL (hanya di Data Diri PKL): baris sendiri di bawah judul (judul tidak berbagi baris), tombol berikon yang berbeda dari tab
          status bergaris bawah di dalam kartu (pindah bagian vs saring). Isi tiap bagian ada di tooltip dan untuk pembaca layar. -->

@@ -224,10 +224,18 @@ describe('dua menu dari Master Data', () => {
     // Tab bawaan (Uang saku) tanpa query kategori; saringan ikut, halaman kembali ke 1.
     expect(links[0].props('to')).toEqual({ query: { area: 'WORKSHOP BENER', kategori: undefined, halaman: undefined } });
     expect(links[3].props('to')).toEqual({ query: { area: 'WORKSHOP BENER', kategori: 'dokumen', halaman: undefined } });
-    await exportButton(diri).trigger('click');
+    // Tombol bagian menyebut bagiannya; Unduh semua data mengunduh semua kolom dalam satu sheet (2026-11-13).
+    const buttons = diri.findAll('button');
+    await buttons.find((b) => b.text() === 'Unduh BPJS').trigger('click');
     expect(exportParticipants).toHaveBeenCalledWith(
       expect.objectContaining({ area: 'WORKSHOP BENER', kategori: 'bpjs' }),
       expect.stringMatching(/^data-diri-pkl-bpjs-bmi-\d{4}-\d{2}-\d{2}\.xlsx$/),
+    );
+    await flushPromises();
+    await buttons.find((b) => b.text() === 'Unduh semua data').trigger('click');
+    expect(exportParticipants).toHaveBeenLastCalledWith(
+      expect.objectContaining({ area: 'WORKSHOP BENER', kategori: 'semua' }),
+      expect.stringMatching(/^data-diri-pkl-semua-bmi-\d{4}-\d{2}-\d{2}\.xlsx$/),
     );
     // Hapus filter tidak melepas tab yang sedang dibuka.
     await diri.findAll('button').find((b) => b.text() === 'Hapus filter').trigger('click');

@@ -2,7 +2,7 @@ import { success, successList } from '../../utils/api-response.js';
 import { formatDateLong, today } from '../../utils/dates.js';
 import * as extensions from './extensions.service.js';
 import * as service from './participants.service.js';
-import { BERJALAN_COLUMNS, DATA_DIRI, dataDiriColumns, participantsWorkbook } from './participants.xlsx.js';
+import { BERJALAN_COLUMNS, COLUMNS, DATA_DIRI, dataDiriColumns, participantsWorkbook } from './participants.xlsx.js';
 
 export const list = async (req, res) => {
   const { items, meta } = await service.list(req.validatedQuery, req.user);
@@ -24,7 +24,10 @@ export const exportXlsx = async (req, res) => {
   // Satu tab Data Diri PKL: judul dan nama berkas menyebut kategorinya, mis. data-diri-pkl-bpjs-dtech-2026-11-10.xlsx.
   // Halaman PKL Berjalan (`lingkup=berjalan`): kolom tab PKL Berjalan sheet klien, mis. pkl-berjalan-dtech-2026-11-11.xlsx.
   let buffer;
-  if (kategori) {
+  // Semua data diri sekaligus (2026-11-13): satu sheet berisi semua kolom, sama dengan Master Data PKL.
+  if (kategori === 'semua') {
+    buffer = await participantsWorkbook(rows, { judul: `Data Diri PKL: Semua data${suffix}`, filters, columns: COLUMNS, sheetName: 'Semua data' });
+  } else if (kategori) {
     buffer = await participantsWorkbook(rows, {
       judul: `Data Diri PKL: ${DATA_DIRI[kategori].label}${suffix}`, filters, columns: dataDiriColumns(kategori), sheetName: DATA_DIRI[kategori].label, frozen: 2,
     });

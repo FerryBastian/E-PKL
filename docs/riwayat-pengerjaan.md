@@ -30,6 +30,48 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-13: Dua data Universitas Negeri Semarang digabung (database dev)
+
+**Ruang lingkup:** docs (perubahan data di database dev, bukan isi repo)
+
+**Alasan:** permintaan pengguna. Di saringan sekolah muncul "UNIVERSITAS NEGERI SEMARANG" dan "Universitas Negri Semarang". Keduanya berasal dari impor sheet 9 Nov 2026 dan berbeda ejaan ("Negri"), bukan hanya huruf besar kecil, sehingga pencocokan nama tidak menyatukannya. Pengguna meminta penggabungan dua data ini saja; instansi yang mendaftar sendiri memakai nama dari sumber data, jadi fitur gabung sekolah tidak dibuat.
+
+**Perubahan:**
+
+- Database dev, satu transaksi:
+  - 4 peserta dipindah dari sekolah id 36 ke id 28.
+  - Sekolah id 28 dinamai "Universitas Negeri Semarang".
+  - Sekolah id 36 dihapus lunak (`deleted_at`).
+  - Satu baris audit log `schools`/`gabung` mencatat nama lama, tujuan, dan jumlah peserta.
+- Sebelum diubah, pemeriksaan semua foreign key ke `schools` menunjukkan hanya `participants` yang merujuk kedua data (1 dan 4 peserta); pengajuan, MOU, proposal, chat, surat, dan akun tidak ada.
+
+**Verifikasi:** sekolah id 28 kini punya 5 peserta, sekolah id 36 terhapus tanpa peserta. Cadangan database sebelum perubahan dibuat dengan `pg_dump -Fc` di folder scratchpad sesi.
+
+**Catatan:**
+- Impor sheet ke server produksi nanti akan membentuk pasangan yang sama bila sheet belum dibetulkan; betulkan ejaan di sheet sebelum impor, atau gabungkan lagi dengan cara yang sama.
+- "Universitas Diponegoro" (id 10) masih berisi kota "kdsflakdsjfdskj" dari data uji 7 Nov 2026.
+
+## 2026-11-13: Data Diri PKL bisa diunduh sekaligus dalam satu sheet
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: tombol unduh di Data Diri PKL hanya per bagian (uang saku, BPJS, dan lainnya), padahal kadang semua data perlu diunduh sekaligus. Pengguna memilih satu sheet berisi semua kolom, dan unduhan per bagian tetap dibutuhkan.
+
+**Perubahan:**
+
+- `backend/src/modules/participants/participants.schema.js`, `participants.controller.js`: `GET /participants/export?kategori=semua` mengunduh semua kolom data diri (kolom Master Data) dalam sheet "Semua data", berkas `data-diri-pkl-semua-…xlsx`.
+- `frontend/src/views/peserta/ParticipantsView.vue`:
+  - Di Data Diri PKL, tombol unduh bagian menyebut bagiannya (mis. Unduh BPJS).
+  - Ditambah tombol Unduh semua data. Keduanya mengikuti saringan yang aktif dan berbagi lebar di HP.
+  - PKL Berjalan tidak berubah.
+- Tes: `backend/tests/participants-export.test.js`, `frontend/src/views/peserta/ParticipantsView.test.js`.
+- `docs/api.md`, `docs/DESIGN.md`, `docs/openapi.json`.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 410 lulus, 0 gagal. `npx eslint src tests` bersih.
+- Frontend `npx vitest run`: 450 lulus, 0 gagal. `npx eslint src` bersih.
+- Belum dicoba di browser; pengguna akan memeriksanya.
+
 ## 2026-11-13: Login karyawan lewat DBIS dan Pemetaan jabatan ke role (adapter mock)
 
 **Ruang lingkup:** backend | frontend | docs
