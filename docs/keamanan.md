@@ -83,6 +83,14 @@ Akun `superadmin@epkl.test` (ditambahkan setelah review Fase 8) bisa memakai aku
 - Token peralihan diperiksa ulang di setiap request. Mematikan flag atau mencabut hak superadmin langsung mengakhiri sesi peralihan.
 - Setiap peralihan tercatat di audit log (`switch_account`, `switch_back`) dengan superadmin sebagai pengubah. Tindakan selama peralihan tercatat atas nama akun yang dipakai.
 
+## Login karyawan DBIS (2026-11-13)
+
+- Memakai rute `POST /auth/login` yang sama, jadi ikut batas 10 percobaan gagal per 15 menit.
+- Mode mock memakai satu kata sandi untuk semua karyawan contoh (`DBIS_MOCK_PASSWORD`, bawaannya `SEED_DEV_PASSWORD`). `config/env.js` mengosongkannya di production, jadi login karyawan mock tidak pernah aktif di sana.
+- Karyawan yang jabatannya belum dipetakan ditolak; superadmin tidak bisa dipetakan dari jabatan.
+- Mencabut akses jabatan mencabut sesi tersimpan karyawannya; akses yang sedang berjalan berakhir paling lama bersama token akses (`ACCESS_TOKEN_TTL`, bawaan 15 menit).
+- Akun karyawan tertaut ke akun staf yang sudah ada lewat email yang sama; email yang sudah dipakai akun instansi atau mahasiswa ditolak (409).
+
 ## Pengiriman WhatsApp
 
 Lihat [whatsapp-gowa.md](whatsapp-gowa.md).

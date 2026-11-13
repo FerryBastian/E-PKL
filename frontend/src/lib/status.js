@@ -7,6 +7,8 @@ export const statuses = {
   disetujui: { label: 'Disetujui', tone: 'info' },
   // Akun instansi yang menunggu persetujuan bergabung (2026-11-13).
   menunggu_persetujuan: { label: 'Menunggu persetujuan', tone: 'warn' },
+  // Jabatan DBIS yang belum dipetakan ke role E-PKL (2026-11-13).
+  belum_diberi_akses: { label: 'Belum diberi akses', tone: 'warn' },
   disetujui_divisi: { label: 'Disetujui Divisi', tone: 'warn' },
   ditolak: { label: 'Ditolak', tone: 'bahaya' },
   dibuka: { label: 'Dibuka', tone: 'info' },

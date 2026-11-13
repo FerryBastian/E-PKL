@@ -9,6 +9,7 @@ import * as files from '../files/files.service.js';
 import { hashPassword, sendPasswordLink } from '../auth/auth.service.js';
 import * as references from '../references/references.repository.js';
 import * as settings from '../references/settings.service.js';
+import { findMapping } from '../employees/employees.service.js';
 import * as repository from './users.repository.js';
 
 const invalid = (field, message) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', [{ field, message }]);
@@ -73,7 +74,18 @@ export async function update(id, body, actor) {
   if (id === actor.id && body.isActive === false) throw invalid('isActive', 'Anda tidak bisa menonaktifkan akun sendiri.');
   if (['pemohon', 'mahasiswa'].includes(current.role) && body.role && body.role !== current.role) throw invalid('role', 'Peran akun instansi atau mahasiswa tidak bisa diubah karena pengajuannya tertaut ke akun ini.');
 
-  const role = body.role ?? current.role;
+  // Karyawan DBIS (2026-11-13): role yang diubah superadmin menjadi manual; `ikutiJabatan` mengembalikannya ke pemetaan.
+  let roleManual = current.roleManual;
+  let mappedRole = null;
+  if (body.ikutiJabatan) {
+    if (!current.dbisId) throw invalid('ikutiJabatan', 'Hanya akun karyawan dari DBIS yang mengikuti pemetaan jabatan.');
+    mappedRole = (await findMapping(current.jabatan))?.role;
+    if (!mappedRole) throw invalid('ikutiJabatan', `Jabatan ${current.jabatan} belum diberi akses di Pemetaan jabatan.`);
+    roleManual = false;
+  } else if (current.dbisId && body.role && body.role !== current.role) {
+    roleManual = true;
+  }
+  const role = mappedRole ?? body.role ?? current.role;
   const assignment = await normalizeAssignment({
     role,
     divisionId: body.divisionId !== undefined ? body.divisionId : current.divisionId,
@@ -82,7 +94,7 @@ export async function update(id, body, actor) {
   });
   // Akun yang sudah milik perusahaan tetap di perusahaannya; akun yang baru menjadi HRD atau Divisi masuk ke perusahaan aktif.
   const companyId = STAFF_ROLES.includes(role) ? (current.companyId ?? actor.companyId) : null;
-  const data = { ...assignment, role, companyId };
+  const data = { ...assignment, role, companyId, roleManual };
   if (body.name !== undefined) data.name = body.name;
   if (body.phone !== undefined) data.phone = body.phone;
   if (body.isActive !== undefined) data.isActive = body.isActive;

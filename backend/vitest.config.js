@@ -26,6 +26,9 @@ export default defineConfig({
       DATA_ENCRYPTION_KEY: 'kunci-enkripsi-uji-yang-panjangnya-lebih-dari-32-karakter',
       APP_BASE_URL: 'http://localhost:5190',
       FRONTEND_ORIGIN: 'http://localhost:5190',
+      // Login karyawan DBIS mode mock (dbis.mock-employees.js).
+      DBIS_MODE: 'mock',
+      DBIS_MOCK_PASSWORD: 'sandi-karyawan-uji',
     },
   },
 });

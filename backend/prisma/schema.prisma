@@ -371,6 +371,11 @@ model User {
   // atau HRD (audit keamanan 2026-11-13). Kosong berarti masih menunggu; tidak dipakai untuk peran lain.
   schoolVerifiedAt DateTime? @map("school_verified_at") @db.Timestamptz(6)
   schoolVerifiedBy Int?      @map("school_verified_by")
+  // Karyawan yang masuk lewat DBIS (2026-11-13): id karyawan dan jabatannya di DBIS. `roleManual` berarti role diatur
+  // superadmin dan tidak mengikuti pemetaan jabatan; akun staf yang dibuat di menu Pengguna selalu manual.
+  dbisId           String?   @unique @map("dbis_id")
+  jabatan          String?
+  roleManual       Boolean   @default(true) @map("role_manual")
   isActive         Boolean   @default(true) @map("is_active")
   emailVerifiedAt  DateTime? @map("email_verified_at") @db.Timestamptz(6)
   lastLoginAt      DateTime? @map("last_login_at") @db.Timestamptz(6)
@@ -464,7 +469,11 @@ model Division {
   companyId Int     @map("company_id")
   company   Company @relation(fields: [companyId], references: [id])
 
+  // Id divisi di DBIS, diisi saat karyawan divisi ini pertama kali masuk lewat DBIS (2026-11-13).
+  dbisId String? @map("dbis_id")
+
   @@unique([companyId, name])
+  @@unique([companyId, dbisId])
   @@index([companyId])
   @@map("divisions")
 }
@@ -491,7 +500,11 @@ model Workshop {
   placementChangesFrom PlacementChange[]  @relation("PlacementChangeFromWorkshop")
   placementChangesTo   PlacementChange[]  @relation("PlacementChangeToWorkshop")
 
+  // Id workshop atau lokasi kerja di DBIS (2026-11-13).
+  dbisId String? @map("dbis_id")
+
   @@unique([divisionId, name])
+  @@unique([divisionId, dbisId])
   @@map("workshops")
 }
 
@@ -1392,4 +1405,19 @@ model Message {
   @@index([threadId])
   @@index([fileId])
   @@map("messages")
+}
+
+// Pemetaan jabatan DBIS ke role E-PKL (2026-11-13). Karyawan yang masuk lewat DBIS mendapat role dari jabatannya, kecuali
+// superadmin mengatur role akunnya sendiri. `role` kosong berarti jabatan itu belum diberi akses; jabatan yang belum dikenal
+// otomatis tercatat di sini saat ada karyawan yang mencoba masuk. Berlaku untuk semua perusahaan.
+model JobMapping {
+  id         Int       @id @default(autoincrement())
+  jabatan    String    @unique
+  role       String?
+  lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy  Int?      @map("updated_by")
+
+  @@map("job_mappings")
 }

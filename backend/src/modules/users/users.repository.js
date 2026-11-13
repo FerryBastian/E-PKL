@@ -12,6 +12,8 @@ const profileInclude = {
 const listSelect = {
   id: true, name: true, email: true, phone: true, role: true, isActive: true, emailVerifiedAt: true, approvedAt: true, lastLoginAt: true, createdAt: true,
   divisionId: true, workshopId: true, schoolId: true, companyId: true, ...profileInclude,
+  // Karyawan dari DBIS (2026-11-13).
+  dbisId: true, jabatan: true, roleManual: true,
 };
 
 // Status peserta yang masih berjalan, dari Menunggu Data sampai Aktif.

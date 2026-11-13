@@ -59,5 +59,9 @@ export const env = {
   },
   // Kosong berarti tombol Masuk dengan Google tidak ditampilkan.
   google: { clientId: process.env.GOOGLE_CLIENT_ID || '', clientSecret: process.env.GOOGLE_CLIENT_SECRET || '' },
-  dbis: { mode: dbisMode, baseUrl: process.env.DBIS_BASE_URL, apiKey: process.env.DBIS_API_KEY },
+  // `mockPassword`: kata sandi karyawan contoh untuk login DBIS mode mock (di luar production saja); bawaannya SEED_DEV_PASSWORD.
+  dbis: {
+    mode: dbisMode, baseUrl: process.env.DBIS_BASE_URL, apiKey: process.env.DBIS_API_KEY,
+    mockPassword: nodeEnv === 'production' ? '' : (process.env.DBIS_MOCK_PASSWORD || process.env.SEED_DEV_PASSWORD || ''),
+  },
 };

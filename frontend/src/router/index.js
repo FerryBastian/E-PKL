@@ -416,6 +416,12 @@ const routes = [
     meta: { layout: 'app', roles: ['admin'], title: 'Pengguna' },
   },
   {
+    path: '/pemetaan-jabatan',
+    name: 'pemetaan-jabatan',
+    component: () => import('../views/admin/JobMappingsView.vue'),
+    meta: { layout: 'app', roles: ['admin'], title: 'Pemetaan jabatan' },
+  },
+  {
     path: '/pesan-keluar',
     name: 'pesan-keluar',
     component: () => import('../views/admin/NotificationsView.vue'),
