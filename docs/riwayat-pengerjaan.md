@@ -30,6 +30,21 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-13: Kontak di detail peserta dipecah menjadi Email dan HP
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: baris Kontak di kartu Data diri dan rekening (detail peserta) sulit dibaca. Email dan nomor HP digabung dalam satu kalimat dengan koma dan `break-all`, sehingga email panjang mendorong nomor HP patah di tengah angka ("08984" lalu "004302").
+
+**Perubahan:**
+
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: baris Kontak diganti tiga baris label–nilai: Email (`wrap-anywhere`), HP (`whitespace-nowrap`, angka tabular), dan HP wali (hanya bila terisi, sebelumnya "Wali: ..." di bawah kontak). Isian kosong menampilkan "Belum diisi" seperti baris lain.
+- `docs/DESIGN.md`: catatan aturan tampilan kontak di detail peserta.
+
+**Verifikasi:** `npx eslint` pada berkas yang diubah: bersih; `npm run build`: berhasil. Diperiksa di browser (Chromium Playwright, masuk sebagai HRD) pada `/peserta/114` di lebar 1600px dan 390px: Email dan HP tampil di baris masing-masing tanpa patah di tengah nomor. Baris HP wali tidak terlihat langsung karena peserta ini tidak punya nomor wali; logikanya diperiksa dari kode.
+
+**Catatan:** tidak ada tes komponen untuk halaman detail peserta, jadi tampilan hanya diverifikasi lewat browser.
+
 ## 2026-11-13: Pemanggil API absensi DBIS di sisi E-PKL (mode api)
 
 **Ruang lingkup:** backend | docs
