@@ -564,15 +564,25 @@ async function saveEnd() {
                 {{ p.alamat || 'Belum diisi' }}
               </dd>
               <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Kontak
+                Email
               </dt>
-              <dd class="break-all text-teks">
-                {{ [p.email, p.phone].filter(Boolean).join(', ') || 'Belum diisi' }}
-                <span
-                  v-if="p.phoneWali"
-                  class="block text-teks-lembut"
-                >Wali: {{ p.phoneWali }}</span>
+              <dd class="wrap-anywhere text-teks">
+                {{ p.email || 'Belum diisi' }}
               </dd>
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                HP
+              </dt>
+              <dd class="tabular-nums text-teks">
+                <span class="whitespace-nowrap">{{ p.phone || 'Belum diisi' }}</span>
+              </dd>
+              <template v-if="p.phoneWali">
+                <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                  HP wali
+                </dt>
+                <dd class="tabular-nums text-teks">
+                  <span class="whitespace-nowrap">{{ p.phoneWali }}</span>
+                </dd>
+              </template>
               <dt class="text-sm text-teks-lembut sm:pt-0.5">
                 Rekening
               </dt>
