@@ -181,7 +181,19 @@ Tautan data diri dikirim otomatis saat pelamar diterima (`settings.data_form_ttl
 | `POST /dbis/import` | admin, hrd | Multipart `file` (.csv, maks 1 MB) dengan kolom `email, status` (`aktif`/`belum`). Hasil `{ diperbarui, tidakDitemukan, tidakValid }` |
 | `GET /dbis/logs` | admin, hrd | Log semua panggilan, ekspor, dan impor DBIS. Query `entity, entityId` |
 
-`DBIS_MODE`: `mock` (bawaan di luar produksi; selalu sukses, akun langsung aktif), `manual` (akun didaftarkan HRD dari CSV ekspor; notifikasi channel `dbis` gagal dengan alasan jelas dan tidak diantrekan), `api` (belum tersedia). Notifikasi status kebutuhan ke PIC dikirim lewat email dan, bila mode mendukung, DBIS.
+`DBIS_MODE`: `mock` (bawaan di luar produksi; selalu sukses, akun langsung aktif), `manual` (akun didaftarkan HRD dari CSV ekspor; notifikasi channel `dbis` gagal dengan alasan jelas dan tidak diantrekan), `api` (sejak 2026-11-13 baru absensi yang tersambung, lihat **API DBIS untuk absensi** di bawah; akun, notifikasi, dan login karyawan belum). Notifikasi status kebutuhan ke PIC dikirim lewat email dan, bila mode mendukung, DBIS.
+
+**API DBIS untuk absensi (usulan E-PKL, 2026-11-13, [ASUMSI] sampai DBIS selesai membuatnya).** Yang dibangun di E-PKL adalah pemanggilnya (`dbis.client.js`, dipakai mode `api`); endpoint-nya dibuat tim DBIS mengikuti bentuk ini. Dipakai Monitoring siswa dan Rekap absensi, dibaca langsung dan tidak disimpan.
+
+- Permintaan: `GET {DBIS_BASE_URL}/pkl/attendance?kodePeserta=PKL-2026-0001&from=2026-11-02&to=2026-11-30`, header `X-API-Key: {DBIS_API_KEY}`. `kodePeserta` sama dengan kolom `kode_peserta` pada ekspor CSV ke DBIS. `from` dan `to` berformat `YYYY-MM-DD`, inklusif.
+- Jawaban 200: `{ data: { attendance: [...], leaves?: [...], scores?: { evaluations: [...] } } }`.
+  - `attendance[]`: `tanggal` (`YYYY-MM-DD`), `status` (`hadir`, `terlambat`, `pulang_awal`, `sakit`, `izin`, `kegiatan_sekolah`, `alfa`), `jamMasuk` dan `jamPulang` (`HH:MM`, boleh `null`), `worktimeMenit` dan `lostTimeMenit` (menit, bilangan bulat). Bila `worktimeMenit` tidak dikirim, E-PKL memakai jadwal Senin sampai Jumat 7 jam dan Sabtu 5 jam; `lostTimeMenit` bawaannya 0.
+  - `leaves[]` (opsional): `id`, `jenis` (`izin`, `sakit`, `kegiatan_sekolah`, `cuti`), `mulai`, `selesai`, `alasan`, `status` (`diajukan`, `disetujui`, `ditolak`).
+  - `scores.evaluations[]` (opsional): `periode`, `tanggal`, `aspek: [{ nama, nilai }]`.
+- Galat: status bukan 2xx dianggap gagal, dengan `message` dari DBIS dicatat di `dbis_sync_logs`. Peserta yang tidak dikenal DBIS sebaiknya dijawab 404; E-PKL menganggapnya gagal, bukan data kosong.
+- Jawaban yang tidak sesuai bentuk (status tidak dikenal, tanggal atau jam salah format, menit negatif) ditolak seluruhnya, dan endpoint E-PKL menjawab 503 `DBIS_UNAVAILABLE`. Baris di luar rentang `from` sampai `to` diabaikan.
+- Batas: waktu tunggu 15 detik per permintaan dan paling banyak 5 permintaan bersamaan ke DBIS (Rekap absensi memanggil satu peserta per baris). Satu endpoint massal untuk banyak peserta sekaligus belum ada; bila rekap terasa lambat, itu permintaan berikutnya ke DBIS.
+- Konfigurasi: `DBIS_MODE=api` mewajibkan `DBIS_BASE_URL` dan `DBIS_API_KEY`; server menolak start bila salah satunya kosong.
 
 ## Endpoint Fase 7
 

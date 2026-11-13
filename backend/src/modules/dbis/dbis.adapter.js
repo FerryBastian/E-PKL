@@ -1,4 +1,5 @@
 import { env } from '../../config/env.js';
+import { fetchActivity } from './dbis.client.js';
 import { mockActivity } from './dbis.mock-activity.js';
 import { mockEmployees } from './dbis.mock-employees.js';
 
@@ -38,7 +39,7 @@ const manual = {
   async getActivity() { throw new Error('DBIS mode manual tidak menyediakan data absensi.'); },
 };
 
-// Diaktifkan setelah dokumentasi API DBIS tersedia (A2).
+// Baru absensi (getActivity) yang tersambung ke API DBIS lewat dbis.client.js; metode lain menunggu API DBIS (A2).
 const unavailable = () => { throw new Error('Integrasi API DBIS belum tersedia. Gunakan DBIS_MODE mock atau manual.'); };
 const api = {
   supportsNotifications: true,
@@ -49,7 +50,7 @@ const api = {
   createOrUpdateAccount: unavailable,
   sendNotification: unavailable,
   getAccountStatus: unavailable,
-  getActivity: unavailable,
+  getActivity: fetchActivity,
 };
 
 const adapters = { mock, manual, api };

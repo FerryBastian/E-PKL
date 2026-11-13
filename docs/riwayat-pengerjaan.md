@@ -30,6 +30,28 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-13: Pemanggil API absensi DBIS di sisi E-PKL (mode api)
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** hasil diskusi dengan developer DBIS: E-PKL merumuskan dan membangun lebih dulu permintaan data absensi peserta PKL, DBIS membuat endpoint-nya belakangan. Permintaan pengguna: bangun pemanggilnya di E-PKL untuk mengambil absensi anak PKL.
+
+**Perubahan:**
+
+- `backend/src/modules/dbis/dbis.client.js`: baru. Klien `GET {DBIS_BASE_URL}/pkl/attendance` (kodePeserta, from, to; header `X-API-Key`), waktu tunggu 15 detik, paling banyak 5 permintaan bersamaan, jawaban divalidasi dan dipetakan ke bentuk `getActivity` (baris di luar rentang dibuang, `leaves` dan `scores` opsional).
+- `backend/src/modules/dbis/dbis.adapter.js`: `getActivity` mode `api` memakai klien tersebut; metode lain di mode `api` tetap belum tersedia.
+- `backend/src/config/env.js`: `DBIS_MODE=api` mewajibkan `DBIS_BASE_URL` dan `DBIS_API_KEY`.
+- `backend/.env.example`: keterangan mode api.
+- `backend/tests/dbis-client.test.js`: baru, 13 tes (permintaan dan pemetaan, jawaban rusak, galat HTTP, DBIS mati, konfigurasi kosong, batas permintaan bersamaan).
+- `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`: bentuk permintaan dan jawaban API DBIS untuk absensi.
+
+**Verifikasi:** `npx vitest run` di backend: 38 berkas, 423 tes lulus. `npx eslint` pada modul dbis, env.js, dan tes baru: bersih. Belum dicoba ke DBIS asli karena endpoint-nya belum ada; semua pengujian memakai fetch tiruan.
+
+**Catatan:**
+- Bentuk permintaan dan jawaban adalah usulan E-PKL, perlu disepakati dengan developer DBIS. Pemetaan ada di satu berkas (`dbis.client.js`), jadi penyesuaian murah.
+- Mode `api` belum bisa dipakai penuh: `createOrUpdateAccount`, `sendNotification`, `getAccountStatus`, dan `verifyEmployee` masih melempar galat di mode itu, sehingga pencatatan kehadiran pembekalan akan gagal. Selama itu mode `api` baru layak untuk uji absensi.
+- Rekap absensi memanggil DBIS satu kali per peserta; endpoint massal perlu diminta ke DBIS bila lambat.
+
 ## 2026-11-13: Dua data Universitas Negeri Semarang digabung (database dev)
 
 **Ruang lingkup:** docs (perubahan data di database dev, bukan isi repo)
