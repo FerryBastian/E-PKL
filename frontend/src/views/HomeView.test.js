@@ -34,7 +34,7 @@ async function open(user) {
 }
 const divisi = { id: 2, name: 'Bagus Wirawan', role: 'divisi', division: { id: 1, name: 'Maintenance' } };
 const links = (wrapper, selector) => wrapper.findAll(selector).map((a) => ({ text: a.text(), to: JSON.parse(a.attributes('data-to')) }));
-const tiles = (wrapper) => links(wrapper, 'section[aria-labelledby="judul-ringkasan"] a');
+const tiles = (wrapper) => links(wrapper, 'section[aria-labelledby="judul-ringkasan"] ul a');
 const flow = (wrapper) => links(wrapper, 'section[aria-labelledby="judul-alur"] a');
 const hrd = { id: 1, name: 'Bu HRD', role: 'hrd' };
 const summary = (extra = {}) => ({
@@ -105,7 +105,18 @@ describe('panel ringkasan beranda HRD', () => {
     expect(pelamar.text).toContain('3');
     expect(pelamar.text).toContain('1 pengajuan masuk, 2 interview');
     expect(pelamar.to).toEqual({ name: 'seleksi', query: { status: 'pengajuan_masuk' } });
-    expect(wrapper.find('section[aria-labelledby="judul-ringkasan"] a').classes()).toContain('bg-nav-aktif');
+    expect(wrapper.find('section[aria-labelledby="judul-ringkasan"] ul a').classes()).toContain('bg-nav-aktif');
+  });
+});
+
+describe('tautan ke Monitoring', () => {
+  it('HRD melihat tautan ke Monitoring di pita atas; Divisi tidak, karena Monitoring hanya untuk HRD dan admin', async () => {
+    dashboardSummary.mockResolvedValue(summary());
+    const staff = links(await open(hrd), 'section[aria-labelledby="judul-ringkasan"] a[data-monitoring]');
+    expect(staff).toHaveLength(1);
+    expect(staff[0].to).toEqual({ name: 'monitoring' });
+    expect(staff[0].text).toContain('Monitoring');
+    expect(links(await open(divisi), 'section[aria-labelledby="judul-ringkasan"] a[data-monitoring]')).toHaveLength(0);
   });
 });
 

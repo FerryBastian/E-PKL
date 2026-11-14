@@ -210,6 +210,23 @@ export async function pendingValidations(user) {
   return { items, total: items.length };
 }
 
+// Ringkasan absensi untuk dashboard Monitoring: periode cut-off berjalan, periode berakhir yang belum divalidasi, dan
+// validasi terakhir. Hanya hitungan dari tabel peserta dan validasi; data DBIS per peserta tidak diambil supaya ringan.
+export async function monitoringSummary(user) {
+  const periode = await currentPeriode();
+  const { dari, sampai } = await cutoffRange(periode);
+  const [peserta, pending, last] = await Promise.all([
+    prisma.participant.count({ where: overlapWhere(dari, sampai, user, {}) }),
+    pendingValidations(user),
+    prisma.worktimeValidation.findFirst({ orderBy: [{ periode: 'desc' }, { id: 'desc' }], select: { periode: true, validatedAt: true } }),
+  ]);
+  return {
+    periodeBerjalan: { periode, dari, sampai, peserta },
+    belumDivalidasi: pending,
+    terakhirDivalidasi: last ? { periode: last.periode, validatedAt: last.validatedAt.toISOString() } : null,
+  };
+}
+
 // HRD memvalidasi rekap satu periode yang sudah berakhir: total semua peserta disimpan (boleh divalidasi ulang).
 export async function validatePeriode(periode, user) {
   const { dari, sampai } = await cutoffRange(periode);

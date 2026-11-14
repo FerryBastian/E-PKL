@@ -376,12 +376,23 @@ const rowStatic = 'flex flex-col gap-0.5 px-4 py-4 md:px-6';
             Halo, {{ auth.user.name }}
           </h2>
         </div>
-        <p
-          class="max-w-xl text-sm text-nav-lembut lg:text-right"
-          aria-live="polite"
-        >
-          {{ allDone ? summary : 'Memuat antrean…' }}
-        </p>
+        <div class="flex flex-col gap-1 lg:items-end">
+          <p
+            class="max-w-xl text-sm text-nav-lembut lg:text-right"
+            aria-live="polite"
+          >
+            {{ allDone ? summary : 'Memuat antrean…' }}
+          </p>
+          <!-- Monitoring (keadaan keseluruhan) hanya untuk HRD dan admin; Divisi tidak punya halamannya. -->
+          <RouterLink
+            v-if="isStaff"
+            data-monitoring
+            :to="{ name: 'monitoring' }"
+            class="inline-flex min-h-11 items-center text-sm font-semibold text-white underline-offset-4 hover:underline"
+          >
+            Lihat keadaan keseluruhan di Monitoring
+          </RouterLink>
+        </div>
       </div>
       <p
         v-if="overview.state === 'error'"

@@ -28,6 +28,11 @@ const summary = (extra = {}) => ({
   tanpaMou: { total: 22, items: [] },
   notifikasi: { gagal: 32, tertunda: 2, items: [] },
   penilaian: { belum_dinilai: 1, menunggu_verifikasi: 2, perlu_perbaikan: 0, siap_diunduh: 3 },
+  absensi: {
+    periodeBerjalan: { periode: '2026-11', dari: '2026-10-26', sampai: '2026-11-25', peserta: 40 },
+    belumDivalidasi: { total: 2, items: [{ id: '2026-10', periode: '2026-10', dari: '2026-09-26', sampai: '2026-10-25', peserta: 38 }] },
+    terakhirDivalidasi: { periode: '2026-09', validatedAt: '2026-10-27T03:00:00.000Z' },
+  },
   perDivisi: [
     {
       id: 7, name: 'Integrator Electrical', ...unit({ aktif: 5, siapMulai: 1, selesai: 2, akanSelesai: 3, kursiSisa: 4, pelamar: 2 }),
@@ -234,7 +239,7 @@ describe('Perlu perhatian', () => {
   it('mengelompokkan tenggat, kelengkapan, penilaian, dan pesan keluar dengan tautan ke daftar tersaring', async () => {
     const wrapper = await open();
     const section = wrapper.find('section[aria-labelledby="m-perhatian"]');
-    expect(section.findAll('h3').map(text)).toEqual(['Tenggat', 'Pesan keluar', 'Kelengkapan', 'Penilaian dan sertifikat']);
+    expect(section.findAll('h3').map(text)).toEqual(['Tenggat', 'Pesan keluar', 'Absensi', 'Kelengkapan', 'Penilaian dan sertifikat']);
     const all = links(wrapper, 'section[aria-labelledby="m-perhatian"] a');
     const by = (label) => all.find((a) => a.text.includes(label));
     expect(by('Selesai dalam 30 hari').text).toContain('17');
@@ -254,11 +259,45 @@ describe('Perlu perhatian', () => {
   it('tiap kelompok adalah kartu sendiri, bukan satu kartu berisi banyak kelompok', async () => {
     const wrapper = await open();
     const cards = wrapper.findAll('section[aria-labelledby="m-perhatian"] [data-kartu]');
-    expect(cards).toHaveLength(4);
+    expect(cards).toHaveLength(5);
     expect(cards.every((c) => c.classes().includes('border') && c.classes().includes('rounded-lg'))).toBe(true);
     const alur = wrapper.findAll('section[aria-labelledby="m-proporsi"] [data-kartu]');
     expect(alur.map((c) => c.find('h3').text())).toEqual(['Kebutuhan PKL', 'Pelamar', 'Peserta']);
     expect(wrapper.find('section[aria-labelledby="m-proporsi"] > h2, section[aria-labelledby="m-proporsi"] h2#m-proporsi').exists()).toBe(true);
+  });
+
+  it('kartu Absensi: periode cut-off berjalan, periode belum divalidasi, dan validasi terakhir, dengan tautan ke Rekap absensi', async () => {
+    const wrapper = await open();
+    const kartu = wrapper.findAll('section[aria-labelledby="m-perhatian"] [data-kartu]');
+    expect(kartu[2].find('h3').text()).toBe('Absensi');
+    const rowsOf = kartu[2].findAll('a').map((a) => ({ text: a.text().replace(/\s+/g, ' '), to: JSON.parse(a.attributes('data-to')) }));
+    expect(rowsOf).toHaveLength(3);
+    expect(rowsOf[0].text).toContain('November 2026');
+    expect(rowsOf[0].text).toContain('40');
+    expect(rowsOf[0].to).toEqual({ name: 'absensi', query: { periode: '2026-11' } });
+    expect(rowsOf[1].text).toContain('Periode berakhir belum divalidasi');
+    expect(rowsOf[1].text).toContain('2');
+    expect(rowsOf[1].to).toEqual({ name: 'absensi' });
+    expect(rowsOf[2].text).toContain('September 2026');
+    expect(rowsOf[2].to).toEqual({ name: 'absensi', query: { periode: '2026-09' } });
+  });
+
+  it('periode belum divalidasi bertanda warn hanya bila ada; belum pernah validasi tertulis jelas', async () => {
+    const warn = (wrapper) => wrapper.findAll('section[aria-labelledby="m-perhatian"] li').find((li) => li.text().includes('Periode berakhir belum divalidasi')).find('[data-angka]');
+    expect(warn(await open()).classes()).toContain('text-warn');
+    const bersih = await open(summary({ absensi: { periodeBerjalan: { periode: '2026-11', dari: '2026-10-26', sampai: '2026-11-25', peserta: 0 }, belumDivalidasi: { total: 0, items: [] }, terakhirDivalidasi: null } }));
+    expect(warn(bersih).classes()).not.toContain('text-warn');
+    expect(bersih.find('section[aria-labelledby="m-perhatian"]').text()).toContain('Belum pernah');
+  });
+
+  it('lima kartu perhatian: kartu ganjil terakhir melebar penuh, dan ada tautan dua arah ke Beranda', async () => {
+    const wrapper = await open();
+    const grid = wrapper.find('section[aria-labelledby="m-perhatian"] [data-kartu]').element.parentElement;
+    expect(grid.className).toContain('last-child:nth-child(odd)');
+    const beranda = links(wrapper, 'header a');
+    expect(beranda).toHaveLength(1);
+    expect(beranda[0].to).toEqual({ name: 'beranda' });
+    expect(beranda[0].text).toContain('yang perlu dikerjakan');
   });
 
   it('pesan gagal bertanda bahaya hanya bila ada, angka nol redup', async () => {

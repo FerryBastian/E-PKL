@@ -3,6 +3,7 @@ import * as participants from '../participants/participants.repository.js';
 import * as settings from '../references/settings.service.js';
 import * as mou from '../schools/mou.service.js';
 import * as repository from './dashboard.repository.js';
+import * as attendance from '../attendance/attendance.service.js';
 import * as evaluations from '../evaluations/evaluations.service.js';
 
 const REQUEST_STATUSES = ['draft', 'diajukan', 'perlu_revisi', 'disetujui', 'ditolak', 'dibuka', 'terpenuhi'];
@@ -83,6 +84,7 @@ export async function summary() {
     tanpaMou: { total: tanpaMou.length, items: tanpaMou.slice(0, LIST_SIZE) },
     notifikasi: { gagal: notifikasi.gagal, tertunda: notifikasi.tertunda, items: notifikasi.rows },
     penilaian,
+    absensi: await attendance.monitoringSummary({ role: 'hrd' }),
     perDivisi: buildUnitRows({ divisions, byStatus: unitStatus, ending: unitEnding, openRequests: unitRequests, filledPerRequest: filledOpenRequests, applicants: unitApplicants }),
   };
 }

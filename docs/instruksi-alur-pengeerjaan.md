@@ -635,7 +635,7 @@ Kerjakan berurutan. Setiap fase dianggap selesai jika kriteria "Selesai bila" te
 
 ### Fase 8: Dashboard dan Hardening
 
-**Backend/Frontend:** dashboard: kuota dibuka/terisi, pengajuan per status, peserta aktif, periode akan selesai (30 hari ke depan), kelengkapan dokumen, MOU hampir habis, notifikasi gagal. Halaman audit log (admin/HRD). Review keamanan (Bagian 12), uji beban ringan, perapihan UI, dokumentasi API (OpenAPI/Swagger atau koleksi Postman).
+**Backend/Frontend:** dashboard: kuota dibuka/terisi, pengajuan per status, peserta aktif, periode akan selesai (30 hari ke depan), kelengkapan dokumen, **absensi** (periode cut-off berjalan, periode berakhir yang belum divalidasi, validasi terakhir; ditambahkan 2026-11-14 karena daftar dashboard di workflow bagian F menyebut absensi), MOU hampir habis, notifikasi gagal. Halaman audit log (admin/HRD). Review keamanan (Bagian 12), uji beban ringan, perapihan UI, dokumentasi API (OpenAPI/Swagger atau koleksi Postman).
 
 **Selesai bila:** checklist Bagian 13 terpenuhi.
 

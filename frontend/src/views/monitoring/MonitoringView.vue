@@ -6,7 +6,7 @@ import SeatMeter from '../../components/SeatMeter.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { buttonClasses } from '../../components/button-classes';
-import { formatDate, formatDateLong, formatNumber } from '../../lib/format';
+import { formatCutoffPeriod, formatDate, formatDateLong, formatMonth, formatNumber } from '../../lib/format';
 import { applicantSteps, participantSteps, requestSteps } from '../../lib/status';
 
 // Monitoring HRD (instruksi Fase 8): keadaan PKL secara keseluruhan, bukan antrean kerja. Beranda menjawab "apa yang harus
@@ -92,7 +92,7 @@ const unitHidden = computed(() => allUnitRows.value.length > UNIT_LIMIT);
 const unitRows = computed(() => (showAllUnits.value ? allUnitRows.value : allUnitRows.value.slice(0, UNIT_LIMIT)));
 
 // Kartu Perlu perhatian: angka dengan tautan ke daftar tersaring, dua kartu sebaris dengan jumlah baris yang berdekatan; yang
-// mendesak (Pesan keluar gagal) di atas Kelengkapan dan Penilaian. Angka nol redup; pesan gagal merah hanya bila ada.
+// mendesak (Pesan keluar gagal) di atas Absensi, Kelengkapan, dan Penilaian; kartu ganjil terakhir melebar penuh. Angka nol redup; pesan gagal merah hanya bila ada.
 const attention = computed(() => {
   const d = s.value;
   const waiting = pesertaTo('menunggu_data');
@@ -114,6 +114,16 @@ const attention = computed(() => {
       ],
     },
     {
+      title: 'Absensi',
+      rows: [
+        { label: `Peserta di periode berjalan, ${formatCutoffPeriod(d.absensi.periodeBerjalan.periode, d.absensi.periodeBerjalan.dari, d.absensi.periodeBerjalan.sampai)}`, value: d.absensi.periodeBerjalan.peserta, to: { name: 'absensi', query: { periode: d.absensi.periodeBerjalan.periode } } },
+        { label: 'Periode berakhir belum divalidasi', value: d.absensi.belumDivalidasi.total, to: { name: 'absensi' }, warn: true },
+        d.absensi.terakhirDivalidasi
+          ? { label: 'Rekap terakhir divalidasi', display: formatMonth(d.absensi.terakhirDivalidasi.periode), value: 1, to: { name: 'absensi', query: { periode: d.absensi.terakhirDivalidasi.periode } } }
+          : { label: 'Rekap terakhir divalidasi', display: 'Belum pernah', value: 0, to: { name: 'absensi' } },
+      ],
+    },
+    {
       title: 'Kelengkapan',
       rows: [
         { label: 'Instansi tanpa MOU aktif yang punya peserta', value: d.tanpaMou.total, to: { name: 'sekolah', query: { mou: 'tidak_aktif' } } },
@@ -132,7 +142,7 @@ const attention = computed(() => {
     },
   ];
 });
-const numberClass = (row) => (!row.value ? 'text-teks-lembut' : row.danger ? 'font-semibold text-bahaya' : 'font-semibold text-teks');
+const numberClass = (row) => (!row.value ? 'text-teks-lembut' : row.danger ? 'font-semibold text-bahaya' : row.warn ? 'font-semibold text-warn' : 'font-semibold text-teks');
 
 // Sisa hari dari tanggal ringkasan ke batas pendaftaran; 7 hari ke bawah ditandai warn.
 const dayMs = 86400000;
@@ -179,14 +189,22 @@ const rowLink = 'flex min-h-11 items-center justify-between gap-3 px-4 py-2 text
             Keadaan per {{ formatDateLong(s.tanggal) }}, dihitung langsung dari data.
           </p>
         </div>
-        <BaseButton
-          variant="secondary"
-          :loading="page.state === 'loading'"
-          loading-text="Memuat…"
-          @click="load"
-        >
-          Muat ulang
-        </BaseButton>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <RouterLink
+            :to="{ name: 'beranda' }"
+            :class="buttonClasses('text', { compact: true })"
+          >
+            Lihat yang perlu dikerjakan di Beranda
+          </RouterLink>
+          <BaseButton
+            variant="secondary"
+            :loading="page.state === 'loading'"
+            loading-text="Memuat…"
+            @click="load"
+          >
+            Muat ulang
+          </BaseButton>
+        </div>
       </header>
 
       <ul
@@ -303,7 +321,7 @@ const rowLink = 'flex min-h-11 items-center justify-between gap-3 px-4 py-2 text
             Setiap angka membuka daftar yang sudah tersaring.
           </p>
         </div>
-        <div class="grid items-stretch gap-4 lg:gap-6 xl:grid-cols-2">
+        <div class="grid items-stretch gap-4 lg:gap-6 xl:grid-cols-2 xl:[&>:last-child:nth-child(odd)]:col-span-2">
           <div
             v-for="group in attention"
             :key="group.title"
@@ -329,7 +347,7 @@ const rowLink = 'flex min-h-11 items-center justify-between gap-3 px-4 py-2 text
                     data-angka
                     class="tabular-nums"
                     :class="numberClass(row)"
-                  >{{ formatNumber(row.value) }}</span>
+                  >{{ row.display ?? formatNumber(row.value) }}</span>
                 </RouterLink>
               </li>
             </ul>

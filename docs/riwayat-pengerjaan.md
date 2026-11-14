@@ -30,6 +30,26 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-14: Monitoring: kartu Absensi sesuai workflow, dan tautan dua arah dengan Beranda
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna bertanya apakah HRD membutuhkan halaman Monitoring. Workflow bagian F menyebut "dashboard monitoring: kuota dibuka/terisi, pengajuan per status, peserta aktif, periode akan selesai, kelengkapan dokumen, absensi, penilaian tertunda, dan sertifikat". Semua sudah ada kecuali absensi. Pengguna memutuskan Monitoring tetap terpisah dari Beranda (tujuannya berbeda) dan menyerahkan perapiannya.
+
+**Perubahan:**
+
+- `backend/src/modules/attendance/attendance.service.js`: `monitoringSummary(user)` berisi periode cut-off berjalan beserta jumlah pesertanya, periode berakhir yang belum divalidasi (memakai `pendingValidations`), dan validasi terakhir. Hanya hitungan dari tabel peserta dan validasi; data DBIS per peserta tidak diambil supaya ringan.
+- `backend/src/modules/dashboard/dashboard.service.js`: `summary()` menambah field `absensi`.
+- `backend/tests/dashboard-absensi.test.js`: baru, 3 tes (periode berjalan, periode belum divalidasi berkurang setelah divalidasi dan validasi terakhir terisi, tanpa peserta).
+- `frontend/src/views/monitoring/MonitoringView.vue`: kartu **Absensi** di Perlu perhatian (peserta di periode berjalan, periode berakhir belum divalidasi, rekap terakhir divalidasi; tiap baris menaut ke Rekap absensi), urutan kartu menjadi Tenggat, Pesan keluar, Absensi, Kelengkapan, Penilaian dan sertifikat, kartu ganjil terakhir melebar penuh, dan tautan "Lihat yang perlu dikerjakan di Beranda" di kepala halaman.
+- `frontend/src/views/HomeView.vue`: tautan "Lihat keadaan keseluruhan di Monitoring" di pita Beranda HRD dan admin (tidak untuk Divisi). `HomeView.test.js`: tes baru, dan pemilih tile dipersempit ke daftar tile.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tes kartu Absensi, tanda warn, kartu ganjil melebar, dan tautan ke Beranda; 28 tes.
+- `docs/instruksi-alur-pengeerjaan.md` (Fase 8), `docs/api.md` (`absensi`), dan `docs/DESIGN.md`: diperbarui.
+
+**Verifikasi:** backend `npx vitest run`: 466 lulus, `npx eslint src tests`: bersih; frontend `npx vitest run`: 518 lulus, `npx eslint src`: bersih, `npx vite build`: berhasil. Di browser (Chromium lewat `playwright-cli`, akun HRD, data demo) Monitoring dan Beranda dibuka di 1920x1080: kartu Absensi menampilkan 67 peserta, 3 periode belum divalidasi, dan "Belum pernah"; tautan di Beranda tampil; tanpa galat console.
+
+**Catatan:** Beranda HRD juga memanggil `GET /dashboard/summary`, jadi ia ikut menanggung tambahan kueri `perDivisi` dan `absensi`. Di dev dengan data demo, pemanggilan pertama 197 ms dan yang kedua 107 ms (304); angka di docs/keamanan.md (p50 97 ms) belum diukur ulang. Server dev port 3010 perlu dimulai ulang. Perubahan belum di-commit.
+
 ## 2026-11-14: Monitoring: tabel per divisi dan workshop menjadi satu baris per penempatan
 
 **Ruang lingkup:** frontend | docs
