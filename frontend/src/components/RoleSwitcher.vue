@@ -5,6 +5,7 @@ import Checkmark from '@carbon/icons/es/checkmark/16';
 import ChevronDown from '@carbon/icons/es/chevron--down/16';
 import UserMultiple from '@carbon/icons/es/user--multiple/20';
 import { switchTargets } from '../api/auth';
+import { homeRouteName } from '../lib/home-route';
 import { roleLabels } from '../lib/status';
 import { useAuthStore } from '../stores/auth';
 import { useToastStore } from '../stores/toast';
@@ -76,7 +77,9 @@ async function choose(userId) {
     await auth.switchAccount(userId);
     toast.success(userId === actor.value.id ? 'Kembali ke akun superadmin.' : `Sekarang memakai akun ${auth.user.name} (${roleLabels[auth.user.role]}).`);
     close({ focusTrigger: true });
-    await router.push({ name: 'beranda' });
+    // Langsung ke beranda peran barunya. Berpindah ke 'beranda' saat sudah di sana tidak menjalankan penjaga rute, jadi
+    // akun instansi atau mahasiswa akan tertinggal di beranda admin.
+    await router.push({ name: homeRouteName(auth.user.role) });
   } catch (err) {
     error.value = err.message;
   } finally {

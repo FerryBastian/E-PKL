@@ -30,7 +30,77 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
-## 2026-11-13: Kontak di detail peserta dipecah menjadi Email dan HP
+## 2026-11-14: Perbaikan Ganti akun yang tertinggal di Beranda admin
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** laporan pengguna: setelah berganti ke akun instansi atau mahasiswa saat sedang di Beranda, layar tetap menampilkan Beranda admin (sidebar dan nama sudah berganti, isi halaman belum, termasuk antrean data HRD).
+
+**Akar masalah:** (1) pengalih akun memanggil `router.push({ name: 'beranda' })`; bila sudah di `/beranda`, itu tidak melakukan apa-apa sehingga penjaga rute, yang biasanya mengarahkan instansi dan mahasiswa ke berandanya sendiri, tidak berjalan. (2) `HomeView` menentukan peran (`isStaff`, `isDivisi`) sekali saat dibuat, dan tidak ada yang membuatnya ulang saat akunnya berganti, jadi isi dan data akun sebelumnya bertahan. Direproduksi di browser untuk akun instansi dan mahasiswa; muat penuh `/beranda` oleh mahasiswa sudah benar menuju Lamaran saya, jadi penjaga rutenya sendiri tidak salah.
+
+**Perubahan:**
+
+- `frontend/src/lib/home-route.js`: baru, `homeRouteName(role)`: pemohon ke `pengajuan-saya`, mahasiswa ke `lamaran-saya`, selain itu `beranda`.
+- `frontend/src/router/index.js`: pengalihan `/beranda` per peran memakai `homeRouteName` (perilaku sama, satu sumber).
+- `frontend/src/components/RoleSwitcher.vue`: setelah berganti akun langsung berpindah ke `homeRouteName(peran baru)`.
+- `frontend/src/App.vue`: `RouterView` diberi `key` id akun, sehingga halaman dibuat ulang saat akun berganti (HRD ke Divisi sama-sama di `/beranda`) dan tidak saat profil akun yang sama dimuat ulang.
+- Tes baru: `lib/home-route.test.js`, `components/RoleSwitcher.test.js`, `App.test.js` (ditulis dulu dan terbukti gagal sebelum perbaikan).
+- `docs/DESIGN.md`: catatan perilaku Ganti akun pada butir bilah atas.
+
+**Verifikasi:** `npx eslint src`: bersih; `npx vitest run`: 465 lulus, 0 gagal; `npx vite build`: berhasil. Di browser (Chromium Playwright, superadmin@epkl.test, data demo): dari `/beranda`, berganti ke Akun Sekolah Contoh menuju `/pengajuan-saya`, ke mahasiswa menuju `/lamaran-saya`, ke Akun Divisi Contoh tetap di `/beranda` dengan isi Divisi (tanpa antrean HRD), dan kembali ke superadmin menampilkan Beranda HRD; tidak ada respons 4xx maupun galat konsol selama rangkaian itu.
+
+**Catatan:** laporan kedua pengguna (keluar dari Beranda admin lalu masuk sebagai instansi atau mahasiswa, mendarat di Beranda dengan pesan bahwa halamannya bukan untuk mahasiswa) **belum terreproduksi**: keluar dari Beranda HRD lalu masuk sebagai Akun Sekolah Contoh benar menuju Pengajuan PKL, dan keluar setelah Ganti akun juga bersih (tanpa `redirect`, tanpa 401). Akun mahasiswa demo satu-satunya (Ferry Siagian) tidak bisa dicoba masuk karena sandinya tidak diketahui. Tidak ada perubahan untuk laporan itu sampai langkah persisnya diketahui.
+
+## 2026-11-14: Kartu antrean ganjil di Beranda HRD melebar penuh
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: kartu Pesan keluar gagal berdiri sendiri di baris terakhir dengan sel kosong di sampingnya; dilebarkan supaya menutup sel kosong itu.
+
+**Perubahan:**
+
+- `frontend/src/views/HomeView.vue`: grid kartu tiap kelompok antrean HRD diberi aturan `xl:[&>:last-child:nth-child(odd)]:col-span-2`, jadi kartu ganjil di baris terakhir melebar dua kolom. Berlaku untuk semua kelompok, bukan hanya kartu gagal; kartu antrean kosong tidak dirender sehingga hitungannya selalu sesuai yang tampil.
+- `docs/DESIGN.md`: aturan kartu ganjil ditambahkan pada butir tiga kelompok antrean.
+
+**Verifikasi:** lebar kartu diukur di browser (Chromium Playwright, hrd@epkl.test, data demo, 1920px): Perlu diputuskan 788 × 4, Mendekati tenggat 788 × 2, Menunggu tindak lanjut 1600 × 1 (kartu gagal selebar penuh); tanpa luapan horizontal di 390px. `npx eslint src`, `npx vitest run`, dan `npx vite build` dijalankan setelah perubahan (hasil di bawah).
+
+**Catatan:** aturan ini adalah CSS, jadi tidak ada tes otomatisnya (jsdom tidak menghitung tata letak); diverifikasi lewat pengukuran di browser. Ini menggantikan catatan entri sebelumnya bahwa kartu tunggal memakai setengah lebar.
+
+## 2026-11-14: Kartu antrean Beranda HRD diseragamkan ukuran dan susunannya
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** koreksi pengguna atas perombakan Beranda HRD (entri di bawah): beberapa kartu berbeda susunan dan ukuran sehingga terasa berantakan. Ada tiga bentuk kartu (berkepala warna, polos, berlencana), dua lebar kolom yang berbeda, dan kartu gagal selebar penuh.
+
+**Perubahan:**
+
+- `frontend/src/components/QueueCard.vue`: bentuk `plain` dan prop `variant` dihapus; diganti prop boolean `alert` yang hanya menambah bingkai `bahaya`. Semua kartu satu kepala dan satu kaki. `maxRows` tetap.
+- `frontend/src/views/HomeView.vue`: 15 antrean HRD didefinisikan sebagai data (`QUEUES`, dengan `row(item)` yang menghasilkan baris dua tingkat) dan dirender dengan satu `v-for` per kelompok; tiap kelompok satu grid dua kolom setara, kartu sebaris sama tinggi. Kartu Pesan keluar gagal pindah ke kelompok Menunggu tindak lanjut supaya selebar kartu lain. Lencana "N hari lagi" diganti teks tebal `warn` di keterangan baris. Pita ringkasan, Jejak Tahap, dan beranda Divisi tidak berubah.
+- `frontend/src/views/HomeView.test.js`: tes pemasangan 15 antrean dan judul kelompok yang tersembunyi bila kosong, serta tes bentuk baris (nama, keterangan, tautan).
+- `docs/DESIGN.md`: butir Susunan Beranda HRD/admin, baris dial, dan baris alasan direvisi sesuai.
+
+**Verifikasi:** `npx eslint src`: bersih; `npx vitest run`: 457 lulus, 0 gagal; `npx vite build`: berhasil. Diperiksa di browser (Chromium Playwright, hrd@epkl.test, data demo) pada `/beranda` lebar 1920px: semua kartu sama lebar dan sama tinggi sebaris; tanpa luapan horizontal pada 390px dan 1100px. Isi galat konsol tidak diperiksa ulang kali ini (satu entri; pada pemeriksaan sebelumnya hanya 401 pada `/auth/refresh` sebelum masuk).
+
+**Catatan:** kartu tunggal di baris terakhir kelompok (mis. Pesan keluar gagal bila ia kartu ganjil) menempati setengah lebar, bukan penuh, supaya ukurannya tetap sama dengan kartu lain. Mode gelap dan tema BMI tidak diperiksa ulang setelah perubahan ini; perubahannya hanya susunan, tanpa warna baru.
+
+## 2026-11-14: Beranda HRD dirombak agar antreannya tidak seragam
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: Beranda HRD terasa membosankan karena semua antrean berbentuk sama. Susunan diserahkan ke pertimbangan sendiri. Karena DESIGN.md menetapkan aplikasi internal di RHYTHM 1, Beranda HRD dan admin dinaikkan ke RHYTHM 2 (disetujui pengguna di sesi), dan DESIGN.md direvisi supaya sejalan.
+
+**Perubahan:**
+
+- `frontend/src/components/StageFlow.vue`: baru. Jejak Tahap versi hitungan: jumlah orang per tahap, penanda terisi bila ada isinya, tiap tahap menaut ke daftarnya, mendatar mulai 768px dan menurun di HP.
+- `frontend/src/components/QueueCard.vue`: prop `variant` (`feature` seperti sebelumnya, `plain` tanpa latar kepala dengan jumlah dalam lencana, `alert` berbingkai `bahaya`) dan prop `maxRows` untuk membatasi baris yang tampil.
+- `frontend/src/views/HomeView.vue`: untuk HRD/admin, pita ringkasan menjadi tiga tile dengan tile Pelamar perlu diproses disorot (Peserta aktif pindah ke Jejak Tahap); bagian Jejak Tahap baru; 15 antrean dikelompokkan menjadi Perlu diputuskan, Mendekati tenggat, dan Menunggu tindak lanjut dengan susunan kolom berbeda, plus kartu Pesan keluar gagal (3 baris) di antaranya. Judul kelompok tersembunyi bila semua antreannya kosong. Beranda Divisi tidak berubah.
+- `frontend/src/views/HomeView.test.js`: pemilih tile dipersempit ke pita ringkasan; tes baru untuk tile yang disorot (HRD tiga tile) dan Jejak Tahap (angka, tautan, nol, gagal dimuat, tidak tampil di Divisi).
+- `docs/DESIGN.md`: baris dial Beranda HRD dan admin, butir Susunan Beranda HRD/admin, daftar antrean HRD (15, termasuk nurturing), dan tiga baris alasan keputusan.
+
+**Verifikasi:** `npx eslint src`: bersih; `npx vitest run`: 455 lulus, 0 gagal; `npx vite build`: berhasil. Diperiksa di browser (Chromium Playwright, masuk sebagai hrd@epkl.test, data demo) pada `/beranda`: 1920px (terang dan gelap) dan 390px, tanpa luapan horizontal (scrollWidth 390 = clientWidth 390); kelompok yang kosong (Menunggu tindak lanjut, Perpanjangan) tidak tampil; satu-satunya galat konsol adalah 401 pada `/auth/refresh` sebelum masuk.
+
+**Catatan:** tema BMI belum diperiksa secara visual; semua warna memakai token yang sudah teruji kontrasnya, tetapi tile yang disorot memakai `nav-aktif`, yang di BMI bernilai sama dengan `nav-panel`, jadi di BMI sorotannya hanya datang dari ukuran dan bingkai. Pengujian klik per tautan dilakukan lewat tes komponen, bukan diklik satu per satu di browser.
+
 
 **Ruang lingkup:** frontend | docs
 
