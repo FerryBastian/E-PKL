@@ -4,6 +4,7 @@ import { AppError } from '../../utils/app-error.js';
 import { fromDateString, toDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
+import { inUnit, unitWhere } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as participants from '../participants/participants.service.js';
@@ -43,7 +44,7 @@ const forViewer = (row, user) => {
   delete participant.email;
   return { ...row, participant };
 };
-const scope = (user) => (isStaff(user) ? {} : { participant: { divisionId: user.divisionId ?? -1 } });
+const scope = (user) => (isStaff(user) ? {} : { participant: unitWhere(user) });
 
 export async function list(query, user) {
   const where = { ...scope(user) };
@@ -66,7 +67,7 @@ export const get = async (id, user) => forViewer(await getScoped(id, user), user
 
 // Peserta yang bisa dilaporkan: berstatus Aktif; Divisi hanya divisinya.
 export async function candidates({ search }, user) {
-  const where = { deletedAt: null, status: 'aktif', ...(isStaff(user) ? {} : { divisionId: user.divisionId ?? -1 }) };
+  const where = { deletedAt: null, status: 'aktif', ...(isStaff(user) ? {} : unitWhere(user)) };
   // Setiap kata harus ada di nama atau kode, urutannya bebas (2026-11-12): "ida jaya" menemukan "Ida Bagus Made Jaya".
   const words = (search ?? '').split(/\s+/).filter(Boolean);
   if (words.length) where.AND = words.map((word) => ({ OR: [{ nama: { contains: word, mode: 'insensitive' } }, { kodePeserta: { contains: word, mode: 'insensitive' } }] }));
@@ -81,7 +82,7 @@ export async function create(body, user) {
   const id = await prisma.$transaction(async (tx) => {
     const p = await tx.participant.findFirst({ where: { id: body.participantId, deletedAt: null }, include: { division: true, workshop: true, school: true } });
     if (!p || p.status !== 'aktif') throw invalid([{ field: 'participantId', message: 'Pilih peserta yang sedang PKL (status Aktif).' }]);
-    if (!isStaff(user) && p.divisionId !== user.divisionId) throw invalid([{ field: 'participantId', message: 'Laporkan peserta di divisi Anda.' }]);
+    if (!isStaff(user) && !inUnit(user, p.divisionId, p.workshopId)) throw invalid([{ field: 'participantId', message: 'Laporkan peserta di penempatan Anda.' }]);
     const row = await tx.nurturing.create({
       data: { participantId: p.id, kategori: body.kategori, tanggalKejadian: fromDateString(body.tanggalKejadian), kronologi: body.kronologi, reportedBy: user.id },
     });

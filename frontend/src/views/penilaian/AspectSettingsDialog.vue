@@ -8,6 +8,7 @@ import FilterCombobox from '../../components/FilterCombobox.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextInput from '../../components/TextInput.vue';
+import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 import AspectListEditor from './AspectListEditor.vue';
 import { segmentedGroup, segmentedItem } from '../../components/button-classes';
@@ -24,6 +25,10 @@ const props = defineProps({
 const emit = defineEmits(['saved']);
 const open = defineModel('open', { type: Boolean, default: false });
 const toast = useToastStore();
+const auth = useAuthStore();
+// PIC yang terikat workshop (aturan akses 2026-11-14) hanya mengatur kompetensi workshopnya: tab divisi tidak ada, dan
+// kompetensi divisi yang dipakai bersama semua workshop hanya diubah PIC tingkat divisi atau HRD. Server menegakkannya.
+const pinned = computed(() => auth.user?.workshop ?? null);
 const page = ref({ state: 'idle', divisions: [], umum: [] });
 const chosen = ref('');
 const draft = ref(null);
@@ -74,15 +79,23 @@ function reset(dv) {
       skill: w.kompetensiKeahlian ?? '',
     })),
   };
-  if (tab.value !== 'divisi' && !dv?.workshops.some((w) => `ws-${w.id}` === tab.value)) tab.value = 'divisi';
+  const own = pinned.value && dv?.workshops.find((w) => w.id === pinned.value.id);
+  if (own) tab.value = `ws-${own.id}`;
+  else if (tab.value !== 'divisi' && !dv?.workshops.some((w) => `ws-${w.id}` === tab.value)) tab.value = 'divisi';
 }
 watch(division, reset);
 
 const divisionNames = computed(() => (draft.value ? names(draft.value.aspek) : []));
 const activeWorkshop = computed(() => draft.value?.workshops.find((w) => `ws-${w.id}` === tab.value) ?? null);
 const tabs = computed(() => (division.value && draft.value
-  ? [{ key: 'divisi', label: `Divisi ${division.value.name}` }, ...draft.value.workshops.map((w) => ({ key: `ws-${w.id}`, label: w.name }))]
+  ? [...(pinned.value ? [] : [{ key: 'divisi', label: `Divisi ${division.value.name}` }]), ...draft.value.workshops.map((w) => ({ key: `ws-${w.id}`, label: w.name }))]
   : []));
+// Akun terikat workshop yang workshopnya tidak aktif tidak punya apa pun untuk diatur.
+const nothingToEdit = computed(() => Boolean(pinned.value && draft.value && !activeWorkshop.value));
+const dialogTitle = computed(() => {
+  if (pinned.value) return `Kompetensi penilaian ${pinned.value.name}`;
+  return single.value && division.value ? `Kompetensi penilaian ${division.value.name}` : 'Kompetensi penilaian';
+});
 
 // Melepas centang "Sama dengan divisi" mengisi daftar workshop dengan daftar divisi sebagai titik awal.
 function setSame(w, same) {
@@ -116,7 +129,8 @@ async function save() {
   if (!dv || !draft.value) return;
   error.value = '';
   const checks = [
-    { key: 'divisi', message: problem(`divisi ${dv.name}`, draft.value.aspek) },
+    // Kompetensi divisi tidak diubah PIC workshop, jadi tidak diperiksa.
+    ...(pinned.value ? [] : [{ key: 'divisi', message: problem(`divisi ${dv.name}`, draft.value.aspek) }]),
     ...draft.value.workshops.filter((w) => !w.same).map((w) => ({ key: `ws-${w.id}`, message: problem(w.name, w.aspek) })),
   ];
   const failed = checks.find((c) => c.message);
@@ -152,7 +166,7 @@ async function save() {
 <template>
   <BaseDialog
     v-model:open="open"
-    :title="single && division ? `Kompetensi penilaian ${division.name}` : 'Kompetensi penilaian'"
+    :title="dialogTitle"
   >
     <StateMessage
       v-if="page.state === 'loading' || page.state === 'idle'"
@@ -198,6 +212,18 @@ async function save() {
       <p class="text-sm text-teks-lembut">
         Urutan kompetensi di sini sama dengan urutan di form nilai dan sertifikat. Nilai yang sudah dikirim tidak berubah.
       </p>
+      <p
+        v-if="pinned"
+        class="text-sm text-teks-lembut"
+      >
+        Anda mengatur kompetensi {{ pinned.name }}. Kompetensi divisi dan workshop lain diatur PIC divisi atau HRD.
+      </p>
+      <InlineAlert
+        v-if="nothingToEdit"
+        tone="warn"
+      >
+        Workshop {{ pinned.name }} tidak aktif, jadi tidak ada kompetensi yang bisa diatur. Hubungi admin.
+      </InlineAlert>
       <InlineAlert
         v-if="error"
         tone="bahaya"
@@ -235,7 +261,7 @@ async function save() {
           :aria-labelledby="tabs.length > 1 ? `tab-${tab}` : undefined"
           class="flex flex-col gap-5"
         >
-          <template v-if="!activeWorkshop">
+          <template v-if="!activeWorkshop && !pinned">
             <BaseField
               v-slot="field"
               label="Judul di sertifikat"
@@ -256,7 +282,7 @@ async function save() {
             />
           </template>
 
-          <template v-else>
+          <template v-else-if="activeWorkshop">
             <label class="flex min-h-11 cursor-pointer items-center gap-3 text-base text-teks">
               <input
                 type="checkbox"
@@ -317,7 +343,7 @@ async function save() {
         <BaseButton
           type="submit"
           form="form-aspek"
-          :disabled="!division"
+          :disabled="!division || nothingToEdit"
           :loading="saving"
           loading-text="Menyimpan…"
         >

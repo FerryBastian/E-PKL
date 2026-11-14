@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import { cardTones } from '../lib/card-tones';
 import { formatNumber } from '../lib/format';
 import AppIcon from './AppIcon';
 import BaseButton from './BaseButton.vue';
@@ -43,12 +44,7 @@ async function run() {
 }
 onMounted(run);
 
-const TONES = {
-  warn: { head: 'bg-warn-latar', text: 'text-warn' },
-  info: { head: 'bg-info-latar', text: 'text-info' },
-  bahaya: { head: 'bg-bahaya-latar', text: 'text-bahaya' },
-  netral: { head: 'bg-permukaan-2', text: 'text-teks-lembut' },
-};
+const TONES = cardTones;
 const empty = computed(() => state.value.status === 'ready' && !state.value.items.length);
 const shown = computed(() => (props.maxRows ? state.value.items.slice(0, props.maxRows) : state.value.items));
 const look = computed(() => {

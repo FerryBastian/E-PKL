@@ -3,6 +3,7 @@ import { AppError } from '../../utils/app-error.js';
 import { addDays, daysBetween, fromDateString, toDateString, today } from '../../utils/dates.js';
 import { pageMeta } from '../../utils/pagination.js';
 import { decrypt } from '../../utils/crypto.js';
+import { unitWhere } from '../../utils/unit-scope.js';
 import { scheduleOf, scheduledMinutes, uangSaku } from '../../utils/worktime.js';
 import * as audit from '../audit/audit.service.js';
 import * as dbis from '../dbis/dbis.service.js';
@@ -82,7 +83,7 @@ export async function participantActivity(row, query, { until } = {}) {
 
 const isStaff = (user) => ['admin', 'hrd'].includes(user.role);
 function scope(user) {
-  if (user.role === 'divisi') return { divisionId: user.divisionId ?? -1 };
+  if (user.role === 'divisi') return unitWhere(user);
   return {};
 }
 

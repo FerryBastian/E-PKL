@@ -52,8 +52,19 @@ describe('panel ringkasan beranda Divisi', () => {
     const [sedang] = tiles(await open(divisi));
     expect(sedang.text).toContain('Sedang PKL');
     expect(sedang.text).toContain('3');
-    expect(sedang.text).toContain('1 selesai dalam 30 hari');
     expect(sedang.to).toEqual({ name: 'peserta-divisi' });
+  });
+
+  it('Sedang PKL menjadi tile yang disorot', async () => {
+    const wrapper = await open(divisi);
+    expect(wrapper.find('section[aria-labelledby="judul-ringkasan"] a').classes()).toContain('bg-nav-aktif');
+  });
+
+  it('Selesai dalam 30 hari menaut ke kelompok segera selesai di Peserta divisi', async () => {
+    const selesai = tiles(await open(divisi))[2];
+    expect(selesai.text).toContain('Selesai dalam 30 hari');
+    expect(selesai.text).toContain('1');
+    expect(selesai.to).toEqual({ name: 'peserta-divisi', query: { tahap: 'segera_selesai' } });
   });
 
   it('Akan masuk menaut ke kelompok akan masuk di Peserta divisi', async () => {
@@ -61,14 +72,6 @@ describe('panel ringkasan beranda Divisi', () => {
     expect(akan.text).toContain('Akan masuk');
     expect(akan.text).toContain('4');
     expect(akan.to).toEqual({ name: 'peserta-divisi', query: { tahap: 'akan_masuk' } });
-  });
-
-  it('Kebutuhan berjalan tidak menghitung yang sudah terpenuhi atau ditolak', async () => {
-    const kebutuhan = tiles(await open(divisi))[2];
-    expect(kebutuhan.text).toContain('Kebutuhan berjalan');
-    expect(kebutuhan.text).toContain('6');
-    expect(kebutuhan.text).toContain('3 dibuka, 3 diproses HRD');
-    expect(kebutuhan.to).toEqual({ name: 'kebutuhan' });
   });
 
   it('tetap tampil bersama Semua beres saat tidak ada antrean', async () => {
@@ -139,9 +142,23 @@ describe('Jejak Tahap di beranda HRD', () => {
     expect(wrapper.text()).toContain('Ringkasan angka tidak dapat dimuat');
   });
 
-  it('tidak tampil di beranda Divisi', async () => {
+  it('beranda Divisi menampilkan alur kebutuhan, bukan alur pelamar dan peserta', async () => {
+    participantStages.mockResolvedValue({ segera_selesai: 1, berjalan: 2, akan_masuk: 4, selesai: 7 });
+    listRequests.mockResolvedValue({ items: [], meta: { statusCounts: { draft: 1, diajukan: 2, perlu_revisi: 3, disetujui: 1, dibuka: 3, terpenuhi: 9, ditolak: 5 } } });
     const wrapper = await open(divisi);
-    expect(wrapper.find('section[aria-labelledby="judul-alur"]').exists()).toBe(false);
+    expect(wrapper.find('section[aria-labelledby="judul-alur"]').text()).toContain('kebutuhan PKL divisi Anda');
+    const steps = flow(wrapper);
+    expect(steps).toHaveLength(5);
+    expect(steps.map((s) => s.to.query.status)).toEqual(['draft', 'diajukan', 'disetujui', 'dibuka', 'terpenuhi']);
+    expect(steps.every((s) => s.to.name === 'kebutuhan')).toBe(true);
+    expect(steps[1].text).toContain('2');
+    expect(steps[1].text).toContain('3 perlu revisi');
+    expect(steps[4].text).toContain('9');
+  });
+
+  it('beranda Divisi tanpa kebutuhan perlu revisi tidak menulis keterangan revisi', async () => {
+    const wrapper = await open(divisi);
+    expect(flow(wrapper)[1].text).not.toContain('perlu revisi');
   });
 });
 
@@ -186,5 +203,47 @@ describe('antrean beranda HRD', () => {
     expect(row.text()).toContain('Dewi Safitri');
     expect(row.text()).toContain('SMK Negeri 2, menunggu keputusan');
     expect(JSON.parse(row.attributes('data-to'))).toEqual({ name: 'seleksi-detail', params: { id: 7 } });
+  });
+});
+
+describe('antrean beranda Divisi', () => {
+  const TOTALS = { 'Perpanjangan menunggu persetujuan Anda': 2 };
+  const CountedQueue = {
+    props: ['title'],
+    emits: ['loaded'],
+    template: '<div :data-title="title" />',
+    mounted() { this.$emit('loaded', TOTALS[this.title] ?? 0); },
+  };
+
+  it('tujuh antrean dalam tiga kelompok, dan judul kelompok hanya tampil bila ada isinya', async () => {
+    setActivePinia(createPinia());
+    useAuthStore().user = divisi;
+    const wrapper = mount(HomeView, { global: { stubs: { QueueCard: CountedQueue, RouterLink } } });
+    await flushPromises();
+    expect(wrapper.findAll('[data-title]')).toHaveLength(7);
+    const display = (id) => wrapper.find(`#judul-${id}`).element.closest('section').style.display;
+    expect(wrapper.find('#judul-keputusan').text()).toBe('Perlu persetujuan Anda');
+    expect(display('keputusan')).toBe('');
+    expect(display('tenggat')).toBe('none');
+    expect(display('perbaikan')).toBe('none');
+    expect(wrapper.text()).toContain('Ada 2 hal yang perlu Anda tangani di 1 antrean di bawah.');
+  });
+});
+
+describe('beranda Divisi yang terikat workshop', () => {
+  const picWorkshop = { id: 3, name: 'PIC Noborejo', role: 'divisi', division: { id: 1, name: 'Integrator Electrical' }, workshop: { id: 7, name: 'WORKSHOP NOBOREJO' } };
+
+  it('menyebut divisi dan workshop di sapaan, dan teks memakai kata workshop', async () => {
+    const wrapper = await open(picWorkshop);
+    expect(wrapper.text()).toContain('Divisi Integrator Electrical, WORKSHOP NOBOREJO');
+    expect(wrapper.text()).toContain('Peserta yang sedang bekerja di workshop Anda');
+    expect(wrapper.find('section[aria-labelledby="judul-alur"]').text()).toContain('kebutuhan PKL workshop Anda');
+  });
+
+  it('PIC tanpa workshop tetap memakai kata divisi', async () => {
+    const wrapper = await open(divisi);
+    expect(wrapper.text()).toContain('Peserta yang sedang bekerja di divisi Anda');
+    expect(wrapper.find('section[aria-labelledby="judul-alur"]').text()).toContain('kebutuhan PKL divisi Anda');
+    expect(wrapper.text()).not.toContain(', WORKSHOP');
   });
 });

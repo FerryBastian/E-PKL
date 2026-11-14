@@ -49,6 +49,13 @@ export const toPendingApplication = (row) => row && ({
   penempatan: [row.application.request.division.name, row.application.request.workshop?.name].filter(Boolean).join(', '),
 });
 
+// PIC Divisi aktif yang memegang penempatan (divisi, workshop); workshop kosong berarti PIC tingkat divisi. `exceptId`
+// mengecualikan akun yang sedang diperiksa. Satu penempatan hanya punya satu PIC aktif (keputusan pengguna 2026-11-14);
+// batas yang sama dijaga indeks unik `users_satu_pic_per_penempatan` di database.
+export const findUnitPic = (divisionId, workshopId, exceptId = null, db = prisma) => db.user.findFirst({
+  where: { role: 'divisi', isActive: true, divisionId, workshopId: workshopId ?? null, ...(exceptId ? { id: { not: exceptId } } : {}) },
+  select: { id: true, name: true, email: true, division: { select: { name: true } }, workshop: { select: { name: true } } },
+});
 export const findByEmail = (email, db = prisma) => db.user.findUnique({ where: { email } });
 export const findById = (id, db = prisma) => db.user.findUnique({ where: { id } });
 export const findProfileById = (id, db = prisma) => db.user.findUnique({ where: { id }, include: profileInclude });

@@ -14,7 +14,8 @@ const listFilters = {
   majorId: id.optional(),
   periode: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'Periode berformat YYYY-MM.' }).optional(),
 };
-export const listApplicantsQuery = listQuery(['submittedAt', 'nama', 'status', 'createdAt'], 'submittedAt').extend(listFilters);
+// `prioritas`: yang masih diproses di atas, yang sudah diputuskan di bawah (lihat PRIORITY di applicants.repository.js).
+export const listApplicantsQuery = listQuery(['submittedAt', 'nama', 'status', 'createdAt', 'prioritas'], 'submittedAt').extend(listFilters);
 // Urutan kelompok sudah tetap (lihat service.groups), jadi `sort` diabaikan.
 export const groupsQuery = listQuery(['submittedAt'], 'submittedAt').extend(listFilters);
 export const scheduleBody = z.object({

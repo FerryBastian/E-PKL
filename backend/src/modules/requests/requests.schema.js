@@ -9,7 +9,8 @@ const status = z.enum(['draft', 'diajukan', 'perlu_revisi', 'disetujui', 'ditola
 
 export const idParams = z.object({ id });
 
-export const listRequestsQuery = listQuery(['createdAt', 'updatedAt', 'submittedAt', 'periodeMulai', 'status'], '-updatedAt').extend({
+// `prioritas`: yang masih berjalan di atas, yang selesai atau ditolak di bawah (lihat PRIORITY di requests.repository.js).
+export const listRequestsQuery = listQuery(['createdAt', 'updatedAt', 'submittedAt', 'periodeMulai', 'status', 'prioritas'], '-updatedAt').extend({
   status: status.optional(),
   jenis: z.enum(['rutin', 'tambahan']).optional(),
   divisionId: id.optional(),

@@ -148,7 +148,8 @@ async function setupSchools(hrd, password) {
 }
 
 async function setupProposals(s, hrd) {
-  const file = (school) => upload('mou', `Proposal-MOU-${school.name.replaceAll(' ', '-')}.pdf`, `Proposal MOU ${school.name}`, hrd.id);
+  // Berkas proposal berkategori proposal_mou (assertMouFile di mou-proposals.service.js, audit keamanan 2026-11-13).
+  const file = (school) => upload('proposal_mou', `Proposal-MOU-${school.name.replaceAll(' ', '-')}.pdf`, `Proposal MOU ${school.name}`, hrd.id);
   const step = (id, to, catatan, extra = {}) => proposals.transition(id, { to, catatan, ...extra }, hrd);
 
   await proposals.create({ schoolId: s.sukamaju.id, judul: 'Perpanjangan kerja sama PKL 2026–2029', catatan: 'MOU lama berakhir bulan depan.' }, hrd);
@@ -189,7 +190,7 @@ async function request(pic, hrd, { batas, catatanReview = null, ...body }, flow)
 // [PIC divisi, satuan kerja (UNITS), jumlah, jenis, jurusan, alasan, mulai, selesai, batas pendaftaran] dalam hari dari hari ini.
 export const OPEN_QUOTAS = [
   ['maintenance', 'mekanik', 2, 'rutin', ['Teknik Mesin'], 'Pendamping teknisi perawatan mesin bubut dan frais.', 25, 205, 5],
-  ['produksi', 'pengecatan', 3, 'tambahan', ['Teknik Kendaraan Ringan'], 'Lonjakan pesanan rangka bercat untuk bulan depan.', 21, 111, 12],
+  ['pengecatan', 'pengecatan', 3, 'tambahan', ['Teknik Kendaraan Ringan'], 'Lonjakan pesanan rangka bercat untuk bulan depan.', 21, 111, 12],
   ['logistik', 'gudang', 2, 'rutin', ['Teknik Logistik', 'Akuntansi'], 'Pencatatan barang masuk dan keluar serta rekonsiliasi stok bulanan.', 35, 215, 25],
   ['maintenance', 'elektrik', 2, 'rutin', ['Teknik Elektro', 'Teknik Otomasi Industri'], 'Pemeriksaan panel kontrol dan pemasangan sensor lini perakitan.', 30, 210, 18],
   ['qc', 'inspeksi', 2, 'rutin', ['Teknik Mesin', 'Teknik Elektro'], 'Pengujian sampel produk dan pencatatan hasil uji harian.', 40, 220, 30],
@@ -319,7 +320,8 @@ async function setupMessages(schoolUsers, hrd) {
   await messages.send('Surat dari sekolah sudah kami siapkan.', schoolUsers.contoh);
   await messages.reply(contoh.id, 'Boleh. Izin kami catat sebagai kegiatan sekolah. Mohon Raka tetap mengajukan izin lewat DBIS dan melampirkan suratnya.', hrd);
   await messages.send('Baik, terima kasih.', schoolUsers.contoh);
-  await messages.markHandled(contoh.id, hrd);
+  // Chat yang dibuka HRD langsung ditangani (tombol Tandai ditangani sudah diganti, 2026-11-13).
+  await messages.get(contoh.id, hrd);
 
   await messages.send('MOU kami berakhir dalam dua bulan. Kapan kami bisa bertemu untuk membahas perpanjangannya?', schoolUsers.sukamaju);
 }
@@ -334,11 +336,15 @@ async function run(password) {
   if (!hrd || !produksi) throw new Error('Data demo butuh akun hrd@epkl.test dan divisi@epkl.test (isi SEED_DEV_PASSWORD).');
 
   const { divisions: D, workshops: W, majors: M } = await references();
-  const maintenance = await account('maintenance@epkl.test', 'Bagus Wirawan', 'divisi', password, { divisionId: D['Integrator Electrical'].id });
-  const qc = await account('qc@epkl.test', 'Ratna Sari Dewi', 'divisi', password, { divisionId: D['OP CNC'].id });
-  const logistik = await account('logistik@epkl.test', 'Yudi Hartono', 'divisi', password, { divisionId: D['INVENTORY PF'].id });
-  // Workshop tempat PIC bekerja (kelak dari data karyawan DBIS); hanya mengisi akun yang belum punya workshop.
-  const picWorkshops = { 'maintenance@epkl.test': 'mekanik', 'qc@epkl.test': 'inspeksi', 'logistik@epkl.test': 'gudang' };
+  // Satu penempatan (divisi dan workshop) hanya punya satu PIC (keputusan pengguna 2026-11-14): tiap akun di bawah memegang
+  // satu workshop sejak dibuat, dan kebutuhan hanya diajukan oleh PIC workshop yang bersangkutan. `divisi@epkl.test`
+  // (seed.js) memegang ASSEMBLY PART, WORKSHOP BENER, jadi WORKSHOP NOBOREJO di divisi itu punya PIC sendiri.
+  const maintenance = await account('maintenance@epkl.test', 'Bagus Wirawan', 'divisi', password, { divisionId: D['Integrator Electrical'].id, workshopId: W.mekanik.id });
+  const qc = await account('qc@epkl.test', 'Ratna Sari Dewi', 'divisi', password, { divisionId: D['OP CNC'].id, workshopId: W.inspeksi.id });
+  const logistik = await account('logistik@epkl.test', 'Yudi Hartono', 'divisi', password, { divisionId: D['INVENTORY PF'].id, workshopId: W.gudang.id });
+  const pengecatan = await account('pengecatan@epkl.test', 'Akun Divisi Pengecatan Contoh', 'divisi', password, { divisionId: D['ASSEMBLY PART'].id, workshopId: W.pengecatan.id });
+  // Akun lama yang sudah ada tanpa workshop (database yang di-seed sebelum aturan ini) diisi workshopnya.
+  const picWorkshops = { 'maintenance@epkl.test': 'mekanik', 'qc@epkl.test': 'inspeksi', 'logistik@epkl.test': 'gudang', 'pengecatan@epkl.test': 'pengecatan' };
   for (const [email, workshop] of Object.entries(picWorkshops)) {
     await prisma.user.updateMany({ where: { email, workshopId: null }, data: { workshopId: W[workshop].id } });
   }
@@ -368,10 +374,10 @@ async function run(password) {
   // Lowongan dibuka tambahan tanpa pelamar, supaya portal publik punya contoh daftar yang lebih panjang
   // dan batas pendaftaran yang beragam (ada yang segera ditutup).
   for (const [pic, workshop, jumlah, jenis, majors, alasan, mulai, selesai, batas] of OPEN_QUOTAS) {
-    await request({ maintenance, produksi, qc, logistik }[pic], hrd, base(workshop, jumlah, jenis, majors.map((m) => M[m]), alasan, day(mulai), day(selesai), day(batas)), 'dibuka');
+    await request({ maintenance, pengecatan, qc, logistik }[pic], hrd, base(workshop, jumlah, jenis, majors.map((m) => M[m]), alasan, day(mulai), day(selesai), day(batas)), 'dibuka');
   }
   await request(maintenance, hrd, { ...base('mekanik', 2, 'rutin', [M['Teknik Mesin']], 'Pemeliharaan preventif mesin press.', day(45), day(225)), catatanReview: 'Kuota disetujui sesuai jumlah pengajuan.' }, 'disetujui');
-  await request(produksi, hrd, base('pengecatan', 2, 'rutin', [M['Teknik Kendaraan Ringan']], 'Bantuan persiapan permukaan sebelum pengecatan.', day(40), day(220)), 'diajukan');
+  await request(pengecatan, hrd, base('pengecatan', 2, 'rutin', [M['Teknik Kendaraan Ringan']], 'Bantuan persiapan permukaan sebelum pengecatan.', day(40), day(220)), 'diajukan');
   await request(maintenance, hrd, { ...base('mekanik', 5, 'tambahan', [M['Teknik Mesin'], M['Teknik Elektro']], 'Overhaul tahunan.', day(35), day(95)), catatanReview: 'Jumlah 5 orang terlalu banyak untuk satu pembimbing. Kurangi menjadi 3 atau tambahkan pembimbing kedua.' }, 'perlu_revisi');
   await request(qc, hrd, { ...base('inspeksi', 4, 'tambahan', [M['Teknik Mesin']], 'Pengecekan ulang stok lama.', day(30), day(90)), catatanReview: 'Tidak dapat menerima ajuan karena melebihi kuota bulanan.' }, 'ditolak');
   await request(produksi, hrd, base('perakitan', 2, 'tambahan', [M['Teknik Mesin']], 'Persiapan lini produk baru.', day(60), day(150)), 'draft');
@@ -534,7 +540,7 @@ async function run(password) {
   // Alamat demo (.test) tidak nyata: email yang masih antre ditandai terkirim supaya worker tidak mengirimnya lewat SMTP.
   await prisma.notificationOutbox.updateMany({ where: { status: 'pending' }, data: { status: 'sent', sentAt: new Date() } });
   const appUrl = process.env.APP_BASE_URL || 'http://localhost:5190';
-  console.log(`Data demo dibuat. Akun Divisi tambahan: maintenance@epkl.test, qc@epkl.test, logistik@epkl.test; akun instansi: hubin@smkn2sukamaju.test, kerjasama@polmancendana.test, pkl@smkteknus.test, bkk@smkbhaktipersada.test (tanpa MOU) (kata sandi SEED_DEV_PASSWORD).`);
+  console.log(`Data demo dibuat. Akun Divisi tambahan: maintenance@epkl.test, qc@epkl.test, logistik@epkl.test, pengecatan@epkl.test; akun instansi: hubin@smkn2sukamaju.test, kerjasama@polmancendana.test, pkl@smkteknus.test, bkk@smkbhaktipersada.test (tanpa MOU) (kata sandi SEED_DEV_PASSWORD).`);
   console.log(`Form data diri (Bima Satria Wicaksono): ${appUrl}/data-diri/${bimaToken}`);
   console.log(`Cek status pengajuan (Keisha Amelia): ${appUrl}/status/${statusToken}`);
 }
@@ -566,10 +572,17 @@ async function runBmi(password) {
   const division = (name) => prisma.division.upsert({ where: { companyId_name: { companyId, name } }, update: {}, create: { name } });
   const workshop = (divisionId, name) => prisma.workshop.upsert({ where: { divisionId_name: { divisionId, name } }, update: {}, create: { divisionId, name } });
   const majorId = async (name) => (await prisma.major.upsert({ where: { name }, update: {}, create: { name } })).id;
-  const picOf = async (d) => {
-    if (divisiBmi.divisionId === d.id) return divisiBmi;
-    const slug = d.name.toLowerCase().replace(/[^a-z0-9]+/g, '');
-    return account(`${slug}-bmi@epkl.test`, `Akun Divisi ${d.name} BMI Contoh`, 'divisi', password, { divisionId: d.id });
+  // Satu penempatan (divisi dan workshop) hanya punya satu PIC (keputusan pengguna 2026-11-14): tiap workshop di bawah punya
+  // akun PIC sendiri. `divisi-bmi@epkl.test` (seed.js) memegang PRODUKSI, WORKSHOP MUHASA; workshop PRODUKSI lain dan
+  // divisi lain mendapat akun sendiri, dengan nama workshop di email dan nama akun bila divisinya punya beberapa workshop.
+  const slugOf = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const picOf = async (d, w) => {
+    if (divisiBmi.divisionId === d.id && divisiBmi.workshopId === w.id) return divisiBmi;
+    const shared = divisiBmi.divisionId === d.id;
+    const wsSlug = shared ? `-${slugOf(w.name.replace(/^WORKSHOP /i, ''))}` : '';
+    return account(
+      `${slugOf(d.name)}${wsSlug}-bmi@epkl.test`, `Akun Divisi ${shared ? `${d.name} ${w.name}` : d.name} BMI Contoh`, 'divisi', password, { divisionId: d.id, workshopId: w.id },
+    );
   };
   const syarat = 'Siswa kelas XI/XII atau mahasiswa semester 5 ke atas. Sehat jasmani, bersedia mengikuti shift pagi atau siang.';
 
@@ -577,7 +590,7 @@ async function runBmi(password) {
   for (const [divisi, ws, jumlah, jenis, jurusan, alasan, mulai, selesai, batas, flow] of BMI_QUOTAS) {
     const d = await division(divisi);
     const w = await workshop(d.id, ws);
-    const pic = await picOf(d);
+    const pic = await picOf(d, w);
     pics.add(pic.email);
     const body = {
       workshopId: w.id, jumlah, jenis, periodeMulai: day(mulai), periodeSelesai: day(selesai), alasan, persyaratan: syarat,

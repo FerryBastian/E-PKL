@@ -64,3 +64,31 @@ export const notificationSummary = async (take) => {
   ]);
   return { gagal, tertunda, rows };
 };
+
+// Bahan tabel per divisi dan workshop di Monitoring. Penempatan peserta memakai divisi dan workshop sekarang (setelah rolling),
+// penempatan pengajuan dan pelamar memakai divisi dan workshop pengajuannya.
+export const participantsByUnit = async (statuses) => {
+  const rows = await prisma.participant.groupBy({ by: ['divisionId', 'workshopId', 'status'], where: { deletedAt: null, status: { in: statuses } }, _count: { _all: true } });
+  return rows.map((r) => ({ divisionId: r.divisionId, workshopId: r.workshopId, status: r.status, total: r._count._all }));
+};
+
+export const endingByUnit = async (from, to) => {
+  const where = { deletedAt: null, status: { in: ['siap_mulai', 'aktif'] }, tanggalSelesai: { gte: fromDateString(from), lte: fromDateString(to) } };
+  const rows = await prisma.participant.groupBy({ by: ['divisionId', 'workshopId'], where, _count: { _all: true } });
+  return rows.map((r) => ({ divisionId: r.divisionId, workshopId: r.workshopId, total: r._count._all }));
+};
+
+export const findAllOpenRequestUnits = () => prisma.placementRequest.findMany({ where: { status: 'dibuka' }, select: { id: true, divisionId: true, workshopId: true, jumlah: true } });
+
+export const applicantsInProcessByUnit = async () => {
+  const rows = await prisma.applicationStudent.findMany({
+    where: { status: { in: ['pengajuan_masuk', 'interview'] } },
+    select: { application: { select: { request: { select: { divisionId: true, workshopId: true } } } } },
+  });
+  return rows.map((r) => r.application.request);
+};
+
+export const divisionsWithWorkshops = () => prisma.division.findMany({
+  select: { id: true, name: true, workshops: { select: { id: true, name: true }, orderBy: { name: 'asc' } } },
+  orderBy: { name: 'asc' },
+});

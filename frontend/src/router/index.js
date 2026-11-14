@@ -205,7 +205,7 @@ const routes = [
     path: '/monitoring',
     name: 'monitoring',
     component: () => import('../views/monitoring/MonitoringView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Monitoring' },
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Monitoring', hideTitle: true },
   },
   {
     path: '/audit-log',

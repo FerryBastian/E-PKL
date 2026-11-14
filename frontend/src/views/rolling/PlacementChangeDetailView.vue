@@ -11,6 +11,7 @@ import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import TextArea from '../../components/TextArea.vue';
 import { formatDate, formatDateTime, formatPeriod } from '../../lib/format';
+import { isTertuju } from '../../lib/placement-unit';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 
@@ -43,8 +44,8 @@ const steps = computed(() => [
 const trail = computed(() => (c.value.status === 'ditolak'
   ? { current: c.value.divisionApprover ? 'disetujui_divisi' : 'diajukan', stopped: { label: 'Ditolak', reason: c.value.rejectReason } }
   : { current: c.value.status, stopped: null }));
-const canApprove = computed(() => c.value && ((c.value.status === 'diajukan' && (isStaff || auth.user.division?.id === c.value.divisiTertujuId)) || (c.value.status === 'disetujui_divisi' && isStaff)));
-const canReject = computed(() => c.value && ((c.value.status === 'diajukan' && (isStaff || auth.user.division?.id === c.value.divisiTertujuId)) || (c.value.status === 'disetujui_divisi' && isStaff)));
+const canApprove = computed(() => c.value && ((c.value.status === 'diajukan' && (isStaff || isTertuju(auth.user, c.value))) || (c.value.status === 'disetujui_divisi' && isStaff)));
+const canReject = computed(() => c.value && ((c.value.status === 'diajukan' && (isStaff || isTertuju(auth.user, c.value))) || (c.value.status === 'disetujui_divisi' && isStaff)));
 
 const actionError = ref('');
 const approving = ref(false);
