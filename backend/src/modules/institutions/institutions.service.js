@@ -116,7 +116,7 @@ export async function resolveSchool(body, user, tx, { asContact = true } = {}) {
           name: hrd.name, instansi: school.name, wilayah: [school.city, school.province].filter(Boolean).join(', '),
           pendaftar: user.name, email: user.email, url: `${env.appBaseUrl}/sekolah/${school.id}`,
           // Kampus dari profil mahasiswa tidak "didaftarkan" mahasiswa itu; ia hanya menyebut kampusnya.
-          cara: asContact ? 'mendaftarkan instansi berikut di E-PKL sebagai perwakilan instansi' : 'menyebut kampus berikut di profil mahasiswanya, dan kampus ini belum tercatat di E-PKL',
+          cara: asContact ? 'mendaftarkan instansi berikut di DIIP sebagai perwakilan instansi' : 'menyebut kampus berikut di profil mahasiswanya, dan kampus ini belum tercatat di DIIP',
         },
         relatedType: 'school',
         relatedId: school.id,

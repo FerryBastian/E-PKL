@@ -1,5 +1,5 @@
-Subjek: Pesan uji coba E-PKL
+Subjek: Pesan uji coba DIIP
 
 Halo,
 
-Pesan ini dikirim {{senderName}} untuk memeriksa pengiriman WhatsApp E-PKL. Bila pesan ini sampai, pengiriman berjalan normal.
+Pesan ini dikirim {{senderName}} untuk memeriksa pengiriman WhatsApp DIIP. Bila pesan ini sampai, pengiriman berjalan normal.

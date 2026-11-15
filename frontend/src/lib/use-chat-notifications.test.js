@@ -36,7 +36,7 @@ const event = async (data) => {
 describe('useChatNotifications', () => {
   beforeEach(() => {
     Object.assign(route, { name: 'beranda', params: {}, fullPath: '/beranda' });
-    document.title = 'Beranda | E-PKL';
+    document.title = 'Beranda | DIIP';
   });
   afterEach(() => {
     wrapper?.unmount();
@@ -122,18 +122,18 @@ describe('useChatNotifications', () => {
   it('jumlah tampil di judul tab, dan hilang saat sudah terbaca', async () => {
     await start(hrd);
     await event({ count: 2, latest });
-    expect(document.title).toBe('(2) Beranda | E-PKL');
+    expect(document.title).toBe('(2) Beranda | DIIP');
     await event({ count: 0, latest: null });
-    expect(document.title).toBe('Beranda | E-PKL');
+    expect(document.title).toBe('Beranda | DIIP');
   });
 
   it('judul baru dari perpindahan halaman ikut diberi jumlah', async () => {
     await start(hrd, { count: 2, latest });
-    document.title = 'Surat | E-PKL';
+    document.title = 'Surat | DIIP';
     route.fullPath = '/surat';
     await nextTick();
     await nextTick();
-    expect(document.title).toBe('(2) Surat | E-PKL');
+    expect(document.title).toBe('(2) Surat | DIIP');
   });
 
   it('admin dan superadmin mendapat pemberitahuan seperti HRD', async () => {
@@ -233,6 +233,6 @@ describe('useChatNotifications', () => {
     wrapper = null;
     expect(stop).toHaveBeenCalledTimes(1);
     expect(useChatInboxStore().count).toBe(0);
-    expect(document.title).toBe('Beranda | E-PKL');
+    expect(document.title).toBe('Beranda | DIIP');
   });
 });

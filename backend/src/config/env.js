@@ -43,7 +43,7 @@ export const env = {
     secure: process.env.SMTP_SECURE === 'true',
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
-    from: process.env.SMTP_FROM || 'E-PKL <no-reply@localhost>',
+    from: process.env.SMTP_FROM || 'DIIP <no-reply@localhost>',
   },
   jobsEnabled: process.env.JOBS_ENABLED !== 'false',
   // Pengiriman WhatsApp lewat layanan GOWA. Selama GOWA_BASE_URL kosong, tidak ada pesan WhatsApp yang diantrekan.

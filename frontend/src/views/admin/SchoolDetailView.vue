@@ -230,7 +230,7 @@ async function confirmDelete() {
           v-if="page.school.selfRegistered"
           class="text-sm text-teks-lembut"
         >
-          Didaftarkan sendiri oleh perwakilan instansi lewat akun E-PKL. Periksa datanya sebelum memulai MOU.
+          Didaftarkan sendiri oleh perwakilan instansi lewat akun DIIP. Periksa datanya sebelum memulai MOU.
         </p>
         <div class="mt-1 flex flex-wrap items-center gap-3">
           <StatusChip :value="page.school.mou.state" />

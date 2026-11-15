@@ -2,7 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ChevronDown from '@carbon/icons/es/chevron--down/16';
+import ArrowRight from '@carbon/icons/es/arrow--right/16';
 import FilterIcon from '@carbon/icons/es/filter/16';
+import SearchIcon from '@carbon/icons/es/search/20';
 import { listPublicDivisions, listQuotas } from '../../api/public';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
@@ -14,10 +16,10 @@ import QuotaList from '../../components/QuotaList.vue';
 import SeatMeter from '../../components/SeatMeter.vue';
 import SectionPhoto from '../../components/SectionPhoto.vue';
 import SelectInput from '../../components/SelectInput.vue';
-import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatNumber } from '../../lib/format';
-import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
+import { closingSoon, dueParts, placeLabel } from '../../lib/public-quota';
+import { vReveal } from '../../lib/reveal';
 import { useCompanyStore } from '../../stores/company';
 import { documents, workHours } from '../../lib/ketentuan-pkl';
 
@@ -87,7 +89,6 @@ onBeforeUnmount(() => {
 
 const seatsLeft = computed(() => quotas.value.items.reduce((sum, q) => sum + q.sisa, 0));
 const nearest = computed(() => quotas.value.items.slice(0, 3));
-
 // Divisi disaring per perusahaan dan nama, karena nama divisi bisa sama di dua perusahaan.
 const filters = ref({ company: '', division: '', major: '', search: '' });
 const divisionKey = (q) => `${q.company?.kode ?? ''}:${q.division.name}`;
@@ -120,6 +121,11 @@ const shown = computed(() => {
     && (!filters.value.major || q.majors.some((m) => String(m.id) === filters.value.major))
     && (!text || [placeLabel(q), ...q.majors.map((m) => m.name)].join(' ').toLowerCase().includes(text)));
 });
+const resultText = computed(() => (filtered.value
+  ? `${shown.value.length} dari ${quotas.value.items.length} lowongan cocok dengan filter.`
+  : `${quotas.value.items.length} lowongan dibuka, diurutkan dari batas pendaftaran terdekat.`));
+const allQuotasRoute = computed(() => ({ name: 'kuota', query: filters.value.company ? { perusahaan: filters.value.company } : {} }));
+const textLink = 'inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-tautan hover:underline hover:underline-offset-4';
 const divisionDescription = (name, kode) => divisions.value.items.find((d) => d.name === name && (!kode || d.company?.kode === kode))?.deskripsi ?? null;
 
 const listedQuotas = computed(() => (showAllQuotas.value ? shown.value : shown.value.slice(0, PHONE_QUOTAS)));
@@ -216,12 +222,15 @@ const faqs = [
   { q: 'Bagaimana jika periode PKL perlu diperpanjang?', a: 'Perpanjangan diajukan sebelum tanggal selesai dan perlu persetujuan Divisi serta HRD. Surat perpanjangan dikirim ke sekolah atau kampus.' },
 ];
 
-const wrap = 'mx-auto w-full max-w-6xl px-4 md:px-6 lg:px-8';
+const wrap = 'mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8';
 // Mulai 1024px setiap bagian setinggi layar, jadi judul, teks, dan kartunya dibuat satu tingkat lebih besar
 // supaya isi yang sedikit tidak tenggelam di ruang kosong (DESIGN.md bagian 5). Di HP ukurannya tetap.
-const sectionHead = 'text-3xl font-extrabold leading-tight max-md:text-2xl lg:text-5xl';
+const sectionHead = 'text-3xl font-bold leading-tight tracking-tight max-md:text-2xl lg:text-4xl';
 const workCell = 'px-3 py-2.5 tabular-nums max-md:col-span-2 max-md:grid max-md:grid-cols-subgrid max-md:p-0 max-md:before:text-teks-lembut max-md:before:content-[attr(data-label)] lg:whitespace-nowrap lg:px-4 lg:py-3';
-const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w-3xl lg:text-lg';
+// Kepala bagian: judul lalu paragraf pembuka tepat di bawahnya, rata kiri (2026-11-15: posisi paragraf di kanan judul
+// terasa terpisah dari judulnya). Paragraf pembuka dibuat ringkas supaya tiap bagian tetap muat satu layar laptop.
+const sectionTop = 'grid gap-1.5';
+const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
 </script>
 
 <template>
@@ -233,22 +242,27 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
       src="/foto/mesin-cnc.jpg"
       tone="nav"
     />
-    <div :class="[wrap, 'grid gap-8 py-10 max-md:gap-6 max-md:pb-8 max-md:pt-7 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-14 lg:py-20']">
+    <div :class="[wrap, 'grid gap-8 py-10 max-md:gap-6 max-md:pb-8 max-md:pt-7 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center lg:gap-12 lg:py-8'] ">
       <div>
         <h1
           id="judul-hero"
-          class="text-4xl font-extrabold leading-[1.08] text-white max-md:text-3xl max-md:leading-[1.12] sm:text-5xl lg:text-6xl"
+          v-reveal="1"
+          class="text-4xl font-bold leading-[1.08] text-white max-md:text-3xl max-md:leading-[1.12] sm:text-5xl lg:text-[2.5rem] xl:text-5xl"
         >
           Praktik Kerja Lapangan<template v-if="companyNames">
             di {{ companyNames }}
           </template>
         </h1>
-        <p class="mt-5 max-w-xl text-lg text-nav-lembut max-md:mt-3 max-md:text-base">
+        <p
+          v-reveal="2"
+          class="mt-4 max-w-xl text-lg leading-relaxed text-nav-lembut max-md:mt-3 max-md:text-base"
+        >
           Untuk siswa SMK/SMA dan mahasiswa. <strong class="font-semibold text-white">Siswa didaftarkan oleh sekolahnya, mahasiswa bisa melamar sendiri.</strong><span class="max-md:hidden"> Setiap lowongan menyebut perusahaannya, dan pendaftaran masuk ke HRD perusahaan itu.</span>
         </p>
         <!-- Di HP dua angka ini menggantikan kalimat ringkasan di bawahnya, supaya layar pertama langsung menjawab: ada lowongan atau tidak. -->
         <dl
           v-if="quotas.state === 'ready' && quotas.items.length"
+          v-reveal="3"
           class="mt-4 grid grid-cols-2 gap-2 md:hidden"
         >
           <div class="rounded-md bg-nav-panel px-3 py-2.5">
@@ -269,7 +283,8 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           </div>
         </dl>
         <p
-          class="mt-5 max-w-xl text-base"
+          v-reveal="3"
+          class="mt-4 max-w-xl text-base"
           :class="quotas.state === 'ready' && quotas.items.length ? 'max-md:hidden' : ''"
           aria-live="polite"
         >
@@ -288,7 +303,10 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
             Pendaftaran terdekat ditutup <strong class="font-semibold text-white">{{ formatDateLong(quotas.items[0].batasPendaftaran) }}</strong>.
           </template>
         </p>
-        <div class="mt-7 flex flex-wrap gap-3 max-md:mt-4 max-md:grid max-md:grid-cols-2 max-md:gap-2">
+        <div
+          v-reveal="3"
+          class="mt-6 flex flex-wrap gap-3 max-md:mt-4 max-md:grid max-md:grid-cols-2 max-md:gap-2"
+        >
           <RouterLink
             :to="{ name: 'beranda-publik', hash: '#lowongan' }"
             class="inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover max-md:justify-center max-md:px-3"
@@ -306,22 +324,28 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
 
       <!-- Tidak tampil di HP (2026-11-12): bagian Lowongan tepat di bawah hero sudah menampilkan lowongan terdekat yang
            sama, jadi hero cukup judul, dua angka, dan dua tombol. -->
+      <!-- Redesain 2026-11-15 (permintaan pengguna, lebih premium dan profesional): satu daftar bergaris pemisah tipis,
+           bukan kartu di dalam kartu. Perusahaan ditulis sebagai teks netral, sisa hari menjadi angka besar di kanan
+           (putih bila tinggal 7 hari atau kurang, abu bila masih lama), dan satu-satunya warna aksen adalah meter kursi. -->
       <aside
-        class="rounded-lg bg-nav-panel p-5 max-md:hidden"
+        v-reveal="4"
+        class="rounded-lg border border-nav-lembut/20 bg-nav-panel max-md:hidden"
         aria-labelledby="judul-tenggat"
       >
-        <h2
-          id="judul-tenggat"
-          class="font-semibold text-white"
-        >
-          Segera ditutup
-        </h2>
-        <p class="mt-1 text-sm text-nav-lembut">
-          <span class="max-md:hidden">Diurutkan dari batas pendaftaran terdekat. </span>Kotak berwarna berarti kursi sudah terisi.
-        </p>
+        <div class="px-6 pb-3 pt-4">
+          <h2
+            id="judul-tenggat"
+            class="text-lg font-semibold text-white"
+          >
+            Segera ditutup
+          </h2>
+          <p class="mt-0.5 text-sm text-nav-lembut">
+            Diurutkan dari batas pendaftaran terdekat.
+          </p>
+        </div>
         <ol
           v-if="nearest.length"
-          class="mt-4 grid gap-3"
+          class="divide-y divide-nav-lembut/15 border-t border-nav-lembut/15"
         >
           <li
             v-for="q in nearest"
@@ -329,36 +353,41 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           >
             <RouterLink
               :to="{ name: 'lowongan-detail', params: { id: q.id } }"
-              class="grid gap-2 rounded-md bg-nav p-3.5 hover:ring-1 hover:ring-nav-lembut"
+              class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-2 px-6 py-3 transition-colors duration-150 hover:bg-nav/60 focus-visible:-outline-offset-2"
             >
-              <span class="flex items-baseline justify-between gap-3">
-                <span class="min-w-0">
-                  <CompanyTag
-                    :company="q.company"
-                    on-nav
-                    class="mb-1"
-                  />
-                  <span class="block font-semibold text-white">{{ placeLabel(q) }}</span>
-                </span>
-                <span
-                  class="whitespace-nowrap text-sm tabular-nums"
-                  :class="closingSoon(q.batasPendaftaran) ? 'font-medium text-nav-sorot' : 'text-nav-lembut'"
-                >{{ dueLabel(q.batasPendaftaran) }}</span>
+              <span class="min-w-0">
+                <span class="block truncate text-xs font-semibold text-nav-lembut">{{ q.company?.namaSingkat }}<template v-if="q.workshop?.name"> · {{ q.workshop.name }}</template></span>
+                <span class="mt-1 block font-display text-lg font-semibold leading-snug text-white">{{ q.division.name }}</span>
               </span>
-              <SeatMeter
-                :sisa="q.sisa"
-                :jumlah="q.jumlah"
-                on-nav
-              />
-              <span class="text-sm tabular-nums text-nav-lembut">Sisa {{ q.sisa }} dari {{ q.jumlah }} kursi, mulai {{ formatDate(q.periodeMulai) }}</span>
+              <span
+                class="text-right"
+                :class="closingSoon(q.batasPendaftaran) ? 'text-white' : 'text-nav-lembut'"
+              >
+                <span class="block font-display text-2xl font-bold leading-none tabular-nums">{{ dueParts(q.batasPendaftaran).value }}</span>
+                <span class="mt-1 block text-xs">{{ dueParts(q.batasPendaftaran).label }}</span>
+              </span>
+              <span class="col-span-2 grid gap-2">
+                <SeatMeter
+                  :sisa="q.sisa"
+                  :jumlah="q.jumlah"
+                  on-nav
+                />
+                <span class="text-sm tabular-nums text-nav-lembut">Sisa {{ q.sisa }} dari {{ q.jumlah }} kursi · mulai {{ formatDate(q.periodeMulai) }}</span>
+              </span>
             </RouterLink>
           </li>
         </ol>
         <p
           v-else
-          class="mt-4 text-sm text-nav-lembut"
+          class="border-t border-nav-lembut/15 px-6 py-5 text-sm text-nav-lembut"
         >
-          {{ quotas.state === 'loading' ? 'Memuat…' : 'Belum ada lowongan yang dibuka.' }}
+          {{ quotas.state === 'loading' ? 'Memuat lowongan yang segera ditutup…' : 'Belum ada lowongan yang dibuka.' }}
+        </p>
+        <p
+          v-if="nearest.length"
+          class="border-t border-nav-lembut/15 px-6 py-2.5 text-xs text-nav-lembut"
+        >
+          Kotak berwarna berarti kursi sudah terisi.
         </p>
       </aside>
     </div>
@@ -366,7 +395,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
 
   <section
     id="jalur"
-    class="relative isolate flex snap-start flex-col justify-center md:min-h-dvh border-b border-garis bg-permukaan py-10 md:py-16 lg:py-20"
+    class="relative isolate flex snap-start flex-col justify-center md:min-h-dvh border-b border-garis bg-permukaan py-10 md:py-12 lg:py-6"
     aria-labelledby="judul-jalur"
   >
     <SectionPhoto
@@ -374,15 +403,21 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
       tone="permukaan"
     />
     <div :class="wrap">
-      <h2
-        id="judul-jalur"
-        :class="sectionHead"
-      >
-        Siapa yang bisa mendaftar
-      </h2>
-      <p :class="sectionIntro">
-        Siswa SMK/SMA didaftarkan oleh sekolahnya. Mahasiswa aktif bisa melamar sendiri, atau didaftarkan oleh kampusnya.
-      </p>
+      <div :class="sectionTop">
+        <h2
+          id="judul-jalur"
+          v-reveal="1"
+          :class="sectionHead"
+        >
+          Siapa yang bisa mendaftar
+        </h2>
+        <p
+          v-reveal="2"
+          :class="sectionIntro"
+        >
+          Siswa SMK/SMA didaftarkan sekolahnya. Mahasiswa aktif bisa melamar sendiri atau lewat kampus.
+        </p>
+      </div>
       <!-- Di HP dua panel panjang ditampilkan satu per satu, supaya pembaca langsung melihat jalurnya sendiri. -->
       <div
         role="group"
@@ -394,7 +429,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           :key="option.value"
           type="button"
           class="min-h-11 rounded-full px-2 text-sm font-semibold transition-colors duration-150"
-          :class="audience === option.value ? 'bg-primer text-di-primer' : 'text-teks-lembut'"
+          :class="audience === option.value ? 'bg-primer text-di-primer ring-1 ring-inset ring-tautan' : 'text-teks-lembut'"
           :aria-pressed="audience === option.value ? 'true' : 'false'"
           @click="audience = option.value"
         >
@@ -403,15 +438,18 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
       </div>
       <!-- Dua jalur (2026-11-11, mahasiswa boleh melamar sendiri): panel sekolah atau kampus berwarna karena di situlah
            sebagian besar pendaftaran dimulai; panel siswa dan mahasiswa kini juga punya tindakan. -->
-      <div class="mt-6 grid grid-cols-1 gap-4 max-md:mt-3 lg:mt-10 lg:grid-cols-2 lg:gap-8">
+      <div
+        v-reveal="3"
+        class="mt-6 grid grid-cols-1 gap-4 max-md:mt-3 lg:mt-4 lg:grid-cols-2 lg:gap-6"
+      >
         <div
-          class="flex flex-col gap-3 rounded-xl bg-primer p-6 text-di-primer max-md:p-5 lg:gap-5 lg:p-10"
+          class="flex flex-col gap-3 rounded-xl bg-primer p-6 text-di-primer max-md:p-5 lg:gap-3 lg:p-6"
           :class="audience === 'instansi' ? '' : 'max-md:hidden'"
         >
-          <h3 class="text-xl font-bold lg:text-3xl">
+          <h3 class="text-xl font-semibold">
             Sekolah atau kampus
           </h3>
-          <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
+          <ul class="grid list-disc gap-1.5 pl-5">
             <li>Masuk dengan akun Google, lalu isi data sekolah atau kampus sekali.</li>
             <li>Satu pendaftaran bisa berisi banyak siswa, cukup dengan satu surat pengajuan resmi.</li>
             <!-- Di HP cukup dua butir inti (2026-11-12); MOU dan pemantauan dijelaskan juga di Tanya jawab. -->
@@ -422,7 +460,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
               Status setiap siswa dipantau di menu Pengajuan PKL, bersama guru lain dari sekolah yang sama.
             </li>
           </ul>
-          <div class="mt-auto pt-2 lg:pt-4">
+          <div class="mt-auto pt-1">
             <RouterLink
               :to="{ name: 'masuk' }"
               class="inline-flex h-12 items-center whitespace-nowrap rounded-full bg-nav px-6 text-base font-semibold text-nav-teks transition-colors duration-150 hover:bg-nav-panel focus-visible:!outline-di-primer max-md:w-full max-md:justify-center max-md:px-3 max-md:text-sm"
@@ -432,17 +470,17 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           </div>
         </div>
         <div
-          class="flex flex-col gap-3 rounded-xl border border-garis bg-dasar p-6 max-md:p-5 lg:gap-5 lg:p-8"
+          class="flex flex-col gap-3 rounded-xl border border-garis bg-dasar p-6 max-md:p-5 lg:gap-3 lg:p-6"
           :class="audience === 'siswa' ? '' : 'max-md:hidden'"
         >
-          <h3 class="text-lg font-bold lg:text-2xl">
+          <h3 class="text-lg font-semibold lg:text-xl">
             Siswa atau mahasiswa
           </h3>
-          <ul class="grid list-disc gap-1.5 pl-5 lg:gap-2.5 lg:text-lg">
+          <ul class="grid list-disc gap-1.5 pl-5">
             <li><span class="font-semibold">Siswa SMK/SMA:</span> pilih lowongan yang cocok, lalu kirim tautannya ke guru pembimbing atau BKK di sekolah.<span class="max-md:hidden"> Tautan cek status dan form data diri dikirim ke email Anda.</span></li>
             <li><span class="font-semibold">Mahasiswa aktif:</span> masuk dengan akun Google, isi profil dengan CV dan KTM, lalu lamar langsung dengan surat pengantar dari kampus.</li>
           </ul>
-          <div class="mt-auto flex flex-wrap gap-3 pt-2 lg:pt-4">
+          <div class="mt-auto flex flex-wrap gap-3 pt-1">
             <RouterLink
               :to="{ name: 'masuk' }"
               :class="buttonClasses('secondary')"
@@ -463,7 +501,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
 
   <section
     id="lowongan"
-    class="relative isolate flex snap-start flex-col justify-center md:min-h-dvh py-10 md:py-16 lg:py-20"
+    class="relative isolate flex snap-start flex-col justify-center md:min-h-dvh py-10 md:py-12 lg:py-6"
     aria-labelledby="judul-lowongan"
   >
     <SectionPhoto
@@ -471,104 +509,131 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
       tone="dasar"
     />
     <div :class="wrap">
-      <h2
-        id="judul-lowongan"
-        :class="sectionHead"
-      >
-        Lowongan PKL yang dibuka
-      </h2>
-      <p :class="sectionIntro">
-        Jumlah pendaftar boleh melebihi jumlah kursi, karena HRD memilih peserta lewat seleksi dan interview.
-      </p>
-
-      <CompanyFilter
-        v-if="quotas.state === 'ready' && quotas.items.length && companyChoices.length > 1"
-        v-model="filters.company"
-        class="mt-6 max-md:mt-4"
-        :companies="companyChoices"
-        :total="quotas.items.length"
-      />
-      <form
-        v-if="quotas.state === 'ready' && quotas.items.length"
-        class="mt-6 grid gap-4 max-md:mt-4 max-md:gap-3 md:grid-cols-[14rem_14rem_minmax(0,1fr)] md:items-end"
-        role="search"
-        @submit.prevent
-      >
-        <BaseField
-          v-slot="field"
-          label="Divisi"
-          class="max-md:order-2"
-          :class="filterOpen ? '' : 'max-md:hidden'"
+      <div :class="sectionTop">
+        <h2
+          id="judul-lowongan"
+          v-reveal="1"
+          :class="sectionHead"
         >
-          <SelectInput
-            :id="field.id"
-            v-model="filters.division"
-            :options="divisionOptions"
-          />
-        </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Jurusan"
-          class="max-md:order-3"
-          :class="filterOpen ? '' : 'max-md:hidden'"
+          Lowongan PKL yang dibuka
+        </h2>
+        <p
+          v-reveal="2"
+          :class="sectionIntro"
         >
-          <SelectInput
-            :id="field.id"
-            v-model="filters.major"
-            :options="majorOptions"
-          />
-        </BaseField>
-        <!-- Di HP pencarian di atas, dengan Divisi dan Jurusan dilipat di balik tombol Filter; mulai 768px tiga kolom. -->
-        <div class="flex items-end gap-2 max-md:order-1 md:contents">
-          <BaseField
-            v-slot="field"
-            label="Cari divisi, workshop, atau jurusan"
-            class="min-w-0 flex-1"
-          >
-            <TextInput
-              :id="field.id"
-              v-model="filters.search"
-              type="search"
-              autocomplete="off"
-            />
-          </BaseField>
-          <button
-            type="button"
-            :class="[buttonClasses('secondary'), 'shrink-0 px-4 md:hidden']"
-            :aria-expanded="filterOpen ? 'true' : 'false'"
-            @click="filterOpen = !filterOpen"
-          >
-            <AppIcon :icon="FilterIcon" />
-            Filter
-            <span
-              v-if="panelFilterCount"
-              class="inline-flex size-5 items-center justify-center rounded-full bg-primer text-xs tabular-nums text-di-primer"
-            >{{ panelFilterCount }}<span class="sr-only"> filter aktif</span></span>
-          </button>
-        </div>
-      </form>
+          Pendaftar boleh lebih banyak dari jumlah kursi, karena HRD memilih lewat seleksi dan interview.
+        </p>
+      </div>
 
+      <!-- Baris filter (redesain 2026-11-15): perusahaan, divisi, jurusan, dan pencarian sebaris di layar lebar. Label
+           Divisi dan Jurusan hanya untuk pembaca layar karena isiannya bertuliskan "Semua divisi" dan "Semua jurusan";
+           pencarian memakai ikon dan placeholder seperti ListToolbar di aplikasi. -->
       <div
         v-if="quotas.state === 'ready' && quotas.items.length"
-        class="mt-4 flex flex-wrap items-center justify-between gap-3"
+        v-reveal="3"
+        class="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center"
+      >
+        <CompanyFilter
+          v-if="companyChoices.length > 1"
+          v-model="filters.company"
+          class="shrink-0"
+          :companies="companyChoices"
+          :total="quotas.items.length"
+        />
+        <form
+          class="grid min-w-0 flex-1 gap-3 md:grid-cols-[minmax(0,12rem)_minmax(0,12rem)_minmax(0,1fr)]"
+          role="search"
+          @submit.prevent
+        >
+          <BaseField
+            v-slot="field"
+            label="Divisi"
+            hide-label
+            class="max-md:order-2"
+            :class="filterOpen ? '' : 'max-md:hidden'"
+          >
+            <SelectInput
+              :id="field.id"
+              v-model="filters.division"
+              :options="divisionOptions"
+            />
+          </BaseField>
+          <BaseField
+            v-slot="field"
+            label="Jurusan"
+            hide-label
+            class="max-md:order-3"
+            :class="filterOpen ? '' : 'max-md:hidden'"
+          >
+            <SelectInput
+              :id="field.id"
+              v-model="filters.major"
+              :options="majorOptions"
+            />
+          </BaseField>
+          <!-- Di HP pencarian di atas, dengan Divisi dan Jurusan dilipat di balik tombol Filter; mulai 768px tiga kolom. -->
+          <div class="flex items-center gap-2 max-md:order-1 md:contents">
+            <div class="relative min-w-0 flex-1">
+              <label
+                for="cari-lowongan"
+                class="sr-only"
+              >Cari divisi, workshop, atau jurusan</label>
+              <AppIcon
+                :icon="SearchIcon"
+                class="pointer-events-none absolute left-3 top-3 text-teks-samar"
+              />
+              <input
+                id="cari-lowongan"
+                v-model="filters.search"
+                type="search"
+                autocomplete="off"
+                placeholder="Cari divisi, workshop, atau jurusan"
+                class="h-11 w-full rounded-md border border-garis-kuat bg-permukaan pl-10 pr-3 text-base text-teks transition-colors duration-150 placeholder:text-teks-samar"
+              >
+            </div>
+            <button
+              type="button"
+              :class="[buttonClasses('secondary'), 'shrink-0 px-4 md:hidden']"
+              :aria-expanded="filterOpen ? 'true' : 'false'"
+              @click="filterOpen = !filterOpen"
+            >
+              <AppIcon :icon="FilterIcon" />
+              Filter
+              <span
+                v-if="panelFilterCount"
+                class="inline-flex size-5 items-center justify-center rounded-full bg-primer text-xs tabular-nums text-di-primer"
+              >{{ panelFilterCount }}<span class="sr-only"> filter aktif</span></span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Ringkasan hasil. Di layar lebar dengan hasil, ringkasan dan tautannya pindah ke baris kontrol slider (slot
+           QuotaCarousel), jadi baris ini hanya untuk HP dan saat filter tidak menyisakan lowongan. Tautan teks, bukan
+           tombol biru: tombol utama beranda cukup satu (Lihat lowongan di hero); panah menandai pindah halaman. -->
+      <div
+        v-if="quotas.state === 'ready' && quotas.items.length && (isPhone || !shown.length)"
+        class="mt-3 flex flex-wrap items-center justify-between gap-x-3"
       >
         <p
           class="text-sm text-teks-lembut"
           aria-live="polite"
         >
-          {{ filtered ? `${shown.length} dari ${quotas.items.length} lowongan cocok dengan filter.` : `${quotas.items.length} lowongan dibuka, diurutkan dari batas pendaftaran terdekat.` }}
+          {{ resultText }}
         </p>
         <RouterLink
-          :to="{ name: 'kuota', query: filters.company ? { perusahaan: filters.company } : {} }"
-          :class="[buttonClasses('primary'), 'max-md:hidden']"
+          :to="allQuotasRoute"
+          :class="[textLink, 'max-md:hidden']"
         >
           Lihat semua lowongan
+          <AppIcon :icon="ArrowRight" />
         </RouterLink>
       </div>
 
       <template v-if="quotas.state === 'ready' && shown.length">
         <template v-if="isPhone">
           <QuotaList
+            v-reveal="3"
             class="mt-3"
             :items="listedQuotas"
           />
@@ -583,7 +648,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
           </BaseButton>
           <RouterLink
             v-else
-            :to="{ name: 'kuota', query: filters.company ? { perusahaan: filters.company } : {} }"
+            :to="allQuotasRoute"
             :class="[buttonClasses('secondary', { block: true }), 'mt-3']"
           >
             Lihat semua lowongan
@@ -591,10 +656,29 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
         </template>
         <QuotaCarousel
           v-else
-          class="mt-4"
+          v-reveal="3"
+          class="mt-3"
           :items="shown"
           :description="divisionDescription"
-        />
+        >
+          <template #summary>
+            <p
+              class="text-sm text-teks-lembut"
+              aria-live="polite"
+            >
+              {{ resultText }}
+            </p>
+          </template>
+          <template #actions>
+            <RouterLink
+              :to="allQuotasRoute"
+              :class="textLink"
+            >
+              Lihat semua lowongan
+              <AppIcon :icon="ArrowRight" />
+            </RouterLink>
+          </template>
+        </QuotaCarousel>
       </template>
       <div
         v-if="!(quotas.state === 'ready' && shown.length)"
@@ -639,7 +723,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
   <!-- Tidak tampil di HP (2026-11-12): isinya panjang dan tumpang tindih dengan detail lowongan. -->
   <section
     id="divisi"
-    class="max-md:hidden relative isolate flex snap-start flex-col justify-center md:min-h-dvh border-y border-garis bg-permukaan py-10 md:py-16 lg:py-20"
+    class="max-md:hidden relative isolate flex snap-start flex-col justify-center md:min-h-dvh border-y border-garis bg-permukaan py-10 md:py-12 lg:py-6"
     aria-labelledby="judul-divisi"
   >
     <SectionPhoto
@@ -647,15 +731,21 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
       tone="permukaan"
     />
     <div :class="wrap">
-      <h2
-        id="judul-divisi"
-        :class="sectionHead"
-      >
-        Divisi dan kegiatan PKL
-      </h2>
-      <p :class="sectionIntro">
-        Penempatan ditulis di surat balasan. Kegiatan di bawah menggambarkan pekerjaan harian peserta di tiap workshop.
-      </p>
+      <div :class="sectionTop">
+        <h2
+          id="judul-divisi"
+          v-reveal="1"
+          :class="sectionHead"
+        >
+          Divisi dan kegiatan PKL
+        </h2>
+        <p
+          v-reveal="2"
+          :class="sectionIntro"
+        >
+          Penempatan ditulis di surat balasan. Kegiatan di bawah menggambarkan pekerjaan harian peserta di tiap workshop.
+        </p>
+      </div>
 
       <p
         v-if="divisions.state === 'loading'"
@@ -689,6 +779,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
            berpindah divisi. Isi yang lebih panjang digulir di dalam wadahnya; tepi memudar menandai isi yang tersembunyi. -->
       <div
         v-else
+        v-reveal="3"
         class="mt-6 grid gap-4 lg:mt-10 lg:h-[30rem] lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-6"
       >
         <div
@@ -816,7 +907,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
 
   <section
     id="alur"
-    class="relative isolate flex snap-start flex-col justify-center md:min-h-dvh py-10 md:py-16 lg:py-20"
+    class="relative isolate flex snap-start flex-col justify-center md:min-h-dvh py-10 md:py-12 lg:py-6"
     aria-labelledby="judul-alur"
   >
     <SectionPhoto
@@ -824,17 +915,26 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
       tone="dasar"
     />
     <div :class="wrap">
-      <h2
-        id="judul-alur"
-        :class="sectionHead"
-      >
-        Alur pendaftaran
-      </h2>
-      <p :class="sectionIntro">
-        Dimulai dari sekolah, kampus, atau mahasiswa yang melamar sendiri. Setiap tahap diberitahukan lewat email, jadi simpan email dari E-PKL karena berisi cara memantau status dan tautan data diri.
-      </p>
+      <div :class="sectionTop">
+        <h2
+          id="judul-alur"
+          v-reveal="1"
+          :class="sectionHead"
+        >
+          Alur pendaftaran
+        </h2>
+        <p
+          v-reveal="2"
+          :class="sectionIntro"
+        >
+          Dimulai dari sekolah, kampus, atau mahasiswa yang melamar sendiri. Setiap tahap diberitahukan lewat email, jadi simpan email dari DIIP karena berisi cara memantau status dan tautan data diri.
+        </p>
+      </div>
       <!-- Jejak Tahap (DESIGN.md bagian 2): menurun di HP, mendatar mulai 1024px. -->
-      <ol class="mt-8 grid lg:mt-14 lg:grid-cols-7 lg:gap-5">
+      <ol
+        v-reveal="3"
+        class="mt-8 grid lg:mt-14 lg:grid-cols-7 lg:gap-5"
+      >
         <li
           v-for="(s, i) in steps"
           :key="s.title"
@@ -867,7 +967,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
 
   <section
     id="ketentuan"
-    class="relative isolate flex snap-start flex-col justify-center md:min-h-dvh border-y border-garis bg-permukaan py-10 md:py-16 lg:py-20"
+    class="relative isolate flex snap-start flex-col justify-center md:min-h-dvh border-y border-garis bg-permukaan py-10 md:py-12 lg:py-6"
     aria-labelledby="judul-ketentuan"
   >
     <SectionPhoto
@@ -875,16 +975,25 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
       tone="permukaan"
     />
     <div :class="wrap">
-      <h2
-        id="judul-ketentuan"
-        :class="sectionHead"
+      <div :class="sectionTop">
+        <h2
+          id="judul-ketentuan"
+          v-reveal="1"
+          :class="sectionHead"
+        >
+          Ketentuan selama PKL
+        </h2>
+        <p
+          v-reveal="2"
+          :class="sectionIntro"
+        >
+          Ringkasan aturan yang berlaku untuk semua peserta.
+        </p>
+      </div>
+      <div
+        v-reveal="3"
+        class="mt-6 grid gap-4 lg:mt-10 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start lg:gap-8"
       >
-        Ketentuan selama PKL
-      </h2>
-      <p :class="sectionIntro">
-        Ringkasan aturan yang berlaku untuk semua peserta.
-      </p>
-      <div class="mt-6 grid gap-4 lg:mt-10 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
         <div class="rounded-lg border border-garis bg-dasar p-5 md:p-6 lg:p-8">
           <h3 class="text-lg font-semibold lg:text-2xl">
             Waktu kerja dan shift
@@ -986,7 +1095,7 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
 
   <section
     id="tanya"
-    class="relative isolate flex snap-start flex-col justify-center md:min-h-dvh py-10 md:py-16 lg:py-20"
+    class="relative isolate flex snap-start flex-col justify-center md:min-h-dvh py-10 md:py-12 lg:py-6"
     aria-labelledby="judul-tanya"
   >
     <SectionPhoto
@@ -996,11 +1105,15 @@ const sectionIntro = 'mt-2 max-w-2xl text-base text-teks-lembut lg:mt-3 lg:max-w
     <div :class="wrap">
       <h2
         id="judul-tanya"
+        v-reveal="1"
         :class="sectionHead"
       >
         Tanya jawab
       </h2>
-      <div class="mt-6 grid max-w-3xl gap-2 lg:mt-10 lg:max-w-4xl lg:gap-3">
+      <div
+        v-reveal="3"
+        class="mt-6 grid max-w-3xl gap-2 lg:mt-10 lg:max-w-4xl lg:gap-3"
+      >
         <details
           v-for="f in faqs"
           :key="f.q"

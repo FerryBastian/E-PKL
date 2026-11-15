@@ -8,5 +8,5 @@ Selesai semula: {{selesaiLama}}
 Diusulkan selesai: {{selesaiBaru}}
 Alasan: {{alasan}}
 
-Setujui atau tolak di E-PKL:
+Setujui atau tolak di DIIP:
 {{url}}

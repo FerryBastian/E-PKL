@@ -92,7 +92,7 @@ const activeFilters = computed(() => [
       >
         Beranda
       </RouterLink>
-      <h1 class="text-3xl font-extrabold leading-tight max-md:text-2xl lg:text-5xl">
+      <h1 class="text-3xl font-bold leading-tight max-md:text-2xl lg:text-5xl">
         Lowongan PKL {{ chosenCompany }}
       </h1>
       <p

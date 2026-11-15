@@ -13,11 +13,9 @@ defineProps({ items: { type: Array, required: true } });
 
 <template>
   <ul class="divide-y divide-garis overflow-hidden rounded-lg border border-garis bg-permukaan">
-    <!-- Aksen perusahaan per baris (data-aksen): meter kursi dan panah memakai warna merek pemilik lowongan. -->
     <li
       v-for="quota in items"
       :key="quota.id"
-      :data-aksen="quota.company?.kode"
     >
       <RouterLink
         :to="{ name: 'lowongan-detail', params: { id: quota.id } }"

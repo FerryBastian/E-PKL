@@ -1,8 +1,8 @@
-Subjek: Atur ulang kata sandi E-PKL
+Subjek: Atur ulang kata sandi DIIP
 
 Halo {{name}},
 
-Kami menerima permintaan untuk mengatur ulang kata sandi akun E-PKL Anda. Buka tautan berikut untuk membuat kata sandi baru:
+Kami menerima permintaan untuk mengatur ulang kata sandi akun DIIP Anda. Buka tautan berikut untuk membuat kata sandi baru:
 
 {{resetUrl}}
 

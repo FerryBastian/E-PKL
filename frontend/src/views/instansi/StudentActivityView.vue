@@ -291,7 +291,7 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
           Mengambil data dari DBIS…
         </template>
         <template v-else-if="data.available">
-          Sumber: DBIS, diambil {{ formatDateTime(data.fetchedAt) }}. Data ini tidak disimpan di E-PKL.
+          Sumber: DBIS, diambil {{ formatDateTime(data.fetchedAt) }}. Data ini tidak disimpan di DIIP.
         </template>
       </p>
     </div>
@@ -315,7 +315,7 @@ const average = (e) => Math.round(e.aspek.reduce((sum, a) => sum + a.nilai, 0) /
       tone="info"
       title="Data absensi belum tersambung ke DBIS"
     >
-      Absensi, izin, lost time, dan penilaian siswa dicatat di DBIS. Data itu tampil di sini setelah E-PKL tersambung ke DBIS.
+      Absensi, izin, lost time, dan penilaian siswa dicatat di DBIS. Data itu tampil di sini setelah DIIP tersambung ke DBIS.
       Untuk sementara, hubungi HRD bila perlu rekap kehadiran.
     </InlineAlert>
 

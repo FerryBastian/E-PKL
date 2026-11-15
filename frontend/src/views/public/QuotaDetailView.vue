@@ -71,7 +71,7 @@ async function load() {
     // Nama divisi bisa sama di dua perusahaan, jadi perusahaannya ikut dicocokkan.
     const division = divisions.find((d) => d.name === quota.division.name && (!d.company || d.company.kode === quota.company?.kode));
     page.value = { state: 'ready', quota, division: division ?? null };
-    document.title = `${placeLabel(quota)} | Lowongan PKL | E-PKL`;
+    document.title = `${placeLabel(quota)} | Lowongan PKL | DIIP`;
     // Tautan /daftar/:id milik siswa yang sudah masuk dialihkan ke sini dengan ?daftar=1 (router).
     if (route.query.daftar === '1') {
       router.replace({ query: {} });
@@ -235,7 +235,7 @@ async function shareLink() {
               <component
                 :is="inApp ? 'h2' : 'h1'"
                 id="judul-lowongan"
-                class="mt-3 break-words text-4xl font-extrabold leading-[1.08] text-white max-md:text-3xl lg:text-5xl"
+                class="mt-3 break-words text-4xl font-bold leading-[1.08] text-white max-md:text-3xl lg:text-5xl"
               >
                 {{ quota.division.name }}
               </component>
@@ -363,10 +363,8 @@ async function shareLink() {
         {{ copyError }}
       </p>
 
-      <!-- Isi di bawah hero memakai aksen perusahaan pemilik lowongan (data-aksen): kartu Cara mendaftar, Jejak Tahap,
-           dan tombol berwarna DTECH atau BMI. Hero tetap biru navigasi portal. -->
+      <!-- Isi di bawah hero memakai warna portal untuk semua perusahaan (aksen per perusahaan dilepas 2026-11-15). -->
       <div
-        :data-aksen="quota.company?.kode"
         :class="[inApp ? 'mt-6' : 'mx-auto max-w-6xl px-4 py-8 md:px-6 md:py-12 lg:px-8', 'grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-10']"
       >
         <div class="flex min-w-0 flex-col gap-8">
@@ -729,7 +727,6 @@ async function shareLink() {
       </div>
       <!-- Aksi tetap terjangkau di HP tanpa menggulir sampai kartu Cara mendaftar di bawah. -->
       <div
-        :data-aksen="quota.company?.kode"
         class="fixed inset-x-0 bottom-0 z-20 flex gap-2 border-t border-garis bg-permukaan px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 print:hidden md:hidden"
       >
         <BaseButton

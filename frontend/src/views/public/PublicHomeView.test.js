@@ -113,11 +113,11 @@ describe('lowongan di HP', () => {
     asPhone(true);
     listQuotas.mockResolvedValueOnce({ items: quotas(6) });
     const wrapper = await render();
-    expect(wrapper.findAll('[aria-labelledby="judul-tenggat"] li').map((li) => li.find('[data-perusahaan]').text())).toEqual(['DTECH', 'BMI', 'DTECH']);
+    expect(wrapper.findAll('[aria-labelledby="judul-tenggat"] li').map((li) => li.find('a > span > span').text())).toEqual(['DTECH', 'BMI', 'DTECH']);
     const choices = wrapper.findAll('#lowongan [role="group"] button');
-    expect(choices.map((c) => c.text())).toEqual(['Semua6 lowongan', 'DTECH3 lowongan', 'BMI3 lowongan']);
+    expect(choices.map((c) => c.text())).toEqual(['Semua 6 lowongan', 'DTECH 3 lowongan', 'BMI 3 lowongan']);
     await choices[2].trigger('click');
-    expect(wrapper.find('#lowongan [role="group"] [aria-pressed="true"]').text()).toBe('BMI3 lowongan');
+    expect(wrapper.find('#lowongan [role="group"] [aria-pressed="true"]').text()).toBe('BMI 3 lowongan');
     expect(wrapper.find('#lowongan [aria-live]').text()).toBe('3 dari 6 lowongan cocok dengan filter.');
   });
 });

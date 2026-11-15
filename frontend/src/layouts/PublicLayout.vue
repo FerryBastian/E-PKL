@@ -7,7 +7,7 @@ import { useCompanyStore } from '../stores/company';
 
 const route = useRoute();
 const company = useCompanyStore();
-const title = computed(() => route.meta.title || 'E-PKL');
+const title = computed(() => route.meta.title || 'DIIP');
 // Kepala dan isi memakai lebar yang sama supaya judul sejajar dengan kartu formulir di bawahnya.
 const width = computed(() => ({ sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-6xl' })[route.meta.width] ?? 'max-w-3xl');
 </script>
@@ -22,9 +22,9 @@ const width = computed(() => ({ sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-6xl' 
           <RouterLink
             :to="{ name: 'beranda-publik' }"
             class="inline-flex min-h-11 items-center gap-3 text-sm"
-            :aria-label="company.profile.name ? `E-PKL ${company.profile.name}, ke beranda` : 'E-PKL, ke beranda'"
+            :aria-label="company.profile.name ? `DIIP ${company.profile.name}, ke beranda` : 'DIIP, ke beranda'"
           >
-            <BrandLogo height-class="h-6" />
+            <BrandLogo height-class="h-8" />
             <span
               v-if="company.profile.name"
               class="border-l border-nav-lembut pl-3 text-nav-lembut max-[22rem]:hidden"

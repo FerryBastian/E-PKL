@@ -53,7 +53,7 @@ export async function loginWithDbis(username, password, meta) {
   }
   if (!employee) throw new AppError('Username atau kata sandi DBIS salah.', 401, 'INVALID_CREDENTIALS');
   const company = await prisma.company.findFirst({ where: { kode: employee.perusahaan, isActive: true } });
-  if (!company) throw new AppError('Perusahaan Anda di DBIS belum memakai E-PKL.', 403, 'NO_COMPANY');
+  if (!company) throw new AppError('Perusahaan Anda di DBIS belum memakai DIIP.', 403, 'NO_COMPANY');
 
   const outcome = await prisma.$transaction(async (tx) => {
     const now = new Date();
@@ -95,9 +95,9 @@ export async function loginWithDbis(username, password, meta) {
     return { user: created };
   });
 
-  if (outcome.conflict) throw new AppError('Email karyawan ini sudah dipakai akun instansi atau mahasiswa di E-PKL. Hubungi superadmin.', 409, 'CONFLICT');
-  if (outcome.denied) throw new AppError(`Jabatan Anda di DBIS (${outcome.denied}) belum punya akses ke E-PKL. Hubungi superadmin E-PKL.`, 403, 'NO_ACCESS');
-  if (outcome.inactive) throw new AppError('Akun Anda di E-PKL dinonaktifkan. Hubungi superadmin E-PKL.', 403, 'ACCOUNT_INACTIVE');
+  if (outcome.conflict) throw new AppError('Email karyawan ini sudah dipakai akun instansi atau mahasiswa di DIIP. Hubungi superadmin.', 409, 'CONFLICT');
+  if (outcome.denied) throw new AppError(`Jabatan Anda di DBIS (${outcome.denied}) belum punya akses ke DIIP. Hubungi superadmin DIIP.`, 403, 'NO_ACCESS');
+  if (outcome.inactive) throw new AppError('Akun Anda di DIIP dinonaktifkan. Hubungi superadmin DIIP.', 403, 'ACCOUNT_INACTIVE');
   return prisma.$transaction((tx) => issueSession(outcome.user, meta, tx));
 }
 

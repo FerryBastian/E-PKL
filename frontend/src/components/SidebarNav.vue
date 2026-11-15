@@ -36,7 +36,7 @@ const logoAttrs = computed(() => {
     >
       <BrandLogo
         :compact="small"
-        height-class="h-5"
+        height-class="h-7"
       />
       <span
         v-if="!small"

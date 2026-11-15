@@ -9,7 +9,7 @@ import { useCompanyStore } from '../stores/company';
 // judul singkat E-PKL; kolom kanan memuat formulir. Di HP kolom kiri tinggal kepala halaman.
 const route = useRoute();
 const company = useCompanyStore();
-const title = computed(() => route.meta.title || 'E-PKL');
+const title = computed(() => route.meta.title || 'DIIP');
 </script>
 
 <template>
@@ -21,9 +21,9 @@ const title = computed(() => route.meta.title || 'E-PKL');
           <RouterLink
             :to="{ name: 'beranda-publik' }"
             class="inline-flex min-h-11 items-center gap-3 self-start text-sm max-md:self-center"
-            :aria-label="company.profile.name ? `E-PKL ${company.profile.name}, ke beranda` : 'E-PKL, ke beranda'"
+            :aria-label="company.profile.name ? `DIIP ${company.profile.name}, ke beranda` : 'DIIP, ke beranda'"
           >
-            <BrandLogo height-class="h-6" />
+            <BrandLogo height-class="h-8" />
             <span
               v-if="company.profile.name"
               class="border-l border-nav-lembut pl-3 text-nav-lembut max-[22rem]:hidden"
@@ -39,7 +39,7 @@ const title = computed(() => route.meta.title || 'E-PKL');
 
         <!-- Judul hanya di layar lebar; di HP formulir langsung terlihat di bawah kepala. -->
         <div class="hidden max-w-md flex-1 flex-col justify-center gap-6 py-12 lg:flex">
-          <h2 class="text-4xl font-extrabold leading-tight">
+          <h2 class="text-4xl font-bold leading-tight tracking-tight">
             Pendaftaran PKL dalam satu tempat.
           </h2>
           <p class="text-lg text-nav-lembut">
