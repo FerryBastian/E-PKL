@@ -3,8 +3,8 @@ import { useId } from 'vue';
 import { formatNumber } from '../lib/format';
 
 // Pilihan perusahaan di atas daftar lowongan (docs/multi-perusahaan.md), meniru cara portal rekrutmen grup menyaring
-// lowongan: pengunjung memilih perusahaannya, bukan membuka menu. Tombol perusahaan memakai warna perusahaannya sendiri
-// (data-perusahaan di tombol itu, warna.md bagian 7); halamannya tetap bertema bawaan.
+// lowongan: pengunjung memilih perusahaannya, bukan membuka menu. Semua tombol bergaya sama (2026-11-15: warna perusahaan
+// dilepas dari portal publik); perusahaan dibedakan lewat namanya.
 const props = defineProps({
   // [{ kode, namaSingkat, count }]; count boleh null bila jumlahnya belum diketahui.
   companies: { type: Array, required: true },
@@ -14,44 +14,41 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue']);
 const labelId = useId();
 const choose = (kode) => { if (kode !== props.modelValue) emit('update:modelValue', kode); };
-const countLabel = (count) => {
-  if (count === null || count === undefined) return '';
-  return count ? `${formatNumber(count)} lowongan` : 'Belum ada lowongan';
-};
+const hasCount = (count) => count !== null && count !== undefined;
 const options = () => [{ kode: '', namaSingkat: 'Semua', count: props.total }, ...props.companies];
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
+  <!-- Segmen ringkas yang sebaris dengan filter lain (redesain 2026-11-15): nama perusahaan dan jumlah lowongannya. Kata
+       "lowongan" hanya untuk pembaca layar, supaya segmen tetap pendek; label "Perusahaan" juga hanya untuk pembaca layar
+       karena isi tombolnya sudah menjelaskan diri. Pilihan aktif berbingkai `tautan` (isi biru di atas abu hanya 2.2:1). -->
+  <div>
     <p
       :id="labelId"
-      class="text-sm font-medium text-teks"
+      class="sr-only"
     >
       Perusahaan
     </p>
     <div
       role="group"
       :aria-labelledby="labelId"
-      class="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap"
+      class="inline-flex max-w-full overflow-x-auto rounded-full border border-garis-kuat bg-permukaan-2 max-md:flex max-md:w-full"
     >
       <button
         v-for="c in options()"
         :key="c.kode || 'semua'"
         type="button"
-        :data-perusahaan="c.kode || undefined"
         :aria-pressed="modelValue === c.kode ? 'true' : 'false'"
-        class="flex min-h-14 min-w-0 flex-col items-start justify-center gap-0.5 rounded-lg border px-3 py-2 text-left transition-colors duration-150 sm:min-w-36 sm:px-4"
-        :class="modelValue === c.kode ? 'border-tautan bg-primer-lembut ring-1 ring-tautan' : 'border-garis-kuat/60 bg-permukaan hover:border-tautan'"
+        class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors duration-150 max-md:flex-1"
+        :class="modelValue === c.kode ? 'bg-primer text-di-primer ring-1 ring-inset ring-tautan' : 'text-teks-lembut hover:text-teks'"
         @click="choose(c.kode)"
       >
+        {{ c.namaSingkat }}
         <span
-          class="font-semibold leading-tight"
-          :class="modelValue === c.kode ? 'text-tautan' : 'text-teks'"
-        >{{ c.namaSingkat }}</span>
-        <span
-          v-if="countLabel(c.count)"
-          class="truncate text-xs tabular-nums text-teks-lembut sm:text-sm"
-        >{{ countLabel(c.count) }}</span>
+          v-if="hasCount(c.count)"
+          class="font-normal tabular-nums"
+          :class="modelValue === c.kode ? '' : 'text-teks-samar'"
+        >{{ formatNumber(c.count) }}<span class="sr-only"> lowongan</span></span>
       </button>
     </div>
   </div>

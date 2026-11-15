@@ -13,7 +13,7 @@ const makeDue = () => prisma.notificationOutbox.updateMany({ data: { nextAttempt
 describe('template email', () => {
   it('mengisi variabel dan meloloskan karakter HTML', () => {
     const { subject, text, html } = render('uji-coba', { senderName: '<Budi & Ani>' });
-    expect(subject).toBe('Email uji coba E-PKL');
+    expect(subject).toBe('Email uji coba DIIP');
     expect(text).toContain('<Budi & Ani>');
     expect(html).toContain('&lt;Budi &amp; Ani&gt;');
     expect(html).not.toContain('<Budi');
@@ -77,7 +77,7 @@ describe('endpoint notifikasi', () => {
     const { token } = await loginAs('admin');
     const res = await api().post('/api/v1/notifications/test-email').set('Authorization', `Bearer ${token}`).send({ recipient: 'Tujuan@Uji.test' });
     expect(res.status).toBe(201);
-    expect(res.body.data).toMatchObject({ recipient: 'tujuan@uji.test', status: 'pending', subject: 'Email uji coba E-PKL' });
+    expect(res.body.data).toMatchObject({ recipient: 'tujuan@uji.test', status: 'pending', subject: 'Email uji coba DIIP' });
     await processOutbox();
     expect((await prisma.notificationOutbox.findUnique({ where: { id: res.body.data.id } })).status).toBe('sent');
   });

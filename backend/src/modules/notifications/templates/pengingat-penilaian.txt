@@ -6,5 +6,5 @@ Peserta PKL berikut perlu diberi nilai akhir supaya sertifikatnya bisa diterbitk
 
 {{daftar}}
 
-Isi nilainya di E-PKL:
+Isi nilainya di DIIP:
 {{url}}

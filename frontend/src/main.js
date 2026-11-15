@@ -1,8 +1,9 @@
 import { createApp } from 'vue';
 import { createPinia } from 'pinia';
-import '@fontsource-variable/plus-jakarta-sans/index.css';
-import '@fontsource/ibm-plex-mono/400.css';
-import '@fontsource/ibm-plex-mono/500.css';
+import '@fontsource-variable/inter/index.css';
+import '@fontsource-variable/space-grotesk/index.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
 import App from './App.vue';
 import { setRefreshHandler } from './api/client';
 import router from './router';

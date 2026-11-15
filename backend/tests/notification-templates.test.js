@@ -47,7 +47,7 @@ describe('semua template pesan', () => {
       else expect(text.endsWith('Salam,\nHRD PT DTech Inovasi Indonesia'), name).toBe(true);
     }
     // Tanpa konteks perusahaan (mis. lupa kata sandi) tidak ada nama perusahaan yang dikarang.
-    expect(render('hasil-diterima', sample(false)).text.endsWith('Salam,\nHRD E-PKL')).toBe(true);
+    expect(render('hasil-diterima', sample(false)).text.endsWith('Salam,\nHRD DIIP')).toBe(true);
   });
 
   it('tidak ada aturan MOU lama, kata ganda, atau "diterima" yang bisa terbaca lolos seleksi pada bukti pendaftaran', () => {

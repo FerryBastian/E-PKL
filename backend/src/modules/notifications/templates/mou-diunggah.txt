@@ -2,7 +2,7 @@ Subjek: MOU baru dari {{instansi}} menunggu validasi
 
 Halo {{name}},
 
-{{pengunggah}} ({{email}}) mengunggah MOU {{instansi}} di E-PKL:
+{{pengunggah}} ({{email}}) mengunggah MOU {{instansi}} di DIIP:
 
 Nomor: {{nomor}}
 Masa berlaku: {{masa}}

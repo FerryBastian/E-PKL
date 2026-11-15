@@ -14,7 +14,7 @@ describe('login karyawan DBIS', () => {
     const denied = await masuk('budi.welding');
     expect(denied.status).toBe(403);
     expect(denied.body.error.code).toBe('NO_ACCESS');
-    expect(denied.body.message).toBe('Jabatan Anda di DBIS (Supervisor Produksi) belum punya akses ke E-PKL. Hubungi superadmin E-PKL.');
+    expect(denied.body.message).toBe('Jabatan Anda di DBIS (Supervisor Produksi) belum punya akses ke DIIP. Hubungi superadmin DIIP.');
     const listed = await api().get('/api/v1/job-mappings').set(auth(admin.token));
     expect(listed.body.data).toEqual([expect.objectContaining({ jabatan: 'Supervisor Produksi', role: null, jumlahAkun: 0 })]);
 
@@ -29,7 +29,7 @@ describe('login karyawan DBIS', () => {
     expect((await api().get('/api/v1/job-mappings').set(auth(admin.token))).body.data[0].jumlahAkun).toBe(1);
   });
 
-  it('kata sandi salah ditolak; email tetap masuk lewat akun E-PKL; karyawan perusahaan lain masuk ke perusahaannya', async () => {
+  it('kata sandi salah ditolak; email tetap masuk lewat akun DIIP; karyawan perusahaan lain masuk ke perusahaannya', async () => {
     const admin = await loginAs('admin');
     await mapping(admin.token, { jabatan: 'staff hrd', role: 'hrd' });
     expect((await masuk('maya.hrd', 'salah')).status).toBe(401);

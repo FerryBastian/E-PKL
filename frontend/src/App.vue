@@ -40,7 +40,7 @@ const layout = computed(() => {
     role="status"
     class="p-6 text-base text-teks-lembut"
   >
-    Memuat E-PKL…
+    Memuat DIIP…
   </p>
   <FilePreviewDialog />
   <ToastRegion />

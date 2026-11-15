@@ -4,6 +4,7 @@
 > Tanda **[ASUMSI]** berarti belum dikonfirmasi client dan boleh diubah. Daftar lengkapnya ada di Bagian 14.
 > Tanda **[DITUNDA]** berarti jangan dikerjakan dulu.
 > Tampilan mengikuti [DESIGN.md](DESIGN.md) (tipografi, jarak, tata letak, komponen) dan [warna.md](warna.md) (token warna dan kontras).
+> Nama aplikasi di antarmuka dan email adalah **DIIP** (DTECH Industrial Internship Program) sejak 2026-11-15, permintaan pengguna. Sebutan E-PKL di dokumen ini dan dokumen lain di `docs/` merujuk ke sistem yang sama.
 
 ---
 

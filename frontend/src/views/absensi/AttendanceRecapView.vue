@@ -244,7 +244,7 @@ async function validate() {
             tone="info"
             title="Data absensi belum tersambung ke DBIS"
           >
-            Rekap absensi tampil setelah E-PKL tersambung ke DBIS.
+            Rekap absensi tampil setelah DIIP tersambung ke DBIS.
           </InlineAlert>
           <div
             v-else-if="recap.validation"

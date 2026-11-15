@@ -4,7 +4,7 @@ import { logger } from './config/logger.js';
 import { prisma } from './config/prisma.js';
 import { startJobs } from './jobs/index.js';
 
-const server = app.listen(env.port, () => logger.info(`E-PKL API listening on port ${env.port}`));
+const server = app.listen(env.port, () => logger.info(`DIIP API listening on port ${env.port}`));
 const jobs = startJobs();
 const shutdown = async () => {
   jobs.forEach((job) => job.stop());

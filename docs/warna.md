@@ -1,6 +1,6 @@
 # Warna
 
-Palet E-PKL: biru profesional yang tenang, tidak terlalu gelap, dan nyaman dipakai HRD seharian di depan tabel dan formulir.
+Palet DIIP mengikuti warna paten DTECH (permintaan pengguna 2026-11-15): biru proses `#00AEEE` dan hitam `#0F1319`, diukur dari website DTECH Engineering. Netralnya abu bersuhu dingin tanpa rona biru, supaya biru merek hanya muncul di titik aksi dan aplikasi tetap nyaman dipakai HRD seharian di depan tabel dan formulir.
 
 Sumber nilai di kode: `frontend/src/assets/main.css` (variabel `--color-<token>` di blok `@theme` Tailwind). Dokumen ini dan file CSS tersebut harus selalu sama. Aturan tipografi, jarak, dan kesan visual ada di [DESIGN.md](DESIGN.md).
 
@@ -10,15 +10,15 @@ Sumber nilai di kode: `frontend/src/assets/main.css` (variabel `--color-<token>`
 
 | Peran | Nama | Terang | Gelap | Alasan |
 |---|---|---|---|---|
-| Primer | Royal Blue | `#245FC7` | `#8AB4FF` | Satu warna untuk aksi utama dan tautan, supaya pengguna selalu tahu tombol mana yang menggerakkan proses. |
-| Navigasi | Midnight Slate Blue | `#203B68` | `#203B68` | Sidebar memakai warna yang sama di kedua mode, jadi identitas aplikasi tetap terasa saat tema berganti. |
-| Aksen | Steel Blue | `#76A7FF` | `#8AB4FF` | Hanya menandai menu yang sedang aktif di sidebar. |
-| Dasar | Ice Blue | `#F2F6FC` | `#14243A` | Latar halaman sedikit kebiruan, jadi kartu putih terlihat terpisah tanpa perlu bayangan. |
-| Permukaan | White / Deep Slate | `#FFFFFF` | `#1C304B` | Kartu, tabel, formulir, dialog. |
+| Primer | DTECH Blue | `#00AEEE` | `#00AEEE` | Latar tombol utama bertulisan hitam, seperti tombol website DTECH. Satu warna aksi, supaya pengguna selalu tahu tombol mana yang menggerakkan proses. |
+| Tautan | Deep Process Blue | `#0072A3` | `#00AEEE` | Biru merek hanya 2.53:1 di atas putih, jadi teks tautan di mode terang memakai biru yang lebih gelap dari keluarga yang sama. |
+| Navigasi | DTECH Black | `#0F1319` | `#0A0D11` | Sidebar, header, dan footer hitam seperti website DTECH. Di mode gelap sedikit lebih pekat supaya tetap terpisah dari latar halaman. |
+| Dasar | Cool Grey | `#F3F5F7` | `#0F1319` | Latar halaman abu dingin, jadi kartu putih terlihat terpisah tanpa bayangan. |
+| Permukaan | White / Graphite | `#FFFFFF` | `#161B21` | Kartu, tabel, formulir, dialog. |
 
-Palet aktif dibatasi menjadi primer, navigasi, dan satu aksen. Warna status (bagian 3) tidak dihitung, karena fungsinya memberi makna, bukan identitas.
+Palet aktif dibatasi menjadi biru merek, hitam navigasi, dan netral abu. Warna status (bagian 3) tidak dihitung, karena fungsinya memberi makna, bukan identitas.
 
-Mode gelap tidak memakai hitam pekat. Latar `#14243A` dan permukaan `#1C304B` tetap terasa gelap, tetapi tidak terlalu kontras untuk dipakai berjam-jam.
+Mode gelap memakai hitam merek `#0F1319` sebagai latar dan grafit `#161B21` untuk permukaan, bukan hitam pekat, supaya tidak terlalu kontras untuk dipakai berjam-jam.
 
 ---
 
@@ -30,53 +30,55 @@ Nama token dipakai langsung sebagai kelas Tailwind, misalnya `bg-permukaan`, `te
 
 | Token | Terang | Gelap | Dipakai untuk |
 |---|---|---|---|
-| `dasar` | `#F2F6FC` | `#14243A` | Latar halaman |
-| `permukaan` | `#FFFFFF` | `#1C304B` | Kartu, tabel, formulir, dialog |
-| `permukaan-2` | `#EAF1FA` | `#243B59` | Kepala tabel, baris saat di-hover, area isian yang dinonaktifkan |
-| `teks` | `#172B4D` | `#EAF2FF` | Teks utama, judul |
-| `teks-lembut` | `#405675` | `#C4D3E8` | Label field, kepala kolom tabel, teks pendukung |
-| `teks-samar` | `#536B8A` | `#A9BEDA` | Keterangan, petunjuk di bawah field, waktu, nomor halaman |
+| `dasar` | `#F3F5F7` | `#0F1319` | Latar halaman |
+| `permukaan` | `#FFFFFF` | `#161B21` | Kartu, tabel, formulir, dialog |
+| `permukaan-2` | `#EBEFF2` | `#1E242B` | Kepala tabel, baris saat di-hover, area isian yang dinonaktifkan, wadah segmen |
+| `teks` | `#0F1319` | `#EEF2F5` | Teks utama, judul |
+| `teks-lembut` | `#3A4450` | `#C3CAD2` | Label field, kepala kolom tabel, teks pendukung |
+| `teks-samar` | `#55606C` | `#98A2AD` | Keterangan, petunjuk di bawah field, waktu, nomor halaman |
 
 ### Garis
 
 | Token | Terang | Gelap | Dipakai untuk |
 |---|---|---|---|
-| `garis` | `#D3DEEC` | `#2C4566` | Pemisah dekoratif saja: antarbaris tabel, antarbagian di dalam kartu |
-| `garis-kuat` | `#7188A8` | `#6F8DB8` | Batas komponen yang harus terlihat: input, select, checkbox, tombol sekunder |
+| `garis` | `#DCE1E6` | `#262D35` | Pemisah dekoratif saja: antarbaris tabel, antarbagian di dalam kartu, tepi kartu lowongan |
+| `garis-kuat` | `#737E8A` | `#66717D` | Batas komponen yang harus terlihat: input, select, checkbox, tombol sekunder, wadah segmen |
 
-`garis` sengaja tipis (1.36:1) dan **tidak boleh** dipakai sebagai satu-satunya batas input atau tombol. Batas komponen wajib `garis-kuat`.
+`garis` sengaja tipis (1.32:1) dan **tidak boleh** dipakai sebagai satu-satunya batas input atau tombol. Batas komponen wajib `garis-kuat`.
 
 ### Aksi dan navigasi
 
 | Token | Terang | Gelap | Dipakai untuk |
 |---|---|---|---|
-| `primer` | `#245FC7` | `#8AB4FF` | Latar tombol utama, gelembung chat sendiri, panel sorotan. Di atas `nav` diganti `nav-teks` (aturan 7) |
-| `primer-hover` | `#1D4FA8` | `#A6C6FF` | Tombol utama saat di-hover atau ditekan |
-| `di-primer` | `#FFFFFF` | `#14243A` | Teks dan ikon di atas `primer` dan `primer-hover` |
-| `di-bahaya` | `#FFFFFF` | `#14243A` | Teks dan ikon di atas `bahaya` |
-| `tautan` | `#245FC7` | `#8AB4FF` | Teks tautan dan tombol sekunder, penanda fokus, isi bar dan meter, garis tab aktif, checkbox |
-| `primer-lembut` | `#E8F0FF` | `#1B3150` | Latar baris terpilih, latar tombol sekunder saat aktif |
-| `nav` | `#203B68` | `#203B68` | Latar sidebar |
-| `nav-teks` | `#DCE9FF` | `#DCE9FF` | Teks menu sidebar |
-| `aksen-nav` | `#76A7FF` | `#8AB4FF` | Penanda menu aktif dan penanda fokus di dalam sidebar; meter kursi di kepala portal publik |
-| `nav-lembut` | `#B9CCEB` | `#B9CCEB` | Teks pendukung dan garis tombol di atas `nav` (kepala dan kaki portal publik) |
-| `nav-panel` | `#2A4A7F` | `#2A4A7F` | Panel di atas `nav` ("Segera ditutup" di beranda publik), garis bawah header situs |
-| `nav-sorot` | `#F2C66D` | `#F2C66D` | Penanda lowongan yang segera ditutup, hanya di atas `nav` |
-| `nav-aktif` | `#DCE9FF` | `#DCE9FF` | Latar menu aktif di sidebar, sidebar kecil, dan kapsul bilah bawah HP |
-| `di-nav-aktif` | `#203B68` | `#203B68` | Teks menu aktif di atas `nav-aktif` |
-| `ikon-nav-aktif` | `#203B68` | `#203B68` | Ikon menu aktif di atas `nav-aktif` (BMI memakai merah, bagian 7) |
+| `primer` | `#00AEEE` | `#00AEEE` | Latar tombol utama, gelembung chat sendiri, pilihan segmen yang aktif. Hanya sebagai latar (aturan 9) |
+| `primer-hover` | `#0099D4` | `#3DC2F2` | Tombol utama saat di-hover atau ditekan |
+| `di-primer` | `#0F1319` | `#0F1319` | Teks dan ikon di atas `primer` dan `primer-hover` (hitam di atas biru, pilihan pengguna) |
+| `di-bahaya` | `#FFFFFF` | `#0F1319` | Teks dan ikon di atas `bahaya` |
+| `tautan` | `#0072A3` | `#00AEEE` | Teks tautan dan tombol sekunder, penanda fokus, isi bar dan meter, garis tab aktif, checkbox, bingkai segmen aktif, tepi kartu lowongan saat di-hover |
+| `primer-lembut` | `#E0F4FC` | `#0E2A37` | Latar baris terpilih, latar tombol sekunder saat aktif |
+| `nav` | `#0F1319` | `#0A0D11` | Latar sidebar, header, dan footer situs |
+| `nav-teks` | `#E3E8ED` | `#E3E8ED` | Teks menu sidebar dan teks lain di atas `nav` |
+| `aksen-nav` | `#00AEEE` | `#00AEEE` | Garis bawah menu aktif di header, penanda fokus di atas `nav`, isi meter kursi di panel hero |
+| `nav-lembut` | `#9BA5B0` | `#9BA5B0` | Teks pendukung dan garis tipis di atas `nav` (kepala dan kaki portal publik), meter kursi kosong di panel hero (25%) |
+| `nav-panel` | `#1A2129` | `#1A2129` | Panel di atas `nav` (panel "Segera ditutup" di hero), garis bawah header situs, penanda perusahaan di atas nav |
+| `nav-sorot` | `#F2C66D` | `#F2C66D` | Lencana jumlah chat, hanya di atas `nav` |
+| `nav-aktif` | `#00AEEE` | `#00AEEE` | Latar menu aktif di sidebar, sidebar kecil, dan kapsul bilah bawah HP |
+| `di-nav-aktif` | `#0F1319` | `#0F1319` | Teks menu aktif di atas `nav-aktif` |
+| `ikon-nav-aktif` | `#0F1319` | `#0F1319` | Ikon menu aktif di atas `nav-aktif` (BMI memakai merah, bagian 7) |
+
+Logo DIIP (`BrandLogo.vue`, `public/favicon.svg`) memakai warna tetap, bukan token: huruf putih `#FFFFFF` dan toga `#00AEEE`, karena logo selalu tampil di atas `nav`.
 
 ---
 
 ## 3. Warna status
 
-Status di E-PKL banyak (pengajuan Divisi, seleksi, peserta, MOU, surat), jadi warna status dibatasi empat makna saja:
+Status di DIIP banyak (pengajuan Divisi, seleksi, peserta, MOU, surat), jadi warna status dibatasi empat makna saja:
 
 | Token | Terang (teks / latar) | Gelap (teks / latar) | Makna | Contoh status |
 |---|---|---|---|---|
 | `sukses` | `#176B43` / `#E2F5E9` | `#65D69A` / `#173B2A` | Tahap tuntas dengan hasil positif | Terpenuhi, Diterima, Data Lengkap, Terverifikasi |
 | `warn` | `#8A5700` / `#FFF3D6` | `#F2C66D` / `#3A2D16` | Menunggu tindakan seseorang | Diajukan, Perlu Revisi, Menunggu Data |
-| `info` | `#245FC7` / `#E8F0FF` | `#8AB4FF` / `#1B3150` | Sedang berjalan, tidak ada yang tertunda | Disetujui, Dibuka, Interview, Aktif |
+| `info` | `#0072A3` / `#E0F4FC` | `#00AEEE` / `#0E2A37` | Sedang berjalan, tidak ada yang tertunda | Disetujui, Dibuka, Interview, Aktif |
 | `bahaya` | `#B42332` / `#FDEBEC` | `#FF8D96` / `#451F2A` | Berhenti atau gagal | Ditolak, Kedaluwarsa, Gagal |
 
 Status yang belum dimulai atau sudah diarsipkan (Draft, Selesai, Arsip) memakai `teks-lembut` di atas `permukaan-2`, tanpa warna status.
@@ -88,19 +90,20 @@ Pemetaan lengkap per status ada di DESIGN.md bagian 6.
 ## 4. Aturan pemakaian
 
 1. **Satu tombol `primer` per area kerja.** Aksi lain memakai tombol sekunder (garis `garis-kuat`, teks `tautan`). Kalau semua tombol biru, pengguna kehilangan petunjuk langkah berikutnya.
-2. **`aksen-nav` hanya di atas `nav` dan `nav-panel`** (sidebar dan kepala portal publik). Di atas latar terang rasionya 2.4:1 (gagal), jadi warna ini tidak boleh dipakai di permukaan terang, baik sebagai teks, ikon, maupun garis.
+2. **`aksen-nav` hanya di atas `nav` dan `nav-panel`** (sidebar, header, footer, panel hero). Di atas putih biru merek hanya 2.53:1, jadi warna ini tidak dipakai sebagai teks, ikon, atau garis di permukaan terang.
 3. **Warna tidak boleh jadi satu-satunya pembawa makna.** Setiap status wajib punya label teks. Pesan error di bawah field wajib berupa kalimat, bukan hanya garis merah.
-4. **Tanpa gradien dekoratif, glow, dan latar bermotif.** Identitas datang dari biru navigasi dan susunan informasi. Satu-satunya gradasi adalah tirai warna di atas foto (`SectionPhoto`) supaya teks terbaca.
-5. **Penanda fokus:** garis 2px dengan offset 2px, warna `tautan` di area konten dan `aksen-nav` di dalam sidebar.
+4. **Tanpa gradien dekoratif, glow, dan latar bermotif.** Identitas datang dari hitam navigasi, biru merek di titik aksi, dan susunan informasi. Satu-satunya gradasi adalah tirai warna di atas foto (`SectionPhoto`) supaya teks terbaca.
+5. **Penanda fokus:** garis 2px dengan offset 2px, warna `tautan` di area konten dan `aksen-nav` di atas `nav`.
 6. **`teks-samar` hanya untuk informasi tambahan.** Jangan dipakai untuk isi tabel atau nilai field yang harus dibaca.
-7. **Di atas `nav`, tombol utama dan menu aktif berwarna terang.** Biru `primer` hanya 1.87:1 terhadap `nav`, jadi kelas `.on-nav` mengganti `primer` dengan `nav-teks`, `primer-hover` dengan putih, dan `di-primer` dengan `nav`. Teks di dalamnya otomatis mengikuti, tanpa kelas khusus di tiap tombol.
-8. **Pisahkan `primer` dan `tautan` walau nilainya sama.** `primer` untuk latar, `tautan` untuk teks dan penanda, supaya penggantian di atas `nav` dan perubahan warna kelak tidak merusak keterbacaan tautan.
+7. **Di atas `nav`, tombol utama tetap biru merek bertulisan hitam.** Kelas `.on-nav` mengunci `primer` `#00AEEE`, `primer-hover` `#3DC2F2` (lebih terang karena latarnya gelap di kedua mode), dan `di-primer` `#0F1319`. Tepi tombol 7.35:1 terhadap `nav`.
+8. **Pisahkan `primer` dan `tautan`.** `primer` untuk latar, `tautan` untuk teks dan penanda. Di mode terang nilainya memang berbeda (`#00AEEE` dan `#0072A3`), karena biru merek terlalu terang untuk teks di atas putih.
+9. **Pilihan aktif berlatar `primer` di atas permukaan terang wajib berbingkai `tautan`** (`ring-1 ring-inset ring-tautan`), misalnya segmen aktif di `CompanyFilter`, `segmentedItem`, dan filter periode peserta. Biru merek hanya 2.19 sampai 2.53:1 terhadap latar terang, jadi tepinya sendiri tidak cukup sebagai batas komponen; bingkai `tautan` memberi 4.61:1 ke atas. Tombol utama tidak memerlukan bingkai, karena label hitamnya (7.35:1) sudah menandai tombol.
 
 ---
 
 ## 5. Verifikasi kontras
 
-Dihitung dengan formula WCAG 2.x, bukan diperkirakan dengan mata. Ambang:
+Dihitung dengan formula WCAG 2.x (skrip `contrast-check.py`), bukan diperkirakan dengan mata. Ambang:
 
 - **4.5:1** untuk teks normal.
 - **3:1** untuk teks besar (24px ke atas, atau 18.66px tebal) serta batas komponen dan penanda fokus.
@@ -109,96 +112,101 @@ Dihitung dengan formula WCAG 2.x, bukan diperkirakan dengan mata. Ambang:
 
 | Pasangan | Rasio | Hasil |
 |---|---:|:---:|
-| `teks #172B4D` / `permukaan #FFFFFF` | 14.10 | PASS |
-| `teks #172B4D` / `dasar #F2F6FC` | 13.00 | PASS |
-| `teks #172B4D` / `permukaan-2 #EAF1FA` | 12.40 | PASS |
-| `teks #172B4D` / `primer-lembut #E8F0FF` | 12.32 | PASS |
-| `teks-lembut #405675` / `permukaan #FFFFFF` | 7.48 | PASS |
-| `teks-lembut #405675` / `dasar #F2F6FC` | 6.90 | PASS |
-| `teks-lembut #405675` / `permukaan-2 #EAF1FA` | 6.58 | PASS |
-| `teks-samar #536B8A` / `permukaan #FFFFFF` | 5.47 | PASS |
-| `teks-samar #536B8A` / `dasar #F2F6FC` | 5.05 | PASS |
-| `teks-samar #536B8A` / `permukaan-2 #EAF1FA` | 4.81 | PASS |
-| `tautan #245FC7` / `permukaan #FFFFFF` | 5.94 | PASS |
-| `tautan #245FC7` / `dasar #F2F6FC` | 5.48 | PASS |
-| `tautan #245FC7` / `permukaan-2 #EAF1FA` | 5.22 | PASS |
-| `tautan #245FC7` / `primer-lembut #E8F0FF` | 5.19 | PASS |
-| `di-primer #FFFFFF` / `primer #245FC7` | 5.94 | PASS |
-| `di-primer #FFFFFF` / `primer-hover #1D4FA8` | 7.68 | PASS |
+| `teks #0F1319` / `permukaan #FFFFFF` | 18.63 | PASS |
+| `teks #0F1319` / `dasar #F3F5F7` | 17.04 | PASS |
+| `teks #0F1319` / `permukaan-2 #EBEFF2` | 16.11 | PASS |
+| `teks #0F1319` / `primer-lembut #E0F4FC` | 16.42 | PASS |
+| `teks-lembut #3A4450` / `permukaan #FFFFFF` | 9.89 | PASS |
+| `teks-lembut #3A4450` / `dasar #F3F5F7` | 9.05 | PASS |
+| `teks-lembut #3A4450` / `permukaan-2 #EBEFF2` | 8.56 | PASS |
+| `teks-samar #55606C` / `permukaan #FFFFFF` | 6.41 | PASS |
+| `teks-samar #55606C` / `dasar #F3F5F7` | 5.87 | PASS |
+| `teks-samar #55606C` / `permukaan-2 #EBEFF2` | 5.54 | PASS |
+| `tautan #0072A3` / `permukaan #FFFFFF` | 5.34 | PASS |
+| `tautan #0072A3` / `dasar #F3F5F7` | 4.88 | PASS |
+| `tautan #0072A3` / `permukaan-2 #EBEFF2` | 4.61 | PASS |
+| `tautan #0072A3` / `primer-lembut #E0F4FC` | 4.70 | PASS |
+| `di-primer #0F1319` / `primer #00AEEE` | 7.35 | PASS |
+| `di-primer #0F1319` / `primer-hover #0099D4` | 5.77 | PASS |
 | `di-bahaya #FFFFFF` / `bahaya #B42332` | 6.51 | PASS |
-| `nav-teks #DCE9FF` / `nav #203B68` | 9.09 | PASS |
-| `aksen-nav #76A7FF` / `nav #203B68` | 4.63 | PASS |
-| `nav #203B68` / `nav-teks #DCE9FF` | 9.09 | PASS |
-| `nav-teks #DCE9FF` / `nav-panel #2A4A7F` | 7.19 | PASS |
-| `nav-lembut #B9CCEB` / `nav #203B68` | 6.84 | PASS |
-| `nav-lembut #B9CCEB` / `nav-panel #2A4A7F` | 5.41 | PASS |
-| `nav-sorot #F2C66D` / `nav #203B68` | 6.93 | PASS |
-| `nav-sorot #F2C66D` / `nav-panel #2A4A7F` | 5.48 | PASS |
+| `nav-teks #E3E8ED` / `nav #0F1319` | 15.11 | PASS |
+| `nav-teks #E3E8ED` / `nav-panel #1A2129` | 13.17 | PASS |
+| `nav-lembut #9BA5B0` / `nav #0F1319` | 7.45 | PASS |
+| `nav-lembut #9BA5B0` / `nav-panel #1A2129` | 6.50 | PASS |
+| `aksen-nav #00AEEE` / `nav #0F1319` | 7.35 | PASS |
+| `aksen-nav #00AEEE` / `nav-panel #1A2129` | 6.41 | PASS |
+| `di-nav-aktif #0F1319` / `nav-aktif #00AEEE` | 7.35 | PASS |
+| `nav-sorot #F2C66D` / `nav #0F1319` | 11.60 | PASS |
+| `nav-sorot #F2C66D` / `nav-panel #1A2129` | 10.11 | PASS |
 | `sukses #176B43` / `sukses-latar #E2F5E9` | 5.74 | PASS |
 | `warn #8A5700` / `warn-latar #FFF3D6` | 5.53 | PASS |
-| `info #245FC7` / `info-latar #E8F0FF` | 5.19 | PASS |
+| `info #0072A3` / `info-latar #E0F4FC` | 4.70 | PASS |
 | `bahaya #B42332` / `bahaya-latar #FDEBEC` | 5.66 | PASS |
 | `sukses #176B43` / `permukaan #FFFFFF` | 6.52 | PASS |
 | `warn #8A5700` / `permukaan #FFFFFF` | 6.10 | PASS |
-| `info #245FC7` / `permukaan #FFFFFF` | 5.94 | PASS |
+| `info #0072A3` / `permukaan #FFFFFF` | 5.34 | PASS |
 | `bahaya #B42332` / `permukaan #FFFFFF` | 6.51 | PASS |
 
 ### Teks, mode gelap
 
 | Pasangan | Rasio | Hasil |
 |---|---:|:---:|
-| `teks #EAF2FF` / `permukaan #1C304B` | 11.85 | PASS |
-| `teks #EAF2FF` / `dasar #14243A` | 13.88 | PASS |
-| `teks #EAF2FF` / `permukaan-2 #243B59` | 10.11 | PASS |
-| `teks #EAF2FF` / `primer-lembut #1B3150` | 11.64 | PASS |
-| `teks-lembut #C4D3E8` / `permukaan #1C304B` | 8.79 | PASS |
-| `teks-lembut #C4D3E8` / `dasar #14243A` | 10.30 | PASS |
-| `teks-lembut #C4D3E8` / `permukaan-2 #243B59` | 7.50 | PASS |
-| `teks-samar #A9BEDA` / `permukaan #1C304B` | 7.03 | PASS |
-| `teks-samar #A9BEDA` / `dasar #14243A` | 8.24 | PASS |
-| `teks-samar #A9BEDA` / `permukaan-2 #243B59` | 6.00 | PASS |
-| `tautan #8AB4FF` / `permukaan #1C304B` | 6.39 | PASS |
-| `tautan #8AB4FF` / `dasar #14243A` | 7.48 | PASS |
-| `tautan #8AB4FF` / `permukaan-2 #243B59` | 5.45 | PASS |
-| `tautan #8AB4FF` / `primer-lembut #1B3150` | 6.28 | PASS |
-| `di-primer #14243A` / `primer #8AB4FF` | 7.48 | PASS |
-| `di-primer #14243A` / `primer-hover #A6C6FF` | 9.04 | PASS |
-| `di-bahaya #14243A` / `bahaya #FF8D96` | 7.07 | PASS |
-| `nav-teks #DCE9FF` / `nav #203B68` | 9.09 | PASS |
-| `aksen-nav #8AB4FF` / `nav #203B68` | 5.33 | PASS |
-| `nav #203B68` / `nav-teks #DCE9FF` | 9.09 | PASS |
-| `nav-teks #DCE9FF` / `nav-panel #2A4A7F` | 7.19 | PASS |
-| `nav-lembut #B9CCEB` / `nav #203B68` | 6.84 | PASS |
-| `nav-lembut #B9CCEB` / `nav-panel #2A4A7F` | 5.41 | PASS |
-| `nav-sorot #F2C66D` / `nav #203B68` | 6.93 | PASS |
-| `nav-sorot #F2C66D` / `nav-panel #2A4A7F` | 5.48 | PASS |
+| `teks #EEF2F5` / `permukaan #161B21` | 15.38 | PASS |
+| `teks #EEF2F5` / `dasar #0F1319` | 16.55 | PASS |
+| `teks #EEF2F5` / `permukaan-2 #1E242B` | 13.90 | PASS |
+| `teks #EEF2F5` / `primer-lembut #0E2A37` | 13.28 | PASS |
+| `teks-lembut #C3CAD2` / `permukaan #161B21` | 10.47 | PASS |
+| `teks-lembut #C3CAD2` / `dasar #0F1319` | 11.26 | PASS |
+| `teks-lembut #C3CAD2` / `permukaan-2 #1E242B` | 9.46 | PASS |
+| `teks-samar #98A2AD` / `permukaan #161B21` | 6.68 | PASS |
+| `teks-samar #98A2AD` / `dasar #0F1319` | 7.19 | PASS |
+| `teks-samar #98A2AD` / `permukaan-2 #1E242B` | 6.04 | PASS |
+| `tautan #00AEEE` / `permukaan #161B21` | 6.83 | PASS |
+| `tautan #00AEEE` / `dasar #0F1319` | 7.35 | PASS |
+| `tautan #00AEEE` / `permukaan-2 #1E242B` | 6.17 | PASS |
+| `tautan #00AEEE` / `primer-lembut #0E2A37` | 5.90 | PASS |
+| `di-primer #0F1319` / `primer #00AEEE` | 7.35 | PASS |
+| `di-primer #0F1319` / `primer-hover #3DC2F2` | 9.04 | PASS |
+| `di-bahaya #0F1319` / `bahaya #FF8D96` | 8.43 | PASS |
+| `nav-teks #E3E8ED` / `nav #0A0D11` | 15.79 | PASS |
+| `nav-teks #E3E8ED` / `nav-panel #1A2129` | 13.17 | PASS |
+| `nav-lembut #9BA5B0` / `nav #0A0D11` | 7.79 | PASS |
+| `nav-lembut #9BA5B0` / `nav-panel #1A2129` | 6.50 | PASS |
+| `aksen-nav #00AEEE` / `nav #0A0D11` | 7.69 | PASS |
+| `aksen-nav #00AEEE` / `nav-panel #1A2129` | 6.41 | PASS |
+| `di-nav-aktif #0F1319` / `nav-aktif #00AEEE` | 7.35 | PASS |
+| `nav-sorot #F2C66D` / `nav #0A0D11` | 12.12 | PASS |
+| `nav-sorot #F2C66D` / `nav-panel #1A2129` | 10.11 | PASS |
 | `sukses #65D69A` / `sukses-latar #173B2A` | 6.86 | PASS |
 | `warn #F2C66D` / `warn-latar #3A2D16` | 8.34 | PASS |
-| `info #8AB4FF` / `info-latar #1B3150` | 6.28 | PASS |
+| `info #00AEEE` / `info-latar #0E2A37` | 5.90 | PASS |
 | `bahaya #FF8D96` / `bahaya-latar #451F2A` | 6.41 | PASS |
-| `sukses #65D69A` / `permukaan #1C304B` | 7.40 | PASS |
-| `warn #F2C66D` / `permukaan #1C304B` | 8.31 | PASS |
-| `info #8AB4FF` / `permukaan #1C304B` | 6.39 | PASS |
-| `bahaya #FF8D96` / `permukaan #1C304B` | 6.04 | PASS |
+| `sukses #65D69A` / `permukaan #161B21` | 9.60 | PASS |
+| `warn #F2C66D` / `permukaan #161B21` | 10.78 | PASS |
+| `info #00AEEE` / `permukaan #161B21` | 6.83 | PASS |
+| `bahaya #FF8D96` / `permukaan #161B21` | 7.83 | PASS |
 
 ### Batas komponen dan penanda fokus (ambang 3:1)
 
 | Pasangan | Terang | Gelap | Hasil |
 |---|---:|---:|:---:|
-| `garis-kuat` / `permukaan` | 3.63 | 3.93 | PASS |
-| `garis-kuat` / `dasar` | 3.34 | 4.60 | PASS |
-| `garis-kuat` / `permukaan-2` | 3.19 | 3.35 | PASS |
-| `tautan` (fokus, isi bar) / `permukaan` | 5.94 | 6.39 | PASS |
-| `aksen-nav` / `nav` | 4.63 | 5.33 | PASS |
-| `aksen-nav` / `nav-panel` | 3.67 | 4.22 | PASS |
+| `garis-kuat` / `permukaan` | 4.13 | 3.48 | PASS |
+| `garis-kuat` / `dasar` | 3.78 | 3.75 | PASS |
+| `garis-kuat` / `permukaan-2` | 3.57 | 3.15 | PASS |
+| `tautan` (fokus, isi bar, bingkai segmen aktif) / `permukaan` | 5.34 | 6.83 | PASS |
+| `tautan` (bingkai segmen aktif) / `permukaan-2` | 4.61 | 6.17 | PASS |
+| `aksen-nav` / `nav` | 7.35 | 7.69 | PASS |
+| `aksen-nav` / `nav-panel` | 6.41 | 6.41 | PASS |
+| `primer` (tombol di atas nav) / `nav` | 7.35 | 7.69 | PASS |
 
 ### Pasangan yang gagal (jangan dipakai)
 
 | Pasangan | Rasio | Keterangan |
 |---|---:|---|
-| `primer #245FC7` / `nav #203B68` | 1.87 | Karena itu di dalam `.on-nav` token `primer` diganti `nav-teks` |
-| `aksen-nav #76A7FF` / `permukaan #FFFFFF` | 2.40 | Aksen tidak boleh keluar dari area `nav` |
-| `garis #D3DEEC` / `permukaan #FFFFFF` | 1.36 | Hanya untuk pemisah dekoratif, bukan batas input |
+| `primer #00AEEE` / `permukaan #FFFFFF` | 2.53 | Biru merek tidak dipakai sebagai teks atau satu-satunya batas di permukaan terang; pilihan aktif diberi bingkai `tautan` (aturan 9) |
+| `primer #00AEEE` / `permukaan-2 #EBEFF2` | 2.19 | Sama: segmen aktif di atas wadah abu wajib berbingkai `tautan` |
+| `tautan #0072A3` / `nav #0F1319` | 3.49 | Tautan mode terang tidak dipakai di atas `nav`; di sana pakai `nav-teks` atau `aksen-nav` |
+| `garis #DCE1E6` / `permukaan #FFFFFF` | 1.32 | Hanya untuk pemisah dekoratif, bukan batas input |
 
 ---
 
@@ -212,7 +220,7 @@ Dihitung dengan formula WCAG 2.x, bukan diperkirakan dengan mata. Ambang:
 
 ## 7. Tema BMI
 
-E-PKL dipakai DTECH dan BMI (docs/multi-perusahaan.md). Akun BMI, dan superadmin yang memilih BMI, memakai tema BMI lewat atribut `data-perusahaan="bmi"` di `<html>`; blok tokennya ada di `frontend/src/assets/main.css` tepat sebelum `@layer base`. Hanya token identitas dan netral yang diganti. **Warna status (bagian 3) sama untuk kedua perusahaan**, kecuali `di-bahaya` mode gelap yang memakai abu-hitam latar.
+DIIP dipakai DTECH dan BMI (docs/multi-perusahaan.md). Akun BMI, dan superadmin yang memilih BMI, memakai tema BMI lewat atribut `data-perusahaan="bmi"` di `<html>`; blok tokennya ada di `frontend/src/assets/main.css` tepat sebelum `@layer base`. Hanya token identitas dan netral yang diganti. **Warna status (bagian 3) sama untuk kedua perusahaan**, kecuali `di-bahaya` mode gelap yang memakai abu-hitam latar.
 
 **Sumber warna (permintaan pengguna 2026-11-12):** disamakan dengan sistem internal BMI (E-PROC), menggantikan palet dari logo (2026-11-10). Warna diambil dari tangkapan layar E-PROC mode terang dan gelap:
 
@@ -224,22 +232,9 @@ E-PKL dipakai DTECH dan BMI (docs/multi-perusahaan.md). Akun BMI, dan superadmin
 - **Lencana jumlah chat** (`nav-sorot`) memakai merah terang `#FF5A60` bertulisan `nav`. Angka lencana memakai warna `nav`, dan maroon di atas merah `#DF161E` hanya 3.50:1, jadi lencana memakai merah yang lebih terang. Lencana merah bertulisan putih seperti E-PROC butuh token teks lencana tersendiri.
 - Warna bilah browser di HP (`theme-color`) mengikuti `nav` terang, `#301213` (`frontend/src/lib/active-company.js`).
 
-Di portal publik halaman tetap bertema bawaan; penanda perusahaan (`CompanyTag`) memakai token perusahaannya: `tautan` di atas `primer-lembut` (5.19 terang, 6.42 gelap) dan `nav-teks` di atas `nav-panel` untuk penanda di atas latar nav (9.83). Semuanya PASS.
+**Portal publik netral (2026-11-15).** Beranda publik, daftar lowongan, dan detail lowongan tidak lagi memakai warna perusahaan: kartu, tombol filter, dan penanda perusahaan (`CompanyTag`) bergaya sama untuk DTECH dan BMI, dan perusahaan dibedakan lewat namanya. Atribut `data-aksen` beserta blok `[data-aksen="dtech"]` dan `[data-aksen="bmi"]` dihapus dari `main.css`. Penanda perusahaan memakai `teks-lembut` di atas `permukaan-2` (8.56:1 terang, 9.46:1 gelap) dan `nav-teks` di atas `nav-panel` untuk penanda di atas latar nav (13.17:1).
 
-**Aksen perusahaan per lowongan (`data-aksen`, 2026-11-11):** kartu lowongan, baris daftar HP, dan isi detail lowongan memakai token merek perusahaan pemilik lowongan di atas **netral bawaan** (biru), bukan netral BMI. Blok `[data-aksen="dtech"]` dan `[data-aksen="bmi"]` ada di `main.css` sebelum `@layer base`; DTECH ditulis ulang supaya tetap biru di dalam halaman bertema BMI. Mode terang ikut merah E-PROC sejak 2026-11-12; mode gelap tetap `#FF6166` bertulisan gelap karena netralnya biru bawaan. Pasangan BMI:
-
-| Pasangan | Rasio | Hasil |
-|---|---|---|
-| `tautan` `#C0141B` di atas `permukaan` `#FFFFFF` | 6.26 | PASS |
-| `tautan` `#C0141B` di atas `dasar` `#F2F6FC` | 5.77 | PASS |
-| `tautan` `#C0141B` di atas `permukaan-2` `#EAF1FA` | 5.50 | PASS |
-| `tautan` `#C0141B` di atas `primer-lembut` `#FAE5E6` | 5.19 | PASS |
-| `di-primer` `#FFFFFF` di atas `primer` `#DF161E` | 4.92 | PASS |
-| Gelap: `tautan` `#FF8A8E` di atas `permukaan` `#1C304B` | 5.90 | PASS |
-| Gelap: `tautan` `#FF8A8E` di atas `permukaan-2` `#243B59` | 5.03 | PASS |
-| Gelap: `tautan` `#FF8A8E` di atas `primer-lembut` `#3D1C1F` | 6.70 | PASS |
-| Gelap: `di-primer` `#1A1212` di atas `primer` `#FF6166` | 6.28 | PASS |
-| Gelap: `primer` `#FF6166` (meter kursi) di atas `permukaan` `#1C304B` | 4.55 | PASS |
+**`info` di tema BMI.** Sejak tema DTECH berganti biru `#00AEEE`, blok BMI mengunci `info` ke nilai lamanya (`#245FC7` / `#E8F0FF` terang, `#8AB4FF` / `#1B3150` gelap), supaya status "sedang berjalan" di aplikasi BMI tidak berubah. Pasangannya ada di tabel verifikasi di bawah.
 
 | Token | Terang | Gelap |
 |---|---|---|

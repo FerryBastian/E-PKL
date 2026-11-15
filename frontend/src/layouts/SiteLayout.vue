@@ -99,7 +99,7 @@ const tabs = computed(() => {
   const sectionTab = (key, label, icon, hash) => ({ key, label, icon, to: sectionLink(hash), active: onHome.value && activeHash.value === hash });
   const onQuotas = route.name === 'kuota' || activeHash.value === '#lowongan';
   const signedIn = auth.isAuthenticated;
-  const account = { key: 'masuk', label: signedIn ? 'E-PKL' : 'Masuk', icon: Login, to: { name: signedIn ? 'beranda' : 'masuk' } };
+  const account = { key: 'masuk', label: signedIn ? 'DIIP' : 'Masuk', icon: Login, to: { name: signedIn ? 'beranda' : 'masuk' } };
   return [
     {
       key: 'beranda',
@@ -164,9 +164,12 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
         <RouterLink
           :to="{ name: 'beranda-publik' }"
           class="mr-auto flex flex-col gap-1 leading-tight"
-          aria-label="E-PKL, ke beranda"
+          aria-label="DIIP, ke beranda"
         >
-          <BrandLogo height-class="h-6" />
+          <BrandLogo
+            tagline
+            height-class="h-8"
+          />
         </RouterLink>
         <nav
           aria-label="Bagian halaman"
@@ -190,7 +193,7 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
             :to="{ name: 'beranda' }"
             :class="light"
           >
-            Buka E-PKL
+            Buka DIIP
           </RouterLink>
           <RouterLink
             v-else
@@ -232,7 +235,7 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
             :to="{ name: 'beranda' }"
             :class="[light, 'col-span-2']"
           >
-            Buka E-PKL
+            Buka DIIP
           </RouterLink>
           <RouterLink
             v-else
@@ -259,11 +262,11 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
         <div>
           <BrandLogo
             tagline
-            height-class="h-9"
+            height-class="h-10"
             class="max-md:hidden"
           />
           <BrandLogo
-            height-class="h-7"
+            height-class="h-8"
             class="md:hidden"
           />
           <p class="mt-3 max-w-sm text-sm text-nav-lembut md:mt-5">
