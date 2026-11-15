@@ -148,7 +148,7 @@ async function setupSchools(hrd, password) {
 }
 
 async function setupProposals(s, hrd) {
-  const file = (school) => upload('mou', `Proposal-MOU-${school.name.replaceAll(' ', '-')}.pdf`, `Proposal MOU ${school.name}`, hrd.id);
+  const file = (school) => upload('proposal_mou', `Proposal-MOU-${school.name.replaceAll(' ', '-')}.pdf`, `Proposal MOU ${school.name}`, hrd.id);
   const step = (id, to, catatan, extra = {}) => proposals.transition(id, { to, catatan, ...extra }, hrd);
 
   await proposals.create({ schoolId: s.sukamaju.id, judul: 'Perpanjangan kerja sama PKL 2026–2029', catatan: 'MOU lama berakhir bulan depan.' }, hrd);
@@ -319,7 +319,7 @@ async function setupMessages(schoolUsers, hrd) {
   await messages.send('Surat dari sekolah sudah kami siapkan.', schoolUsers.contoh);
   await messages.reply(contoh.id, 'Boleh. Izin kami catat sebagai kegiatan sekolah. Mohon Raka tetap mengajukan izin lewat DBIS dan melampirkan suratnya.', hrd);
   await messages.send('Baik, terima kasih.', schoolUsers.contoh);
-  await messages.markHandled(contoh.id, hrd);
+  await messages.get(contoh.id, hrd);
 
   await messages.send('MOU kami berakhir dalam dua bulan. Kapan kami bisa bertemu untuk membahas perpanjangannya?', schoolUsers.sukamaju);
 }

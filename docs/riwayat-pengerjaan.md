@@ -30,6 +30,18 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-14: Seeder data demo kembali jalan setelah audit keamanan dan perubahan chat
+
+**Ruang lingkup:** backend
+
+**Alasan:** `SEED_DEMO_DATA=true npm run prisma:seed` gagal di database kosong. Pertama di proposal MOU ("File tidak ditemukan. Unggah ulang file."), karena sejak audit keamanan 2026-11-13 berkas proposal wajib berkategori `proposal_mou`, sedangkan seeder masih mengunggahnya sebagai `mou`. Setelah itu di chat instansi (`messages.markHandled is not a function`), karena fungsi tersebut dihapus saat chat dibuat otomatis ditangani ketika dibuka HRD.
+
+**Perubahan:**
+
+- `backend/prisma/seed-demo.js`: berkas proposal MOU demo diunggah dengan kategori `proposal_mou`; chat SMK Contoh ditandai ditangani lewat `messages.get` oleh akun HRD, sama seperti HRD membuka chat di aplikasi.
+
+**Verifikasi:** `prisma migrate deploy` lalu `npm run prisma:seed` dengan `SEED_DEMO_DATA=true` di database PostgreSQL 18 yang baru dan kosong: "Seed selesai." tanpa error.
+
 ## 2026-11-13: Kontak di detail peserta dipecah menjadi Email dan HP
 
 **Ruang lingkup:** frontend | docs
