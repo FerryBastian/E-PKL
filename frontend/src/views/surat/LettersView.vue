@@ -1,20 +1,16 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import View from '@carbon/icons/es/view/16';
-import { approveLetter, approveSendLetters, generateLetter, listLetters, reprintLetter, sendLetter } from '../../api/letters';
-import { listRequests } from '../../api/requests';
-import { listSchools } from '../../api/schools';
+import { approveLetter, approveSendLetters, listLetters, reprintLetter, sendLetter } from '../../api/letters';
 import BaseDialog from '../../components/BaseDialog.vue';
 import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
-import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
 import ListToolbar from '../../components/ListToolbar.vue';
 import PageIntro from '../../components/PageIntro.vue';
-import SelectInput from '../../components/SelectInput.vue';
 import SelectionBar from '../../components/SelectionBar.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
@@ -22,6 +18,7 @@ import StatusTabs from '../../components/StatusTabs.vue';
 import { chipGroup, chipItem } from '../../components/button-classes';
 import { formatDate } from '../../lib/format';
 import { letterOrigins, letterTypeLabels } from '../../lib/status';
+import PermohonanDialog from './PermohonanDialog.vue';
 import { useUrlList } from '../../lib/use-url-list';
 
 const toast = useToastStore();
@@ -92,43 +89,14 @@ async function act(key, fn, message) {
   }
 }
 
-// Surat permohonan peserta ke sekolah: pilih sekolah dan kuota yang sudah disetujui atau dibuka.
+// Surat permohonan peserta ke sekolah, untuk satu atau beberapa kuota sekaligus (PermohonanDialog, 2026-11-16).
 const dialog = ref(false);
-const form = ref({ schoolId: null, requestId: null });
-const choices = ref({ schools: [], quotas: [] });
-const formError = ref('');
-const saving = ref(false);
-async function openPermohonan() {
-  form.value = { schoolId: null, requestId: null };
-  formError.value = '';
+function openPermohonan() {
   dialog.value = true;
-  try {
-    const [schools, quotas] = await Promise.all([listSchools({ limit: 100, sort: 'name' }), listRequests({ limit: 100, sort: '-updatedAt' })]);
-    choices.value = {
-      schools: schools.items.map((x) => ({ value: x.id, label: x.name })),
-      quotas: quotas.items.filter((q) => ['disetujui', 'dibuka'].includes(q.status)).map((q) => ({ value: q.id, label: `${q.nomor}, ${q.division.name}${q.workshop ? ` ${q.workshop.name}` : ''}` })),
-    };
-  } catch (error) {
-    formError.value = error.message;
-  }
 }
-async function savePermohonan() {
-  formError.value = '';
-  if (!form.value.schoolId || !form.value.requestId) {
-    formError.value = 'Pilih sekolah dan kuota.';
-    return;
-  }
-  saving.value = true;
-  try {
-    const { message } = await generateLetter({ type: 'permohonan', ...form.value });
-    toast.success(message);
-    dialog.value = false;
-    await load();
-  } catch (error) {
-    formError.value = error.message;
-  } finally {
-    saving.value = false;
-  }
+async function onPermohonanCreated(message) {
+  toast.success(message);
+  await load();
 }
 const files = useFilePreviewStore();
 </script>
@@ -369,63 +337,10 @@ const files = useFilePreviewStore();
         </SelectionBar>
       </template>
     </section>
-    <BaseDialog
+    <PermohonanDialog
       v-model:open="dialog"
-      title="Buat surat permohonan peserta PKL"
-    >
-      <form
-        class="flex flex-col gap-4"
-        novalidate
-        @submit.prevent="savePermohonan"
-      >
-        <p class="text-base text-teks">
-          Surat dibuat sebagai draft berisi penempatan, jurusan, jumlah, periode, dan batas pendaftaran dari kuota yang dipilih.
-        </p>
-        <InlineAlert
-          v-if="formError"
-          tone="bahaya"
-        >
-          {{ formError }}
-        </InlineAlert>
-        <BaseField
-          v-slot="field"
-          label="Sekolah tujuan"
-        >
-          <SelectInput
-            :id="field.id"
-            v-model="form.schoolId"
-            :options="choices.schools"
-            placeholder="Pilih sekolah"
-          />
-        </BaseField>
-        <BaseField
-          v-slot="field"
-          label="Kuota"
-        >
-          <SelectInput
-            :id="field.id"
-            v-model="form.requestId"
-            :options="choices.quotas"
-            placeholder="Pilih kuota yang disetujui atau dibuka"
-          />
-        </BaseField>
-        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
-          <BaseButton
-            variant="text"
-            @click="dialog = false"
-          >
-            Batal
-          </BaseButton>
-          <BaseButton
-            type="submit"
-            :loading="saving"
-            loading-text="Membuat…"
-          >
-            Buat draft surat
-          </BaseButton>
-        </div>
-      </form>
-    </BaseDialog>
+      @created="onPermohonanCreated"
+    />
     <BaseDialog
       v-model:open="bulk.open"
       :title="`Setujui dan kirim ${chosen.length} surat`"

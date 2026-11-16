@@ -9,7 +9,13 @@ export const listLettersQuery = listQuery(['createdAt', 'tanggal', 'nomor', 'ant
   participantId: z.coerce.number().int().positive().optional(),
 });
 export const generateBody = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('permohonan'), schoolId: z.coerce.number().int().positive(), requestId: z.coerce.number().int().positive() }),
+  // Beberapa kuota sekaligus (2026-11-16); `requestId` satu kuota tetap diterima untuk pemanggil lama.
+  z.object({
+    type: z.literal('permohonan'), schoolId: z.coerce.number().int().positive(),
+    requestIds: z.array(z.coerce.number().int().positive()).min(1, { message: 'Pilih minimal satu kuota.' }).max(20, { message: 'Maksimal 20 kuota dalam satu surat.' })
+      .refine((ids) => new Set(ids).size === ids.length, { message: 'Ada kuota yang terpilih dua kali.' }).optional(),
+    requestId: z.coerce.number().int().positive().optional(),
+  }),
   z.object({ type: z.literal('keterangan_pkl'), participantId: z.coerce.number().int().positive() }),
 ]);
 export const bulkBody = z.object({

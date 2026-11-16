@@ -277,13 +277,15 @@ Status peserta: `menunggu_data`, `data_lengkap`, `siap_mulai`, `aktif`, `selesai
 |---|---|
 | `letter_templates` | Tidak dipakai lagi sejak 2026-11-09; dibiarkan untuk rujukan surat lama. Isi surat ada di `backend/src/config/letter-templates.js` |
 | `letter_sequences` | type, year, last_number |
-| `letters` | type, nomor, tanggal, template_id, school_id?, participant_id?, application_id?, request_id? (kuota sumber surat permohonan, sejak 2026-11-13), file_id, version (bertambah setiap draft dicetak ulang), status (`draft`/`diperiksa`/`disetujui`/`terkirim`), created_by, checked_by, approved_by |
+| `letters` | type, nomor, tanggal, template_id, school_id?, participant_id?, application_id?, request_id? (kuota sumber surat permohonan, sejak 2026-11-13), request_ids (semua kuota surat permohonan, urut seperti tabel surat, sejak 2026-11-16), file_id, version (bertambah setiap draft dicetak ulang), status (`draft`/`diperiksa`/`disetujui`/`terkirim`), created_by, checked_by, approved_by |
 | `letter_deliveries` | letter_id, channel, recipient, sent_at, status |
 | `extension_requests` | participant_id, alasan, tanggal_selesai_baru, status, divisi_approved_by/at, hrd_approved_by/at |
 
 Jenis surat: `permohonan`, `balasan`, `pengembalian` (ditarik instansi), `pengembalian_pelanggaran`, `pemberhentian` (PKL dikeluarkan), `keterangan_pkl`, `perpanjangan`. Isi dan tata letaknya mengikuti dokumen "SURAT PKL" dari klien (review 2026-11-09): tujuan "Kepala Sekolah" atau "Kaprodi <jurusan>" untuk kampus, tabel bernomor, dan "Hormat Kami" dengan nama perusahaan. Surat keterangan memakai judul di tengah tanpa tujuan.
 
 Cetak ulang draft (permintaan pengguna 2026-11-13): isi surat tidak diedit di aplikasi. Bila draft tidak pas, HRD membetulkan data di tempat asalnya (data peserta, sekolah, kuota, identitas perusahaan), lalu menekan **Cetak ulang**. PDF dibuat lagi dari template dengan nomor dan tanggal yang sama, `version` bertambah, PDF lama dihapus karena belum pernah dikirim, dan audit log mencatat `reprint`. Surat pengembalian dan pemberhentian mengambil alasan, kategori pelanggaran, dan tanggal berhenti dari audit log status peserta. Surat permohonan yang dibuat sebelum 2026-11-13 tidak menyimpan kuotanya, jadi tidak bisa dicetak ulang (409 `REPRINT_UNAVAILABLE`); buat surat permohonan baru. Surat yang sudah Disetujui atau Terkirim tidak bisa dicetak ulang.
+
+Surat permohonan beberapa kuota (permintaan pengguna 2026-11-16: permohonan ke sekolah sering untuk beberapa divisi sekaligus, mis. Assembly, CNC, dan Anodize): HRD mencentang satu atau beberapa kuota Disetujui atau Dibuka. Setiap kuota menjadi satu baris tabel (DIVISI, JUMLAH, JURUSAN) dengan urutan menurut divisi dan workshop. Template klien hanya punya satu kalimat periode, jadi periodenya dari tanggal mulai paling awal sampai tanggal selesai paling akhir di antara kuota itu; modal menyebutkannya bila periode kuota berbeda. Cetak ulang membaca semua kuota di `request_ids`.
 
 ### 5.7 Sistem
 

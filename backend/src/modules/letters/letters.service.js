@@ -47,14 +47,14 @@ async function renderFile(tx, { type, data = {}, jurusan = null, schoolId = null
 // Membuat surat (nomor, PDF, file, baris letters) di dalam transaksi pemanggil. Status awal `disetujui` karena surat
 // otomatis tidak melewati pemeriksaan manual; pemanggil menandai `terkirim` setelah email masuk antrean.
 export async function generate(tx, {
-  type, data = {}, jurusan = null, schoolId = null, participantId = null, applicationId = null, requestId = null, createdBy = null, status = 'disetujui',
+  type, data = {}, jurusan = null, schoolId = null, participantId = null, applicationId = null, requestId = null, requestIds = [], createdBy = null, status = 'disetujui',
 }) {
   if (!letterTemplates[type]) throw new Error(`No letter template for type ${type}`);
   const date = today();
   const nomor = await nextLetterNumber(tx, type, date);
   const file = await renderFile(tx, { type, data, jurusan, schoolId, nomor, date, createdBy });
   return repository.create({
-    type, nomor, tanggal: date, templateId: null, schoolId, participantId, applicationId, requestId, fileId: file.id, status, createdBy,
+    type, nomor, tanggal: date, templateId: null, schoolId, participantId, applicationId, requestId, requestIds, fileId: file.id, status, createdBy,
     approvedBy: status === 'disetujui' ? createdBy : null,
   }, tx);
 }
@@ -120,10 +120,25 @@ const JENIS_SURAT = {
 const placement = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(', ');
 
 // Isian surat per jenis, dari data saat ini. Dipakai saat surat dibuat dan saat draft dicetak ulang.
-const permohonanData = (quota) => ({
-  mulai: letterDate(quota.periodeMulai), selesai: letterDate(quota.periodeSelesai),
-  kebutuhan: [{ divisi: placement(quota), jumlah: `${quota.jumlah} orang`, jurusan: quota.majors.map((m) => m.name).join(', ') }],
+// Permohonan bisa untuk beberapa kuota (2026-11-16): satu baris tabel per kuota, dan periode dari mulai paling awal sampai
+// selesai paling akhir karena template klien hanya punya satu kalimat periode.
+const toDay = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10));
+const permohonanData = (quotas) => ({
+  mulai: letterDate(quotas.map((q) => toDay(q.periodeMulai)).sort()[0]),
+  selesai: letterDate(quotas.map((q) => toDay(q.periodeSelesai)).sort().at(-1)),
+  kebutuhan: quotas.map((quota) => ({ divisi: placement(quota), jumlah: `${quota.jumlah} orang`, jurusan: quota.majors.map((m) => m.name).join(', ') })),
 });
+// Kuota surat permohonan, urut seperti diminta. Semuanya harus Disetujui atau Dibuka.
+async function permohonanQuotas(tx, ids) {
+  const quotas = [];
+  for (const id of ids) {
+    const quota = await requests.findById(id, tx);
+    if (!quota) throw new AppError('Kuota tidak ditemukan.', 404, 'NOT_FOUND');
+    if (!['disetujui', 'dibuka'].includes(quota.status)) throw new AppError(`Kuota ${quota.nomor} belum disetujui atau sudah ditutup. Pilih kuota yang disetujui atau dibuka.`, 409, 'INVALID_STATE');
+    quotas.push(quota);
+  }
+  return quotas;
+}
 // Penilaian yang sudah diverifikasi HRD mengisi kompetensi yang dipelajari dan predikat umum.
 async function keteranganData(tx, participant) {
   const evaluation = await tx.participantEvaluation.findUnique({ where: { participantId: participant.id }, select: { status: true, aspek: true, nilaiAkhir: true } });
@@ -146,10 +161,13 @@ export async function generateManual(body, user) {
   const letter = await prisma.$transaction(async (tx) => {
     if (body.type === 'permohonan') {
       const school = await schools.findActiveById(body.schoolId, tx);
-      const quota = await requests.findById(body.requestId, tx);
       if (!school) throw new AppError('Sekolah tidak ditemukan.', 404, 'NOT_FOUND');
-      if (!quota || !['disetujui', 'dibuka'].includes(quota.status)) throw new AppError('Pilih kuota yang sudah disetujui atau dibuka.', 409, 'INVALID_STATE');
-      return generate(tx, { type: 'permohonan', status: 'draft', schoolId: school.id, requestId: quota.id, createdBy: user.id, data: permohonanData(quota) });
+      const ids = body.requestIds ?? (body.requestId ? [body.requestId] : []);
+      if (!ids.length) throw new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', [{ field: 'requestIds', message: 'Pilih minimal satu kuota.' }]);
+      const quotas = await permohonanQuotas(tx, ids);
+      return generate(tx, {
+        type: 'permohonan', status: 'draft', schoolId: school.id, requestId: quotas[0].id, requestIds: quotas.map((q) => q.id), createdBy: user.id, data: permohonanData(quotas),
+      });
     }
     const participant = await participants.findById(body.participantId, tx);
     if (!participant) throw new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND');
@@ -166,9 +184,10 @@ export async function generateManual(body, user) {
 const unavailable = (message) => new AppError(message, 409, 'REPRINT_UNAVAILABLE');
 async function reprintSource(tx, letter) {
   if (letter.type === 'permohonan') {
-    const quota = letter.requestId ? await requests.findById(letter.requestId, tx) : null;
-    if (!quota) throw unavailable('Kuota surat permohonan ini tidak tercatat karena suratnya dibuat sebelum ada fitur cetak ulang. Buat surat permohonan baru dari kuota yang benar.');
-    return { schoolId: letter.schoolId, data: permohonanData(quota) };
+    const ids = letter.requestIds?.length ? letter.requestIds : [letter.requestId].filter(Boolean);
+    const quotas = (await Promise.all(ids.map((id) => requests.findById(id, tx)))).filter(Boolean);
+    if (!ids.length || quotas.length !== ids.length) throw unavailable('Kuota surat permohonan ini tidak tercatat karena suratnya dibuat sebelum ada fitur cetak ulang. Buat surat permohonan baru dari kuota yang benar.');
+    return { schoolId: letter.schoolId, data: permohonanData(quotas) };
   }
   const participant = letter.participantId ? await participants.findById(letter.participantId, tx) : null;
   if (!participant) throw unavailable('Peserta surat ini tidak ditemukan.');

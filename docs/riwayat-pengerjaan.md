@@ -30,6 +30,24 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-16: Surat permohonan untuk beberapa kuota sekaligus, dengan modal baru
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: permohonan peserta ke sekolah sering untuk beberapa divisi sekaligus (mis. Assembly, CNC, Anodize), padahal modal Buat surat permohonan hanya bisa memilih satu kuota. Tampilan modalnya juga diminta dibuat lebih bagus.
+
+**Perubahan:**
+
+- `backend/prisma/migrations/20261116110000_surat_permohonan_beberapa_kuota/migration.sql`, `schema.prisma`: kolom `letters.request_ids` (integer[]), diisi dari `request_id` untuk surat yang sudah ada.
+- `backend/src/modules/letters/letters.schema.js`, `letters.service.js`: permohonan menerima `requestIds` (1 sampai 20, tanpa ganda; `requestId` tunggal tetap diterima). Setiap kuota satu baris tabel; periode dari mulai paling awal sampai selesai paling akhir; kuota yang tidak Disetujui atau Dibuka ditolak dengan nomornya. Cetak ulang membaca semua kuota di `request_ids`.
+- `frontend/src/views/surat/PermohonanDialog.vue` (baru): modal dua panel setinggi modal yang digulir sendiri-sendiri; kiri sekolah tujuan yang bisa dicari dan ceklis kuota dikelompokkan per divisi (kotak centang kepala kelompok memilih semua kuota divisi itu), dengan cari, Pilih semua, dan hitungan; kanan pratinjau dengan kotak Total peserta dan Periode di surat lalu tabel surat (divisi dan workshop dua baris). Susunan ini menggantikan rancangan pertama berkartu per kuota setelah koreksi pengguna (nama divisi berulang, daftar terpotong 320px, pratinjau sempit). `LettersView.vue` memakai modal ini; dialog lama dibuang.
+- Test: `backend/tests/letters-reprint.test.js` (dua tes baru: beberapa kuota dan cetak ulangnya; kuota ganda, kosong, belum disetujui, dan `requestId` lama), simulasi surat lama ikut mengosongkan `requestIds`; `frontend/src/views/surat/PermohonanDialog.test.js` (lima tes, termasuk centang per divisi dan keadaan setengah).
+- `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`, dan `docs/openapi.json` (dibuat ulang dengan `npm run docs:openapi`: `requestIds` di body permohonan).
+
+**Verifikasi:** frontend `npx vitest run` 534 lulus; backend `npx vitest run` penuh 470 lulus, 2 gagal: `openapi.test.js` karena `docs/openapi.json` belum dibuat ulang (lulus setelah `npm run docs:openapi`) dan timeout `rate-limit.test.js` saat beban penuh (lulus saat diulang); `eslint` bersih di frontend dan backend. Migration diterapkan ke database lokal setelah dicadangkan (2 dari 5 surat permohonan lama terisi `request_ids`). Dicek di Chromium sebagai HRD demo: 1920×1080 mode gelap, 1366×768 mode terang, dan 390×844; delapan kuota tercentang tidak membuat modal digulir, centang kepala divisi memilih semua kuotanya, dan pratinjau menampilkan periode gabungan dengan keterangannya.
+
+**Catatan:** server perlu `prisma migrate deploy`.
+
 ## 2026-11-16: Istilah "program PKL", "kuota", dan "mendaftar sendiri" di semua tampilan untuk pendaftar
 
 **Ruang lingkup:** frontend | backend | docs
