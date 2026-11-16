@@ -42,7 +42,7 @@ defineProps({ items: { type: Array, required: true } });
             :jumlah="quota.jumlah"
           />
           <span class="grid gap-0.5 text-sm text-teks-lembut">
-            <span class="tabular-nums"><b class="font-semibold text-teks">{{ quota.sisa }}</b> dari {{ quota.jumlah }} kursi tersedia</span>
+            <span class="tabular-nums"><b class="font-semibold text-teks">{{ quota.sisa }}</b> dari {{ quota.jumlah }} kuota tersedia</span>
             <span>{{ quota.majors.map((m) => m.name).join(', ') }}</span>
             <span class="tabular-nums">{{ formatPeriod(quota.periodeMulai, quota.periodeSelesai) }}</span>
           </span>

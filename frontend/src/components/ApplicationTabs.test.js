@@ -8,7 +8,7 @@ const render = (current) => mount(ApplicationTabs, { props: { current }, global:
 describe('ApplicationTabs', () => {
   it('menautkan dua tab ke daftar pengajuan dan daftar lowongan', () => {
     const links = render('pengajuan-saya').findAll('a');
-    expect(links.map((a) => a.text())).toEqual(['Pengajuan', 'Lowongan dibuka']);
+    expect(links.map((a) => a.text())).toEqual(['Pengajuan', 'Program PKL dibuka']);
     expect(links.map((a) => a.attributes('data-to'))).toEqual(['pengajuan-saya', 'lowongan-siswa']);
   });
 

@@ -203,7 +203,7 @@ function showDivisionQuotas(division) {
 
 // Dari dokumen workflow PKL: urutan tahap, waktu kerja, dan dokumen peserta.
 const steps = [
-  { who: 'Sekolah, kampus, atau mahasiswa', title: 'Ajukan pendaftaran', text: 'Sekolah atau kampus mendaftarkan siswa dengan surat pengajuan resmi. Mahasiswa juga bisa melamar sendiri dengan surat pengantar kampus.' },
+  { who: 'Sekolah, kampus, atau mahasiswa', title: 'Ajukan pendaftaran', text: 'Sekolah atau kampus mendaftarkan siswa dengan surat pengajuan resmi. Mahasiswa juga bisa mendaftar sendiri dengan surat pengantar kampus.' },
   { who: 'Sistem', title: 'Nomor registrasi', text: 'Bukti pendaftaran dikirim ke email, berisi cara memantau statusnya.' },
   { who: 'HRD dan pendaftar', title: 'Interview', text: 'Undangan berisi tanggal, jam, dan tautan Zoom.' },
   { who: 'HRD', title: 'Surat balasan', text: 'Siswa yang diterima mendapat surat balasan berisi penempatan dan periode.' },
@@ -224,7 +224,7 @@ const faqs = [
   { q: 'Bagaimana sekolah atau kampus mulai mendaftar?', a: 'Masuk dengan akun Google, lalu isi data sekolah atau kampus sekali. Akun langsung bisa dipakai tanpa menunggu persetujuan HRD, dan beberapa guru dari sekolah yang sama boleh memakai akunnya masing-masing.' },
   { q: 'Sekolah atau kampus saya belum punya MOU. Apakah tetap bisa mendaftar?', a: 'Bisa. MOU adalah perjanjian kerja sama antara sekolah atau kampus dan perusahaan. Pendaftaran tetap diterima dan siswa tetap bisa diterima. MOU dilengkapi setelah siswa bergabung; HRD menghubungi sekolah atau kampus untuk menyelesaikannya.' },
   { q: 'Berapa lama periode PKL?', a: 'Berbeda per program PKL. Tanggal mulai dan selesai tertulis di setiap program PKL, dan periode pasti setiap peserta tertulis di surat balasan.' },
-  { q: 'Bagaimana cara melihat status pendaftaran?', a: 'Siswa yang didaftarkan sekolah menerima email berisi tautan cek status, dan sekolah atau kampus memantau semua siswanya di menu Pengajuan PKL. Mahasiswa yang melamar sendiri memantau lamarannya di menu Lamaran saya.' },
+  { q: 'Bagaimana cara melihat status pendaftaran?', a: 'Siswa yang didaftarkan sekolah menerima email berisi tautan cek status, dan sekolah atau kampus memantau semua siswanya di menu Pengajuan PKL. Mahasiswa yang mendaftar sendiri memantau lamarannya di menu Lamaran saya.' },
   { q: 'Interview dilakukan di mana?', a: 'Lewat Zoom. Tanggal, jam, dan tautannya dikirim ke email siswa atau mahasiswa.' },
   { q: 'Bolehkah rekening memakai dompet digital?', a: 'Tidak. Gunakan rekening bank atas nama sendiri atau orang tua.' },
   { q: 'Bagaimana jika periode PKL perlu diperpanjang?', a: 'Perpanjangan diajukan sebelum tanggal selesai dan perlu persetujuan Divisi serta HRD. Surat perpanjangan dikirim ke sekolah atau kampus.' },
@@ -286,7 +286,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
               {{ formatNumber(seatsLeft) }}
             </dd>
             <dt class="text-sm text-nav-lembut">
-              Kuota tersisa
+              kuota peserta terbuka
             </dt>
           </div>
         </dl>
@@ -313,7 +313,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
         </p>
         <div
           v-reveal="3"
-          class="mt-6 flex flex-wrap gap-3 max-md:mt-4 max-md:grid max-md:grid-cols-2 max-md:gap-2"
+          class="mt-6 flex flex-wrap gap-3 max-md:mt-4 max-md:grid max-md:grid-cols-2 max-md:gap-2 max-[24rem]:grid-cols-1"
         >
           <RouterLink
             :to="{ name: 'beranda-publik', hash: '#lowongan' }"
@@ -336,7 +336,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
            sama, jadi hero cukup judul, dua angka, dan dua tombol. -->
       <!-- Redesain 2026-11-15 (permintaan pengguna, lebih premium dan profesional): satu daftar bergaris pemisah tipis,
            bukan kartu di dalam kartu. Perusahaan ditulis sebagai teks netral, sisa hari menjadi angka besar di kanan
-           (putih bila tinggal 7 hari atau kurang, abu bila masih lama), dan satu-satunya warna aksen adalah meter Kuota. -->
+           (putih bila tinggal 7 hari atau kurang, abu bila masih lama), dan satu-satunya warna aksen adalah meter kuota. -->
       <aside
         v-reveal="4"
         class="rounded-lg border border-nav-lembut/20 bg-nav-panel max-md:hidden"
@@ -382,7 +382,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
                   :jumlah="q.jumlah"
                   on-nav
                 />
-                <span class="text-sm tabular-nums text-nav-lembut">Sisa {{ q.sisa }} dari {{ q.jumlah }} Kuota · mulai {{ formatDate(q.periodeMulai) }}</span>
+                <span class="text-sm tabular-nums text-nav-lembut">Sisa {{ q.sisa }} dari {{ q.jumlah }} kuota · mulai {{ formatDate(q.periodeMulai) }}</span>
               </span>
             </RouterLink>
           </li>
@@ -397,7 +397,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           v-if="nearest.length"
           class="border-t border-nav-lembut/15 px-6 py-2.5 text-xs text-nav-lembut"
         >
-          Kotak berwarna berarti Kuota sudah terisi.
+          Kotak berwarna berarti kuota sudah terisi.
         </p>
       </aside>
     </div>
@@ -425,7 +425,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           v-reveal="2"
           :class="sectionIntro"
         >
-          Siswa SMK/SMA didaftarkan sekolahnya. Mahasiswa aktif bisa melamar sendiri atau lewat kampus.
+          Siswa SMK/SMA didaftarkan sekolahnya. Mahasiswa aktif bisa mendaftar sendiri atau lewat kampus.
         </p>
       </div>
       <!-- Di HP dua panel panjang ditampilkan satu per satu, supaya pembaca langsung melihat jalurnya sendiri. -->
@@ -531,7 +531,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           v-reveal="2"
           :class="sectionIntro"
         >
-          Pendaftar boleh lebih banyak dari jumlah Kuota, karena HRD memilih lewat seleksi dan interview.
+          Pendaftar boleh lebih banyak dari jumlah kuota, karena HRD memilih lewat seleksi dan interview.
         </p>
       </div>
 
@@ -937,7 +937,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           v-reveal="2"
           :class="sectionIntro"
         >
-          Dimulai dari sekolah, kampus, atau mahasiswa yang melamar sendiri. Setiap tahap diberitahukan lewat email, jadi simpan email dari DIIP karena berisi cara memantau status dan tautan data diri.
+          Dimulai dari sekolah, kampus, atau mahasiswa yang mendaftar sendiri. Setiap tahap diberitahukan lewat email, jadi simpan email dari DIIP karena berisi cara memantau status dan tautan data diri.
         </p>
       </div>
       <!-- Tiga kartu fase, sejajar mulai 1024px dan bertumpuk di bawahnya. Di dalam kartu, langkah memakai Jejak Tahap tegak

@@ -47,7 +47,7 @@ const jenisOptions = [
 const audienceOptions = [
   { value: 'semua', label: 'SMK/SMA dan mahasiswa', short: 'Semua', hint: 'Sekolah, kampus, dan mahasiswa mandiri bisa mendaftar.' },
   { value: 'sekolah', label: 'SMK/SMA sederajat', short: 'SMK/SMA', hint: 'Hanya sekolah yang mendaftarkan siswanya.' },
-  { value: 'mahasiswa', label: 'Mahasiswa', short: 'Mahasiswa', hint: 'Mahasiswa melamar sendiri, atau didaftarkan kampusnya.' },
+  { value: 'mahasiswa', label: 'Mahasiswa', short: 'Mahasiswa', hint: 'Mahasiswa mendaftar sendiri, atau didaftarkan kampusnya.' },
 ];
 const hintOf = (options, value) => options.find((o) => o.value === value)?.hint ?? '';
 const blank = () => ({
@@ -223,7 +223,7 @@ async function save(andSubmit) {
       </InlineAlert>
 
       <!-- Mulai 1024px kedua bagian berdampingan supaya formulir terlihat utuh tanpa digulir (DESIGN.md bagian 4). Kiri:
-           penempatan dan kebutuhan untuk HRD; kanan: isi lowongan yang tampil di portal (ditata ulang 2026-11-12). -->
+           penempatan dan kebutuhan untuk HRD; kanan: isi program PKL yang tampil di portal (ditata ulang 2026-11-12). -->
       <div class="grid gap-8 lg:grid-cols-2">
         <section class="flex flex-col gap-4">
           <div>
@@ -394,7 +394,7 @@ async function save(andSubmit) {
 
         <section class="flex flex-col gap-4 border-t border-garis pt-8 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
           <h3 class="text-lg font-semibold">
-            Isi lowongan
+            Isi program PKL
           </h3>
           <BaseField
             id="f-jurusan"

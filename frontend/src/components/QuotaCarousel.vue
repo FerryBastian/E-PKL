@@ -100,14 +100,14 @@ const controlClass = 'inline-flex size-11 items-center justify-center rounded-md
   <section
     class="min-w-0"
     aria-roledescription="carousel"
-    aria-label="Lowongan PKL yang dibuka"
+    aria-label="Program PKL yang dibuka"
     @mouseenter="hovering = true"
     @mouseleave="hovering = false"
     @focusin="focusWithin = true"
     @focusout="onFocusOut"
   >
     <!-- Kontrol di atas kartu, sebaris dengan ringkasan hasil dari halaman pemakai (slot summary dan actions), supaya
-         bagian lowongan muat satu layar laptop (2026-11-15). Penanda halaman berupa angka "1-3 dari 12". -->
+         bagian program PKL muat satu layar laptop (2026-11-15). Penanda halaman berupa angka "1-3 dari 12". -->
     <div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
       <div class="min-w-0 flex-1">
         <slot name="summary" />
@@ -123,7 +123,7 @@ const controlClass = 'inline-flex size-11 items-center justify-center rounded-md
         <button
           type="button"
           :class="controlClass"
-          aria-label="Lowongan sebelumnya"
+          aria-label="Program PKL sebelumnya"
           title="Sebelumnya"
           @click="goTo(page - 1)"
         >
@@ -132,7 +132,7 @@ const controlClass = 'inline-flex size-11 items-center justify-center rounded-md
         <button
           type="button"
           :class="controlClass"
-          aria-label="Lowongan berikutnya"
+          aria-label="Program PKL berikutnya"
           title="Berikutnya"
           @click="goTo(page + 1)"
         >

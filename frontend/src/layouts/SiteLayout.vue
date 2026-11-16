@@ -21,7 +21,7 @@ const auth = useAuthStore();
 
 const sections = [
   { hash: '#jalur', label: 'Siapa mendaftar' },
-  { hash: '#lowongan', label: 'Lowongan' },
+  { hash: '#lowongan', label: 'Program PKL' },
   // Bagian Divisi tidak tampil di bawah 768px, jadi tautannya juga disembunyikan di sana.
   { hash: '#divisi', label: 'Divisi', hideOnPhone: true },
   { hash: '#alur', label: 'Alur pendaftaran' },
@@ -110,7 +110,8 @@ const tabs = computed(() => {
       // Di beranda tautan ini tidak berpindah halaman, jadi menekannya kembali ke puncak.
       onPress: () => { if (onHome.value) window.scrollTo({ top: 0, behavior: 'smooth' }); },
     },
-    { key: 'lowongan', label: 'Lowongan', icon: Catalog, to: { name: 'kuota' }, active: onQuotas },
+    // Tab bawah selebar 72px di layar 360px: "Program PKL" terpotong, jadi cukup "Program" (menu atas tetap Program PKL).
+    { key: 'lowongan', label: 'Program', icon: Catalog, to: { name: 'kuota' }, active: onQuotas },
     sectionTab('alur', 'Alur', Flow, '#alur'),
     sectionTab('tanya', 'Tanya', Help, '#tanya'),
     account,

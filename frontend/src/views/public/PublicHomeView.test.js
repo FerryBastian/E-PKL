@@ -141,9 +141,9 @@ describe('lowongan di HP', () => {
     const wrapper = await render();
     expect(wrapper.findAll('[aria-labelledby="judul-tenggat"] li').map((li) => li.find('a > span > span').text())).toEqual(['DTECH', 'BMI', 'DTECH']);
     const choices = wrapper.findAll('#lowongan [role="group"] button');
-    expect(choices.map((c) => c.text())).toEqual(['Semua 6 lowongan', 'DTECH 3 lowongan', 'BMI 3 lowongan']);
+    expect(choices.map((c) => c.text())).toEqual(['Semua 6 program PKL', 'DTECH 3 program PKL', 'BMI 3 program PKL']);
     await choices[2].trigger('click');
-    expect(wrapper.find('#lowongan [role="group"] [aria-pressed="true"]').text()).toBe('BMI 3 lowongan');
+    expect(wrapper.find('#lowongan [role="group"] [aria-pressed="true"]').text()).toBe('BMI 3 program PKL');
     expect(wrapper.find('#lowongan [aria-live]').text()).toBe('3 dari 6 program PKL cocok dengan filter.');
   });
 });

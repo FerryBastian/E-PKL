@@ -33,8 +33,8 @@ const FIELDS = [
   { key: 'kodeFormulirSertifikat', label: 'Kode formulir sertifikat', optional: true, hint: 'Dicetak di pojok kanan bawah sertifikat, mis. HRD-FRM-SKM-37-2025.' },
   { key: 'kodeFormulirPernyataan', label: 'Kode formulir surat pernyataan', optional: true, hint: 'Dicetak di pojok kanan bawah surat pernyataan PKL, mis. HRD-FRM-SKM-45-2026.' },
   // Detail lowongan publik (2026-11-11): profil singkat dan fasilitas PKL perusahaan ini.
-  { key: 'tentang', label: 'Tentang perusahaan', optional: true, multiline: true, hint: 'Dua sampai tiga kalimat tentang bidang usaha perusahaan. Tampil di setiap detail lowongan.' },
-  { key: 'fasilitasPkl', label: 'Fasilitas peserta PKL', optional: true, multiline: true, hint: 'Satu fasilitas per baris, mis. Uang saku sesuai kehadiran, Makan siang, BPJS Ketenagakerjaan. Tampil di setiap detail lowongan; sertifikat sudah ditulis otomatis.' },
+  { key: 'tentang', label: 'Tentang perusahaan', optional: true, multiline: true, hint: 'Dua sampai tiga kalimat tentang bidang usaha perusahaan. Tampil di setiap detail program PKL.' },
+  { key: 'fasilitasPkl', label: 'Fasilitas peserta PKL', optional: true, multiline: true, hint: 'Satu fasilitas per baris, mis. Uang saku sesuai kehadiran, Makan siang, BPJS Ketenagakerjaan. Tampil di setiap detail program PKL; sertifikat sudah ditulis otomatis.' },
 ];
 const IMAGES = [
   { jenis: 'logo', field: 'logoFileId', label: 'Logo', hint: 'Di kop sertifikat.' },

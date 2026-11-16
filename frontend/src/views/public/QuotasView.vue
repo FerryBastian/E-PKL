@@ -93,13 +93,13 @@ const activeFilters = computed(() => [
         Beranda
       </RouterLink>
       <h1 class="text-3xl font-bold leading-tight max-md:text-2xl lg:text-5xl">
-        Lowongan PKL {{ chosenCompany }}
+        Program PKL {{ chosenCompany }}
       </h1>
       <p
         v-if="!auth.isAuthenticated"
         class="max-w-prose text-base text-teks-lembut lg:text-lg"
       >
-        Siswa SMK/SMA didaftarkan oleh sekolahnya, mahasiswa aktif bisa melamar sendiri.
+        Siswa SMK/SMA didaftarkan oleh sekolahnya, mahasiswa aktif bisa mendaftar sendiri.
         <RouterLink
           :to="{ name: 'masuk' }"
           class="inline-flex min-h-11 items-center text-tautan underline underline-offset-2"
@@ -113,7 +113,7 @@ const activeFilters = computed(() => [
     <InlineAlert
       v-if="pending"
       tone="info"
-      title="Lowongan lain terkunci"
+      title="Program PKL lain terkunci"
     >
       <p>{{ pendingLockText(pending) }}</p>
       <RouterLink
@@ -136,7 +136,7 @@ const activeFilters = computed(() => [
         :search="filters.search"
         search-label="Cari divisi, workshop, atau jurusan"
         :total="list.state === 'ready' ? list.total : null"
-        noun="lowongan"
+        noun="program PKL"
         :active="activeFilters"
         :inline-keys="['majorId', 'divisionId']"
         @update:search="apply({ search: $event })"
@@ -172,16 +172,16 @@ const activeFilters = computed(() => [
       </ListToolbar>
     </div>
 
-    <section aria-label="Daftar lowongan PKL">
+    <section aria-label="Daftar program PKL">
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
-        message="Memuat lowongan yang dibuka…"
+        message="Memuat program PKL yang dibuka…"
       />
       <StateMessage
         v-else-if="list.state === 'error'"
         kind="error"
-        message="Daftar lowongan tidak dapat dimuat. Periksa koneksi lalu coba lagi."
+        message="Daftar program PKL tidak dapat dimuat. Periksa koneksi lalu coba lagi."
       >
         <BaseButton
           variant="secondary"
@@ -196,7 +196,7 @@ const activeFilters = computed(() => [
       >
         <StateMessage
           kind="empty"
-          :message="hasFilter ? 'Tidak ada lowongan yang cocok dengan filter ini.' : 'Belum ada lowongan PKL yang dibuka saat ini. Lowongan baru tampil di sini begitu HRD membukanya.'"
+          :message="hasFilter ? 'Tidak ada program PKL yang cocok dengan filter ini.' : 'Belum ada program PKL yang dibuka saat ini. Program PKL baru tampil di sini begitu HRD membukanya.'"
         >
           <BaseButton
             v-if="hasFilter"
@@ -210,7 +210,7 @@ const activeFilters = computed(() => [
       <template v-else>
         <!-- Di HP jumlah hasil cukup sekali, di bilah pencarian. -->
         <p class="mb-3 text-sm text-teks-lembut max-md:hidden">
-          {{ formatNumber(list.total) }} lowongan dibuka
+          {{ formatNumber(list.total) }} program PKL dibuka
         </p>
         <!-- Halaman publik di HP (2026-11-12): daftar ringkas satu baris per lowongan seperti di beranda, bukan kartu
              besar. Di dalam aplikasi kartu tetap dipakai karena membawa tombol Daftar atau Lamar. -->
@@ -237,7 +237,7 @@ const activeFilters = computed(() => [
             :page-count="pageCount"
             :per-page="perPage"
             :total="list.total"
-            noun="lowongan"
+            noun="program PKL"
             @go="apply({ page: $event })"
           />
         </div>

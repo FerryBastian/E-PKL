@@ -122,7 +122,7 @@ export function endingLabel(status, berakhir) {
   return 'Dikembalikan ke instansi';
 }
 export const nurturingResultLabels = { pembinaan: 'Pembinaan', sp1: 'SP 1', sp2: 'SP 2', sp3: 'SP 3', dikembalikan: 'Dikembalikan ke instansi' };
-export const sourceLabels = { sekolah: 'Diajukan instansi', siswa: 'Mahasiswa melamar sendiri' };
+export const sourceLabels = { sekolah: 'Diajukan instansi', siswa: 'Mahasiswa mendaftar sendiri' };
 
 export const requestTypeLabels = { rutin: 'Rutin', tambahan: 'Tambahan' };
 // Sasaran kuota (2026-11-11).

@@ -10,4 +10,4 @@ Periode kuota: {{periode}}
 
 {{pantau}}
 
-Langkah berikutnya adalah seleksi oleh HRD. Undangan interview dikirim ke email ini. Selama lamaran ini diproses, lowongan lain belum bisa dilamar.
+Langkah berikutnya adalah seleksi oleh HRD. Undangan interview dikirim ke email ini. Selama lamaran ini diproses, program PKL lain belum bisa dilamar.

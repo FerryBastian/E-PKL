@@ -5,7 +5,7 @@ defineProps({ current: { type: String, required: true } });
 
 const tabs = [
   { name: 'pengajuan-saya', label: 'Pengajuan' },
-  { name: 'lowongan-siswa', label: 'Lowongan dibuka' },
+  { name: 'lowongan-siswa', label: 'Program PKL dibuka' },
 ];
 </script>
 

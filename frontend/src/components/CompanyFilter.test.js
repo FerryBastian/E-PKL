@@ -8,7 +8,7 @@ describe('pilihan perusahaan di atas daftar lowongan', () => {
   it('menandai pilihan aktif, dan semua tombol perusahaan bergaya sama tanpa warna perusahaan', () => {
     const wrapper = mount(CompanyFilter, { props: { companies, total: 5, modelValue: 'bmi' } });
     const buttons = wrapper.findAll('button');
-    expect(buttons.map((b) => b.text())).toEqual(['Semua 5 lowongan', 'DTECH 5 lowongan', 'BMI 0 lowongan']);
+    expect(buttons.map((b) => b.text())).toEqual(['Semua 5 program PKL', 'DTECH 5 program PKL', 'BMI 0 program PKL']);
     expect(buttons.map((b) => b.attributes('aria-pressed'))).toEqual(['false', 'false', 'true']);
     expect(wrapper.findAll('[data-perusahaan]')).toHaveLength(0);
     expect(wrapper.find('[role="group"]').attributes('aria-labelledby')).toBe(wrapper.find('p').attributes('id'));

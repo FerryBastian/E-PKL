@@ -171,7 +171,7 @@ describe('lamaran mahasiswa', () => {
     const blocked = await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(second, surat));
     expect(blocked.status).toBe(409);
     expect(blocked.body.error.code).toBe('APPLICATION_PENDING');
-    expect(blocked.body.message).toBe(`Anda masih punya lamaran yang sedang diproses (${sent.body.data.noRegistrasi}, Produksi, DTECH). Lowongan lain bisa dilamar jika lamaran itu tidak diterima.`);
+    expect(blocked.body.message).toBe(`Anda masih punya lamaran yang sedang diproses (${sent.body.data.noRegistrasi}, Produksi, DTECH). Program PKL lain bisa dilamar jika lamaran itu tidak diterima.`);
 
     // Interview masih dihitung diproses.
     await prisma.applicationStudent.updateMany({ data: { status: 'interview' } });
@@ -218,7 +218,7 @@ describe('lamaran mahasiswa', () => {
     const blocked = await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(second, surat));
     expect(blocked.status).toBe(409);
     expect(blocked.body.error.code).toBe('INTERNSHIP_RUNNING');
-    expect(blocked.body.message).toBe('Anda sedang magang di DTECH. Lowongan lain bisa dilamar setelah magang Anda selesai.');
+    expect(blocked.body.message).toBe('Anda sedang magang di DTECH. Program PKL lain bisa dilamar setelah magang Anda selesai.');
 
     await prisma.participant.updateMany({ data: { status: 'selesai' } });
     expect((await me()).pklBerjalan).toBe(false);

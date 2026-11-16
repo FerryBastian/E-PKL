@@ -132,7 +132,7 @@ async function submit() {
 <template>
   <div class="mx-auto flex w-full max-w-3xl flex-col gap-4 lg:gap-6">
     <p class="max-w-prose text-base text-teks-lembut">
-      Profil ini dipakai untuk setiap lamaran Anda. Surat pengantar dari kampus diunggah saat melamar karena ditujukan ke lowongan tertentu.
+      Profil ini dipakai untuk setiap lamaran Anda. Surat pengantar dari kampus diunggah saat melamar karena ditujukan ke program PKL tertentu.
     </p>
     <StateMessage
       v-if="page.state === 'loading'"
@@ -326,7 +326,7 @@ async function submit() {
             :id="ids.majorId"
             v-slot="field"
             label="Program studi"
-            hint="Lowongan hanya bisa dilamar bila program studi Anda termasuk jurusan yang dibuka."
+            hint="Program PKL hanya bisa dilamar bila program studi Anda termasuk jurusan yang dibuka."
             :error="errors.majorId"
           >
             <SelectInput

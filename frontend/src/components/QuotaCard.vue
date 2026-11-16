@@ -80,7 +80,7 @@ const detailRoute = computed(() => (isInstitution.value
           :jumlah="quota.jumlah"
         />
         <p class="mt-1.5 text-sm tabular-nums text-teks-lembut">
-          <b class="font-semibold text-teks">{{ quota.sisa }}</b> dari {{ quota.jumlah }} kursi tersedia
+          <b class="font-semibold text-teks">{{ quota.sisa }}</b> dari {{ quota.jumlah }} kuota tersedia
         </p>
       </div>
       <!-- Tanggal tutup ada di bawah sisa hari, jadi rincian cukup jurusan dan periode. Jurusan ditulis sebagai teks supaya

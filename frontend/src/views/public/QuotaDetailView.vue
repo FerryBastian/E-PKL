@@ -39,7 +39,7 @@ const pending = computed(() => (isStudent.value ? auth.user?.lamaranAktif ?? nul
 const lockText = computed(() => {
   if (!pending.value) return '';
   return pending.value.requestId === page.value.quota?.id
-    ? `Anda sudah melamar lowongan ini (${pending.value.noRegistrasi}). Pantau statusnya di Lamaran saya.`
+    ? `Anda sudah melamar program PKL ini (${pending.value.noRegistrasi}). Pantau statusnya di Lamaran saya.`
     : pendingLockText(pending.value);
 });
 const canApply = computed(() => auth.hasRole('pemohon') || (isStudent.value && forStudents.value && !pending.value));
@@ -71,7 +71,7 @@ async function load() {
     // Nama divisi bisa sama di dua perusahaan, jadi perusahaannya ikut dicocokkan.
     const division = divisions.find((d) => d.name === quota.division.name && (!d.company || d.company.kode === quota.company?.kode));
     page.value = { state: 'ready', quota, division: division ?? null };
-    document.title = `${placeLabel(quota)} | Lowongan PKL | DIIP`;
+    document.title = `${placeLabel(quota)} | Program PKL | DIIP`;
     // Tautan /daftar/:id milik siswa yang sudah masuk dialihkan ke sini dengan ?daftar=1 (router).
     if (route.query.daftar === '1') {
       router.replace({ query: {} });
@@ -90,14 +90,14 @@ const workshop = computed(() => page.value.division?.workshops.find((w) => w.nam
 // atau mahasiswa sendiri; `semua` keduanya. Akun yang sudah masuk hanya melihat jalurnya sendiri.
 const INSTANSI_STEPS = [
   { who: 'Sekolah atau kampus', title: 'Masuk dengan akun Google', text: 'Guru pembimbing, BKK, atau bagian kerja sama mengisi data sekolah atau kampus sekali.' },
-  { who: 'Sekolah atau kampus', title: 'Daftarkan siswa', text: 'Pilih lowongan ini, isi data siswa, lalu unggah surat pengajuan resmi.' },
+  { who: 'Sekolah atau kampus', title: 'Daftarkan siswa', text: 'Pilih program PKL ini, isi data siswa, lalu unggah surat pengajuan resmi.' },
   { who: 'HRD', title: 'Seleksi dan interview', text: 'Jadwal interview dan hasilnya dikirim ke email setiap siswa.' },
   { who: 'Siswa', title: 'Lengkapi data diri', text: 'Siswa yang diterima mengisi data diri dan mengunggah dokumen lewat tautan di email.' },
 ];
 const MAHASISWA_STEPS = [
   { who: 'Mahasiswa', title: 'Masuk dengan akun Google', text: 'Pilih Mahasiswa saat pertama kali masuk.' },
   { who: 'Mahasiswa', title: 'Isi profil', text: 'NIM, kampus, program studi, CV, dan KTM. Cukup sekali untuk semua lamaran.' },
-  { who: 'Mahasiswa', title: 'Lamar lowongan ini', text: 'Unggah surat pengantar dari kampus dan pilih periode magang.' },
+  { who: 'Mahasiswa', title: 'Lamar program PKL ini', text: 'Unggah surat pengantar dari kampus dan pilih periode magang.' },
   { who: 'HRD', title: 'Seleksi dan interview', text: 'Pantau jadwal interview dan hasilnya di menu Lamaran saya.' },
 ];
 const paths = computed(() => {
@@ -141,7 +141,7 @@ async function copyLink() {
   try {
     // Yang disalin selalu tautan publik, supaya bisa dibuka orang lain tanpa akun.
     await navigator.clipboard.writeText(publicUrl());
-    toast.success('Tautan lowongan disalin.');
+    toast.success('Tautan program PKL disalin.');
   } catch {
     copyError.value = `Tautan tidak dapat disalin otomatis. Salin tautan ini: ${publicUrl()}`;
   }
@@ -153,7 +153,7 @@ const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 
 async function shareLink() {
   if (!canShare) return copyLink();
   try {
-    await navigator.share({ title: `Lowongan PKL ${placeLabel(quota.value)}`, url: publicUrl() });
+    await navigator.share({ title: `Program PKL ${placeLabel(quota.value)}`, url: publicUrl() });
   } catch (error) {
     if (error.name !== 'AbortError') await copyLink();
   }
@@ -168,7 +168,7 @@ async function shareLink() {
       :class="[inApp ? '' : 'mx-auto max-w-6xl px-4 py-10 md:px-6 lg:px-8', 'text-base text-teks-lembut']"
       role="status"
     >
-      Memuat lowongan…
+      Memuat program PKL…
     </p>
 
     <div
@@ -184,8 +184,8 @@ async function shareLink() {
           :class="page.state === 'error' ? 'text-bahaya' : 'text-teks-lembut'"
         >
           {{ page.state === 'missing'
-            ? 'Lowongan ini tidak ditemukan atau pendaftarannya sudah ditutup.'
-            : 'Lowongan tidak dapat dimuat. Periksa koneksi lalu coba lagi.' }}
+            ? 'Program PKL ini tidak ditemukan atau pendaftarannya sudah ditutup.'
+            : 'Program PKL tidak dapat dimuat. Periksa koneksi lalu coba lagi.' }}
         </p>
         <BaseButton
           v-if="page.state === 'error'"
@@ -199,14 +199,14 @@ async function shareLink() {
           :to="listRoute"
           :class="buttonClasses('secondary')"
         >
-          Lihat lowongan lain
+          Lihat program PKL lain
         </RouterLink>
       </div>
     </div>
 
     <template v-else>
       <!-- Hero biru navigasi seperti beranda publik (ENERGY 3 portal): satu titik fokus berupa judul dan aksi utama,
-           fakta lowongan di panel sebelahnya. Di dalam aplikasi hero menjadi panel bersudut, bukan pita selebar layar. -->
+           fakta program PKL di panel sebelahnya. Di dalam aplikasi hero menjadi panel bersudut, bukan pita selebar layar. -->
       <section
         class="on-nav bg-nav text-nav-teks"
         :class="inApp ? 'rounded-xl' : ''"
@@ -218,7 +218,7 @@ async function shareLink() {
             :to="listRoute"
             class="inline-flex min-h-11 items-center text-sm text-nav-lembut underline-offset-2 hover:text-white hover:underline"
           >
-            Semua lowongan
+            Semua program PKL
           </RouterLink>
           <!-- Judul dan aksi sebaris mulai 1024px, lalu fakta dalam satu pita selebar hero: tidak ada celah kosong
                di tengah sependek apa pun nama divisinya. -->
@@ -289,7 +289,7 @@ async function shareLink() {
           </div>
 
           <!-- Di bawah 640px ketiga fakta bertumpuk, jadi tiap sel menjadi satu baris rapat: label kiri, nilai kanan
-               (2026-11-12). Meter kursi hanya mulai 640px karena angkanya sudah tertulis. -->
+               (2026-11-12). Meter kuota hanya mulai 640px karena angkanya sudah tertulis. -->
           <dl
             class="mt-8 grid gap-px overflow-hidden rounded-lg bg-nav-lembut/25 sm:grid-cols-3"
             :class="inApp ? '' : 'max-md:mt-5'"
@@ -299,7 +299,7 @@ async function shareLink() {
               :class="factRow"
             >
               <dt class="text-sm text-nav-lembut">
-                Kursi tersedia
+                Kuota tersedia
               </dt>
               <dd :class="inApp ? '' : 'max-sm:text-right'">
                 <span
@@ -663,7 +663,7 @@ async function shareLink() {
           </ol>
           <template v-if="isStudent && !forStudents">
             <p class="text-base text-teks">
-              Lowongan ini hanya untuk siswa SMK/SMA sederajat. Cari lowongan lain yang terbuka untuk mahasiswa.
+              Program PKL ini hanya untuk siswa SMK/SMA sederajat. Cari program PKL lain yang terbuka untuk mahasiswa.
             </p>
           </template>
           <template v-else-if="lockText">

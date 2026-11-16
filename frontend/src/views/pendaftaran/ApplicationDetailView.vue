@@ -106,7 +106,7 @@ const files = useFilePreviewStore();
               v-if="mandiri"
               class="border-t border-garis px-4 py-3 text-sm text-teks-lembut md:px-6"
             >
-              Mahasiswa ini melamar sendiri dari akunnya, bukan didaftarkan instansi. Absensi dan penilaiannya tampil di Monitoring siswa setelah PKL berjalan.
+              Mahasiswa ini mendaftar sendiri dari akunnya, bukan didaftarkan instansi. Absensi dan penilaiannya tampil di Monitoring siswa setelah PKL berjalan.
             </p>
             <p
               v-else

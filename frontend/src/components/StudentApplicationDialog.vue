@@ -118,7 +118,7 @@ async function submit() {
     <StateMessage
       v-else-if="!ready"
       kind="empty"
-      message="Lengkapi profil mahasiswa Anda dulu, termasuk CV dan KTM, lalu kembali ke lowongan ini."
+      message="Lengkapi profil mahasiswa Anda dulu, termasuk CV dan KTM, lalu kembali ke program PKL ini."
     >
       <RouterLink
         :to="{ name: 'profil-mahasiswa', query: { redirect: `/cari-lowongan/${quota.id}?daftar=1` } }"
@@ -210,7 +210,7 @@ async function submit() {
 
       <div class="flex flex-col gap-2">
         <p class="text-sm text-teks-lembut">
-          Periode lowongan {{ formatPeriod(quota.periodeMulai, quota.periodeSelesai) }}. Isi periode magang yang Anda butuhkan; HRD menetapkan tanggal akhirnya saat menerima.
+          Periode program PKL {{ formatPeriod(quota.periodeMulai, quota.periodeSelesai) }}. Isi periode magang yang Anda butuhkan; HRD menetapkan tanggal akhirnya saat menerima.
         </p>
         <div class="grid gap-4 md:grid-cols-2">
           <BaseField

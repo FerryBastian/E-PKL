@@ -50,7 +50,7 @@ const META = {
   data_form_ttl_days: { label: 'Tautan form data diri', kind: 'number', suffix: 'hari' },
   hrd_contact: {
     label: 'Kontak HRD', kind: 'object', fields: { email: 'Email', phone: 'Telepon' },
-    hint: 'Tampil di detail lowongan perusahaan ini, di kaki halaman publik bersama nama perusahaannya, dan di pesan tautan yang sudah tidak berlaku.',
+    hint: 'Tampil di detail program PKL perusahaan ini, di kaki halaman publik bersama nama perusahaannya, dan di pesan tautan yang sudah tidak berlaku.',
   },
 };
 const DOCS = { kartu_pelajar: 'Kartu pelajar/KTM', kk: 'Kartu Keluarga', surat_pernyataan: 'Surat pernyataan', ktp: 'KTP', bpjs_tk: 'BPJS Ketenagakerjaan' };

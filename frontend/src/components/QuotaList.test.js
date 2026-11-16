@@ -18,7 +18,7 @@ describe('QuotaList', () => {
 
   it('memuat yang menentukan keputusan: tempat, kursi, jurusan, periode', () => {
     const text = render([quota(1)]).text();
-    for (const part of ['Produksi', 'WS Perakitan', '2 dari 3 kursi tersedia', 'Teknik Mesin, Teknik Listrik']) expect(text).toContain(part);
+    for (const part of ['Produksi', 'WS Perakitan', '2 dari 3 kuota tersedia', 'Teknik Mesin, Teknik Listrik']) expect(text).toContain(part);
     expect(text).toContain('2027');
   });
 

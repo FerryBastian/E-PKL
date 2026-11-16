@@ -53,7 +53,7 @@ describe('tabel pengajuan instansi', () => {
     });
     const rows = (await open()).findAll('tbody tr');
     expect(cells(rows[0])[1]).toBe('REG-2026-0001');
-    expect(cells(rows[1])[1]).toBe('REG-2026-0002Melamar sendiri');
+    expect(cells(rows[1])[1]).toBe('REG-2026-0002Mendaftar sendiri');
   });
 
   it('nomor berlanjut di halaman berikutnya', async () => {

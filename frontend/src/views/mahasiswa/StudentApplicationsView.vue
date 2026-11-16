@@ -53,7 +53,7 @@ function trail(item) {
   return { current: peserta === 'menunggu_data' ? 'diterima' : peserta, stopped: null };
 }
 function nextStep(item) {
-  if (item.status === 'ditolak') return 'Lamaran tidak dilanjutkan. Anda bisa melamar lowongan lain yang dibuka.';
+  if (item.status === 'ditolak') return 'Lamaran tidak dilanjutkan. Anda bisa melamar program PKL lain yang dibuka.';
   const peserta = item.peserta;
   if (!peserta) {
     return item.status === 'interview'
@@ -97,7 +97,7 @@ async function download(item) {
           :to="{ name: 'lowongan-siswa' }"
           :class="buttonClasses('primary')"
         >
-          Cari lowongan
+          Cari program PKL
         </RouterLink>
       </template>
     </PageIntro>
@@ -106,7 +106,7 @@ async function download(item) {
       tone="info"
       title="Tidak bisa melamar lagi"
     >
-      Magang Anda sebelumnya diakhiri dengan status Dikembalikan, jadi Anda tidak bisa melamar lowongan lagi. Riwayat lamaran tetap bisa dilihat di sini. Hubungi HRD bila ada pertanyaan.
+      Magang Anda sebelumnya diakhiri dengan status Dikembalikan, jadi Anda tidak bisa melamar program PKL lagi. Riwayat lamaran tetap bisa dilihat di sini. Hubungi HRD bila ada pertanyaan.
     </InlineAlert>
     <InlineAlert
       v-if="downloadError"
@@ -126,7 +126,7 @@ async function download(item) {
     >
       <StateMessage
         :kind="page.state === 'error' ? 'error' : 'empty'"
-        :message="page.state === 'error' ? 'Lamaran tidak dapat dimuat. Periksa koneksi lalu coba lagi.' : 'Belum ada lamaran. Pilih lowongan yang terbuka untuk mahasiswa lalu tekan Lamar magang.'"
+        :message="page.state === 'error' ? 'Lamaran tidak dapat dimuat. Periksa koneksi lalu coba lagi.' : 'Belum ada lamaran. Pilih program PKL yang terbuka untuk mahasiswa lalu tekan Lamar magang.'"
       >
         <BaseButton
           v-if="page.state === 'error'"
@@ -140,7 +140,7 @@ async function download(item) {
           :to="{ name: 'lowongan-siswa' }"
           :class="buttonClasses('primary')"
         >
-          Cari lowongan
+          Cari program PKL
         </RouterLink>
       </StateMessage>
     </section>

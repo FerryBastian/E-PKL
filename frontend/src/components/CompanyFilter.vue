@@ -20,7 +20,7 @@ const options = () => [{ kode: '', namaSingkat: 'Semua', count: props.total }, .
 
 <template>
   <!-- Segmen ringkas yang sebaris dengan filter lain (redesain 2026-11-15): nama perusahaan dan jumlah lowongannya. Kata
-       "lowongan" hanya untuk pembaca layar, supaya segmen tetap pendek; label "Perusahaan" juga hanya untuk pembaca layar
+       "program PKL" hanya untuk pembaca layar, supaya segmen tetap pendek; label "Perusahaan" juga hanya untuk pembaca layar
        karena isi tombolnya sudah menjelaskan diri. Pilihan aktif berbingkai `tautan` (isi biru di atas abu hanya 2.2:1). -->
   <div>
     <p
@@ -48,7 +48,7 @@ const options = () => [{ kode: '', namaSingkat: 'Semua', count: props.total }, .
           v-if="hasCount(c.count)"
           class="font-normal tabular-nums"
           :class="modelValue === c.kode ? '' : 'text-teks-samar'"
-        >{{ formatNumber(c.count) }}<span class="sr-only"> lowongan</span></span>
+        >{{ formatNumber(c.count) }}<span class="sr-only"> program PKL</span></span>
       </button>
     </div>
   </div>

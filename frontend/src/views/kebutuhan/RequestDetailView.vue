@@ -286,7 +286,7 @@ async function confirmPublish() {
             :to="{ name: 'lowongan-detail', params: { id: request.id } }"
             :class="buttonClasses('secondary')"
           >
-            Lihat di portal lowongan
+            Lihat di portal program PKL
           </RouterLink>
           <BaseButton
             v-if="isStaff && request.status === 'dibuka'"

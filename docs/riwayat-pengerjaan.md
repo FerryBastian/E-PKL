@@ -30,6 +30,23 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-16: Istilah "program PKL", "kuota", dan "mendaftar sendiri" di semua tampilan untuk pendaftar
+
+**Ruang lingkup:** frontend | backend | docs
+
+**Alasan:** permintaan pengguna: istilah harus sesuai di semua tempat setelah beranda memakai "program PKL" dan "kuota peserta". Sebelumnya menu, halaman `/lowongan`, detail, akun instansi, akun mahasiswa, dan pesan mahasiswa masih memakai "lowongan", "kursi", dan "melamar sendiri", dan beranda masih punya "Kuota" berhuruf besar di tengah kalimat.
+
+**Perubahan:**
+
+- Frontend, teks tampilan: menu atas dan judul tab browser "Program PKL"; tab bawah HP "Program"; halaman `/lowongan`, detail, `QuotaCard`, `QuotaList`, `QuotaCarousel` (label pembaca layar), `CompanyFilter` (teks pembaca layar), dialog lamaran mahasiswa, Lamaran saya dan menu Cari program PKL, profil mahasiswa, tab Program PKL dibuka dan Pengajuan PKL instansi, bagian MOU instansi, label sumber "Mahasiswa mendaftar sendiri" (`lib/status.js`), `lib/student-lock.js`, serta teks HRD yang merujuk portal (Lihat di portal program PKL, Isi program PKL, keterangan Pengaturan dan Identitas perusahaan). "kursi" menjadi "kuota" di semua tampilan untuk pendaftar.
+- `frontend/src/views/public/PublicHomeView.vue`: kotak angka hero HP "kuota peserta terbuka"; "kuota" berhuruf kecil di tengah kalimat; "mendaftar sendiri" di Siapa mendaftar, Alur, dan Tanya jawab; tombol hero bertumpuk di bawah 384px supaya "Lihat program PKL" tetap satu baris.
+- Backend: `notifications/templates/bukti-lamaran.txt` dan pesan galat lamaran mahasiswa di `students.service.js` memakai "program PKL".
+- Tidak diubah: alamat dan nama rute (`/lowongan`, `lowongan-detail`, `#lowongan`) dan "kursi" di halaman internal HRD (alasan di DESIGN.md).
+- Test frontend (ApplicationTabs, CompanyFilter, QuotaList, InstitutionApplicationsView, StudentFlow, PublicHomeView, QuotaDetailView) dan backend (`students.test.js`) disesuaikan dengan teks baru.
+- `docs/DESIGN.md`: aturan istilah untuk pendaftar.
+
+**Verifikasi:** frontend `npx vitest run` 530 lulus; `eslint` bersih di frontend dan backend; backend `students` dan `notification-templates` 20 lulus; `npx vitest run` backend penuh 469 lulus, 1 gagal karena timeout 5 detik di `companies.test.js` saat beban penuh (bersamaan dengan Chromium), dan file itu lulus 25/25 tiga kali saat dijalankan sendiri; dicek di Chromium: menu dan halaman `/lowongan` berjudul Program PKL di 1280px, beranda di 360px dan 390px tanpa geser horizontal.
+
 ## 2026-11-16: Alur pendaftaran di beranda publik menjadi tiga kartu fase
 
 **Ruang lingkup:** frontend | docs

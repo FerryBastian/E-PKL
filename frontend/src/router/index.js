@@ -13,12 +13,12 @@ import { useCompanyStore } from '../stores/company';
 const routes = [
   // Portal publik satu untuk semua perusahaan (docs/multi-perusahaan.md): lowongan DTECH dan BMI tampil bersama, masing-masing
   // dengan penanda perusahaannya. Tema perusahaan hanya berlaku di aplikasi setelah masuk.
-  { path: '/', name: 'beranda-publik', component: PublicHomeView, meta: { layout: 'public-home', title: 'Lowongan PKL' } },
+  { path: '/', name: 'beranda-publik', component: PublicHomeView, meta: { layout: 'public-home', title: 'Program PKL' } },
   {
     path: '/lowongan/:id(\\d+)',
     name: 'lowongan-detail',
     component: () => import('../views/public/QuotaDetailView.vue'),
-    meta: { layout: 'public-home', title: 'Lowongan PKL', noTabBar: true },
+    meta: { layout: 'public-home', title: 'Program PKL', noTabBar: true },
   },
   // Alamat portal per perusahaan yang sempat dipakai (/dtech, /bmi) tetap hidup untuk tautan yang sudah tersebar.
   { path: `/${companyParam}`, redirect: { name: 'beranda-publik' } },
@@ -41,7 +41,7 @@ const routes = [
     path: '/lowongan',
     name: 'kuota',
     component: () => import('../views/public/QuotasView.vue'),
-    meta: { layout: 'public-home', title: 'Lowongan PKL' },
+    meta: { layout: 'public-home', title: 'Program PKL' },
   },
   { path: '/kuota', redirect: (to) => ({ name: 'kuota', query: to.query }) },
   {
@@ -115,13 +115,13 @@ const routes = [
     path: '/cari-lowongan',
     name: 'lowongan-siswa',
     component: () => import('../views/public/QuotasView.vue'),
-    meta: { layout: 'app', roles: ['pemohon', 'mahasiswa'], title: 'Pengajuan PKL', titleFor: { mahasiswa: 'Cari lowongan' }, menu: 'pengajuan-saya' },
+    meta: { layout: 'app', roles: ['pemohon', 'mahasiswa'], title: 'Pengajuan PKL', titleFor: { mahasiswa: 'Cari program PKL' }, menu: 'pengajuan-saya' },
   },
   {
     path: '/cari-lowongan/:id(\\d+)',
     name: 'lowongan-siswa-detail',
     component: () => import('../views/public/QuotaDetailView.vue'),
-    meta: { layout: 'app', roles: ['pemohon', 'mahasiswa'], title: 'Lowongan PKL', menu: 'pengajuan-saya', parent: 'lowongan-siswa', noTabBar: true },
+    meta: { layout: 'app', roles: ['pemohon', 'mahasiswa'], title: 'Program PKL', menu: 'pengajuan-saya', parent: 'lowongan-siswa', noTabBar: true },
   },
   // Registrasi dan verifikasi akun sekolah sudah tidak ada: semua pemohon masuk dengan Google (instruksi bagian 4).
   // Tautan lama dari email diarahkan ke halaman masuk.

@@ -36,7 +36,7 @@ function statusCounts(students) {
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
     <ApplicationTabs current="pengajuan-saya" />
-    <PageIntro description="Status setiap siswa diperbarui di sini dan dikirim ke email siswa. Mahasiswa yang melamar sendiri juga tampil di sini setelah diterima. Untuk mendaftarkan siswa, pilih lowongan di tab Lowongan dibuka." />
+    <PageIntro description="Status setiap siswa diperbarui di sini dan dikirim ke email siswa. Mahasiswa yang mendaftar sendiri juga tampil di sini setelah diterima. Untuk mendaftarkan siswa, pilih program PKL di tab Program PKL dibuka." />
 
     <section
       aria-label="Daftar pengajuan PKL"
@@ -69,7 +69,7 @@ function statusCounts(students) {
       <StateMessage
         v-else-if="!list.items.length"
         kind="empty"
-        :message="hasFilter ? 'Tidak ada pengajuan yang cocok dengan pencarian ini.' : 'Belum ada pengajuan PKL dari instansi Anda. Pilih lowongan yang dibuka lalu tekan Daftar.'"
+        :message="hasFilter ? 'Tidak ada pengajuan yang cocok dengan pencarian ini.' : 'Belum ada pengajuan PKL dari instansi Anda. Pilih program PKL yang dibuka lalu tekan Daftar.'"
       >
         <BaseButton
           v-if="hasFilter"
@@ -83,7 +83,7 @@ function statusCounts(students) {
           :to="{ name: 'lowongan-siswa' }"
           :class="buttonClasses('primary')"
         >
-          Lihat lowongan dibuka
+          Lihat program PKL dibuka
         </RouterLink>
       </StateMessage>
       <template v-else>
@@ -105,7 +105,7 @@ function statusCounts(students) {
                 <span
                   v-if="app.source === 'siswa'"
                   class="block text-sm text-teks-lembut"
-                >Melamar sendiri</span>
+                >Mendaftar sendiri</span>
                 <span class="block font-medium text-teks">{{ place(app) }}</span>
                 <span class="block text-sm tabular-nums text-teks-lembut">{{ app.students.length }} siswa, diajukan {{ formatDate(app.submittedAt) }} oleh {{ app.contactName }}</span>
               </span>
@@ -184,7 +184,7 @@ function statusCounts(students) {
                   <span
                     v-if="app.source === 'siswa'"
                     class="block text-sm text-teks-lembut"
-                  >Melamar sendiri</span>
+                  >Mendaftar sendiri</span>
                 </td>
                 <td class="px-4 py-4 text-teks">
                   {{ place(app) }}

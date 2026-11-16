@@ -105,14 +105,14 @@ export async function saveProfile(user, body) {
 const LOCK_LAMARAN = 7301;
 const pendingError = (pending) => new AppError(
   pending
-    ? `Anda masih punya lamaran yang sedang diproses (${pending.noRegistrasi}, ${pending.penempatan}, ${pending.perusahaan}). Lowongan lain bisa dilamar jika lamaran itu tidak diterima.`
-    : 'Anda masih punya lamaran yang sedang diproses. Lowongan lain bisa dilamar jika lamaran itu tidak diterima.',
+    ? `Anda masih punya lamaran yang sedang diproses (${pending.noRegistrasi}, ${pending.penempatan}, ${pending.perusahaan}). Program PKL lain bisa dilamar jika lamaran itu tidak diterima.`
+    : 'Anda masih punya lamaran yang sedang diproses. Program PKL lain bisa dilamar jika lamaran itu tidak diterima.',
   409, 'APPLICATION_PENDING',
 );
 
 // Mahasiswa yang pernah dikembalikan tidak bisa melamar lagi, akunnya tetap aktif untuk melihat riwayat (2026-11-13).
 const returnedError = (row) => new AppError(
-  `Magang Anda di ${row.company.namaSingkat ?? row.company.nama} diakhiri dengan status Dikembalikan, jadi Anda tidak bisa melamar lowongan lagi. Hubungi HRD bila ada pertanyaan.`,
+  `Magang Anda di ${row.company.namaSingkat ?? row.company.nama} diakhiri dengan status Dikembalikan, jadi Anda tidak bisa melamar program PKL lagi. Hubungi HRD bila ada pertanyaan.`,
   409, 'PARTICIPATION_RETURNED',
 );
 
@@ -127,7 +127,7 @@ export async function apply(user, body) {
   const running = await findRunningInternship(user.id);
   if (running) {
     const perusahaan = running.company.namaSingkat ?? running.company.nama;
-    throw new AppError(`Anda sedang magang di ${perusahaan}. Lowongan lain bisa dilamar setelah magang Anda selesai.`, 409, 'INTERNSHIP_RUNNING');
+    throw new AppError(`Anda sedang magang di ${perusahaan}. Program PKL lain bisa dilamar setelah magang Anda selesai.`, 409, 'INTERNSHIP_RUNNING');
   }
   const returned = await findBlockingReturnForStudent(user.id);
   if (returned) throw returnedError(returned);

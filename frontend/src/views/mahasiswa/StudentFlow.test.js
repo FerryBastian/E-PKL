@@ -125,7 +125,7 @@ describe('lamaran saya', () => {
     expect(cards[2].text()).toContain('Kuota sudah penuh.');
     expect(cards[3].text()).toContain('PKL-2026-0200');
     expect(cards[3].text()).toContain('Unduh sertifikat');
-    expect(wrapper.text()).toContain('Cari lowongan');
+    expect(wrapper.text()).toContain('Cari program PKL');
   });
 
   it('jejak tahap menunjukkan posisi lamaran dan langkah berikutnya', async () => {
@@ -158,7 +158,7 @@ describe('lamaran saya', () => {
     const wrapper = await render([item({ id: 1, status: 'ditolak', alasanDitolak: 'Kuota sudah penuh.' })]);
     await flushPromises();
     expect(me).toHaveBeenCalledTimes(1);
-    expect(wrapper.text()).toContain('Cari lowongan');
+    expect(wrapper.text()).toContain('Cari program PKL');
   });
 
   it('magang berjalan: tombol Cari lowongan hilang dan catatan MOU menyebut masa magang', async () => {
