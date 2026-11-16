@@ -1,4 +1,4 @@
-# Rancangan: E-PKL untuk dua perusahaan (DTECH dan BMI)
+# Rancangan: DIIP (dulu E-PKL) untuk dua perusahaan (DTECH dan BMI)
 
 Status: disetujui pengguna 2026-11-09. **Tahap 1 sampai 5 selesai.** Impor tahap 5 sudah dijalankan di database lokal, belum di server.
 
@@ -40,7 +40,7 @@ Status: disetujui pengguna 2026-11-09. **Tahap 1 sampai 5 selesai.** Impor tahap
 
 ## Latar
 
-Keputusan pengguna 2026-11-09: E-PKL dipakai dua perusahaan, DTECH dan BMI, dengan data terpisah. Alurnya mirip portal rekrutmen Nala Dinamika: pengunjung memilih perusahaan, melihat lowongan perusahaan itu, lalu pengajuannya masuk ke HRD perusahaan tersebut. Tema BMI berwarna merah.
+Keputusan pengguna 2026-11-09: E-PKL (sejak 2026-11-15 bernama DIIP) dipakai dua perusahaan, DTECH dan BMI, dengan data terpisah. Alurnya mirip portal rekrutmen Nala Dinamika: pengunjung memilih perusahaan, melihat lowongan perusahaan itu, lalu pengajuannya masuk ke HRD perusahaan tersebut. Tema BMI berwarna merah.
 
 Jawaban pengguna yang menjadi dasar rancangan ini:
 
@@ -95,13 +95,13 @@ Diubah 2026-11-09 atas permintaan pengguna: halaman pilih perusahaan dihapus, po
 - `/`: satu beranda untuk semua perusahaan. Lowongan DTECH dan BMI tampil bersama, masing-masing dengan penanda perusahaan. Beranda tidak punya bagian daftar perusahaan; nama PT, alamat, dan peta hanya tampil di detail lowongan (blok Lokasi PKL).
 - `/lowongan`: semua lowongan, dengan penyaring Perusahaan (`?perusahaan=dtech|bmi`). `/lowongan/:id`: detail dan pendaftaran.
 - Alamat yang sempat dipakai (`/dtech`, `/bmi`, `/dtech/lowongan`, `/bmi/lowongan/:id`) dialihkan ke alamat di atas.
-- Tema perusahaan **hanya berlaku di aplikasi setelah masuk**. Halaman publik, termasuk status pengajuan dan form data diri siswa, selalu bertema bawaan. Warna perusahaan hanya dipakai pada penanda perusahaan.
+- Tema perusahaan **hanya berlaku di aplikasi setelah masuk**. Halaman publik, termasuk status pengajuan dan form data diri siswa, selalu bertema bawaan (DTECH). Sejak 2026-11-15 halaman publik netral: kartu lowongan, pilihan perusahaan, dan penanda perusahaan tidak memakai warna perusahaan, dan perusahaan dibedakan lewat namanya (warna.md bagian 7).
 - Identitas BMI (nama, alamat, kota, tautan peta) diambil dari direktori perusahaan di portal rekrutmen grup lewat migration `20261109100000_identitas_bmi`. Penanda tangan surat BMI masih isian sementara.
 
 ## Tema
 
-- DTECH memakai palet sekarang (warna.md).
-- BMI memakai palet sistem internal BMI (E-PROC, sejak 2026-11-12): sidebar maroon gelap, latar krem di mode terang, abu-hitam di mode gelap, dan tombol merah `#DF161E`; rinciannya di warna.md bagian 7. Token warna `primer`, `tautan`, `nav`, dan turunannya didefinisikan ulang di bawah `[data-perusahaan="bmi"]`, untuk mode terang dan gelap, dan diuji kontrasnya seperti palet DTECH (warna.md bagian 5). Warna status (sukses, warn, bahaya, info) tetap sama di kedua perusahaan; karena merah juga warna `bahaya`, palet BMI memakai merah yang dibedakan jelas dari merah bahaya dan tombol bahaya tetap memakai teks dan ikon.
+- DTECH memakai warna patennya, biru `#00AEEE` dan hitam `#0F1319` (sejak 2026-11-15; warna.md bagian 1 sampai 5).
+- BMI memakai palet sistem internal BMI (E-PROC, sejak 2026-11-12): sidebar maroon gelap, latar krem di mode terang, abu-hitam di mode gelap, dan tombol merah `#DF161E`; rinciannya di warna.md bagian 7. Token warna `primer`, `tautan`, `nav`, dan turunannya didefinisikan ulang di bawah `[data-perusahaan="bmi"]`, untuk mode terang dan gelap, dan diuji kontrasnya seperti palet DTECH (warna.md bagian 5). Warna status (sukses, warn, bahaya) tetap sama di kedua perusahaan, dan `info` di tema BMI dikunci ke biru lama `#245FC7` supaya tidak ikut berubah bersama tema DTECH; karena merah juga warna `bahaya`, palet BMI memakai merah yang dibedakan jelas dari merah bahaya dan tombol bahaya tetap memakai teks dan ikon.
 - Aplikasi internal memakai tema perusahaan akun. Superadmin melihat tema perusahaan yang sedang dipilih.
 
 ## Surat dan sertifikat

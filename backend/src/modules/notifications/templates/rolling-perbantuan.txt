@@ -9,5 +9,5 @@ Divisi asal: {{asal}}
 Tujuan: {{tujuan}}
 Periode: {{periode}}
 
-Lihat dan proses usulan di E-PKL:
+Lihat dan proses usulan di DIIP:
 {{url}}

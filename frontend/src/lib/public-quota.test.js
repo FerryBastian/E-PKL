@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closingSoon, daysLeft, dueLabel, placeLabel } from './public-quota';
+import { closingSoon, daysLeft, dueLabel, dueParts, placeLabel } from './public-quota';
 
 describe('hitungan lowongan publik', () => {
   it('menghitung sisa hari termasuk pergantian bulan', () => {
@@ -12,6 +12,11 @@ describe('hitungan lowongan publik', () => {
     expect(dueLabel('2026-11-12', '2026-11-02')).toBe('10 hari lagi');
     expect(closingSoon('2026-11-09', '2026-11-02')).toBe(true);
     expect(closingSoon('2026-11-10', '2026-11-02')).toBe(false);
+  });
+  it('sisa hari dipecah menjadi angka besar dan label kecil', () => {
+    expect(dueParts('2026-11-02', '2026-11-02')).toEqual({ value: 'Hari ini', label: 'ditutup' });
+    expect(dueParts('2026-11-03', '2026-11-02')).toEqual({ value: 'Besok', label: 'ditutup' });
+    expect(dueParts('2026-11-12', '2026-11-02')).toEqual({ value: 10, label: 'hari lagi' });
   });
   it('nama penempatan tanpa workshop', () => {
     expect(placeLabel({ division: { name: 'Produksi' }, workshop: null })).toBe('Produksi');

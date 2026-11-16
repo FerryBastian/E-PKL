@@ -84,7 +84,7 @@ async function add() {
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
-    <PageIntro description="Karyawan DTECH dan BMI masuk dengan username dan kata sandi DBIS. Role E-PKL mereka diambil dari jabatan di DBIS; divisi dan workshop PIC Divisi ikut dari DBIS." />
+    <PageIntro description="Karyawan DTECH dan BMI masuk dengan username dan kata sandi DBIS. Role DIIP mereka diambil dari jabatan di DBIS; divisi dan workshop PIC Divisi ikut dari DBIS." />
 
     <InlineAlert
       v-if="!dbisLogin"
@@ -122,7 +122,7 @@ async function add() {
       </BaseField>
       <BaseField
         v-slot="field"
-        label="Role di E-PKL"
+        label="Role di DIIP"
         class="md:w-64"
       >
         <SelectInput

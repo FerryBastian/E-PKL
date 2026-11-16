@@ -25,7 +25,7 @@ const inbox = useChatInboxStore();
 const sidebar = useSidebarStore();
 useChatNotifications();
 // `titleFor` menggantikan judul untuk peran tertentu (mis. lowongan untuk mahasiswa bukan bagian Pengajuan PKL instansi).
-const title = computed(() => route.meta.titleFor?.[auth.user?.role] || route.meta.title || 'E-PKL');
+const title = computed(() => route.meta.titleFor?.[auth.user?.role] || route.meta.title || 'DIIP');
 const showBack = computed(() => showsBack(route, auth.user?.role, arrivedFromPage.value));
 // Mulai 1024px daftar dan chat tampil berdampingan, jadi chat yang dibuka dari daftarnya tidak perlu kembali ke mana pun.
 const backOnNarrowOnly = computed(() => route.name === 'pesan-instansi-detail' && !arrivedFromPage.value);
@@ -130,7 +130,7 @@ const tabs = computed(() => {
              ujung kanan toolbar daftar (PageIntro), seperti toolbar tabel IBM Carbon. Halaman dengan sambutan sendiri
              (Beranda, meta.hideTitle) menyimpan judulnya hanya untuk pembaca layar. -->
         <h1
-          class="mb-4 text-2xl font-extrabold leading-tight wrap-anywhere md:text-[1.75rem]"
+          class="mb-4 text-2xl font-bold leading-tight wrap-anywhere"
           :class="{ 'sr-only': route.meta.hideTitle }"
         >
           {{ title }}

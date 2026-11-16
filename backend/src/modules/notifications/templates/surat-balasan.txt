@@ -6,7 +6,7 @@ Halo {{name}},
 
 Surat balasan resmi dengan nomor {{nomorSurat}} terlampir di email ini. Siswa menerima tautan untuk melengkapi data diri dan dokumen lewat emailnya sendiri.
 
-Pantau pengajuan dan siswa Anda di E-PKL:
+Pantau pengajuan dan siswa Anda di DIIP:
 {{url}}
 
 {{catatanMou}}

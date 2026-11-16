@@ -19,7 +19,7 @@ describe('kelola pengguna (admin)', () => {
     expect(res.body.data.passwordHash).toBeUndefined();
 
     const { row, token: link } = await tokenFromOutbox('sri@smkuji.test');
-    expect(row.subject).toBe('Akun E-PKL Anda sudah dibuat');
+    expect(row.subject).toBe('Akun DIIP Anda sudah dibuat');
     expect(row.payload.sensitive).toBe(true);
 
     expect((await api().post('/api/v1/auth/reset-password').send({ token: link, password: 'sandi-sekolah-1' })).status).toBe(200);

@@ -30,6 +30,125 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-16: Main lokal (DIIP) digabung dengan main GitHub (Beranda HRD dan Monitoring)
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** sebelum push, `origin/main` sudah maju 5 commit (Beranda HRD, Monitoring, satu PIC per penempatan), jadi digabung dulu ke `main` lokal yang berisi identitas DTECH dan nama DIIP.
+
+**Perubahan:**
+
+- `backend/src/modules/employees/employees.service.js`: memakai versi GitHub (pesan galat `PIC_CONFLICT` baru), dengan nama aplikasi di semua pesan galat login karyawan diganti ke DIIP.
+- `backend/prisma/seed-demo.js`: memakai versi GitHub (dua komentar tambahan).
+- `docs/DESIGN.md`: baris dial aplikasi internal dan portal publik tetap versi DIIP/DTECH, ditambah baris dial Beranda HRD dari GitHub; butir sidebar kecil dan kepala halaman tetap versi DIIP, butir bilah atas memakai versi GitHub (catatan Ganti akun).
+- `docs/riwayat-pengerjaan.md`: entri kedua sisi disimpan, yang terbaru di atas.
+
+**Verifikasi:** frontend `vitest run` 527 lulus, 0 gagal; `eslint src` bersih; `vite build` berhasil. `node --check` untuk dua file backend yang bentrok. Test backend `pic-unit.test.js` mencocokkan kode `PIC_CONFLICT`, bukan teks pesan.
+
+**Catatan:** GitHub membawa migration `20261114100000_satu_pic_per_penempatan` (indeks unik parsial); database lokal perlu `prisma migrate deploy`.
+
+## 2026-11-15: Identitas DTECH dan nama DIIP: warna biru-hitam, huruf website DTECH, redesain beranda publik, logo baru
+
+**Ruang lingkup:** frontend | backend | docs
+
+**Alasan:** permintaan pengguna. Aplikasi diganti ke warna paten DTECH (biru `#00AEEE` dan hitam `#0F1319`), dengan syarat tampilan produksi sama persis dengan mockup yang ditinjau di worktree `usulan/warna-dtech`. Huruf dan ukurannya disamakan dengan website DTECH Engineering karena judul lama terlalu besar. Pengguna juga meminta:
+
+- Panel "Segera ditutup" yang lebih premium, karena warna BMI di portal bertabrakan dengan arah desain.
+- Hero yang terlihat penuh tanpa digulir, beranda yang selalu dibuka dari atas, dan animasi muncul saat digulir seperti website DTECH.
+- Bagian "Siapa yang bisa mendaftar" dan "Lowongan" yang muat satu layar dan lebih rapi.
+- Nama aplikasi diganti dari E-PKL menjadi DIIP (DTECH Industrial Internship Program), dengan logo dari pemilik.
+
+**Perubahan:**
+
+- `frontend/src/assets/main.css`:
+  - Token terang dan gelap tema DTECH diganti ke biru-hitam dengan netral abu dingin.
+  - `.on-nav` mengunci tombol biru bertulisan hitam.
+  - Blok `[data-aksen]` dihapus, dan tema BMI mengunci `info` ke biru lamanya.
+  - Huruf diganti ke Inter, Space Grotesk (judul `h1` sampai `h3`), dan JetBrains Mono. Spasi kata tambahan dihapus.
+  - Ditambah kelas `.reveal` dan `.reveal-in`.
+- `frontend/package.json`, `package-lock.json`, `frontend/src/main.js`: paket huruf diganti (`@fontsource-variable/inter`, `@fontsource-variable/space-grotesk`, `@fontsource/jetbrains-mono`), menggantikan Plus Jakarta Sans dan IBM Plex Mono.
+- `frontend/index.html`, `frontend/src/lib/active-company.js`: `theme-color` `#0F1319`; judul tab "DIIP".
+- `frontend/src/lib/reveal.js` (baru), `reveal.test.js` (baru): direktif `v-reveal` (naik dan memudar masuk sekali saat terlihat). Tidak ada gerak bila pengguna meminta gerak dikurangi atau browser tidak punya `IntersectionObserver`.
+- `frontend/src/router/index.js`:
+  - Membuka atau memuat ulang `/` selalu dari atas, dan penanda bagian di alamat dibuang saat halaman pertama dibuka.
+  - Judul tab memakai "| DIIP", halaman masuk "Masuk ke DIIP".
+- `frontend/src/views/public/PublicHomeView.vue`:
+  - Hero muat satu layar.
+  - Panel Segera ditutup berupa daftar bergaris pemisah, dengan angka sisa hari dan meter kursi sebagai satu-satunya aksen.
+  - Pola kepala bagian dipakai bersama (judul dan kalimat pembuka satu kelompok) dengan ukuran yang muat satu layar 1256×590.
+  - Animasi muncul bertahap dipasang di semua bagian.
+  - Kalimat pembuka Siapa mendaftar dan Lowongan diringkas.
+  - Penyaring Lowongan dibuat satu baris dengan pencarian berikon. Jumlah hasil dan "Lihat semua lowongan" (kini tautan teks) dipindah ke baris kontrol slider.
+- `frontend/src/components/QuotaCard.vue`: kartu lowongan didesain ulang:
+  - Baris atas: perusahaan · workshop sebagai teks kecil, lalu judul divisi.
+  - Sisa hari sebagai angka besar dengan tanggal tutup.
+  - "X dari Y kursi tersedia" di bawah meter.
+  - Jurusan dan Periode di bawah garis tipis, jurusan sebagai teks dipisah koma.
+  - "Lihat detail" berupa tautan teks berpanah.
+- `frontend/src/components/QuotaCarousel.vue`: kontrol pindah ke atas kartu dengan slot `summary` dan `actions`; titik halaman dihapus.
+- `frontend/src/components/CompanyFilter.vue`, `CompanyFilter.test.js`:
+  - Pilihan perusahaan menjadi segmen ringkas (nama dan jumlah), tanpa warna perusahaan.
+  - Segmen aktif berbingkai `tautan`.
+  - Label "Perusahaan" dan kata "lowongan" hanya untuk pembaca layar.
+- `frontend/src/components/CompanyTag.vue`, `QuotaList.vue`, `views/public/QuotaDetailView.vue`, `QuotasView.vue`: atribut `data-perusahaan` dan `data-aksen` dihapus dari portal; tebal 800 menjadi 700.
+- `frontend/src/components/SeatMeter.vue`: kotak kosong di atas nav dibuat lebih samar.
+- `frontend/src/components/button-classes.js`, `views/peserta/ParticipantPeriodFilter.vue`: segmen aktif berbingkai `tautan`.
+- `frontend/src/layouts/AppLayout.vue`, `AuthLayout.vue`: ukuran judul diturunkan (24px tebal 700 di aplikasi).
+- `frontend/src/lib/public-quota.js`, `public-quota.test.js`: fungsi `dueParts` memecah sisa hari menjadi angka dan label.
+- `frontend/src/components/BrandLogo.vue`, `frontend/public/favicon.svg`:
+  - Logo DIIP digambar ulang dari logo pemilik untuk latar gelap: huruf putih dan toga `#00AEEE`.
+  - Prop `tagline` menampilkan nama panjang di kanan.
+  - Versi ringkas berupa huruf D bertoga.
+- `frontend/src/layouts/SiteLayout.vue`, `PublicLayout.vue`, `AuthLayout.vue`, `components/SidebarNav.vue`: ukuran logo baru, nama panjang di header beranda dan footer.
+- Teks "E-PKL" menjadi "DIIP" di antarmuka:
+  - `App.vue`, `SiteLayout.vue`, `PublicLayout.vue`, `AuthLayout.vue`, `AppLayout.vue`.
+  - `views/public/PublicHomeView.vue`, `QuotaDetailView.vue`.
+  - `views/instansi/InstitutionView.vue`, `StudentActivityView.vue`.
+  - `views/admin/SchoolDetailView.vue`, `JobMappingsView.vue`.
+  - `views/absensi/AttendanceRecapView.vue`.
+  - Test terkait: `PublicHomeView.test.js`, `use-chat-notifications.test.js`.
+- Backend, teks "E-PKL" menjadi "DIIP":
+  - Template email di `backend/src/modules/notifications/templates/*.txt` dan nama cadangan di `notifications.templates.js`.
+  - Pengirim email bawaan di `config/env.js` dan `.env.example`.
+  - Pesan galat login karyawan (`employees.service.js`) dan teks di `applications.service.js` dan `institutions.service.js`.
+  - Log server (`server.js`).
+  - Test yang mencocokkan teks: `employees.test.js`, `institutions.test.js`, `notification-templates.test.js`, `notifications.test.js`, `users.test.js`.
+- `docs/warna.md`: token, aturan, dan tabel kontras ditulis ulang untuk biru-hitam DTECH. Ditambah aturan 9 (segmen aktif berlatar biru wajib berbingkai `tautan`). Catatan portal netral dan `info` BMI ditambahkan.
+- `docs/DESIGN.md`: identitas DTECH dan nama DIIP, dial MOTION 2 portal publik, huruf dan skala baru, ukuran muat satu layar, panel Segera ditutup, bagian Lowongan, kartu lowongan, `CompanyFilter`, pengecualian gerak muncul saat digulir, posisi gulir beranda, dan logo DIIP.
+- `docs/multi-perusahaan.md`, `docs/instruksi-alur-pengeerjaan.md`: nama DIIP, warna DTECH, dan portal publik netral.
+
+**Verifikasi:**
+
+- Frontend: `vitest run` 454 lulus, 0 gagal. `eslint src` bersih, dan `vite build` berhasil.
+- Backend: test file yang teksnya berubah dijalankan.
+  - `users`, `employees`, `institutions`, dan `notification-templates` lulus.
+  - `notifications.test.js` gagal di 2 test (jumlah outbox dan kirim ulang). Kegagalan yang sama muncul pada kode sebelum diubah, jadi tidak terkait penggantian nama.
+  - Global setup test tidak bisa memanggil `npx` di Windows, jadi migration database test dijalankan manual dan test dijalankan dengan config tanpa global setup.
+- Kontras semua pasangan token dihitung dengan `contrast-check.py` (tabel di warna.md bagian 5).
+- Tampilan diperiksa di mockup port 5191:
+  - Ukuran bagian diukur di 1256×590, 1280×600, 1366×657, 1024×640, dan 1920×940.
+  - Di HP 375px dan 320px tidak ada geser samping.
+  - Header, halaman masuk, dan favicon dirender dengan Chrome headless.
+
+**Catatan:**
+
+- Bagian Lowongan masih lebih 8px di layar 1280×600.
+- Divisi, Alur pendaftaran, Ketentuan, dan Tanya jawab belum muat satu layar di 1256×590.
+- Data contoh di `backend/prisma/seed-demo.js` masih menyebut "Dokumen contoh E-PKL" dan "Arsip E-PKL".
+- Komentar kode dan nama paket `@e-pkl/*` sengaja tetap.
+
+## 2026-11-14: Seeder data demo kembali jalan setelah audit keamanan dan perubahan chat
+
+**Ruang lingkup:** backend
+
+**Alasan:** `SEED_DEMO_DATA=true npm run prisma:seed` gagal di database kosong. Pertama di proposal MOU ("File tidak ditemukan. Unggah ulang file."), karena sejak audit keamanan 2026-11-13 berkas proposal wajib berkategori `proposal_mou`, sedangkan seeder masih mengunggahnya sebagai `mou`. Setelah itu di chat instansi (`messages.markHandled is not a function`), karena fungsi tersebut dihapus saat chat dibuat otomatis ditangani ketika dibuka HRD.
+
+**Perubahan:**
+
+- `backend/prisma/seed-demo.js`: berkas proposal MOU demo diunggah dengan kategori `proposal_mou`; chat SMK Contoh ditandai ditangani lewat `messages.get` oleh akun HRD, sama seperti HRD membuka chat di aplikasi.
+
+**Verifikasi:** `prisma migrate deploy` lalu `npm run prisma:seed` dengan `SEED_DEMO_DATA=true` di database PostgreSQL 18 yang baru dan kosong: "Seed selesai." tanpa error.
+
 ## 2026-11-14: Monitoring: strip angka utama menjadi empat kartu berkepala berwarna
 
 **Ruang lingkup:** frontend | docs
@@ -456,6 +575,7 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 **Catatan:** tema BMI belum diperiksa secara visual; semua warna memakai token yang sudah teruji kontrasnya, tetapi tile yang disorot memakai `nav-aktif`, yang di BMI bernilai sama dengan `nav-panel`, jadi di BMI sorotannya hanya datang dari ukuran dan bingkai. Pengujian klik per tautan dilakukan lewat tes komponen, bukan diklik satu per satu di browser.
 
+## 2026-11-13: Kontak di detail peserta dipecah menjadi Email dan HP
 
 **Ruang lingkup:** frontend | docs
 

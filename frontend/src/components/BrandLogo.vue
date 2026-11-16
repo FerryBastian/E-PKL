@@ -1,10 +1,11 @@
 <script setup>
-// Logo E-PKL dari desain pemilik, digambar ulang sebagai SVG dengan tinggi huruf 192 unit.
-// Dipakai di atas latar nav, jadi huruf putih dan P memakai biru logo #009FE3. `tagline` menambah baris "Praktik | Kerja | Lapangan".
-// `compact` hanya memakai huruf E dan P dari logo yang sama, untuk ruang sempit seperti sidebar kecil.
+// Logo DIIP (DTECH Industrial Internship Program, 2026-11-15) dari desain pemilik, disederhanakan untuk latar nav gelap:
+// huruf DIIP putih setinggi 192 unit dan toga biru #00AEEE di atas "II". Ayunan oranye, pabrik, dan bintang dari logo
+// aslinya tidak ikut karena hilang di ukuran kepala halaman. `tagline` menambah nama panjang program di sebelah kanan,
+// seperti susunan logo aslinya. `compact` hanya memakai huruf D bertoga, untuk ruang sempit seperti sidebar kecil.
 defineProps({
   tagline: { type: Boolean, default: false },
-  heightClass: { type: String, default: 'h-7' },
+  heightClass: { type: String, default: 'h-8' },
   compact: { type: Boolean, default: false },
 });
 </script>
@@ -13,72 +14,45 @@ defineProps({
   <svg
     v-if="compact"
     :class="[heightClass, 'w-auto']"
-    viewBox="0 0 291 192"
+    viewBox="-8 0 184 260"
     role="img"
-    aria-label="E-PKL"
+    aria-label="DIIP"
   >
     <path
-      fill="#FFFFFF"
-      d="M0 0H128V38H38V77H102V115H38V154H128V192H0Z"
+      fill="#00AEEE"
+      d="M-6.5 22L84 0L174.5 22L84 44Z M41.5 32V50Q84 62 126.5 50V32L84 44Z M156 22H164V58H156Z"
     />
-    <g transform="translate(-123)">
-      <path
-        fill="#009FE3"
-        d="M275 192V0H356.5A57.5 57.5 0 0 1 356.5 115H339V77H356.5A19.5 19.5 0 0 0 356.5 38H313V192Z"
-      />
-      <rect
-        fill="#009FE3"
-        x="339"
-        y="154"
-        width="38"
-        height="38"
-      />
-    </g>
+    <path
+      fill="#FFFFFF"
+      fill-rule="evenodd"
+      d="M0 68H72A96 96 0 0 1 72 260H0Z M38 106H72A58 58 0 0 1 72 222H38Z"
+    />
   </svg>
   <span
     v-else
-    class="inline-flex flex-col items-start gap-2"
+    class="inline-flex items-center gap-3"
   >
     <svg
-      :class="[heightClass, 'w-auto']"
-      viewBox="0 0 761 192"
+      :class="[heightClass, 'w-auto shrink-0']"
+      viewBox="0 0 500 260"
       role="img"
-      aria-label="E-PKL"
+      aria-label="DIIP"
     >
       <path
-        fill="#FFFFFF"
-        d="M0 0H128V38H38V77H102V115H38V154H128V192H0Z"
-      />
-      <rect
-        fill="#FFFFFF"
-        x="167"
-        y="77"
-        width="70"
-        height="38"
-      />
-      <path
-        fill="#009FE3"
-        d="M275 192V0H356.5A57.5 57.5 0 0 1 356.5 115H339V77H356.5A19.5 19.5 0 0 0 356.5 38H313V192Z"
-      />
-      <rect
-        fill="#009FE3"
-        x="339"
-        y="154"
-        width="38"
-        height="38"
+        fill="#00AEEE"
+        d="M174 22L264.5 0L355 22L264.5 44Z M222 32V50Q264.5 62 307 50V32L264.5 44Z M340 22H348V58H340Z"
       />
       <path
         fill="#FFFFFF"
-        d="M455 0H493V77L559 0H606L525.5 96L607 192H561L493 115V192H455Z"
-      />
-      <path
-        fill="#FFFFFF"
-        d="M646 0H684V154H761V192H646Z"
+        fill-rule="evenodd"
+        d="M0 68H72A96 96 0 0 1 72 260H0Z M38 106H72A58 58 0 0 1 72 222H38Z
+           M207 68H245V260H207Z M284 68H322V260H284Z
+           M361 260V68H442.5A57.5 57.5 0 0 1 442.5 183H399V260Z M399 106H442.5A19.5 19.5 0 0 1 442.5 145H399Z"
       />
     </svg>
     <span
       v-if="tagline"
-      class="text-sm tracking-[0.25em] text-nav-teks"
-    >Praktik | Kerja | Lapangan</span>
+      class="border-l border-nav-lembut/40 pl-3 text-xs font-semibold leading-tight text-nav-teks max-[22rem]:hidden"
+    >DTECH Industrial<br>Internship Program</span>
   </span>
 </template>

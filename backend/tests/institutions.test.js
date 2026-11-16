@@ -120,7 +120,7 @@ describe('identitas instansi akun pemohon', () => {
     expect((await prisma.user.findUnique({ where: { id: user.id } })).schoolId).toBe(school.id);
     const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: 'hrd@uji.test' } });
     expect(mail.subject).toBe('Instansi baru tercatat: SMK Harapan Baru');
-    expect(mail.body).toContain('mendaftarkan instansi berikut di E-PKL sebagai perwakilan instansi');
+    expect(mail.body).toContain('mendaftarkan instansi berikut di DIIP sebagai perwakilan instansi');
     // Aturan MOU lama ("baru bisa diterima setelah MOU aktif") tidak lagi tertulis.
     expect(mail.body).toContain('Siswanya tetap bisa mendaftar dan diterima');
     expect(mail.body).toContain(`/sekolah/${school.id}`);

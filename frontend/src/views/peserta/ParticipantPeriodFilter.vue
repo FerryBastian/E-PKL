@@ -72,7 +72,7 @@ const rangeText = computed(() => (props.range ? formatPeriod(props.range.start, 
           :key="k.value"
           type="button"
           class="flex min-h-11 flex-col items-center justify-center rounded-lg px-2 py-1 text-sm font-semibold leading-tight transition-colors duration-150"
-          :class="kind === k.value ? 'bg-primer text-di-primer shadow-sm' : 'text-teks-lembut hover:bg-permukaan hover:text-teks'"
+          :class="kind === k.value ? 'bg-primer text-di-primer shadow-sm ring-1 ring-inset ring-tautan' : 'text-teks-lembut hover:bg-permukaan hover:text-teks'"
           :aria-pressed="kind === k.value ? 'true' : 'false'"
           @click="chooseKind(k.value)"
         >

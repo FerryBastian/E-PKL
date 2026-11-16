@@ -15,3 +15,12 @@ export function dueLabel(date, today) {
 }
 
 export const placeLabel = (quota) => [quota.division.name, quota.workshop?.name].filter(Boolean).join(', ');
+
+// Sisa hari sebagai angka besar dan label kecil di bawahnya (panel Segera ditutup dan kartu lowongan, 2026-11-15), dengan
+// aturan yang sama seperti dueLabel.
+export function dueParts(date, today) {
+  const n = daysLeft(date, today);
+  if (n <= 0) return { value: 'Hari ini', label: 'ditutup' };
+  if (n === 1) return { value: 'Besok', label: 'ditutup' };
+  return { value: n, label: 'hari lagi' };
+}

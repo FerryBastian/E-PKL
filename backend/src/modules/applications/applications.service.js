@@ -119,8 +119,8 @@ export async function createInTransaction({ quota, school, source, user, contact
     const periode = `${formatDate(quota.periodeMulai)} sampai ${formatDate(quota.periodeSelesai)}`;
     const daftar = application.students.map((s) => `- ${s.nama} (${s.noRegistrasiPeserta})`).join('\n');
     const pantau = mandiri
-      ? `Pantau status lamaran Anda di menu Lamaran saya setelah masuk ke E-PKL:\n${env.appBaseUrl}/lamaran-saya`
-      : `Pantau status setiap siswa di menu Pengajuan PKL setelah masuk ke E-PKL:\n${env.appBaseUrl}/pendaftaran/${application.id}\n\nSetiap siswa juga menerima tautan cek status di emailnya masing-masing.`;
+      ? `Pantau status lamaran Anda di menu Lamaran saya setelah masuk ke DIIP:\n${env.appBaseUrl}/lamaran-saya`
+      : `Pantau status setiap siswa di menu Pengajuan PKL setelah masuk ke DIIP:\n${env.appBaseUrl}/pendaftaran/${application.id}\n\nSetiap siswa juga menerima tautan cek status di emailnya masing-masing.`;
     await notifications.enqueue(tx, {
       recipient: contact.email,
       template: mandiri ? 'bukti-lamaran' : 'bukti-pendaftaran',

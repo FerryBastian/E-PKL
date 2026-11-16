@@ -1,8 +1,8 @@
-Subjek: Akun E-PKL Anda sudah dibuat
+Subjek: Akun DIIP Anda sudah dibuat
 
 Halo {{name}},
 
-Administrator E-PKL telah membuatkan akun untuk Anda dengan email ini. Buka tautan berikut untuk membuat kata sandi, lalu masuk ke E-PKL:
+Administrator DIIP telah membuatkan akun untuk Anda dengan email ini. Buka tautan berikut untuk membuat kata sandi, lalu masuk ke DIIP:
 
 {{resetUrl}}
 

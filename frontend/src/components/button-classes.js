@@ -29,7 +29,8 @@ export const segmentedGroup = 'relative flex max-w-full gap-1 overflow-x-auto ro
 export const segmentedItem = (active, { dense = false } = {}) => [
   'inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-colors duration-150',
   dense ? 'px-3' : 'px-4',
-  active ? 'bg-primer text-di-primer shadow-sm' : 'text-teks-lembut hover:bg-permukaan hover:text-teks',
+  // Bingkai `tautan`: isi biru merek di atas abu hanya 2.2:1, bingkainya 4.61:1 sebagai penanda pilihan aktif (warna.md).
+  active ? 'bg-primer text-di-primer shadow-sm ring-1 ring-inset ring-tautan' : 'text-teks-lembut hover:bg-permukaan hover:text-teks',
 ].join(' ');
 // `chip`: saringan (status beserta jumlahnya, status percakapan). Setiap pilihan berbingkai; yang aktif berlatar warna
 // merek tipis dengan bingkai `tautan`, lebih ringan dari segmented supaya tidak bersaing dengan tab di atasnya.

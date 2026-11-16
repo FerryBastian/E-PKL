@@ -59,10 +59,10 @@ export function render(name, data = {}, { company = null } = {}) {
   if (!firstLine.startsWith('Subjek:')) throw new Error(`Template ${name} must start with "Subjek:"`);
   const subject = fill(firstLine.slice('Subjek:'.length).trim(), data, name);
   let text = fill(rest.join('\n'), data, name).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  if (!INTERNAL.has(name)) text = `${text}\n\nSalam,\nHRD ${company?.nama ?? 'E-PKL'}`;
+  if (!INTERNAL.has(name)) text = `${text}\n\nSalam,\nHRD ${company?.nama ?? 'DIIP'}`;
   const content = text.split(/\n{2,}/).map(paragraphHtml).join('\n    ');
   const html = read('_layout.html')
-    .replace('{{brand}}', escapeHtml(company?.nama ?? 'E-PKL'))
+    .replace('{{brand}}', escapeHtml(company?.nama ?? 'DIIP'))
     .replace('{{subject}}', escapeHtml(subject))
     .replace('{{content}}', content);
   return { subject, text, html };

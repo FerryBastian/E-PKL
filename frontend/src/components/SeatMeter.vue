@@ -11,7 +11,9 @@ const props = defineProps({
 const segmented = computed(() => props.jumlah <= 12);
 const taken = computed(() => Math.max(0, props.jumlah - props.sisa));
 const filled = props.onNav ? 'bg-aksen-nav' : 'bg-tautan';
-const empty = props.onNav ? 'ring-1 ring-inset ring-nav-lembut' : 'ring-1 ring-inset ring-garis-kuat';
+// Di atas nav kursi kosong berupa jalur redup, bukan garis tepi, supaya meter tetap tenang di panel gelap.
+const empty = props.onNav ? 'bg-nav-lembut/25' : 'ring-1 ring-inset ring-garis-kuat';
+const height = props.onNav ? 'h-1.5' : 'h-2';
 </script>
 
 <template>
@@ -23,14 +25,14 @@ const empty = props.onNav ? 'ring-1 ring-inset ring-nav-lembut' : 'ring-1 ring-i
       <span
         v-for="i in jumlah"
         :key="i"
-        class="h-2 flex-1 rounded-sm"
-        :class="i <= taken ? filled : empty"
+        class="flex-1 rounded-sm"
+        :class="[height, i <= taken ? filled : empty]"
       />
     </template>
     <span
       v-else
-      class="relative h-2 flex-1 overflow-hidden rounded-sm"
-      :class="empty"
+      class="relative flex-1 overflow-hidden rounded-sm"
+      :class="[height, empty]"
     >
       <span
         class="absolute inset-y-0 left-0"

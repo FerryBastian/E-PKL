@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router';
+import { START_LOCATION, createRouter, createWebHistory } from 'vue-router';
 import { recordArrival } from '../lib/back-navigation';
 import { homeRouteName } from '../lib/home-route';
 import { useAuthStore } from '../stores/auth';
@@ -24,7 +24,7 @@ const routes = [
   { path: `/${companyParam}`, redirect: { name: 'beranda-publik' } },
   { path: `/${companyParam}/lowongan`, redirect: (to) => ({ name: 'kuota', query: { perusahaan: to.params.perusahaan } }) },
   { path: `/${companyParam}/lowongan/:id(\\d+)`, redirect: (to) => ({ name: 'lowongan-detail', params: { id: to.params.id }, query: to.query, hash: to.hash }) },
-  { path: '/masuk', name: 'masuk', component: LoginView, meta: { layout: 'auth', guestOnly: true, title: 'Masuk ke E-PKL' } },
+  { path: '/masuk', name: 'masuk', component: LoginView, meta: { layout: 'auth', guestOnly: true, title: 'Masuk ke DIIP' } },
   {
     path: '/lupa-kata-sandi',
     name: 'lupa-kata-sandi',
@@ -440,6 +440,9 @@ const router = createRouter({
   history: createWebHistory(),
   routes,
   scrollBehavior(to, from, savedPosition) {
+    // Beranda publik yang baru dibuka atau dimuat ulang selalu mulai dari paling atas, tanpa memulihkan posisi gulir terakhir
+    // (permintaan pengguna 2026-11-15). Pindah bagian dari dalam halaman tetap menggulir ke bagiannya.
+    if (from === START_LOCATION && to.name === 'beranda-publik') return { top: 0 };
     if (savedPosition) return savedPosition;
     if (to.hash) {
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -459,7 +462,9 @@ const siswaRoutes = {
   kuota: 'lowongan-siswa', 'lowongan-detail': 'lowongan-siswa-detail', absensi: 'monitoring-siswa', 'absensi-detail': 'monitoring-siswa-detail',
 };
 
-router.beforeEach(async (to) => {
+router.beforeEach(async (to, from) => {
+  // Alamat seperti /#divisi dari klik menu sebelumnya tidak membuat beranda publik terbuka di tengah saat dimuat ulang.
+  if (from === START_LOCATION && to.name === 'beranda-publik' && to.hash) return { ...to, hash: '', replace: true };
   const auth = useAuthStore();
   await auth.init();
   // Pemohon yang sudah masuk melihat lowongan di dalam aplikasi, bukan di halaman publik tanpa sidebar.
@@ -511,7 +516,7 @@ router.beforeResolve(() => {
 router.afterEach((to, from, failure) => {
   if (!failure) recordArrival(to, from);
   const title = to.meta.titleFor?.[useAuthStore().user?.role] ?? to.meta.title;
-  document.title = title ? `${title} | E-PKL` : 'E-PKL';
+  document.title = title ? `${title} | DIIP` : 'DIIP';
 });
 
 export default router;

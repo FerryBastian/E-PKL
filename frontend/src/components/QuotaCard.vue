@@ -1,12 +1,12 @@
 <script setup>
 import { computed } from 'vue';
+import ArrowRight from '@carbon/icons/es/arrow--right/16';
 import { formatDate, formatPeriod } from '../lib/format';
-import { closingSoon, dueLabel } from '../lib/public-quota';
+import { closingSoon, dueParts } from '../lib/public-quota';
 import { audienceLabels } from '../lib/status';
 import { useAuthStore } from '../stores/auth';
+import AppIcon from './AppIcon';
 import BaseButton from './BaseButton.vue';
-import CompanyTag from './CompanyTag.vue';
-import { buttonClasses } from './button-classes';
 import SeatMeter from './SeatMeter.vue';
 
 // Satu lowongan di beranda publik. Hanya field aman dari GET /public/quotas.
@@ -17,6 +17,7 @@ const props = defineProps({
 // Akun instansi yang sudah masuk mendaftar lewat dialog di halaman pemakai kartu ini.
 defineEmits(['apply']);
 const soon = computed(() => closingSoon(props.quota.batasPendaftaran));
+const due = computed(() => dueParts(props.quota.batasPendaftaran));
 // Instansi mendaftarkan siswanya dan mahasiswa melamar sendiri (2026-11-11); pengunjung membuka detail lowongan yang berisi
 // ajakan masuk.
 const auth = useAuthStore();
@@ -30,58 +31,65 @@ const detailRoute = computed(() => (isInstitution.value
 </script>
 
 <template>
-  <!-- Aksen perusahaan pemilik lowongan (data-aksen, 2026-11-11): bingkai bernuansa warna merek, tombol utama, meter
-       kursi, dan tautan judul memakai warna DTECH atau BMI; latar kartu tetap netral halaman. -->
+  <!-- Redesain 2026-11-15, sebahasa dengan panel Segera ditutup di hero: perusahaan dan workshop sebagai teks kecil di atas
+       judul divisi, sisa hari sebagai angka besar di kanan (hitam bila tinggal 7 hari atau kurang, abu bila masih lama),
+       rincian dipisah garis tipis, dan Lihat detail berupa tautan teks. Warna portal sama untuk semua perusahaan. -->
   <article
     :id="`lowongan-${quota.id}`"
     :aria-labelledby="`judul-lowongan-${quota.id}`"
-    :data-aksen="quota.company?.kode"
-    class="flex flex-col rounded-lg border border-tautan/30 bg-permukaan transition-colors duration-150 hover:border-tautan/70"
+    class="flex flex-col rounded-lg border border-garis bg-permukaan transition-colors duration-150 hover:border-tautan"
   >
-    <div class="flex flex-col gap-4 p-5 md:p-6">
-      <CompanyTag
-        :company="quota.company"
-        class="-mb-2 self-start"
-      />
-      <h3
-        :id="`judul-lowongan-${quota.id}`"
-        class="text-xl font-semibold leading-snug"
-      >
-        <RouterLink
-          :to="detailRoute"
-          class="hover:text-tautan hover:underline hover:underline-offset-2"
+    <div class="flex flex-1 flex-col gap-3 p-5">
+      <div class="flex items-start justify-between gap-4">
+        <div class="min-w-0">
+          <p class="truncate text-xs font-semibold text-teks-samar">
+            <template v-if="quota.company">
+              {{ quota.company.namaSingkat }} ·
+            </template>{{ quota.workshop?.name ?? 'Workshop ditentukan saat penempatan' }}
+          </p>
+          <h3
+            :id="`judul-lowongan-${quota.id}`"
+            class="mt-1 text-xl font-semibold leading-snug"
+          >
+            <RouterLink
+              :to="detailRoute"
+              class="hover:text-tautan"
+            >
+              {{ quota.division.name }}
+            </RouterLink>
+          </h3>
+        </div>
+        <p
+          class="shrink-0 text-right"
+          :class="soon ? 'text-teks' : 'text-teks-lembut'"
         >
-          {{ quota.division.name }}
-        </RouterLink>
-        <span class="block text-base font-normal text-teks-lembut">{{ quota.workshop?.name ?? 'Workshop ditentukan saat penempatan' }}</span>
-      </h3>
+          <span class="block font-display text-2xl font-bold leading-none tabular-nums">{{ due.value }}</span>
+          <span class="mt-1 block text-xs">{{ due.label }}</span>
+          <span class="block text-xs tabular-nums text-teks-samar">tutup {{ formatDate(quota.batasPendaftaran) }}</span>
+        </p>
+      </div>
       <p
         v-if="description"
-        class="-mt-2 line-clamp-2 text-sm text-teks-lembut"
+        class="-mt-1 line-clamp-2 text-sm text-teks-lembut"
       >
         {{ description }}
       </p>
-      <div class="flex flex-col gap-2">
-        <p class="flex justify-between text-sm text-teks-lembut">
-          <span>Kursi tersedia</span>
-          <span class="tabular-nums"><b class="font-semibold text-teks">{{ quota.sisa }}</b> dari {{ quota.jumlah }}</span>
-        </p>
+      <div>
         <SeatMeter
           :sisa="quota.sisa"
           :jumlah="quota.jumlah"
         />
+        <p class="mt-1.5 text-sm tabular-nums text-teks-lembut">
+          <b class="font-semibold text-teks">{{ quota.sisa }}</b> dari {{ quota.jumlah }} kursi tersedia
+        </p>
       </div>
-      <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-sm">
+      <!-- Tanggal tutup ada di bawah sisa hari, jadi rincian cukup jurusan dan periode. Jurusan ditulis sebagai teks supaya
+           kartu tidak memanjang karena chip yang patah baris. -->
+      <dl class="mt-auto grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 border-t border-garis pt-3 text-sm">
         <dt class="text-teks-lembut">
           Jurusan
         </dt>
-        <dd class="flex flex-wrap gap-1.5">
-          <span
-            v-for="m in quota.majors"
-            :key="m.id"
-            class="rounded-sm bg-permukaan-2 px-2 py-0.5 font-medium text-teks-lembut"
-          >{{ m.name }}</span>
-        </dd>
+        <dd>{{ quota.majors.map((m) => m.name).join(', ') }}</dd>
         <template v-if="quota.sasaran && quota.sasaran !== 'semua'">
           <dt class="text-teks-lembut">
             Untuk
@@ -94,19 +102,9 @@ const detailRoute = computed(() => (isInstitution.value
         <dd class="tabular-nums">
           {{ formatPeriod(quota.periodeMulai, quota.periodeSelesai) }}
         </dd>
-        <dt class="text-teks-lembut">
-          Daftar sampai
-        </dt>
-        <dd class="flex flex-wrap items-center gap-2 tabular-nums">
-          {{ formatDate(quota.batasPendaftaran) }}
-          <span
-            class="rounded-sm px-2 py-0.5 text-xs font-medium"
-            :class="soon ? 'bg-warn-latar text-warn' : 'bg-info-latar text-info'"
-          >{{ dueLabel(quota.batasPendaftaran) }}</span>
-        </dd>
       </dl>
     </div>
-    <div class="mt-auto flex flex-wrap gap-2 border-t border-garis px-5 py-4 md:px-6">
+    <div class="flex flex-wrap items-center gap-3 border-t border-garis px-5 py-1">
       <BaseButton
         v-if="showApply"
         class="max-md:flex-1"
@@ -116,9 +114,11 @@ const detailRoute = computed(() => (isInstitution.value
       </BaseButton>
       <RouterLink
         :to="detailRoute"
-        :class="[buttonClasses(showApply ? 'secondary' : 'primary'), 'max-md:flex-1']"
+        class="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-tautan hover:underline hover:underline-offset-4"
+        :class="showApply ? 'ml-auto' : ''"
       >
         Lihat detail
+        <AppIcon :icon="ArrowRight" />
       </RouterLink>
     </div>
   </article>
