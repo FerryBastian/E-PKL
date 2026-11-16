@@ -23,10 +23,10 @@ import { vReveal } from '../../lib/reveal';
 import { useCompanyStore } from '../../stores/company';
 import { documents, workHours } from '../../lib/ketentuan-pkl';
 
-// Beranda publik (DESIGN.md bagian 5): siapa yang mendaftar, lowongan yang dibuka, divisi dan kegiatannya, alur, dan
+// Beranda publik (DESIGN.md bagian 5): siapa yang mendaftar, program PKL yang dibuka, divisi dan kegiatannya, alur, dan
 // ketentuan PKL. Semua isi berasal dari API publik atau dokumen workflow; tidak ada angka atau kegiatan karangan.
-// Satu beranda untuk semua perusahaan (docs/multi-perusahaan.md): lowongan DTECH dan BMI tampil bersama dengan penanda
-// perusahaannya. Nama lengkap dan alamat perusahaan hanya ada di detail lowongan.
+// Satu beranda untuk semua perusahaan (docs/multi-perusahaan.md): program PKL DTECH dan BMI tampil bersama dengan penanda
+// perusahaannya. Nama lengkap dan alamat perusahaan hanya ada di detail program PKL.
 const company = useCompanyStore();
 const companyNames = computed(() => {
   const names = company.companies.items.map((c) => c.namaSingkat);
@@ -34,14 +34,14 @@ const companyNames = computed(() => {
 });
 const quotas = ref({ state: 'loading', items: [] });
 const activeTab = ref(0);
-// Khusus HP: panel siapa mendaftar ditampilkan satu per satu, dan filter lowongan dilipat supaya kartunya cepat terlihat.
+// Khusus HP: panel siapa mendaftar ditampilkan satu per satu, dan filter program PKL dilipat supaya kartunya cepat terlihat.
 const audience = ref('instansi');
 const audiences = [
   { value: 'instansi', label: 'Sekolah atau kampus' },
   { value: 'siswa', label: 'Siswa atau mahasiswa' },
 ];
 const filterOpen = ref(false);
-// Slider hanya untuk layar lebar. Di HP lowongan tampil sebagai daftar, supaya bisa dibandingkan tanpa digeser satu per satu.
+// Slider hanya untuk layar lebar. Di HP program PKL tampil sebagai daftar, supaya bisa dibandingkan tanpa digeser satu per satu.
 const PHONE_QUOTAS = 3;
 const phoneQuery = window.matchMedia?.('(width < 48rem)');
 const isPhone = ref(Boolean(phoneQuery?.matches));
@@ -65,7 +65,7 @@ async function loadDivisions() {
   try {
     const items = await listPublicDivisions();
     divisions.value = { state: 'ready', items };
-    // Buka lebih dulu divisi yang sedang punya lowongan.
+    // Buka lebih dulu divisi yang sedang punya program PKL.
     activeTab.value = Math.max(0, items.findIndex((d) => d.kuotaDibuka > 0));
   } catch {
     divisions.value = { state: 'error', items: [] };
@@ -92,7 +92,7 @@ const nearest = computed(() => quotas.value.items.slice(0, 3));
 // Divisi disaring per perusahaan dan nama, karena nama divisi bisa sama di dua perusahaan.
 const filters = ref({ company: '', division: '', major: '', search: '' });
 const divisionKey = (q) => `${q.company?.kode ?? ''}:${q.division.name}`;
-// Pilihan perusahaan: semua perusahaan aktif, termasuk yang belum punya lowongan, dengan jumlah lowongannya di beranda ini.
+// Pilihan perusahaan: semua perusahaan aktif, termasuk yang belum punya program PKL, dengan jumlah program PKL-nya di beranda ini.
 const companyChoices = computed(() => company.companies.items.map((c) => ({
   kode: c.kode, namaSingkat: c.namaSingkat, count: quotas.value.items.filter((q) => q.company?.kode === c.kode).length,
 })));
@@ -122,8 +122,8 @@ const shown = computed(() => {
     && (!text || [placeLabel(q), ...q.majors.map((m) => m.name)].join(' ').toLowerCase().includes(text)));
 });
 const resultText = computed(() => (filtered.value
-  ? `${shown.value.length} dari ${quotas.value.items.length} lowongan cocok dengan filter.`
-  : `${quotas.value.items.length} lowongan dibuka, diurutkan dari batas pendaftaran terdekat.`));
+  ? `${shown.value.length} dari ${quotas.value.items.length} program PKL cocok dengan filter.`
+  : `${quotas.value.items.length} program PKL dibuka, diurutkan dari batas pendaftaran terdekat.`));
 const allQuotasRoute = computed(() => ({ name: 'kuota', query: filters.value.company ? { perusahaan: filters.value.company } : {} }));
 const textLink = 'inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-tautan hover:underline hover:underline-offset-4';
 const divisionDescription = (name, kode) => divisions.value.items.find((d) => d.name === name && (!kode || d.company?.kode === kode))?.deskripsi ?? null;
@@ -131,7 +131,7 @@ const divisionDescription = (name, kode) => divisions.value.items.find((d) => d.
 const listedQuotas = computed(() => (showAllQuotas.value ? shown.value : shown.value.slice(0, PHONE_QUOTAS)));
 const hiddenQuotas = computed(() => shown.value.length - listedQuotas.value.length);
 watch(filters, () => { showAllQuotas.value = false; }, { deep: true });
-// Tombolnya hilang sesudah ditekan, jadi fokus pindah ke lowongan pertama yang baru tampil.
+// Tombolnya hilang sesudah ditekan, jadi fokus pindah ke program PKL pertama yang baru tampil.
 async function showMoreQuotas() {
   showAllQuotas.value = true;
   await nextTick();
@@ -212,10 +212,10 @@ const steps = [
   { who: 'Siswa', title: 'PKL berjalan', text: 'Absensi dan izin dicatat di DBIS mulai tanggal masuk.' },
 ];
 const faqs = [
-  { q: 'Bisakah saya mendaftar sendiri?', a: 'Mahasiswa aktif bisa: masuk dengan akun Google, isi profil dengan CV dan KTM, lalu lamar lowongan yang terbuka untuk mahasiswa dengan surat pengantar dari kampus. Siswa SMK/SMA didaftarkan oleh sekolahnya. Pilih lowongan yang cocok, lalu minta guru pembimbing atau BKK mendaftarkan Anda.' },
+  { q: 'Bisakah saya mendaftar sendiri?', a: 'Mahasiswa aktif bisa: masuk dengan akun Google, isi profil dengan CV dan KTM, lalu lamar program PKL yang terbuka untuk mahasiswa dengan surat pengantar dari kampus. Siswa SMK/SMA didaftarkan oleh sekolahnya. Pilih program PKL yang cocok, lalu minta guru pembimbing atau BKK mendaftarkan Anda.' },
   { q: 'Bagaimana sekolah atau kampus mulai mendaftar?', a: 'Masuk dengan akun Google, lalu isi data sekolah atau kampus sekali. Akun langsung bisa dipakai tanpa menunggu persetujuan HRD, dan beberapa guru dari sekolah yang sama boleh memakai akunnya masing-masing.' },
   { q: 'Sekolah atau kampus saya belum punya MOU. Apakah tetap bisa mendaftar?', a: 'Bisa. MOU adalah perjanjian kerja sama antara sekolah atau kampus dan perusahaan. Pendaftaran tetap diterima dan siswa tetap bisa diterima. MOU dilengkapi setelah siswa bergabung; HRD menghubungi sekolah atau kampus untuk menyelesaikannya.' },
-  { q: 'Berapa lama periode PKL?', a: 'Berbeda per lowongan. Tanggal mulai dan selesai tertulis di setiap lowongan, dan periode pasti setiap peserta tertulis di surat balasan.' },
+  { q: 'Berapa lama periode PKL?', a: 'Berbeda per program PKL. Tanggal mulai dan selesai tertulis di setiap program PKL, dan periode pasti setiap peserta tertulis di surat balasan.' },
   { q: 'Bagaimana cara melihat status pendaftaran?', a: 'Siswa yang didaftarkan sekolah menerima email berisi tautan cek status, dan sekolah atau kampus memantau semua siswanya di menu Pengajuan PKL. Mahasiswa yang melamar sendiri memantau lamarannya di menu Lamaran saya.' },
   { q: 'Interview dilakukan di mana?', a: 'Lewat Zoom. Tanggal, jam, dan tautannya dikirim ke email siswa atau mahasiswa.' },
   { q: 'Bolehkah rekening memakai dompet digital?', a: 'Tidak. Gunakan rekening bank atas nama sendiri atau orang tua.' },
@@ -257,9 +257,9 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           v-reveal="2"
           class="mt-4 max-w-xl text-lg leading-relaxed text-nav-lembut max-md:mt-3 max-md:text-base"
         >
-          Untuk siswa SMK/SMA dan mahasiswa. <strong class="font-semibold text-white">Siswa didaftarkan oleh sekolahnya, mahasiswa bisa melamar sendiri.</strong><span class="max-md:hidden"> Setiap lowongan menyebut perusahaannya, dan pendaftaran masuk ke HRD perusahaan itu.</span>
+          Untuk siswa SMK/SMA dan mahasiswa. <strong class="font-semibold text-white">Siswa didaftarkan oleh sekolahnya, mahasiswa bisa mendaftar sendiri.</strong><span class="max-md:hidden"> Setiap program PKL menyebut perusahaannya, dan pendaftaran masuk ke HRD perusahaan itu.</span>
         </p>
-        <!-- Di HP dua angka ini menggantikan kalimat ringkasan di bawahnya, supaya layar pertama langsung menjawab: ada lowongan atau tidak. -->
+        <!-- Di HP dua angka ini menggantikan kalimat ringkasan di bawahnya, supaya layar pertama langsung menjawab: ada program PKL atau tidak. -->
         <dl
           v-if="quotas.state === 'ready' && quotas.items.length"
           v-reveal="3"
@@ -270,7 +270,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
               {{ formatNumber(quotas.items.length) }}
             </dd>
             <dt class="text-sm text-nav-lembut">
-              lowongan dibuka
+              program PKL dibuka
             </dt>
           </div>
           <div class="rounded-md bg-nav-panel px-3 py-2.5">
@@ -278,7 +278,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
               {{ formatNumber(seatsLeft) }}
             </dd>
             <dt class="text-sm text-nav-lembut">
-              kursi tersisa
+              Kuota tersisa
             </dt>
           </div>
         </dl>
@@ -289,18 +289,18 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           aria-live="polite"
         >
           <template v-if="quotas.state === 'loading'">
-            Memuat lowongan yang dibuka…
+            Memuat program PKL yang dibuka…
           </template>
           <template v-else-if="quotas.state === 'error'">
-            Daftar lowongan tidak dapat dimuat saat ini.
+            Daftar program PKL tidak dapat dimuat saat ini.
           </template>
           <template v-else-if="!quotas.items.length">
-            Saat ini belum ada lowongan yang dibuka. Lowongan baru tampil di halaman ini begitu HRD membukanya.
+            Saat ini belum ada program PKL yang dibuka. Program PKL baru tampil di halaman ini begitu HRD membukanya.
           </template>
           <template v-else>
-            Saat ini <strong class="font-semibold text-white tabular-nums">{{ formatNumber(quotas.items.length) }} lowongan</strong> dibuka dengan
-            <strong class="font-semibold text-white tabular-nums">{{ formatNumber(seatsLeft) }} kursi</strong> tersisa.
-            Pendaftaran terdekat ditutup <strong class="font-semibold text-white">{{ formatDateLong(quotas.items[0].batasPendaftaran) }}</strong>.
+            Saat ini tersedia <strong class="font-semibold text-white tabular-nums">{{ formatNumber(quotas.items.length) }} program PKL</strong> dengan total
+            <strong class="font-semibold text-white tabular-nums">{{ formatNumber(seatsLeft) }} kuota peserta</strong> yang masih terbuka.
+            Periode pendaftaran terdekat akan ditutup pada <strong class="font-semibold text-white">{{ formatDateLong(quotas.items[0].batasPendaftaran) }}</strong>.
           </template>
         </p>
         <div
@@ -311,7 +311,9 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
             :to="{ name: 'beranda-publik', hash: '#lowongan' }"
             class="inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover max-md:justify-center max-md:px-3"
           >
-            Lihat lowongan
+            <!-- Di HP tombol berbagi baris dengan Cara mendaftar (175px), jadi labelnya dipendekkan supaya tetap satu baris. -->
+            <span class="md:hidden">Lihat program PKL</span>
+            <span class="max-md:hidden">Lihat program PKL yang tersedia</span>
           </RouterLink>
           <RouterLink
             :to="{ name: 'beranda-publik', hash: '#alur' }"
@@ -322,11 +324,11 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
         </div>
       </div>
 
-      <!-- Tidak tampil di HP (2026-11-12): bagian Lowongan tepat di bawah hero sudah menampilkan lowongan terdekat yang
+      <!-- Tidak tampil di HP (2026-11-12): bagian Program PKL tepat di bawah hero sudah menampilkan program PKL terdekat yang
            sama, jadi hero cukup judul, dua angka, dan dua tombol. -->
       <!-- Redesain 2026-11-15 (permintaan pengguna, lebih premium dan profesional): satu daftar bergaris pemisah tipis,
            bukan kartu di dalam kartu. Perusahaan ditulis sebagai teks netral, sisa hari menjadi angka besar di kanan
-           (putih bila tinggal 7 hari atau kurang, abu bila masih lama), dan satu-satunya warna aksen adalah meter kursi. -->
+           (putih bila tinggal 7 hari atau kurang, abu bila masih lama), dan satu-satunya warna aksen adalah meter Kuota. -->
       <aside
         v-reveal="4"
         class="rounded-lg border border-nav-lembut/20 bg-nav-panel max-md:hidden"
@@ -372,7 +374,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
                   :jumlah="q.jumlah"
                   on-nav
                 />
-                <span class="text-sm tabular-nums text-nav-lembut">Sisa {{ q.sisa }} dari {{ q.jumlah }} kursi · mulai {{ formatDate(q.periodeMulai) }}</span>
+                <span class="text-sm tabular-nums text-nav-lembut">Sisa {{ q.sisa }} dari {{ q.jumlah }} Kuota · mulai {{ formatDate(q.periodeMulai) }}</span>
               </span>
             </RouterLink>
           </li>
@@ -381,13 +383,13 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           v-else
           class="border-t border-nav-lembut/15 px-6 py-5 text-sm text-nav-lembut"
         >
-          {{ quotas.state === 'loading' ? 'Memuat lowongan yang segera ditutup…' : 'Belum ada lowongan yang dibuka.' }}
+          {{ quotas.state === 'loading' ? 'Memuat program PKL yang segera ditutup…' : 'Belum ada program PKL yang dibuka.' }}
         </p>
         <p
           v-if="nearest.length"
           class="border-t border-nav-lembut/15 px-6 py-2.5 text-xs text-nav-lembut"
         >
-          Kotak berwarna berarti kursi sudah terisi.
+          Kotak berwarna berarti Kuota sudah terisi.
         </p>
       </aside>
     </div>
@@ -477,7 +479,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
             Siswa atau mahasiswa
           </h3>
           <ul class="grid list-disc gap-1.5 pl-5">
-            <li><span class="font-semibold">Siswa SMK/SMA:</span> pilih lowongan yang cocok, lalu kirim tautannya ke guru pembimbing atau BKK di sekolah.<span class="max-md:hidden"> Tautan cek status dan form data diri dikirim ke email Anda.</span></li>
+            <li><span class="font-semibold">Siswa SMK/SMA:</span> pilih program PKL yang cocok, lalu kirim tautannya ke guru pembimbing atau BKK di sekolah.<span class="max-md:hidden"> Tautan cek status dan form data diri dikirim ke email Anda.</span></li>
             <li><span class="font-semibold">Mahasiswa aktif:</span> masuk dengan akun Google, isi profil dengan CV dan KTM, lalu lamar langsung dengan surat pengantar dari kampus.</li>
           </ul>
           <div class="mt-auto flex flex-wrap gap-3 pt-1">
@@ -491,7 +493,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
               :to="{ name: 'beranda-publik', hash: '#lowongan' }"
               :class="buttonClasses('text')"
             >
-              Lihat lowongan
+              Lihat program PKL yang tersedia
             </RouterLink>
           </div>
         </div>
@@ -515,13 +517,13 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           v-reveal="1"
           :class="sectionHead"
         >
-          Lowongan PKL yang dibuka
+          Program PKL yang dibuka
         </h2>
         <p
           v-reveal="2"
           :class="sectionIntro"
         >
-          Pendaftar boleh lebih banyak dari jumlah kursi, karena HRD memilih lewat seleksi dan interview.
+          Pendaftar boleh lebih banyak dari jumlah Kuota, karena HRD memilih lewat seleksi dan interview.
         </p>
       </div>
 
@@ -609,8 +611,8 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
       </div>
 
       <!-- Ringkasan hasil. Di layar lebar dengan hasil, ringkasan dan tautannya pindah ke baris kontrol slider (slot
-           QuotaCarousel), jadi baris ini hanya untuk HP dan saat filter tidak menyisakan lowongan. Tautan teks, bukan
-           tombol biru: tombol utama beranda cukup satu (Lihat lowongan di hero); panah menandai pindah halaman. -->
+           QuotaCarousel), jadi baris ini hanya untuk HP dan saat filter tidak menyisakan program PKL. Tautan teks, bukan
+           tombol biru: tombol utama beranda cukup satu (Lihat program PKL di hero); panah menandai pindah halaman. -->
       <div
         v-if="quotas.state === 'ready' && quotas.items.length && (isPhone || !shown.length)"
         class="mt-3 flex flex-wrap items-center justify-between gap-x-3"
@@ -625,7 +627,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           :to="allQuotasRoute"
           :class="[textLink, 'max-md:hidden']"
         >
-          Lihat semua lowongan
+          Lihat semua program PKL
           <AppIcon :icon="ArrowRight" />
         </RouterLink>
       </div>
@@ -644,14 +646,14 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
             class="mt-3"
             @click="showMoreQuotas"
           >
-            Tampilkan {{ hiddenQuotas }} lowongan lainnya
+            Tampilkan {{ hiddenQuotas }} program PKL lainnya
           </BaseButton>
           <RouterLink
             v-else
             :to="allQuotasRoute"
             :class="[buttonClasses('secondary', { block: true }), 'mt-3']"
           >
-            Lihat semua lowongan
+            Lihat semua program PKL
           </RouterLink>
         </template>
         <QuotaCarousel
@@ -674,7 +676,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
               :to="allQuotasRoute"
               :class="textLink"
             >
-              Lihat semua lowongan
+              Lihat semua program PKL
               <AppIcon :icon="ArrowRight" />
             </RouterLink>
           </template>
@@ -690,16 +692,16 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           :class="quotas.state === 'error' ? 'text-bahaya' : 'text-teks-lembut'"
         >
           <template v-if="quotas.state === 'loading'">
-            Memuat daftar lowongan…
+            Memuat daftar program PKL…
           </template>
           <template v-else-if="quotas.state === 'error'">
-            Daftar lowongan tidak dapat dimuat. Periksa koneksi lalu coba lagi.
+            Daftar program PKL tidak dapat dimuat. Periksa koneksi lalu coba lagi.
           </template>
           <template v-else-if="filtered">
-            Tidak ada lowongan yang cocok dengan filter ini.
+            Tidak ada program PKL yang cocok dengan filter ini.
           </template>
           <template v-else>
-            Belum ada lowongan yang dibuka. Lowongan baru tampil di sini begitu HRD membuka kuota.
+            Belum ada program PKL yang dibuka. Program PKL baru tampil di sini begitu HRD membuka kuota.
           </template>
         </p>
         <BaseButton
@@ -720,7 +722,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
     </div>
   </section>
 
-  <!-- Tidak tampil di HP (2026-11-12): isinya panjang dan tumpang tindih dengan detail lowongan. -->
+  <!-- Tidak tampil di HP (2026-11-12): isinya panjang dan tumpang tindih dengan detail program PKL. -->
   <section
     id="divisi"
     class="max-md:hidden relative isolate flex snap-start flex-col justify-center md:min-h-dvh border-y border-garis bg-permukaan py-10 md:py-12 lg:py-6"
@@ -816,7 +818,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
             <span
               class="text-sm"
               :class="d.kuotaDibuka ? 'font-medium text-sukses' : 'text-teks-samar'"
-            >{{ d.kuotaDibuka ? `${d.kuotaDibuka} lowongan dibuka` : 'Belum ada lowongan' }}</span>
+            >{{ d.kuotaDibuka ? `${d.kuotaDibuka} program PKL dibuka` : 'Belum ada program PKL' }}</span>
           </button>
         </div>
 
@@ -891,13 +893,13 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           </div>
 
           <footer class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-garis px-5 py-4 text-[0.9375rem] text-teks-lembut md:px-7">
-            <span>{{ activeDivision.kuotaDibuka ? `${activeDivision.kuotaDibuka} lowongan sedang dibuka di divisi ini.` : 'Belum ada lowongan dibuka di divisi ini.' }}</span>
+            <span>{{ activeDivision.kuotaDibuka ? `${activeDivision.kuotaDibuka} program PKL sedang dibuka di divisi ini.` : 'Belum ada program PKL dibuka di divisi ini.' }}</span>
             <BaseButton
               v-if="activeDivision.kuotaDibuka"
               variant="secondary"
               @click="showDivisionQuotas(activeDivision)"
             >
-              Lihat lowongan {{ activeDivision.name }}
+              Lihat program PKL {{ activeDivision.name }}
             </BaseButton>
           </footer>
         </div>

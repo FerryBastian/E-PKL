@@ -48,8 +48,20 @@ describe('beranda publik', () => {
   it('menjelaskan dua jalur: siswa lewat sekolah, mahasiswa bisa melamar sendiri', async () => {
     const wrapper = await render();
     expect(wrapper.find('#judul-jalur').text()).toBe('Siapa yang bisa mendaftar');
-    expect(wrapper.find('#judul-hero').element.parentElement.textContent).toContain('Siswa didaftarkan oleh sekolahnya, mahasiswa bisa melamar sendiri.');
+    expect(wrapper.find('#judul-hero').element.parentElement.textContent).toContain('Siswa didaftarkan oleh sekolahnya, mahasiswa bisa mendaftar sendiri.');
     expect(wrapper.text()).not.toContain('Hanya sekolah atau kampus');
+  });
+
+  // Kalimat ringkasan hero dari pengguna (2026-11-16): "program PKL" dan "kuota peserta", bukan "lowongan" dan "kursi".
+  it('ringkasan hero menyebut jumlah program PKL, kuota peserta yang terbuka, dan pendaftaran terdekat', async () => {
+    const quota = (id, sisa, batasPendaftaran) => ({
+      id, sisa, jumlah: sisa, batasPendaftaran, periodeMulai: '2026-12-01', periodeSelesai: '2027-03-01', company: DTECH,
+      division: { name: 'Produksi' }, workshop: { name: 'WS Perakitan' }, majors: [{ id: 1, name: 'Teknik Mesin' }],
+    });
+    listQuotas.mockResolvedValueOnce({ items: [quota(1, 9, '2026-11-19'), quota(2, 5, '2026-11-20')] });
+    const text = (await render()).find('#judul-hero').element.parentElement.textContent.replace(/\s+/g, ' ');
+    expect(text).toContain('Saat ini tersedia 2 program PKL dengan total 14 kuota peserta yang masih terbuka.');
+    expect(text).toContain('Periode pendaftaran terdekat akan ditutup pada Kamis, 19 November 2026.');
   });
 
   it('tidak mensyaratkan kerja sama, karena instansi tanpa MOU boleh mendaftar', async () => {
@@ -88,7 +100,7 @@ describe('lowongan di HP', () => {
     asPhone(true);
     listQuotas.mockResolvedValueOnce({ items: quotas(6) });
     const wrapper = await render();
-    const more = wrapper.findAll('#lowongan button').find((b) => b.text() === 'Tampilkan 3 lowongan lainnya');
+    const more = wrapper.findAll('#lowongan button').find((b) => b.text() === 'Tampilkan 3 program PKL lainnya');
     await more.trigger('click');
     expect(wrapper.findAll('[data-daftar] li')).toHaveLength(6);
     expect(wrapper.findAll('#lowongan button').some((b) => b.text().startsWith('Tampilkan'))).toBe(false);
@@ -118,6 +130,6 @@ describe('lowongan di HP', () => {
     expect(choices.map((c) => c.text())).toEqual(['Semua 6 lowongan', 'DTECH 3 lowongan', 'BMI 3 lowongan']);
     await choices[2].trigger('click');
     expect(wrapper.find('#lowongan [role="group"] [aria-pressed="true"]').text()).toBe('BMI 3 lowongan');
-    expect(wrapper.find('#lowongan [aria-live]').text()).toBe('3 dari 6 lowongan cocok dengan filter.');
+    expect(wrapper.find('#lowongan [aria-live]').text()).toBe('3 dari 6 program PKL cocok dengan filter.');
   });
 });

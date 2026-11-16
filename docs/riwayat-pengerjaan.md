@@ -30,6 +30,24 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-16: Kalimat ringkasan hero beranda publik diganti
+
+**Ruang lingkup:** frontend
+
+**Alasan:** permintaan pengguna: kalimat ringkasan di bawah judul beranda diganti dengan teks dari pengguna, yang memakai istilah "program PKL" dan "kuota peserta", dan "mahasiswa bisa melamar sendiri" di hero menjadi "mahasiswa bisa mendaftar sendiri".
+
+**Perubahan:**
+
+- `frontend/src/views/public/PublicHomeView.vue`: kalimat tebal hero menjadi "Siswa didaftarkan oleh sekolahnya, mahasiswa bisa mendaftar sendiri." Frasa "melamar sendiri" di bagian lain beranda (Siapa yang bisa mendaftar, Alur pendaftaran, Tanya jawab) tidak diubah.
+- `frontend/src/views/public/PublicHomeView.vue`: istilah "lowongan" di teks beranda diganti "program PKL" (permintaan pengguna; huruf kecil di tengah kalimat, "Program PKL" di awal kalimat, judul bagian "Program PKL yang dibuka"). Penggantian awal oleh pengguna ikut mengubah nama teknis, jadi id bagian `lowongan` (dipakai menu Lowongan dan tautan `/#lowongan`), `judul-lowongan`, `cari-lowongan`, dan nama rute `lowongan-detail` dikembalikan. Tombol hero "Lihat program PKL yang tersedia" memakai label pendek "Lihat program PKL" di bawah 768px supaya tetap satu baris di samping Cara mendaftar; tombol divisi menjadi "Lihat program PKL <divisi>".
+- `frontend/src/views/public/PublicHomeView.test.js`: harapan teks disesuaikan dengan "program PKL".
+- `frontend/src/views/public/PublicHomeView.vue`: "Saat ini N lowongan dibuka dengan M kursi tersisa. Pendaftaran terdekat ditutup …" menjadi "Saat ini tersedia **N program PKL** dengan total **M kuota peserta** yang masih terbuka. Periode pendaftaran terdekat akan ditutup pada **tanggal**." Angka dan tanggal tetap dihitung dari lowongan yang dibuka.
+- `frontend/src/views/public/PublicHomeView.test.js`: tes baru untuk kalimat itu.
+
+**Verifikasi:** `npx vitest run src/views/public/PublicHomeView.test.js` 12 lulus; `eslint` bersih; dicek di Chromium 1280px (kalimat tampil lengkap) dan 390px tanpa geser horizontal, dengan bagian `#lowongan` ada dan panel Segera ditutup menaut ke `/lowongan/:id`.
+
+**Catatan:** di bawah 768px kalimat ini tidak tampil; hero HP memakai dua kotak angka berlabel "lowongan dibuka" dan "kursi tersisa", yang belum ikut diganti.
+
 ## 2026-11-16: Pengaturan dibedakan per perusahaan (DTECH dan BMI)
 
 **Ruang lingkup:** backend | frontend | docs
