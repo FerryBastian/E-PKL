@@ -46,8 +46,12 @@ describe('semua template pesan', () => {
       if (INTERNAL.includes(name)) expect(text, name).not.toContain('Salam,');
       else expect(text.endsWith('Salam,\nHRD PT DTech Inovasi Indonesia'), name).toBe(true);
     }
-    // Tanpa konteks perusahaan (mis. lupa kata sandi) tidak ada nama perusahaan yang dikarang.
-    expect(render('hasil-diterima', sample(false)).text.endsWith('Salam,\nHRD DIIP')).toBe(true);
+    // Tanpa konteks perusahaan (mis. akun instansi menyetujui rekannya) tidak ada HRD yang mengirim, jadi tidak ada penutup
+    // HRD; DIIP nama program, bukan perusahaan. Kepala email tetap memakai nama aplikasi.
+    const shared = render('akun-instansi-disetujui', sample(false));
+    expect(shared.text).not.toContain('Salam,');
+    expect(shared.text).not.toContain('HRD DIIP');
+    expect(shared.html).toContain('>DIIP</p>');
   });
 
   it('tidak ada aturan MOU lama, kata ganda, atau "diterima" yang bisa terbaca lolos seleksi pada bukti pendaftaran', () => {

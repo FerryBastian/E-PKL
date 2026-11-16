@@ -30,6 +30,22 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-16: Penutup pesan tanpa perusahaan tidak lagi "HRD DIIP"
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** setelah nama aplikasi menjadi DIIP, pesan ke luar perusahaan yang dikirim tanpa perusahaan aktif ditutup "Salam, HRD DIIP". DIIP nama program, bukan perusahaan, dan HRD selalu milik satu perusahaan (permintaan pengguna: "jadi hrd per perusahaan"). Pesan tanpa perusahaan aktif memang tidak dikirim HRD, misalnya akun instansi menyetujui atau menolak rekan satu instansinya (`akun-instansi-disetujui`, `akun-instansi-ditolak`) dan permintaan bergabung ke akun instansi (`akun-instansi-minta-gabung`).
+
+**Perubahan:**
+
+- `backend/src/modules/notifications/notifications.templates.js`: penutup "Salam, HRD <nama perusahaan>" hanya dipasang bila perusahaannya ada. Tanpa perusahaan, pesan tidak diberi penutup HRD. Kepala email tetap memakai DIIP sebagai nama aplikasi. Berlaku juga untuk WhatsApp, karena teksnya sama.
+- `backend/tests/notification-templates.test.js`: tes kasus tanpa perusahaan diganti, sekarang memastikan tidak ada "Salam," atau "HRD DIIP" dan kepala email tetap DIIP.
+- `docs/instruksi-alur-pengeerjaan.md`: aturan isi pesan ditambah kasus tanpa perusahaan aktif.
+
+**Verifikasi:** tes baru gagal dulu dengan kode lama (masih ada "Salam,"), lalu lulus setelah perbaikan. Tes `notification-templates`, `notifications`, `institutions`, dan `applications` 34 lulus; lamaran tetap ditutup "HRD PT DTech Inovasi Indonesia". `npm test` backend penuh: 466 lulus, 0 gagal (44 file). `eslint src tests` bersih.
+
+**Catatan:** pesan yang diputuskan HRD lewat detail sekolah tetap ditutup nama HRD perusahaannya, karena permintaan HRD selalu punya perusahaan aktif.
+
 ## 2026-11-16: Main lokal (DIIP) digabung dengan main GitHub (Beranda HRD dan Monitoring)
 
 **Ruang lingkup:** backend | docs

@@ -52,14 +52,15 @@ const INTERNAL = new Set([
 
 // Format file template: baris pertama "Subjek: ...", baris kosong, lalu isi teks. HTML dibentuk dari teks yang sama.
 // Isian opsional yang kosong tidak meninggalkan baris kosong berlebih. `company` (perusahaan pesan, dari konteks
-// perusahaan aktif) menjadi kepala email dan penutup pesan untuk penerima di luar perusahaan.
+// perusahaan aktif) menjadi kepala email dan penutup pesan untuk penerima di luar perusahaan. HRD selalu milik satu
+// perusahaan: pesan tanpa perusahaan (mis. akun instansi menyetujui rekannya) tidak dikirim HRD, jadi tanpa penutup HRD.
 export function render(name, data = {}, { company = null } = {}) {
   if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`Invalid template name: ${name}`);
   const [firstLine, ...rest] = read(`${name}.txt`).split('\n');
   if (!firstLine.startsWith('Subjek:')) throw new Error(`Template ${name} must start with "Subjek:"`);
   const subject = fill(firstLine.slice('Subjek:'.length).trim(), data, name);
   let text = fill(rest.join('\n'), data, name).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  if (!INTERNAL.has(name)) text = `${text}\n\nSalam,\nHRD ${company?.nama ?? 'DIIP'}`;
+  if (!INTERNAL.has(name) && company?.nama) text = `${text}\n\nSalam,\nHRD ${company.nama}`;
   const content = text.split(/\n{2,}/).map(paragraphHtml).join('\n    ');
   const html = read('_layout.html')
     .replace('{{brand}}', escapeHtml(company?.nama ?? 'DIIP'))

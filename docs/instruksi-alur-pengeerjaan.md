@@ -527,7 +527,7 @@ Semua pengiriman lewat tabel `notification_outbox`, bukan dikirim langsung di da
 Template email disimpan sebagai file/tabel template terpisah, bukan string di dalam kode.
 
 Aturan isi pesan (pemeriksaan menyeluruh 2026-11-11, dijaga `tests/notification-templates.test.js`):
-- Pesan menyebut perusahaan pengirimnya (DTECH atau BMI), diambil dari konteks perusahaan aktif. Kepala email memakai nama perusahaan; pesan ke siswa, mahasiswa, dan instansi ditutup "Salam, HRD <nama perusahaan>". Pesan untuk staf (HRD, Divisi, admin) dan pesan akun tidak memakai penutup itu.
+- Pesan menyebut perusahaan pengirimnya (DTECH atau BMI), diambil dari konteks perusahaan aktif. Kepala email memakai nama perusahaan; pesan ke siswa, mahasiswa, dan instansi ditutup "Salam, HRD <nama perusahaan>". Pesan untuk staf (HRD, Divisi, admin) dan pesan akun tidak memakai penutup itu. HRD selalu milik satu perusahaan, jadi pesan tanpa perusahaan aktif (mis. akun instansi menyetujui atau menolak rekan satu instansinya, atau permintaan bergabung ke akun instansi) tidak diberi penutup HRD dan tidak pernah ditandatangani "HRD DIIP"; kepala emailnya memakai nama aplikasi, DIIP.
 - Isian opsional yang kosong tidak meninggalkan baris kosong; WhatsApp memakai teks yang sama tanpa ajakan membalas email.
 - Bukti pengajuan berbunyi "tercatat" atau "terkirim", bukan "diterima", supaya tidak terbaca lolos seleksi.
 - Hasil seleksi ditolak dikirim terpisah: siswa yang didaftarkan instansi diarahkan ke sekolah atau kampusnya, mahasiswa yang melamar sendiri ke Cari lowongan, dan instansi pengaju mendapat pesannya sendiri dengan nama siswa. Lamaran mahasiswa menyebut "magang", lainnya "PKL".
