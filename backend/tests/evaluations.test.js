@@ -184,7 +184,10 @@ describe('aspek penilaian per divisi dan workshop, predikat (review klien butir 
     // Divisi hanya melihat divisinya sendiri beserta workshop-nya, kompetensi umum, dan unsur kepribadian.
     const settingsOf = async (token) => (await api().get('/api/v1/evaluations/aspects').set(auth(token))).body.data;
     const mine = await settingsOf(ctx.divisi.token);
-    expect(mine.divisions).toEqual([{ id: ctx.division.id, name: ctx.division.name, aspekPenilaian: [], kompetensiKeahlian: null, workshops: [{ id: workshop.id, name: 'WS Perakitan', aspekPenilaian: [], kompetensiKeahlian: null }] }]);
+    expect(mine.divisions).toEqual([{
+      id: ctx.division.id, name: ctx.division.name, aspekPenilaian: [], aspekKepribadian: [], kompetensiKeahlian: null,
+      workshops: [{ id: workshop.id, name: 'WS Perakitan', aspekPenilaian: [], aspekKepribadian: [], kompetensiKeahlian: null }],
+    }]);
     expect(mine).toMatchObject({ umum: ASPEK, kepribadian: KEPRIBADIAN });
     expect((await settingsOf(ctx.hrd.token)).divisions.length).toBeGreaterThan(1);
 
@@ -219,6 +222,50 @@ describe('aspek penilaian per divisi dan workshop, predikat (review klien butir 
     expect((await detail()).sumberAspek).toBe('umum');
     // Isian kompetensi tidak lagi diterima lewat endpoint referensi.
     expect((await api().patch(`/api/v1/divisions/${ctx.division.id}`).set(auth(ctx.hrd.token)).send({ aspekPenilaian: divisi })).status).toBe(400);
+  });
+
+  // Daftar kompetensi klien 2026-11-16: beberapa divisi (mis. Welding) memakai unsur kepribadian lain.
+  it('unsur kepribadian mengikuti workshop, lalu divisi, lalu daftar umum; tidak dikirim berarti tidak diubah', async () => {
+    const ctx = await setup();
+    const workshop = await prisma.workshop.create({ data: { divisionId: ctx.division.id, name: 'WS Las' } });
+    const p = await ctx.participant({ nama: 'Citra', masuk: addDays(T, -180), selesai: addDays(T, -1), status: 'selesai' });
+    await prisma.participant.update({ where: { id: p.id }, data: { workshopId: workshop.id } });
+    const detail = async () => (await api().get(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token))).body.data;
+    const save = (body) => api().put(`/api/v1/evaluations/aspects/${ctx.division.id}`).set(auth(ctx.hrd.token)).send(body);
+    expect((await detail()).aspekKepribadian).toEqual(KEPRIBADIAN);
+
+    const lain = ['KEAKTIFAN', 'AWARENESS', 'KEPEDULIAN', 'KETELITIAN', 'KEJUJURAN'];
+    expect((await save({ aspekPenilaian: ASPEK, aspekKepribadian: lain })).status).toBe(200);
+    expect((await detail()).aspekKepribadian).toEqual(lain);
+    // Klien yang tidak mengirim aspekKepribadian tidak menghapusnya.
+    expect((await save({ aspekPenilaian: ASPEK, kompetensiKeahlian: 'Welder' })).status).toBe(200);
+    expect((await detail()).aspekKepribadian).toEqual(lain);
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'divisions', action: 'aspek_penilaian' }, orderBy: { id: 'desc' } });
+    expect(log.newValue.aspekKepribadian).toEqual(lain);
+
+    // Nilai kepribadian harus untuk unsur yang berlaku; nama panjang sampai 100 huruf diterima.
+    const panjang = 'KEMAMPUAN MEMAHAMI BAHAN BAKU KARET SERTA PENGARUHNYA DI PROSES PRODUKSI';
+    await save({ aspekPenilaian: [panjang], workshops: [{ id: workshop.id, aspekPenilaian: [], aspekKepribadian: ['Kerapian'] }] });
+    expect(await detail()).toMatchObject({ aspekPenilaian: [panjang], aspekKepribadian: ['Kerapian'] });
+    const url = `/api/v1/evaluations/${p.id}`;
+    expect((await api().put(url).set(auth(ctx.divisi.token)).send({ aspek: [{ nama: panjang, nilai: 80 }, ...pribadi([80, 80, 80, 80, 80])] })).status).toBe(400);
+    const scored = await api().put(url).set(auth(ctx.divisi.token)).send({ aspek: [{ nama: panjang, nilai: 90 }, { nama: 'Kerapian', kelompok: 'kepribadian', nilai: 70 }] });
+    expect(scored.status).toBe(200);
+    expect(scored.body.data.evaluation.nilaiAkhir).toBe(80);
+
+    // Daftar kosong kembali memakai daftar di atasnya; 101 huruf ditolak.
+    await save({ aspekPenilaian: [], aspekKepribadian: [], workshops: [{ id: workshop.id, aspekPenilaian: [], aspekKepribadian: [] }] });
+    expect((await detail()).aspekKepribadian).toEqual(KEPRIBADIAN);
+    expect((await save({ aspekPenilaian: ['x'.repeat(101)] })).status).toBe(400);
+  });
+
+  it('predikat bawaan mengikuti daftar klien: A 90, B 80, C 70, D 60, E di bawahnya', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant({ nama: 'Dewi', masuk: addDays(T, -180), selesai: addDays(T, -1), status: 'selesai' });
+    const scored = await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token)).send(nilai([60, 60, 60, 60], [60, 60, 60, 60, 60]));
+    expect(scored.body.data.predikat).toBe('Kurang');
+    const low = await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token)).send(nilai([59, 59, 59, 59], [59, 59, 59, 59, 59]));
+    expect(low.body.data.predikat).toBe('Sangat Kurang');
   });
 
   it('predikat mengikuti pengaturan; sertifikat dan surat keterangan terbit dengan predikat dan kompetensi', async () => {

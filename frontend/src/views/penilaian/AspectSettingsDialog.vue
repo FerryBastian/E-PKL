@@ -17,7 +17,8 @@ import { segmentedGroup, segmentedItem } from '../../components/button-classes';
 // HRD dan admin memilih divisi. Disederhanakan 2026-11-10 atas permintaan klien: satu tab untuk divisi dan satu tab per
 // workshop, daftar selalu terisi kompetensi yang berlaku (divisi tanpa daftar sendiri langsung memakai kompetensi umum),
 // dan workshop cukup satu centang "Sama dengan divisi". Nilai yang sudah diisi tidak berubah, karena setiap nilai
-// menyimpan kompetensinya sendiri.
+// menyimpan kompetensinya sendiri. Sejak 2026-11-16 unsur kepribadian juga diatur di sini dengan aturan yang sama
+// (daftar kompetensi klien: beberapa divisi memakai unsur lain, mis. Welding).
 const props = defineProps({
   // Divisi yang langsung dibuka (mis. dari form nilai peserta).
   divisionId: { type: Number, default: null },
@@ -29,7 +30,7 @@ const auth = useAuthStore();
 // PIC yang terikat workshop (aturan akses 2026-11-14) hanya mengatur kompetensi workshopnya: tab divisi tidak ada, dan
 // kompetensi divisi yang dipakai bersama semua workshop hanya diubah PIC tingkat divisi atau HRD. Server menegakkannya.
 const pinned = computed(() => auth.user?.workshop ?? null);
-const page = ref({ state: 'idle', divisions: [], umum: [] });
+const page = ref({ state: 'idle', divisions: [], umum: [], kepribadian: [] });
 const chosen = ref('');
 const draft = ref(null);
 const tab = ref('divisi');
@@ -48,12 +49,12 @@ async function load() {
   page.value = { ...page.value, state: 'loading' };
   try {
     const data = await getAspectSettings();
-    page.value = { state: 'ready', divisions: data.divisions, umum: data.umum };
+    page.value = { state: 'ready', divisions: data.divisions, umum: data.umum, kepribadian: data.kepribadian ?? [] };
     const wanted = props.divisionId && data.divisions.some((dv) => dv.id === props.divisionId) ? props.divisionId : null;
     // Divisi yang sedang dibuka diisi ulang lewat watch `division`, karena datanya objek baru.
     if (!division.value) chosen.value = String(wanted ?? data.divisions[0]?.id ?? '');
   } catch {
-    page.value = { state: 'error', divisions: [], umum: [] };
+    page.value = { state: 'error', divisions: [], umum: [], kepribadian: [] };
   }
 }
 watch(open, (value) => {
@@ -67,15 +68,21 @@ watch(open, (value) => {
 // Workshop "sama dengan divisi" bila belum punya daftar maupun judul sendiri.
 function reset(dv) {
   error.value = '';
+  // Workshop tanpa unsur kepribadian sendiri tampil dengan unsur yang berlaku di divisinya.
+  const divisionPersonalityOf = (d) => (d.aspekKepribadian?.length ? d.aspekKepribadian : page.value.kepribadian);
   draft.value = dv && {
     followsUmum: !dv.aspekPenilaian.length,
     aspek: rows(dv.aspekPenilaian.length ? dv.aspekPenilaian : page.value.umum),
+    followsUmumPribadi: !dv.aspekKepribadian?.length,
+    pribadi: rows(dv.aspekKepribadian?.length ? dv.aspekKepribadian : page.value.kepribadian),
     skill: dv.kompetensiKeahlian ?? '',
     workshops: dv.workshops.map((w) => ({
       id: w.id,
       name: w.name,
-      same: !w.aspekPenilaian.length && !w.kompetensiKeahlian,
+      same: !w.aspekPenilaian.length && !w.aspekKepribadian?.length && !w.kompetensiKeahlian,
       aspek: rows(w.aspekPenilaian),
+      pribadiIkut: !w.aspekKepribadian?.length,
+      pribadi: rows(w.aspekKepribadian?.length ? w.aspekKepribadian : divisionPersonalityOf(dv)),
       skill: w.kompetensiKeahlian ?? '',
     })),
   };
@@ -86,6 +93,7 @@ function reset(dv) {
 watch(division, reset);
 
 const divisionNames = computed(() => (draft.value ? names(draft.value.aspek) : []));
+const divisionPersonality = computed(() => (draft.value ? names(draft.value.pribadi) : []));
 const activeWorkshop = computed(() => draft.value?.workshops.find((w) => `ws-${w.id}` === tab.value) ?? null);
 const tabs = computed(() => (division.value && draft.value
   ? [...(pinned.value ? [] : [{ key: 'divisi', label: `Divisi ${division.value.name}` }]), ...draft.value.workshops.map((w) => ({ key: `ws-${w.id}`, label: w.name }))]
@@ -101,6 +109,7 @@ const dialogTitle = computed(() => {
 function setSame(w, same) {
   w.same = same;
   if (!same && !names(w.aspek).length) w.aspek = rows(divisionNames.value);
+  if (!same && !names(w.pribadi).length) w.pribadi = rows(divisionPersonality.value);
 }
 
 // Tab memakai pola WAI-ARIA: panah kiri/kanan, Home, dan End berpindah tab dan memindahkan fokus.
@@ -115,14 +124,16 @@ async function onTabKey(event) {
   document.getElementById(`tab-${tab.value}`)?.focus();
 }
 
-function problem(label, items) {
+function problem(label, items, noun = 'kompetensi') {
   const list = names(items);
-  if (!list.length) return `Isi minimal satu kompetensi di ${label}.`;
+  if (!list.length) return `Isi minimal satu ${noun} di ${label}.`;
   const lower = list.map((n) => n.toLowerCase());
-  if (new Set(lower).size !== lower.length) return `Ada nama kompetensi yang sama di ${label}. Ubah atau hapus salah satunya.`;
-  if (list.some((n) => n.length < 2)) return `Nama kompetensi di ${label} minimal 2 huruf.`;
+  if (new Set(lower).size !== lower.length) return `Ada nama ${noun} yang sama di ${label}. Ubah atau hapus salah satunya.`;
+  if (list.some((n) => n.length < 2)) return `Nama ${noun} di ${label} minimal 2 huruf.`;
   return '';
 }
+// Masalah pertama di kompetensi lalu unsur kepribadian satu daftar.
+const problems = (label, aspek, pribadi) => problem(label, aspek) || problem(label, pribadi, 'unsur kepribadian');
 
 async function save() {
   const dv = division.value;
@@ -130,8 +141,8 @@ async function save() {
   error.value = '';
   const checks = [
     // Kompetensi divisi tidak diubah PIC workshop, jadi tidak diperiksa.
-    ...(pinned.value ? [] : [{ key: 'divisi', message: problem(`divisi ${dv.name}`, draft.value.aspek) }]),
-    ...draft.value.workshops.filter((w) => !w.same).map((w) => ({ key: `ws-${w.id}`, message: problem(w.name, w.aspek) })),
+    ...(pinned.value ? [] : [{ key: 'divisi', message: problems(`divisi ${dv.name}`, draft.value.aspek, draft.value.pribadi) }]),
+    ...draft.value.workshops.filter((w) => !w.same).map((w) => ({ key: `ws-${w.id}`, message: problems(w.name, w.aspek, w.pribadi) })),
   ];
   const failed = checks.find((c) => c.message);
   if (failed) {
@@ -141,14 +152,18 @@ async function save() {
   }
   // Daftar umum yang tidak diubah tetap disimpan kosong, supaya divisi itu terus ikut bila kompetensi umum diganti.
   const aspek = names(draft.value.aspek);
+  const pribadi = names(draft.value.pribadi);
   saving.value = true;
   try {
     await saveAspectSettings(dv.id, {
       aspekPenilaian: draft.value.followsUmum && sameList(aspek, page.value.umum) ? [] : aspek,
+      aspekKepribadian: draft.value.followsUmumPribadi && sameList(pribadi, page.value.kepribadian) ? [] : pribadi,
       kompetensiKeahlian: draft.value.skill,
       workshops: draft.value.workshops.map((w) => ({
         id: w.id,
         aspekPenilaian: w.same ? [] : names(w.aspek),
+        // Unsur yang tidak diubah tetap disimpan kosong, supaya workshop terus ikut divisinya.
+        aspekKepribadian: w.same || (w.pribadiIkut && sameList(names(w.pribadi), pribadi)) ? [] : names(w.pribadi),
         kompetensiKeahlian: w.same ? '' : w.skill,
       })),
     });
@@ -164,9 +179,11 @@ async function save() {
 </script>
 
 <template>
+  <!-- Lebar `lg` sejak 2026-11-16: nama kompetensi klien sampai 72 huruf, dan di dialog sempit terpotong di kotak isian. -->
   <BaseDialog
     v-model:open="open"
     :title="dialogTitle"
+    size="lg"
   >
     <StateMessage
       v-if="page.state === 'loading' || page.state === 'idle'"
@@ -210,7 +227,7 @@ async function save() {
         />
       </BaseField>
       <p class="text-sm text-teks-lembut">
-        Urutan kompetensi di sini sama dengan urutan di form nilai dan sertifikat. Nilai yang sudah dikirim tidak berubah.
+        Urutan kompetensi dan unsur kepribadian di sini sama dengan urutan di form nilai dan sertifikat. Nilai yang sudah dikirim tidak berubah.
       </p>
       <p
         v-if="pinned"
@@ -280,6 +297,12 @@ async function save() {
               id-prefix="kompetensi-divisi"
               label="Kompetensi yang dinilai"
             />
+            <AspectListEditor
+              v-model="draft.pribadi"
+              id-prefix="kepribadian-divisi"
+              label="Unsur kepribadian"
+              noun="unsur kepribadian"
+            />
           </template>
 
           <template v-else-if="activeWorkshop">
@@ -307,6 +330,15 @@ async function save() {
                   {{ nama }}
                 </li>
               </ol>
+              <p class="mt-3 text-sm text-teks-lembut">
+                Unsur kepribadian:
+              </p>
+              <p
+                class="mt-1 text-base text-teks"
+                data-kepribadian-divisi
+              >
+                {{ divisionPersonality.join(', ') }}
+              </p>
             </div>
             <template v-else>
               <BaseField
@@ -326,6 +358,12 @@ async function save() {
                 v-model="activeWorkshop.aspek"
                 :id-prefix="`kompetensi-ws-${activeWorkshop.id}`"
                 :label="`Kompetensi yang dinilai di ${activeWorkshop.name}`"
+              />
+              <AspectListEditor
+                v-model="activeWorkshop.pribadi"
+                :id-prefix="`kepribadian-ws-${activeWorkshop.id}`"
+                :label="`Unsur kepribadian di ${activeWorkshop.name}`"
+                noun="unsur kepribadian"
               />
             </template>
           </template>

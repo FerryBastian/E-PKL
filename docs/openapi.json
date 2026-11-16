@@ -2799,7 +2799,7 @@
                         "nama": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 60
+                          "maxLength": 100
                         },
                         "kelompok": {
                           "default": "kompetensi",
@@ -2903,7 +2903,7 @@
                         "nama": {
                           "type": "string",
                           "minLength": 2,
-                          "maxLength": 60
+                          "maxLength": 100
                         },
                         "kelompok": {
                           "type": "string",
@@ -3151,7 +3151,16 @@
                     "items": {
                       "type": "string",
                       "minLength": 2,
-                      "maxLength": 60
+                      "maxLength": 100
+                    }
+                  },
+                  "aspekKepribadian": {
+                    "maxItems": 12,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 100
                     }
                   },
                   "kompetensiKeahlian": {
@@ -3182,7 +3191,16 @@
                           "items": {
                             "type": "string",
                             "minLength": 2,
-                            "maxLength": 60
+                            "maxLength": 100
+                          }
+                        },
+                        "aspekKepribadian": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 100
                           }
                         },
                         "kompetensiKeahlian": {

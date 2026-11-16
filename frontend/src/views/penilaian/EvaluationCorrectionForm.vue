@@ -160,7 +160,7 @@ const scoreInput = 'text-right tabular-nums';
           <TextInput
             :id="`koreksi-nama-${i}`"
             v-model="row.nama"
-            maxlength="60"
+            maxlength="100"
             :aria-label="`Nama kompetensi nomor ${i + 1}`"
             :invalid="showErrors && Boolean(rowErrors[i]) && !rowErrors[i].startsWith('Nilai')"
             :described-by="showErrors && rowErrors[i] ? `koreksi-galat-${i}` : undefined"

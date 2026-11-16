@@ -30,6 +30,65 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-16: Kompetensi sertifikat per divisi dari daftar klien, unsur kepribadian per divisi, dan predikat A sampai E
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** HR klien mengirim daftar kompetensi sertifikat PKL untuk semua divisi (`docs/Kompetensi_Sertifikat_PKL_per_Divisi.xlsx`). Tujuannya supaya Divisi tidak perlu mengisi satu per satu, dan bentuk sertifikat tetap sama untuk semua divisi. Keputusan pengguna: file ini data konkret dan sistem yang mengikutinya. Ada tiga hal di file yang belum didukung sistem:
+- Lima divisi memakai unsur kepribadian lain: KEAKTIFAN, AWARENESS, KEPEDULIAN, KETELITIAN, KEJUJURAN.
+- Predikat sampai E.
+- Nama butir sampai 72 huruf.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261116130000_kepribadian_per_divisi/`: kolom `aspek_kepribadian` (JSONB, null = ikut di atasnya) di `divisions` dan `workshops`.
+- `backend/src/modules/evaluations/evaluations.service.js`:
+  - `personalityFor`: unsur kepribadian diambil dari workshop, lalu divisi, lalu `settings.evaluation_personality`. Detail penilaian, validasi nilai, dan sertifikat memakainya.
+  - Pengaturan kompetensi membaca dan menyimpan `aspekKepribadian`. Bila tidak dikirim, nilainya tidak diubah. Audit mencatat daftar lama dan baru.
+- `backend/src/modules/evaluations/evaluations.schema.js`: `aspekKepribadian` opsional di `PUT /evaluations/aspects/:divisionId`. Batas nama kompetensi dan unsur naik dari 60 ke 100 huruf (`NAME_MAX`), termasuk nilai dan koreksi HRD.
+- `backend/src/config/settings-definitions.js`:
+  - Bawaan `evaluation_predicates` menjadi 90 A Sangat Baik, 80 B Baik, 70 C Cukup, 60 D Kurang, 0 E Sangat Kurang. Batas hurufnya dari file klien. Nama D dan E belum diberikan klien, jadi masih bisa diganti HRD di Pengaturan.
+  - Nama `evaluation_aspects` dan `evaluation_personality` boleh sampai 100 huruf.
+- `backend/scripts/impor-kompetensi.js` (baru): membaca sheet "Daftar Kompetensi". Butir kepribadian di akhir daftar dipisah, dan unsur yang sama dengan pengaturan disimpan kosong.
+  - Isi file dirapikan (permintaan pengguna: salah ketik diperbaiki sendiri). File asli tidak diubah, dan setiap perapian ditulis di laporan. Totalnya 34 perapian:
+    - salah ketik diganti per kata (`SALAH_KETIK`), mis. PENGOPRASIAN, MATRIAL, RETUN, PENGUNAAN, Prosses, terhdap, PANDATAAN, COOLENT, MENGUPULKAN, ASSAMBLY, PONTENSI, Fasilititas, MEMAAMI, intervie, POSES; "MESINANGKA" menjadi MESIN, "PENGUASAAN SAD" menjadi CAD;
+    - butir yang menjadi ganda dibuang (Welding, HRD, Engine Mounting);
+    - butir yang sudah tercakup butir lain dibuang (`TERCAKUP`): "PENGECEKAN PART STOK ELEKTRIKAL" di After Sales CNC dan Aftersales, karena ada "…ELEKTRIKAL & MEKANIKAL";
+    - butir yang bukan kompetensi dibuang (`BUKAN_KOMPETENSI`): "Asal Sekolah" di QC dan butir "(Predikat)" di R&D dan GA. Divisi dipasangkan lewat tabel `PEMETAAN`:
+  - Satu sheet bisa ke beberapa divisi, misalnya Assembly ke tiga divisi Assembly.
+  - "Operator CNC Muhasa" ke workshop WORKSHOP MUHASA di divisi PRODUKSI BMI.
+  - Nama yang belum ada dibuat sebagai divisi DTECH baru.
+
+  Butir yang melanggar validasi aplikasi ditolak sebelum menulis. Tanpa `--terapkan` skrip hanya melaporkan, dan aman dijalankan ulang.
+- `backend/tests/evaluations.test.js`: tes unsur kepribadian workshop, divisi, dan umum (termasuk "tidak dikirim = tidak berubah" dan nama 72 huruf), serta tes predikat D/E. `backend/tests/settings-audit.test.js`: bawaan predikat baru.
+- `frontend/src/views/penilaian/AspectSettingsDialog.vue`:
+  - Daftar **Unsur kepribadian** di tab divisi dan tab workshop. Workshop tanpa unsur sendiri terisi unsur divisinya, dan "Sama dengan divisi" ikut menyebutnya.
+  - Dialog berukuran `lg` supaya nama panjang tidak terpotong.
+- `frontend/src/views/penilaian/AspectListEditor.vue`: prop `noun`, batas 100 huruf. `EvaluationCorrectionForm.vue`: batas 100 huruf.
+- `frontend/src/views/penilaian/AspectSettingsDialog.test.js`: ekspektasi `aspekKepribadian`, ditambah tiga tes unsur kepribadian.
+- `backend/prisma/migrations/20261116140000_kompetensi_klien_per_divisi/` (baru, data): isi file klien yang sudah dirapikan, dibuat dengan `node scripts/impor-kompetensi.js <file> --sql`. Isinya 21 divisi baru, 52 pemasangan kompetensi dan unsur kepribadian (divisi dicocokkan per kode perusahaan dan nama tanpa memandang huruf besar kecil), dan predikat yang tersimpan diganti predikat file. Dengan ini server cukup menjalankan `prisma migrate deploy`. Skrip impor tetap ada untuk file versi berikutnya, dan mode `--sql` menulis migration baru.
+- `backend/package.json`: `predev` dan `prestart` menjalankan `prisma:siapkan` (`prisma generate && prisma migrate deploy`), jadi server yang dinyalakan setelah `git pull` langsung memakai skema dan data terbaru tanpa langkah manual (permintaan pengguna: kebutuhan server dikerjakan otomatis). `README.md`: catatan setelah `git pull`.
+- `docs/Kompetensi_Sertifikat_PKL_per_Divisi.xlsx`: file sumber dari klien (tanpa data pribadi). `docs/api.md`, `docs/openapi.json`, `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md`: diperbarui.
+
+**Verifikasi:**
+- Frontend `npx vitest run`: 543 lulus, eslint 0 temuan.
+- Backend `npx vitest run`: 476 dari 477 lulus. `rate-limit.test.js` timeout saat dijalankan bersama, lalu lulus saat diulang sendiri (2 lulus). Eslint 0 temuan.
+- Database dev dicadangkan dulu (`pg_dump`), migration diterapkan, dan `prisma migrate diff` kosong.
+- `node scripts/impor-kompetensi.js docs/Kompetensi_Sertifikat_PKL_per_Divisi.xlsx --terapkan` di database dev: 46 sheet ke 52 penempatan, 21 divisi baru, dan 6 penempatan dengan unsur kepribadian sendiri. Jalan kedua tidak membuat divisi baru. Setelah perapian ditambahkan, impor diulang: Welding tinggal 5 kompetensi, R&D dan GA masing-masing 5, QC 5, After Sales CNC 5, dan Aftersales 6. Eslint skrip 0 temuan. Migration data diuji di salinan database dev yang dipulihkan dari cadangan sebelum impor: `prisma migrate deploy` menghasilkan data divisi dan workshop yang sama persis dengan hasil skrip (55 baris dibandingkan dengan `diff`). Setelah itu migration diterapkan di database dev, dan `npm run prisma:siapkan` menghasilkan "No pending migrations to apply."
+- Sertifikat dirender dengan daftar terpanjang (11 kompetensi dan 5 unsur, termasuk nama 72 huruf): muat dalam satu halaman, nama satu baris.
+- Dialog dicek di browser dengan akun HRD: unsur kepribadian Aftersales tampil, nama RUBBER tampil utuh di dialog `lg`, dan tidak ada galat di console.
+
+**Catatan:**
+- Di server tidak ada langkah manual. Setelah `git pull`, menyalakan backend (`npm run dev`, `npm run online`, atau `npm start`) menjalankan generate dan migrate deploy. Ini termasuk migration surat permohonan beberapa kuota, kepribadian per divisi, dan data kompetensi klien. Jalankan `npm install` dulu bila dependency berubah.
+- Pemetaan yang masih tebakan dan perlu dikonfirmasi klien:
+  - Inventory & Logistic ke INVENTORY PF/AU/WELDING DTECH dan INVENTORY BMI.
+  - Cutting ke CUTTING dan CUTTING - PROCUREMENT (RADEN).
+  - Setting ke Setting Assembly.
+  - Marketing mekanikcontent ke Marketing - Content.
+  - Divisi baru dibuat di DTECH.
+- Divisi yang tidak ada di file tetap memakai kompetensi umum: PRODUKSI BMI (selain WORKSHOP MUHASA), Marketing BMI, dan MARKETING DTECH.
+- Dua perapian yang berupa tafsiran sudah disetujui pengguna: "MESINANGKA" menjadi MESIN (Setting), dan "SAD" menjadi CAD (Design dan Arsitek).
+
 ## 2026-11-16: Kebutuhan PKL per divisi: workshop jadi kolom gabungan, deskripsi kuota di panel samping
 
 **Ruang lingkup:** frontend | docs

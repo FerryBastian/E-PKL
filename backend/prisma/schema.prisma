@@ -455,6 +455,9 @@ model Division {
   deskripsi          String?
   // Aspek (kompetensi) penilaian akhir khusus divisi ini, ["..."]; null = daftar umum di pengaturan evaluation_aspects.
   aspekPenilaian     Json?    @map("aspek_penilaian")
+  // Unsur kepribadian khusus divisi ini, ["..."]; null = daftar umum di pengaturan evaluation_personality. Daftar klien
+  // 2026-11-16 memakai unsur lain untuk beberapa divisi (mis. Welding: KEAKTIFAN, AWARENESS, …).
+  aspekKepribadian   Json?    @map("aspek_kepribadian")
   // "Kompetensi keahlian" di daftar nilai sertifikat, mis. CNC Operator; kosong = nama divisi.
   kompetensiKeahlian String?  @map("kompetensi_keahlian")
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -490,6 +493,8 @@ model Workshop {
   kegiatan           String?
   // Aspek penilaian khusus workshop ini; null = aspek divisinya.
   aspekPenilaian     Json?    @map("aspek_penilaian")
+  // Unsur kepribadian khusus workshop ini; null = milik divisinya (2026-11-16).
+  aspekKepribadian   Json?    @map("aspek_kepribadian")
   // Kompetensi keahlian khusus workshop ini; kosong = milik divisinya.
   kompetensiKeahlian String?  @map("kompetensi_keahlian")
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)

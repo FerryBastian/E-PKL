@@ -8,13 +8,14 @@ import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import TextInput from '../../components/TextInput.vue';
 
-// Daftar kompetensi yang dinilai: tambah, ubah, urutkan, dan hapus per baris. Urutan baris = urutan di form nilai dan
-// daftar nilai sertifikat. Induknya selalu mengisi daftar dengan kompetensi yang berlaku, jadi tidak ada keadaan "ikut
-// daftar lain" di sini.
+// Daftar kompetensi atau unsur kepribadian yang dinilai: tambah, ubah, urutkan, dan hapus per baris. Urutan baris =
+// urutan di form nilai dan daftar nilai sertifikat. Induknya selalu mengisi daftar dengan yang berlaku, jadi tidak ada
+// keadaan "ikut daftar lain" di sini. Nama sampai 100 huruf (daftar klien 2026-11-16).
 const props = defineProps({
   idPrefix: { type: String, required: true },
   label: { type: String, required: true },
   max: { type: Number, default: 12 },
+  noun: { type: String, default: 'kompetensi' },
 });
 const items = defineModel({ type: Array, required: true });
 
@@ -64,7 +65,7 @@ const iconButton = 'inline-flex size-11 shrink-0 items-center justify-center rou
       v-if="!items.length"
       class="text-sm text-teks"
     >
-      Belum ada kompetensi. Tambahkan minimal satu.
+      Belum ada {{ noun }}. Tambahkan minimal satu.
     </p>
     <ol
       v-else
@@ -87,7 +88,7 @@ const iconButton = 'inline-flex size-11 shrink-0 items-center justify-center rou
             :aria-label="`${label}, nomor ${i + 1}`"
             :invalid="Boolean(duplicateOf[i])"
             :described-by="duplicateOf[i] ? `${inputId(i)}-galat` : undefined"
-            maxlength="60"
+            maxlength="100"
             class="ml-1 min-w-0 flex-1 max-sm:basis-[calc(100%-2.25rem)]"
           />
           <div class="flex shrink-0 max-sm:w-full max-sm:justify-end">
@@ -141,7 +142,7 @@ const iconButton = 'inline-flex size-11 shrink-0 items-center justify-center rou
       @click="add"
     >
       <AppIcon :icon="Add" />
-      Tambah kompetensi
+      Tambah {{ noun }}
     </BaseButton>
   </fieldset>
 </template>

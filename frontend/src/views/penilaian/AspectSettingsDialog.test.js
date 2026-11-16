@@ -62,10 +62,11 @@ describe('kompetensi penilaian: akun Divisi untuk divisinya sendiri', () => {
     await submit(wrapper);
     expect(saveAspectSettings).toHaveBeenCalledWith(3, {
       aspekPenilaian: ['K3 di area produksi', 'Merakit rangka'],
+      aspekKepribadian: [],
       kompetensiKeahlian: '',
       workshops: [
-        { id: 7, aspekPenilaian: [], kompetensiKeahlian: '' },
-        { id: 8, aspekPenilaian: ['Persiapan permukaan'], kompetensiKeahlian: 'Painter' },
+        { id: 7, aspekPenilaian: [], aspekKepribadian: [], kompetensiKeahlian: '' },
+        { id: 8, aspekPenilaian: ['Persiapan permukaan'], aspekKepribadian: [], kompetensiKeahlian: 'Painter' },
       ],
     });
     expect(wrapper.emitted('saved')).toHaveLength(1);
@@ -87,7 +88,7 @@ describe('kompetensi penilaian: akun Divisi untuk divisinya sendiri', () => {
     expect(rowsOf(wrapper, 'kompetensi-divisi')).toEqual(UMUM);
     expect(wrapper.find('[role="tab"]').exists()).toBe(false);
     await submit(wrapper);
-    expect(saveAspectSettings).toHaveBeenLastCalledWith(4, { aspekPenilaian: [], kompetensiKeahlian: '', workshops: [] });
+    expect(saveAspectSettings).toHaveBeenLastCalledWith(4, { aspekPenilaian: [], aspekKepribadian: [], kompetensiKeahlian: '', workshops: [] });
     await wrapper.find('#kompetensi-divisi-1').setValue('Presentasi produk');
     await submit(wrapper);
     expect(saveAspectSettings).toHaveBeenLastCalledWith(4, expect.objectContaining({ aspekPenilaian: ['Keterampilan teknis', 'Presentasi produk'] }));
@@ -116,8 +117,8 @@ describe('kompetensi penilaian: akun Divisi untuk divisinya sendiri', () => {
     await submit(wrapper);
     expect(saveAspectSettings).toHaveBeenCalledWith(3, expect.objectContaining({
       workshops: [
-        { id: 7, aspekPenilaian: ['Membaca gambar teknik', 'Merakit rangka dengan jig'], kompetensiKeahlian: '' },
-        { id: 8, aspekPenilaian: ['Persiapan permukaan'], kompetensiKeahlian: 'Painter' },
+        { id: 7, aspekPenilaian: ['Membaca gambar teknik', 'Merakit rangka dengan jig'], aspekKepribadian: [], kompetensiKeahlian: '' },
+        { id: 8, aspekPenilaian: ['Persiapan permukaan'], aspekKepribadian: [], kompetensiKeahlian: 'Painter' },
       ],
     }));
   });
@@ -150,6 +151,43 @@ describe('kompetensi penilaian: HRD memilih divisi', () => {
   });
 });
 
+// Unsur kepribadian per divisi dan workshop (daftar kompetensi klien 2026-11-16, mis. Welding memakai KEAKTIFAN, dst.).
+describe('kompetensi penilaian: unsur kepribadian', () => {
+  it('divisi tanpa unsur sendiri terisi daftar umum dan tetap ikut umum bila tidak diubah; diubah dikirim apa adanya', async () => {
+    const wrapper = await openDialog([produksi]);
+    expect(rowsOf(wrapper, 'kepribadian-divisi')).toEqual(['Disiplin']);
+    await submit(wrapper);
+    expect(saveAspectSettings).toHaveBeenLastCalledWith(3, expect.objectContaining({ aspekKepribadian: [] }));
+    await wrapper.find('#kepribadian-divisi-0').setValue('KEAKTIFAN');
+    await button(wrapper, 'Tambah unsur kepribadian').trigger('click');
+    await wrapper.find('#kepribadian-divisi-1').setValue('KEJUJURAN');
+    await submit(wrapper);
+    expect(saveAspectSettings).toHaveBeenLastCalledWith(3, expect.objectContaining({ aspekKepribadian: ['KEAKTIFAN', 'KEJUJURAN'] }));
+  });
+
+  it('workshop berdaftar sendiri menampilkan unsur divisi; diubah disimpan untuk workshop itu saja', async () => {
+    const welding = { ...produksi, aspekKepribadian: ['KEAKTIFAN', 'AWARENESS'] };
+    const wrapper = await openDialog([welding]);
+    await wrapper.findAll('[role="tab"]')[2].trigger('click');
+    expect(rowsOf(wrapper, 'kepribadian-ws-8')).toEqual(['KEAKTIFAN', 'AWARENESS']);
+    await wrapper.find('#kepribadian-ws-8-1').setValue('KETELITIAN');
+    await submit(wrapper);
+    expect(saveAspectSettings).toHaveBeenLastCalledWith(3, expect.objectContaining({
+      aspekKepribadian: ['KEAKTIFAN', 'AWARENESS'],
+      workshops: [
+        { id: 7, aspekPenilaian: [], aspekKepribadian: [], kompetensiKeahlian: '' },
+        { id: 8, aspekPenilaian: ['Persiapan permukaan'], aspekKepribadian: ['KEAKTIFAN', 'KETELITIAN'], kompetensiKeahlian: 'Painter' },
+      ],
+    }));
+  });
+
+  it('workshop Sama dengan divisi menyebut unsur kepribadian divisi', async () => {
+    const wrapper = await openDialog([produksi]);
+    await wrapper.findAll('[role="tab"]')[1].trigger('click');
+    expect(wrapper.find('[data-kepribadian-divisi]').text()).toBe('Disiplin');
+  });
+});
+
 describe('kompetensi penilaian: PIC yang terikat workshop', () => {
   // Server hanya mengirim workshop milik akun, jadi daftar workshop di sini sudah satu.
   const picWorkshop = { id: 5, role: 'divisi', division: { id: 3, name: 'Produksi' }, workshop: { id: 7, name: 'WS Perakitan' } };
@@ -167,7 +205,7 @@ describe('kompetensi penilaian: PIC yang terikat workshop', () => {
   it('menyimpan hanya workshopnya', async () => {
     const wrapper = await openDialog([ownOnly], {}, picWorkshop);
     await submit(wrapper);
-    expect(saveAspectSettings).toHaveBeenCalledWith(3, expect.objectContaining({ workshops: [{ id: 7, aspekPenilaian: [], kompetensiKeahlian: '' }] }));
+    expect(saveAspectSettings).toHaveBeenCalledWith(3, expect.objectContaining({ workshops: [{ id: 7, aspekPenilaian: [], aspekKepribadian: [], kompetensiKeahlian: '' }] }));
   });
 
   it('melepas centang Sama dengan divisi lalu mengubah daftar workshop', async () => {
@@ -178,7 +216,7 @@ describe('kompetensi penilaian: PIC yang terikat workshop', () => {
     await wrapper.find('#kompetensi-ws-7-1').setValue('Merakit rangka dengan jig');
     await submit(wrapper);
     expect(saveAspectSettings).toHaveBeenCalledWith(3, expect.objectContaining({
-      workshops: [{ id: 7, aspekPenilaian: ['Membaca gambar teknik', 'Merakit rangka dengan jig'], kompetensiKeahlian: '' }],
+      workshops: [{ id: 7, aspekPenilaian: ['Membaca gambar teknik', 'Merakit rangka dengan jig'], aspekKepribadian: [], kompetensiKeahlian: '' }],
     }));
   });
 

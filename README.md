@@ -17,6 +17,8 @@ Dokumen acuan ada di `docs/`: ruang lingkup dan fase di `instruksi-alur-pengeerj
    ```
 5. Jalankan keduanya: `npm run dev`.
 
+**Setelah `git pull`** (termasuk di server): cukup jalankan server seperti biasa (`npm run dev`, `npm run online`, atau `npm start --workspace=backend`). Sebelum backend menyala, `prisma generate` dan `prisma migrate deploy` berjalan otomatis (`predev`/`prestart`), sehingga skema dan data bawaan yang dikirim lewat migration, seperti daftar kompetensi sertifikat per divisi dari klien, langsung terpasang. Bila `package.json` berubah, jalankan `npm install` lebih dulu.
+
 | Bagian | Alamat |
 | --- | --- |
 | Frontend | http://localhost:5190 |

@@ -56,20 +56,22 @@ export const settingDefinitions = {
   evaluation_aspects: {
     value: ['Keterampilan teknis', 'Ketelitian dan mutu kerja', 'Inisiatif', 'Keselamatan kerja (K3)'],
     description: 'Kompetensi umum yang dinilai Divisi (skala 0–100) bila divisi atau workshop peserta belum punya kompetensi sendiri.',
-    schema: z.array(z.string().trim().min(2).max(60)).min(1).max(12)
+    schema: z.array(z.string().trim().min(2).max(100)).min(1).max(12)
       .refine((list) => new Set(list.map((x) => x.toLowerCase())).size === list.length, { message: 'Nama aspek tidak boleh sama.' }),
   },
   // Unsur kepribadian di daftar nilai sertifikat (template klien), sama untuk semua divisi.
   evaluation_personality: {
     value: ['Disiplin', 'Tanggung Jawab', 'Komunikasi', 'Etos Kerja', 'Antusias Belajar'],
     description: 'Unsur kepribadian yang dinilai Divisi untuk setiap peserta, skala 0–100. Nilai akhir adalah rata-rata dari rata-rata kompetensi dan rata-rata kepribadian.',
-    schema: z.array(z.string().trim().min(2).max(60)).max(12)
+    schema: z.array(z.string().trim().min(2).max(100)).max(12)
       .refine((list) => new Set(list.map((x) => x.toLowerCase())).size === list.length, { message: 'Nama unsur tidak boleh sama.' }),
   },
   // Predikat (template klien): huruf per nilai di daftar nilai, nama di depan sertifikat dan surat keterangan. Satu baris
   // per predikat: nilai minimal, huruf, lalu nama. Nilai memakai predikat dengan nilai minimal tertinggi yang terlampaui.
+  // Batas huruf dari daftar kompetensi klien 2026-11-16 (>=90 A, >=80 B, >=70 C, >=60 D, sisanya E); nama D dan E belum
+  // diberikan klien, jadi memakai Kurang dan Sangat Kurang sampai HRD menggantinya di Pengaturan.
   evaluation_predicates: {
-    value: ['90 A Sangat Baik', '80 B Baik', '70 C Cukup', '0 D Kurang'],
+    value: ['90 A Sangat Baik', '80 B Baik', '70 C Cukup', '60 D Kurang', '0 E Sangat Kurang'],
     description: 'Predikat nilai: nilai minimal, huruf, lalu nama, satu per baris (mis. 90 A Sangat Baik). Harus ada predikat dengan nilai minimal 0.',
     schema: z.array(z.string().trim().regex(/^\d{1,3}\s+[A-E][+-]?\s+\S.{0,38}$/, { message: 'Tulis nilai minimal, huruf, lalu nama predikat, mis. 90 A Sangat Baik.' })).min(1).max(10)
       .refine((list) => list.some((line) => Number(line.split(/\s+/)[0]) === 0), { message: 'Harus ada predikat dengan nilai minimal 0.' })

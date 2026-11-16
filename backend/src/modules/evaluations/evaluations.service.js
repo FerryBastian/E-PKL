@@ -28,8 +28,8 @@ const notFound = () => new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND'
 const select = {
   id: true, kodePeserta: true, nama: true, nisnNim: true, email: true, status: true, tanggalMasuk: true, tanggalSelesai: true, divisionId: true, applicationStudentId: true,
   school: { select: { id: true, name: true } },
-  division: { select: { id: true, name: true, aspekPenilaian: true, kompetensiKeahlian: true } },
-  workshop: { select: { id: true, name: true, aspekPenilaian: true, kompetensiKeahlian: true } },
+  division: { select: { id: true, name: true, aspekPenilaian: true, aspekKepribadian: true, kompetensiKeahlian: true } },
+  workshop: { select: { id: true, name: true, aspekPenilaian: true, aspekKepribadian: true, kompetensiKeahlian: true } },
   evaluation: {
     include: {
       evaluator: { select: { id: true, name: true } }, verifier: { select: { id: true, name: true } }, corrector: { select: { id: true, name: true } },
@@ -64,16 +64,24 @@ export async function aspectsFor({ division, workshop }, db = prisma) {
   if (ownList(division?.aspekPenilaian)) return { list: division.aspekPenilaian, sumber: 'divisi' };
   return { list: await settings.get('evaluation_aspects', db), sumber: 'umum' };
 }
+// Unsur kepribadian dengan urutan yang sama: workshop, divisi, lalu daftar umum (daftar klien 2026-11-16 memakai unsur
+// lain untuk beberapa divisi).
+export async function personalityFor({ division, workshop }, db = prisma) {
+  return ownList(workshop?.aspekKepribadian) ?? ownList(division?.aspekKepribadian) ?? settings.get('evaluation_personality', db);
+}
 
 // Pengaturan kompetensi penilaian. Divisi hanya melihat dan mengubah divisinya sendiri (permintaan pengguna 2026-11-10,
 // sebelumnya hanya HRD); HRD dan admin semua divisi aktif. Setiap perubahan tercatat di audit log.
 const aspectSelect = {
-  id: true, name: true, aspekPenilaian: true, kompetensiKeahlian: true,
-  workshops: { where: { isActive: true }, select: { id: true, name: true, aspekPenilaian: true, kompetensiKeahlian: true }, orderBy: { name: 'asc' } },
+  id: true, name: true, aspekPenilaian: true, aspekKepribadian: true, kompetensiKeahlian: true,
+  workshops: { where: { isActive: true }, select: { id: true, name: true, aspekPenilaian: true, aspekKepribadian: true, kompetensiKeahlian: true }, orderBy: { name: 'asc' } },
 };
 const asList = (value) => (Array.isArray(value) ? value : []);
 const presentAspects = ({ workshops, ...dv }) => ({
-  ...dv, aspekPenilaian: asList(dv.aspekPenilaian), workshops: workshops.map((w) => ({ ...w, aspekPenilaian: asList(w.aspekPenilaian) })),
+  ...dv,
+  aspekPenilaian: asList(dv.aspekPenilaian),
+  aspekKepribadian: asList(dv.aspekKepribadian),
+  workshops: workshops.map((w) => ({ ...w, aspekPenilaian: asList(w.aspekPenilaian), aspekKepribadian: asList(w.aspekKepribadian) })),
 });
 // Berbentuk AND supaya tidak menimpa `id` divisi yang diminta.
 const divisionScope = (user) => (user.role === 'divisi' ? { AND: [{ id: user.divisionId ?? -1 }] } : {});
@@ -105,17 +113,26 @@ export async function saveAspects(divisionId, body, user) {
   const stored = (list) => (list.length ? list : Prisma.DbNull);
   await prisma.$transaction(async (tx) => {
     // PIC workshop tidak menyentuh kompetensi tingkat divisi; isian divisi dari klien diabaikan.
-    if (!pinned) await tx.division.update({ where: { id: divisionId }, data: { aspekPenilaian: stored(body.aspekPenilaian), kompetensiKeahlian: body.kompetensiKeahlian } });
+    // Unsur kepribadian hanya diubah bila dikirim, supaya klien lama tidak menghapusnya.
+    const personality = (list) => (list === undefined ? {} : { aspekKepribadian: stored(list) });
+    if (!pinned) {
+      await tx.division.update({
+        where: { id: divisionId }, data: { aspekPenilaian: stored(body.aspekPenilaian), ...personality(body.aspekKepribadian), kompetensiKeahlian: body.kompetensiKeahlian },
+      });
+    }
     for (const w of body.workshops) {
-      await tx.workshop.update({ where: { id: w.id }, data: { aspekPenilaian: stored(w.aspekPenilaian), kompetensiKeahlian: w.kompetensiKeahlian } });
+      await tx.workshop.update({ where: { id: w.id }, data: { aspekPenilaian: stored(w.aspekPenilaian), ...personality(w.aspekKepribadian), kompetensiKeahlian: w.kompetensiKeahlian } });
     }
     const snapshot = (dv, workshops) => ({
-      ...(pinned ? {} : { aspekPenilaian: asList(dv.aspekPenilaian), kompetensiKeahlian: dv.kompetensiKeahlian ?? null }),
-      workshops: workshops.map((w) => ({ id: w.id, aspekPenilaian: asList(w.aspekPenilaian), kompetensiKeahlian: w.kompetensiKeahlian ?? null })),
+      ...(pinned ? {} : { aspekPenilaian: asList(dv.aspekPenilaian), aspekKepribadian: asList(dv.aspekKepribadian), kompetensiKeahlian: dv.kompetensiKeahlian ?? null }),
+      workshops: workshops.map((w) => ({ id: w.id, aspekPenilaian: asList(w.aspekPenilaian), aspekKepribadian: asList(w.aspekKepribadian), kompetensiKeahlian: w.kompetensiKeahlian ?? null })),
     });
     await audit.log(tx, {
       entity: 'divisions', entityId: divisionId, action: 'aspek_penilaian',
-      oldValue: snapshot(current, body.workshops.map((w) => own.get(w.id))), newValue: snapshot(body, body.workshops), userId: user.id,
+      oldValue: snapshot(current, body.workshops.map((w) => own.get(w.id))), newValue: snapshot(
+        { ...body, aspekKepribadian: body.aspekKepribadian ?? current.aspekKepribadian },
+        body.workshops.map((w) => ({ ...w, aspekKepribadian: w.aspekKepribadian ?? own.get(w.id).aspekKepribadian })),
+      ), userId: user.id,
     });
   });
   return limitToWorkshop(presentAspects(await prisma.division.findFirst({ where: { id: divisionId }, select: aspectSelect })), user);
@@ -204,7 +221,7 @@ export async function get(participantId, user) {
     bisaDinilai: ['aktif', 'selesai'].includes(item.status) && item.tanggalSelesai <= deadline,
     hariSebelumSelesai: days,
     ...await aspectsFor(item).then(({ list, sumber }) => ({ aspekPenilaian: list, sumberAspek: sumber })),
-    aspekKepribadian: await settings.get('evaluation_personality'),
+    aspekKepribadian: await personalityFor(item),
     // Pengaturan yang berlaku untuk form Divisi; judul yang tersimpan bersama nilai ada di evaluation.kompetensiKeahlian.
     kompetensiKeahlian: skillOf(item),
   };

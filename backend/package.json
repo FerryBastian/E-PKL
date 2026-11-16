@@ -4,8 +4,11 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "predev": "npm run prisma:siapkan",
     "dev": "node --watch src/server.js",
+    "prestart": "npm run prisma:siapkan",
     "start": "node src/server.js",
+    "prisma:siapkan": "prisma generate && prisma migrate deploy",
     "lint": "eslint src tests scripts prisma vitest.config.js",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",

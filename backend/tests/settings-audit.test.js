@@ -55,7 +55,7 @@ describe('pengaturan per perusahaan', () => {
     const hrdBmi = await loginAs('hrd', { companyId: await companyId('bmi') });
     const hrdDtech = await loginAs('hrd');
     expect(valueOf(await listAs(hrdBmi.token), 'evaluation_predicates').value).toEqual(['85 A Istimewa', '0 B Cukup']);
-    expect(valueOf(await listAs(hrdDtech.token), 'evaluation_predicates')).toMatchObject({ value: ['90 A Sangat Baik', '80 B Baik', '70 C Cukup', '0 D Kurang'], updatedAt: null });
+    expect(valueOf(await listAs(hrdDtech.token), 'evaluation_predicates')).toMatchObject({ value: ['90 A Sangat Baik', '80 B Baik', '70 C Cukup', '60 D Kurang', '0 E Sangat Kurang'], updatedAt: null });
     expect(valueOf(await listAs(admin.token, 'dtech'), 'evaluation_predicates').updatedAt).toBeNull();
 
     // Dibaca tanpa perusahaan aktif: penyaring perusahaan otomatis di Prisma ikut konteks permintaan terakhir. Kueri Prisma
