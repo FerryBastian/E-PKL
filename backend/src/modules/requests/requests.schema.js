@@ -15,6 +15,11 @@ export const listRequestsQuery = listQuery(['createdAt', 'updatedAt', 'submitted
   jenis: z.enum(['rutin', 'tambahan']).optional(),
   divisionId: id.optional(),
 });
+// Per divisi (HRD/admin): urutan divisi sudah tetap (lihat service.groups), jadi `sort` diabaikan.
+export const groupsRequestsQuery = listQuery(['prioritas'], 'prioritas').extend({
+  status: status.optional(),
+  jenis: z.enum(['rutin', 'tambahan']).optional(),
+});
 
 const fields = {
   workshopId: id.nullable().optional(),

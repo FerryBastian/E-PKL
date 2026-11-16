@@ -144,7 +144,7 @@ function enqueuePic(tx, request, keterangan, channel) {
   });
 }
 
-export async function list(query, user) {
+function listWhere(query, user) {
   const where = { ...scope(user) };
   if (query.status) where.status = query.status;
   if (query.jenis) where.jenis = query.jenis;
@@ -156,6 +156,47 @@ export async function list(query, user) {
       { workshop: { name: { contains: query.search, mode: 'insensitive' } } },
     ];
   }
+  return where;
+}
+
+// Kebutuhan per divisi untuk HRD (permintaan pengguna 2026-11-16, mengikuti modal surat permohonan yang dikelompokkan per
+// divisi). Kepala kelompok berisi jumlah kuota per status; divisi dengan pengajuan yang menunggu review HRD di atas, lalu
+// menurut nama. Jumlah per status mengabaikan filter status supaya kepala selalu menunjukkan seluruh divisi; divisi tanpa
+// kuota di status yang dipilih tidak dikirim. Isi kelompok dimuat lewat daftar biasa dengan `divisionId`.
+// Satu divisi bisa punya beberapa workshop (permintaan pengguna 2026-11-16), jadi setiap kelompok juga membawa `workshops`
+// dengan hitungan yang sama: urut nama, kuota tanpa workshop (`workshop: null`, "Semua workshop") di akhir.
+export async function groups(query, user) {
+  const where = listWhere({ ...query, status: undefined }, user);
+  const rows = await prisma.placementRequest.findMany({
+    where, select: { status: true, division: { select: { id: true, name: true } }, workshop: { select: { id: true, name: true } } },
+  });
+  const counted = (g, row) => {
+    g.statusCounts[row.status] = (g.statusCounts[row.status] ?? 0) + 1;
+    if (!query.status || row.status === query.status) g.total += 1;
+  };
+  const byDivision = new Map();
+  const counts = {};
+  for (const row of rows) {
+    const group = byDivision.get(row.division.id) ?? { division: row.division, total: 0, statusCounts: {}, byWorkshop: new Map() };
+    const key = row.workshop?.id ?? 0;
+    const ws = group.byWorkshop.get(key) ?? { workshop: row.workshop, total: 0, statusCounts: {} };
+    counted(group, row);
+    counted(ws, row);
+    counts[row.status] = (counts[row.status] ?? 0) + 1;
+    group.byWorkshop.set(key, ws);
+    byDivision.set(row.division.id, group);
+  }
+  const byName = (a, b) => (!a.workshop) - (!b.workshop) || (a.workshop?.name ?? '').localeCompare(b.workshop?.name ?? '', 'id');
+  const waiting = (g) => g.statusCounts.diajukan ?? 0;
+  const sorted = [...byDivision.values()].filter((g) => g.total > 0)
+    .map(({ byWorkshop, ...g }) => ({ ...g, workshops: [...byWorkshop.values()].filter((w) => w.total > 0).sort(byName) }))
+    .sort((a, b) => waiting(b) - waiting(a) || a.division.name.localeCompare(b.division.name, 'id'));
+  const items = sorted.slice((query.page - 1) * query.limit, query.page * query.limit);
+  return { items, meta: { ...pageMeta(query, sorted.length), statusCounts: counts } };
+}
+
+export async function list(query, user) {
+  const where = listWhere(query, user);
   const byPriority = query.sort.replace(/^-/, '') === 'prioritas';
   const page = byPriority ? repository.findManyByPriority(where, query, query.sort.startsWith('-')) : repository.findMany(where, toPrismaPage(query));
   const [[items, total], counts] = await Promise.all([page, statusCounts(prisma.placementRequest, where)]);

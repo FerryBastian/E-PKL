@@ -67,3 +67,44 @@ describe('daftar kebutuhan: urutan prioritas', () => {
     expect(reversed.at(-1)).toBe('dibuka-lain');
   });
 });
+
+// Kebutuhan per divisi untuk HRD (permintaan pengguna 2026-11-16).
+describe('daftar kebutuhan per divisi', () => {
+  const groups = (query, who) => api().get(`/api/v1/requests/groups?${query}`).set(auth(who.token));
+
+  it('satu kelompok per divisi dengan jumlah per status; divisi dengan pengajuan menunggu review di atas', async () => {
+    const { hrd, picA } = await setup();
+    const anodize = await prisma.division.create({ data: { name: 'Anodize' } });
+    const cnc = await prisma.division.create({ data: { name: 'OP CNC' } });
+    await prisma.placementRequest.create({ data: { divisionId: anodize.id, picUserId: picA.user.id, jumlah: 4, jenis: 'tambahan', status: 'dibuka', alasan: 'x' } });
+    await prisma.placementRequest.create({ data: { divisionId: cnc.id, picUserId: picA.user.id, jumlah: 1, jenis: 'rutin', status: 'disetujui', alasan: 'x' } });
+    const res = await groups('', hrd);
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((g) => g.division.name)).toEqual(['Produksi', 'Anodize', 'OP CNC']);
+    expect(res.body.data[0]).toMatchObject({ total: 9, statusCounts: { dibuka: 3, diajukan: 1, terpenuhi: 1 } });
+    // Rincian per workshop: urut nama, kuota tanpa workshop ("Semua workshop") di akhir.
+    expect(res.body.data[0].workshops.map((w) => [w.workshop?.name ?? null, w.total])).toEqual([['WS Las', 1], ['WS Perakitan', 8]]);
+    expect(res.body.data[0].workshops[0].statusCounts).toEqual({ dibuka: 1 });
+    expect(res.body.data[1].workshops).toEqual([{ workshop: null, total: 1, statusCounts: { dibuka: 1 } }]);
+    expect(res.body.meta).toMatchObject({ total: 3, statusCounts: { dibuka: 4, disetujui: 2 } });
+  });
+
+  it('saringan status menghitung ulang isi kelompok dan menyembunyikan divisi yang kosong; pencarian ikut', async () => {
+    const { hrd } = await setup();
+    const cnc = await prisma.division.create({ data: { name: 'OP CNC' } });
+    await prisma.placementRequest.create({ data: { divisionId: cnc.id, picUserId: hrd.user.id, jumlah: 1, jenis: 'rutin', status: 'disetujui', alasan: 'x' } });
+    const res = await groups('status=dibuka', hrd);
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0]).toMatchObject({ division: { name: 'Produksi' }, total: 3 });
+    expect(res.body.data[0].statusCounts.diajukan).toBe(1);
+    // Workshop tanpa kuota di status itu tidak ikut; hitungan statusnya tetap utuh.
+    expect(res.body.data[0].workshops.map((w) => [w.workshop.name, w.total])).toEqual([['WS Las', 1], ['WS Perakitan', 2]]);
+    expect(res.body.data[0].workshops[1].statusCounts.diajukan).toBe(1);
+    expect((await groups('search=CNC', hrd)).body.data.map((g) => g.division.name)).toEqual(['OP CNC']);
+  });
+
+  it('hanya untuk HRD dan admin', async () => {
+    const { picA } = await setup();
+    expect((await groups('', picA)).status).toBe(403);
+  });
+});

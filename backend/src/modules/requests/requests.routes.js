@@ -12,6 +12,8 @@ const byId = { params: schema.idParams };
 const router = Router();
 router.use(authenticate, authorize('admin', 'hrd', 'divisi'));
 router.get('/', validate({ query: schema.listRequestsQuery }), asyncHandler(controller.list));
+// Didaftarkan sebelum /:id supaya `groups` tidak terbaca sebagai id.
+router.get('/groups', staff, validate({ query: schema.groupsRequestsQuery }), asyncHandler(controller.groups));
 router.post('/', divisi, validate({ body: schema.createRequestBody }), asyncHandler(controller.create));
 router.get('/:id', validate(byId), asyncHandler(controller.get));
 router.patch('/:id', divisi, validate({ ...byId, body: schema.updateRequestBody }), asyncHandler(controller.update));

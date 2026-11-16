@@ -5,6 +5,10 @@ export const list = async (req, res) => {
   const { items, meta } = await service.list(req.validatedQuery, req.user);
   successList(res, items, meta);
 };
+export const groups = async (req, res) => {
+  const { items, meta } = await service.groups(req.validatedQuery, req.user);
+  successList(res, items, meta);
+};
 export const get = async (req, res) => success(res, await service.get(req.params.id, req.user));
 export const create = async (req, res) => success(res, await service.create(req.body, req.user), 'Draft pengajuan disimpan.', 201);
 export const update = async (req, res) => success(res, await service.update(req.params.id, req.body, req.user), 'Pengajuan disimpan.');

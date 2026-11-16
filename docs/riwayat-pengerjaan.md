@@ -30,6 +30,117 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-16: Kebutuhan PKL per divisi: workshop jadi kolom gabungan, deskripsi kuota di panel samping
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** koreksi pengguna. Kartu per workshop di dalam wadah divisi memang rapi, tetapi tidak enak dilihat dan terasa sulit dipakai. Deskripsi yang terbuka di bawah baris juga mendorong daftar jauh ke bawah. Pengguna memilih dari dua usulan bergambar:
+- Satu tabel per divisi dengan workshop sebagai kolom gabungan.
+- Deskripsi kuota di panel samping kanan.
+
+**Perubahan:**
+
+- `frontend/src/views/kebutuhan/RequestRows.vue`: ditulis ulang.
+  - Dalam mode `sections`, satu tabel per divisi. Kolom pertama Workshop (`th scope="rowgroup"` dengan `rowspan`) berisi nama, jumlah kuota, dan jumlah per status. Setiap workshop satu `tbody`.
+  - Deskripsi di bawah baris dihapus. Klik baris atau tombol chevron kanan mengirim `select`, dan baris terpilih disorot.
+  - `sync` dikirim saat daftar dimuat ulang supaya panel memakai data terbaru.
+  - Di HP, workshop menjadi judul di atas tombol kuotanya.
+- `frontend/src/views/kebutuhan/RequestPanel.vue` (baru): panel deskripsi.
+  - Mulai 1696px panel menempel di kanan daftar (`sticky`).
+  - Di bawah 1696px panel menjadi lembar `<dialog>` dari kanan, yang ditutup lewat Escape, tombol tutup, atau klik latar.
+  - Fokus pindah ke judul panel saat dibuka, lalu kembali ke tombol baris saat ditutup.
+- `frontend/src/views/kebutuhan/RequestDescription.vue`: disusun satu kolom untuk panel. Alasan pengajuan sekarang menjadi bagian sendiri.
+- `frontend/src/views/kebutuhan/RequestDivision.vue`: wadah `dasar` dihapus. Kuota terpilih diteruskan ke dan dari `RequestRows`.
+- `frontend/src/views/kebutuhan/RequestsView.vue`: menyimpan kuota terpilih, dan klik baris yang sama menutup panel. Daftar dan panel ditata berdampingan.
+- `frontend/src/views/kebutuhan/RequestsView.test.js`: ada tes baru untuk:
+  - tabel per divisi dengan kolom gabungan;
+  - panel (isi, ganti baris, tutup, `aria-controls`);
+  - panel samping lawan dialog menurut lebar layar;
+  - tombol HP yang membuka panel.
+- `docs/DESIGN.md` (Kebutuhan PKL per divisi): diperbarui.
+
+**Verifikasi:** frontend `npx vitest run`: 540 lulus, `npm run lint` 0 temuan. Dicek di browser (`playwright-cli`, akun HRD). Respons `groups` disuntik dari kode baru, karena server dev masih menjalankan kode lama. Hasilnya:
+- 1920px terang dan gelap: dua divisi dibuka, sel workshop tergabung, dan panel di kanan tanpa geser ke samping.
+- 1366px: Enter pada tombol baris membuka lembar, fokus pindah ke judul, dan Escape menutupnya dengan fokus kembali ke tombol baris. Klik latar juga menutup lembar.
+- HP 390px: lembar layar penuh, tanpa geser ke samping.
+- Tidak ada galat di console.
+
+**Catatan:** server dev di terminal pengguna perlu dijalankan ulang supaya hitungan per workshop dari backend tampil. Di panel lebar, Escape hanya menutup panel bila fokus ada di dalamnya, supaya tidak bentrok dengan modal Detail.
+
+## 2026-11-16: Kebutuhan PKL per divisi: workshop menjadi kartu di dalam divisi yang dibuka
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** koreksi pengguna. Saat divisi dibuka, tampilannya kurang rapi:
+- Judul workshop berupa baris tabel yang menjorok lebih ke kiri dari nama divisi.
+- Kepala kolom ada di antara kepala divisi dan judul workshop.
+- Divisi yang dibuka dan divisi berikutnya tidak jelas batasnya.
+
+**Perubahan:**
+
+- `frontend/src/views/kebutuhan/RequestRows.vue`: dalam mode `sections`, setiap workshop menjadi kartu sendiri (`section` dengan `aria-labelledby`) berisi judul `h4`, daftar HP, dan tabel dengan kepala kolomnya sendiri. Mulai 1280px lebar kolom dikunci (`xl:table-fixed`) supaya kolom antarkartu sejajar. Periode boleh turun baris di bawah 1280px supaya tabel di kartu tidak perlu digeser ke samping pada 1024px.
+- `frontend/src/views/kebutuhan/RequestDivision.vue`: isi kelompok dibungkus wadah berlatar `dasar`. Baris ringkasan workshop di kepala hanya tampil saat kelompok tertutup.
+- `frontend/src/views/kebutuhan/RequestDescription.vue`: tata letak empat kolom deskripsi baru mulai 1536px. Pada 1024 sampai 1535px data singkat menjadi satu baris di atas tiga daftar, karena sebelumnya kolomnya terlalu sempit di dalam kartu.
+- `frontend/src/views/kebutuhan/RequestsView.test.js`: tes kartu per workshop (judul, `aria-labelledby`, `xl:table-fixed`, nomor berlanjut), dan ringkasan workshop yang hanya tampil saat tertutup.
+- `docs/DESIGN.md` (Kebutuhan PKL per divisi): diperbarui.
+
+**Verifikasi:** frontend `npx vitest run`: 539 lulus, `npm run lint` 0 temuan. Dicek di browser (`playwright-cli`, akun HRD, respons `groups` dari kode baru disuntik karena server dev masih kode lama):
+- 1920px terang dan gelap: dua divisi dibuka, kolom antarkartu sejajar, dan deskripsi terbuka di dalam kartu.
+- 1024, 1280, dan 1366px: tabel di kartu tidak perlu digeser.
+- HP 390px: tidak ada geser ke samping.
+- Tidak ada galat di console.
+
+**Catatan:** server dev di terminal pengguna perlu dijalankan ulang supaya hitungan per workshop dari backend tampil.
+
+## 2026-11-16: Kebutuhan PKL per divisi dirinci per workshop
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: satu divisi bisa punya beberapa workshop, tetapi kelompok divisi hanya menyebut jumlah kuota dan status untuk seluruh divisi, dan workshop hanya terlihat sebagai kolom di tiap baris setelah kelompok dibuka.
+
+**Perubahan:**
+
+- `backend/src/modules/requests/requests.service.js`: `groups` ikut mengambil workshop, lalu setiap kelompok membawa `workshops` (`{ workshop, total, statusCounts }`). Aturan hitungnya sama dengan kelompok divisi. Urut nama, dengan kuota tanpa workshop di akhir. Workshop tanpa kuota di status yang dipilih tidak dikirim.
+- `backend/tests/requests-order.test.js`: dua tes `groups` diperluas untuk rincian workshop, urutannya, dan saringan status.
+- `frontend/src/views/kebutuhan/RequestDivision.vue`: kepala menulis "N kuota di M workshop" dan satu baris berisi setiap workshop beserta jumlah kuotanya. Kuota di halaman itu dibagi per workshop menurut urutan dari server.
+- `frontend/src/views/kebutuhan/RequestRows.vue`: prop baru `sections`. Setiap bagian diawali judul workshop dengan "N kuota: jumlah per status". Di layar lebar judulnya `th scope="rowgroup"` di `tbody` sendiri, dan di HP `h4`. Kolom Workshop disembunyikan, dan nomor baris berlanjut antarbagian. Tampilan Semua kuota tidak berubah.
+- `frontend/src/views/kebutuhan/RequestsView.test.js`: ada tes baru untuk bagian per workshop di tabel dan HP. Tes kepala kelompok diperbarui, dan pemilih tes HP disesuaikan.
+- `docs/api.md`, `docs/openapi.json` (lewat `npm run docs:openapi`), `docs/DESIGN.md` (Kebutuhan PKL per divisi): diperbarui.
+
+**Verifikasi:** frontend `npx vitest run`: 539 lulus, `npm run lint` 0 temuan. Backend `npx vitest run`: 475 lulus (termasuk `openapi.test.js`), `npm run lint` 0 temuan. Dicek di browser (`playwright-cli`, akun HRD) pada 1920px terang dan gelap, lalu HP 390px. Respons `groups` disuntik dari kode baru terhadap database dev, karena proses `node --watch` yang berjalan tidak memuat ulang. Hasilnya:
+- ASSEMBLY PART terbagi WORKSHOP BENER (3) dan WORKSHOP NOBOREJO (2) dengan nomor 1 sampai 5.
+- Klik baris membuka deskripsi.
+- Tidak ada geser ke samping di HP, dan tidak ada galat di console.
+
+**Catatan:** server dev di terminal pengguna (dimulai 13:07) masih menjalankan kode lama. Server perlu dijalankan ulang sebelum rincian workshop tampil lewat ngrok. Bila satu divisi punya lebih dari 20 kuota, satu workshop bisa terbelah ke dua halaman pager, dan judul bagiannya tetap menyebut total kuota workshop itu.
+
+## 2026-11-16: Kebutuhan PKL per divisi untuk HRD, dengan deskripsi kuota yang dibuka di tempat
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: daftar Kebutuhan PKL HRD dibuat seperti modal surat permohonan, dikelompokkan per divisi dengan kuota di dalamnya, dan deskripsi kuota muncul saat diklik. Pilihan pengguna: kelompok per divisi, kelompok bisa dibuka-tutup, dan baris kuota membuka deskripsinya di tempat.
+
+**Perubahan:**
+
+- `backend/src/modules/requests/requests.service.js`: filter daftar dipisah ke `listWhere`. Fungsi baru `groups` menghitung kuota per divisi beserta jumlah per status. Divisi dengan pengajuan Diajukan ada di atas, lalu menurut nama.
+- `backend/src/modules/requests/requests.schema.js`, `requests.controller.js`, `requests.routes.js`: endpoint `GET /requests/groups`, hanya untuk admin dan HRD.
+- `backend/tests/requests-order.test.js`: tiga tes untuk endpoint itu: kelompok dan urutannya, saringan status dan pencarian, dan hak akses.
+- `frontend/src/api/requests.js`: `listRequestGroups`.
+- `frontend/src/views/kebutuhan/RequestsView.vue`: tambah `ViewToggle` Per divisi (bawaan) dan Semua kuota untuk HRD/admin. Tabel dan kartu HP lama untuk HRD diganti `RequestRows`. Menutup modal Detail kini memuat ulang daftar tanpa kedip (`refreshKey`). Daftar akun Divisi tidak berubah.
+- `frontend/src/views/kebutuhan/RequestDivision.vue` (baru): satu kelompok divisi berisi kepala "N menunggu review", "N kuota", dan jumlah per status. Kuotanya dimuat saat kelompok dibuka, dengan urutan prioritas dan pager sendiri.
+- `frontend/src/views/kebutuhan/RequestRows.vue` (baru): baris kuota yang bisa dibuka (tombol chevron dengan `aria-expanded`, atau klik di mana saja pada baris). Nomor kuota tetap menaut ke modal Detail. Di HP setiap baris berupa tombol buka-tutup.
+- `frontend/src/views/kebutuhan/RequestDescription.vue` (baru): isi deskripsinya Jurusan, Peserta yang dicari, Batas pendaftaran, PIC, Tugas, Yang akan dipelajari, Persyaratan, Alasan, dan tombol Buka detail pengajuan.
+- `frontend/src/views/kebutuhan/RequestsView.test.js`: tes HRD diganti empat tes: per divisi, Semua kuota, deskripsi yang dibuka di tempat, dan tombol HP.
+- `docs/api.md`, `docs/openapi.json` (lewat `npm run docs:openapi`), `docs/DESIGN.md` (bagian Daftar berkelompok): diperbarui.
+
+**Verifikasi:** frontend `npx vitest run`: 538 lulus, eslint 0 temuan. Backend `npx vitest run`: 475 lulus (termasuk `openapi.test.js`), eslint 0 temuan. Dicek di browser dengan akun HRD (`playwright-cli`):
+- Per divisi pada 1920px mode gelap dan terang: kelompok pertama terbuka, dan klik baris membuka deskripsi.
+- Semua kuota pada 1366px: Enter pada tombol chevron membuka deskripsi, dengan cincin fokus terlihat. Buka detail pengajuan membuka modal "1 dari 16". Escape kembali ke `?tampilan=semua`, dan deskripsi tetap terbuka.
+- HP 390px: tombol buka-tutup jalan, tanpa geser ke samping.
+- Tidak ada galat di console.
+
+**Catatan:** angka peserta di kepala kelompok sengaja tidak ditampilkan, karena akan ikut menjumlahkan kuota yang Ditolak dan Terpenuhi.
+
 ## 2026-11-16: Surat permohonan untuk beberapa kuota sekaligus, dengan modal baru
 
 **Ruang lingkup:** backend | frontend | docs
