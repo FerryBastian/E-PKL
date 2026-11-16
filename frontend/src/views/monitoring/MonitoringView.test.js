@@ -79,6 +79,60 @@ describe('kepala dan strip angka utama', () => {
   });
 });
 
+describe('empat kartu angka utama: kepala berwarna menurut makna status (warna.md bagian 3), badan putih', () => {
+  const cards = (wrapper) => wrapper.findAll('ul[aria-label="Angka utama"] > li');
+  const head = (wrapper, i) => cards(wrapper)[i].find('[data-kepala]');
+  const bg = (el) => el.classes().filter((c) => c.startsWith('bg-') && !c.includes(':'));
+
+  it('empat kartu terpisah, masing-masing satu tautan dengan kepala dan badan', async () => {
+    const wrapper = await open();
+    expect(cards(wrapper)).toHaveLength(4);
+    const ul = wrapper.find('ul[aria-label="Angka utama"]');
+    expect(ul.classes()).toContain('gap-3');
+    expect(ul.classes()).not.toContain('overflow-hidden');
+    for (const li of cards(wrapper)) {
+      const a = li.find('a');
+      expect(a.classes()).toContain('rounded-lg');
+      expect(a.classes()).toContain('border');
+      expect(a.find('[data-kepala]').exists()).toBe(true);
+      expect(a.find('[data-badan]').exists()).toBe(true);
+    }
+  });
+
+  it('Peserta aktif info, Kursi tersisa netral, Pelamar dan Dokumen warn bila ada', async () => {
+    const wrapper = await open();
+    expect([0, 1, 2, 3].map((i) => bg(head(wrapper, i)))).toEqual([['bg-info-latar'], ['bg-permukaan-2'], ['bg-warn-latar'], ['bg-warn-latar']]);
+  });
+
+  it('angka nol kembali netral, supaya warna hanya muncul bila ada yang perlu dilihat', async () => {
+    const wrapper = await open(summary({
+      pelamar: rows({ pengajuan_masuk: 0, interview: 0, diterima: 18, ditolak: 5 }),
+      dokumen: { menungguVerifikasi: 0, belumUnggah: 3, ditolak: 1, menungguData: 4 },
+    }));
+    for (const i of [2, 3]) expect(bg(head(wrapper, i))).toEqual(['bg-permukaan-2']);
+  });
+
+  it('warna hanya di kepala: angka selalu teks gelap di badan putih, tanpa hijau, merah, atau garis atas berwarna', async () => {
+    const wrapper = await open();
+    const html = wrapper.find('ul[aria-label="Angka utama"]').html();
+    expect(html).not.toMatch(/sukses|bahaya/);
+    expect(html).not.toContain('border-t-4');
+    for (const li of cards(wrapper)) {
+      expect(li.find('[data-nilai]').classes()).toContain('text-teks');
+      expect(bg(li.find('[data-badan]'))).toEqual([]);
+    }
+  });
+
+  it('tiap kepala punya ikon yang sama dengan menu tujuannya dan label di atas latar status', async () => {
+    const wrapper = await open();
+    for (const li of cards(wrapper)) {
+      expect(li.find('[data-kepala] svg').exists()).toBe(true);
+      expect(li.find('[data-kepala] [data-label]').classes()).toContain('text-teks');
+      expect(li.find('[data-badan] [data-petunjuk]').classes()).toContain('text-teks-lembut');
+    }
+  });
+});
+
 describe('alur tahap untuk kebutuhan, pelamar, dan peserta', () => {
   it('tiap tahap satu blok berurutan dengan jumlahnya, menaut ke daftar tahapnya', async () => {
     const wrapper = await open();

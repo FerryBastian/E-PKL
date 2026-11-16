@@ -1,11 +1,17 @@
 <script setup>
+import Identification from '@carbon/icons/es/identification/20';
+import ListChecked from '@carbon/icons/es/list--checked/20';
+import Table from '@carbon/icons/es/table/20';
+import TaskApproved from '@carbon/icons/es/task--approved/20';
 import { computed, onMounted, ref } from 'vue';
 import { dashboardSummary } from '../../api/dashboard';
+import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import SeatMeter from '../../components/SeatMeter.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { buttonClasses } from '../../components/button-classes';
+import { cardTones } from '../../lib/card-tones';
 import { formatCutoffPeriod, formatDate, formatDateLong, formatMonth, formatNumber } from '../../lib/format';
 import { applicantSteps, participantSteps, requestSteps } from '../../lib/status';
 
@@ -30,15 +36,20 @@ const countOf = (rows, status) => rows.find((r) => r.status === status)?.total ?
 // Peserta yang tahapnya tidak tampil di PKL Berjalan (hanya Siap Mulai dan Aktif) dibuka di Data Diri PKL, yang memuat semua status.
 const pesertaTo = (status) => ({ name: ['aktif', 'siap_mulai'].includes(status) ? 'peserta' : 'peserta-data-diri', query: { status } });
 
+// Empat kartu angka utama berkepala berwarna menurut makna status (warna.md bagian 3), sama dengan kepala kartu antrean Beranda
+// (`cardTones`): info = sedang berjalan, warn = menunggu tindakan, netral = informasi saja. Warna hanya di kepala; angka tetap
+// teks gelap di badan putih. Angka nol kembali netral supaya warna hanya muncul bila ada yang perlu dilihat. Percobaan sebelumnya
+// ditolak pengguna 2026-11-14: garis atas dan angka berwarna, lalu empat sel berlatar warna yang menempel jadi satu bilah.
 const strip = computed(() => {
   const d = s.value;
   const masuk = countOf(d.pelamar, 'pengajuan_masuk');
   const interview = countOf(d.pelamar, 'interview');
+  const waiting = (value) => (value > 0 ? 'warn' : 'netral');
   return [
-    { label: 'Peserta aktif', value: countOf(d.peserta, 'aktif'), hint: `${d.akanSelesai.total} selesai dalam ${d.akanSelesai.hari} hari`, to: pesertaTo('aktif') },
-    { label: 'Kursi tersisa', value: d.kuota.sisa, hint: `di ${d.kuota.pengajuan} kuota yang dibuka`, to: { name: 'kebutuhan', query: { status: 'dibuka' } } },
-    { label: 'Pelamar dalam proses', value: masuk + interview, hint: `${masuk} pengajuan masuk, ${interview} interview`, to: { name: 'seleksi', query: { status: 'pengajuan_masuk' } } },
-    { label: 'Dokumen menunggu verifikasi', value: d.dokumen.menungguVerifikasi, hint: `${d.dokumen.ditolak} ditolak, menunggu unggah ulang`, to: { name: 'peserta', query: { dokumen: 'menunggu' } } },
+    { label: 'Peserta aktif', value: countOf(d.peserta, 'aktif'), hint: `${d.akanSelesai.total} selesai dalam ${d.akanSelesai.hari} hari`, to: pesertaTo('aktif'), tone: 'info', icon: Table },
+    { label: 'Kursi tersisa', value: d.kuota.sisa, hint: `di ${d.kuota.pengajuan} kuota yang dibuka`, to: { name: 'kebutuhan', query: { status: 'dibuka' } }, tone: 'netral', icon: ListChecked },
+    { label: 'Pelamar dalam proses', value: masuk + interview, hint: `${masuk} pengajuan masuk, ${interview} interview`, to: { name: 'seleksi', query: { status: 'pengajuan_masuk' } }, tone: waiting(masuk + interview), icon: TaskApproved },
+    { label: 'Dokumen menunggu verifikasi', value: d.dokumen.menungguVerifikasi, hint: `${d.dokumen.ditolak} ditolak, menunggu unggah ulang`, to: { name: 'peserta', query: { dokumen: 'menunggu' } }, tone: waiting(d.dokumen.menungguVerifikasi), icon: Identification },
   ];
 });
 
@@ -209,21 +220,46 @@ const rowLink = 'flex min-h-11 items-center justify-between gap-3 px-4 py-2 text
 
       <ul
         aria-label="Angka utama"
-        class="grid grid-cols-2 overflow-hidden rounded-lg border border-garis bg-permukaan md:grid-cols-4"
+        class="grid grid-cols-2 gap-3 md:grid-cols-4 lg:gap-4"
       >
         <li
-          v-for="(item, i) in strip"
+          v-for="item in strip"
           :key="item.label"
-          class="border-garis"
-          :class="[i % 2 ? 'border-l' : '', i > 1 ? 'border-t md:border-t-0' : '', i > 0 ? 'md:border-l' : '']"
         >
           <RouterLink
             :to="item.to"
-            class="flex h-full flex-col gap-1 p-4 hover:bg-permukaan-2 md:p-6"
+            class="flex h-full flex-col overflow-hidden rounded-lg border border-garis bg-permukaan transition-colors hover:border-garis-kuat"
           >
-            <span class="text-sm text-teks-lembut">{{ item.label }}</span>
-            <span class="text-3xl font-semibold tabular-nums text-teks md:text-4xl">{{ formatNumber(item.value) }}</span>
-            <span class="text-sm text-teks-lembut max-md:hidden">{{ item.hint }}</span>
+            <span
+              data-kepala
+              class="flex items-center gap-3 px-3 py-3 md:px-4"
+              :class="cardTones[item.tone].head"
+            >
+              <span
+                class="hidden size-10 shrink-0 items-center justify-center rounded-md bg-permukaan md:inline-flex"
+                :class="cardTones[item.tone].text"
+                aria-hidden="true"
+              >
+                <AppIcon :icon="item.icon" />
+              </span>
+              <span
+                data-label
+                class="text-sm font-semibold leading-snug text-teks"
+              >{{ item.label }}</span>
+            </span>
+            <span
+              data-badan
+              class="flex flex-1 flex-col gap-1 px-3 py-3 md:px-4 md:py-4"
+            >
+              <span
+                data-nilai
+                class="text-3xl font-semibold tabular-nums text-teks md:text-4xl"
+              >{{ formatNumber(item.value) }}</span>
+              <span
+                data-petunjuk
+                class="text-sm text-teks-lembut max-md:hidden"
+              >{{ item.hint }}</span>
+            </span>
           </RouterLink>
         </li>
       </ul>

@@ -30,6 +30,54 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-14: Monitoring: strip angka utama menjadi empat kartu berkepala berwarna
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna menilai strip berlatar warna jelek ("jelek"). Penyebabnya terbaca dari tangkapan layar: empat sel berlatar berbeda menempel jadi satu bilah (kesan tambal-sulam), dan kuning penuh terlalu mencolok di samping sel pucat. Diganti dengan pola kepala kartu berwarna yang sudah dipakai dan disetujui di Beranda.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`: strip diganti empat kartu terpisah. Tiap kartu berkepala berwarna menurut makna status lewat `cardTones` (Peserta aktif `info`, Kursi tersisa netral, Pelamar dan Dokumen `warn` bila lebih dari nol dan netral bila nol) berisi ikon sidebar tujuannya dan label, serta badan putih berisi angka dan keterangan. Warna hanya di kepala.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tes strip diganti (empat kartu terpisah dengan kepala dan badan, pemetaan warna kepala, nol kembali netral, warna hanya di kepala tanpa hijau, merah, atau garis atas, ikon dan kontras label); 33 tes.
+- `docs/DESIGN.md`: uraian kartu angka utama diganti, termasuk alasan dua rancangan yang ditolak.
+
+**Verifikasi:** hasil `npx vitest run`, `npx eslint src`, dan `npx vite build` ada di laporan sesi ini; tangkapan layar 1920x1080 mode terang dan gelap serta 390x844 di Chromium lewat `playwright-cli` dengan akun HRD.
+
+**Catatan:** entri "garis atas dan angka berwarna" dan "latar sel" sebelumnya hari ini sudah digantikan entri ini. Perubahan belum di-commit.
+
+## 2026-11-14: Monitoring: warna strip angka utama berupa latar sel, bukan garis atas dan angka
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** koreksi pengguna atas entri sebelumnya hari ini. Yang dimaksud warna di dalam latar kartu (seperti kepala kartu di Beranda), bukan garis atas 4px dan angka berwarna.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`: sel strip berlatar warna status: Peserta aktif `info-latar` (angka `info`), Kursi tersisa `permukaan-2` (angka `teks`), Pelamar dalam proses dan Dokumen menunggu verifikasi `warn-latar` (angka `warn`) bila lebih dari nol dan `permukaan-2` bila nol. Garis atas dibuang; hover memakai cincin `garis-kuat` di dalam sel.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tes warna diganti untuk latar sel (pemetaan, nol kembali netral, hanya tiga latar tanpa hijau, merah, atau garis atas, dan label memakai `teks-lembut`); 32 tes.
+- `docs/DESIGN.md`: aturan warna strip diganti, lengkap dengan angka kontras.
+
+**Verifikasi:** kontras dihitung dari token di `main.css`: `teks-lembut` di atas `info-latar`, `warn-latar`, dan `permukaan-2` 6,5:1 ke atas di mode terang dan 7,5:1 ke atas di mode gelap; angka `info` dan `warn` terhadap latarnya 5,19 sampai 8,34. Hasil `npx vitest run`, `npx eslint src`, dan `npx vite build` ada di laporan sesi ini; tangkapan layar 1920x1080 mode terang dan gelap serta 390x844 di Chromium lewat `playwright-cli` dengan akun HRD.
+
+**Catatan:** perubahan belum di-commit.
+
+## 2026-11-14: Monitoring: strip angka utama diberi warna menurut makna status
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna bertanya apakah kartu strip angka utama perlu warna berbeda, dengan syarat palet tetap rapi. `docs/warna.md` bagian 3 membatasi warna status ke empat makna, jadi strip tidak diberi empat warna berbeda; warna hanya dipakai bila bermakna.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`: tiap sel strip punya garis atas 4px dan angka berwarna menurut makna: Peserta aktif `info` (sedang berjalan), Kursi tersisa netral, Pelamar dalam proses dan Dokumen menunggu verifikasi `warn` (menunggu tindakan) bila lebih dari nol dan netral bila nol. Latar sel tetap putih dan tidak ada hijau atau merah di strip.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tiga tes baru (pemetaan warna, nol kembali netral, hanya info/warn/netral tanpa latar berwarna); 31 tes.
+- `docs/DESIGN.md`: aturan warna strip.
+
+**Verifikasi:** hasil `npx vitest run`, `npx eslint src`, dan `npx vite build` ada di laporan sesi ini; tangkapan layar 1920x1080 mode terang dan gelap serta 390x844 di Chromium lewat `playwright-cli` dengan akun HRD: kontras terbaca di kedua mode, tanpa gulir horizontal di HP.
+
+**Catatan:** warna tidak membawa makna sendirian; label dan keterangan tiap sel tetap tertulis (warna.md aturan 3). Perubahan belum di-commit.
+
 ## 2026-11-14: Monitoring: kartu Absensi sesuai workflow, dan tautan dua arah dengan Beranda
 
 **Ruang lingkup:** backend | frontend | docs
