@@ -211,6 +211,14 @@ const steps = [
   { who: 'Siswa dan HRD', title: 'Pembekalan', text: 'Hadir di kantor HRD dan aktifkan akun DBIS dengan email yang terdaftar.' },
   { who: 'Siswa', title: 'PKL berjalan', text: 'Absensi dan izin dicatat di DBIS mulai tanggal masuk.' },
 ];
+// Alur pendaftaran dalam tiga fase (permintaan klien 2026-11-16: tampilan lebih menarik). Tujuh kolom sempit memaksa
+// keterangan turun sampai sembilan baris; tiga kartu fase memberi tiap langkah lebar baca yang cukup. Nomor langkah tetap
+// bersambung 1 sampai 7 (`start` pada daftar tiap fase).
+const phases = [
+  { title: 'Mendaftar', start: 0, steps: steps.slice(0, 2) },
+  { title: 'Seleksi', start: 2, steps: steps.slice(2, 4) },
+  { title: 'Mulai PKL', start: 4, steps: steps.slice(4) },
+];
 const faqs = [
   { q: 'Bisakah saya mendaftar sendiri?', a: 'Mahasiswa aktif bisa: masuk dengan akun Google, isi profil dengan CV dan KTM, lalu lamar program PKL yang terbuka untuk mahasiswa dengan surat pengantar dari kampus. Siswa SMK/SMA didaftarkan oleh sekolahnya. Pilih program PKL yang cocok, lalu minta guru pembimbing atau BKK mendaftarkan Anda.' },
   { q: 'Bagaimana sekolah atau kampus mulai mendaftar?', a: 'Masuk dengan akun Google, lalu isi data sekolah atau kampus sekali. Akun langsung bisa dipakai tanpa menunggu persetujuan HRD, dan beberapa guru dari sekolah yang sama boleh memakai akunnya masing-masing.' },
@@ -932,36 +940,66 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           Dimulai dari sekolah, kampus, atau mahasiswa yang melamar sendiri. Setiap tahap diberitahukan lewat email, jadi simpan email dari DIIP karena berisi cara memantau status dan tautan data diri.
         </p>
       </div>
-      <!-- Jejak Tahap (DESIGN.md bagian 2): menurun di HP, mendatar mulai 1024px. -->
-      <ol
-        v-reveal="3"
-        class="mt-8 grid lg:mt-14 lg:grid-cols-7 lg:gap-5"
-      >
+      <!-- Tiga kartu fase, sejajar mulai 1024px dan bertumpuk di bawahnya. Di dalam kartu, langkah memakai Jejak Tahap tegak
+           (DESIGN.md bagian 2). Fase pertama satu-satunya yang berwarna penuh (gaya panel Sekolah atau kampus di Siapa
+           mendaftar), karena hanya fase itu yang dikerjakan pendaftar dan seluruh alur berawal dari sana. -->
+      <ol class="mt-6 grid gap-4 max-md:mt-4 lg:mt-8 lg:grid-cols-3 lg:gap-6">
         <li
-          v-for="(s, i) in steps"
-          :key="s.title"
-          class="relative grid grid-cols-[2rem_1fr] gap-4 pb-4 last:pb-0 md:pb-6 lg:grid-cols-1 lg:content-start lg:gap-4 lg:pb-0"
+          v-for="(phase, p) in phases"
+          :key="phase.title"
+          v-reveal="3 + p"
+          data-fase
+          class="flex flex-col rounded-xl p-5 lg:p-6"
+          :class="p === 0 ? 'bg-primer text-di-primer' : 'border border-garis bg-dasar'"
         >
-          <span
-            v-if="i < steps.length - 1"
-            class="absolute left-[15px] top-8 bottom-0 w-0.5 bg-garis-kuat lg:left-12 lg:-right-5 lg:top-[23px] lg:bottom-auto lg:h-0.5 lg:w-auto"
-            aria-hidden="true"
-          />
-          <!-- Tahap pertama berwarna penuh: hanya tahap ini yang dikerjakan instansi, dan seluruh alur berawal dari sini. -->
-          <span
-            class="relative z-10 grid size-8 place-items-center rounded-full border-2 border-tautan text-sm font-semibold lg:size-12 lg:text-lg"
-            :class="i === 0 ? 'bg-primer text-di-primer' : 'bg-dasar text-tautan'"
-          >{{ i + 1 }}</span>
-          <div>
-            <span class="text-xs font-medium text-teks-lembut lg:text-sm">{{ s.who }}</span>
-            <h3 class="font-semibold lg:mt-0.5 lg:text-lg lg:leading-snug">
-              {{ s.title }}
+          <div class="flex items-baseline justify-between gap-3">
+            <h3 class="text-xl font-bold lg:text-2xl">
+              {{ phase.title }}
             </h3>
-            <!-- Di HP hanya pelaku dan judul langkah (2026-11-12), supaya tujuh langkah muat tanpa menggulir panjang. -->
-            <p class="mt-1 text-[0.9375rem] text-teks-lembut max-md:hidden lg:mt-2 lg:text-base">
-              {{ s.text }}
-            </p>
+            <span
+              class="text-sm font-medium tabular-nums"
+              :class="p === 0 ? '' : 'text-teks-lembut'"
+            >Langkah {{ phase.start + 1 }}–{{ phase.start + phase.steps.length }}</span>
           </div>
+          <ol
+            :start="phase.start + 1"
+            class="mt-4 grid lg:mt-5"
+          >
+            <li
+              v-for="(s, i) in phase.steps"
+              :key="s.title"
+              class="relative grid grid-cols-[2.5rem_1fr] gap-x-4 pb-5 last:pb-0"
+            >
+              <span
+                v-if="i < phase.steps.length - 1"
+                class="absolute bottom-0 left-[19px] top-10 w-0.5"
+                :class="p === 0 ? 'bg-di-primer/25' : 'bg-garis-kuat'"
+                aria-hidden="true"
+              />
+              <!-- Nomor sudah dibacakan oleh daftar bernomor, jadi lingkarannya hanya penanda visual. -->
+              <span
+                class="relative z-10 grid size-10 place-items-center rounded-full text-base font-semibold tabular-nums"
+                :class="p === 0 ? 'bg-di-primer text-primer' : 'border-2 border-tautan bg-dasar text-tautan'"
+                aria-hidden="true"
+              >{{ phase.start + i + 1 }}</span>
+              <div class="pt-0.5">
+                <span
+                  class="text-sm font-medium"
+                  :class="p === 0 ? '' : 'text-teks-lembut'"
+                >{{ s.who }}</span>
+                <h4 class="text-lg font-semibold leading-snug">
+                  {{ s.title }}
+                </h4>
+                <!-- Di HP hanya pelaku dan judul langkah (2026-11-12), supaya tujuh langkah muat tanpa menggulir panjang. -->
+                <p
+                  class="mt-1 text-[0.9375rem] max-md:hidden lg:text-base"
+                  :class="p === 0 ? '' : 'text-teks-lembut'"
+                >
+                  {{ s.text }}
+                </p>
+              </div>
+            </li>
+          </ol>
         </li>
       </ol>
     </div>

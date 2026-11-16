@@ -77,6 +77,20 @@ describe('beranda publik', () => {
   it('tanya jawab dibuka dengan pertanyaan siswa soal mendaftar sendiri', async () => {
     expect((await render()).find('#tanya summary').text()).toBe('Bisakah saya mendaftar sendiri?');
   });
+
+  // Alur pendaftaran (permintaan klien 2026-11-16: tampilan lebih menarik): tujuh langkah dalam tiga fase, nomor tetap
+  // bersambung 1 sampai 7, dan hanya fase pertama (yang dikerjakan pendaftar) berwarna penuh.
+  it('alur pendaftaran: tiga fase berisi tujuh langkah bernomor bersambung, fase pertama disorot', async () => {
+    const wrapper = await render();
+    const phases = wrapper.findAll('#alur [data-fase]');
+    expect(phases.map((p) => p.find('h3').text())).toEqual(['Mendaftar', 'Seleksi', 'Mulai PKL']);
+    expect(phases.map((p) => p.findAll('h4').length)).toEqual([2, 2, 3]);
+    expect(phases.map((p) => p.find('ol').attributes('start'))).toEqual(['1', '3', '5']);
+    expect(wrapper.findAll('#alur h4').map((h) => h.text())).toEqual([
+      'Ajukan pendaftaran', 'Nomor registrasi', 'Interview', 'Surat balasan', 'Lengkapi data diri', 'Pembekalan', 'PKL berjalan',
+    ]);
+    expect(phases.map((p) => p.classes().includes('bg-primer'))).toEqual([true, false, false]);
+  });
 });
 
 describe('lowongan di HP', () => {

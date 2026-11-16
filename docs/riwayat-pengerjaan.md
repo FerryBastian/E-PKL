@@ -30,6 +30,20 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-16: Alur pendaftaran di beranda publik menjadi tiga kartu fase
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan klien lewat pengguna: tampilan bagian Alur pendaftaran diperbarui supaya lebih menarik. Tujuh kolom sempit (sekitar 160px) memaksa keterangan langkah pertama turun sampai sembilan baris, dan semua langkah tampil sama berat.
+
+**Perubahan:**
+
+- `frontend/src/views/public/PublicHomeView.vue`: tujuh langkah dikelompokkan dalam tiga kartu fase (Mendaftar, Seleksi, Mulai PKL), sejajar mulai 1024px. Di dalam kartu, Jejak Tahap tegak dengan nomor bersambung 1 sampai 7. Kartu fase pertama berwarna penuh `primer` seperti panel Sekolah atau kampus; dua lainnya netral. Kartu muncul bertahap saat digulir. Di HP keterangan langkah tetap disembunyikan (aturan 2026-11-12).
+- `frontend/src/views/public/PublicHomeView.test.js`: tes tiga fase, urutan tujuh langkah, nomor awal tiap fase, dan sorotan hanya di fase pertama.
+- `docs/DESIGN.md`: uraian bagian Alur pendaftaran diganti.
+
+**Verifikasi:** tes baru gagal dulu, lalu `npx vitest run src/views/public/PublicHomeView.test.js` 13 lulus; `eslint` bersih; dicek di Chromium 1280×800 mode terang dan gelap serta 390×844 mode gelap tanpa geser horizontal.
+
 ## 2026-11-16: Kalimat ringkasan hero beranda publik diganti
 
 **Ruang lingkup:** frontend
