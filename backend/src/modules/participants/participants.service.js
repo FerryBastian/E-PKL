@@ -7,6 +7,7 @@ import { getCutoffRange } from '../../utils/cutoff.js';
 import { addDays, formatDateLong, fromDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
+import { inUnit, unitWhere } from '../../utils/unit-scope.js';
 import { toWhatsappNumber } from '../../utils/phone.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
 import * as audit from '../audit/audit.service.js';
@@ -68,7 +69,7 @@ function present(participant, user) {
 
 async function getScoped(id, user, db) {
   const participant = await repository.findById(id, db);
-  if (!participant || (user.role === 'divisi' && participant.divisionId !== user.divisionId)) throw notFound();
+  if (!participant || (user.role === 'divisi' && !inUnit(user, participant.divisionId, participant.workshopId))) throw notFound();
   return participant;
 }
 
@@ -94,12 +95,14 @@ const countsFor = (query, counts) => (query.lingkup === 'berjalan'
 
 function listWhere(query, user, range = null) {
   const where = {};
-  if (user.role === 'divisi') where.divisionId = user.divisionId;
+  // Akun Divisi dibatasi ke satuan kerjanya (divisi, dan workshop bila akunnya terikat workshop).
+  if (user.role === 'divisi') Object.assign(where, unitWhere(user));
   else if (query.divisionId) where.divisionId = query.divisionId;
   if (query.status) where.status = query.status;
   if (query.lingkup === 'berjalan') where.status = query.status ? (BERJALAN.includes(query.status) ? query.status : { in: [] }) : { in: BERJALAN };
   if (query.schoolId) where.schoolId = query.schoolId;
-  if (query.workshopId) where.workshopId = query.workshopId;
+  // PIC yang terikat workshop tidak boleh menggeser pembatasannya lewat saringan workshop.
+  if (query.workshopId && !(user.role === 'divisi' && user.workshopId)) where.workshopId = query.workshopId;
   if (query.area) where.workshop = { name: { equals: query.area, mode: 'insensitive' } };
   if (query.majorId) where.majorId = query.majorId;
   if (query.dokumen === 'menunggu' && isStaff(user)) where.documents = { some: { status: 'diunggah' } };

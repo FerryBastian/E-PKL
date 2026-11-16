@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { listDivisions, listWorkshops } from '../../api/references';
-import { deleteUser, listUsers } from '../../api/users';
+import { deleteUser, listUsers, updateUser } from '../../api/users';
 import { useAuthStore } from '../../stores/auth';
 import UsersView from './UsersView.vue';
 
@@ -72,6 +72,38 @@ describe('hapus akun permanen', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('Nonaktifkan akun ini sebagai gantinya.');
     expect(listUsers).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+});
+
+// Satu penempatan (divisi dan workshop) hanya punya satu PIC Divisi aktif (keputusan pengguna 2026-11-14).
+describe('akun Divisi: satu PIC per divisi dan workshop', () => {
+  const pic = { id: 5, name: 'PIC Perakitan', email: 'pic@test', role: 'divisi', divisionId: 1, workshopId: 10, isActive: true, division: { id: 1, name: 'Produksi' }, workshop: { id: 10, name: 'WS Perakitan' } };
+
+  beforeEach(() => {
+    listUsers.mockResolvedValue({ items: [...users, pic], meta: { total: 3 } });
+    listDivisions.mockResolvedValue({ items: [{ id: 1, name: 'Produksi' }] });
+    listWorkshops.mockResolvedValue({ items: [{ id: 10, name: 'WS Perakitan', divisionId: 1 }, { id: 11, name: 'WS Las', divisionId: 1 }] });
+  });
+
+  it('petunjuk workshop menyebut satu PIC per penempatan dan PIC tingkat divisi', async () => {
+    const wrapper = await open();
+    await editRow(wrapper, 'pic@test');
+    expect(wrapper.text()).toContain('hanya punya satu PIC aktif');
+    expect(wrapper.text()).toContain('Tidak terikat workshop (PIC tingkat divisi)');
+    wrapper.unmount();
+  });
+
+  it('penolakan karena penempatan sudah dipegang PIC lain tampil di isian workshop dan dialog tetap terbuka', async () => {
+    updateUser.mockRejectedValue(Object.assign(new Error('Sudah ada PIC aktif'), {
+      details: [{ field: 'workshopId', message: 'Sudah ada PIC aktif untuk Divisi Produksi, workshop WS Las: PIC Las (las@test).' }],
+    }));
+    const wrapper = await open();
+    await editRow(wrapper, 'pic@test');
+    await button(wrapper, 'Simpan akun').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Sudah ada PIC aktif untuk Divisi Produksi, workshop WS Las: PIC Las (las@test).');
+    expect(wrapper.find('dialog[open]').exists()).toBe(true);
     wrapper.unmount();
   });
 });

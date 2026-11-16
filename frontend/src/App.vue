@@ -33,7 +33,10 @@ const layout = computed(() => {
     :is="layout"
     v-if="layout"
   >
-    <RouterView />
+    <!-- Halaman dibuat ulang saat akunnya berganti (Ganti akun, atau masuk dengan akun lain): banyak halaman menentukan
+         tampilan dari peran akun sekali saat dibuat, dan data yang sudah dimuat milik akun sebelumnya. Memuat ulang profil
+         akun yang sama tidak mengubah id, jadi tidak membuat ulang halaman. -->
+    <RouterView :key="auth.user?.id ?? 'tamu'" />
   </component>
   <p
     v-else

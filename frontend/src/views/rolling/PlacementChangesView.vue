@@ -19,6 +19,7 @@ import StatusTabs from '../../components/StatusTabs.vue';
 import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { formatDate } from '../../lib/format';
+import { isTertuju } from '../../lib/placement-unit';
 import { openRow } from '../../lib/row-link';
 import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
@@ -48,7 +49,7 @@ const JENIS = { rolling: 'Rolling', perbantuan: 'Perbantuan' };
 const placeOf = (division, workshop) => [division.name, workshop?.name].filter(Boolean).join(', ');
 const period = (c) => (c.tanggalSelesai ? `${formatDate(c.tanggalMulai)} sampai ${formatDate(c.tanggalSelesai)}` : `Mulai ${formatDate(c.tanggalMulai)}`);
 // Menandai usulan yang menunggu tindakan akun ini.
-const needsMe = (c) => (c.status === 'diajukan' && (isStaff || c.divisiTertujuId === auth.user.division?.id)) || (c.status === 'disetujui_divisi' && isStaff);
+const needsMe = (c) => (c.status === 'diajukan' && (isStaff || isTertuju(auth.user, c))) || (c.status === 'disetujui_divisi' && isStaff);
 
 // Dialog pengajuan.
 const dialog = ref(false);
@@ -95,6 +96,8 @@ const chosen = computed(() => candidates.value.find((c) => c.id === form.partici
 // Divisi pengusul perbantuan selalu menjadi tujuannya sendiri; rolling dan HRD memilih tujuan.
 const fixedTarget = computed(() => !isStaff && form.jenis === 'perbantuan');
 const targetDivision = computed(() => (fixedTarget.value ? auth.user.division?.id : form.toDivisionId));
+// PIC yang terikat workshop hanya meminta perbantuan untuk workshopnya sendiri (aturan akses 2026-11-14).
+const fixedWorkshop = computed(() => (fixedTarget.value ? auth.user.workshop ?? null : null));
 const divisionOptions = computed(() => divisions.value.map((d) => ({ value: d.id, label: d.name })));
 const workshopOptions = computed(() => {
   const division = divisions.value.find((d) => d.id === targetDivision.value);
@@ -110,7 +113,7 @@ async function submit() {
   try {
     const created = await createPlacementChange({
       participantId: form.participantId, jenis: form.jenis, toDivisionId: fixedTarget.value ? undefined : form.toDivisionId,
-      toWorkshopId: form.toWorkshopId, tanggalMulai: form.tanggalMulai, tanggalSelesai: form.jenis === 'perbantuan' ? form.tanggalSelesai : null, alasan: form.alasan,
+      toWorkshopId: fixedWorkshop.value ? undefined : form.toWorkshopId, tanggalMulai: form.tanggalMulai, tanggalSelesai: form.jenis === 'perbantuan' ? form.tanggalSelesai : null, alasan: form.alasan,
     });
     toast.success('Usulan dikirim ke divisi tertuju.');
     dialog.value = false;
@@ -417,7 +420,14 @@ async function submit() {
           >
             Divisi tujuan: <span class="font-medium text-teks">{{ auth.user.division?.name }}</span> (divisi Anda).
           </p>
+          <p
+            v-if="fixedWorkshop"
+            class="text-sm text-teks-lembut md:pt-7"
+          >
+            Workshop tujuan: <span class="font-medium text-teks">{{ fixedWorkshop.name }}</span> (workshop Anda).
+          </p>
           <BaseField
+            v-else
             id="f-ws"
             v-slot="field"
             label="Workshop tujuan"

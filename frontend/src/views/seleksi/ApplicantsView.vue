@@ -25,7 +25,9 @@ import ApplicantGroup from './ApplicantGroup.vue';
 // Bawaan per kuota: HRD menerima dan menolak dalam batas kursi tiap kuota. "Semua pelamar" adalah daftar datar lama.
 const { filters, perPage, pageSizes, setPerPage, list, pageCount, offset, load, apply } = useUrlList(
   ({ view, status, requestId, schoolId, majorId, periode, search, page, limit }) => (view === 'semua' ? listApplicants : listApplicantGroups)(
-    { status, requestId, schoolId, majorId, periode, search, page, limit, sort: 'submittedAt' },
+    // Daftar semua pelamar memakai urutan prioritas: yang masih diproses di atas, yang sudah diputuskan di bawah (2026-11-14).
+    // Urutan kelompok per kuota ditentukan server (Dibuka di atas, Terpenuhi di bawah), jadi `sort` di sana diabaikan.
+    { status, requestId, schoolId, majorId, periode, search, page, limit, sort: view === 'semua' ? 'prioritas' : 'submittedAt' },
   ),
   { params: { view: 'tampilan', status: 'status', requestId: 'kuota', schoolId: 'sekolah', majorId: 'jurusan', periode: 'periode', search: 'cari' } },
 );

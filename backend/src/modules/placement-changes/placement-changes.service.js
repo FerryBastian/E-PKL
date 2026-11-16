@@ -4,6 +4,7 @@ import { AppError } from '../../utils/app-error.js';
 import { fromDateString, toDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
+import { inUnit, unitPicsWhere, unitWhere } from '../../utils/unit-scope.js';
 import { currentCompanyId } from '../../utils/company-context.js';
 import * as audit from '../audit/audit.service.js';
 import * as notifications from '../notifications/notifications.service.js';
@@ -44,16 +45,19 @@ const toChange = (row) => row && ({
   tanggalMulai: toDateString(row.tanggalMulai),
   tanggalSelesai: toDateString(row.tanggalSelesai),
   participant: { ...row.participant, tanggalMasuk: toDateString(row.participant.tanggalMasuk), tanggalSelesai: toDateString(row.participant.tanggalSelesai) },
-  // Divisi yang harus menyetujui lebih dulu: tujuan untuk rolling, asal peserta untuk perbantuan.
+  // Penempatan (divisi dan workshop) yang harus menyetujui lebih dulu: tujuan untuk rolling, asal peserta untuk perbantuan.
   divisiTertujuId: row.jenis === 'rolling' ? row.toDivisionId : row.fromDivisionId,
+  workshopTertujuId: row.jenis === 'rolling' ? row.toWorkshopId : row.fromWorkshopId,
 });
-// Divisi melihat usulan yang menyangkut divisinya (asal atau tujuan).
-const scope = (user) => (isStaff(user) ? {} : { OR: [{ fromDivisionId: user.divisionId ?? -1 }, { toDivisionId: user.divisionId ?? -1 }] });
+// Satu sisi usulan ("from" asal, "to" tujuan) menurut satuan kerja akun: divisinya, dan workshopnya bila akun terikat workshop.
+const side = (user, prefix) => ({ [`${prefix}DivisionId`]: user.divisionId ?? -1, ...(user.workshopId ? { [`${prefix}WorkshopId`]: user.workshopId } : {}) });
+// Divisi melihat usulan yang menyangkut penempatannya (asal atau tujuan); PIC workshop hanya yang menyangkut workshopnya.
+const scope = (user) => (isStaff(user) ? {} : { OR: [side(user, 'from'), side(user, 'to')] });
 
-// Menunggu divisi tertuju (tujuan untuk rolling, asal untuk perbantuan) atau, setelah itu, menunggu HRD.
+// Menunggu penempatan tertuju (tujuan untuk rolling, asal untuk perbantuan) atau, setelah itu, menunggu HRD.
 const waitingFor = (user) => (isStaff(user)
   ? { status: 'disetujui_divisi' }
-  : { status: 'diajukan', OR: [{ jenis: 'rolling', toDivisionId: user.divisionId ?? -1 }, { jenis: 'perbantuan', fromDivisionId: user.divisionId ?? -1 }] });
+  : { status: 'diajukan', OR: [{ jenis: 'rolling', ...side(user, 'to') }, { jenis: 'perbantuan', ...side(user, 'from') }] });
 
 export async function list(query, user) {
   const where = query.menunggu ? { AND: [scope(user), waitingFor(user)] } : { ...scope(user) };
@@ -73,10 +77,19 @@ export async function get(id, user) {
   return toChange(row);
 }
 
-// Peserta yang bisa dipilih: rolling dari divisi sendiri, perbantuan dari divisi lain; HRD semua divisi.
+// Peserta yang bisa dipilih: rolling dari penempatan sendiri (divisi, atau workshop bagi PIC workshop), perbantuan dari
+// penempatan lain; HRD semua. Kolom workshop boleh kosong, jadi pengecualiannya ditulis eksplisit (NOT pada kolom kosong
+// membuang barisnya di SQL).
+const outsideUnit = (user) => [
+  { divisionId: { not: user.divisionId ?? -1 } },
+  ...(user.workshopId ? [{ workshopId: null }, { workshopId: { not: user.workshopId } }] : []),
+];
 export async function candidates({ jenis, search }, user) {
   const where = { deletedAt: null, status: { in: ELIGIBLE } };
-  if (!isStaff(user)) where.divisionId = jenis === 'rolling' ? (user.divisionId ?? -1) : { not: user.divisionId ?? -1 };
+  if (!isStaff(user)) {
+    if (jenis === 'rolling') Object.assign(where, unitWhere(user));
+    else where.AND = [{ OR: outsideUnit(user) }];
+  }
   if (search) where.OR = [{ nama: { contains: search, mode: 'insensitive' } }, { kodePeserta: { contains: search, mode: 'insensitive' } }];
   const rows = await prisma.participant.findMany({
     where, take: 50, orderBy: { nama: 'asc' },
@@ -85,7 +98,8 @@ export async function candidates({ jenis, search }, user) {
   return rows.map((r) => ({ ...r, tanggalMasuk: toDateString(r.tanggalMasuk), tanggalSelesai: toDateString(r.tanggalSelesai) }));
 }
 
-const pics = (divisionId, db) => db.user.findMany({ where: { role: 'divisi', divisionId, isActive: true }, select: { name: true, email: true } });
+// PIC yang diberi tahu untuk sebuah penempatan: PIC workshop itu dan PIC tingkat divisi.
+const pics = (divisionId, workshopId, db) => db.user.findMany({ where: unitPicsWhere(divisionId, workshopId), select: { name: true, email: true } });
 const hrds = (db) => db.user.findMany({ where: { role: 'hrd', isActive: true, ...(currentCompanyId() ? { companyId: currentCompanyId() } : {}) }, select: { name: true, email: true } });
 async function notify(tx, change, recipients, keterangan) {
   const tujuan = [change.toDivision.name, change.toWorkshop?.name].filter(Boolean).join(', ');
@@ -110,25 +124,32 @@ export async function create(body, user) {
   return prisma.$transaction(async (tx) => {
     const p = await tx.participant.findFirst({ where: { id: body.participantId, deletedAt: null }, include: { division: true } });
     if (!p || !ELIGIBLE.includes(p.status)) throw invalid([{ field: 'participantId', message: 'Pilih peserta yang berstatus Aktif atau Siap Mulai.' }]);
-    // Divisi pengusul: rolling dari divisi asal peserta; perbantuan ke divisi pengusul sendiri.
+    // Pengusul: rolling dari penempatan asal peserta; perbantuan ke penempatan pengusul sendiri (divisinya, dan workshopnya
+    // bagi PIC yang terikat workshop). HRD memilih tujuan sendiri.
     let toDivisionId = body.toDivisionId;
+    let toWorkshopId = body.toWorkshopId ?? null;
+    const unitLabel = user.workshopId ? 'workshop' : 'divisi';
     if (!isStaff(user)) {
-      if (body.jenis === 'rolling' && p.divisionId !== user.divisionId) throw invalid([{ field: 'participantId', message: 'Rolling hanya untuk peserta divisi Anda.' }]);
+      if (body.jenis === 'rolling' && !inUnit(user, p.divisionId, p.workshopId)) throw invalid([{ field: 'participantId', message: `Rolling hanya untuk peserta ${unitLabel} Anda.` }]);
       if (body.jenis === 'perbantuan') {
-        if (p.divisionId === user.divisionId) throw invalid([{ field: 'participantId', message: 'Perbantuan meminta peserta dari divisi lain.' }]);
+        if (inUnit(user, p.divisionId, p.workshopId)) throw invalid([{ field: 'participantId', message: `Perbantuan meminta peserta dari ${unitLabel} lain.` }]);
         toDivisionId = user.divisionId;
+        if (user.workshopId) {
+          if (toWorkshopId && toWorkshopId !== user.workshopId) throw invalid([{ field: 'toWorkshopId', message: 'Perbantuan hanya bisa diminta untuk workshop Anda sendiri.' }]);
+          toWorkshopId = user.workshopId;
+        }
       }
     }
     const details = [];
     if (!toDivisionId) details.push({ field: 'toDivisionId', message: 'Pilih divisi tujuan.' });
-    else if (toDivisionId === p.divisionId && body.jenis === 'perbantuan') details.push({ field: 'toDivisionId', message: 'Divisi tujuan harus berbeda dari divisi peserta.' });
     const division = toDivisionId && await tx.division.findFirst({ where: { id: toDivisionId, isActive: true } });
     if (toDivisionId && !division) details.push({ field: 'toDivisionId', message: 'Pilih divisi aktif.' });
-    if (body.toWorkshopId) {
-      const ws = await tx.workshop.findFirst({ where: { id: body.toWorkshopId, isActive: true, divisionId: toDivisionId ?? -1 } });
+    if (toWorkshopId) {
+      const ws = await tx.workshop.findFirst({ where: { id: toWorkshopId, isActive: true, divisionId: toDivisionId ?? -1 } });
       if (!ws) details.push({ field: 'toWorkshopId', message: 'Pilih workshop aktif di divisi tujuan.' });
     }
-    if (body.jenis === 'rolling' && toDivisionId === p.divisionId && (body.toWorkshopId ?? null) === (p.workshopId ?? null)) {
+    // Tujuan harus berbeda dari penempatan peserta sekarang (divisi atau workshop), untuk rolling maupun perbantuan.
+    if (toDivisionId === p.divisionId && toWorkshopId === (p.workshopId ?? null)) {
       details.push({ field: 'toWorkshopId', message: 'Pilih divisi atau workshop tujuan yang berbeda dari penempatan sekarang.' });
     }
     const masuk = toDateString(p.tanggalMasuk);
@@ -145,14 +166,14 @@ export async function create(body, user) {
     }
     const created = await tx.placementChange.create({
       data: {
-        participantId: p.id, jenis: body.jenis, fromDivisionId: p.divisionId, fromWorkshopId: p.workshopId, toDivisionId, toWorkshopId: body.toWorkshopId ?? null,
+        participantId: p.id, jenis: body.jenis, fromDivisionId: p.divisionId, fromWorkshopId: p.workshopId, toDivisionId, toWorkshopId,
         alasan: body.alasan, tanggalMulai: fromDateString(body.tanggalMulai), tanggalSelesai: body.jenis === 'perbantuan' ? fromDateString(body.tanggalSelesai) : null, requestedBy: user.id,
       },
       include,
     });
     const change = toChange(created);
     await audit.log(tx, { entity: 'placement_changes', entityId: change.id, action: 'create', newValue: { jenis: change.jenis, participantId: p.id, toDivisionId, tanggalMulai: change.tanggalMulai }, userId: user.id });
-    await notify(tx, change, await pics(change.divisiTertujuId, tx), `Diajukan oleh ${user.name}. Divisi Anda diminta menyetujui usulan ini.`);
+    await notify(tx, change, await pics(change.divisiTertujuId, change.workshopTertujuId, tx), `Diajukan oleh ${user.name}. Penempatan Anda diminta menyetujui usulan ini.`);
     return change;
   });
 }
@@ -167,7 +188,7 @@ export async function approve(id, user) {
       throw new AppError('Peserta sudah selesai atau sudah diakhiri. Tolak usulan ini.', 409, 'INVALID_STATE');
     }
     if (change.status === 'diajukan') {
-      if (!isStaff(user) && user.divisionId !== change.divisiTertujuId) throw new AppError('Persetujuan langkah ini oleh divisi tertuju.', 403, 'FORBIDDEN');
+      if (!isStaff(user) && !inUnit(user, change.divisiTertujuId, change.workshopTertujuId)) throw new AppError('Persetujuan langkah ini oleh divisi atau workshop tertuju.', 403, 'FORBIDDEN');
       await tx.placementChange.update({ where: { id }, data: { status: 'disetujui_divisi', divisionApprovedBy: user.id, divisionApprovedAt: new Date() } });
       await audit.log(tx, { entity: 'placement_changes', entityId: id, action: 'approve', oldValue: { status: 'diajukan' }, newValue: { status: 'disetujui_divisi' }, userId: user.id });
       await notify(tx, change, await hrds(tx), `Disetujui divisi tertuju oleh ${user.name}. Menunggu persetujuan HRD.`);
@@ -180,7 +201,7 @@ export async function approve(id, user) {
       const keterangan = change.jenis === 'rolling'
         ? `Disetujui HRD. Penempatan peserta berubah mulai ${longDate(change.tanggalMulai)}.`
         : 'Disetujui HRD. Peserta membantu divisi tujuan pada periode di atas; penempatan utamanya tidak berubah.';
-      await notify(tx, change, [change.requester, ...await pics(change.fromDivisionId, tx), ...await pics(change.toDivisionId, tx)], keterangan);
+      await notify(tx, change, [change.requester, ...await pics(change.fromDivisionId, change.fromWorkshopId, tx), ...await pics(change.toDivisionId, change.toWorkshopId, tx)], keterangan);
     } else {
       throw new AppError('Usulan ini sudah selesai diproses.', 409, 'INVALID_STATE');
     }
@@ -193,7 +214,7 @@ export async function reject(id, alasan, user) {
     const change = toChange(await tx.placementChange.findFirst({ where: { id, ...scope(user) }, include }));
     if (!change) throw notFound();
     if (!['diajukan', 'disetujui_divisi'].includes(change.status)) throw new AppError('Usulan ini sudah selesai diproses.', 409, 'INVALID_STATE');
-    if (!isStaff(user) && (change.status !== 'diajukan' || user.divisionId !== change.divisiTertujuId)) {
+    if (!isStaff(user) && (change.status !== 'diajukan' || !inUnit(user, change.divisiTertujuId, change.workshopTertujuId))) {
       throw new AppError('Usulan ini hanya bisa ditolak divisi tertuju atau HRD.', 403, 'FORBIDDEN');
     }
     await tx.placementChange.update({ where: { id }, data: { status: 'ditolak', rejectReason: alasan } });

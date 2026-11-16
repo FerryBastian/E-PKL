@@ -94,9 +94,9 @@ async function load() {
     previous.value = past.items;
     workshops.value = ws.items.map((w) => ({ value: w.id, label: w.name }));
     majors.value = mj.items.map((m) => ({ id: m.id, name: m.name }));
-    // Pengajuan baru langsung memakai workshop PIC bila workshop itu masih aktif di divisinya.
-    const ownWorkshop = auth.user.workshop?.id;
-    if (!currentId.value && workshops.value.some((w) => w.value === ownWorkshop)) form.workshopId = ownWorkshop;
+    // Akun yang terikat workshop hanya mengajukan untuk workshopnya (aturan akses 2026-11-14); server juga memaksanya.
+    // Akun tanpa workshop memilih sendiri, termasuk Semua workshop.
+    if (!currentId.value && auth.user.workshop) form.workshopId = auth.user.workshop.id;
     if (currentId.value) {
       const request = await getRequest(currentId.value);
       if (!['draft', 'perlu_revisi'].includes(request.status)) {
@@ -231,15 +231,19 @@ async function save(andSubmit) {
               Penempatan dan kebutuhan
             </h3>
             <p class="text-sm text-teks-lembut">
-              Divisi <span class="font-medium text-teks">{{ auth.user.division?.name }}</span>, sesuai akun Anda.
+              Divisi <span class="font-medium text-teks">{{ auth.user.division?.name }}</span>{{ auth.user.workshop ? ', workshop ' : '' }}<span
+                v-if="auth.user.workshop"
+                class="font-medium text-teks"
+              >{{ auth.user.workshop.name }}</span>, sesuai akun Anda.
             </p>
           </div>
           <BaseField
+            v-if="!auth.user.workshop"
             id="f-workshop"
             v-slot="field"
             label="Workshop"
             optional
-            :hint="auth.user.workshop && !requestId ? 'Terisi sesuai akun Anda. Pilih Semua workshop bila bisa di mana saja.' : 'Pilih Semua workshop bila bisa ditempatkan di mana saja.'"
+            hint="Pilih Semua workshop bila bisa ditempatkan di mana saja."
             :error="errors.workshopId"
           >
             <SelectInput

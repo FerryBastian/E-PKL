@@ -423,6 +423,8 @@ model User {
 
   @@index([role])
   @@index([companyId])
+  // Indeks unik parsial `users_satu_pic_per_penempatan` (satu PIC Divisi aktif per divisi dan workshop) hanya ada di
+  // migration 20261114100000, karena Prisma belum mendukung indeks parsial.
   @@map("users")
 }
 

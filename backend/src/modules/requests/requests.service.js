@@ -5,6 +5,7 @@ import { today } from '../../utils/dates.js';
 import { nextDocumentNumber } from '../../utils/document-number.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
+import { inUnit, unitWhere } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
 import { status as dbisStatus } from '../dbis/dbis.service.js';
 import * as notifications from '../notifications/notifications.service.js';
@@ -37,13 +38,23 @@ export function assertTransition(from, to, kind) {
   }
 }
 
-// Divisi hanya melihat pengajuan divisinya sendiri (instruksi bagian 4).
-const scope = (user) => (user.role === 'divisi' ? { divisionId: user.divisionId } : {});
+// Divisi hanya melihat pengajuan divisinya sendiri (instruksi bagian 4); PIC yang terikat workshop hanya pengajuan workshopnya.
+const scope = (user) => (user.role === 'divisi' ? unitWhere(user) : {});
 
 async function getScoped(id, user, db = prisma) {
   const request = await repository.findById(id, db);
-  if (!request || (user.role === 'divisi' && request.divisionId !== user.divisionId)) throw notFound();
+  if (!request || (user.role === 'divisi' && !inUnit(user, request.divisionId, request.workshopId))) throw notFound();
   return request;
+}
+
+// PIC yang terikat workshop hanya mengajukan untuk workshopnya: tanpa isian atau "Semua workshop" otomatis jadi workshopnya,
+// workshop lain ditolak. PIC tanpa workshop bebas memilih.
+function ownWorkshop(user, workshopId) {
+  if (user.role !== 'divisi' || !user.workshopId) return workshopId;
+  if (workshopId && workshopId !== user.workshopId) {
+    throw invalid([{ field: 'workshopId', message: 'Akun Anda terikat ke satu workshop. Kebutuhan hanya bisa diajukan untuk workshop itu.' }]);
+  }
+  return user.workshopId;
 }
 
 const withComputed = (request, date = today()) => ({
@@ -145,7 +156,9 @@ export async function list(query, user) {
       { workshop: { name: { contains: query.search, mode: 'insensitive' } } },
     ];
   }
-  const [[items, total], counts] = await Promise.all([repository.findMany(where, toPrismaPage(query)), statusCounts(prisma.placementRequest, where)]);
+  const byPriority = query.sort.replace(/^-/, '') === 'prioritas';
+  const page = byPriority ? repository.findManyByPriority(where, query, query.sort.startsWith('-')) : repository.findMany(where, toPrismaPage(query));
+  const [[items, total], counts] = await Promise.all([page, statusCounts(prisma.placementRequest, where)]);
   const date = today();
   return { items: items.map((r) => withComputed(r, date)), meta: { ...pageMeta(query, total), statusCounts: counts } };
 }
@@ -164,7 +177,7 @@ export async function get(id, user) {
 export async function create(body, user) {
   if (!user.divisionId) throw new AppError('Akun Anda belum terhubung ke divisi. Hubungi admin.', 409, 'INVALID_STATE');
   const { majorNames, ...rest } = body;
-  const data = { ...rest, divisionId: user.divisionId };
+  const data = { ...rest, divisionId: user.divisionId, workshopId: ownWorkshop(user, rest.workshopId) };
   await checkReferences(data);
   checkDates(data);
   const request = await prisma.$transaction(async (tx) => {
@@ -182,6 +195,7 @@ export async function update(id, body, user) {
     throw new AppError('Pengajuan hanya bisa diubah saat berstatus Draft atau Perlu Revisi.', 409, 'INVALID_STATE');
   }
   const { majorNames, ...data } = body;
+  if (data.workshopId !== undefined) data.workshopId = ownWorkshop(user, data.workshopId);
   await checkReferences({ divisionId: current.divisionId, workshopId: data.workshopId, majorIds: data.majorIds });
   checkDates({ ...current, ...data });
   return withComputed(await prisma.$transaction(async (tx) => {

@@ -1,5 +1,6 @@
 import { START_LOCATION, createRouter, createWebHistory } from 'vue-router';
 import { recordArrival } from '../lib/back-navigation';
+import { homeRouteName } from '../lib/home-route';
 import { useAuthStore } from '../stores/auth';
 import HomeView from '../views/HomeView.vue';
 import PublicHomeView from '../views/public/PublicHomeView.vue';
@@ -204,7 +205,7 @@ const routes = [
     path: '/monitoring',
     name: 'monitoring',
     component: () => import('../views/monitoring/MonitoringView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Monitoring' },
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Monitoring', hideTitle: true },
   },
   {
     path: '/audit-log',
@@ -490,8 +491,7 @@ router.beforeEach(async (to, from) => {
     return { name: 'profil-mahasiswa', query: to.name === 'beranda' ? {} : { redirect: to.fullPath } };
   }
   // Akun pemohon dan mahasiswa tidak punya antrean kerja; berandanya adalah daftar pengajuan atau lamarannya.
-  if (to.name === 'beranda' && auth.hasRole('pemohon')) return { name: 'pengajuan-saya' };
-  if (to.name === 'beranda' && auth.hasRole('mahasiswa')) return { name: 'lamaran-saya' };
+  if (to.name === 'beranda' && homeRouteName(auth.user.role) !== 'beranda') return { name: homeRouteName(auth.user.role) };
   // Akun instansi yang menunggu persetujuan bergabung belum bisa membuka data bersama instansi (2026-11-13).
   if (auth.hasRole('pemohon') && auth.user.institutionPending && ['monitoring-siswa', 'monitoring-siswa-detail', 'pesan-hrd'].includes(to.name)) {
     return { name: 'identitas-instansi' };

@@ -75,17 +75,18 @@ export async function list(query) {
   const field = query.sort.replace(/^-/, '');
   const direction = query.sort.startsWith('-') ? 'desc' : 'asc';
   const orderBy = field === 'submittedAt' ? [{ application: { submittedAt: direction } }, { id: direction }] : [{ [field]: direction }, { id: direction }];
-  const [[items, total], counts] = await Promise.all([
-    repository.findMany(where, { skip: (query.page - 1) * query.limit, take: query.limit, orderBy }),
-    statusCounts(prisma.applicationStudent, where),
-  ]);
+  const page = field === 'prioritas'
+    ? repository.findManyByPriority(where, query, direction === 'desc')
+    : repository.findMany(where, { skip: (query.page - 1) * query.limit, take: query.limit, orderBy });
+  const [[items, total], counts] = await Promise.all([page, statusCounts(prisma.applicationStudent, where)]);
   return { items, meta: { ...pageMeta(query, total), statusCounts: counts } };
 }
 
 const OPEN = ['pengajuan_masuk', 'interview'];
 
-// Master List per kuota: satu kelompok per kuota yang punya pelamar cocok dengan filter. Kelompok yang masih punya pelamar
-// menunggu keputusan (Pengajuan Masuk, Interview) di atas, urut pelamar terlama menunggu; sisanya urut pengajuan terbaru.
+// Master List per kuota: satu kelompok per kuota yang punya pelamar cocok dengan filter. Kuota yang masih Dibuka di atas dan
+// yang sudah Terpenuhi di bawah (permintaan pengguna 2026-11-14); di tiap bagian, kelompok yang masih punya pelamar menunggu
+// keputusan (Pengajuan Masuk, Interview) di atas, urut pelamar terlama menunggu; sisanya urut pengajuan terbaru.
 // Jumlah per status di tiap kelompok mengabaikan filter status supaya kepala kelompok selalu menunjukkan isi kuota itu.
 export async function groups(query) {
   const where = listWhere(query);
@@ -95,7 +96,7 @@ export async function groups(query) {
   const byRequest = new Map();
   for (const row of rows) {
     const key = row.application.requestId;
-    const group = byRequest.get(key) ?? { requestId: key, total: 0, statusCounts: {}, oldestOpen: null, latest: null };
+    const group = byRequest.get(key) ?? { requestId: key, requestStatus: row.application.request.status, total: 0, statusCounts: {}, oldestOpen: null, latest: null };
     const at = row.application.submittedAt;
     group.statusCounts[row.status] = (group.statusCounts[row.status] ?? 0) + 1;
     if (!query.status || row.status === query.status) group.total += 1;
@@ -106,6 +107,7 @@ export async function groups(query) {
   const counts = {};
   for (const row of rows) counts[row.status] = (counts[row.status] ?? 0) + 1;
   const sorted = [...byRequest.values()].filter((g) => g.total > 0).sort((a, b) => {
+    if ((a.requestStatus === 'dibuka') !== (b.requestStatus === 'dibuka')) return a.requestStatus === 'dibuka' ? -1 : 1;
     if (Boolean(a.oldestOpen) !== Boolean(b.oldestOpen)) return a.oldestOpen ? -1 : 1;
     if (a.oldestOpen) return a.oldestOpen - b.oldestOpen || a.requestId - b.requestId;
     return b.latest - a.latest || b.requestId - a.requestId;

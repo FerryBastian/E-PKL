@@ -30,6 +30,23 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-16: Main lokal (DIIP) digabung dengan main GitHub (Beranda HRD dan Monitoring)
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** sebelum push, `origin/main` sudah maju 5 commit (Beranda HRD, Monitoring, satu PIC per penempatan), jadi digabung dulu ke `main` lokal yang berisi identitas DTECH dan nama DIIP.
+
+**Perubahan:**
+
+- `backend/src/modules/employees/employees.service.js`: memakai versi GitHub (pesan galat `PIC_CONFLICT` baru), dengan nama aplikasi di semua pesan galat login karyawan diganti ke DIIP.
+- `backend/prisma/seed-demo.js`: memakai versi GitHub (dua komentar tambahan).
+- `docs/DESIGN.md`: baris dial aplikasi internal dan portal publik tetap versi DIIP/DTECH, ditambah baris dial Beranda HRD dari GitHub; butir sidebar kecil dan kepala halaman tetap versi DIIP, butir bilah atas memakai versi GitHub (catatan Ganti akun).
+- `docs/riwayat-pengerjaan.md`: entri kedua sisi disimpan, yang terbaru di atas.
+
+**Verifikasi:** frontend `vitest run` 527 lulus, 0 gagal; `eslint src` bersih; `vite build` berhasil. `node --check` untuk dua file backend yang bentrok. Test backend `pic-unit.test.js` mencocokkan kode `PIC_CONFLICT`, bukan teks pesan.
+
+**Catatan:** GitHub membawa migration `20261114100000_satu_pic_per_penempatan` (indeks unik parsial); database lokal perlu `prisma migrate deploy`.
+
 ## 2026-11-15: Identitas DTECH dan nama DIIP: warna biru-hitam, huruf website DTECH, redesain beranda publik, logo baru
 
 **Ruang lingkup:** frontend | backend | docs
@@ -132,6 +149,431 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 **Verifikasi:** `prisma migrate deploy` lalu `npm run prisma:seed` dengan `SEED_DEMO_DATA=true` di database PostgreSQL 18 yang baru dan kosong: "Seed selesai." tanpa error.
 
+## 2026-11-14: Monitoring: strip angka utama menjadi empat kartu berkepala berwarna
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna menilai strip berlatar warna jelek ("jelek"). Penyebabnya terbaca dari tangkapan layar: empat sel berlatar berbeda menempel jadi satu bilah (kesan tambal-sulam), dan kuning penuh terlalu mencolok di samping sel pucat. Diganti dengan pola kepala kartu berwarna yang sudah dipakai dan disetujui di Beranda.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`: strip diganti empat kartu terpisah. Tiap kartu berkepala berwarna menurut makna status lewat `cardTones` (Peserta aktif `info`, Kursi tersisa netral, Pelamar dan Dokumen `warn` bila lebih dari nol dan netral bila nol) berisi ikon sidebar tujuannya dan label, serta badan putih berisi angka dan keterangan. Warna hanya di kepala.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tes strip diganti (empat kartu terpisah dengan kepala dan badan, pemetaan warna kepala, nol kembali netral, warna hanya di kepala tanpa hijau, merah, atau garis atas, ikon dan kontras label); 33 tes.
+- `docs/DESIGN.md`: uraian kartu angka utama diganti, termasuk alasan dua rancangan yang ditolak.
+
+**Verifikasi:** hasil `npx vitest run`, `npx eslint src`, dan `npx vite build` ada di laporan sesi ini; tangkapan layar 1920x1080 mode terang dan gelap serta 390x844 di Chromium lewat `playwright-cli` dengan akun HRD.
+
+**Catatan:** entri "garis atas dan angka berwarna" dan "latar sel" sebelumnya hari ini sudah digantikan entri ini. Perubahan belum di-commit.
+
+## 2026-11-14: Monitoring: warna strip angka utama berupa latar sel, bukan garis atas dan angka
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** koreksi pengguna atas entri sebelumnya hari ini. Yang dimaksud warna di dalam latar kartu (seperti kepala kartu di Beranda), bukan garis atas 4px dan angka berwarna.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`: sel strip berlatar warna status: Peserta aktif `info-latar` (angka `info`), Kursi tersisa `permukaan-2` (angka `teks`), Pelamar dalam proses dan Dokumen menunggu verifikasi `warn-latar` (angka `warn`) bila lebih dari nol dan `permukaan-2` bila nol. Garis atas dibuang; hover memakai cincin `garis-kuat` di dalam sel.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tes warna diganti untuk latar sel (pemetaan, nol kembali netral, hanya tiga latar tanpa hijau, merah, atau garis atas, dan label memakai `teks-lembut`); 32 tes.
+- `docs/DESIGN.md`: aturan warna strip diganti, lengkap dengan angka kontras.
+
+**Verifikasi:** kontras dihitung dari token di `main.css`: `teks-lembut` di atas `info-latar`, `warn-latar`, dan `permukaan-2` 6,5:1 ke atas di mode terang dan 7,5:1 ke atas di mode gelap; angka `info` dan `warn` terhadap latarnya 5,19 sampai 8,34. Hasil `npx vitest run`, `npx eslint src`, dan `npx vite build` ada di laporan sesi ini; tangkapan layar 1920x1080 mode terang dan gelap serta 390x844 di Chromium lewat `playwright-cli` dengan akun HRD.
+
+**Catatan:** perubahan belum di-commit.
+
+## 2026-11-14: Monitoring: strip angka utama diberi warna menurut makna status
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna bertanya apakah kartu strip angka utama perlu warna berbeda, dengan syarat palet tetap rapi. `docs/warna.md` bagian 3 membatasi warna status ke empat makna, jadi strip tidak diberi empat warna berbeda; warna hanya dipakai bila bermakna.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`: tiap sel strip punya garis atas 4px dan angka berwarna menurut makna: Peserta aktif `info` (sedang berjalan), Kursi tersisa netral, Pelamar dalam proses dan Dokumen menunggu verifikasi `warn` (menunggu tindakan) bila lebih dari nol dan netral bila nol. Latar sel tetap putih dan tidak ada hijau atau merah di strip.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tiga tes baru (pemetaan warna, nol kembali netral, hanya info/warn/netral tanpa latar berwarna); 31 tes.
+- `docs/DESIGN.md`: aturan warna strip.
+
+**Verifikasi:** hasil `npx vitest run`, `npx eslint src`, dan `npx vite build` ada di laporan sesi ini; tangkapan layar 1920x1080 mode terang dan gelap serta 390x844 di Chromium lewat `playwright-cli` dengan akun HRD: kontras terbaca di kedua mode, tanpa gulir horizontal di HP.
+
+**Catatan:** warna tidak membawa makna sendirian; label dan keterangan tiap sel tetap tertulis (warna.md aturan 3). Perubahan belum di-commit.
+
+## 2026-11-14: Monitoring: kartu Absensi sesuai workflow, dan tautan dua arah dengan Beranda
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna bertanya apakah HRD membutuhkan halaman Monitoring. Workflow bagian F menyebut "dashboard monitoring: kuota dibuka/terisi, pengajuan per status, peserta aktif, periode akan selesai, kelengkapan dokumen, absensi, penilaian tertunda, dan sertifikat". Semua sudah ada kecuali absensi. Pengguna memutuskan Monitoring tetap terpisah dari Beranda (tujuannya berbeda) dan menyerahkan perapiannya.
+
+**Perubahan:**
+
+- `backend/src/modules/attendance/attendance.service.js`: `monitoringSummary(user)` berisi periode cut-off berjalan beserta jumlah pesertanya, periode berakhir yang belum divalidasi (memakai `pendingValidations`), dan validasi terakhir. Hanya hitungan dari tabel peserta dan validasi; data DBIS per peserta tidak diambil supaya ringan.
+- `backend/src/modules/dashboard/dashboard.service.js`: `summary()` menambah field `absensi`.
+- `backend/tests/dashboard-absensi.test.js`: baru, 3 tes (periode berjalan, periode belum divalidasi berkurang setelah divalidasi dan validasi terakhir terisi, tanpa peserta).
+- `frontend/src/views/monitoring/MonitoringView.vue`: kartu **Absensi** di Perlu perhatian (peserta di periode berjalan, periode berakhir belum divalidasi, rekap terakhir divalidasi; tiap baris menaut ke Rekap absensi), urutan kartu menjadi Tenggat, Pesan keluar, Absensi, Kelengkapan, Penilaian dan sertifikat, kartu ganjil terakhir melebar penuh, dan tautan "Lihat yang perlu dikerjakan di Beranda" di kepala halaman.
+- `frontend/src/views/HomeView.vue`: tautan "Lihat keadaan keseluruhan di Monitoring" di pita Beranda HRD dan admin (tidak untuk Divisi). `HomeView.test.js`: tes baru, dan pemilih tile dipersempit ke daftar tile.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tes kartu Absensi, tanda warn, kartu ganjil melebar, dan tautan ke Beranda; 28 tes.
+- `docs/instruksi-alur-pengeerjaan.md` (Fase 8), `docs/api.md` (`absensi`), dan `docs/DESIGN.md`: diperbarui.
+
+**Verifikasi:** backend `npx vitest run`: 466 lulus, `npx eslint src tests`: bersih; frontend `npx vitest run`: 518 lulus, `npx eslint src`: bersih, `npx vite build`: berhasil. Di browser (Chromium lewat `playwright-cli`, akun HRD, data demo) Monitoring dan Beranda dibuka di 1920x1080: kartu Absensi menampilkan 67 peserta, 3 periode belum divalidasi, dan "Belum pernah"; tautan di Beranda tampil; tanpa galat console.
+
+**Catatan:** Beranda HRD juga memanggil `GET /dashboard/summary`, jadi ia ikut menanggung tambahan kueri `perDivisi` dan `absensi`. Di dev dengan data demo, pemanggilan pertama 197 ms dan yang kedua 107 ms (304); angka di docs/keamanan.md (p50 97 ms) belum diukur ulang. Server dev port 3010 perlu dimulai ulang. Perubahan belum di-commit.
+
+## 2026-11-14: Monitoring: tabel per divisi dan workshop menjadi satu baris per penempatan
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna bertanya kenapa dua workshop (ASSEMBLY PART) tampil terpisah sedangkan divisi lain satu baris. Penyebabnya aturan saya sendiri: divisi satu workshop ditulis satu baris, divisi banyak workshop dibuka dengan baris induk dan baris workshop. Hasilnya tidak konsisten. Pengguna menyetujui usul satu baris per penempatan.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`: tabel dan daftar HP memakai satu baris per penempatan (nama divisi tebal, nama workshop di bawahnya), tanpa baris induk, indentasi, atau latar khusus. Workshop dengan peserta aktif terbanyak lebih dulu dalam satu divisi. Batas 10 kini menghitung baris, dengan keterangan "10 dari N divisi dan workshop ditampilkan" dan tombol "Tampilkan semua". Tiap baris menaut ke PKL Berjalan dengan `divisi` dan `area`; baris "Tanpa workshop" hanya dengan `divisi`.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tes tabel diganti (satu baris per penempatan, dua workshop berdekatan, tautan, batas 10 baris); 25 tes.
+- `docs/DESIGN.md`: butir Per divisi dan workshop diperbarui.
+
+**Verifikasi:** hasil `npx vitest run`, `npx eslint src`, dan `npx vite build` ada di laporan sesi ini; tangkapan layar 1920x1080 di Chromium lewat `playwright-cli` dengan akun HRD.
+
+**Catatan:** backend tidak berubah; `perDivisi` tetap berisi divisi dengan workshopnya, hanya pemetaannya di frontend yang meratakan. Total per divisi tidak lagi tampil; bila diperlukan lagi, alternatifnya semua divisi selalu dibuka dengan baris induk. Perubahan belum di-commit.
+
+## 2026-11-14: Monitoring: alur dan Perlu perhatian dipecah menjadi satu kartu per bagian
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: lebih baik satu kartu per bagian. Sebelumnya tiga alur dan empat kelompok perhatian masing-masing digabung dalam satu kartu besar, berbeda dengan kartu Per divisi dan Kuota yang sudah berdiri sendiri.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`: "Posisi tiap alur" menjadi kelompok berjudul `h2` berisi tiga kartu (Kebutuhan PKL, Pelamar, Peserta) sama tinggi sebaris dari 768px; "Perlu perhatian" menjadi kelompok berisi empat kartu (Tenggat, Pesan keluar, Kelengkapan, Penilaian dan sertifikat), dua sebaris dari 1280px. Urutan kartu perhatian diubah supaya yang mendesak di atas dan pasangannya berdekatan tinggi. Baris daftar memakai satu gaya (`rowLink`). Strip angka diberi kelas sendiri karena kelas kartu bersama kini memuat `flex`.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tes urutan kelompok disesuaikan dan tes baru "tiap kelompok adalah kartu sendiri"; 24 tes.
+- `docs/DESIGN.md`: butir Susunan Monitoring diperbarui.
+
+**Verifikasi:** hasil `npx vitest run`, `npx eslint src`, dan `npx vite build` ada di laporan sesi ini; tangkapan layar halaman penuh 1920x1080 dan 390x844 di Chromium lewat `playwright-cli` dengan akun HRD: tanpa gulir horizontal di HP.
+
+**Catatan:** id `m-proporsi` dan `m-perhatian` dipertahankan pada judul kelompok. Perubahan belum di-commit.
+
+## 2026-11-14: Monitoring: alur kebutuhan, pelamar, dan peserta menjadi tiga kolom daftar
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna menilai deretan sel angka per alur tidak rapi karena angkanya tidak sejajar antarbaris. Penyebabnya struktural: tiap alur punya jumlah tahap berbeda (4, 3, 5), sehingga kolomnya tidak bisa selaras. Ini percobaan keempat hari ini.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`: kartu "Posisi tiap alur" menjadi tiga kolom berdampingan (bertumpuk di HP), satu per alur. Tiap kolom berisi daftar tahap dengan nama di kiri dan angka rata kanan, lalu sub-judul "Keadaan lain" dengan daftar yang sama (chip status di kiri, angka di kanan). Bahasa daftarnya sama dengan kartu Perlu perhatian di sebelahnya.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tes baru "tiap alur satu kolom daftar" (jumlah baris 4, 3, 5; nama tahap di kiri dan angka rata kanan di baris yang sama) dan tes lain disesuaikan; 23 tes.
+- `docs/DESIGN.md`: uraian kartu diganti, termasuk alasan empat percobaan yang dibuang.
+
+**Verifikasi:** hasil `npx vitest run`, `npx eslint src`, dan `npx vite build` ada di laporan sesi ini; tangkapan layar 1920x1080 dan 390x844 di Chromium lewat `playwright-cli` dengan akun HRD: angka sejajar, tanpa gulir horizontal di HP.
+
+**Catatan:** id `m-proporsi` pada kartu dipertahankan supaya tes dan tautan tetap sama. Perubahan belum di-commit.
+
+## 2026-11-14: Monitoring: alur kebutuhan, pelamar, dan peserta disederhanakan menjadi baris angka polos
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna masih menilai blok panah janggal dan meminta tampilan yang lebih simpel tetapi profesional. Ini percobaan ketiga hari ini setelah bilah bertumpuk dan bilah per tahap.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`: kartu "Posisi tiap alur" menjadi satu baris per alur. Di kiri nama alur dan "N sedang berjalan" (tanpa tahap tuntas), di kanan sel angka setara dipisah garis tipis, tanpa warna latar, bentuk, persen, atau bilah. Baris "Keadaan lain" sejajar dengan sel pertama dari 1024px. Di HP sel dua kolom.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tes blok gelap diganti tes "semua sel setara" (tanpa warna latar, bentuk, atau penanda tuntas); 22 tes.
+- `docs/DESIGN.md`: uraian kartu diganti, termasuk alasan tiga percobaan yang dibuang.
+
+**Verifikasi:** hasil `npx vitest run`, `npx eslint src`, dan `npx vite build` ada di laporan sesi ini; tangkapan layar 1920x1080 dan 390x844 di Chromium lewat `playwright-cli` dengan akun HRD: tanpa gulir horizontal di HP.
+
+**Catatan:** id `m-proporsi` pada kartu dipertahankan supaya tes dan tautan tetap sama. Perubahan belum di-commit.
+
+## 2026-11-14: Monitoring: alur kebutuhan, pelamar, dan peserta memakai blok panah
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna masih menilai bilah per tahap janggal untuk menyampaikan data dan meminta gaya lain. Data ini berurutan (tahap awal sampai tuntas), jadi bentuk deretan blok berurutan lebih wajar daripada bilah yang dibandingkan panjangnya.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`: kartu "Posisi tiap alur". Tiap alur satu deretan blok berbentuk panah (`clip-path` dari 768px, kotak dua kolom di HP) berisi nama tahap dan angka, tanpa persen dan tanpa bilah. Blok tuntas di ujung (Terpenuhi, Diterima, Selesai) berlatar gelap dan bertanda "· tuntas"; blok lain berlatar `permukaan-2`. Judul alur menyebut jumlah yang sedang berjalan tanpa tahap tuntas. Tautan "Tuntas: ..." terpisah dihapus karena blok tuntas sudah di dalam deretan.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tes alur ditulis ulang (urutan dan tautan blok, tanpa persen dan bilah, hanya blok tuntas yang gelap, judul alur, alur kosong tanpa NaN) dan pemeriksaan "tanpa warna gelap" dipersempit ke strip angka dan kepala; 22 tes.
+- `docs/DESIGN.md`: uraian kartu diganti beserta alasan dua percobaan yang dibuang.
+
+**Verifikasi:** hasil `npx vitest run`, `npx eslint src`, dan `npx vite build` ada di laporan sesi ini; tangkapan layar 1920x1080 dan 390x844 di Chromium lewat `playwright-cli` dengan akun HRD: tanpa gulir horizontal di HP.
+
+**Catatan:** id `m-proporsi` pada kartu dipertahankan supaya tes dan tautan tetap sama. Perubahan belum di-commit.
+
+## 2026-11-14: Monitoring: bilah hanya untuk tahap yang sedang berjalan, tanpa persen
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** pengguna menilai bilah per tahap dengan persen menyampaikan data dengan janggal. Persen terbaca seperti tingkat konversi ("Diterima 86%") padahal hanya sebaran status hari ini, dan tahap tuntas yang menumpuk dari waktu ke waktu mendominasi bilah, sehingga tahap yang sedang menumpuk tertutup.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`: kartu berjudul "Tahap yang sedang berjalan". Bilah hanya untuk tahap berjalan (Diajukan, Disetujui, Dibuka; Pengajuan Masuk, Interview; Menunggu Data, Data Lengkap, Siap Mulai, Aktif), panjangnya relatif terhadap tahap terbesar di alurnya, tanpa persen. Tahap tuntas (Terpenuhi, Diterima, Selesai) menjadi satu tautan teks "Tuntas: ..." dan Draft masuk ke "Keadaan lain" bila tidak nol. Judul tiap alur menyebut jumlah yang sedang berjalan.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tes bilah disesuaikan dan ditambah tes tautan tuntas dan judul alur; total 22 tes.
+- `docs/DESIGN.md`: uraian kartu diganti beserta alasannya.
+
+**Verifikasi:** frontend `npx vitest run`, `npx eslint src`, dan `npx vite build` (hasil di bawah), serta tangkapan layar 1920x1080 di Chromium lewat `playwright-cli` dengan akun HRD.
+
+**Catatan:** id `m-proporsi` pada kartu dipertahankan supaya tes dan tautan tetap sama. Perubahan belum di-commit.
+
+## 2026-11-14: Proporsi tiap tahap di Monitoring memakai bilah per tahap satu warna
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: warna bilah Kebutuhan, Pelamar, dan Peserta saling menyatu sehingga tahap bersebelahan sulit dibedakan; minta warna atau gaya yang lain.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`: bilah bertumpuk lima tingkat terang dari satu hue diganti satu baris per tahap (nama, bilah horizontal, jumlah, persen), semuanya satu warna. Pembeda utamanya posisi dan nama tahap. Persen dihitung dari seluruh alur dan alur kosong tidak membagi dengan nol.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: tes bilah bertumpuk diganti tiga tes (panjang dan persen per tahap, satu warna, alur kosong); total 21 tes.
+- `docs/DESIGN.md`: uraian Proporsi tiap tahap diganti beserta alasannya.
+
+**Verifikasi:** frontend `npx vitest run`: 510 lulus, `npx eslint src`: bersih, `npx vite build`: berhasil. Di browser (Chromium lewat `playwright-cli`, akun HRD) 1920x1080 dan 390x844: tiap tahap terbaca terpisah, tanpa gulir horizontal di HP.
+
+**Catatan:** entri ini hanya mengubah gaya bilah; susunan Monitoring lainnya tetap seperti entri sebelumnya hari ini. Perubahan belum di-commit.
+
+## 2026-11-14: Monitoring HRD dirancang ulang agar berbeda dari Beranda, dengan tabel per divisi dan workshop
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna menilai Monitoring terlalu mirip Beranda (tampilan dan data yang sama) setelah perombakan sebelumnya hari ini. Beranda menjawab "apa yang harus saya kerjakan", Monitoring seharusnya "bagaimana keadaannya". Rancangan ini menggantikan susunan pada entri "Halaman Monitoring HRD dirombak mengikuti bahasa visual Beranda" di bawah. Tabel per divisi dan workshop adalah butir yang sebelumnya ditunda atas permintaan pengguna.
+
+**Perubahan:**
+
+- `backend/src/modules/dashboard/dashboard.repository.js`: kueri `participantsByUnit`, `endingByUnit`, `findAllOpenRequestUnits`, `applicantsInProcessByUnit`, dan `divisionsWithWorkshops`.
+- `backend/src/modules/dashboard/dashboard.service.js`: `summary()` menambah `perDivisi` lewat `buildUnitRows` (peserta aktif, siap mulai, sudah selesai, selesai dalam 30 hari, kursi tersisa, pelamar diproses; baris divisi berisi jumlah workshopnya, "Tanpa workshop" untuk peserta tanpa workshop, baris nol tidak dikirim, urut peserta aktif terbanyak lalu nama). Tes menangkap satu bug saat penulisan: pemeriksaan "semua nol" ikut menghitung `id` dan `name`.
+- `backend/tests/dashboard-per-divisi.test.js`: baru, 3 tes (hitungan per workshop dan baris kosong tersembunyi, kursi tersisa tidak negatif dan hanya dari pengajuan Dibuka, urutan divisi).
+- `frontend/src/views/monitoring/MonitoringView.vue`: ditulis ulang. Kepala terang, strip empat angka setara, kartu Proporsi tiap tahap (bilah `flex-grow` satu hue per alur dengan legenda tautan dan "Keadaan lain"), kartu Perlu perhatian (daftar angka bertautan dalam empat kelompok), tabel Per divisi dan workshop (daftar di HP, 10 divisi teratas dengan tombol buka semua), dan Kuota dibuka. Daftar nama peserta selesai, MOU berakhir, instansi tanpa MOU, dan pesan gagal tidak lagi diulang di sini; rinciannya ada di halaman daftarnya.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: ditulis ulang, 19 tes.
+- `frontend/src/components/MonitoringCard.vue`: dihapus karena tidak terpakai lagi. `frontend/src/lib/card-tones.js`: komentar diperbarui.
+- `docs/DESIGN.md`: butir Susunan Monitoring diganti dan alasan keputusan diperbarui. `docs/api.md`: field `perDivisi` pada `GET /dashboard/summary`.
+
+**Verifikasi:** backend `npx vitest run`: 463 lulus, `npx eslint src tests`: bersih; frontend `npx vitest run`: 506 lulus, `npx eslint src`: bersih, `npx vite build`: berhasil. Di browser (Chromium lewat `playwright-cli`, akun HRD, data demo) halaman dibuka di 1920x1080 dan 390x844: tanpa gulir horizontal di HP dan tanpa galat console.
+
+**Catatan:** `SummaryTile` tetap dipakai Beranda. Perubahan belum di-commit. Server dev port 3010 perlu dimulai ulang agar memuat `perDivisi`.
+
+## 2026-11-14: Halaman Monitoring HRD dirombak mengikuti bahasa visual Beranda
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: halaman Monitoring perlu diperbarui supaya terlihat lebih segar, seperti Beranda yang sudah dirombak. Isi dan angkanya tetap dari ringkasan monitoring yang sama.
+
+**Perubahan:**
+
+- `frontend/src/views/monitoring/MonitoringView.vue`: ditulis ulang. Hero berlatar `nav` dengan empat tile (Peserta aktif disorot, Kursi tersisa, Pelamar dalam proses, Dokumen menunggu verifikasi); kartu Jejak Tahap berisi tiga `StageFlow` (Kebutuhan PKL, Pelamar, Peserta) beserta chip keadaan lain; kartu Kuota dibuka berbaris dua tingkat dengan `SeatMeter` dan batas pendaftaran; kelompok Mendekati tenggat dan Perlu dilengkapi berisi kartu `MonitoringCard`. Kartu daftar menampilkan lima baris teratas, sisanya lewat tautan ke daftar lengkap. Kartu berangka dan kartu berdaftar dipasangkan menurut bentuk isinya, dengan tinggi mengikuti isi.
+- `frontend/src/components/SummaryTile.vue`: baru, tile pita ringkasan yang dipakai Beranda dan Monitoring (Beranda tidak lagi menulis tile-nya sendiri).
+- `frontend/src/components/MonitoringCard.vue`: baru, kepala kartu sama dengan `QueueCard` (ikon, judul, subjudul, jumlah besar), slot isi dan slot `footer`, prop `level` untuk tingkat judul.
+- `frontend/src/lib/card-tones.js`: baru, nada warna kepala kartu yang sebelumnya tertanam di `QueueCard`.
+- `frontend/src/components/QueueCard.vue` dan `frontend/src/views/HomeView.vue`: memakai `cardTones` dan `SummaryTile`; perilaku dan tampilan tidak berubah.
+- `frontend/src/router/index.js`: rute `monitoring` memakai `hideTitle: true` karena hero punya judulnya sendiri.
+- `frontend/src/views/monitoring/MonitoringView.test.js`: baru, 13 tes (tile dan tautannya, Jejak Tahap, chip keadaan lain, kuota dan batas pendaftaran, kartu daftar, baris dokumen dan penilaian, keadaan kosong, memuat ulang, dan gagal memuat).
+- `docs/DESIGN.md`: butir Susunan Monitoring HRD/admin, baris dial, dan alasan keputusan.
+
+**Verifikasi:** frontend `npx vitest run`: 502 lulus, `npx eslint src`: bersih, `npx vite build`: berhasil. Di browser (Chromium lewat `playwright-cli`, akun HRD) halaman Monitoring dibuka di 1920x1080 dan 390x844: susunan sesuai rancangan, tanpa gulir horizontal di HP, tanpa pesan galat di console.
+
+**Catatan:** tidak ada perubahan backend; field `dashboardSummary` tetap. Batas lima baris hanya memengaruhi tampilan, jumlah total dan tautan ke daftar lengkap tetap ada di kaki kartu. Perubahan belum di-commit.
+
+## 2026-11-14: Seleksi pelamar diurutkan agar rapi: kuota Dibuka dan pelamar yang masih diproses di atas
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: seperti daftar Kebutuhan PKL, di Seleksi pelamar yang masih berjalan di atas dan yang sudah selesai di bawah, dan carilah susunan yang rapi. Sebelumnya kelompok Terpenuhi yang punya pelamar menunggu muncul paling atas, dan pelamar di dalam kelompok hanya diurutkan menurut tanggal pengajuan sehingga Diterima, Ditolak, Interview, dan Pengajuan Masuk berselang-seling.
+
+**Perubahan:**
+
+- `backend/src/modules/applications/applicants.service.js` (`groups`) dan `applicants.repository.js` (`findGroupRows` membawa status kuota): kuota Dibuka di atas dan Terpenuhi di bawah; di tiap bagian aturan lama tetap (yang punya pelamar menunggu dulu, terlama menunggu dulu, sisanya pengajuan terbaru).
+- `backend/src/modules/applications/applicants.schema.js`, `applicants.repository.js` (`findManyByPriority`), `applicants.service.js` (`list`): urutan baru `sort=prioritas` untuk pelamar: Pengajuan Masuk, Interview, Diterima, Ditolak, lalu terlama diajukan dulu. Seperti pada Kebutuhan PKL, diurutkan di aplikasi karena urutan enum tidak cocok dan Prisma tidak bisa mengurutkan menurut daftar sendiri. Urutan bawaan (`submittedAt`) tidak berubah karena dipakai tempat lain.
+- `backend/tests/applicants-order.test.js`: baru, 6 tes (urutan kelompok, kuota Dibuka yang sama-sama menunggu, urutan pelamar, daftar semua pelamar, paginasi, dan saringan status dengan urutan bawaan). Lima gagal sebelum implementasi.
+- `frontend/src/views/seleksi/ApplicantGroup.vue` dan `ApplicantsView.vue`: kelompok memuat pelamarnya dan daftar Semua pelamar meminta `sort=prioritas`; daftar per kuota tetap meminta kelompok (urutannya dari server). `ApplicantsView.test.js`: baru, 3 tes.
+- `docs/DESIGN.md`: butir urutan di Seleksi pelamar per kuota.
+
+**Verifikasi:** backend `npx vitest run`: 460 lulus, `npx eslint src tests`: bersih; frontend `npx vitest run`: 489 lulus, `npx eslint src`: bersih, `npx vite build`: berhasil. Dengan data demo (hrd@epkl.test, salinan sementara backend 3011 dan Vite 5191): kelompok pertama kuota Dibuka (REQ-2026-0011), disusul yang Terpenuhi dengan REQ-2026-0005 (3 menunggu keputusan) paling dulu; di REQ-2026-0005 pelamar berurutan 1 Pengajuan Masuk, 2 Interview, 4 Diterima, 3 Ditolak.
+
+**Catatan:** kuota Terpenuhi yang masih punya pelamar menunggu keputusan (yang hanya bisa ditolak) kini di bawah semua kuota Dibuka, meski kepala kelompoknya tetap menandai "N perlu diputuskan"; mengikuti permintaan "yang sudah terpenuhi di bawah". Server backend dev port 3010 perlu dimulai ulang agar mengenal `sort=prioritas` (sebelum itu daftar Semua pelamar dan isi kelompok gagal dimuat dengan 400).
+
+## 2026-11-14: Daftar Kebutuhan PKL diurutkan menurut prioritas status
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: di daftar Kebutuhan PKL, yang masih dibuka di bagian paling atas dan yang sudah terpenuhi, ditolak, dan sebagainya di bagian bawah, supaya lebih rapi. Sebelumnya terbaru dulu, sehingga status bercampur.
+
+**Perubahan:**
+
+- `backend/src/modules/requests/requests.schema.js`, `requests.repository.js`, `requests.service.js`: urutan baru `sort=prioritas` (`-prioritas` membaliknya): Dibuka, Disetujui, Diajukan, Perlu Revisi, Draft, Terpenuhi, Ditolak; terbaru dulu di tiap status. Urutan enum database tidak cocok dan Prisma tidak bisa mengurutkan menurut daftar sendiri, jadi id, status, dan waktu ubah semua yang cocok diurutkan di aplikasi, lalu baris lengkap untuk satu halaman diambil. Urutan bawaan API (`-updatedAt`) tidak berubah karena dipakai halaman lain (Surat, Seleksi pelamar, form kebutuhan, Beranda).
+- `backend/tests/requests-order.test.js`: baru, 5 tes (urutan, paginasi tanpa duplikat, saringan status dan pencarian, akun Divisi hanya penempatannya, bawaan tidak berubah dan `-prioritas`). Ditulis dulu; semuanya gagal sebelum implementasi.
+- `frontend/src/views/kebutuhan/RequestsView.vue` (+ tes): halaman meminta `sort=prioritas`, untuk HRD maupun Divisi.
+- `docs/DESIGN.md`: butir Urutan daftar Kebutuhan PKL.
+
+**Verifikasi:** backend `npx vitest run`: 454 lulus, `npx eslint src tests`: bersih; frontend `npx vitest run`: 486 lulus, `npx eslint src`: bersih, `npx vite build`: berhasil. Dengan data demo (hrd@epkl.test, lewat salinan sementara backend port 3011 dan Vite port 5191): 16 kebutuhan tampil 5 Dibuka, 2 Disetujui, 1 Diajukan, 1 Perlu Revisi, 6 Terpenuhi, 1 Ditolak, berurutan.
+
+**Catatan:** server backend dev (port 3010) yang berjalan sejak sebelum perubahan ini belum mengenal `sort=prioritas` dan menjawab 400 (daftar Kebutuhan PKL di port 5190 gagal dimuat) sampai backend dimulai ulang. Urutan Diajukan di bawah Disetujui dan Dibuka mengikuti permintaan "yang masih dibuka paling atas"; bila HRD lebih suka kebutuhan yang menunggu review (Diajukan) di atas, cukup ubah `PRIORITY` di `requests.repository.js`.
+
+## 2026-11-14: Satu PIC Divisi per divisi dan workshop, beserta pembaruan seeder
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** keputusan pengguna: satu orang saja yang menjadi PIC untuk satu divisi dan satu workshop, sehingga yang tampil di halaman Divisi adalah yang diajukan unit itu dan tidak ada PIC kedua yang ikut melihat atau mengurusnya. Seeder harus mengikuti aturan itu. Pemeriksaan seeder juga menemukan bahwa seed demo sudah rusak karena dua perubahan 13 November dan bisa gagal karena aturan akses workshop yang baru dibuat sehari yang sama.
+
+**Aturan:** satu PIC Divisi aktif per (divisi, workshop); PIC tingkat divisi (tanpa workshop) satu per divisi; akun nonaktif tidak dihitung.
+
+**Perubahan:**
+
+- `backend/prisma/migrations/20261114100000_satu_pic_per_penempatan/migration.sql`: indeks unik parsial `users_satu_pic_per_penempatan` pada (`division_id`, `COALESCE(workshop_id, 0)`) untuk role `divisi` yang aktif. Prisma belum mendukung indeks parsial, jadi dicatat sebagai komentar di `schema.prisma`.
+- `backend/src/modules/users/users.service.js` dan `users.repository.js`: membuat, mengubah, dan mengaktifkan kembali akun Divisi ditolak (409) bila penempatannya sudah dipegang PIC aktif lain, dengan pesan yang menyebut nama dan email PIC itu; penolakan indeks akibat dua permintaan bersamaan diubah menjadi pesan yang sama. `utils/unit-scope.js` mendapat `unitName`.
+- `backend/src/modules/employees/employees.service.js`: login karyawan DBIS ke penempatan yang sudah punya PIC aktif lain ditolak (409, `PIC_CONFLICT`).
+- `backend/prisma/seed.js`: `seedUser` menerima `workshopId`; `divisi-bmi@epkl.test` memegang PRODUKSI, WORKSHOP MUHASA sejak dibuat.
+- `backend/prisma/seed-demo.js`: akun Divisi dibuat dengan workshopnya; akun baru `pengecatan@epkl.test` memegang ASSEMBLY PART, WORKSHOP NOBOREJO dan mengajukan kebutuhan pengecatan (sebelumnya diajukan `divisi@epkl.test`, PIC BENER, yang kini ditolak aturan akses workshop); data demo BMI memberi tiap workshop PRODUKSI PIC sendiri (`produksi-noborejo-bmi@`, `produksi-bener-bmi@`) dan akun divisi lain terikat workshopnya. Dua kerusakan lama ikut diperbaiki: berkas proposal MOU harus berkategori `proposal_mou` (audit keamanan 2026-11-13) dan `messages.markHandled` sudah dihapus (chat otomatis ditangani saat dibuka HRD).
+- `backend/tests/pic-unit.test.js`: baru, 7 tes (akun kedua ditolak, penempatan lain dan PIC tingkat divisi boleh, nonaktif dan aktifkan kembali, pindah penempatan, batas di database, login DBIS). Ditulis dulu; 6 gagal sebelum implementasi.
+- `backend/tests/helpers.js`: `loginAs('divisi', ...)` memakai PIC penempatan itu bila sudah ada. `tests/global-setup.js`: sisa data tes dibuang sebelum migrasi, karena migrasi yang menambah batas data gagal bila sisa tes sebelumnya melanggarnya. `tests/nurturing.test.js` dan `tests/evaluations.test.js`: dua skenario "lebih dari satu PIC per divisi" disesuaikan.
+- `frontend/src/views/admin/UsersView.vue` (+ tes): petunjuk workshop menjelaskan aturan satu PIC, opsi "Tidak terikat workshop (PIC tingkat divisi)", dan penolakan server tampil di isian Workshop.
+- `README.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`: aturan dan akun seed.
+
+**Verifikasi:** backend `npx vitest run`: lulus semua, `npx eslint src tests prisma`: bersih; frontend `npx vitest run`: 485 lulus, `npx eslint src`: bersih, `npx vite build`: berhasil. Seeder diuji di database sementara terpisah (`pkl_db_seedcheck`, sudah dihapus; database demo tidak disentuh): migrasi, seed, dan data demo lengkap berhasil; hasilnya 11 PIC aktif yang masing-masing memegang satu workshop berbeda, 0 penempatan ber-PIC ganda, dan 0 dari 22 kebutuhan yang pengajunya bukan PIC penempatannya. Database demo: tidak ada PIC ganda, jadi migrasi baru akan berhasil diterapkan.
+
+**Catatan:** (1) migrasi baru belum diterapkan di database demo pengguna; jalankan `npm run prisma:migrate` di folder backend. (2) Seed demo dilewati bila database sudah berisi kebutuhan, jadi akun dan data seeder yang baru hanya muncul di database kosong atau setelah `npm run prisma:reset` (menghapus semua data); database demo yang ada tetap seperti sekarang (mis. Akun Divisi BMI Contoh masih tingkat divisi dan melihat tiga workshop PRODUKSI). (3) Server dev backend di port 3010 perlu dimulai ulang untuk memuat perubahan terakhir. (4) Aturan satu PIC per PIC tingkat divisi: satu per divisi, di samping PIC tiap workshop; belum ada keputusan apakah PIC tingkat divisi boleh hidup berdampingan dengan PIC workshop di divisi yang sama (kini boleh).
+
+## 2026-11-14: Daftar Kebutuhan PKL untuk Divisi menjadi baris dua tingkat
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: halaman Kebutuhan PKL untuk Divisi hanya menampilkan kebutuhan yang diajukan divisi itu, dengan layout dan gaya yang rapi. Pembatasan data ternyata sudah berlaku di server (aturan akses PIC workshop, entri di bawah); yang tersisa adalah tampilan. Pengguna memilih "hanya rapikan baris daftar": tab status dan toolbar tetap, baris menjadi dua tingkat.
+
+**Perubahan:**
+
+- `frontend/src/views/kebutuhan/RequestsView.vue`: untuk akun Divisi, tabel dan kartu HP diganti satu daftar baris dua tingkat di semua lebar layar (workshop sebagai judul; nomor, jumlah, jenis, periode, dan tanggal diperbarui di bawahnya; chip status di kanan, di HP di atas; seluruh baris tautan ke detail). Tampilan HRD tidak diubah.
+- `frontend/src/views/kebutuhan/RequestsView.test.js`: baru, 4 tes (baris dua tingkat, tanpa tabel dan daftar tidak disembunyikan di layar lebar, "Semua workshop" dan "Pendaftaran ditutup", nomor baris, dan HRD tetap tabel). Dua tes untuk Divisi gagal sebelum perubahan.
+- `docs/DESIGN.md`: butir Daftar Kebutuhan PKL untuk Divisi.
+
+**Verifikasi:** `npx eslint src`: bersih; `npx vitest run`: lulus semua; `npx vite build`: berhasil (angka lengkap di bawah). Di browser (Chromium Playwright, server dev port 5190, data demo): Akun Divisi BMI Contoh (PRODUKSI, tanpa workshop) menampilkan 3 baris dua tingkat tanpa tabel; Akun Divisi Contoh (WORKSHOP BENER) hanya melihat 3 kebutuhan WORKSHOP BENER; 390px tanpa luapan horizontal.
+
+**Catatan:** akun tanpa workshop (seperti Akun Divisi BMI Contoh) memang melihat semua workshop di divisinya, jadi tiga workshop di tangkapan layar pengguna benar. Mode gelap dan tema DTECH untuk halaman ini tidak diperiksa ulang.
+
+## 2026-11-14: Kompetensi penilaian PIC workshop dibatasi ke workshopnya
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** lanjutan aturan akses PIC workshop (entri di bawah, catatan nomor 1): pengaturan Kompetensi penilaian masih per divisi, sehingga PIC workshop bisa melihat dan mengubah kompetensi divisi dan workshop lain. Permintaan pengguna: kerjakan nomor 1 saja dulu, butir lain menyusul.
+
+**Perubahan:**
+
+- `backend/src/modules/evaluations/evaluations.service.js`: untuk PIC yang terikat workshop, `GET /evaluations/aspects` hanya memuat workshop miliknya; `PUT /evaluations/aspects/:divisionId` mengabaikan isian kompetensi divisi (tidak ditulis ke database maupun catatan audit), menolak workshop lain dengan 400 ("Workshop ini bukan workshop Anda"), dan jawabannya hanya workshop miliknya. PIC tingkat divisi, HRD, dan admin tidak berubah.
+- `backend/tests/workshop-scope.test.js`: 4 tes baru (daftar, ubah workshop sendiri dengan divisi dan workshop lain tidak tersentuh, menolak workshop lain, PIC divisi tetap penuh). Ditulis dulu, 3 gagal sebelum implementasi.
+- `frontend/src/views/penilaian/AspectSettingsDialog.vue`: untuk akun terikat workshop, judul memakai nama workshop, tab dan daftar divisi tidak tampil, ada penjelasan, kompetensi divisi tidak diperiksa saat simpan, dan peringatan bila workshopnya tidak aktif.
+- `frontend/src/views/penilaian/AspectSettingsDialog.test.js`: 5 tes baru ditambahkan ke berkas yang ada (tes lama tidak diubah selain pembantu `openDialog` yang menerima pengguna).
+- `docs/DESIGN.md`: perilaku dialog untuk PIC workshop.
+
+**Verifikasi:** backend `npx vitest run`: 442 lulus, 0 gagal, `npx eslint src tests`: bersih; frontend `npx vitest run`: 479 lulus, 0 gagal, `npx eslint src`: bersih, `npx vite build`: berhasil. Dengan data demo lewat salinan backend sementara di port 3011 dan Vite di port 5191 (server dev di port 3010 dan 5190 tidak disentuh): API untuk divisi@epkl.test (ASSEMBLY PART, WORKSHOP BENER) hanya mengembalikan WORKSHOP BENER; dialog di Penilaian dan sertifikat tampil tanpa tab, berjudul "Kompetensi penilaian WORKSHOP BENER", dengan penjelasan.
+
+**Catatan:** server backend dev di port 3010 (`node --watch`) tidak memuat ulang sejak pukul 09:28, jadi belum memakai perubahan setelahnya (termasuk entri ini); perlu dimulai ulang agar tampilan di port 5190 mengikuti. Saat mengerjakan ini satu berkas tes yang sudah ada sempat tertimpa karena kesalahan, lalu dipulihkan dari git dan tes baru ditambahkan ke dalamnya; diff akhirnya hanya penambahan. Butir lain dari catatan entri di bawah (nomor 2 sampai 5) belum dikerjakan atas permintaan pengguna.
+
+## 2026-11-14: PIC Divisi yang terikat workshop hanya mengurus workshop dan divisinya sendiri
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** keputusan pengguna: kebutuhan PKL diajukan per divisi dan workshop, dan PIC yang terikat workshop hanya perlu melihat dan mengurus workshopnya, supaya HRD mudah melihat perkembangan PKL satu divisi dan rolling serta perbantuan antarworkshop jelas pemiliknya. Sebelumnya akun Divisi dibatasi sampai divisi saja; workshop akun hanya mengisi otomatis form kebutuhan.
+
+**Aturan:** akun Divisi dengan `workshop_id` hanya menjangkau data berpenempatan (divisi, workshop) miliknya; akun tanpa workshop tetap mengurus seluruh divisi; HRD dan admin tidak berubah. Rekaman tanpa workshop (kebutuhan "Semua workshop", peserta tanpa workshop) hanya dijangkau PIC tingkat divisi dan HRD.
+
+**Perubahan:**
+
+- `backend/src/utils/unit-scope.js`: baru, `unitWhere`, `inUnit`, dan `unitPicsWhere`: satu sumber aturan.
+- `backend/src/middleware/auth.js`: `req.user` membawa `workshopId`.
+- `backend/src/modules/participants/participants.service.js`, `requests/requests.service.js`, `participants/extensions.service.js` (dan repositorinya), `nurturings/nurturings.service.js`, `evaluations/evaluations.service.js`, `attendance/attendance.service.js`: daftar, detail, dan pembuatan dibatasi ke satuan kerja akun; saringan `workshopId` dari klien tidak bisa menggeser pembatasan PIC workshop. Kebutuhan baru dari PIC workshop otomatis untuk workshopnya (workshop lain ditolak, "Semua workshop" menjadi workshop akun); begitu juga saat ubah.
+- Pemberitahuan (perpanjangan, nilai dikembalikan, pengingat penilaian, rolling dan perbantuan) kini ke PIC workshop terkait dan PIC tingkat divisi, bukan PIC workshop lain; pengingat penilaian dikelompokkan per divisi dan workshop.
+- `backend/src/modules/placement-changes/placement-changes.service.js`: usulan dilihat dari sisi asal atau tujuan menurut penempatan; persetujuan dan penolakan langkah pertama oleh penempatan tertuju (API menambah `workshopTertujuId`); peserta yang bisa dipilih mengikuti satuan kerja; perbantuan dari PIC workshop selalu untuk workshopnya dan boleh meminta peserta dari workshop lain di divisi yang sama; tujuan harus berbeda dari penempatan sekarang untuk rolling maupun perbantuan.
+- `backend/tests/workshop-scope.test.js`: baru, 15 tes (ditulis dulu, 13 gagal sebelum implementasi).
+- `frontend/src/lib/placement-unit.js` (+ tes): `isTertuju`; dipakai `views/rolling/PlacementChangesView.vue` dan `PlacementChangeDetailView.vue` untuk tombol Setujui dan Tolak. `PlacementChangesView.vue`: workshop tujuan perbantuan terkunci bagi PIC workshop.
+- `frontend/src/views/kebutuhan/RequestFormDialog.vue`: bagi akun terikat workshop, isian Workshop diganti keterangan tetap.
+- `frontend/src/views/HomeView.vue` (+ tes): sapaan menyebut workshop, teks memakai kata "workshop Anda".
+- `docs/instruksi-alur-pengeerjaan.md` dan `docs/DESIGN.md`: aturan akses, alur rolling, dan form kebutuhan.
+
+**Verifikasi:** backend `npx vitest run`: 438 lulus, 0 gagal (39 berkas), `npx eslint src tests`: bersih; frontend `npx vitest run`: 474 lulus, 0 gagal, `npx eslint src`: bersih, `npx vite build`: berhasil. Di browser (Chromium Playwright, superadmin lalu Ganti akun, data demo): Bagus Wirawan (WORKSHOP NOBOREJO) menampilkan sapaan dan teks workshop; Akun Divisi Contoh (ASSEMBLY PART, WORKSHOP BENER) menampilkan Sedang PKL 3, Akan masuk 3, dan kebutuhan Disetujui 1, Dibuka 0, Terpenuhi 2, sesuai data di database untuk workshop itu saja (kebutuhan WORKSHOP NOBOREJO di divisi yang sama, 1 diajukan dan 1 dibuka, tidak ikut terlihat).
+
+**Catatan (belum dikerjakan, perlu keputusan atau tahap lanjut):** (1) pengaturan Kompetensi penilaian (`/evaluations/aspects`) masih per divisi: PIC workshop bisa melihat dan mengubah aspek divisi dan workshop lain di divisinya. (2) Peserta hasil impor tanpa workshop dan kebutuhan "Semua workshop" tidak terlihat PIC workshop; hanya PIC tingkat divisi dan HRD. (3) Form dan alur rolling serta perbantuan antarworkshop belum diuji klik di browser (hanya lewat tes backend dan tes pembantu frontend). (4) HRD belum punya tampilan ringkasan perkembangan per divisi dan workshop; saringan Area workshop dan Divisi di PKL Berjalan sudah ada. (5) Perbantuan antarworkshop dalam satu divisi sebelumnya ditolak; kini diperbolehkan (keputusan perancang, bisa dibalik).
+
+## 2026-11-14: Beranda Divisi diberi susunan yang sama dengan Beranda HRD
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: Beranda Divisi masih tiga tile sama besar dan kartu antrean bentuk lama; diminta lebih menarik dengan akun Divisi Bagus Wirawan (banyak data) sebagai contoh. Susunan mengikuti Beranda HRD, termasuk koreksi yang sudah diberikan di sana (kartu seragam, variasi dari susunan halaman).
+
+**Perubahan:**
+
+- `frontend/src/views/HomeView.vue`: pita Divisi menjadi Sedang PKL (disorot), Akan masuk, dan Selesai dalam 30 hari (tile Kebutuhan berjalan diganti). Jejak Tahap kebutuhan baru untuk Divisi (Draft sampai Terpenuhi, dari jumlah per status kebutuhan divisinya, dengan keterangan "N perlu revisi" di Diajukan bila ada). Tujuh antrean Divisi dipindah ke definisi data (`DIVISI_QUEUES`) dalam tiga kelompok (Perlu persetujuan Anda, Mendekati tenggat, Perlu diperbaiki atau dilengkapi), dirender dengan `v-for` yang sama dengan HRD; blok antrean Divisi tulisan tangan dihapus. Tile pita Divisi tidak lagi punya tata letak khusus di HP.
+- `frontend/src/views/HomeView.test.js`: tes pita Divisi disesuaikan (tile disorot, Selesai dalam 30 hari menaut ke `tahap=segera_selesai`), tes Jejak Tahap kebutuhan Divisi, dan tes pengelompokan tujuh antrean Divisi.
+- `docs/DESIGN.md`: baris dial, butir pita dan antrean Divisi, dan butir Bagian Divisi.
+
+**Verifikasi:** `npx eslint src`: bersih; `npx vitest run`: 468 lulus, 0 gagal; `npx vite build`: berhasil. Di browser (Chromium Playwright, superadmin lalu Ganti akun ke Bagus Wirawan, data demo) pada `/beranda`: 1920px terang dan gelap, 390px, dan 1100px; tanpa luapan horizontal (390 dan 1100); angka Jejak Tahap (Draft 0, Diajukan 0 dengan 1 perlu revisi, Disetujui 1, Dibuka 2, Terpenuhi 1) cocok dengan tile lama Kebutuhan berjalan (3 = 2 dibuka + 1 disetujui). Galat konsol tidak dicatat kali ini.
+
+**Catatan:** tema BMI dan keadaan "Semua beres" Divisi tidak diperiksa visual di browser (yang terakhir hanya lewat tes komponen). Tile Selesai dalam 30 hari bernilai 0 untuk Bagus Wirawan, jadi tampilan saat bernilai di atas 0 hanya terverifikasi lewat tes.
+
+## 2026-11-14: Perbaikan Ganti akun yang tertinggal di Beranda admin
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** laporan pengguna: setelah berganti ke akun instansi atau mahasiswa saat sedang di Beranda, layar tetap menampilkan Beranda admin (sidebar dan nama sudah berganti, isi halaman belum, termasuk antrean data HRD).
+
+**Akar masalah:** (1) pengalih akun memanggil `router.push({ name: 'beranda' })`; bila sudah di `/beranda`, itu tidak melakukan apa-apa sehingga penjaga rute, yang biasanya mengarahkan instansi dan mahasiswa ke berandanya sendiri, tidak berjalan. (2) `HomeView` menentukan peran (`isStaff`, `isDivisi`) sekali saat dibuat, dan tidak ada yang membuatnya ulang saat akunnya berganti, jadi isi dan data akun sebelumnya bertahan. Direproduksi di browser untuk akun instansi dan mahasiswa; muat penuh `/beranda` oleh mahasiswa sudah benar menuju Lamaran saya, jadi penjaga rutenya sendiri tidak salah.
+
+**Perubahan:**
+
+- `frontend/src/lib/home-route.js`: baru, `homeRouteName(role)`: pemohon ke `pengajuan-saya`, mahasiswa ke `lamaran-saya`, selain itu `beranda`.
+- `frontend/src/router/index.js`: pengalihan `/beranda` per peran memakai `homeRouteName` (perilaku sama, satu sumber).
+- `frontend/src/components/RoleSwitcher.vue`: setelah berganti akun langsung berpindah ke `homeRouteName(peran baru)`.
+- `frontend/src/App.vue`: `RouterView` diberi `key` id akun, sehingga halaman dibuat ulang saat akun berganti (HRD ke Divisi sama-sama di `/beranda`) dan tidak saat profil akun yang sama dimuat ulang.
+- Tes baru: `lib/home-route.test.js`, `components/RoleSwitcher.test.js`, `App.test.js` (ditulis dulu dan terbukti gagal sebelum perbaikan).
+- `docs/DESIGN.md`: catatan perilaku Ganti akun pada butir bilah atas.
+
+**Verifikasi:** `npx eslint src`: bersih; `npx vitest run`: 465 lulus, 0 gagal; `npx vite build`: berhasil. Di browser (Chromium Playwright, superadmin@epkl.test, data demo): dari `/beranda`, berganti ke Akun Sekolah Contoh menuju `/pengajuan-saya`, ke mahasiswa menuju `/lamaran-saya`, ke Akun Divisi Contoh tetap di `/beranda` dengan isi Divisi (tanpa antrean HRD), dan kembali ke superadmin menampilkan Beranda HRD; tidak ada respons 4xx maupun galat konsol selama rangkaian itu.
+
+**Catatan:** laporan kedua pengguna (keluar dari Beranda admin lalu masuk sebagai instansi atau mahasiswa, mendarat di Beranda dengan pesan bahwa halamannya bukan untuk mahasiswa) **belum terreproduksi**: keluar dari Beranda HRD lalu masuk sebagai Akun Sekolah Contoh benar menuju Pengajuan PKL, dan keluar setelah Ganti akun juga bersih (tanpa `redirect`, tanpa 401). Akun mahasiswa demo satu-satunya (Ferry Siagian) tidak bisa dicoba masuk karena sandinya tidak diketahui. Tidak ada perubahan untuk laporan itu sampai langkah persisnya diketahui.
+
+## 2026-11-14: Kartu antrean ganjil di Beranda HRD melebar penuh
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: kartu Pesan keluar gagal berdiri sendiri di baris terakhir dengan sel kosong di sampingnya; dilebarkan supaya menutup sel kosong itu.
+
+**Perubahan:**
+
+- `frontend/src/views/HomeView.vue`: grid kartu tiap kelompok antrean HRD diberi aturan `xl:[&>:last-child:nth-child(odd)]:col-span-2`, jadi kartu ganjil di baris terakhir melebar dua kolom. Berlaku untuk semua kelompok, bukan hanya kartu gagal; kartu antrean kosong tidak dirender sehingga hitungannya selalu sesuai yang tampil.
+- `docs/DESIGN.md`: aturan kartu ganjil ditambahkan pada butir tiga kelompok antrean.
+
+**Verifikasi:** lebar kartu diukur di browser (Chromium Playwright, hrd@epkl.test, data demo, 1920px): Perlu diputuskan 788 × 4, Mendekati tenggat 788 × 2, Menunggu tindak lanjut 1600 × 1 (kartu gagal selebar penuh); tanpa luapan horizontal di 390px. `npx eslint src`, `npx vitest run`, dan `npx vite build` dijalankan setelah perubahan (hasil di bawah).
+
+**Catatan:** aturan ini adalah CSS, jadi tidak ada tes otomatisnya (jsdom tidak menghitung tata letak); diverifikasi lewat pengukuran di browser. Ini menggantikan catatan entri sebelumnya bahwa kartu tunggal memakai setengah lebar.
+
+## 2026-11-14: Kartu antrean Beranda HRD diseragamkan ukuran dan susunannya
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** koreksi pengguna atas perombakan Beranda HRD (entri di bawah): beberapa kartu berbeda susunan dan ukuran sehingga terasa berantakan. Ada tiga bentuk kartu (berkepala warna, polos, berlencana), dua lebar kolom yang berbeda, dan kartu gagal selebar penuh.
+
+**Perubahan:**
+
+- `frontend/src/components/QueueCard.vue`: bentuk `plain` dan prop `variant` dihapus; diganti prop boolean `alert` yang hanya menambah bingkai `bahaya`. Semua kartu satu kepala dan satu kaki. `maxRows` tetap.
+- `frontend/src/views/HomeView.vue`: 15 antrean HRD didefinisikan sebagai data (`QUEUES`, dengan `row(item)` yang menghasilkan baris dua tingkat) dan dirender dengan satu `v-for` per kelompok; tiap kelompok satu grid dua kolom setara, kartu sebaris sama tinggi. Kartu Pesan keluar gagal pindah ke kelompok Menunggu tindak lanjut supaya selebar kartu lain. Lencana "N hari lagi" diganti teks tebal `warn` di keterangan baris. Pita ringkasan, Jejak Tahap, dan beranda Divisi tidak berubah.
+- `frontend/src/views/HomeView.test.js`: tes pemasangan 15 antrean dan judul kelompok yang tersembunyi bila kosong, serta tes bentuk baris (nama, keterangan, tautan).
+- `docs/DESIGN.md`: butir Susunan Beranda HRD/admin, baris dial, dan baris alasan direvisi sesuai.
+
+**Verifikasi:** `npx eslint src`: bersih; `npx vitest run`: 457 lulus, 0 gagal; `npx vite build`: berhasil. Diperiksa di browser (Chromium Playwright, hrd@epkl.test, data demo) pada `/beranda` lebar 1920px: semua kartu sama lebar dan sama tinggi sebaris; tanpa luapan horizontal pada 390px dan 1100px. Isi galat konsol tidak diperiksa ulang kali ini (satu entri; pada pemeriksaan sebelumnya hanya 401 pada `/auth/refresh` sebelum masuk).
+
+**Catatan:** kartu tunggal di baris terakhir kelompok (mis. Pesan keluar gagal bila ia kartu ganjil) menempati setengah lebar, bukan penuh, supaya ukurannya tetap sama dengan kartu lain. Mode gelap dan tema BMI tidak diperiksa ulang setelah perubahan ini; perubahannya hanya susunan, tanpa warna baru.
+
+## 2026-11-14: Beranda HRD dirombak agar antreannya tidak seragam
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: Beranda HRD terasa membosankan karena semua antrean berbentuk sama. Susunan diserahkan ke pertimbangan sendiri. Karena DESIGN.md menetapkan aplikasi internal di RHYTHM 1, Beranda HRD dan admin dinaikkan ke RHYTHM 2 (disetujui pengguna di sesi), dan DESIGN.md direvisi supaya sejalan.
+
+**Perubahan:**
+
+- `frontend/src/components/StageFlow.vue`: baru. Jejak Tahap versi hitungan: jumlah orang per tahap, penanda terisi bila ada isinya, tiap tahap menaut ke daftarnya, mendatar mulai 768px dan menurun di HP.
+- `frontend/src/components/QueueCard.vue`: prop `variant` (`feature` seperti sebelumnya, `plain` tanpa latar kepala dengan jumlah dalam lencana, `alert` berbingkai `bahaya`) dan prop `maxRows` untuk membatasi baris yang tampil.
+- `frontend/src/views/HomeView.vue`: untuk HRD/admin, pita ringkasan menjadi tiga tile dengan tile Pelamar perlu diproses disorot (Peserta aktif pindah ke Jejak Tahap); bagian Jejak Tahap baru; 15 antrean dikelompokkan menjadi Perlu diputuskan, Mendekati tenggat, dan Menunggu tindak lanjut dengan susunan kolom berbeda, plus kartu Pesan keluar gagal (3 baris) di antaranya. Judul kelompok tersembunyi bila semua antreannya kosong. Beranda Divisi tidak berubah.
+- `frontend/src/views/HomeView.test.js`: pemilih tile dipersempit ke pita ringkasan; tes baru untuk tile yang disorot (HRD tiga tile) dan Jejak Tahap (angka, tautan, nol, gagal dimuat, tidak tampil di Divisi).
+- `docs/DESIGN.md`: baris dial Beranda HRD dan admin, butir Susunan Beranda HRD/admin, daftar antrean HRD (15, termasuk nurturing), dan tiga baris alasan keputusan.
+
+**Verifikasi:** `npx eslint src`: bersih; `npx vitest run`: 455 lulus, 0 gagal; `npx vite build`: berhasil. Diperiksa di browser (Chromium Playwright, masuk sebagai hrd@epkl.test, data demo) pada `/beranda`: 1920px (terang dan gelap) dan 390px, tanpa luapan horizontal (scrollWidth 390 = clientWidth 390); kelompok yang kosong (Menunggu tindak lanjut, Perpanjangan) tidak tampil; satu-satunya galat konsol adalah 401 pada `/auth/refresh` sebelum masuk.
+
+**Catatan:** tema BMI belum diperiksa secara visual; semua warna memakai token yang sudah teruji kontrasnya, tetapi tile yang disorot memakai `nav-aktif`, yang di BMI bernilai sama dengan `nav-panel`, jadi di BMI sorotannya hanya datang dari ukuran dan bingkai. Pengujian klik per tautan dilakukan lewat tes komponen, bukan diklik satu per satu di browser.
 
 ## 2026-11-13: Kontak di detail peserta dipecah menjadi Email dan HP
 

@@ -55,7 +55,8 @@ async function load({ quiet = false } = {}) {
   try {
     const { items, meta } = await listApplicants({
       status: props.filters.status, schoolId: props.filters.schoolId, majorId: props.filters.majorId, periode: props.filters.periode,
-      search: props.filters.search, requestId: request.value.id, page: page.value, limit, sort: 'submittedAt',
+      // Yang masih diproses (Pengajuan Masuk, Interview) di atas, yang sudah diputuskan (Diterima, Ditolak) di bawah.
+      search: props.filters.search, requestId: request.value.id, page: page.value, limit, sort: 'prioritas',
     });
     // Aksi massal bisa mengosongkan halaman terakhir (mis. tab Pengajuan Masuk); mundur satu halaman.
     if (!items.length && page.value > 1) {

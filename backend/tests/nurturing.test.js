@@ -114,9 +114,11 @@ describe('nurturing (review klien butir 6)', () => {
 
     expect((await edit(ctx.divisi.token, { ...ubah, tanggalKejadian: addDays(T, 1) })).body.error.details[0].field).toBe('tanggalKejadian');
     expect((await edit(ctx.divisi.token, { ...ubah, kronologi: 'pendek' })).body.error.details[0].field).toBe('kronologi');
-    // Divisi lain dari divisi yang sama tetapi bukan pelapor ditolak.
-    const rekan = await loginAs('divisi', { divisionId: ctx.division.id });
-    expect((await edit(rekan.token, ubah)).status).toBe(403);
+    // Satu penempatan hanya punya satu PIC (2026-11-14), jadi "rekan" kini PIC workshop lain di divisi yang sama: laporan
+    // peserta yang bukan di workshopnya tidak terjangkau sama sekali.
+    const wsLain = await prisma.workshop.create({ data: { divisionId: ctx.division.id, name: 'WS Lain' } });
+    const rekan = await loginAs('divisi', { divisionId: ctx.division.id, workshopId: wsLain.id });
+    expect((await edit(rekan.token, ubah)).status).toBe(404);
     const lain = await loginAs('divisi', { divisionId: ctx.other.id });
     expect((await edit(lain.token, ubah)).status).toBe(404);
 

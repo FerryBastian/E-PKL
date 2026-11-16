@@ -25,7 +25,9 @@ const statusOptions = ['draft', 'diajukan', 'perlu_revisi', 'disetujui', 'ditola
 
 const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
   ({ status, search, page, limit, sort }) => listRequests({ status, search, page, limit, sort }),
-  { params: { status: 'status', search: 'cari' }, sort: '-updatedAt' },
+  // Urutan prioritas (permintaan pengguna 2026-11-14): yang masih berjalan (Dibuka, Disetujui, Diajukan, Perlu Revisi, Draft)
+  // di atas, yang sudah Terpenuhi atau Ditolak di bawah, dan terbaru dulu di tiap status. Dihitung di server.
+  { params: { status: 'status', search: 'cari' }, sort: 'prioritas' },
 );
 const { open: formOpen } = useQueryDialog('baru');
 if (!isDivisi) formOpen.value = false;
@@ -107,7 +109,49 @@ const emptyMessage = computed(() => {
       </StateMessage>
 
       <template v-else>
-        <ul class="divide-y divide-garis md:hidden">
+        <!-- Divisi: satu daftar baris dua tingkat di semua lebar layar, seperti kartu antrean di Beranda. Workshop menjadi
+             judul baris karena itulah pembeda antarpengajuan satu divisi; nomor, jumlah, jenis, dan periode di bawahnya.
+             HRD tetap memakai tabel yang lebih lebar (divisi dan kolom pembanding). -->
+        <ul
+          v-if="isDivisi"
+          class="divide-y divide-garis"
+        >
+          <li
+            v-for="(r, i) in list.items"
+            :key="r.id"
+          >
+            <RouterLink
+              :to="{ name: 'kebutuhan-detail', params: { id: r.id } }"
+              class="relative flex flex-col gap-2 py-4 pr-4 pl-12 hover:bg-permukaan-2 md:flex-row md:items-start md:justify-between md:gap-6 md:pr-6 md:pl-16"
+            >
+              <span
+                class="absolute left-4 top-4 text-sm tabular-nums text-teks-samar md:left-6"
+                aria-hidden="true"
+              >{{ offset + i + 1 }}</span>
+              <span class="flex min-w-0 flex-col gap-0.5 max-md:order-2">
+                <span class="text-base font-semibold text-tautan">{{ place(r) }}</span>
+                <span class="text-sm text-teks-lembut">
+                  <span :class="{ 'font-mono': r.nomor }">{{ r.nomor || 'Belum bernomor' }}</span>, {{ r.jumlah }} peserta, {{ requestTypeLabels[r.jenis] }}
+                </span>
+                <span class="text-sm tabular-nums text-teks-lembut">
+                  {{ formatPeriod(r.periodeMulai, r.periodeSelesai) || 'Periode belum diisi' }}, diperbarui {{ formatDate(r.updatedAt) }}
+                </span>
+              </span>
+              <span class="flex shrink-0 flex-col items-start gap-1 max-md:order-1 md:items-end">
+                <StatusChip :value="r.status" />
+                <span
+                  v-if="r.pendaftaranDitutup"
+                  class="text-sm text-teks-lembut"
+                >Pendaftaran ditutup</span>
+              </span>
+            </RouterLink>
+          </li>
+        </ul>
+
+        <ul
+          v-if="!isDivisi"
+          class="divide-y divide-garis md:hidden"
+        >
           <li
             v-for="(r, i) in list.items"
             :key="r.id"
@@ -137,7 +181,10 @@ const emptyMessage = computed(() => {
           </li>
         </ul>
 
-        <div class="hidden overflow-x-auto md:block">
+        <div
+          v-if="!isDivisi"
+          class="hidden overflow-x-auto md:block"
+        >
           <table class="w-full text-left text-sm">
             <thead class="bg-permukaan-2 text-teks-lembut">
               <tr>

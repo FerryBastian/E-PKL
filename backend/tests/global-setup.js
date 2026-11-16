@@ -17,6 +17,17 @@ export default async function setup({ config }) {
     await admin.$disconnect();
   }
 
+  // Migration yang menambah batas data (mis. indeks unik) gagal bila sisa data test sebelumnya melanggarnya, dan sisa itu selalu
+  // ada karena data hanya dibuang di awal tiap test. Database test sekali pakai, jadi dimulai bersih seperti helpers.resetDb
+  // (tabel companies tidak dikosongkan: isinya berasal dari migration).
+  const cleaner = new PrismaClient({ datasourceUrl: testUrl.toString() });
+  try {
+    const tables = await cleaner.$queryRaw`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('_prisma_migrations', 'companies')`;
+    if (tables.length) await cleaner.$executeRawUnsafe(`TRUNCATE ${tables.map(({ tablename }) => `"${tablename}"`).join(', ')} RESTART IDENTITY CASCADE`);
+  } finally {
+    await cleaner.$disconnect();
+  }
+
   execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
     env: { ...process.env, DATABASE_URL: testUrl.toString() },
     stdio: 'pipe',

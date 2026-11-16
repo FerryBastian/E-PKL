@@ -2,10 +2,12 @@ import { randomBytes } from 'node:crypto';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { runWithCompany } from '../../utils/company-context.js';
+import { unitName } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
 import { hashPassword, issueSession } from '../auth/auth.service.js';
 import { dbisAdapter } from '../dbis/dbis.adapter.js';
+import { findUnitPic } from '../users/users.repository.js';
 
 // Login karyawan lewat DBIS dan pemetaan jabatan ke role (2026-11-13, docs/instruksi-alur-pengeerjaan.md bagian 4).
 // Identitas, perusahaan, divisi, dan workshop karyawan diambil dari DBIS setiap kali masuk; role E-PKL diambil dari
@@ -78,6 +80,12 @@ export async function loginWithDbis(username, password, meta) {
       // Hanya PIC Divisi yang terikat divisi (sama dengan akun buatan menu Pengguna); HRD tidak membuat divisi "HRD".
       ...(role === 'divisi' ? await resolveAssignment(tx, company.id, employee) : { divisionId: null, workshopId: null }),
     };
+    // Satu penempatan hanya punya satu PIC aktif (2026-11-14): karyawan lain di divisi dan workshop yang sama tidak bisa
+    // masuk sebagai PIC sampai PIC lama dinonaktifkan atau dipindahkan.
+    if (role === 'divisi' && data.divisionId) {
+      const pic = await findUnitPic(data.divisionId, data.workshopId, user?.id ?? null, tx);
+      if (pic) return { unitTaken: pic };
+    }
     if (user) {
       const updated = await tx.user.update({ where: { id: user.id }, data });
       if (JSON.stringify(tracked(user)) !== JSON.stringify(tracked(updated))) {
@@ -96,6 +104,10 @@ export async function loginWithDbis(username, password, meta) {
   });
 
   if (outcome.conflict) throw new AppError('Email karyawan ini sudah dipakai akun instansi atau mahasiswa di DIIP. Hubungi superadmin.', 409, 'CONFLICT');
+  if (outcome.unitTaken) {
+    const { division, workshop, name } = outcome.unitTaken;
+    throw new AppError(`${unitName(division.name, workshop?.name)} sudah punya PIC aktif di DIIP: ${name}. Hubungi superadmin DIIP.`, 409, 'PIC_CONFLICT');
+  }
   if (outcome.denied) throw new AppError(`Jabatan Anda di DBIS (${outcome.denied}) belum punya akses ke DIIP. Hubungi superadmin DIIP.`, 403, 'NO_ACCESS');
   if (outcome.inactive) throw new AppError('Akun Anda di DIIP dinonaktifkan. Hubungi superadmin DIIP.', 403, 'ACCOUNT_INACTIVE');
   return prisma.$transaction((tx) => issueSession(outcome.user, meta, tx));

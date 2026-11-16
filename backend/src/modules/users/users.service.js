@@ -3,6 +3,7 @@ import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { runWithCompany } from '../../utils/company-context.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
+import { unitName } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
 import * as files from '../files/files.service.js';
@@ -29,6 +30,19 @@ async function normalizeAssignment({ role, divisionId, workshopId, workshopFromB
   throw invalid('workshopId', 'Pilih workshop aktif di divisi akun ini.');
 }
 
+// Satu penempatan (divisi dan workshop) hanya punya satu PIC Divisi aktif, dan PIC tingkat divisi satu per divisi
+// (keputusan pengguna 2026-11-14). Akun nonaktif tidak dihitung; mengaktifkan akun lama atau memindahkan akun ke
+// penempatan yang sudah dipegang ditolak dengan pesan yang menyebut PIC-nya.
+async function assertUnitFree({ role, isActive, divisionId, workshopId }, exceptId = null, db = prisma) {
+  if (role !== 'divisi' || isActive === false || !divisionId) return;
+  const pic = await repository.findUnitPic(divisionId, workshopId, exceptId, db);
+  if (!pic) return;
+  const message = pic.workshop
+    ? `Sudah ada PIC aktif untuk ${unitName(pic.division.name, pic.workshop.name)}: ${pic.name} (${pic.email}). Satu divisi dan workshop hanya punya satu PIC; nonaktifkan atau pindahkan PIC itu lebih dulu.`
+    : `Sudah ada PIC aktif tingkat divisi untuk ${unitName(pic.division.name)}: ${pic.name} (${pic.email}). Satu divisi hanya punya satu PIC tingkat divisi; nonaktifkan atau pindahkan PIC itu lebih dulu.`;
+  throw new AppError(message, 409, 'CONFLICT', [{ field: pic.workshop ? 'workshopId' : 'divisionId', message }]);
+}
+
 const auditFields = (user) => ({
   companyId: user.companyId, role: user.role, divisionId: user.divisionId, workshopId: user.workshopId, schoolId: user.schoolId, isActive: user.isActive, name: user.name, phone: user.phone,
 });
@@ -52,6 +66,7 @@ export async function list(query, actor) {
 export async function create(body, actor) {
   if (await repository.findByEmail(body.email)) throw new AppError('Email sudah dipakai akun lain.', 409, 'CONFLICT', [{ field: 'email', message: 'Email sudah dipakai akun lain.' }]);
   const assignment = await normalizeAssignment(body);
+  await assertUnitFree({ role: body.role, isActive: true, ...assignment });
   const ttlHours = await settings.get('account_invite_ttl_hours');
   // Kata sandi acak yang tidak diketahui siapa pun; pengguna membuat kata sandinya sendiri lewat tautan email.
   const passwordHash = await hashPassword(randomBytes(32).toString('base64url'));
@@ -63,6 +78,10 @@ export async function create(body, actor) {
     await audit.log(tx, { entity: 'users', entityId: user.id, action: 'create', newValue: auditFields(user), userId: actor.id, companyId: user.companyId ?? null });
     await sendPasswordLink(tx, user, { template: 'akun-baru', ttlMinutes: ttlHours * 60, createdBy: actor.id });
     return user.id;
+  }).catch(async (error) => {
+    // Dua permintaan bersamaan ke penempatan yang sama: indeks unik menolak yang kedua; ubah menjadi pesan yang jelas.
+    if (error.code === 'P2002') await assertUnitFree({ role: body.role, isActive: true, ...assignment });
+    throw error;
   });
   return repository.findListItem(id);
 }
@@ -98,11 +117,16 @@ export async function update(id, body, actor) {
   if (body.name !== undefined) data.name = body.name;
   if (body.phone !== undefined) data.phone = body.phone;
   if (body.isActive !== undefined) data.isActive = body.isActive;
+  const unit = { role, isActive: data.isActive ?? current.isActive, ...assignment };
+  await assertUnitFree(unit, id);
 
   await prisma.$transaction(async (tx) => {
     const updated = await repository.update(id, data, tx);
     if (current.isActive && !updated.isActive) await authRepository.revokeAllRefreshTokens(id, tx);
     await audit.log(tx, { entity: 'users', entityId: id, action: 'update', oldValue: auditFields(current), newValue: auditFields(updated), userId: actor.id, companyId: current.companyId ?? null });
+  }).catch(async (error) => {
+    if (error.code === 'P2002') await assertUnitFree(unit, id);
+    throw error;
   });
   return repository.findListItem(id);
 }

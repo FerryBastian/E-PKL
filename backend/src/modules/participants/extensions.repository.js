@@ -4,7 +4,7 @@ import { toDateString } from '../../utils/dates.js';
 const include = {
   participant: {
     select: {
-      id: true, kodePeserta: true, nama: true, divisionId: true, tanggalSelesai: true, status: true,
+      id: true, kodePeserta: true, nama: true, divisionId: true, workshopId: true, tanggalSelesai: true, status: true,
       school: { select: { name: true } }, division: { select: { name: true } }, workshop: { select: { name: true } },
       request: { select: { pic: { select: { name: true, email: true, isActive: true } } } },
     },

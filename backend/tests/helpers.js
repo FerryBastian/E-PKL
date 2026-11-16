@@ -45,7 +45,12 @@ export async function createUser(role, data = {}) {
 }
 
 export async function loginAs(role, data) {
-  const user = await createUser(role, data);
+  // Satu penempatan (divisi dan workshop) hanya punya satu PIC Divisi aktif (2026-11-14): bila akunnya sudah ada, misalnya
+  // PIC kuota di fixture test, test memakai akun itu, bukan membuat PIC kedua yang ditolak indeks unik.
+  const existing = role === 'divisi' && data?.divisionId
+    ? await prisma.user.findFirst({ where: { role: 'divisi', isActive: true, divisionId: data.divisionId, workshopId: data.workshopId ?? null } })
+    : null;
+  const user = existing ?? await createUser(role, data);
   const res = await api().post('/api/v1/auth/login').send({ email: user.email, password: PASSWORD });
   if (res.status !== 200) throw new Error(`login failed: ${res.status} ${JSON.stringify(res.body)}`);
   return { user, token: res.body.data.accessToken, cookie: res.headers['set-cookie'] };
