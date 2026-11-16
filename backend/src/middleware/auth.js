@@ -36,7 +36,8 @@ export const authenticate = asyncHandler(async (req, res, next) => {
     pendingSchoolId: pending ? user.schoolId : null, companyId: company?.id ?? null,
   };
   req.company = company;
-  if (company) enterCompany(company.id, { includeShared: user.role === 'admin' });
+  // Selalu diisi, juga kosong: konteks perusahaan dari permintaan lain tidak boleh terbawa ke akun tanpa perusahaan aktif.
+  enterCompany(company?.id ?? null, { includeShared: user.role === 'admin' });
   next();
 });
 

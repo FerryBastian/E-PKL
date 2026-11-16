@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { letterTemplates, letterTypes } from '../src/config/letter-templates.js';
 import { kepadaFor } from '../src/modules/letters/letters.service.js';
 import { prisma } from '../src/config/prisma.js';
-import { api, auth, loginAs, resetDb } from './helpers.js';
+import * as settings from '../src/modules/references/settings.service.js';
+import { runWithCompany } from '../src/utils/company-context.js';
+import { api, auth, companyId, loginAs, resetDb } from './helpers.js';
 
 beforeEach(resetDb);
 
@@ -35,6 +37,49 @@ describe('settings', () => {
     expect((await api().patch('/api/v1/settings/tidak_ada').set('Authorization', `Bearer ${admin.token}`).send({ value: 1 })).status).toBe(404);
     const hrd = await loginAs('hrd');
     expect((await api().patch('/api/v1/settings/cutoff_start_day').set('Authorization', `Bearer ${hrd.token}`).send({ value: 20 })).status).toBe(403);
+  });
+});
+
+// Aturan DTECH dan BMI dibedakan (keputusan pengguna 2026-11-16); hanya aturan akun dan unggahan yang global.
+describe('pengaturan per perusahaan', () => {
+  const valueOf = (rows, key) => rows.find((s) => s.key === key);
+  const listAs = async (token, kode) => (await api().get('/api/v1/settings').set({ ...auth(token), ...(kode ? { 'X-Company': kode } : {}) })).body.data;
+
+  it('admin mengubah aturan perusahaan yang dipilih saja; HRD tiap perusahaan melihat aturannya sendiri', async () => {
+    const admin = await loginAs('admin');
+    const res = await api().patch('/api/v1/settings/evaluation_predicates').set({ ...auth(admin.token), 'X-Company': 'bmi' })
+      .send({ value: ['85 A Istimewa', '0 B Cukup'] });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ value: ['85 A Istimewa', '0 B Cukup'], perPerusahaan: true });
+
+    const hrdBmi = await loginAs('hrd', { companyId: await companyId('bmi') });
+    const hrdDtech = await loginAs('hrd');
+    expect(valueOf(await listAs(hrdBmi.token), 'evaluation_predicates').value).toEqual(['85 A Istimewa', '0 B Cukup']);
+    expect(valueOf(await listAs(hrdDtech.token), 'evaluation_predicates')).toMatchObject({ value: ['90 A Sangat Baik', '80 B Baik', '70 C Cukup', '0 D Kurang'], updatedAt: null });
+    expect(valueOf(await listAs(admin.token, 'dtech'), 'evaluation_predicates').updatedAt).toBeNull();
+
+    // Dibaca tanpa perusahaan aktif: penyaring perusahaan otomatis di Prisma ikut konteks permintaan terakhir. Kueri Prisma
+    // baru berjalan saat di-await, jadi await-nya harus di dalam runWithCompany.
+    const log = await runWithCompany(null, async () => await prisma.auditLog.findFirst({ where: { entity: 'settings' } }));
+    expect(log.companyId).toBe(await companyId('bmi'));
+  });
+
+  it('aturan akun dan unggahan tetap satu untuk semua perusahaan, dan ditandai bukan per perusahaan', async () => {
+    const admin = await loginAs('admin');
+    await api().patch('/api/v1/settings/upload_max_size_mb').set({ ...auth(admin.token), 'X-Company': 'bmi' }).send({ value: 3 }).expect(200);
+    for (const kode of ['dtech', 'bmi']) {
+      const rows = await listAs(admin.token, kode);
+      expect(valueOf(rows, 'upload_max_size_mb')).toMatchObject({ value: 3, perPerusahaan: false });
+      expect(rows.filter((s) => !s.perPerusahaan).map((s) => s.key).sort())
+        .toEqual(['account_invite_ttl_hours', 'reset_password_ttl_minutes', 'upload_allowed_mimes', 'upload_max_size_mb']);
+    }
+    expect(await prisma.setting.count({ where: { key: 'upload_max_size_mb' } })).toBe(1);
+  });
+
+  it('membaca aturan per perusahaan tanpa perusahaan gagal, bukan diam-diam memakai aturan perusahaan lain', async () => {
+    await expect(runWithCompany(null, () => settings.get('cutoff_end_day'))).rejects.toThrow(/per perusahaan/);
+    expect(await settings.get('cutoff_end_day', prisma, { companyId: await companyId('bmi') })).toBe(25);
+    expect(await settings.get('upload_max_size_mb')).toBe(5);
   });
 });
 

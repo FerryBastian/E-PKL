@@ -77,7 +77,7 @@ Kolom `company_id` ditambahkan ke:
 | `mou`, `mou_proposals` | MOU adalah hubungan satu sekolah dengan satu perusahaan. |
 | `message_threads` | Chat HRD: satu percakapan per instansi per perusahaan. |
 | `orientation_sessions`, `worktime_validations` | Pembekalan dan validasi rekap per perusahaan. |
-| `settings` | Kunci yang berbeda per perusahaan (format nomor surat dan sertifikat, aspek penilaian, kontak HRD) mendapat `company_id`; kunci lain tetap global. |
+| `settings` | Dikerjakan 2026-11-16 (keputusan pengguna: aturan DTECH dan BMI dibedakan, tidak ada aturan perusahaan yang dipakai bersama). Empat belas kunci mendapat satu baris per perusahaan (`company_id`): cut-off, uang saku, pengingat, pengingat MOU, dokumen peserta, batas per bulan, masa simpan data, tautan status, tautan data diri, kompetensi umum, unsur kepribadian, predikat, dan kontak HRD. Yang tetap global (`company_id` kosong) hanya aturan akun dan unggahan: ukuran dan jenis unggahan serta masa berlaku tautan atur ulang kata sandi dan undangan akun, karena akun superadmin dan instansi tidak terikat ke satu perusahaan. Format nomor sudah lebih dulu pindah ke `companies.format_nomor`. Migration `20261116100000_pengaturan_per_perusahaan` menyalin nilai lama ke setiap perusahaan, kecuali kontak HRD yang hanya menjadi milik DTECH. Membaca kunci per perusahaan tanpa perusahaan sengaja gagal; alur tanpa perusahaan aktif memberi perusahaannya sendiri (form data diri dan tautan status mengikuti pesertanya, rekap Monitoring siswa instansi dibaca per perusahaan, kaki halaman publik memuat kontak setiap perusahaan). |
 
 Tabel yang perusahaannya ikut induknya (misalnya dokumen peserta, penilaian, nurturing, perpanjangan, rolling) tidak diberi kolom baru; penyaringannya lewat peserta.
 

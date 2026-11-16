@@ -8,7 +8,7 @@ import Help from '@carbon/icons/es/help/20';
 import Home from '@carbon/icons/es/home/20';
 import Login from '@carbon/icons/es/login/20';
 import Phone from '@carbon/icons/es/phone/16';
-import { getHrdContact } from '../api/public';
+import { getHrdContacts } from '../api/public';
 import AppIcon from '../components/AppIcon';
 import BrandLogo from '../components/BrandLogo.vue';
 import MobileTabBar from '../components/MobileTabBar.vue';
@@ -117,14 +117,16 @@ const tabs = computed(() => {
   ];
 });
 
-// Kontak HRD di kaki halaman (2026-11-12). Gagal dimuat berarti kaki halaman tampil tanpa kontak.
-const contact = ref(null);
+// Kontak HRD di kaki halaman (2026-11-12). Beranda satu untuk semua perusahaan, jadi sejak 2026-11-16 setiap perusahaan
+// tampil dengan kontak HRD-nya sendiri; perusahaan yang belum mengisi kontak tidak tampil. Gagal dimuat berarti kaki
+// halaman tampil tanpa kontak.
+const contacts = ref([]);
 const telOf = (phone) => phone.replace(/[^\d+]/g, '');
 async function loadContact() {
   try {
-    contact.value = await getHrdContact();
+    contacts.value = await getHrdContacts();
   } catch {
-    contact.value = null;
+    contacts.value = [];
   }
 }
 
@@ -321,7 +323,7 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
           </ul>
         </nav>
         <section
-          v-if="contact"
+          v-if="contacts.length"
           aria-labelledby="judul-kontak-hrd"
         >
           <h2
@@ -330,28 +332,43 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
           >
             Hubungi HRD
           </h2>
-          <ul class="grid gap-1 text-sm">
-            <li v-if="contact.email">
-              <a
-                :href="`mailto:${contact.email}`"
-                class="inline-flex min-h-11 items-center gap-2.5 break-all underline-offset-2 hover:underline md:min-h-8"
+          <ul class="grid gap-3 text-sm">
+            <li
+              v-for="contact in contacts"
+              :key="contact.kode"
+            >
+              <h3
+                class="text-sm font-medium text-nav-lembut"
+                :title="contact.nama"
               >
-                <AppIcon
-                  :icon="Email"
-                  class="text-nav-lembut"
-                />{{ contact.email }}
-              </a>
-            </li>
-            <li v-if="contact.phone">
-              <a
-                :href="`tel:${telOf(contact.phone)}`"
-                class="inline-flex min-h-11 items-center gap-2.5 tabular-nums underline-offset-2 hover:underline md:min-h-8"
-              >
-                <AppIcon
-                  :icon="Phone"
-                  class="text-nav-lembut"
-                />{{ contact.phone }}
-              </a>
+                {{ contact.namaSingkat }}
+              </h3>
+              <ul class="grid gap-1">
+                <li v-if="contact.email">
+                  <a
+                    :href="`mailto:${contact.email}`"
+                    :aria-label="`Email HRD ${contact.namaSingkat}: ${contact.email}`"
+                    class="inline-flex min-h-11 items-center gap-2.5 break-all underline-offset-2 hover:underline md:min-h-8"
+                  >
+                    <AppIcon
+                      :icon="Email"
+                      class="text-nav-lembut"
+                    />{{ contact.email }}
+                  </a>
+                </li>
+                <li v-if="contact.phone">
+                  <a
+                    :href="`tel:${telOf(contact.phone)}`"
+                    :aria-label="`Telepon HRD ${contact.namaSingkat}: ${contact.phone}`"
+                    class="inline-flex min-h-11 items-center gap-2.5 tabular-nums underline-offset-2 hover:underline md:min-h-8"
+                  >
+                    <AppIcon
+                      :icon="Phone"
+                      class="text-nav-lembut"
+                    />{{ contact.phone }}
+                  </a>
+                </li>
+              </ul>
             </li>
           </ul>
         </section>

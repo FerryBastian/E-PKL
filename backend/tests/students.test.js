@@ -431,6 +431,8 @@ describe('data diri peserta dari kampus', () => {
     const base = {
       tempatLahir: 'Salatiga', tanggalLahir: '2004-01-01', alamat: 'Jl. Uji', phone: '0812', bankName: 'BRI', noRekening: 'x', namaPemilikRekening: 'R', hubunganPemilik: 'sendiri',
       isMinor: false, documents: [{ type: 'kartu_pelajar', status: 'terverifikasi' }, { type: 'kk', status: 'terverifikasi' }],
+      // Aturan dokumen berlaku per perusahaan (2026-11-16), jadi peserta selalu membawa perusahaannya.
+      companyId: await companyId('dtech'),
     };
     expect(await missingForComplete({ ...base, school: { type: 'universitas' } })).toEqual([]);
     expect(await missingForComplete({ ...base, school: { type: 'politeknik' } })).toEqual([]);

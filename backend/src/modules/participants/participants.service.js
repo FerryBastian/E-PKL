@@ -17,6 +17,7 @@ import * as letters from '../letters/letters.service.js';
 import { findWhatsappNumber } from '../notifications/notifications.repository.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as references from '../references/references.repository.js';
+import * as contacts from '../references/hrd-contact.js';
 import * as settings from '../references/settings.service.js';
 import * as companies from '../companies/companies.service.js';
 import * as repository from './participants.repository.js';
@@ -273,7 +274,8 @@ export async function verifyDocument(id, type, { status, note }, user) {
 // 2026-11-11): isiannya tetap ada di form data diri, tetapi opsional bagi peserta dari universitas atau politeknik.
 const CAMPUS_TYPES = ['universitas', 'politeknik'];
 async function documentRules(participant) {
-  const { wajib, opsional } = await settings.get('participant_documents');
+  // Form data diri publik berjalan tanpa perusahaan aktif; aturan dokumen mengikuti perusahaan pesertanya.
+  const { wajib, opsional } = await settings.get('participant_documents', prisma, { companyId: participant.companyId });
   if (!CAMPUS_TYPES.includes(participant.school?.type) || !wajib.includes(STATEMENT)) return { wajib, opsional };
   return { wajib: wajib.filter((type) => type !== STATEMENT), opsional: [...opsional.filter((type) => type !== STATEMENT), STATEMENT] };
 }
@@ -342,7 +344,7 @@ function missingItems(participant, wajib) {
 // WhatsApp bila peserta hanya punya nomor HP. Mengembalikan alamat tautan dan ke mana pesannya dikirim, supaya HRD bisa
 // menyalin tautan untuk peserta tanpa kontak.
 export async function sendDataLink(tx, participant, createdBy = null) {
-  const ttlDays = await settings.get('data_form_ttl_days', tx);
+  const ttlDays = await settings.get('data_form_ttl_days', tx, { companyId: participant.companyId });
   const school = participant.school ?? (participant.schoolId ? await tx.school.findUnique({ where: { id: participant.schoolId }, select: { type: true } }) : null);
   const { wajib, opsional } = await documentRules({ ...participant, school });
   const label = (type) => DOCUMENT_LABELS[type] ?? type;
@@ -394,16 +396,14 @@ export async function requestDataLink(id, user) {
 
 async function participantFromToken(rawToken, db = prisma) {
   const stored = await authRepository.findSecureToken(hashToken(rawToken), 'data_diri', db);
-  const contact = await settings.get('hrd_contact');
-  const reach = [contact.email, contact.phone].filter(Boolean).join(' atau ');
-  const expired = `Tautan ini sudah tidak berlaku. Hubungi HRD${reach ? ` di ${reach}` : ''} untuk meminta tautan baru.`;
-  if (!stored || stored.usedAt || stored.expiresAt <= new Date() || stored.subjectType !== 'participant') {
-    throw new AppError(expired, 404, 'TOKEN_INVALID');
-  }
-  const participant = await repository.findById(stored.subjectId, db);
-  if (!participant) throw new AppError(expired, 404, 'TOKEN_INVALID');
+  // Tautan yang dikenal menyebut HRD perusahaan pesertanya; tautan asing menyebut HRD setiap perusahaan.
+  const known = stored?.subjectType === 'participant' ? await repository.findById(stored.subjectId, db) : null;
+  const expired = async () => new AppError(`Tautan ini sudah tidak berlaku. ${await contacts.contactSentence(known?.companyId, ' untuk meminta tautan baru')}`, 404, 'TOKEN_INVALID');
+  if (!stored || stored.usedAt || stored.expiresAt <= new Date() || !known) throw await expired();
+  const participant = known;
   if (!FORM_STATUSES.includes(participant.status)) {
-    throw new AppError(`Masa PKL Anda sudah berakhir, jadi data diri tidak bisa diubah lagi. Hubungi HRD${reach ? ` di ${reach}` : ''} bila ada yang perlu dibetulkan.`, 409, 'INVALID_STATE');
+    const sentence = await contacts.contactSentence(participant.companyId, ' bila ada yang perlu dibetulkan');
+    throw new AppError(`Masa PKL Anda sudah berakhir, jadi data diri tidak bisa diubah lagi. ${sentence}`, 409, 'INVALID_STATE');
   }
   return { stored, participant };
 }

@@ -12,6 +12,7 @@ import { certificateForStudent } from '../evaluations/evaluations.service.js';
 import * as files from '../files/files.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as participants from '../participants/participants.repository.js';
+import * as contacts from '../references/hrd-contact.js';
 import * as settings from '../references/settings.service.js';
 import * as requests from '../requests/requests.repository.js';
 import { hasActiveMou } from '../schools/mou.service.js';
@@ -23,11 +24,6 @@ const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'V
 const formatDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   .format(new Date(`${value}T00:00:00Z`));
 
-async function hrdContactSentence() {
-  const contact = await settings.get('hrd_contact');
-  const parts = [contact.email, contact.phone].filter(Boolean);
-  return parts.length ? `Hubungi HRD di ${parts.join(' atau ')}.` : 'Hubungi HRD perusahaan.';
-}
 
 // Validasi instruksi 7.2 dan 7.3. Semua dicek sebelum nomor registrasi dibuat. MOU tidak lagi syarat mendaftar
 // (keputusan klien 2026-11-02): pengajuan dari instansi tanpa MOU aktif diterima, tetapi peserta baru bisa diterima
@@ -85,8 +81,8 @@ export async function validateApplication({ requestId, schoolId, students, audie
 // aktif, jadi pengajuan dan notifikasinya dijalankan di dalam konteks perusahaan lowongan itu.
 // `afterCreate(tx, application)` menyimpan data tambahan di transaksi yang sama (mis. detail lamaran mahasiswa).
 export async function createInTransaction({ quota, school, source, user, contact, students, suratFileId, afterCreate }) {
-  const ttlDays = await settings.get('status_link_ttl_days');
   const { companyId } = await prisma.placementRequest.findUniqueOrThrow({ where: { id: quota.id }, select: { companyId: true } });
+  const ttlDays = await settings.get('status_link_ttl_days', prisma, { companyId });
   return runWithCompany(companyId, () => prisma.$transaction(async (tx) => {
     const noRegistrasi = await nextDocumentNumber(tx, 'REG');
     const application = await repository.create({
@@ -201,7 +197,11 @@ export async function get(id, user) {
 async function studentIdFromToken(rawToken) {
   const stored = await authRepository.findSecureToken(hashToken(rawToken), 'status_pengajuan');
   if (!stored || stored.expiresAt <= new Date() || stored.subjectType !== 'application_student') {
-    throw new AppError(`Tautan ini sudah tidak berlaku. ${await hrdContactSentence()}`, 404, 'TOKEN_INVALID');
+    // Tautan kedaluwarsa masih menunjuk pengajuannya, jadi HRD perusahaannya bisa disebut; tautan asing menyebut semua HRD.
+    const student = stored?.subjectType === 'application_student'
+      ? await prisma.applicationStudent.findUnique({ where: { id: stored.subjectId }, select: { application: { select: { companyId: true } } } })
+      : null;
+    throw new AppError(`Tautan ini sudah tidak berlaku. ${await contacts.contactSentence(student?.application.companyId)}`, 404, 'TOKEN_INVALID');
   }
   return stored.subjectId;
 }

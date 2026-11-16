@@ -353,6 +353,7 @@ model Company {
   notifications       NotificationOutbox[]
   auditLogs           AuditLog[]
   dbisSyncLogs        DbisSyncLog[]
+  settings            Setting[]
 
   @@map("companies")
 }
@@ -558,15 +559,22 @@ model School {
   @@map("schools")
 }
 
+// Pengaturan per perusahaan (perPerusahaan di settings-definitions.js) punya satu baris per perusahaan; pengaturan
+// global berbaris company_id kosong. Unik per (key, perusahaan) lewat indeks COALESCE di migration
+// 20261116100000_pengaturan_per_perusahaan, karena Prisma belum mendukung indeks berekspresi.
 model Setting {
   id          Int      @id @default(autoincrement())
-  key         String   @unique
+  key         String
+  companyId   Int?     @map("company_id")
   value       Json
   description String?
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   updatedBy   Int?     @map("updated_by")
 
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([key])
   @@map("settings")
 }
 

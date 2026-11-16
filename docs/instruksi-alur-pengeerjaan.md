@@ -213,7 +213,7 @@ Gunakan `id` (`Int @default(autoincrement())`), `created_at`, `updated_at`, dan 
 | `workshops` | division_id, name, is_active, aspek_penilaian (JSON kompetensi khusus workshop, boleh kosong = ikut divisi), kompetensi_keahlian (boleh kosong = ikut divisi) |
 | `majors` | name |
 | `schools` | name, type (SMK/SMA/Universitas/dll), address, contact_name, contact_email, contact_phone |
-| `settings` | key (unik), value (jsonb), description |
+| `settings` | key, company_id (kosong untuk aturan global), value (jsonb), description; unik per (key, perusahaan). Aturan per perusahaan dan yang global diatur di `settings-definitions.js` (`GLOBAL_SETTINGS`), lihat docs/multi-perusahaan.md (2026-11-16) |
 | `files` | original_name, stored_path, mime, size, sha256, category, uploaded_by |
 
 ### 5.2 MOU
@@ -386,7 +386,7 @@ Nomor rekening harus milik sendiri atau orang tua. **E-wallet tidak boleh.** Sed
 
 ### 7.5 Periode cut-off 26-25
 
-Periode bernama bulan akhir. Contoh: periode **Februari** = 26 Januari sampai 25 Februari. Ambil 26 dan 25 dari `settings`, jangan hardcode.
+Periode bernama bulan akhir. Contoh: periode **Februari** = 26 Januari sampai 25 Februari. Ambil 26 dan 25 dari `settings`, jangan hardcode. Tanggal cut-off diatur per perusahaan sejak 2026-11-16, jadi periode yang sama bisa punya rentang berbeda di DTECH dan BMI; rekap Monitoring siswa untuk instansi dipisah per perusahaan.
 
 ```js
 // startDay=26, endDay=25 dari settings

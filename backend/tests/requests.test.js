@@ -3,7 +3,7 @@ import { prisma } from '../src/config/prisma.js';
 import { TRANSITIONS, assertTransition, markFulfilled } from '../src/modules/requests/requests.service.js';
 import { addDays, today } from '../src/utils/dates.js';
 import { nextDocumentNumber } from '../src/utils/document-number.js';
-import { api, auth, createFile, createSchool, loginAs, resetDb } from './helpers.js';
+import { api, auth, companyId, createFile, createSchool, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 beforeEach(resetDb);
@@ -283,7 +283,7 @@ describe('portal publik kuota', () => {
   it('detail lowongan publik membawa tugas, kompetensi, kontak HRD, dan profil serta fasilitas perusahaan', async () => {
     const ctx = await setup();
     await prisma.workshop.update({ where: { id: ctx.workshop.id }, data: { kompetensiKeahlian: 'Operator Perakitan' } });
-    await prisma.setting.upsert({ where: { key: 'hrd_contact' }, update: { value: { email: 'hrd@uji.test', phone: '0298-123' } }, create: { key: 'hrd_contact', value: { email: 'hrd@uji.test', phone: '0298-123' } } });
+    await prisma.setting.create({ data: { key: 'hrd_contact', companyId: await companyId('dtech'), value: { email: 'hrd@uji.test', phone: '0298-123' } } });
     await prisma.company.update({ where: { kode: 'dtech' }, data: { tentang: 'Produsen komponen.', fasilitasPkl: 'Makan siang\nSertifikat' } });
     const id = await openQuota(ctx);
     const res = await api().get(`/api/v1/public/quotas/${id}`);
@@ -291,8 +291,14 @@ describe('portal publik kuota', () => {
       tugas: 'Membantu operator perakitan.\nMencatat hasil produksi.', kompetensi: 'Membaca gambar kerja.', kompetensiKeahlian: 'Operator Perakitan',
       kontakHrd: { email: 'hrd@uji.test', phone: '0298-123' },
     });
-    // Kontak yang sama untuk kaki halaman publik, tanpa lowongan tertentu (2026-11-12).
-    expect((await api().get('/api/v1/public/contact')).body.data).toEqual({ email: 'hrd@uji.test', phone: '0298-123' });
+    // Kaki halaman publik (satu beranda untuk semua perusahaan) memuat kontak HRD setiap perusahaan dengan namanya
+    // (2026-11-16); perusahaan tanpa kontak tidak tampil. Detail lowongan hanya memuat kontak perusahaan lowongannya.
+    expect((await api().get('/api/v1/public/contact')).body.data).toEqual([
+      { kode: 'dtech', nama: 'PT DTech Inovasi Indonesia', namaSingkat: 'DTECH', email: 'hrd@uji.test', phone: '0298-123' },
+    ]);
+    await prisma.setting.create({ data: { key: 'hrd_contact', companyId: await companyId('bmi'), value: { email: 'hrd-bmi@uji.test', phone: null } } });
+    expect((await api().get('/api/v1/public/contact')).body.data.map((c) => [c.namaSingkat, c.email])).toEqual([['DTECH', 'hrd@uji.test'], ['BMI', 'hrd-bmi@uji.test']]);
+    expect((await api().get(`/api/v1/public/quotas/${id}`)).body.data.kontakHrd).toEqual({ email: 'hrd@uji.test', phone: '0298-123' });
     const companies = await api().get('/api/v1/public/companies');
     expect(companies.body.data.find((c) => c.kode === 'dtech')).toMatchObject({ tentang: 'Produsen komponen.', fasilitasPkl: 'Makan siang\nSertifikat' });
     await prisma.company.update({ where: { kode: 'dtech' }, data: { tentang: null, fasilitasPkl: null } });

@@ -349,8 +349,16 @@ async function run(password) {
     await prisma.user.updateMany({ where: { email, workshopId: null }, data: { workshopId: W[workshop].id } });
   }
 
-  const contact = await prisma.setting.findUnique({ where: { key: 'hrd_contact' } });
-  if (!contact?.value?.email) await prisma.setting.update({ where: { key: 'hrd_contact' }, data: { value: { email: 'hrd@epkl.test', phone: '021-5550-1234' } } });
+  // Kontak HRD per perusahaan (2026-11-16): kontak contoh DTECH dan BMI dibedakan supaya terlihat siapa yang dihubungi.
+  const demoContacts = { dtech: { email: 'hrd@epkl.test', phone: '021-5550-1234' }, bmi: { email: 'hrd-bmi@epkl.test', phone: '021-5550-5678' } };
+  for (const [kode, value] of Object.entries(demoContacts)) {
+    const company = await prisma.company.findUnique({ where: { kode }, select: { id: true } });
+    if (!company) continue;
+    const contact = await prisma.setting.findFirst({ where: { key: 'hrd_contact', companyId: company.id } });
+    if (contact?.value?.email) continue;
+    if (contact) await prisma.setting.update({ where: { id: contact.id }, data: { value } });
+    else await prisma.setting.create({ data: { key: 'hrd_contact', companyId: company.id, value } });
+  }
 
   const { s, users: schoolUsers } = await setupSchools(hrd, password);
   await setupProposals(s, hrd);

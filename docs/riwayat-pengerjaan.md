@@ -30,6 +30,32 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-16: Pengaturan dibedakan per perusahaan (DTECH dan BMI)
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** keputusan pengguna: aturan DTECH dan BMI berbeda, dan tidak boleh ada aturan perusahaan yang dipakai kedua perusahaan sekaligus. Sebelumnya tabel `settings` global, jadi superadmin yang mengubah predikat atau tanggal cut-off saat memilih DTECH ikut mengubah aturan BMI. Pengguna juga memutuskan: kaki halaman publik menampilkan kontak HRD setiap perusahaan dengan namanya, dan rekap absensi Monitoring siswa untuk instansi dipisah per perusahaan. Empat aturan akun dan unggahan tetap global, karena akun superadmin dan instansi tidak terikat ke satu perusahaan.
+
+**Perubahan:**
+
+- `backend/prisma/migrations/20261116100000_pengaturan_per_perusahaan/migration.sql`, `backend/prisma/schema.prisma`: `settings.company_id` (kosong untuk global), indeks unik `(key, COALESCE(company_id, 0))`. Nilai lama disalin ke setiap perusahaan sebagai nilai awal, kecuali kontak HRD yang hanya menjadi milik DTECH.
+- `backend/src/config/settings-definitions.js`: `GLOBAL_SETTINGS` (ukuran dan jenis unggahan, tautan atur ulang kata sandi, undangan akun) dan `isPerCompany`; kunci lain, termasuk kunci baru nanti, per perusahaan.
+- `backend/src/modules/references/settings.service.js`, `settings.repository.js`: `get(key, db, { companyId })` membaca milik perusahaan aktif atau yang diminta, dan sengaja gagal bila perusahaannya tidak diketahui. `GET /settings` membawa `perPerusahaan`; `PATCH` hanya mengubah milik perusahaan aktif dan mencatat perusahaannya di audit log.
+- `backend/src/modules/references/hrd-contact.js` (baru): kontak HRD satu perusahaan, daftar kontak setiap perusahaan, dan kalimat "Hubungi HRD …" untuk tautan yang tidak berlaku.
+- `backend/src/modules/public/public.service.js`, `public.routes.js`: `GET /public/contact` menjadi daftar per perusahaan; `kontakHrd` detail lowongan milik perusahaan lowongannya.
+- `backend/src/modules/applications/applications.service.js`, `participants/participants.service.js`: tautan status dan form data diri (tanpa perusahaan aktif) memakai aturan dan kontak HRD perusahaan pesertanya; tautan asing menyebut HRD setiap perusahaan.
+- `backend/src/modules/attendance/attendance.service.js`, `attendance.xlsx.js`, `student-monitoring/student-monitoring.service.js`: `cutoffRange` dan `currentPeriode` menerima perusahaan; rekap instansi dibaca per perusahaan, satu sheet per perusahaan (Ringkasan semua periode mendapat kolom Perusahaan).
+- `backend/src/middleware/auth.js`: konteks perusahaan selalu diisi per permintaan, termasuk kosong, supaya perusahaan dari permintaan lain tidak terbawa ke akun tanpa perusahaan aktif (terlihat di test, karena supertest membuat server di dalam konteks test).
+- `backend/prisma/seed.js`, `seed-demo.js`: pengaturan per perusahaan diisi untuk setiap perusahaan; kontak HRD demo DTECH dan BMI dibedakan.
+- `frontend/src/views/admin/SettingsView.vue`: kalimat pembuka menyebut perusahaan yang diatur, dan hanya aturan global yang ditandai "Berlaku untuk semua perusahaan"; keterangan Kontak HRD.
+- `frontend/src/layouts/SiteLayout.vue`, `frontend/src/api/public.js`: kaki halaman memuat kontak HRD per perusahaan dengan nama singkatnya.
+- Test baru dan disesuaikan: `settings-audit`, `requests`, `student-monitoring`, `monitoring`, `attendance`, `students` (backend), `SettingsView.test.js` (frontend).
+- `docs/api.md`, `docs/multi-perusahaan.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`: aturan per perusahaan, bentuk kontak publik, dan rekap instansi.
+
+**Verifikasi:** backend `npx vitest run` 470 lulus, 0 gagal (44 file; pada putaran pertama tes rate-limit sempat timeout saat beban penuh dan lulus saat diulang); frontend `npx vitest run` 528 lulus; `eslint` bersih di backend dan frontend. Migration diterapkan ke database lokal (bersama `20261114100000_satu_pic_per_penempatan` yang belum terpasang) setelah dicadangkan; isinya diperiksa: aturan DTECH dan BMI terpisah, kontak HRD hanya DTECH. `GET /public/contact` dan detail lowongan DTECH serta BMI dicek lewat curl, dan kaki halaman dicek di Chromium 1280px dan 390px tanpa geser horizontal.
+
+**Catatan:** kontak HRD BMI masih kosong, jadi lowongan BMI belum menampilkan kontak sampai diisi superadmin di Pengaturan sistem dengan BMI terpilih. Nilai awal aturan BMI lainnya salinan aturan DTECH dan perlu disesuaikan. `monthly_cap` dan `data_retention_days` belum dibaca kode mana pun (sudah begitu sebelumnya). Daftar dokumen di bagian Ketentuan beranda dan detail lowongan masih ditulis tetap di `frontend/src/lib/ketentuan-pkl.js`, salinan aturan DTECH, belum mengikuti pengaturan dokumen per perusahaan. Server perlu `prisma migrate deploy`.
+
 ## 2026-11-16: Penutup pesan tanpa perusahaan tidak lagi "HRD DIIP"
 
 **Ruang lingkup:** backend | docs

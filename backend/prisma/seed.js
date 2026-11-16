@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import argon2 from 'argon2';
 import { PrismaClient } from '@prisma/client';
-import { settingDefinitions } from '../src/config/settings-definitions.js';
+import { isPerCompany, settingDefinitions } from '../src/config/settings-definitions.js';
 
 const prisma = new PrismaClient();
 const isProduction = process.env.NODE_ENV === 'production';
@@ -16,10 +16,16 @@ const sampleDivisions = [
 ];
 const sampleMajors = ['Teknik Mesin', 'Teknik Elektro', 'Teknik Kendaraan Ringan', 'Teknik Komputer dan Jaringan', 'Akuntansi'];
 
+// Pengaturan per perusahaan mendapat satu baris per perusahaan, yang global satu baris tanpa perusahaan. Nilai yang sudah
+// diubah admin tidak ditimpa saat seed dijalankan ulang; kontak HRD tetap bawaan (kosong) sampai diisi per perusahaan.
 async function seedSettings() {
+  const companies = await prisma.company.findMany({ select: { id: true } });
   for (const [key, { value, description }] of Object.entries(settingDefinitions)) {
-    // Nilai yang sudah diubah admin tidak ditimpa saat seed dijalankan ulang.
-    await prisma.setting.upsert({ where: { key }, update: { description }, create: { key, value, description } });
+    for (const companyId of isPerCompany(key) ? companies.map((c) => c.id) : [null]) {
+      const existing = await prisma.setting.findFirst({ where: { key, companyId } });
+      if (existing) await prisma.setting.update({ where: { id: existing.id }, data: { description } });
+      else await prisma.setting.create({ data: { key, companyId, value, description } });
+    }
   }
 }
 

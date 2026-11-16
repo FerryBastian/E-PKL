@@ -92,3 +92,9 @@ export const settingDefinitions = {
     schema: z.object({ email: z.string().email().nullable(), phone: z.string().max(30).nullable() }),
   },
 };
+
+// Aturan DTECH dan BMI dibedakan (keputusan pengguna 2026-11-16): setiap kunci berlaku per perusahaan, kecuali aturan
+// akun dan unggahan di bawah, karena akun superadmin dan instansi tidak terikat ke satu perusahaan. Kunci baru otomatis
+// per perusahaan.
+export const GLOBAL_SETTINGS = new Set(['upload_max_size_mb', 'upload_allowed_mimes', 'reset_password_ttl_minutes', 'account_invite_ttl_hours']);
+export const isPerCompany = (key) => !GLOBAL_SETTINGS.has(key);

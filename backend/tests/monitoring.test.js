@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/config/prisma.js';
 import { sendRoutineReminders, updateDailyStatuses } from '../src/modules/participants/participant-jobs.js';
 import { addDays, today } from '../src/utils/dates.js';
-import { api, auth, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+import { api, auth, companyId, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 const d = (s) => new Date(`${s}T00:00:00Z`);
@@ -67,8 +67,9 @@ describe('Master Data: saringan periode PKL Berjalan dan PKL Kunci', () => {
     const res = await list(ctx, 'periode=2027-02&sort=tanggalMasuk');
     expect(res.body.meta.periode).toEqual({ jenis: 'cutoff', start: '2027-01-26', end: '2027-02-25', judul: 'PKL Kunci periode Februari 2027' });
     expect(res.body.data.map((p) => p.nama)).toEqual(['Menyentuh awal', 'Menyentuh akhir']);
-    await prisma.setting.create({ data: { key: 'cutoff_start_day', value: 21 } });
-    await prisma.setting.create({ data: { key: 'cutoff_end_day', value: 20 } });
+    const dtech = await companyId('dtech');
+    await prisma.setting.create({ data: { key: 'cutoff_start_day', value: 21, companyId: dtech } });
+    await prisma.setting.create({ data: { key: 'cutoff_end_day', value: 20, companyId: dtech } });
     expect((await list(ctx, 'periode=2027-02')).body.meta.periode).toMatchObject({ start: '2027-01-21', end: '2027-02-20' });
   });
 

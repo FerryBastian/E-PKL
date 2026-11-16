@@ -94,12 +94,14 @@ export async function activityForStaff(id, query, user) {
 }
 
 // Periode cut-off "YYYY-MM": tanggal cutoff_start_day bulan sebelumnya sampai cutoff_end_day bulan itu (bawaan 26–25).
-export async function cutoffRange(periode) {
-  const [start, end] = await Promise.all([settings.get('cutoff_start_day'), settings.get('cutoff_end_day')]);
+// Tanggal cut-off berbeda per perusahaan (2026-11-16): `companyId` untuk alur tanpa perusahaan aktif (rekap instansi).
+export async function cutoffRange(periode, companyId) {
+  const opts = { companyId };
+  const [start, end] = await Promise.all([settings.get('cutoff_start_day', prisma, opts), settings.get('cutoff_end_day', prisma, opts)]);
   return { dari: dayOf(prevMonth(periode), start), sampai: dayOf(periode, end) };
 }
-export async function currentPeriode(date = today()) {
-  const end = await settings.get('cutoff_end_day');
+export async function currentPeriode(date = today(), companyId) {
+  const end = await settings.get('cutoff_end_day', prisma, { companyId });
   return Number(date.slice(8)) > end ? nextMonth(monthOf(date)) : monthOf(date);
 }
 
@@ -175,22 +177,29 @@ export async function recap(query, user) {
 }
 
 // Rekap satu periode untuk semua siswa satu instansi (unduhan Excel di Monitoring siswa). Tanpa halaman, karena
-// berkasnya memuat semua siswa yang PKL pada periode itu.
+// berkasnya memuat semua siswa yang PKL pada periode itu. Dipisah per perusahaan (keputusan pengguna 2026-11-16): tanggal
+// cut-off berbeda per perusahaan, jadi "periode November" punya rentang sendiri di DTECH dan BMI. Akun instansi tidak
+// punya perusahaan aktif, jadi setiap perusahaan dibaca dengan id-nya sendiri. Perusahaan tanpa siswa dilewati.
 export async function recapForSchool(schoolId, periode) {
   if (!dbis.supportsActivity()) throw new AppError('Data absensi belum tersambung ke DBIS, jadi rekap belum bisa diunduh.', 409, 'DBIS_NOT_CONNECTED');
-  const chosen = periode ?? await currentPeriode();
-  const { dari, sampai } = await cutoffRange(chosen);
-  const rows = await prisma.participant.findMany({
-    where: { ...overlapWhere(dari, sampai, { role: 'pemohon' }, {}), schoolId: schoolId ?? -1 }, select: participantSelect, orderBy: { nama: 'asc' },
-  });
-  if (!rows.length) throw new AppError('Tidak ada siswa yang PKL pada periode ini.', 404, 'NOT_FOUND');
   const date = today();
-  try {
-    return { periode: chosen, dari, sampai, items: await Promise.all(rows.map((r) => recapRow(r, dari, sampai, date))) };
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    throw new AppError('Data dari DBIS sedang tidak dapat diambil. Coba lagi beberapa saat lagi.', 503, 'DBIS_UNAVAILABLE');
+  const recaps = [];
+  for (const company of await prisma.company.findMany({ where: { isActive: true }, orderBy: { id: 'asc' }, select: { id: true, nama: true, namaSingkat: true } })) {
+    const chosen = periode ?? await currentPeriode(date, company.id);
+    const { dari, sampai } = await cutoffRange(chosen, company.id);
+    const rows = await prisma.participant.findMany({
+      where: { ...overlapWhere(dari, sampai, { role: 'pemohon' }, {}), schoolId: schoolId ?? -1, companyId: company.id }, select: participantSelect, orderBy: { nama: 'asc' },
+    });
+    if (!rows.length) continue;
+    try {
+      recaps.push({ company: { nama: company.nama, namaSingkat: company.namaSingkat }, periode: chosen, dari, sampai, items: await Promise.all(rows.map((r) => recapRow(r, dari, sampai, date))) });
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw new AppError('Data dari DBIS sedang tidak dapat diambil. Coba lagi beberapa saat lagi.', 503, 'DBIS_UNAVAILABLE');
+    }
   }
+  if (!recaps.length) throw new AppError('Tidak ada siswa yang PKL pada periode ini.', 404, 'NOT_FOUND');
+  return recaps;
 }
 
 // Antrean beranda HRD: periode cut-off yang sudah berakhir (tiga terakhir), punya peserta, dan belum divalidasi.

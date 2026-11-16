@@ -4,7 +4,7 @@ import { prisma } from '../src/config/prisma.js';
 import { encrypt } from '../src/utils/crypto.js';
 import { addDays, today } from '../src/utils/dates.js';
 import { scheduledMinutes } from '../src/utils/worktime.js';
-import { api, auth, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+import { api, auth, companyId, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 const d = (s) => new Date(`${s}T00:00:00Z`);
@@ -147,7 +147,7 @@ describe('uang saku per periode cut-off', () => {
 
   it('nominal maksimal diambil dari Pengaturan, dan validasi menyimpan uang saku setiap peserta', async () => {
     const ctx = await setup();
-    await prisma.setting.create({ data: { key: 'uang_saku_maksimal', value: 500000 } });
+    await prisma.setting.create({ data: { key: 'uang_saku_maksimal', value: 500000, companyId: await companyId('dtech') } });
     await ctx.participant({ nama: 'Andi', masuk: addDays(T, -200), selesai: addDays(T, 60) });
     const periode = pastPeriode();
     await api().post(`/api/v1/attendance/recap/${periode}/validate`).set(auth(ctx.hrd.token)).expect(200);

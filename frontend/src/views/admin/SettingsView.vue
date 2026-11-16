@@ -9,12 +9,16 @@ import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { formatDateTime } from '../../lib/format';
 import CompanyProfileSection from './CompanyProfileSection.vue';
+import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 
 // Pengaturan sistem untuk administrator (workflow bagian C): parameter cut-off, periode pengingat, dokumen, unggahan,
 // masa berlaku tautan, format nomor, aspek penilaian, dan profil perusahaan. Setiap parameter disimpan sendiri-sendiri dan
 // tercatat di Audit log. Template surat tidak diatur di sini: isinya ditanam di kode (keputusan pengguna 2026-11-09).
 const toast = useToastStore();
+// Aturan DTECH dan BMI dibedakan (keputusan pengguna 2026-11-16): parameter yang tampil milik perusahaan yang dipilih di
+// kepala aplikasi. Hanya aturan akun dan unggahan yang berlaku untuk semua perusahaan, dan hanya itu yang ditandai.
+const auth = useAuthStore();
 
 // Bentuk editor dan label per kunci; kunci yang tidak dikenal tampil sebagai teks JSON.
 const GROUPS = [
@@ -44,7 +48,10 @@ const META = {
   account_invite_ttl_hours: { label: 'Tautan akun baru', kind: 'number', suffix: 'jam' },
   status_link_ttl_days: { label: 'Tautan cek status siswa', kind: 'number', suffix: 'hari' },
   data_form_ttl_days: { label: 'Tautan form data diri', kind: 'number', suffix: 'hari' },
-  hrd_contact: { label: 'Kontak HRD', kind: 'object', fields: { email: 'Email', phone: 'Telepon' } },
+  hrd_contact: {
+    label: 'Kontak HRD', kind: 'object', fields: { email: 'Email', phone: 'Telepon' },
+    hint: 'Tampil di detail lowongan perusahaan ini, di kaki halaman publik bersama nama perusahaannya, dan di pesan tautan yang sudah tidak berlaku.',
+  },
 };
 const DOCS = { kartu_pelajar: 'Kartu pelajar/KTM', kk: 'Kartu Keluarga', surat_pernyataan: 'Surat pernyataan', ktp: 'KTP', bpjs_tk: 'BPJS Ketenagakerjaan' };
 const MIMES = { 'application/pdf': 'PDF', 'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WEBP' };
@@ -120,7 +127,11 @@ async function save(item) {
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
     <p class="max-w-prose text-base text-teks-lembut">
-      Parameter yang dipakai seluruh sistem. Setiap perubahan tercatat di Audit log.
+      <template v-if="auth.activeCompany">
+        Parameter {{ auth.activeCompany.nama }}. Ganti perusahaan di kepala halaman untuk mengatur perusahaan lain; parameter
+        bertanda <span class="font-medium text-teks">Berlaku untuk semua perusahaan</span> dipakai bersama.
+      </template>
+      Setiap perubahan tercatat di Audit log.
     </p>
 
     <StateMessage
@@ -166,6 +177,10 @@ async function save(item) {
                 class="text-base font-medium text-teks"
               >{{ META[key]?.label ?? key }}</span>
               <span class="text-sm text-teks-lembut">{{ byKey[key].description }}</span>
+              <span
+                v-if="byKey[key].perPerusahaan === false"
+                class="text-sm font-medium text-teks"
+              >Berlaku untuk semua perusahaan</span>
               <span
                 v-if="byKey[key].updatedAt"
                 class="text-xs tabular-nums text-teks-samar"

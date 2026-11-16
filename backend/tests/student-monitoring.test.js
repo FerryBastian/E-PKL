@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { env } from '../src/config/env.js';
 import { prisma } from '../src/config/prisma.js';
 import { addDays, today } from '../src/utils/dates.js';
-import { api, auth, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+import { api, auth, companyId, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 const d = (s) => new Date(`${s}T00:00:00Z`);
@@ -22,19 +22,21 @@ async function setup() {
   const quota = await prisma.placementRequest.create({
     data: { nomor: 'REQ-2099-1', divisionId: division.id, picUserId: pic.id, jumlah: 10, jenis: 'rutin', status: 'dibuka', alasan: 'x', periodeMulai: d(addDays(T, -90)), periodeSelesai: d(addDays(T, 90)) },
   });
-  async function participant({ masuk, selesai, status = 'aktif', schoolId = school.id, nama }) {
+  // `unit` untuk siswa perusahaan lain: { companyId, divisionId, requestId } milik perusahaan itu.
+  async function participant({ masuk, selesai, status = 'aktif', schoolId = school.id, nama, unit = null }) {
     seq += 1;
+    const { requestId = quota.id, divisionId = division.id, ...owner } = unit ?? {};
     const app = await prisma.application.create({
       data: {
-        noRegistrasi: `REG-2099-${seq}`, requestId: quota.id, schoolId, source: 'sekolah', contactName: 'Guru', contactEmail: 'guru@smk.test', contactPhone: '0812', suratPengajuanFileId: surat.id,
+        ...owner, noRegistrasi: `REG-2099-${seq}`, requestId, schoolId, source: 'sekolah', contactName: 'Guru', contactEmail: 'guru@smk.test', contactPhone: '0812', suratPengajuanFileId: surat.id,
         students: { create: [{ noRegistrasiPeserta: `REG-2099-${seq}-01`, nama, majorId: major.id, nisnNim: `00${seq}`, email: `p${seq}@uji.test`, phone: '0812', status: 'diterima' }] },
       },
       include: { students: true },
     });
     return prisma.participant.create({
       data: {
-        kodePeserta: `PKL-2099-${String(seq).padStart(4, '0')}`, applicationStudentId: app.students[0].id, requestId: quota.id, nama, schoolId, majorId: major.id,
-        nisnNim: `00${seq}`, email: `p${seq}@uji.test`, tanggalMasuk: d(masuk), tanggalSelesai: d(selesai), divisionId: division.id, status,
+        ...owner, kodePeserta: `PKL-2099-${String(seq).padStart(4, '0')}`, applicationStudentId: app.students[0].id, requestId, nama, schoolId, majorId: major.id,
+        nisnNim: `00${seq}`, email: `p${seq}@uji.test`, tanggalMasuk: d(masuk), tanggalSelesai: d(selesai), divisionId, status,
       },
     });
   }
@@ -194,6 +196,41 @@ describe('monitoring siswa untuk akun instansi', () => {
     expect(summary).toContain('Budi Aktif');
     expect(summary).not.toContain('Lain Sekolah');
     expect(summary).toContain('Jumlah periode');
+  });
+
+  // Tanggal cut-off berbeda per perusahaan (keputusan pengguna 2026-11-16): rekap instansi dipisah per perusahaan, masing-masing
+  // dengan rentang tanggalnya sendiri.
+  it('rekap satu periode dipisah per perusahaan dengan rentang cut-off masing-masing', async () => {
+    const ctx = await setup();
+    const bmi = await companyId('bmi');
+    await prisma.setting.createMany({ data: [{ key: 'cutoff_start_day', value: 21, companyId: bmi }, { key: 'cutoff_end_day', value: 20, companyId: bmi }] });
+    const bmiDivision = await prisma.division.create({ data: { name: 'Produksi BMI', companyId: bmi } });
+    const bmiPic = await createUser('divisi', { divisionId: bmiDivision.id, companyId: bmi });
+    const bmiQuota = await prisma.placementRequest.create({
+      data: { companyId: bmi, nomor: 'REQ-2099-B1', divisionId: bmiDivision.id, picUserId: bmiPic.id, jumlah: 5, jenis: 'rutin', status: 'dibuka', alasan: 'x', periodeMulai: d(addDays(T, -90)), periodeSelesai: d(addDays(T, 90)) },
+    });
+    await ctx.participant({ nama: 'Andi DTECH', masuk: addDays(T, -60), selesai: addDays(T, 60) });
+    await ctx.participant({ nama: 'Bela BMI', masuk: addDays(T, -60), selesai: addDays(T, 60), unit: { companyId: bmi, divisionId: bmiDivision.id, requestId: bmiQuota.id } });
+
+    const periode = T.slice(0, 7);
+    const res = await api().get(`/api/v1/my/students/rekap-absensi?periode=${periode}`).set(auth(ctx.pemohon.token))
+      .buffer(true).parse((r, cb) => { const chunks = []; r.on('data', (c) => chunks.push(c)); r.on('end', () => cb(null, Buffer.concat(chunks))); });
+    expect(res.status).toBe(200);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(res.body);
+    expect(book.worksheets.map((w) => w.name)).toEqual(['Rekap DTECH', 'Rekap BMI']);
+    const textOf = (sheet) => sheet.getSheetValues().flat().filter((v) => typeof v === 'string').join('|');
+    const [dtechSheet, bmiSheet] = book.worksheets.map(textOf);
+    expect(dtechSheet).toContain('Andi DTECH');
+    expect(dtechSheet).not.toContain('Bela BMI');
+    expect(bmiSheet).toContain('Bela BMI');
+    expect(bmiSheet).not.toContain('Andi DTECH');
+    // Kolom tanggal pertama: 26 bulan sebelumnya untuk DTECH, 21 untuk BMI.
+    const prev = new Date(`${periode}-01T00:00:00Z`);
+    prev.setUTCMonth(prev.getUTCMonth() - 1);
+    const mm = String(prev.getUTCMonth() + 1).padStart(2, '0');
+    expect(book.worksheets[0].getRow(4).getCell(5).value).toBe(`26/${mm}`);
+    expect(book.worksheets[1].getRow(4).getCell(5).value).toBe(`21/${mm}`);
   });
 
   it('periode tanpa siswa PKL menjawab 404 dengan pesan, bukan file kosong', async () => {
