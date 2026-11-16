@@ -1,14 +1,24 @@
 <script setup>
+import Identification from '@carbon/icons/es/identification/20';
+import ListChecked from '@carbon/icons/es/list--checked/20';
+import Table from '@carbon/icons/es/table/20';
+import TaskApproved from '@carbon/icons/es/task--approved/20';
 import { computed, onMounted, ref } from 'vue';
 import { dashboardSummary } from '../../api/dashboard';
+import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
+import SeatMeter from '../../components/SeatMeter.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
-import { formatDate, formatDateLong, formatDateTime, formatNumber } from '../../lib/format';
 import { buttonClasses } from '../../components/button-classes';
+import { cardTones } from '../../lib/card-tones';
+import { formatCutoffPeriod, formatDate, formatDateLong, formatMonth, formatNumber } from '../../lib/format';
+import { applicantSteps, participantSteps, requestSteps } from '../../lib/status';
 
-// Ringkasan monitoring HRD (instruksi Fase 8). Beranda tetap antrean pekerjaan; halaman ini untuk melihat keadaan
-// keseluruhan. Setiap angka menaut ke daftar yang sudah terfilter.
+// Monitoring HRD (instruksi Fase 8): keadaan PKL secara keseluruhan, bukan antrean kerja. Beranda menjawab "apa yang harus
+// saya kerjakan"; halaman ini menjawab "bagaimana keadaannya". Karena itu bentuknya sengaja lain dari Beranda: strip angka
+// terang, bilah proporsi per tahap, tabel per divisi dan workshop, dan daftar Perlu perhatian yang hanya berisi angka dan
+// tautan ke daftar tersaring (rinciannya ada di halaman daftar dan di Beranda).
 const page = ref({ state: 'loading', data: null });
 async function load() {
   page.value = { ...page.value, state: 'loading' };
@@ -21,34 +31,140 @@ async function load() {
 onMounted(load);
 
 const s = computed(() => page.value.data);
-const statusGroups = computed(() => [
-  { title: 'Kebutuhan PKL', rows: s.value.kebutuhan, to: (status) => ({ name: 'kebutuhan', query: { status } }) },
-  { title: 'Pelamar', rows: s.value.pelamar, to: (status) => ({ name: 'seleksi', query: { status } }) },
-  { title: 'Peserta', rows: s.value.peserta, to: (status) => ({ name: 'peserta', query: { status } }) },
+const countOf = (rows, status) => rows.find((r) => r.status === status)?.total ?? 0;
+
+// Peserta yang tahapnya tidak tampil di PKL Berjalan (hanya Siap Mulai dan Aktif) dibuka di Data Diri PKL, yang memuat semua status.
+const pesertaTo = (status) => ({ name: ['aktif', 'siap_mulai'].includes(status) ? 'peserta' : 'peserta-data-diri', query: { status } });
+
+// Empat kartu angka utama berkepala berwarna menurut makna status (warna.md bagian 3), sama dengan kepala kartu antrean Beranda
+// (`cardTones`): info = sedang berjalan, warn = menunggu tindakan, netral = informasi saja. Warna hanya di kepala; angka tetap
+// teks gelap di badan putih. Angka nol kembali netral supaya warna hanya muncul bila ada yang perlu dilihat. Percobaan sebelumnya
+// ditolak pengguna 2026-11-14: garis atas dan angka berwarna, lalu empat sel berlatar warna yang menempel jadi satu bilah.
+const strip = computed(() => {
+  const d = s.value;
+  const masuk = countOf(d.pelamar, 'pengajuan_masuk');
+  const interview = countOf(d.pelamar, 'interview');
+  const waiting = (value) => (value > 0 ? 'warn' : 'netral');
+  return [
+    { label: 'Peserta aktif', value: countOf(d.peserta, 'aktif'), hint: `${d.akanSelesai.total} selesai dalam ${d.akanSelesai.hari} hari`, to: pesertaTo('aktif'), tone: 'info', icon: Table },
+    { label: 'Kursi tersisa', value: d.kuota.sisa, hint: `di ${d.kuota.pengajuan} kuota yang dibuka`, to: { name: 'kebutuhan', query: { status: 'dibuka' } }, tone: 'netral', icon: ListChecked },
+    { label: 'Pelamar dalam proses', value: masuk + interview, hint: `${masuk} pengajuan masuk, ${interview} interview`, to: { name: 'seleksi', query: { status: 'pengajuan_masuk' } }, tone: waiting(masuk + interview), icon: TaskApproved },
+    { label: 'Dokumen menunggu verifikasi', value: d.dokumen.menungguVerifikasi, hint: `${d.dokumen.ditolak} ditolak, menunggu unggah ulang`, to: { name: 'peserta', query: { dokumen: 'menunggu' } }, tone: waiting(d.dokumen.menungguVerifikasi), icon: Identification },
+  ];
+});
+
+// Tiap alur satu kolom daftar (nama tahap di kiri, angka rata kanan) dari tahap awal sampai tuntas, tanpa persen, bilah, bentuk,
+// atau blok berwarna. Empat percobaan sebelumnya (bilah bertumpuk, bilah per tahap, blok panah, deretan sel angka) dibuang
+// karena terbaca janggal atau angkanya tidak sejajar antaralur (jumlah tahapnya beda), 2026-11-14.
+// Jumlah "sedang berjalan" tidak menghitung tahap tuntas (Terpenuhi, Diterima, Selesai) yang menumpuk dari waktu ke waktu.
+const flows = computed(() => {
+  const d = s.value;
+  const make = ({ title, noun, steps, active, done, rows, to, others }) => {
+    const row = (key) => ({ key, label: steps.find((st) => st.key === key).label, total: countOf(rows, key), to: to(key) });
+    const items = [...active, done].map(row);
+    return {
+      title, noun, items,
+      running: items.filter((i) => i.key !== done).reduce((n, i) => n + i.total, 0),
+      others: others.map((status) => ({ status, total: countOf(rows, status), to: to(status) })).filter((o) => o.total > 0),
+    };
+  };
+  const toKebutuhan = (status) => ({ name: 'kebutuhan', query: { status } });
+  const toSeleksi = (status) => ({ name: 'seleksi', query: { status } });
+  return [
+    make({ title: 'Kebutuhan PKL', noun: 'kebutuhan', steps: requestSteps, active: ['diajukan', 'disetujui', 'dibuka'], done: 'terpenuhi', rows: d.kebutuhan, to: toKebutuhan, others: ['draft', 'perlu_revisi', 'ditolak'] }),
+    make({ title: 'Pelamar', noun: 'pelamar', steps: applicantSteps, active: ['pengajuan_masuk', 'interview'], done: 'diterima', rows: d.pelamar, to: toSeleksi, others: ['ditolak'] }),
+    make({ title: 'Peserta', noun: 'peserta', steps: participantSteps, active: ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'], done: 'selesai', rows: d.peserta, to: pesertaTo, others: ['mengundurkan_diri', 'dikembalikan'] }),
+  ];
+});
+// Tabel per divisi dan workshop: satu baris per penempatan (divisi dan workshop), semuanya berbentuk sama. Aturan sebelumnya
+// (divisi satu workshop jadi satu baris, divisi banyak workshop dibuka dengan baris induk) terbaca tidak konsisten bagi
+// pengguna, 2026-11-14. Baris satu divisi berdekatan (urutan divisi dari server), workshop terbanyak aktifnya lebih dulu.
+const columns = computed(() => [
+  { key: 'aktif', label: 'Aktif' },
+  { key: 'siapMulai', label: 'Siap mulai' },
+  { key: 'akanSelesai', label: `Selesai dalam ${s.value.akanSelesai.hari} hari` },
+  { key: 'selesai', label: 'Sudah selesai' },
+  { key: 'kursiSisa', label: 'Kursi tersisa' },
+  { key: 'pelamar', label: 'Pelamar diproses' },
 ]);
-// Penilaian tertunda dan sertifikat (workflow bagian F); setiap baris menaut ke daftar Penilaian yang tersaring.
-const evaluationRows = computed(() => {
-  const n = s.value?.penilaian;
-  if (!n) return [];
+const divisionTo = (id, area) => ({ name: 'peserta', query: { status: 'aktif', divisi: String(id), ...(area ? { area } : {}) } });
+const UNIT_LIMIT = 10;
+const showAllUnits = ref(false);
+const allUnitRows = computed(() => s.value.perDivisi.flatMap((dv) => [...dv.workshops]
+  .sort((a, b) => b.aktif - a.aktif || a.name.localeCompare(b.name, 'id'))
+  .map((w) => ({
+    key: `d${dv.id}w${w.id ?? 'x'}`,
+    name: dv.name,
+    sub: w.name,
+    to: divisionTo(dv.id, w.id === null ? '' : w.name),
+    values: columns.value.map((c) => ({ key: c.key, label: c.label, value: w[c.key] })),
+  }))));
+const unitHidden = computed(() => allUnitRows.value.length > UNIT_LIMIT);
+const unitRows = computed(() => (showAllUnits.value ? allUnitRows.value : allUnitRows.value.slice(0, UNIT_LIMIT)));
+
+// Kartu Perlu perhatian: angka dengan tautan ke daftar tersaring, dua kartu sebaris dengan jumlah baris yang berdekatan; yang
+// mendesak (Pesan keluar gagal) di atas Absensi, Kelengkapan, dan Penilaian; kartu ganjil terakhir melebar penuh. Angka nol redup; pesan gagal merah hanya bila ada.
+const attention = computed(() => {
+  const d = s.value;
+  const waiting = pesertaTo('menunggu_data');
+  const n = d.penilaian;
+  const evaluation = (label, value, status) => ({ label, value, to: { name: 'penilaian', query: { status } } });
   return [
-    { label: 'Belum dinilai Divisi', value: n.belum_dinilai, to: { name: 'penilaian', query: { status: 'belum_dinilai' } } },
-    { label: 'Menunggu verifikasi HRD', value: n.menunggu_verifikasi, to: { name: 'penilaian', query: { status: 'menunggu_verifikasi' } } },
-    { label: 'Perlu perbaikan', value: n.perlu_perbaikan, to: { name: 'penilaian', query: { status: 'perlu_perbaikan' } } },
-    { label: 'Sertifikat siap diunduh', value: n.siap_diunduh, to: { name: 'penilaian', query: { status: 'siap_diunduh' } } },
+    {
+      title: 'Tenggat',
+      rows: [
+        { label: `Selesai dalam ${d.akanSelesai.hari} hari`, value: d.akanSelesai.total, to: { name: 'peserta', query: { status: 'aktif', urut: 'tanggalSelesai' } } },
+        { label: `MOU berakhir dalam ${d.mou.hari} hari`, value: d.mou.total, to: { name: 'sekolah', query: { mou: 'akan_berakhir' } } },
+      ],
+    },
+    {
+      title: 'Pesan keluar',
+      rows: [
+        { label: 'Gagal terkirim', value: d.notifikasi.gagal, to: { name: 'pesan-keluar', query: { status: 'failed' } }, danger: true },
+        { label: 'Masih dalam antrean', value: d.notifikasi.tertunda, to: { name: 'pesan-keluar', query: { status: 'pending' } } },
+      ],
+    },
+    {
+      title: 'Absensi',
+      rows: [
+        { label: `Peserta di periode berjalan, ${formatCutoffPeriod(d.absensi.periodeBerjalan.periode, d.absensi.periodeBerjalan.dari, d.absensi.periodeBerjalan.sampai)}`, value: d.absensi.periodeBerjalan.peserta, to: { name: 'absensi', query: { periode: d.absensi.periodeBerjalan.periode } } },
+        { label: 'Periode berakhir belum divalidasi', value: d.absensi.belumDivalidasi.total, to: { name: 'absensi' }, warn: true },
+        d.absensi.terakhirDivalidasi
+          ? { label: 'Rekap terakhir divalidasi', display: formatMonth(d.absensi.terakhirDivalidasi.periode), value: 1, to: { name: 'absensi', query: { periode: d.absensi.terakhirDivalidasi.periode } } }
+          : { label: 'Rekap terakhir divalidasi', display: 'Belum pernah', value: 0, to: { name: 'absensi' } },
+      ],
+    },
+    {
+      title: 'Kelengkapan',
+      rows: [
+        { label: 'Instansi tanpa MOU aktif yang punya peserta', value: d.tanpaMou.total, to: { name: 'sekolah', query: { mou: 'tidak_aktif' } } },
+        { label: 'Belum mengunggah dokumen wajib', value: d.dokumen.belumUnggah, to: waiting },
+        { label: 'Dokumen ditolak, menunggu unggah ulang', value: d.dokumen.ditolak, to: waiting },
+      ],
+    },
+    {
+      title: 'Penilaian dan sertifikat',
+      rows: [
+        evaluation('Belum dinilai Divisi', n.belum_dinilai, 'belum_dinilai'),
+        evaluation('Menunggu verifikasi HRD', n.menunggu_verifikasi, 'menunggu_verifikasi'),
+        evaluation('Perlu perbaikan', n.perlu_perbaikan, 'perlu_perbaikan'),
+        evaluation('Sertifikat siap diunduh', n.siap_diunduh, 'siap_diunduh'),
+      ],
+    },
   ];
 });
-const documentRows = computed(() => {
-  const d = s.value.dokumen;
-  const waiting = { name: 'peserta', query: { status: 'menunggu_data' } };
-  return [
-    { label: 'Dokumen menunggu verifikasi HRD', value: d.menungguVerifikasi, to: { name: 'peserta', query: { dokumen: 'menunggu' } } },
-    { label: 'Belum mengunggah semua dokumen wajib', value: d.belumUnggah, to: waiting },
-    { label: 'Punya dokumen ditolak, menunggu unggah ulang', value: d.ditolak, to: waiting },
-    { label: 'Seluruh peserta yang masih Menunggu Data', value: d.menungguData, to: waiting },
-  ];
-});
+const numberClass = (row) => (!row.value ? 'text-teks-lembut' : row.danger ? 'font-semibold text-bahaya' : row.warn ? 'font-semibold text-warn' : 'font-semibold text-teks');
+
+// Sisa hari dari tanggal ringkasan ke batas pendaftaran; 7 hari ke bawah ditandai warn.
+const dayMs = 86400000;
+const batasDays = (batas) => Math.round((Date.parse(batas) - Date.parse(s.value.tanggal)) / dayMs);
+const batasText = (n) => (n < 0 ? `lewat ${-n} hari` : n === 0 ? 'hari ini' : `${n} hari lagi`);
 const placement = (r) => [r.division.name, r.workshop?.name].filter(Boolean).join(', ');
-const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
+
+const card = 'flex min-w-0 flex-col overflow-hidden rounded-lg border border-garis bg-permukaan';
+const cardHead = 'px-4 py-4 md:px-6';
+// Baris daftar di kartu: nama di kiri, angka rata kanan, tinggi sentuh 44px.
+const rowLink = 'flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-sm hover:bg-permukaan-2 md:px-6';
 </script>
 
 <template>
@@ -72,445 +188,405 @@ const daysLeft = (n) => (n === 0 ? 'Hari ini' : `${n} hari lagi`);
     </StateMessage>
 
     <template v-else>
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p class="text-base text-teks-lembut">
-          Keadaan per {{ formatDateLong(s.tanggal) }}, dihitung langsung dari data.
-        </p>
-        <BaseButton
-          variant="secondary"
-          :loading="page.state === 'loading'"
-          loading-text="Memuat…"
-          @click="load"
-        >
-          Muat ulang
-        </BaseButton>
-      </div>
-
-      <section
-        aria-labelledby="m-kuota"
-        class="rounded-lg border border-garis bg-permukaan"
-      >
-        <div class="flex flex-col gap-1 border-b border-garis px-4 py-3 md:px-6">
+      <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
           <h2
-            id="m-kuota"
-            class="text-lg font-semibold"
+            id="m-ringkasan"
+            class="text-2xl font-bold text-teks"
           >
-            Kuota dibuka
+            Monitoring
           </h2>
-          <p class="text-sm tabular-nums text-teks-lembut">
-            {{ formatNumber(s.kuota.pengajuan) }} kebutuhan dibuka, {{ formatNumber(s.kuota.jumlah) }} kursi:
-            <strong class="font-semibold text-teks">{{ formatNumber(s.kuota.terisi) }} terisi</strong>, {{ formatNumber(s.kuota.sisa) }} sisa.
+          <p class="text-sm text-teks-lembut">
+            Keadaan per {{ formatDateLong(s.tanggal) }}, dihitung langsung dari data.
           </p>
         </div>
-        <StateMessage
-          v-if="!s.kuota.items.length"
-          kind="empty"
-          message="Tidak ada kebutuhan berstatus Dibuka. Kuota baru muncul di sini setelah HRD membuka kebutuhan yang disetujui."
-        />
-        <template v-else>
-          <ul class="divide-y divide-garis md:hidden">
-            <li
-              v-for="(r, i) in s.kuota.items"
-              :key="r.id"
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <RouterLink
+            :to="{ name: 'beranda' }"
+            :class="buttonClasses('text', { compact: true })"
+          >
+            Lihat yang perlu dikerjakan di Beranda
+          </RouterLink>
+          <BaseButton
+            variant="secondary"
+            :loading="page.state === 'loading'"
+            loading-text="Memuat…"
+            @click="load"
+          >
+            Muat ulang
+          </BaseButton>
+        </div>
+      </header>
+
+      <ul
+        aria-label="Angka utama"
+        class="grid grid-cols-2 gap-3 md:grid-cols-4 lg:gap-4"
+      >
+        <li
+          v-for="item in strip"
+          :key="item.label"
+        >
+          <RouterLink
+            :to="item.to"
+            class="flex h-full flex-col overflow-hidden rounded-lg border border-garis bg-permukaan transition-colors hover:border-garis-kuat"
+          >
+            <span
+              data-kepala
+              class="flex items-center gap-3 px-3 py-3 md:px-4"
+              :class="cardTones[item.tone].head"
             >
-              <RouterLink
-                :to="{ name: 'kebutuhan-detail', params: { id: r.id } }"
-                class="relative flex flex-col gap-0.5 pr-4 pl-12 py-3 hover:bg-permukaan-2"
+              <span
+                class="hidden size-10 shrink-0 items-center justify-center rounded-md bg-permukaan md:inline-flex"
+                :class="cardTones[item.tone].text"
+                aria-hidden="true"
               >
-                <span
-                  class="absolute left-4 top-3 text-sm tabular-nums text-teks-samar"
-                  aria-hidden="true"
-                >{{ i + 1 }}</span>
-                <span class="text-sm font-medium text-tautan">{{ placement(r) }}</span>
-                <span class="text-sm tabular-nums text-teks">{{ r.terisi }} dari {{ r.jumlah }} terisi</span>
-                <span class="text-sm tabular-nums text-teks-lembut">Batas daftar {{ formatDate(r.batasPendaftaran) }}</span>
-              </RouterLink>
-            </li>
-          </ul>
-          <div class="hidden overflow-x-auto md:block">
+                <AppIcon :icon="item.icon" />
+              </span>
+              <span
+                data-label
+                class="text-sm font-semibold leading-snug text-teks"
+              >{{ item.label }}</span>
+            </span>
+            <span
+              data-badan
+              class="flex flex-1 flex-col gap-1 px-3 py-3 md:px-4 md:py-4"
+            >
+              <span
+                data-nilai
+                class="text-3xl font-semibold tabular-nums text-teks md:text-4xl"
+              >{{ formatNumber(item.value) }}</span>
+              <span
+                data-petunjuk
+                class="text-sm text-teks-lembut max-md:hidden"
+              >{{ item.hint }}</span>
+            </span>
+          </RouterLink>
+        </li>
+      </ul>
+
+      <section
+        aria-labelledby="m-proporsi"
+        class="flex flex-col gap-4"
+      >
+        <div>
+          <h2
+            id="m-proporsi"
+            class="text-xl font-bold text-teks"
+          >
+            Posisi tiap alur
+          </h2>
+          <p class="text-sm text-teks-lembut">
+            Jumlah di tiap tahap, dari awal sampai selesai. Setiap baris membuka daftarnya.
+          </p>
+        </div>
+        <div class="grid items-stretch gap-4 lg:gap-6 md:grid-cols-3">
+          <div
+            v-for="flow in flows"
+            :key="flow.title"
+            data-kartu
+            :class="card"
+          >
+            <div :class="cardHead">
+              <h3 class="text-lg font-semibold text-teks">
+                {{ flow.title }}
+              </h3>
+              <p class="text-sm tabular-nums text-teks-lembut">
+                {{ formatNumber(flow.running) }} {{ flow.noun }} sedang berjalan
+              </p>
+            </div>
+            <ol
+              :aria-label="`Jumlah ${flow.noun} per tahap`"
+              class="divide-y divide-garis border-t border-garis"
+            >
+              <li
+                v-for="item in flow.items"
+                :key="item.key"
+              >
+                <RouterLink
+                  :to="item.to"
+                  :class="rowLink"
+                >
+                  <span class="text-teks">{{ item.label }}</span>
+                  <span
+                    class="tabular-nums"
+                    :class="item.total ? 'font-semibold text-teks' : 'text-teks-lembut'"
+                  >{{ formatNumber(item.total) }}</span>
+                </RouterLink>
+              </li>
+            </ol>
+            <div
+              v-if="flow.others.length"
+              data-cabang
+              class="border-t border-garis"
+            >
+              <h4 class="px-4 pt-3 text-sm font-semibold text-teks-lembut md:px-6">
+                Keadaan lain
+              </h4>
+              <ul class="divide-y divide-garis">
+                <li
+                  v-for="o in flow.others"
+                  :key="o.status"
+                >
+                  <RouterLink
+                    :to="o.to"
+                    :class="rowLink"
+                  >
+                    <StatusChip :value="o.status" />
+                    {{ ' ' }}
+                    <span class="font-semibold tabular-nums text-teks">{{ formatNumber(o.total) }}</span>
+                  </RouterLink>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="m-perhatian"
+        class="flex flex-col gap-4"
+      >
+        <div>
+          <h2
+            id="m-perhatian"
+            class="text-xl font-bold text-teks"
+          >
+            Perlu perhatian
+          </h2>
+          <p class="text-sm text-teks-lembut">
+            Setiap angka membuka daftar yang sudah tersaring.
+          </p>
+        </div>
+        <div class="grid items-stretch gap-4 lg:gap-6 xl:grid-cols-2 xl:[&>:last-child:nth-child(odd)]:col-span-2">
+          <div
+            v-for="group in attention"
+            :key="group.title"
+            data-kartu
+            :class="card"
+          >
+            <div :class="cardHead">
+              <h3 class="text-lg font-semibold text-teks">
+                {{ group.title }}
+              </h3>
+            </div>
+            <ul class="divide-y divide-garis border-t border-garis">
+              <li
+                v-for="row in group.rows"
+                :key="row.label"
+              >
+                <RouterLink
+                  :to="row.to"
+                  :class="rowLink"
+                >
+                  <span class="text-teks">{{ row.label }}</span>
+                  <span
+                    data-angka
+                    class="tabular-nums"
+                    :class="numberClass(row)"
+                  >{{ row.display ?? formatNumber(row.value) }}</span>
+                </RouterLink>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="m-divisi"
+        :class="card"
+      >
+        <div :class="cardHead">
+          <h2
+            id="m-divisi"
+            class="text-lg font-semibold text-teks"
+          >
+            Per divisi dan workshop
+          </h2>
+          <p class="text-sm text-teks-lembut">
+            Peserta menurut penempatan sekarang. Kursi tersisa dari kuota Dibuka; pelamar yang masih Pengajuan Masuk atau Interview.
+          </p>
+        </div>
+        <p
+          v-if="!unitRows.length"
+          class="border-t border-garis px-4 py-6 text-sm text-teks-lembut md:px-6"
+        >
+          Belum ada peserta, kuota dibuka, atau pelamar yang tercatat di divisi mana pun.
+        </p>
+        <template v-else>
+          <div class="hidden border-t border-garis md:block">
             <table class="w-full text-left text-sm">
               <thead class="bg-permukaan-2 text-teks-lembut">
                 <tr>
                   <th
                     scope="col"
-                    class="w-12 px-3 py-2 text-right font-medium"
+                    class="px-6 py-2 font-medium"
                   >
-                    No
+                    Divisi dan workshop
                   </th>
                   <th
+                    v-for="c in columns"
+                    :key="c.key"
                     scope="col"
-                    class="px-3 py-2 font-medium md:pl-6"
+                    class="px-3 py-2 text-right font-medium last:pr-6"
                   >
-                    Kebutuhan
-                  </th>
-                  <th
-                    scope="col"
-                    class="px-3 py-2 text-right font-medium"
-                  >
-                    Kuota
-                  </th>
-                  <th
-                    scope="col"
-                    class="px-3 py-2 text-right font-medium"
-                  >
-                    Terisi
-                  </th>
-                  <th
-                    scope="col"
-                    class="px-3 py-2 text-right font-medium"
-                  >
-                    Sisa
-                  </th>
-                  <th
-                    scope="col"
-                    class="px-3 py-2 font-medium md:pr-6"
-                  >
-                    Batas pendaftaran
+                    {{ c.label }}
                   </th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-garis">
                 <tr
-                  v-for="(r, i) in s.kuota.items"
-                  :key="r.id"
-                  class="hover:bg-permukaan-2"
+                  v-for="r in unitRows"
+                  :key="r.key"
                 >
-                  <td class="px-3 py-2 text-right tabular-nums text-teks-lembut">
-                    {{ i + 1 }}
-                  </td>
-                  <td class="px-3 py-1 md:pl-6">
+                  <td class="py-1 pr-3 pl-6">
                     <RouterLink
-                      :to="{ name: 'kebutuhan-detail', params: { id: r.id } }"
-                      class="group flex min-h-11 flex-col justify-center"
+                      :to="r.to"
+                      class="inline-flex min-h-11 flex-col justify-center text-tautan hover:underline"
                     >
-                      <span class="font-medium text-tautan underline-offset-2 group-hover:underline">{{ placement(r) }}</span>
-                      <span
-                        v-if="r.nomor"
-                        class="font-mono text-xs text-teks-lembut"
-                      >{{ r.nomor }}</span>
+                      <span class="font-semibold">{{ r.name }}</span>
+                      <span class="text-sm font-normal text-teks-lembut">{{ r.sub }}</span>
                     </RouterLink>
                   </td>
-                  <td class="px-3 py-2 text-right tabular-nums text-teks">
-                    {{ r.jumlah }}
-                  </td>
-                  <td class="px-3 py-2 text-right tabular-nums text-teks">
-                    {{ r.terisi }}
-                  </td>
-                  <td class="px-3 py-2 text-right tabular-nums text-teks">
-                    {{ Math.max(0, r.jumlah - r.terisi) }}
-                  </td>
-                  <td class="whitespace-nowrap px-3 py-2 tabular-nums text-teks md:pr-6">
-                    {{ formatDate(r.batasPendaftaran) }}
+                  <td
+                    v-for="v in r.values"
+                    :key="v.key"
+                    class="px-3 py-1 text-right tabular-nums last:pr-6"
+                    :class="v.value ? 'font-semibold text-teks' : 'text-teks-samar'"
+                  >
+                    {{ formatNumber(v.value) }}
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <div
-            v-if="s.kuota.pengajuan > s.kuota.items.length"
-            class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-garis px-4 py-3 text-sm text-teks-lembut md:px-6"
+          <ul
+            data-divisi-hp
+            class="divide-y divide-garis border-t border-garis md:hidden"
           >
-            <span>Menampilkan {{ s.kuota.items.length }} kebutuhan dengan batas pendaftaran terdekat.</span>
-            <RouterLink
-              :to="{ name: 'kebutuhan', query: { status: 'dibuka' } }"
-              :class="buttonClasses('text', { compact: true })"
+            <li
+              v-for="r in unitRows"
+              :key="r.key"
+              class="px-4 py-4"
             >
-              Lihat semua kebutuhan dibuka
-            </RouterLink>
+              <RouterLink
+                :to="r.to"
+                class="flex flex-col text-base text-tautan"
+              >
+                <span class="font-semibold">{{ r.name }}</span>
+                <span class="text-sm font-normal text-teks-lembut">{{ r.sub }}</span>
+              </RouterLink>
+              <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                <div
+                  v-for="v in r.values"
+                  :key="v.key"
+                  class="flex items-baseline justify-between gap-2"
+                >
+                  <dt class="text-teks-lembut">
+                    {{ v.label }}
+                  </dt>
+                  <dd
+                    class="tabular-nums"
+                    :class="v.value ? 'font-semibold text-teks' : 'text-teks-samar'"
+                  >
+                    {{ formatNumber(v.value) }}
+                  </dd>
+                </div>
+              </dl>
+            </li>
+          </ul>
+          <div
+            v-if="unitHidden"
+            class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-garis px-4 py-3 md:px-6"
+          >
+            <span
+              v-if="!showAllUnits"
+              class="text-sm tabular-nums text-teks-samar"
+            >{{ UNIT_LIMIT }} dari {{ formatNumber(allUnitRows.length) }} divisi dan workshop ditampilkan, peserta aktif terbanyak.</span>
+            <button
+              type="button"
+              :class="['ml-auto', buttonClasses('text', { compact: true })]"
+              @click="showAllUnits = !showAllUnits"
+            >
+              {{ showAllUnits ? `Tampilkan ${UNIT_LIMIT} teratas` : 'Tampilkan semua' }}
+            </button>
           </div>
         </template>
       </section>
 
       <section
-        aria-labelledby="m-status"
-        class="rounded-lg border border-garis bg-permukaan"
+        aria-labelledby="m-kuota"
+        :class="[card, 'overflow-hidden']"
       >
-        <h2
-          id="m-status"
-          class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
-        >
-          Jumlah per status
-        </h2>
-        <div class="grid divide-y divide-garis md:grid-cols-3 md:divide-x md:divide-y-0">
-          <div
-            v-for="group in statusGroups"
-            :key="group.title"
-            class="flex flex-col py-2"
+        <div :class="cardHead">
+          <h2
+            id="m-kuota"
+            class="text-lg font-semibold text-teks"
           >
-            <h3 class="px-4 py-2 text-sm font-medium text-teks-lembut md:px-6">
-              {{ group.title }}
-            </h3>
-            <ul>
-              <li
-                v-for="row in group.rows"
-                :key="row.status"
-              >
-                <RouterLink
-                  :to="group.to(row.status)"
-                  class="flex min-h-11 items-center justify-between gap-3 px-4 hover:bg-permukaan-2 md:px-6"
-                >
-                  <StatusChip :value="row.status" />
-                  <span
-                    class="tabular-nums"
-                    :class="row.total ? 'font-semibold text-teks' : 'text-teks-lembut'"
-                  >{{ formatNumber(row.total) }}</span>
-                </RouterLink>
-              </li>
-            </ul>
-          </div>
+            Kuota dibuka
+          </h2>
+          <p class="text-sm tabular-nums text-teks-lembut">
+            {{ formatNumber(s.kuota.pengajuan) }} kuota, {{ formatNumber(s.kuota.jumlah) }} kursi: {{ formatNumber(s.kuota.terisi) }} terisi, {{ formatNumber(s.kuota.sisa) }} sisa.
+          </p>
+        </div>
+        <p
+          v-if="!s.kuota.items.length"
+          class="border-t border-garis px-4 py-6 text-sm text-teks-lembut md:px-6"
+        >
+          Tidak ada kebutuhan berstatus Dibuka. Kuota baru muncul di sini setelah HRD membuka kebutuhan yang disetujui.
+        </p>
+        <ul
+          v-else
+          class="divide-y divide-garis border-t border-garis"
+        >
+          <li
+            v-for="(r, i) in s.kuota.items"
+            :key="r.id"
+          >
+            <RouterLink
+              :to="{ name: 'kebutuhan-detail', params: { id: r.id } }"
+              class="relative grid gap-2 py-4 pr-4 pl-12 hover:bg-permukaan-2 md:grid-cols-[minmax(0,1fr)_15rem_13rem] md:items-center md:gap-6 md:pr-6 md:pl-16"
+            >
+              <span
+                class="absolute left-4 top-4 text-sm tabular-nums text-teks-samar md:left-6"
+                aria-hidden="true"
+              >{{ i + 1 }}</span>
+              <span class="flex min-w-0 flex-col gap-0.5">
+                <span class="text-base font-semibold text-tautan">{{ placement(r) }}</span>
+                <span
+                  v-if="r.nomor"
+                  class="font-mono text-sm text-teks-lembut"
+                >{{ r.nomor }}</span>
+              </span>
+              <span class="flex flex-col gap-1.5">
+                <SeatMeter
+                  :jumlah="r.jumlah"
+                  :sisa="Math.max(0, r.jumlah - r.terisi)"
+                />
+                <span class="text-sm tabular-nums text-teks-lembut">{{ r.terisi }} dari {{ r.jumlah }} terisi</span>
+              </span>
+              <span class="text-sm tabular-nums text-teks-lembut">
+                Batas {{ formatDate(r.batasPendaftaran) }},
+                <span
+                  data-batas
+                  :class="batasDays(r.batasPendaftaran) <= 7 ? 'font-semibold text-warn' : ''"
+                >{{ batasText(batasDays(r.batasPendaftaran)) }}</span>
+              </span>
+            </RouterLink>
+          </li>
+        </ul>
+        <div
+          v-if="s.kuota.pengajuan > s.kuota.items.length"
+          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-garis px-4 py-3 md:px-6"
+        >
+          <span class="text-sm tabular-nums text-teks-samar">{{ s.kuota.items.length }} dari {{ formatNumber(s.kuota.pengajuan) }} ditampilkan, batas pendaftaran terdekat.</span>
+          <RouterLink
+            :to="{ name: 'kebutuhan', query: { status: 'dibuka' } }"
+            :class="['ml-auto', buttonClasses('text', { compact: true })]"
+          >
+            Lihat semua kebutuhan dibuka
+          </RouterLink>
         </div>
       </section>
-
-      <div class="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
-        <div class="flex flex-col gap-4 lg:gap-6">
-          <section
-            aria-labelledby="m-selesai"
-            class="rounded-lg border border-garis bg-permukaan"
-          >
-            <h2
-              id="m-selesai"
-              class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
-            >
-              Selesai dalam {{ s.akanSelesai.hari }} hari
-              <span
-                v-if="s.akanSelesai.total"
-                class="font-normal tabular-nums text-teks-lembut"
-              >({{ formatNumber(s.akanSelesai.total) }})</span>
-            </h2>
-            <StateMessage
-              v-if="!s.akanSelesai.items.length"
-              kind="empty"
-              :message="`Tidak ada peserta Siap Mulai atau Aktif yang selesai dalam ${s.akanSelesai.hari} hari ke depan.`"
-            />
-            <ul
-              v-else
-              class="divide-y divide-garis"
-            >
-              <li
-                v-for="p in s.akanSelesai.items"
-                :key="p.id"
-              >
-                <RouterLink
-                  :to="{ name: 'peserta-detail', params: { id: p.id } }"
-                  class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
-                >
-                  <span class="text-sm font-medium text-tautan">{{ p.nama }}, {{ placement(p) }}</span>
-                  <span class="text-sm tabular-nums text-teks-lembut">{{ formatDate(p.tanggalSelesai) }}, {{ daysLeft(p.sisaHari) }}</span>
-                </RouterLink>
-              </li>
-            </ul>
-            <p
-              v-if="s.akanSelesai.total > s.akanSelesai.items.length"
-              class="border-t border-garis px-4 py-3 text-sm text-teks-lembut md:px-6"
-            >
-              Menampilkan {{ s.akanSelesai.items.length }} yang paling dekat. Daftar lengkap ada di
-              <RouterLink
-                :to="{ name: 'peserta', query: { status: 'aktif', urut: 'tanggalSelesai' } }"
-                class="text-tautan underline underline-offset-2"
-              >
-                PKL Berjalan
-              </RouterLink>, urut tanggal selesai.
-            </p>
-          </section>
-          <section
-            aria-labelledby="m-mou"
-            class="rounded-lg border border-garis bg-permukaan"
-          >
-            <h2
-              id="m-mou"
-              class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
-            >
-              MOU berakhir dalam {{ s.mou.hari }} hari
-              <span
-                v-if="s.mou.total"
-                class="font-normal tabular-nums text-teks-lembut"
-              >({{ formatNumber(s.mou.total) }})</span>
-            </h2>
-            <StateMessage
-              v-if="!s.mou.items.length"
-              kind="empty"
-              :message="`Tidak ada MOU aktif yang berakhir dalam ${s.mou.hari} hari ke depan.`"
-            />
-            <ul
-              v-else
-              class="divide-y divide-garis"
-            >
-              <li
-                v-for="m in s.mou.items"
-                :key="m.id"
-              >
-                <RouterLink
-                  :to="{ name: 'sekolah-detail', params: { id: m.school.id } }"
-                  class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
-                >
-                  <span class="text-sm font-medium text-tautan">{{ m.school.name }}</span>
-                  <span
-                    class="text-sm tabular-nums"
-                    :class="m.sisaHari <= 30 ? 'font-medium text-warn' : 'text-teks-lembut'"
-                  >Berakhir {{ formatDate(m.tanggalBerakhir) }}, {{ daysLeft(m.sisaHari) }}</span>
-                </RouterLink>
-              </li>
-            </ul>
-          </section>
-          <!-- Peserta boleh diterima tanpa MOU (keputusan klien 2026-11-11); daftar ini menagih MOU yang belum ada. -->
-          <section
-            aria-labelledby="m-tanpa-mou"
-            class="rounded-lg border border-garis bg-permukaan"
-          >
-            <h2
-              id="m-tanpa-mou"
-              class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
-            >
-              Peserta tanpa MOU instansi
-              <span
-                v-if="s.tanpaMou.total"
-                class="font-normal tabular-nums text-teks-lembut"
-              >({{ formatNumber(s.tanpaMou.total) }} instansi)</span>
-            </h2>
-            <StateMessage
-              v-if="!s.tanpaMou.items.length"
-              kind="empty"
-              message="Semua peserta yang sedang berjalan berasal dari instansi dengan MOU aktif."
-            />
-            <ul
-              v-else
-              class="divide-y divide-garis"
-            >
-              <li
-                v-for="row in s.tanpaMou.items"
-                :key="row.school.id"
-              >
-                <RouterLink
-                  :to="{ name: 'sekolah-detail', params: { id: row.school.id } }"
-                  class="flex flex-col gap-0.5 px-4 py-3 hover:bg-permukaan-2 md:flex-row md:items-center md:justify-between md:px-6"
-                >
-                  <span class="text-sm font-medium text-tautan">{{ row.school.name }}</span>
-                  <span class="text-sm tabular-nums font-medium text-warn">{{ formatNumber(row.peserta) }} peserta berjalan</span>
-                </RouterLink>
-              </li>
-            </ul>
-            <p
-              v-if="s.tanpaMou.total > s.tanpaMou.items.length"
-              class="border-t border-garis px-4 py-3 text-sm text-teks-lembut md:px-6"
-            >
-              Menampilkan {{ s.tanpaMou.items.length }} instansi dengan peserta terbanyak. Semua instansi tanpa MOU aktif ada di
-              <RouterLink
-                :to="{ name: 'sekolah', query: { mou: 'tidak_aktif' } }"
-                class="text-tautan underline underline-offset-2"
-              >Sekolah dan MOU</RouterLink>.
-            </p>
-          </section>
-        </div>
-        <div class="flex flex-col gap-4 lg:gap-6">
-          <section
-            aria-labelledby="m-dokumen"
-            class="rounded-lg border border-garis bg-permukaan"
-          >
-            <h2
-              id="m-dokumen"
-              class="border-b border-garis px-4 py-3 text-lg font-semibold md:px-6"
-            >
-              Kelengkapan dokumen peserta
-            </h2>
-            <ul class="divide-y divide-garis">
-              <li
-                v-for="row in documentRows"
-                :key="row.label"
-              >
-                <RouterLink
-                  :to="row.to"
-                  class="flex min-h-11 items-center justify-between gap-3 px-4 py-2 hover:bg-permukaan-2 md:px-6"
-                >
-                  <span class="text-sm text-teks">{{ row.label }}</span>
-                  <span
-                    class="tabular-nums"
-                    :class="row.value ? 'font-semibold text-teks' : 'text-teks-lembut'"
-                  >{{ formatNumber(row.value) }}</span>
-                </RouterLink>
-              </li>
-            </ul>
-          </section>
-          <section
-            aria-labelledby="m-nilai"
-            class="rounded-lg border border-garis bg-permukaan"
-          >
-            <div class="flex flex-col gap-1 border-b border-garis px-4 py-3 md:px-6">
-              <h2
-                id="m-nilai"
-                class="text-lg font-semibold"
-              >
-                Penilaian dan sertifikat
-              </h2>
-              <p class="text-sm text-teks-lembut">
-                Peserta yang selesai dalam 14 hari atau sudah selesai.
-              </p>
-            </div>
-            <ul class="divide-y divide-garis">
-              <li
-                v-for="row in evaluationRows"
-                :key="row.label"
-              >
-                <RouterLink
-                  :to="row.to"
-                  class="flex min-h-11 items-center justify-between gap-3 px-4 py-2 hover:bg-permukaan-2 md:px-6"
-                >
-                  <span class="text-sm text-teks">{{ row.label }}</span>
-                  <span
-                    class="tabular-nums"
-                    :class="row.value ? 'font-semibold text-teks' : 'text-teks-lembut'"
-                  >{{ formatNumber(row.value) }}</span>
-                </RouterLink>
-              </li>
-            </ul>
-          </section>
-          <section
-            aria-labelledby="m-notif"
-            class="rounded-lg border border-garis bg-permukaan"
-          >
-            <div class="flex flex-col gap-1 border-b border-garis px-4 py-3 md:px-6">
-              <h2
-                id="m-notif"
-                class="text-lg font-semibold"
-              >
-                Pesan keluar
-              </h2>
-              <p class="text-sm tabular-nums text-teks-lembut">
-                <strong :class="s.notifikasi.gagal ? 'font-semibold text-bahaya' : 'font-normal'">{{ formatNumber(s.notifikasi.gagal) }} gagal terkirim</strong>,
-                {{ formatNumber(s.notifikasi.tertunda) }} masih dalam antrean.
-              </p>
-            </div>
-            <StateMessage
-              v-if="!s.notifikasi.items.length"
-              kind="empty"
-              message="Tidak ada pesan keluar yang gagal. Email yang gagal setelah tiga kali percobaan akan muncul di sini."
-            />
-            <template v-else>
-              <ul class="divide-y divide-garis">
-                <li
-                  v-for="n in s.notifikasi.items"
-                  :key="n.id"
-                  class="flex flex-col gap-0.5 px-4 py-3 md:px-6"
-                >
-                  <span class="text-sm font-medium text-teks">{{ n.subject }}</span>
-                  <span class="break-all text-sm text-teks-lembut">{{ n.recipient }}, {{ formatDateTime(n.updatedAt) }}</span>
-                  <span
-                    v-if="n.lastError"
-                    class="text-sm text-bahaya"
-                  >{{ n.lastError }}</span>
-                </li>
-              </ul>
-              <p class="border-t border-garis px-4 py-3 md:px-6">
-                <RouterLink
-                  :to="{ name: 'pesan-keluar', query: { status: 'failed' } }"
-                  :class="buttonClasses('text', { compact: true })"
-                >
-                  Buka Pesan keluar untuk mengirim ulang
-                </RouterLink>
-              </p>
-            </template>
-          </section>
-        </div>
-      </div>
     </template>
   </div>
 </template>

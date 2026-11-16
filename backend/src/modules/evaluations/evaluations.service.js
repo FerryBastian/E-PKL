@@ -7,6 +7,7 @@ import { addDays, fromDateString, toDateString, today } from '../../utils/dates.
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { gradeOf, predicateOf } from '../../utils/predicate.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
+import { unitPicsWhere, unitWhere } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
 import { status as dbisStatus } from '../dbis/dbis.service.js';
@@ -77,10 +78,18 @@ const presentAspects = ({ workshops, ...dv }) => ({
 // Berbentuk AND supaya tidak menimpa `id` divisi yang diminta.
 const divisionScope = (user) => (user.role === 'divisi' ? { AND: [{ id: user.divisionId ?? -1 }] } : {});
 
+// PIC yang terikat workshop (keputusan pengguna 2026-11-14) hanya mengatur kompetensi workshopnya: workshop lain di
+// divisinya tidak tampil, dan kompetensi tingkat divisi, yang dipakai bersama semua workshop, tidak bisa diubahnya.
+const pinnedWorkshop = (user) => (user.role === 'divisi' ? user.workshopId ?? null : null);
+const limitToWorkshop = (division, user) => {
+  const pinned = pinnedWorkshop(user);
+  return pinned ? { ...division, workshops: division.workshops.filter((w) => w.id === pinned) } : division;
+};
+
 export async function aspectSettings(user) {
   const divisions = await prisma.division.findMany({ where: { isActive: true, ...divisionScope(user) }, select: aspectSelect, orderBy: { name: 'asc' } });
   return {
-    divisions: divisions.map(presentAspects),
+    divisions: divisions.map((dv) => limitToWorkshop(presentAspects(dv), user)),
     umum: await settings.get('evaluation_aspects'),
     kepribadian: await settings.get('evaluation_personality'),
   };
@@ -89,17 +98,19 @@ export async function aspectSettings(user) {
 export async function saveAspects(divisionId, body, user) {
   const current = await prisma.division.findFirst({ where: { id: divisionId, isActive: true, ...divisionScope(user) }, select: aspectSelect });
   if (!current) throw new AppError('Divisi tidak ditemukan.', 404, 'NOT_FOUND');
+  const pinned = pinnedWorkshop(user);
   const own = new Map(current.workshops.map((w) => [w.id, w]));
-  const stranger = body.workshops.findIndex((w) => !own.has(w.id));
-  if (stranger >= 0) throw invalid([{ field: `workshops.${stranger}.id`, message: 'Workshop ini bukan milik divisi tersebut.' }]);
+  const stranger = body.workshops.findIndex((w) => !own.has(w.id) || (pinned && w.id !== pinned));
+  if (stranger >= 0) throw invalid([{ field: `workshops.${stranger}.id`, message: pinned ? 'Workshop ini bukan workshop Anda.' : 'Workshop ini bukan milik divisi tersebut.' }]);
   const stored = (list) => (list.length ? list : Prisma.DbNull);
   await prisma.$transaction(async (tx) => {
-    await tx.division.update({ where: { id: divisionId }, data: { aspekPenilaian: stored(body.aspekPenilaian), kompetensiKeahlian: body.kompetensiKeahlian } });
+    // PIC workshop tidak menyentuh kompetensi tingkat divisi; isian divisi dari klien diabaikan.
+    if (!pinned) await tx.division.update({ where: { id: divisionId }, data: { aspekPenilaian: stored(body.aspekPenilaian), kompetensiKeahlian: body.kompetensiKeahlian } });
     for (const w of body.workshops) {
       await tx.workshop.update({ where: { id: w.id }, data: { aspekPenilaian: stored(w.aspekPenilaian), kompetensiKeahlian: w.kompetensiKeahlian } });
     }
     const snapshot = (dv, workshops) => ({
-      aspekPenilaian: asList(dv.aspekPenilaian), kompetensiKeahlian: dv.kompetensiKeahlian ?? null,
+      ...(pinned ? {} : { aspekPenilaian: asList(dv.aspekPenilaian), kompetensiKeahlian: dv.kompetensiKeahlian ?? null }),
       workshops: workshops.map((w) => ({ id: w.id, aspekPenilaian: asList(w.aspekPenilaian), kompetensiKeahlian: w.kompetensiKeahlian ?? null })),
     });
     await audit.log(tx, {
@@ -107,7 +118,7 @@ export async function saveAspects(divisionId, body, user) {
       oldValue: snapshot(current, body.workshops.map((w) => own.get(w.id))), newValue: snapshot(body, body.workshops), userId: user.id,
     });
   });
-  return presentAspects(await prisma.division.findFirst({ where: { id: divisionId }, select: aspectSelect }));
+  return limitToWorkshop(presentAspects(await prisma.division.findFirst({ where: { id: divisionId }, select: aspectSelect })), user);
 }
 
 async function window(date = today()) {
@@ -116,7 +127,7 @@ async function window(date = today()) {
 }
 // Peserta yang sudah boleh dinilai: Aktif dengan tanggal selesai dalam rentang pengingat, atau sudah Selesai.
 const eligibleWhere = (deadline) => ({ deletedAt: null, status: { in: ['aktif', 'selesai'] }, tanggalSelesai: { lte: fromDateString(deadline) } });
-const scope = (user) => (user.role === 'divisi' ? { divisionId: user.divisionId ?? -1 } : {});
+const scope = (user) => (user.role === 'divisi' ? unitWhere(user) : {});
 // Divisi hanya menerima data kerja (instruksi bagian 12 butir 5): email dan NISN/NIM tetap dipakai di dalam, misalnya
 // untuk email sertifikat, tetapi tidak dikirim ke Divisi (audit keamanan 2026-11-13).
 const forViewer = (item, user) => {
@@ -199,7 +210,8 @@ export async function get(participantId, user) {
   };
 }
 
-const pics = (divisionId, db) => db.user.findMany({ where: { role: 'divisi', divisionId, isActive: true }, select: { id: true, name: true, email: true } });
+// PIC yang diberi tahu tentang peserta: PIC workshop peserta itu dan PIC tingkat divisi, bukan PIC workshop lain.
+const pics = (divisionId, workshopId, db) => db.user.findMany({ where: unitPicsWhere(divisionId, workshopId), select: { id: true, name: true, email: true } });
 const channels = () => ['email', ...(dbisStatus().supportsNotifications ? ['dbis'] : [])];
 
 // Divisi mengisi atau memperbaiki nilai; aspek harus persis daftar yang berlaku untuk peserta (workshop, divisi, atau umum). Setelah sertifikat terbit, nilai terkunci.
@@ -241,7 +253,7 @@ export async function returnForFix(participantId, alasan, user) {
   await prisma.$transaction(async (tx) => {
     await tx.participantEvaluation.update({ where: { participantId }, data: { status: 'perlu_perbaikan', reviewNote: alasan } });
     await audit.log(tx, { entity: 'participants', entityId: participantId, action: 'penilaian_dikembalikan', reason: alasan, userId: user.id });
-    for (const pic of await pics(item.divisionId, tx)) {
+    for (const pic of await pics(item.divisionId, item.workshop?.id ?? null, tx)) {
       await notifications.enqueue(tx, {
         recipient: pic.email, template: 'nilai-perlu-perbaikan',
         data: { name: pic.name, peserta: item.nama, kode: item.kodePeserta, alasan, url: `${env.appBaseUrl}/penilaian/${participantId}` },
@@ -384,23 +396,25 @@ export async function sendEvaluationReminders(date = today()) {
       deletedAt: null, status: { in: ['aktif', 'selesai'] }, tanggalSelesai: { lte: fromDateString(deadline), gte: fromDateString(addDays(date, -30)) },
       OR: [{ evaluation: { is: null } }, { evaluation: { is: { status: 'perlu_perbaikan' } } }],
     },
-    select: { id: true, nama: true, kodePeserta: true, divisionId: true, tanggalSelesai: true, division: { select: { name: true } } },
+    select: { id: true, nama: true, kodePeserta: true, divisionId: true, workshopId: true, tanggalSelesai: true, division: { select: { name: true } } },
   });
-  const byDivision = new Map();
+  // Pengingat dikelompokkan per penempatan (divisi dan workshop), karena PIC workshop hanya diingatkan soal workshopnya.
+  const byUnit = new Map();
   for (const row of rows) {
     const end = toDateString(row.tanggalSelesai);
     const [type, when] = end < date ? ['penilaian_lewat', end] : ['penilaian', addDays(end, -days)];
-    if (!byDivision.has(row.divisionId)) byDivision.set(row.divisionId, []);
-    byDivision.get(row.divisionId).push({ ...row, end, type, when });
+    const key = `${row.divisionId}:${row.workshopId ?? ''}`;
+    if (!byUnit.has(key)) byUnit.set(key, { divisionId: row.divisionId, workshopId: row.workshopId, items: [] });
+    byUnit.get(key).items.push({ ...row, end, type, when });
   }
   let reminded = 0;
-  for (const [divisionId, items] of byDivision) {
+  for (const { divisionId, workshopId, items } of byUnit.values()) {
     await prisma.$transaction(async (tx) => {
       const due = [];
       for (const item of items) if (await reminders.claim(item.type, item.id, item.when, tx)) due.push(item);
       if (!due.length) return;
       const daftar = due.map((p) => `- ${p.nama} (${p.kodePeserta}), selesai ${longDate(p.end)}`).join('\n');
-      for (const pic of await pics(divisionId, tx)) {
+      for (const pic of await pics(divisionId, workshopId, tx)) {
         for (const channel of channels()) {
           await notifications.enqueue(tx, {
             channel, recipient: pic.email, template: 'pengingat-penilaian',

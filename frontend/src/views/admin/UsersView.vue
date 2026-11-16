@@ -515,13 +515,13 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
             v-slot="field"
             label="Workshop"
             optional
-            hint="Workshop tempat PIC bekerja. Form kebutuhan PKL terisi otomatis dengan workshop ini."
+            hint="Workshop tempat PIC bekerja. Satu divisi dan workshop hanya punya satu PIC aktif; PIC yang terikat workshop hanya melihat dan mengurus workshopnya. Tanpa workshop, PIC mengurus seluruh divisi (satu per divisi)."
             :error="errors.workshopId"
           >
             <SelectInput
               :id="field.id"
               v-model="form.workshopId"
-              :options="[{ value: null, label: 'Tidak terikat workshop' }, ...divisionWorkshops]"
+              :options="[{ value: null, label: 'Tidak terikat workshop (PIC tingkat divisi)' }, ...divisionWorkshops]"
               :invalid="field.invalid"
               :described-by="field.describedBy"
             />

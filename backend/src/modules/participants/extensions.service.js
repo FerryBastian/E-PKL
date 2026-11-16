@@ -3,6 +3,7 @@ import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { addDays, fromDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
+import { inUnit, unitPicsWhere, unitWhere } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
 import * as letters from '../letters/letters.service.js';
 import * as notifications from '../notifications/notifications.service.js';
@@ -17,13 +18,13 @@ const ELIGIBLE = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'];
 const invalid = (field, message) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', [{ field, message }]);
 async function getScoped(id, user, db = prisma) {
   const row = await extensions.findById(id, db);
-  if (!row || (user.role === 'divisi' && row.participant.divisionId !== user.divisionId)) throw new AppError('Pengajuan perpanjangan tidak ditemukan.', 404, 'NOT_FOUND');
+  if (!row || (user.role === 'divisi' && !inUnit(user, row.participant.divisionId, row.participant.workshopId))) throw new AppError('Pengajuan perpanjangan tidak ditemukan.', 404, 'NOT_FOUND');
   return row;
 }
 
 export async function list(query, user) {
   const where = {};
-  if (user.role === 'divisi') where.participant = { divisionId: user.divisionId };
+  if (user.role === 'divisi') where.participant = unitWhere(user);
   if (query.status) where.status = query.status;
   if (query.participantId) where.participantId = query.participantId;
   const [items, total] = await extensions.findMany(where, toPrismaPage(query));
@@ -35,7 +36,7 @@ const longDate = (value) => new Intl.DateTimeFormat('id-ID', { weekday: 'long', 
 
 export async function create({ participantId, alasan, tanggalSelesaiBaru }, user) {
   const participant = await repository.findById(participantId);
-  if (!participant || (user.role === 'divisi' && participant.divisionId !== user.divisionId)) throw new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND');
+  if (!participant || (user.role === 'divisi' && !inUnit(user, participant.divisionId, participant.workshopId))) throw new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND');
   if (!ELIGIBLE.includes(participant.status)) throw new AppError('Perpanjangan hanya untuk peserta yang belum selesai.', 409, 'INVALID_STATE');
   if (participant.tanggalSelesai < today()) throw new AppError('Perpanjangan harus diajukan sebelum tanggal selesai PKL.', 409, 'INVALID_STATE');
   if (tanggalSelesaiBaru <= participant.tanggalSelesai) throw invalid('tanggalSelesaiBaru', 'Tanggal selesai baru harus setelah tanggal selesai sekarang.');
@@ -50,12 +51,12 @@ export async function create({ participantId, alasan, tanggalSelesaiBaru }, user
       ...(byDivisi ? { divisiApprovedBy: user.id, divisiApprovedAt: new Date() } : {}),
     }, tx);
     await audit.log(tx, { entity: 'extension_requests', entityId: row.id, action: 'create', newValue: { participantId, tanggalSelesaiBaru }, reason: alasan, userId: user.id });
-    // Divisi yang diberi tahu: PIC kuota peserta; bila tidak ada (peserta hasil impor, atau PIC sudah nonaktif), semua akun
-    // Divisi aktif di divisi peserta.
+    // Divisi yang diberi tahu: PIC kuota peserta; bila tidak ada (peserta hasil impor, atau PIC sudah nonaktif), akun
+    // Divisi aktif yang mengurus penempatan peserta (PIC workshop itu dan PIC tingkat divisi).
     if (!byDivisi) {
       const pic = (await getScoped(row.id, user, tx)).participant.request?.pic;
       const recipients = pic?.isActive ? [pic] : await tx.user.findMany({
-        where: { role: 'divisi', isActive: true, divisionId: participant.divisionId }, select: { name: true, email: true },
+        where: unitPicsWhere(participant.divisionId, participant.workshopId), select: { name: true, email: true },
       });
       for (const r of recipients) {
         await notifications.enqueue(tx, {

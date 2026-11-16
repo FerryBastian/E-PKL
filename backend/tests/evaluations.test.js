@@ -124,10 +124,9 @@ describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
     await ctx.participant({ nama: 'Lewat', masuk: addDays(T, -200), selesai: addDays(T, -2), status: 'selesai' });
     expect(await sendEvaluationReminders()).toEqual({ reminded: 2 });
     expect(await sendEvaluationReminders()).toEqual({ reminded: 0 });
-    // Satu pesan per PIC divisi (dua akun Divisi di sini) per kanal, berisi kedua peserta.
+    // Satu pesan per PIC per kanal, berisi kedua peserta. Satu penempatan hanya punya satu PIC aktif (2026-11-14), jadi di sini satu.
     const mails = await prisma.notificationOutbox.findMany({ where: { subject: { contains: '2 peserta PKL di divisi Produksi' }, channel: 'email' } });
-    expect(mails.map((m) => m.recipient)).toContain('pic@uji.test');
-    expect(mails).toHaveLength(2);
+    expect(mails.map((m) => m.recipient)).toEqual(['pic@uji.test']);
     expect(mails[0].body).toContain('Segera');
     expect(mails[0].body).toContain('Lewat');
   });

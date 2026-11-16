@@ -34,6 +34,21 @@ export const findMany = async (where, page) => {
   return [rows.map(toRequest), total];
 };
 
+// Urutan prioritas daftar (permintaan pengguna 2026-11-14): kebutuhan yang masih berjalan di atas, yang sudah terpenuhi atau
+// ditolak di bawah, dan terbaru dulu di tiap status. Urutan enum di database tidak cocok dengan urutan ini, dan Prisma tidak
+// bisa mengurutkan menurut daftar sendiri, jadi id, status, dan waktu ubah semua yang cocok diurutkan di sini (hanya tiga
+// kolom kecil), lalu baris lengkap untuk satu halaman diambil. `reverse` membalik seluruh urutan.
+export const PRIORITY = ['dibuka', 'disetujui', 'diajukan', 'perlu_revisi', 'draft', 'terpenuhi', 'ditolak'];
+export const findManyByPriority = async (where, { page, limit }, reverse = false) => {
+  const rows = await prisma.placementRequest.findMany({ where, select: { id: true, status: true, updatedAt: true } });
+  const rank = new Map(PRIORITY.map((status, i) => [status, i]));
+  rows.sort((a, b) => rank.get(a.status) - rank.get(b.status) || b.updatedAt - a.updatedAt || b.id - a.id);
+  if (reverse) rows.reverse();
+  const ids = rows.slice((page - 1) * limit, page * limit).map((row) => row.id);
+  const found = new Map((await prisma.placementRequest.findMany({ where: { id: { in: ids } }, include })).map((row) => [row.id, row]));
+  return [ids.map((id) => toRequest(found.get(id))), rows.length];
+};
+
 export const findById = async (id, db = prisma) => toRequest(await db.placementRequest.findUnique({ where: { id }, include }));
 
 export const create = async ({ majorIds, ...data }, db) => toRequest(await db.placementRequest.create({

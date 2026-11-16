@@ -32,7 +32,7 @@ export const authenticate = asyncHandler(async (req, res, next) => {
   // Akun instansi yang belum disetujui bergabung tidak membawa schoolId, supaya data bersama instansi tertutup (src/utils/institution.js).
   const pending = user.role === 'pemohon' && user.schoolId && !user.schoolVerifiedAt;
   req.user = {
-    id: user.id, name: user.name, email: user.email, role: user.role, divisionId: user.divisionId, schoolId: pending ? null : user.schoolId,
+    id: user.id, name: user.name, email: user.email, role: user.role, divisionId: user.divisionId, workshopId: user.workshopId, schoolId: pending ? null : user.schoolId,
     pendingSchoolId: pending ? user.schoolId : null, companyId: company?.id ?? null,
   };
   req.company = company;

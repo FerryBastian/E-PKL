@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAspectSettings, saveAspectSettings } from '../../api/evaluations';
+import { useAuthStore } from '../../stores/auth';
 import AspectSettingsDialog from './AspectSettingsDialog.vue';
 
 vi.mock('../../api/evaluations');
@@ -16,8 +17,9 @@ const produksi = {
 };
 const marketing = { id: 4, name: 'Marketing', aspekPenilaian: [], kompetensiKeahlian: null, workshops: [] };
 
-async function openDialog(divisions, props = {}) {
+async function openDialog(divisions, props = {}, user = null) {
   setActivePinia(createPinia());
+  if (user) useAuthStore().user = user;
   getAspectSettings.mockResolvedValue({ divisions: structuredClone(divisions), umum: UMUM, kepribadian: ['Disiplin'] });
   const wrapper = mount(AspectSettingsDialog, { props: { open: false, ...props }, attachTo: document.body });
   await wrapper.setProps({ open: true });
@@ -145,5 +147,50 @@ describe('kompetensi penilaian: HRD memilih divisi', () => {
     expect(rowsOf(wrapper, 'kompetensi-divisi')).toEqual(['Membaca gambar teknik', 'Merakit rangka']);
     await submit(wrapper);
     expect(saveAspectSettings).toHaveBeenCalledWith(3, expect.objectContaining({ aspekPenilaian: ['Membaca gambar teknik', 'Merakit rangka'] }));
+  });
+});
+
+describe('kompetensi penilaian: PIC yang terikat workshop', () => {
+  // Server hanya mengirim workshop milik akun, jadi daftar workshop di sini sudah satu.
+  const picWorkshop = { id: 5, role: 'divisi', division: { id: 3, name: 'Produksi' }, workshop: { id: 7, name: 'WS Perakitan' } };
+  const ownOnly = { ...produksi, workshops: [produksi.workshops[0]] };
+
+  it('hanya mengatur workshopnya: judul memakai nama workshop, tanpa tab dan daftar divisi, dengan penjelasan', async () => {
+    const wrapper = await openDialog([ownOnly], {}, picWorkshop);
+    expect(wrapper.text()).toContain('Kompetensi penilaian WS Perakitan');
+    expect(wrapper.find('[role="tab"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Anda mengatur kompetensi WS Perakitan');
+    expect(wrapper.text()).toContain('Peserta WS Perakitan dinilai dengan kompetensi divisi:');
+    expect(rowsOf(wrapper, 'kompetensi-divisi')).toEqual([]);
+  });
+
+  it('menyimpan hanya workshopnya', async () => {
+    const wrapper = await openDialog([ownOnly], {}, picWorkshop);
+    await submit(wrapper);
+    expect(saveAspectSettings).toHaveBeenCalledWith(3, expect.objectContaining({ workshops: [{ id: 7, aspekPenilaian: [], kompetensiKeahlian: '' }] }));
+  });
+
+  it('melepas centang Sama dengan divisi lalu mengubah daftar workshop', async () => {
+    const wrapper = await openDialog([ownOnly], {}, picWorkshop);
+    const same = wrapper.find('input[type="checkbox"]');
+    same.element.checked = false;
+    await same.trigger('change');
+    await wrapper.find('#kompetensi-ws-7-1').setValue('Merakit rangka dengan jig');
+    await submit(wrapper);
+    expect(saveAspectSettings).toHaveBeenCalledWith(3, expect.objectContaining({
+      workshops: [{ id: 7, aspekPenilaian: ['Membaca gambar teknik', 'Merakit rangka dengan jig'], kompetensiKeahlian: '' }],
+    }));
+  });
+
+  it('workshop yang tidak aktif menampilkan peringatan dan tombol simpan nonaktif', async () => {
+    const wrapper = await openDialog([{ ...produksi, workshops: [] }], {}, picWorkshop);
+    expect(wrapper.text()).toContain('Workshop WS Perakitan tidak aktif');
+    expect(button(wrapper, 'Simpan kompetensi').attributes('disabled')).toBeDefined();
+  });
+
+  it('PIC tingkat divisi tetap melihat tab divisi dan semua workshopnya', async () => {
+    const wrapper = await openDialog([produksi], {}, { id: 6, role: 'divisi', division: { id: 3, name: 'Produksi' }, workshop: null });
+    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(['Divisi Produksi', 'WS Perakitan', 'WS Pengecatan']);
+    expect(wrapper.text()).not.toContain('Anda mengatur kompetensi');
   });
 });

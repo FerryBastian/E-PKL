@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import { cardTones } from '../lib/card-tones';
 import { formatNumber } from '../lib/format';
 import AppIcon from './AppIcon';
 import BaseButton from './BaseButton.vue';
@@ -11,7 +12,13 @@ import StateMessage from './StateMessage.vue';
 // Kepala kartu berwarna menurut makna antrean (warna.md bagian 3): warn = menunggu tindakan, info = sedang berjalan,
 // bahaya = gagal, netral = belum dimulai. Antrean kosong tidak ditampilkan sama sekali (beranda hanya berisi yang perlu
 // ditangani); `failed` dipancarkan bila gagal dimuat supaya beranda tidak menunggu selamanya.
+// Semua kartu satu bentuk (kepala, jumlah, baris dua tingkat, kaki) supaya rapi bersebelahan; `alert` hanya menambah
+// bingkai `bahaya` untuk kegagalan yang harus langsung terlihat.
 const props = defineProps({
+  alert: { type: Boolean, default: false },
+  // Batas baris yang ditampilkan (0 = semua yang dimuat). Untuk antrean yang jumlahnya bisa sangat besar, supaya
+  // satu kartu tidak mendorong keputusan lain keluar dari layar; sisanya lewat tautan ke daftar lengkap.
+  maxRows: { type: Number, default: 0 },
   title: { type: String, required: true },
   load: { type: Function, required: true },
   to: { type: Object, default: null },
@@ -37,13 +44,9 @@ async function run() {
 }
 onMounted(run);
 
-const TONES = {
-  warn: { head: 'bg-warn-latar', text: 'text-warn' },
-  info: { head: 'bg-info-latar', text: 'text-info' },
-  bahaya: { head: 'bg-bahaya-latar', text: 'text-bahaya' },
-  netral: { head: 'bg-permukaan-2', text: 'text-teks-lembut' },
-};
+const TONES = cardTones;
 const empty = computed(() => state.value.status === 'ready' && !state.value.items.length);
+const shown = computed(() => (props.maxRows ? state.value.items.slice(0, props.maxRows) : state.value.items));
 const look = computed(() => {
   if (state.value.status !== 'ready') return { head: 'bg-permukaan-2', text: 'text-teks-lembut' };
   return TONES[props.tone];
@@ -54,7 +57,8 @@ const look = computed(() => {
   <section
     v-if="!empty"
     :aria-label="title"
-    class="flex min-w-0 flex-col overflow-hidden rounded-lg border border-garis bg-permukaan"
+    class="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-permukaan"
+    :class="alert && state.status === 'ready' ? 'border-bahaya' : 'border-garis'"
   >
     <div
       class="flex items-center gap-3 px-4 py-4 md:gap-4 md:px-6"
@@ -104,7 +108,7 @@ const look = computed(() => {
     <template v-else>
       <ul class="divide-y divide-garis border-t border-garis">
         <li
-          v-for="item in state.items"
+          v-for="item in shown"
           :key="item.id"
         >
           <slot
@@ -115,13 +119,13 @@ const look = computed(() => {
       </ul>
       <!-- Kaki menempel di dasar kartu, sehingga dua kartu bersebelahan sama tinggi dan tautannya sejajar. -->
       <div
-        v-if="to || state.total > state.items.length"
+        v-if="to || state.total > shown.length"
         class="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-garis px-4 py-3 md:px-6"
       >
         <span
-          v-if="state.total > state.items.length"
+          v-if="state.total > shown.length"
           class="text-sm tabular-nums text-teks-samar"
-        >{{ state.items.length }} dari {{ formatNumber(state.total) }} ditampilkan</span>
+        >{{ shown.length }} dari {{ formatNumber(state.total) }} ditampilkan</span>
         <RouterLink
           v-if="to"
           :to="to"

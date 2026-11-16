@@ -58,9 +58,23 @@ export const findMany = async (where, page) => {
   ]);
   return [rows.map(toApplicant), total];
 };
-// Baris minimal untuk mengelompokkan pelamar per kuota; hanya status, kuota, dan waktu pengajuan.
+// Urutan prioritas pelamar (permintaan pengguna 2026-11-14): yang masih diproses di atas (Pengajuan Masuk, lalu Interview), yang
+// sudah diputuskan di bawah (Diterima, lalu Ditolak); di tiap status yang terlama diajukan dulu. Urutan enum di database tidak
+// cocok dan Prisma tidak bisa mengurutkan menurut daftar sendiri, jadi id, status, dan waktu pengajuan semua yang cocok
+// diurutkan di sini, lalu baris lengkap untuk satu halaman diambil. `reverse` membalik seluruh urutan.
+export const PRIORITY = ['pengajuan_masuk', 'interview', 'diterima', 'ditolak'];
+export const findManyByPriority = async (where, { page, limit }, reverse = false) => {
+  const rows = await prisma.applicationStudent.findMany({ where, select: { id: true, status: true, application: { select: { submittedAt: true } } } });
+  const rank = new Map(PRIORITY.map((status, i) => [status, i]));
+  rows.sort((a, b) => rank.get(a.status) - rank.get(b.status) || a.application.submittedAt - b.application.submittedAt || a.id - b.id);
+  if (reverse) rows.reverse();
+  const ids = rows.slice((page - 1) * limit, page * limit).map((row) => row.id);
+  const found = new Map((await prisma.applicationStudent.findMany({ where: { id: { in: ids } }, include: listInclude })).map((row) => [row.id, row]));
+  return [ids.map((id) => toApplicant(found.get(id))), rows.length];
+};
+// Baris minimal untuk mengelompokkan pelamar per kuota; hanya status, kuota (beserta statusnya), dan waktu pengajuan.
 export const findGroupRows = (where) => prisma.applicationStudent.findMany({
-  where, select: { status: true, application: { select: { requestId: true, submittedAt: true } } },
+  where, select: { status: true, application: { select: { requestId: true, submittedAt: true, request: { select: { status: true } } } } },
 });
 export const findRequests = async (ids) => (await prisma.placementRequest.findMany({ where: { id: { in: ids } }, select: requestSelect }))
   .map((r) => ({ ...r, periodeMulai: toDateString(r.periodeMulai), periodeSelesai: toDateString(r.periodeSelesai) }));
