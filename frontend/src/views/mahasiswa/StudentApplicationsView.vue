@@ -52,20 +52,24 @@ function trail(item) {
   if (!peserta) return { current: item.status, stopped: null };
   return { current: peserta === 'menunggu_data' ? 'diterima' : peserta, stopped: null };
 }
+// Siswa SMK/SMA yang mendaftar sendiri (2026-11-17) memakai istilah PKL dan sekolah; mahasiswa magang dan kampus.
+const isSiswa = (item) => item.kategori === 'siswa';
+const program = (item) => (isSiswa(item) ? 'PKL' : 'magang');
+const instansi = (item) => (isSiswa(item) ? 'sekolah' : 'kampus');
 function nextStep(item) {
-  if (item.status === 'ditolak') return 'Lamaran tidak dilanjutkan. Anda bisa melamar program PKL lain yang dibuka.';
+  if (item.status === 'ditolak') return `${isSiswa(item) ? 'Pendaftaran' : 'Lamaran'} tidak dilanjutkan. Anda bisa mendaftar ke program PKL lain yang dibuka.`;
   const peserta = item.peserta;
   if (!peserta) {
     return item.status === 'interview'
       ? 'Anda dijadwalkan interview. Hasilnya dikirim ke email Anda setelah interview.'
-      : 'Lamaran Anda sedang diperiksa HRD. Jika lolos pemeriksaan awal, undangan interview dikirim ke email Anda.';
+      : `${isSiswa(item) ? 'Pendaftaran' : 'Lamaran'} Anda sedang diperiksa HRD. Jika lolos pemeriksaan awal, undangan interview dikirim ke email Anda.`;
   }
   return {
     menunggu_data: 'Selamat, Anda diterima. Lengkapi data diri dan dokumen lewat tautan yang dikirim ke email Anda.',
     data_lengkap: 'Data Anda sudah lengkap. Tunggu undangan pembekalan dari HRD lewat email.',
-    siap_mulai: `Anda siap mulai magang pada ${formatDate(peserta.tanggalMasuk)}.`,
-    aktif: `Magang Anda sedang berjalan sampai ${formatDate(peserta.tanggalSelesai)}.`,
-    selesai: item.sertifikatTersedia ? 'Magang selesai. Sertifikat sudah bisa diunduh.' : 'Magang selesai. Sertifikat bisa diunduh di sini setelah diterbitkan HRD.',
+    siap_mulai: `Anda siap mulai ${program(item)} pada ${formatDate(peserta.tanggalMasuk)}.`,
+    aktif: `${isSiswa(item) ? 'PKL' : 'Magang'} Anda sedang berjalan sampai ${formatDate(peserta.tanggalSelesai)}.`,
+    selesai: `${isSiswa(item) ? 'PKL' : 'Magang'} selesai. ${item.sertifikatTersedia ? 'Sertifikat sudah bisa diunduh.' : 'Sertifikat bisa diunduh di sini setelah diterbitkan HRD.'}`,
   }[peserta.status] ?? '';
 }
 
@@ -126,7 +130,7 @@ async function download(item) {
     >
       <StateMessage
         :kind="page.state === 'error' ? 'error' : 'empty'"
-        :message="page.state === 'error' ? 'Lamaran tidak dapat dimuat. Periksa koneksi lalu coba lagi.' : 'Belum ada lamaran. Pilih program PKL yang terbuka untuk mahasiswa lalu tekan Lamar magang.'"
+        :message="page.state === 'error' ? 'Lamaran tidak dapat dimuat. Periksa koneksi lalu coba lagi.' : (auth.user?.kategoriPelamar === 'siswa' ? 'Belum ada pendaftaran. Pilih program PKL yang terbuka untuk siswa SMK/SMA lalu tekan Daftar PKL.' : 'Belum ada lamaran. Pilih program PKL yang terbuka untuk mahasiswa lalu tekan Lamar magang.')"
       >
         <BaseButton
           v-if="page.state === 'error'"
@@ -184,12 +188,14 @@ async function download(item) {
         </div>
 
         <dl class="grid gap-x-6 gap-y-2 text-base sm:grid-cols-[11rem_1fr]">
+          <template v-if="!isSiswa(item)">
+            <dt class="text-sm text-teks-lembut sm:pt-0.5">
+              Jenis magang
+            </dt>
+            <dd>{{ internshipTypeLabels[item.jenisMagang] ?? '–' }}</dd>
+          </template>
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            Jenis magang
-          </dt>
-          <dd>{{ internshipTypeLabels[item.jenisMagang] ?? '–' }}</dd>
-          <dt class="text-sm text-teks-lembut sm:pt-0.5">
-            {{ item.peserta ? 'Periode magang' : 'Periode yang diminta' }}
+            {{ item.peserta || isSiswa(item) ? `Periode ${program(item)}` : 'Periode yang diminta' }}
           </dt>
           <dd class="tabular-nums">
             {{ item.peserta ? formatPeriod(item.peserta.tanggalMasuk, item.peserta.tanggalSelesai) : formatPeriod(item.periodeDiinginkan?.mulai, item.periodeDiinginkan?.selesai) || '–' }}
@@ -230,10 +236,10 @@ async function download(item) {
           tone="warn"
         >
           <template v-if="item.peserta">
-            {{ item.kampus }} belum punya MOU aktif dengan {{ item.perusahaan }}. MOU wajib dilengkapi selama Anda magang. HRD menghubungi kampus Anda; sampaikan juga ke bagian kerja sama kampus.
+            {{ item.kampus }} belum punya MOU aktif dengan {{ item.perusahaan }}. MOU wajib dilengkapi selama Anda {{ program(item) }}. HRD menghubungi {{ instansi(item) }} Anda; sampaikan juga ke bagian kerja sama {{ instansi(item) }}.
           </template>
           <template v-else>
-            {{ item.kampus }} belum punya MOU aktif dengan {{ item.perusahaan }}. Lamaran tetap diproses dan Anda bisa diterima, tetapi MOU wajib dilengkapi setelah Anda bergabung. HRD menghubungi kampus Anda; sampaikan juga ke bagian kerja sama kampus.
+            {{ item.kampus }} belum punya MOU aktif dengan {{ item.perusahaan }}. {{ isSiswa(item) ? 'Pendaftaran' : 'Lamaran' }} tetap diproses dan Anda bisa diterima, tetapi MOU wajib dilengkapi setelah Anda bergabung. HRD menghubungi {{ instansi(item) }} Anda; sampaikan juga ke bagian kerja sama {{ instansi(item) }}.
           </template>
         </InlineAlert>
 

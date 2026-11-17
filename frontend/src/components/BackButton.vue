@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import ArrowLeft from '@carbon/icons/es/arrow--left/20';
+import { backOverride } from '../lib/back-navigation';
 import { useAuthStore } from '../stores/auth';
 import AppIcon from './AppIcon';
 
@@ -28,6 +29,10 @@ const fallback = computed(() => {
 // history.state.back diisi vue-router. Mundur hanya bila halaman sebelumnya masih di area yang sama, supaya
 // pengguna yang sudah masuk tidak terlempar ke halaman masuk atau situs lain (mis. dari tautan email).
 function goBack() {
+  if (backOverride.value) {
+    backOverride.value();
+    return;
+  }
   const previous = window.history.state?.back;
   const target = typeof previous === 'string' ? router.resolve(previous) : null;
   if (target?.name && zone(target) === zone(route)) router.back();

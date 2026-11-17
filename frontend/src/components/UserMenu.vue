@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { useRouter } from 'vue-router';
 import ChevronDown from '@carbon/icons/es/chevron--down/16';
 import { roleLabels } from '../lib/status';
@@ -8,6 +8,12 @@ import AppIcon from './AppIcon';
 import BaseButton from './BaseButton.vue';
 
 const auth = useAuthStore();
+// Akun berperan mahasiswa bisa milik siswa SMK/SMA yang mendaftar sendiri (2026-11-17).
+const roleName = computed(() => {
+  if (auth.user?.role !== 'mahasiswa') return roleLabels[auth.user?.role];
+  // Sebelum profil pertama disimpan kategorinya belum tercatat.
+  return { siswa: 'Siswa', mahasiswa: 'Mahasiswa' }[auth.user.kategoriPelamar] ?? 'Pendaftar mandiri';
+});
 const router = useRouter();
 const open = ref(false);
 const root = ref(null);
@@ -61,7 +67,7 @@ async function logout() {
     >
       <span class="hidden flex-col leading-tight sm:flex">
         <span class="max-w-48 truncate font-medium text-teks">{{ auth.user.name }}</span>
-        <span class="text-xs text-teks-samar">{{ roleLabels[auth.user.role] }}</span>
+        <span class="text-xs text-teks-samar">{{ roleName }}</span>
       </span>
       <span class="font-medium text-teks sm:hidden">Akun</span>
       <AppIcon
@@ -82,7 +88,7 @@ async function logout() {
         {{ auth.user.email }}
       </p>
       <p class="mt-1 text-sm text-teks-lembut">
-        {{ roleLabels[auth.user.role] }}{{ auth.user.division ? `, ${auth.user.division.name}` : '' }}{{ auth.user.school ? `, ${auth.user.school.name}` : '' }}
+        {{ roleName }}{{ auth.user.division ? `, ${auth.user.division.name}` : '' }}{{ auth.user.school ? `, ${auth.user.school.name}` : '' }}
       </p>
 
       <div class="mt-4 border-t border-garis pt-4">

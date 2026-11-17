@@ -122,7 +122,7 @@ export function endingLabel(status, berakhir) {
   return 'Dikembalikan ke instansi';
 }
 export const nurturingResultLabels = { pembinaan: 'Pembinaan', sp1: 'SP 1', sp2: 'SP 2', sp3: 'SP 3', dikembalikan: 'Dikembalikan ke instansi' };
-export const sourceLabels = { sekolah: 'Diajukan instansi', siswa: 'Mahasiswa mendaftar sendiri' };
+export const sourceLabels = { sekolah: 'Diajukan instansi', siswa: 'Mendaftar sendiri' };
 
 export const requestTypeLabels = { rutin: 'Rutin', tambahan: 'Tambahan' };
 // Sasaran kuota (2026-11-11).
@@ -144,4 +144,6 @@ export const ownerLabels = { sendiri: 'Rekening sendiri', orang_tua: 'Rekening o
 export const roleLabels = { admin: 'Admin', hrd: 'HRD', divisi: 'Divisi', pemohon: 'Instansi', mahasiswa: 'Mahasiswa' };
 // Lamaran mahasiswa yang melamar sendiri (2026-11-11).
 export const levelLabels = { d3: 'D3', d4: 'D4', s1: 'S1', s2: 'S2' };
+// Kelas siswa SMK/SMA yang mendaftar sendiri (2026-11-17); SMK empat tahun punya kelas XIII.
+export const gradeLabels = { 10: 'X', 11: 'XI', 12: 'XII', 13: 'XIII' };
 export const internshipTypeLabels = { wajib_kurikulum: 'Magang wajib kurikulum', mbkm: 'MBKM', mandiri: 'Magang mandiri' };

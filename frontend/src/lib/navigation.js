@@ -7,13 +7,13 @@ import CalendarHeatMap from '@carbon/icons/es/calendar--heat-map/20';
 import Dashboard from '@carbon/icons/es/dashboard/20';
 import RecentlyViewed from '@carbon/icons/es/recently-viewed/20';
 import DocumentTasks from '@carbon/icons/es/document--tasks/20';
+import Building from '@carbon/icons/es/building/20';
 import Education from '@carbon/icons/es/education/20';
 import DocumentPdf from '@carbon/icons/es/document--pdf/20';
 import Events from '@carbon/icons/es/events/20';
 import Calendar from '@carbon/icons/es/calendar/20';
 import Home from '@carbon/icons/es/home/20';
 import Identification from '@carbon/icons/es/identification/20';
-import TaskApproved from '@carbon/icons/es/task--approved/20';
 import ListChecked from '@carbon/icons/es/list--checked/20';
 import Email from '@carbon/icons/es/email/20';
 import Group from '@carbon/icons/es/group/20';
@@ -25,6 +25,7 @@ import UserMultiple from '@carbon/icons/es/user--multiple/20';
 import Table from '@carbon/icons/es/table/20';
 import DocumentAdd from '@carbon/icons/es/document--add/20';
 import Search from '@carbon/icons/es/search/20';
+import User from '@carbon/icons/es/user/20';
 import UserProfile from '@carbon/icons/es/user--profile/20';
 
 // Menu sidebar per peran. Fitur yang belum dibangun tidak didaftarkan di sini (DESIGN.md bagian 5).
@@ -43,7 +44,9 @@ export const menuItems = [
   { to: { name: 'lowongan-siswa' }, label: 'Cari program PKL', icon: Search, roles: ['mahasiswa'], hidden: (user) => Boolean(user?.pklBerjalan || user?.pklDikembalikan) },
   { to: { name: 'profil-mahasiswa' }, label: 'Profil', icon: UserProfile, roles: ['mahasiswa'] },
   { group: 'Rekrutmen', to: { name: 'kebutuhan' }, label: 'Kebutuhan PKL', icon: ListChecked, roles: ['admin', 'hrd', 'divisi'] },
-  { group: 'Rekrutmen', to: { name: 'seleksi' }, label: 'Seleksi pelamar', icon: TaskApproved, roles: ['admin', 'hrd'] },
+  // Seleksi pelamar dipisah menurut asal pendaftaran (permintaan pengguna 2026-11-17).
+  { group: 'Rekrutmen', to: { name: 'seleksi' }, label: 'Pendaftaran instansi', icon: Building, roles: ['admin', 'hrd'] },
+  { group: 'Rekrutmen', to: { name: 'seleksi-mandiri' }, label: 'Pendaftaran mandiri', icon: User, roles: ['admin', 'hrd'] },
   // Master Data dibagi dua seperti sheet klien (2026-11-10): PKL Berjalan dan Data Diri PKL.
   { group: 'Peserta', to: { name: 'peserta' }, label: 'PKL Berjalan', icon: Table, roles: ['admin', 'hrd'] },
   { group: 'Peserta', to: { name: 'peserta-data-diri' }, label: 'Data Diri PKL', icon: Identification, roles: ['admin', 'hrd'] },
@@ -71,8 +74,8 @@ export const menuFor = (role, user) => menuItems.filter((item) => item.roles.inc
 
 // Bilah bawah di HP: paling banyak empat tujuan harian per peran dengan label pendek. Sisanya tetap di laci Menu.
 const TABS = {
-  admin: [['beranda', 'Beranda'], ['seleksi', 'Seleksi'], ['peserta', 'Peserta'], ['pesan-instansi', 'Pesan']],
-  hrd: [['beranda', 'Beranda'], ['seleksi', 'Seleksi'], ['peserta', 'Peserta'], ['pesan-instansi', 'Pesan']],
+  admin: [['beranda', 'Beranda'], ['seleksi', 'Pendaftar'], ['peserta', 'Peserta'], ['pesan-instansi', 'Pesan']],
+  hrd: [['beranda', 'Beranda'], ['seleksi', 'Pendaftar'], ['peserta', 'Peserta'], ['pesan-instansi', 'Pesan']],
   divisi: [['beranda', 'Beranda'], ['kebutuhan', 'Kebutuhan'], ['peserta-divisi', 'Peserta'], ['penilaian', 'Penilaian']],
   pemohon: [['pengajuan-saya', 'Pengajuan'], ['monitoring-siswa', 'Monitoring'], ['identitas-instansi', 'Instansi'], ['pesan-hrd', 'Chat']],
   mahasiswa: [['lamaran-saya', 'Lamaran'], ['lowongan-siswa', 'Lowongan'], ['profil-mahasiswa', 'Profil']],

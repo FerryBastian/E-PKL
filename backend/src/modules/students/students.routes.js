@@ -13,9 +13,11 @@ import * as service from './students.service.js';
 const router = Router();
 router.use(authenticate);
 // Akun Google baru (pemohon tanpa instansi) memilih menjadi mahasiswa; sesi lalu diperbarui lewat /auth/refresh.
-router.post('/akun', authorize('pemohon'), validate({ body: schema.accountTypeBody }), asyncHandler(async (req, res) => success(res, await service.becomeStudent(req.user), 'Akun Anda sekarang akun mahasiswa.')));
+router.post('/akun', authorize('pemohon'), validate({ body: schema.accountTypeBody }), asyncHandler(async (req, res) => success(res, await service.becomeStudent(req.user, req.body.jenis), req.body.jenis === 'siswa' ? 'Akun Anda sekarang akun siswa yang mendaftar sendiri.' : 'Akun Anda sekarang akun mahasiswa.')));
 
 router.use(authorize('mahasiswa'));
+// Salah pilih jenis akun: kembali menjadi akun tanpa instansi selama belum pernah mendaftar (2026-11-17).
+router.post('/akun/batal', asyncHandler(async (req, res) => success(res, await service.cancelStudentAccount(req.user), 'Pilihan jenis akun dibatalkan.')));
 router.get('/profil', asyncHandler(async (req, res) => success(res, await service.getProfile(req.user))));
 router.put('/profil', accountProfileLimiter, validate({ body: schema.profileBody }), asyncHandler(async (req, res) => success(res, await service.saveProfile(req.user, req.body), 'Profil disimpan.')));
 // Pencarian kampus memakai sumber data luar (sebagian berbayar), jadi dibatasi seperti endpoint publik.

@@ -4,6 +4,9 @@ import { menuFor } from './navigation';
 // Tombol Kembali mengikuti cara pengguna tiba, bukan halamannya: halaman menu yang dibuka dari sidebar tidak punya "belakang",
 // sedangkan halaman yang sama lewat tautan di halaman lain punya. Halaman detail selalu punya, karena tidak ada menunya.
 export const arrivedFromPage = ref(false);
+// Halaman boleh mengganti tindakan tombol Kembali untuk sementara (mis. form profil pertama membatalkan pilihan jenis
+// akun, 2026-11-17). Selama terisi, tombol selalu tampil. Halaman wajib mengosongkannya saat ditinggalkan.
+export const backOverride = ref(null);
 
 // Beranda tiap peran adalah titik awal, dan Lowongan dibuka adalah tab beranda instansi.
 const STARTING_PAGES = ['beranda', 'pengajuan-saya', 'lowongan-siswa'];

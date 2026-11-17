@@ -121,6 +121,18 @@
               "type": "string",
               "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
             }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sekolah",
+                "siswa"
+              ]
+            }
           }
         ],
         "security": [
@@ -680,6 +692,170 @@
             "schema": {
               "type": "string",
               "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sekolah",
+                "siswa"
+              ]
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin",
+          "hrd"
+        ]
+      }
+    },
+    "/api/v1/application-students/schools": {
+      "get": {
+        "tags": [
+          "application-students"
+        ],
+        "operationId": "getApplicationStudentsSchools",
+        "description": "Perlu login. Peran: admin, hrd.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "submittedAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pengajuan_masuk",
+                "interview",
+                "diterima",
+                "ditolak"
+              ]
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "divisionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "schoolId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "majorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "periode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sekolah",
+                "siswa"
+              ]
             }
           }
         ],
@@ -6501,7 +6677,10 @@
                 "properties": {
                   "jenis": {
                     "type": "string",
-                    "const": "mahasiswa"
+                    "enum": [
+                      "mahasiswa",
+                      "siswa"
+                    ]
                   }
                 },
                 "required": [
@@ -6535,6 +6714,37 @@
         },
         "x-roles": [
           "pemohon"
+        ]
+      }
+    },
+    "/api/v1/my/mahasiswa/akun/batal": {
+      "post": {
+        "tags": [
+          "my/mahasiswa"
+        ],
+        "operationId": "postMyMahasiswaAkunBatal",
+        "description": "Perlu login. Peran: mahasiswa.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "mahasiswa"
         ]
       }
     },
@@ -6740,11 +6950,7 @@
                   }
                 },
                 "required": [
-                  "requestId",
-                  "suratPengantarFileId",
-                  "jenisMagang",
-                  "periodeMulai",
-                  "periodeSelesai"
+                  "requestId"
                 ]
               }
             }
@@ -6867,181 +7073,322 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "nama": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 120
-                  },
-                  "nim": {
-                    "type": "string",
-                    "pattern": "^[0-9A-Za-z./-]{4,30}$"
-                  },
-                  "kampus": {
+                "oneOf": [
+                  {
                     "type": "object",
                     "properties": {
-                      "npsn": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "maxLength": 40,
-                            "pattern": "^\\d{8}$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "kampusId": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "maxLength": 40,
-                            "pattern": "^[\\w-]+$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "name": {
+                      "nama": {
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
+                        "minLength": 2,
+                        "maxLength": 120
                       },
-                      "type": {
+                      "majorId": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "phone": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 20,
+                        "pattern": "^[0-9+\\-\\s]+$"
+                      },
+                      "teleponInstansi": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 20,
+                        "pattern": "^[0-9+\\-\\s()]+$"
+                      },
+                      "kategori": {
+                        "default": "mahasiswa",
+                        "type": "string",
+                        "const": "mahasiswa"
+                      },
+                      "nim": {
+                        "type": "string",
+                        "pattern": "^[0-9A-Za-z./-]{4,30}$"
+                      },
+                      "kampus": {
+                        "type": "object",
+                        "properties": {
+                          "npsn": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 40,
+                                "pattern": "^\\d{8}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "kampusId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 40,
+                                "pattern": "^[\\w-]+$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "universitas",
+                              "politeknik",
+                              "lainnya"
+                            ]
+                          },
+                          "address": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "city": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120
+                          },
+                          "province": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type",
+                          "address",
+                          "city",
+                          "province"
+                        ]
+                      },
+                      "jenjang": {
                         "type": "string",
                         "enum": [
-                          "universitas",
-                          "politeknik",
-                          "lainnya"
+                          "d3",
+                          "d4",
+                          "s1",
+                          "s2"
                         ]
                       },
-                      "address": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 500
+                      "semester": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 14
                       },
-                      "city": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 120
+                      "ipk": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 4
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
-                      "province": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 120
+                      "cvFileId": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "ktmFileId": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "transkripFileId": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "portofolioUrl": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 300,
+                            "format": "uri"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "mahasiswaAktif": {
+                        "type": "boolean",
+                        "const": true
                       }
                     },
                     "required": [
-                      "name",
-                      "type",
-                      "address",
-                      "city",
-                      "province"
+                      "nama",
+                      "majorId",
+                      "phone",
+                      "teleponInstansi",
+                      "nim",
+                      "kampus",
+                      "jenjang",
+                      "semester",
+                      "ipk",
+                      "mahasiswaAktif"
                     ]
                   },
-                  "majorId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
-                  },
-                  "jenjang": {
-                    "type": "string",
-                    "enum": [
-                      "d3",
-                      "d4",
-                      "s1",
-                      "s2"
-                    ]
-                  },
-                  "semester": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 14
-                  },
-                  "ipk": {
-                    "anyOf": [
-                      {
-                        "type": "number",
-                        "minimum": 0,
-                        "maximum": 4
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "phone": {
-                    "type": "string",
-                    "minLength": 8,
-                    "maxLength": 20,
-                    "pattern": "^[0-9+\\-\\s]+$"
-                  },
-                  "cvFileId": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "ktmFileId": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "transkripFileId": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "portofolioUrl": {
-                    "anyOf": [
-                      {
+                  {
+                    "type": "object",
+                    "properties": {
+                      "nama": {
                         "type": "string",
-                        "maxLength": 300,
-                        "format": "uri"
+                        "minLength": 2,
+                        "maxLength": 120
                       },
-                      {
-                        "type": "null"
+                      "majorId": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "phone": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 20,
+                        "pattern": "^[0-9+\\-\\s]+$"
+                      },
+                      "teleponInstansi": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 20,
+                        "pattern": "^[0-9+\\-\\s()]+$"
+                      },
+                      "kategori": {
+                        "type": "string",
+                        "const": "siswa"
+                      },
+                      "nim": {
+                        "type": "string",
+                        "pattern": "^\\d{10}$"
+                      },
+                      "kampus": {
+                        "type": "object",
+                        "properties": {
+                          "npsn": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 40,
+                                "pattern": "^\\d{8}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "kampusId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 40,
+                                "pattern": "^[\\w-]+$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "smk",
+                              "sma",
+                              "lainnya"
+                            ]
+                          },
+                          "address": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "city": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120
+                          },
+                          "province": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "type",
+                          "address",
+                          "city",
+                          "province"
+                        ]
+                      },
+                      "kelas": {
+                        "type": "integer",
+                        "minimum": 10,
+                        "maximum": 13
+                      },
+                      "guruPembimbing": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 120
+                      },
+                      "siswaAktif": {
+                        "type": "boolean",
+                        "const": true
                       }
+                    },
+                    "required": [
+                      "nama",
+                      "majorId",
+                      "phone",
+                      "teleponInstansi",
+                      "kategori",
+                      "nim",
+                      "kampus",
+                      "kelas",
+                      "guruPembimbing",
+                      "siswaAktif"
                     ]
-                  },
-                  "mahasiswaAktif": {
-                    "type": "boolean",
-                    "const": true
                   }
-                },
-                "required": [
-                  "nama",
-                  "nim",
-                  "kampus",
-                  "majorId",
-                  "jenjang",
-                  "semester",
-                  "ipk",
-                  "phone",
-                  "mahasiswaAktif"
                 ]
               }
             }

@@ -331,6 +331,55 @@ describe('Master List per kuota', () => {
   });
 });
 
+// Pendaftaran instansi dan Pendaftaran mandiri dipisah (permintaan pengguna 2026-11-17).
+describe('Pendaftaran instansi dan mandiri', () => {
+  it('saringan asal memisahkan pelamar instansi dan mahasiswa mandiri; kelompok per instansi hanya memuat pengajuan instansi', async () => {
+    const ctx = await setup({ jumlah: 5, applicants: 2 });
+    const kampus = await createSchool({ name: 'Universitas Uji', type: 'universitas' });
+    const surat = async () => (await createFile('surat_pengajuan')).id;
+    // Instansi kedua yang semua pelamarnya sudah diputuskan, dan satu mahasiswa yang mendaftar sendiri dari kampus.
+    const smk2 = await createSchool({ name: 'SMK Kedua' });
+    await prisma.application.create({
+      data: {
+        noRegistrasi: `REG-${YEAR}-0002`, requestId: ctx.quota.id, schoolId: smk2.id, source: 'sekolah', contactName: 'Pak Guru', contactEmail: 'pak@smk2.test',
+        contactPhone: '0811', suratPengajuanFileId: await surat(), submittedAt: new Date(),
+        students: { create: [{ noRegistrasiPeserta: `REG-${YEAR}-0002-01`, nama: 'Siswa Dua', majorId: ctx.major.id, nisnNim: '0000000098', email: 'dua@uji.test', phone: '0812', status: 'ditolak' }] },
+      },
+    });
+    const cv = await createFile('cv');
+    const ktm = await createFile('ktm');
+    await prisma.application.create({
+      data: {
+        noRegistrasi: `REG-${YEAR}-0003`, requestId: ctx.quota.id, schoolId: kampus.id, source: 'siswa', contactName: 'Rina', contactEmail: 'rina@uji.test',
+        contactPhone: '0811', suratPengajuanFileId: await surat(),
+        students: {
+          create: [{
+            noRegistrasiPeserta: `REG-${YEAR}-0003-01`, nama: 'Rina Mandiri', majorId: ctx.major.id, nisnNim: '2201001', email: 'rina@uji.test', phone: '0812',
+            studentDetail: { create: { jenjang: 's1', semester: 6, cvFileId: cv.id, ktmFileId: ktm.id, jenisMagang: 'mandiri', periodeMulai: d(addDays(T, 30)), periodeSelesai: d(addDays(T, 120)) } },
+          }],
+        },
+      },
+    });
+    const get = (path, query = '') => api().get(`/api/v1/application-students${path}?${query}`).set(auth(ctx.hrd.token));
+
+    const mandiri = await get('', 'source=siswa');
+    expect(mandiri.body.data.map((a) => a.nama)).toEqual(['Rina Mandiri']);
+    expect(mandiri.body.data[0].studentDetail).toMatchObject({ jenjang: 's1', semester: 6, cv: { id: cv.id }, ktm: { id: ktm.id } });
+    expect(mandiri.body.meta.statusCounts).toEqual({ pengajuan_masuk: 1 });
+    expect((await get('', 'source=sekolah')).body.meta.total).toBe(3);
+
+    const groups = await get('/schools');
+    expect(groups.status).toBe(200);
+    // Kampus mahasiswa mandiri tidak ikut; instansi yang masih punya pelamar menunggu keputusan di atas.
+    expect(groups.body.data.map((g) => g.school.name)).toEqual(['SMK Bermou', 'SMK Kedua']);
+    expect(groups.body.data[0]).toMatchObject({ total: 2, pengajuan: 1, statusCounts: { pengajuan_masuk: 2 } });
+    expect(groups.body.meta).toMatchObject({ total: 2, statusCounts: { pengajuan_masuk: 2, ditolak: 1 } });
+    expect((await get('/schools', 'status=ditolak')).body.data.map((g) => g.school.name)).toEqual(['SMK Kedua']);
+    const { token } = await loginAs('divisi');
+    expect((await api().get('/api/v1/application-students/schools').set(auth(token))).status).toBe(403);
+  });
+});
+
 describe('aksi massal', () => {
   const bulk = (ctx, action, body) => api().post(`/api/v1/application-students/bulk/${action}`).set(auth(ctx.hrd.token)).send(body);
 

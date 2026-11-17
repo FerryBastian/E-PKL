@@ -8,33 +8,34 @@ import { buttonClasses } from '../../components/button-classes';
 import { useAuthStore } from '../../stores/auth';
 
 // Akun Google baru selalu dibuat sebagai akun instansi. Sebelum mengisi identitas instansi, pemiliknya memilih jalurnya
-// (2026-11-11): instansi mendaftarkan siswa atau mahasiswanya, sedangkan mahasiswa aktif boleh melamar sendiri.
-// Siswa SMK/SMA tetap didaftarkan sekolahnya, jadi tidak ada pilihan siswa.
+// (2026-11-11): instansi mendaftarkan siswa atau mahasiswanya, sedangkan mahasiswa aktif boleh melamar sendiri. Sejak
+// 2026-11-17 siswa SMK/SMA yang dibebaskan sekolahnya mencari tempat PKL sendiri juga boleh mendaftar sendiri.
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 const redirect = computed(() => (typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : {}));
-const saving = ref(false);
+const saving = ref('');
 const error = ref('');
 
-async function chooseStudent() {
-  saving.value = true;
+async function chooseStudent(jenis) {
+  saving.value = jenis;
   error.value = '';
   try {
-    await becomeStudent();
-    // Peran tersimpan di token sesi, jadi sesi diperbarui supaya peran mahasiswa langsung berlaku.
+    await becomeStudent(jenis);
+    // Peran tersimpan di token sesi, jadi sesi diperbarui supaya peran mahasiswa langsung berlaku. Kategori dibawa ke
+    // form profil, yang menyimpannya bersama isian lainnya.
     await auth.refreshSession();
-    router.replace({ name: 'profil-mahasiswa', query: redirect.value });
+    router.replace({ name: 'profil-mahasiswa', query: { ...redirect.value, jenis } });
   } catch (err) {
     error.value = err.message;
   } finally {
-    saving.value = false;
+    saving.value = '';
   }
 }
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-3xl flex-col gap-4 lg:gap-6">
+  <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 lg:gap-6">
     <p class="max-w-prose text-base text-teks-lembut">
       Pilih sekali di awal. Pilihan ini menentukan formulir yang Anda isi dan tidak bisa diganti sendiri setelah dipakai.
     </p>
@@ -44,7 +45,7 @@ async function chooseStudent() {
     >
       {{ error }}
     </InlineAlert>
-    <div class="grid gap-4 md:grid-cols-2">
+    <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       <section
         class="flex flex-col gap-3 rounded-lg border border-garis bg-permukaan p-5 md:p-6"
         aria-labelledby="jenis-instansi"
@@ -56,7 +57,7 @@ async function chooseStudent() {
           Sekolah atau kampus
         </h2>
         <p class="text-base text-teks-lembut">
-          Untuk guru, BKK, atau bagian kerja sama yang mendaftarkan siswa atau mahasiswanya sekaligus. Siswa SMK/SMA sederajat didaftarkan lewat jalur ini.
+          Untuk guru, BKK, atau bagian kerja sama yang mendaftarkan siswa atau mahasiswanya sekaligus.
         </p>
         <RouterLink
           :to="{ name: 'identitas-instansi', query: redirect }"
@@ -64,6 +65,29 @@ async function chooseStudent() {
         >
           Isi identitas instansi
         </RouterLink>
+      </section>
+      <section
+        class="flex flex-col gap-3 rounded-lg border border-garis bg-permukaan p-5 md:p-6"
+        aria-labelledby="jenis-siswa"
+      >
+        <h2
+          id="jenis-siswa"
+          class="text-lg font-semibold"
+        >
+          Siswa SMK/SMA
+        </h2>
+        <p class="text-base text-teks-lembut">
+          Untuk siswa yang mencari tempat PKL sendiri atas izin sekolah. Siapkan NISN, nama guru pembimbing, dan nomor telepon sekolah. Sekolah dikabari saat Anda diterima.
+        </p>
+        <BaseButton
+          class="mt-auto"
+          :loading="saving === 'siswa'"
+          :disabled="Boolean(saving) && saving !== 'siswa'"
+          loading-text="Menyimpan…"
+          @click="chooseStudent('siswa')"
+        >
+          Lanjut sebagai siswa
+        </BaseButton>
       </section>
       <section
         class="flex flex-col gap-3 rounded-lg border border-garis bg-permukaan p-5 md:p-6"
@@ -76,13 +100,14 @@ async function chooseStudent() {
           Mahasiswa
         </h2>
         <p class="text-base text-teks-lembut">
-          Untuk mahasiswa aktif yang melamar magang sendiri. Siapkan CV, KTM, dan surat pengantar dari kampus. MOU tetap diurus kampus Anda bersama HRD.
+          Untuk mahasiswa aktif yang melamar magang sendiri. Siapkan CV, KTM, surat pengantar, dan nomor telepon kampus. MOU tetap diurus kampus Anda bersama HRD.
         </p>
         <BaseButton
           class="mt-auto"
-          :loading="saving"
+          :loading="saving === 'mahasiswa'"
+          :disabled="Boolean(saving) && saving !== 'mahasiswa'"
           loading-text="Menyimpan…"
-          @click="chooseStudent"
+          @click="chooseStudent('mahasiswa')"
         >
           Lanjut sebagai mahasiswa
         </BaseButton>

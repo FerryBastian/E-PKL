@@ -45,7 +45,7 @@ describe('SidebarRail', () => {
     expect(panel(wrapper).exists()).toBe(false);
     await group(wrapper, 'Rekrutmen').trigger('click');
     expect(panel(wrapper).text()).toContain('Rekrutmen');
-    expect(panel(wrapper).findAll('a').map((a) => a.attributes('data-to'))).toEqual(['kebutuhan', 'seleksi']);
+    expect(panel(wrapper).findAll('a').map((a) => a.attributes('data-to'))).toEqual(['kebutuhan', 'seleksi', 'seleksi-mandiri']);
     expect(group(wrapper, 'Rekrutmen').attributes('aria-expanded')).toBe('true');
   });
 

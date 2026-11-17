@@ -9,6 +9,10 @@ export const groups = async (req, res) => {
   const { items, meta } = await service.groups(req.validatedQuery);
   successList(res, items, meta);
 };
+export const schoolGroups = async (req, res) => {
+  const { items, meta } = await service.schoolGroups(req.validatedQuery);
+  successList(res, items, meta);
+};
 const bulkMessage = (done, verb) => `${done.berhasil.length} pelamar ${verb}${done.gagal.length ? `, ${done.gagal.length} gagal` : ''}.`;
 export const bulkSchedule = async (req, res) => {
   const done = await service.bulkSchedule(req.body, req.user);

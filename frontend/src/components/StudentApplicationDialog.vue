@@ -12,13 +12,15 @@ import TextArea from './TextArea.vue';
 import TextInput from './TextInput.vue';
 import { buttonClasses } from './button-classes';
 import { formatPeriod } from '../lib/format';
-import { internshipTypeLabels, levelLabels } from '../lib/status';
+import { gradeLabels, internshipTypeLabels, levelLabels } from '../lib/status';
 import { LOCK_ERRORS } from '../lib/student-lock';
 import { useAuthStore } from '../stores/auth';
 import { useToastStore } from '../stores/toast';
 
-// Lamaran mahasiswa ke satu lowongan (2026-11-11). Data diri, kampus, CV, dan KTM diambil dari profil; yang diisi di
-// sini hanya surat pengantar kampus (wajib), jenis magang, periode yang diinginkan, dan motivasi singkat.
+// Pendaftaran mandiri ke satu program PKL. Data diri dan instansi diambil dari profil.
+// - Mahasiswa (2026-11-11): CV dan KTM dari profil; yang diisi di sini surat pengantar kampus (wajib), jenis magang,
+//   periode yang diinginkan, dan motivasi singkat.
+// - Siswa SMK/SMA (2026-11-17): cukup motivasi singkat (opsional); periodenya mengikuti program PKL.
 const props = defineProps({ quota: { type: Object, required: true } });
 const open = defineModel('open', { type: Boolean, default: false });
 const emit = defineEmits(['saved']);
@@ -55,13 +57,15 @@ async function load() {
 watch(open, (value) => { if (value) load(); }, { immediate: true });
 
 const ready = computed(() => profile.value.state === 'ready' && profile.value.data?.lengkap);
+// Sebelum profil dimuat, kategori diambil dari sesi supaya judul dialog langsung tepat.
+const siswa = computed(() => (profile.value.data?.kategori ?? auth.user?.kategoriPelamar) === 'siswa');
 const ids = { suratPengantarFileId: 'l-surat', jenisMagang: 'l-jenis', periodeMulai: 'l-mulai', periodeSelesai: 'l-selesai', motivasi: 'l-motivasi', requestId: 'l-surat', majorId: 'l-surat' };
 const summary = computed(() => Object.entries(errors.value).map(([field, message]) => ({ id: ids[field] ?? 'l-surat', message })));
 
 async function submit() {
   errors.value = {};
   formError.value = '';
-  if (!form.suratPengantarFileId || !form.jenisMagang) {
+  if (!siswa.value && (!form.suratPengantarFileId || !form.jenisMagang)) {
     errors.value = {
       ...(!form.suratPengantarFileId ? { suratPengantarFileId: 'Unggah surat pengantar dari kampus.' } : {}),
       ...(!form.jenisMagang ? { jenisMagang: 'Pilih jenis magang.' } : {}),
@@ -70,8 +74,8 @@ async function submit() {
   }
   saving.value = true;
   try {
-    const item = await applyAsStudent({ requestId: props.quota.id, ...form });
-    toast.success(`Lamaran ${item.noRegistrasi} terkirim. Pantau statusnya di Lamaran saya.`);
+    const item = await applyAsStudent(siswa.value ? { requestId: props.quota.id, motivasi: form.motivasi } : { requestId: props.quota.id, ...form });
+    toast.success(`${siswa.value ? 'Pendaftaran' : 'Lamaran'} ${item.noRegistrasi} terkirim. Pantau statusnya di Lamaran saya.`);
     snapshot.value = JSON.stringify(form);
     open.value = false;
     // Profil memuat lamaranAktif yang mengunci lowongan lain; dimuat ulang supaya kunci langsung berlaku.
@@ -96,7 +100,7 @@ async function submit() {
     v-model:open="open"
     size="lg"
     :dirty="dirty"
-    title="Lamar magang"
+    :title="siswa ? 'Daftar PKL' : 'Lamar magang'"
   >
     <StateMessage
       v-if="profile.state === 'loading'"
@@ -118,7 +122,7 @@ async function submit() {
     <StateMessage
       v-else-if="!ready"
       kind="empty"
-      message="Lengkapi profil mahasiswa Anda dulu, termasuk CV dan KTM, lalu kembali ke program PKL ini."
+      :message="siswa ? 'Lengkapi profil Anda dulu, termasuk nomor telepon sekolah, lalu kembali ke program PKL ini.' : 'Lengkapi profil mahasiswa Anda dulu, termasuk CV, KTM, dan nomor telepon kampus, lalu kembali ke program PKL ini.'"
     >
       <RouterLink
         :to="{ name: 'profil-mahasiswa', query: { redirect: `/cari-lowongan/${quota.id}?daftar=1` } }"
@@ -154,13 +158,27 @@ async function submit() {
           Dari profil Anda
         </h3>
         <p class="text-base text-teks">
-          {{ profile.data.nama }}, NIM <span class="font-mono">{{ profile.data.nim }}</span>
+          {{ profile.data.nama }}, {{ siswa ? 'NISN' : 'NIM' }} <span class="font-mono">{{ profile.data.nim }}</span>
         </p>
-        <p class="text-sm text-teks-lembut">
+        <p
+          v-if="siswa"
+          class="text-sm text-teks-lembut"
+        >
+          {{ profile.data.major.name }}, kelas {{ gradeLabels[profile.data.kelas] }}, {{ profile.data.school.name }}. Guru pembimbing {{ profile.data.guruPembimbing }}.
+        </p>
+        <p
+          v-else
+          class="text-sm text-teks-lembut"
+        >
           {{ profile.data.major.name }} {{ levelLabels[profile.data.jenjang] }}, semester {{ profile.data.semester }}, {{ profile.data.school.name }}
         </p>
         <p class="text-sm text-teks-lembut">
-          CV, KTM{{ profile.data.transkrip ? ', transkrip' : '' }}{{ profile.data.portofolioUrl ? ', portofolio' : '' }} ikut terkirim.
+          <template v-if="siswa">
+            Sekolah dikabari lewat {{ profile.data.teleponInstansi }} bila Anda diterima.
+          </template>
+          <template v-else>
+            CV, KTM{{ profile.data.transkrip ? ', transkrip' : '' }}{{ profile.data.portofolioUrl ? ', portofolio' : '' }} ikut terkirim.
+          </template>
           <RouterLink
             :to="{ name: 'profil-mahasiswa', query: { redirect: `/cari-lowongan/${quota.id}?daftar=1` } }"
             class="font-medium text-tautan underline-offset-2 hover:underline"
@@ -168,82 +186,90 @@ async function submit() {
         </p>
       </section>
 
-      <FileField
-        :id="ids.suratPengantarFileId"
-        v-model="form.suratPengantarFileId"
-        label="Surat pengantar dari kampus"
-        category="surat_pengajuan"
-        :error="errors.suratPengantarFileId"
-      />
-
-      <fieldset
-        :id="ids.jenisMagang"
-        tabindex="-1"
-        class="flex flex-col gap-1"
-        :aria-describedby="errors.jenisMagang ? 'galat-jenis-magang' : undefined"
+      <p
+        v-if="siswa"
+        class="text-sm text-teks-lembut"
       >
-        <legend class="mb-1.5 text-sm font-medium text-teks-lembut">
-          Jenis magang
-        </legend>
-        <label
-          v-for="t in types"
-          :key="t.value"
-          class="flex min-h-11 items-center gap-3 py-1 text-base text-teks"
-        >
-          <input
-            v-model="form.jenisMagang"
-            type="radio"
-            name="jenis-magang"
-            :value="t.value"
-            class="size-4 accent-tautan"
-          >
-          {{ t.label }}
-        </label>
-        <p
-          v-if="errors.jenisMagang"
-          id="galat-jenis-magang"
-          class="text-sm text-bahaya"
-        >
-          {{ errors.jenisMagang }}
-        </p>
-      </fieldset>
+        Periode PKL {{ formatPeriod(quota.periodeMulai, quota.periodeSelesai) }}. HRD menetapkan tanggalnya saat menerima.
+      </p>
+      <template v-else>
+        <FileField
+          :id="ids.suratPengantarFileId"
+          v-model="form.suratPengantarFileId"
+          label="Surat pengantar dari kampus"
+          category="surat_pengajuan"
+          :error="errors.suratPengantarFileId"
+        />
 
-      <div class="flex flex-col gap-2">
-        <p class="text-sm text-teks-lembut">
-          Periode program PKL {{ formatPeriod(quota.periodeMulai, quota.periodeSelesai) }}. Isi periode magang yang Anda butuhkan; HRD menetapkan tanggal akhirnya saat menerima.
-        </p>
-        <div class="grid gap-4 md:grid-cols-2">
-          <BaseField
-            :id="ids.periodeMulai"
-            v-slot="field"
-            label="Mulai magang"
-            :error="errors.periodeMulai"
+        <fieldset
+          :id="ids.jenisMagang"
+          tabindex="-1"
+          class="flex flex-col gap-1"
+          :aria-describedby="errors.jenisMagang ? 'galat-jenis-magang' : undefined"
+        >
+          <legend class="mb-1.5 text-sm font-medium text-teks-lembut">
+            Jenis magang
+          </legend>
+          <label
+            v-for="t in types"
+            :key="t.value"
+            class="flex min-h-11 items-center gap-3 py-1 text-base text-teks"
           >
-            <TextInput
-              :id="field.id"
-              v-model="form.periodeMulai"
-              type="date"
-              :invalid="field.invalid"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
-          <BaseField
-            :id="ids.periodeSelesai"
-            v-slot="field"
-            label="Selesai magang"
-            :error="errors.periodeSelesai"
+            <input
+              v-model="form.jenisMagang"
+              type="radio"
+              name="jenis-magang"
+              :value="t.value"
+              class="size-4 accent-tautan"
+            >
+            {{ t.label }}
+          </label>
+          <p
+            v-if="errors.jenisMagang"
+            id="galat-jenis-magang"
+            class="text-sm text-bahaya"
           >
-            <TextInput
-              :id="field.id"
-              v-model="form.periodeSelesai"
-              type="date"
-              :min="form.periodeMulai || undefined"
-              :invalid="field.invalid"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
+            {{ errors.jenisMagang }}
+          </p>
+        </fieldset>
+
+        <div class="flex flex-col gap-2">
+          <p class="text-sm text-teks-lembut">
+            Periode program PKL {{ formatPeriod(quota.periodeMulai, quota.periodeSelesai) }}. Isi periode magang yang Anda butuhkan; HRD menetapkan tanggal akhirnya saat menerima.
+          </p>
+          <div class="grid gap-4 md:grid-cols-2">
+            <BaseField
+              :id="ids.periodeMulai"
+              v-slot="field"
+              label="Mulai magang"
+              :error="errors.periodeMulai"
+            >
+              <TextInput
+                :id="field.id"
+                v-model="form.periodeMulai"
+                type="date"
+                :invalid="field.invalid"
+                :described-by="field.describedBy"
+              />
+            </BaseField>
+            <BaseField
+              :id="ids.periodeSelesai"
+              v-slot="field"
+              label="Selesai magang"
+              :error="errors.periodeSelesai"
+            >
+              <TextInput
+                :id="field.id"
+                v-model="form.periodeSelesai"
+                type="date"
+                :min="form.periodeMulai || undefined"
+                :invalid="field.invalid"
+                :described-by="field.describedBy"
+              />
+            </BaseField>
+          </div>
         </div>
-      </div>
+      </template>
 
       <BaseField
         :id="ids.motivasi"
@@ -279,9 +305,9 @@ async function submit() {
           type="submit"
           :form="formId"
           :loading="saving"
-          loading-text="Mengirim lamaran…"
+          :loading-text="siswa ? 'Mengirim pendaftaran…' : 'Mengirim lamaran…'"
         >
-          Kirim lamaran
+          {{ siswa ? 'Kirim pendaftaran' : 'Kirim lamaran' }}
         </BaseButton>
       </div>
     </template>

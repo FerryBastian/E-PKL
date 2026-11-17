@@ -12,25 +12,35 @@ import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { formatDate, formatDateTime, formatNumber, formatPeriod } from '../../lib/format';
 import { openRow } from '../../lib/row-link';
+import { statusLabel } from '../../lib/status';
 import { useToastStore } from '../../stores/toast';
 import ApplicantBulkDialog from './ApplicantBulkDialog.vue';
 
-// Satu kuota di Master List per kuota: kepala berisi kursi terisi dan jumlah pelamar yang menunggu keputusan supaya HRD
-// memutuskan sambil melihat kapasitas; isi pelamarnya baru dimuat saat kelompok dibuka. `refreshKey` naik setiap daftar induk memuat ulang.
+// Satu kelompok di Pendaftaran instansi, isi pelamarnya baru dimuat saat kelompok dibuka. `refreshKey` naik setiap daftar
+// induk memuat ulang. `kind`:
+// - `kuota`: kepala berisi kursi terisi dan jumlah pelamar yang menunggu keputusan, supaya HRD memutuskan sambil melihat
+//   kapasitas;
+// - `instansi` (2026-11-17): kepala berisi nama instansi, jumlah pengajuan dan siswanya, dan jumlah per status.
+// Keduanya hanya memuat pelamar dari pengajuan instansi; mahasiswa yang mendaftar sendiri ada di Pendaftaran mandiri.
 const props = defineProps({
   group: { type: Object, required: true },
   filters: { type: Object, required: true },
+  kind: { type: String, default: 'kuota' },
   defaultOpen: { type: Boolean, default: false },
   refreshKey: { type: Number, default: 0 },
 });
+const bySchool = computed(() => props.kind === 'instansi');
 const emit = defineEmits(['changed']);
 const toast = useToastStore();
 const router = useRouter();
 const limit = 20;
 
-const request = computed(() => props.group.request);
-const place = computed(() => [request.value.division.name, request.value.workshop?.name].filter(Boolean).join(', '));
-const full = computed(() => request.value.terisi >= request.value.jumlah);
+const request = computed(() => props.group.request ?? null);
+const place = computed(() => (request.value ? [request.value.division.name, request.value.workshop?.name].filter(Boolean).join(', ') : ''));
+const placeOf = (a) => [a.application.request.division.name, a.application.request.workshop?.name].filter(Boolean).join(', ');
+const full = computed(() => Boolean(request.value) && request.value.terisi >= request.value.jumlah);
+const summary = computed(() => ['pengajuan_masuk', 'interview', 'diterima', 'ditolak']
+  .filter((s) => props.group.statusCounts[s]).map((s) => `${formatNumber(props.group.statusCounts[s])} ${statusLabel(s).toLowerCase()}`).join(', '));
 const waiting = computed(() => (props.group.statusCounts.pengajuan_masuk ?? 0) + (props.group.statusCounts.interview ?? 0));
 
 // Pilihan untuk aksi massal: hanya pelamar yang belum diputuskan.
@@ -53,10 +63,13 @@ const pageCount = computed(() => Math.max(1, Math.ceil(rows.value.total / limit)
 async function load({ quiet = false } = {}) {
   if (!quiet || rows.value.state !== 'ready') rows.value = { ...rows.value, state: 'loading' };
   try {
+    const scope = bySchool.value
+      ? { schoolId: props.group.school.id, requestId: props.filters.requestId }
+      : { schoolId: props.filters.schoolId, requestId: request.value.id };
     const { items, meta } = await listApplicants({
-      status: props.filters.status, schoolId: props.filters.schoolId, majorId: props.filters.majorId, periode: props.filters.periode,
+      ...scope, source: 'sekolah', status: props.filters.status, majorId: props.filters.majorId, periode: props.filters.periode,
       // Yang masih diproses (Pengajuan Masuk, Interview) di atas, yang sudah diputuskan (Diterima, Ditolak) di bawah.
-      search: props.filters.search, requestId: request.value.id, page: page.value, limit, sort: 'prioritas',
+      search: props.filters.search, page: page.value, limit, sort: 'prioritas',
     });
     // Aksi massal bisa mengosongkan halaman terakhir (mis. tab Pengajuan Masuk); mundur satu halaman.
     if (!items.length && page.value > 1) {
@@ -98,7 +111,29 @@ function done({ data, message }) {
 <template>
   <GroupSection v-model:open="open">
     <template #header>
-      <span class="grid items-center gap-x-6 gap-y-2 lg:grid-cols-[minmax(0,1fr)_14rem]">
+      <span
+        v-if="bySchool"
+        class="flex min-w-0 flex-col gap-0.5"
+      >
+        <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="text-base font-semibold text-teks">{{ group.school.name }}</span>
+          <span
+            v-if="waiting"
+            class="rounded-full bg-warn-latar px-2.5 py-0.5 text-sm font-semibold tabular-nums text-warn"
+          >{{ formatNumber(waiting) }} perlu diputuskan</span>
+        </span>
+        <span class="text-sm font-normal tabular-nums text-teks-lembut">
+          {{ [group.school.city, `${formatNumber(group.pengajuan)} pengajuan, ${formatNumber(group.total)} siswa`].filter(Boolean).join(' · ') }}
+        </span>
+        <span
+          v-if="summary"
+          class="text-sm font-normal tabular-nums text-teks"
+        >{{ summary }}</span>
+      </span>
+      <span
+        v-else
+        class="grid items-center gap-x-6 gap-y-2 lg:grid-cols-[minmax(0,1fr)_14rem]"
+      >
         <span class="flex min-w-0 flex-col gap-0.5">
           <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span class="text-base font-semibold text-teks">{{ place }}</span>
@@ -132,12 +167,12 @@ function done({ data, message }) {
     <StateMessage
       v-if="rows.state === 'loading' || rows.state === 'idle'"
       kind="loading"
-      message="Memuat pelamar kuota ini…"
+      :message="bySchool ? 'Memuat pelamar instansi ini…' : 'Memuat pelamar kuota ini…'"
     />
     <StateMessage
       v-else-if="rows.state === 'error'"
       kind="error"
-      message="Pelamar kuota ini tidak dapat dimuat. Periksa koneksi lalu coba lagi."
+      :message="`Pelamar ${bySchool ? 'instansi' : 'kuota'} ini tidak dapat dimuat. Periksa koneksi lalu coba lagi.`"
     >
       <BaseButton
         variant="secondary"
@@ -205,7 +240,7 @@ function done({ data, message }) {
               <span class="text-sm tabular-nums text-teks-lembut">{{ formatDate(a.application.submittedAt) }}</span>
             </span>
             <span class="font-medium text-tautan">{{ a.nama }}</span>
-            <span class="text-sm text-teks-lembut">{{ a.application.school.name }}, {{ a.major.name }}</span>
+            <span class="text-sm text-teks-lembut">{{ bySchool ? `${a.major.name}, ${placeOf(a)}` : `${a.application.school.name}, ${a.major.name}` }}</span>
             <span
               v-if="nextInterview(a)"
               class="text-sm tabular-nums text-teks"
@@ -263,7 +298,7 @@ function done({ data, message }) {
                 scope="col"
                 class="px-3 py-2 font-medium"
               >
-                Sekolah dan jurusan
+                {{ bySchool ? 'Jurusan dan penempatan' : 'Sekolah dan jurusan' }}
               </th>
               <th
                 scope="col"
@@ -310,8 +345,8 @@ function done({ data, message }) {
                 <span class="block font-mono text-xs text-teks-lembut">{{ a.noRegistrasiPeserta }}</span>
               </td>
               <td class="px-3 py-2 text-teks">
-                {{ a.application.school.name }}
-                <span class="block text-teks-lembut">{{ a.major.name }}</span>
+                {{ bySchool ? a.major.name : a.application.school.name }}
+                <span class="block text-teks-lembut">{{ bySchool ? `${placeOf(a)}, ${a.application.noRegistrasi}` : a.major.name }}</span>
               </td>
               <td class="whitespace-nowrap px-3 py-2 tabular-nums text-teks">
                 {{ nextInterview(a) ? formatDateTime(nextInterview(a)) : '' }}
@@ -325,7 +360,7 @@ function done({ data, message }) {
         :page-count="pageCount"
         :per-page="limit"
         :total="rows.total"
-        noun="pelamar di kuota ini"
+        :noun="bySchool ? 'pelamar dari instansi ini' : 'pelamar di kuota ini'"
         @go="go"
       />
       <SelectionBar

@@ -220,11 +220,11 @@ const phases = [
   { title: 'Mulai PKL', start: 4, steps: steps.slice(4) },
 ];
 const faqs = [
-  { q: 'Bisakah saya mendaftar sendiri?', a: 'Mahasiswa aktif bisa: masuk dengan akun Google, isi profil dengan CV dan KTM, lalu lamar program PKL yang terbuka untuk mahasiswa dengan surat pengantar dari kampus. Siswa SMK/SMA didaftarkan oleh sekolahnya. Pilih program PKL yang cocok, lalu minta guru pembimbing atau BKK mendaftarkan Anda.' },
+  { q: 'Bisakah saya mendaftar sendiri?', a: 'Mahasiswa aktif bisa: masuk dengan akun Google, isi profil dengan CV dan KTM, lalu lamar program PKL yang terbuka untuk mahasiswa dengan surat pengantar dari kampus. Siswa SMK/SMA biasanya didaftarkan sekolahnya; bila sekolah membebaskan Anda mencari tempat PKL sendiri, masuk dengan akun Google, pilih Siswa SMK/SMA, isi profil singkat (NISN, jurusan, kelas, guru pembimbing, dan nomor telepon sekolah), lalu daftar ke program PKL untuk SMK/SMA. Sekolah dikabari saat Anda diterima.' },
   { q: 'Bagaimana sekolah atau kampus mulai mendaftar?', a: 'Masuk dengan akun Google, lalu isi data sekolah atau kampus sekali. Akun langsung bisa dipakai tanpa menunggu persetujuan HRD, dan beberapa guru dari sekolah yang sama boleh memakai akunnya masing-masing.' },
   { q: 'Sekolah atau kampus saya belum punya MOU. Apakah tetap bisa mendaftar?', a: 'Bisa. MOU adalah perjanjian kerja sama antara sekolah atau kampus dan perusahaan. Pendaftaran tetap diterima dan siswa tetap bisa diterima. MOU dilengkapi setelah siswa bergabung; HRD menghubungi sekolah atau kampus untuk menyelesaikannya.' },
   { q: 'Berapa lama periode PKL?', a: 'Berbeda per program PKL. Tanggal mulai dan selesai tertulis di setiap program PKL, dan periode pasti setiap peserta tertulis di surat balasan.' },
-  { q: 'Bagaimana cara melihat status pendaftaran?', a: 'Siswa yang didaftarkan sekolah menerima email berisi tautan cek status, dan sekolah atau kampus memantau semua siswanya di menu Pengajuan PKL. Mahasiswa yang mendaftar sendiri memantau lamarannya di menu Lamaran saya.' },
+  { q: 'Bagaimana cara melihat status pendaftaran?', a: 'Siswa yang didaftarkan sekolah menerima email berisi tautan cek status, dan sekolah atau kampus memantau semua siswanya di menu Pengajuan PKL. Siswa dan mahasiswa yang mendaftar sendiri memantau pendaftarannya di menu Lamaran saya.' },
   { q: 'Interview dilakukan di mana?', a: 'Lewat Zoom. Tanggal, jam, dan tautannya dikirim ke email siswa atau mahasiswa.' },
   { q: 'Bolehkah rekening memakai dompet digital?', a: 'Tidak. Gunakan rekening bank atas nama sendiri atau orang tua.' },
   { q: 'Bagaimana jika periode PKL perlu diperpanjang?', a: 'Perpanjangan diajukan sebelum tanggal selesai dan perlu persetujuan Divisi serta HRD. Surat perpanjangan dikirim ke sekolah atau kampus.' },
@@ -487,7 +487,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
             Siswa atau mahasiswa
           </h3>
           <ul class="grid list-disc gap-1.5 pl-5">
-            <li><span class="font-semibold">Siswa SMK/SMA:</span> pilih program PKL yang cocok, lalu kirim tautannya ke guru pembimbing atau BKK di sekolah.<span class="max-md:hidden"> Tautan cek status dan form data diri dikirim ke email Anda.</span></li>
+            <li><span class="font-semibold">Siswa SMK/SMA:</span> kirim tautan program PKL ke guru pembimbing atau BKK di sekolah, atau bila sekolah membebaskan Anda mencari sendiri, masuk dengan akun Google dan daftar langsung.<span class="max-md:hidden"> Cukup NISN, jurusan, kelas, guru pembimbing, dan nomor telepon sekolah.</span></li>
             <li><span class="font-semibold">Mahasiswa aktif:</span> masuk dengan akun Google, isi profil dengan CV dan KTM, lalu lamar langsung dengan surat pengantar dari kampus.</li>
           </ul>
           <div class="mt-auto flex flex-wrap gap-3 pt-1">
@@ -495,7 +495,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
               :to="{ name: 'masuk' }"
               :class="buttonClasses('secondary')"
             >
-              Masuk sebagai mahasiswa
+              Masuk sebagai siswa atau mahasiswa
             </RouterLink>
             <RouterLink
               :to="{ name: 'beranda-publik', hash: '#lowongan' }"

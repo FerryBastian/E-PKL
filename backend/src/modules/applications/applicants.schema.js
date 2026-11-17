@@ -13,6 +13,8 @@ const listFilters = {
   schoolId: id.optional(),
   majorId: id.optional(),
   periode: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'Periode berformat YYYY-MM.' }).optional(),
+  // Asal pendaftaran (2026-11-17): `sekolah` = didaftarkan instansi, `siswa` = mahasiswa mendaftar sendiri.
+  source: z.enum(['sekolah', 'siswa']).optional(),
 };
 // `prioritas`: yang masih diproses di atas, yang sudah diputuskan di bawah (lihat PRIORITY di applicants.repository.js).
 export const listApplicantsQuery = listQuery(['submittedAt', 'nama', 'status', 'createdAt', 'prioritas'], 'submittedAt').extend(listFilters);

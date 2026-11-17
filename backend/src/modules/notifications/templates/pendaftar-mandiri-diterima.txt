@@ -1,0 +1,14 @@
+Subjek: {{nama}} diterima {{program}} di {{perusahaanSingkat}}
+
+Halo {{name}},
+
+{{nama}}, {{pelamar}} {{sekolah}}, mendaftar {{program}} sendiri di {{perusahaan}} dan sudah kami terima. Kami sampaikan supaya {{sekolah}} mengetahui tempat {{program}} {{nama}}.
+
+Kode peserta: {{kodePeserta}}
+Penempatan: {{penempatan}}
+Periode: {{periode}}
+{{guru}}
+
+Surat balasan resmi dengan nomor {{nomorSurat}} terlampir.
+
+{{catatanMou}}

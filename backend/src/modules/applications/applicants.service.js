@@ -3,6 +3,7 @@ import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { nextDocumentNumber } from '../../utils/document-number.js';
 import { pageMeta } from '../../utils/pagination.js';
+import { toWhatsappNumber } from '../../utils/phone.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import * as audit from '../audit/audit.service.js';
 import * as letters from '../letters/letters.service.js';
@@ -46,7 +47,8 @@ async function getOr404(id, db) {
 const placementText = (request) => [request.division.name, request.workshop?.name].filter(Boolean).join(', ');
 // Mahasiswa yang melamar sendiri menyebut programnya magang (seperti menu Lamaran saya); siswa dan mahasiswa yang
 // didaftarkan instansinya menyebut PKL.
-const programOf = (applicant) => (applicant.application.source === 'siswa' ? 'magang' : 'PKL');
+// Mahasiswa yang mendaftar sendiri disebut magang; siswa SMK/SMA (termasuk yang mendaftar sendiri sejak 2026-11-17) PKL.
+const programOf = (applicant) => (applicant.application.source === 'siswa' && applicant.studentDetail?.kategori !== 'siswa' ? 'magang' : 'PKL');
 
 function listWhere(query) {
   const where = {};
@@ -55,6 +57,7 @@ function listWhere(query) {
   const app = {};
   if (query.schoolId) app.schoolId = query.schoolId;
   if (query.requestId) app.requestId = query.requestId;
+  if (query.source) app.source = query.source;
   const req = {};
   if (query.divisionId) req.divisionId = query.divisionId;
   if (query.periode) req.periodeMulai = repository.periodRange(query.periode);
@@ -84,6 +87,39 @@ export async function list(query) {
 }
 
 const OPEN = ['pengajuan_masuk', 'interview'];
+
+// Pendaftaran instansi per instansi (permintaan pengguna 2026-11-17): satu kelompok per sekolah/kampus yang punya pelamar
+// dari pengajuan instansi yang cocok dengan filter. Instansi yang masih punya pelamar menunggu keputusan di atas, urut
+// pelamar terlama menunggu; sisanya urut pengajuan terbaru. Jumlah per status di tiap kelompok mengabaikan filter status.
+export async function schoolGroups(query) {
+  const where = listWhere({ ...query, source: 'sekolah' });
+  const rest = { ...where };
+  delete rest.status;
+  const rows = await repository.findSchoolGroupRows(rest);
+  const bySchool = new Map();
+  const counts = {};
+  for (const row of rows) {
+    const { school, submittedAt: at } = row.application;
+    const group = bySchool.get(school.id) ?? { school, total: 0, statusCounts: {}, applications: new Set(), oldestOpen: null, latest: null };
+    group.statusCounts[row.status] = (group.statusCounts[row.status] ?? 0) + 1;
+    counts[row.status] = (counts[row.status] ?? 0) + 1;
+    if (!query.status || row.status === query.status) {
+      group.total += 1;
+      group.applications.add(row.applicationId);
+    }
+    if (OPEN.includes(row.status) && (!group.oldestOpen || at < group.oldestOpen)) group.oldestOpen = at;
+    if (!group.latest || at > group.latest) group.latest = at;
+    bySchool.set(school.id, group);
+  }
+  const sorted = [...bySchool.values()].filter((g) => g.total > 0).sort((a, b) => {
+    if (Boolean(a.oldestOpen) !== Boolean(b.oldestOpen)) return a.oldestOpen ? -1 : 1;
+    if (a.oldestOpen) return a.oldestOpen - b.oldestOpen || a.school.id - b.school.id;
+    return b.latest - a.latest || a.school.name.localeCompare(b.school.name, 'id');
+  });
+  const items = sorted.slice((query.page - 1) * query.limit, query.page * query.limit)
+    .map((g) => ({ school: g.school, total: g.total, pengajuan: g.applications.size, statusCounts: g.statusCounts }));
+  return { items, meta: { ...pageMeta(query, sorted.length), statusCounts: counts } };
+}
 
 // Master List per kuota: satu kelompok per kuota yang punya pelamar cocok dengan filter. Kuota yang masih Dibuka di atas dan
 // yang sudah Terpenuhi di bawah (permintaan pengguna 2026-11-14); di tiap bagian, kelompok yang masih punya pelamar menunggu
@@ -315,7 +351,8 @@ export async function accept(id, body, user) {
       if (!mouAktif && !forStudent) {
         catatanMou = `${school.name} belum memiliki MOU aktif dengan perusahaan. Peserta tetap diterima, tetapi MOU wajib dilengkapi: unggah MOU yang sudah ditandatangani di halaman Identitas instansi pada akun Anda, atau hubungi HRD.`;
       } else if (!mouAktif && mandiri) {
-        catatanMou = `${school.name} belum memiliki MOU aktif dengan perusahaan. Anda tetap diterima, tetapi MOU wajib dilengkapi setelah Anda bergabung. HRD akan menghubungi kampus Anda; sampaikan juga hal ini ke bagian kerja sama kampus.`;
+        const instansi = applicant.studentDetail?.kategori === 'siswa' ? 'sekolah' : 'kampus';
+        catatanMou = `${school.name} belum memiliki MOU aktif dengan perusahaan. Anda tetap diterima, tetapi MOU wajib dilengkapi setelah Anda bergabung. HRD akan menghubungi ${instansi} Anda; sampaikan juga hal ini ke bagian kerja sama ${instansi}.`;
       }
       outbox.push(await notifications.enqueue(tx, {
         recipient,
@@ -331,11 +368,34 @@ export async function accept(id, body, user) {
         createdBy: user.id,
       }));
     }
+    if (mandiri) outbox.push(...await notifyInstitutionOfAcceptance(tx, { applicant, participant, letter, penempatan, periode, mouAktif, user }));
     await letters.recordDeliveries(tx, letter.id, outbox);
     await sendDataLink(tx, participant, user.id);
     return { participant, letter };
   });
   return { ...(await get(id)), accepted: result };
+}
+
+// Instansi pendaftar mandiri dikabari saat pelamar diterima (permintaan pengguna 2026-11-17: sekolah harus tahu
+// siswanya PKL di mana, tetapi tidak dikabari saat baru mendaftar). Pesan dan surat balasan dikirim lewat WhatsApp ke
+// telepon instansi yang diisi pelamar bila nomornya nomor HP, dan lewat email ke kontak instansi bila tercatat.
+// Nomor kantor tidak punya WhatsApp; nomornya tampil di detail pelamar supaya HRD bisa menelepon sendiri.
+async function notifyInstitutionOfAcceptance(tx, { applicant, participant, letter, penempatan, periode, mouAktif, user }) {
+  const detail = applicant.studentDetail;
+  const siswa = detail?.kategori === 'siswa';
+  const school = await tx.school.findUnique({ where: { id: applicant.application.school.id }, select: { name: true, contactEmail: true } });
+  const data = {
+    name: school.name, nama: applicant.nama, kodePeserta: participant.kodePeserta, sekolah: school.name, penempatan, periode, nomorSurat: letter.nomor,
+    program: programOf(applicant), pelamar: siswa ? 'siswa' : 'mahasiswa',
+    guru: siswa && detail.guruPembimbing ? `Guru pembimbing yang dicantumkan: ${detail.guruPembimbing}.` : '',
+    catatanMou: mouAktif ? '' : `${school.name} belum memiliki MOU aktif dengan perusahaan. Peserta tetap diterima, tetapi MOU perlu dilengkapi; HRD akan menghubungi pihak ${siswa ? 'sekolah' : 'kampus'}.`,
+  };
+  const message = { template: 'pendaftar-mandiri-diterima', data, attachments: [letter.fileId], relatedType: 'letter', relatedId: letter.id, createdBy: user.id };
+  const sent = [];
+  const whatsapp = env.whatsapp.baseUrl ? toWhatsappNumber(detail?.teleponInstansi) : null;
+  if (whatsapp) sent.push(await notifications.enqueue(tx, { ...message, channel: 'whatsapp', recipient: whatsapp }));
+  if (school.contactEmail && school.contactEmail !== applicant.email) sent.push(await notifications.enqueue(tx, { ...message, recipient: school.contactEmail }));
+  return sent.filter(Boolean);
 }
 
 export async function reject(id, body, user) {

@@ -27,12 +27,13 @@ const route = useRoute();
 const router = useRouter();
 const inApp = computed(() => route.meta.layout === 'app');
 const auth = useAuthStore();
-// Mahasiswa yang melamar sendiri hanya melihat lowongan yang terbuka untuk mahasiswa (2026-11-11).
+// Pendaftar mandiri hanya melihat lowongan yang terbuka untuknya: mahasiswa (2026-11-11), siswa SMK/SMA (2026-11-17).
 const isStudent = computed(() => auth.hasRole('mahasiswa'));
 const pending = computed(() => (isStudent.value ? auth.user?.lamaranAktif ?? null : null));
 const { filters, perPage, hasFilter, list, pageCount, load, apply, clear } = useUrlList(
   ({ perusahaan, majorId, divisionId, search, page, limit }) => listQuotas({
-    perusahaan, majorId, divisionId, search, page, limit, sasaran: isStudent.value ? 'mahasiswa' : undefined,
+    perusahaan, majorId, divisionId, search, page, limit,
+    sasaran: isStudent.value ? (auth.user?.kategoriPelamar === 'siswa' ? 'sekolah' : 'mahasiswa') : undefined,
   }),
   { params: { perusahaan: 'perusahaan', majorId: 'jurusan', divisionId: 'divisi', search: 'cari' }, limit: 12 },
 );

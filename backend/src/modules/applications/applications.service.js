@@ -81,7 +81,8 @@ export async function validateApplication({ requestId, schoolId, students, audie
 // Pengajuan menjadi milik perusahaan pemilik lowongannya (docs/multi-perusahaan.md). Akun instansi tidak punya perusahaan
 // aktif, jadi pengajuan dan notifikasinya dijalankan di dalam konteks perusahaan lowongan itu.
 // `afterCreate(tx, application)` menyimpan data tambahan di transaksi yang sama (mis. detail lamaran mahasiswa).
-export async function createInTransaction({ quota, school, source, user, contact, students, suratFileId, afterCreate }) {
+// `kategori` (mahasiswa/siswa) hanya untuk pendaftar mandiri: menentukan istilah di bukti pendaftarannya.
+export async function createInTransaction({ quota, school, source, kategori = 'mahasiswa', user, contact, students, suratFileId, afterCreate }) {
   const { companyId } = await prisma.placementRequest.findUniqueOrThrow({ where: { id: quota.id }, select: { companyId: true } });
   const ttlDays = await settings.get('status_link_ttl_days', prisma, { companyId });
   return runWithCompany(companyId, () => prisma.$transaction(async (tx) => {
@@ -116,13 +117,17 @@ export async function createInTransaction({ quota, school, source, user, contact
     const periode = `${formatDate(quota.periodeMulai)} sampai ${formatDate(quota.periodeSelesai)}`;
     const daftar = application.students.map((s) => `- ${s.nama} (${s.noRegistrasiPeserta})`).join('\n');
     const pantau = mandiri
-      ? `Pantau status lamaran Anda di menu Lamaran saya setelah masuk ke DIIP:\n${env.appBaseUrl}/lamaran-saya`
+      ? `Pantau statusnya di menu Lamaran saya setelah masuk ke DIIP:\n${env.appBaseUrl}/lamaran-saya`
       : `Pantau status setiap siswa di menu Pengajuan PKL setelah masuk ke DIIP:\n${env.appBaseUrl}/pendaftaran/${application.id}\n\nSetiap siswa juga menerima tautan cek status di emailnya masing-masing.`;
     await notifications.enqueue(tx, {
       recipient: contact.email,
       template: mandiri ? 'bukti-lamaran' : 'bukti-pendaftaran',
       // Instansi disapa dengan nama instansinya, mahasiswa dengan nama di profilnya (permintaan pengguna 2026-11-17).
-      data: { name: mandiri ? contact.name : school.name, noRegistrasi, sekolah: school.name, penempatan, periode, daftar, pantau },
+      data: {
+        name: mandiri ? contact.name : school.name, noRegistrasi, sekolah: school.name, penempatan, periode, daftar, pantau,
+        // Siswa SMK/SMA yang mendaftar sendiri (2026-11-17): istilah PKL dan sekolah, bukan magang dan kampus.
+        lamaran: kategori === 'siswa' ? 'Pendaftaran PKL' : 'Lamaran magang', labelInstansi: kategori === 'siswa' ? 'Sekolah' : 'Kampus',
+      },
       relatedType: 'application',
       relatedId: application.id,
     });

@@ -18,7 +18,7 @@ import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatDateTime, formatPeriod, formatTime } from '../../lib/format';
-import { applicantSteps, internshipTypeLabels, levelLabels, sourceLabels } from '../../lib/status';
+import { applicantSteps, gradeLabels, internshipTypeLabels, levelLabels, sourceLabels } from '../../lib/status';
 import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
 
@@ -184,10 +184,10 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
         </BaseButton>
         <RouterLink
           v-else
-          :to="{ name: 'seleksi' }"
+          :to="{ name: route.meta.menu ?? 'seleksi' }"
           :class="buttonClasses('secondary')"
         >
-          Kembali ke Master List
+          Kembali ke daftar pendaftar
         </RouterLink>
       </StateMessage>
     </section>
@@ -294,8 +294,43 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
                 <span class="block wrap-anywhere">{{ a.email }}</span>
                 <span class="block tabular-nums">{{ a.phone }}</span>
               </dd>
+              <!-- Siswa SMK/SMA yang mendaftar sendiri (2026-11-17): kelas, guru pembimbing, dan telepon sekolah; tanpa berkas. -->
+              <template v-if="a.studentDetail?.kategori === 'siswa'">
+                <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+                  Kelas
+                </dt>
+                <dd class="text-teks">
+                  {{ gradeLabels[a.studentDetail.kelas] ?? '–' }}
+                </dd>
+                <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+                  Guru pembimbing
+                </dt>
+                <dd class="text-teks">
+                  {{ a.studentDetail.guruPembimbing ?? '–' }}
+                </dd>
+                <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+                  Telepon sekolah
+                </dt>
+                <dd class="tabular-nums text-teks">
+                  {{ a.studentDetail.teleponInstansi ?? '–' }}
+                </dd>
+                <template v-if="a.studentDetail.motivasi">
+                  <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+                    Motivasi
+                  </dt>
+                  <dd class="whitespace-pre-line text-teks">
+                    {{ a.studentDetail.motivasi }}
+                  </dd>
+                </template>
+              </template>
               <!-- Lamaran mahasiswa yang melamar sendiri (2026-11-11): data studi, periode yang diminta, dan berkasnya. -->
-              <template v-if="a.studentDetail">
+              <template v-else-if="a.studentDetail">
+                <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+                  Telepon kampus
+                </dt>
+                <dd class="tabular-nums text-teks">
+                  {{ a.studentDetail.teleponInstansi ?? '–' }}
+                </dd>
                 <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
                   Studi
                 </dt>
@@ -534,10 +569,14 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
                   <span class="block text-sm wrap-anywhere text-teks-lembut">{{ a.application.contactEmail }}</span>
                 </dd>
               </template>
-              <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
+              <!-- Siswa yang mendaftar sendiri tidak mengunggah surat pengantar sekolah (2026-11-17). -->
+              <dt
+                v-if="a.application.surat"
+                class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0"
+              >
                 {{ a.studentDetail ? 'Surat pengantar kampus' : 'Surat pengajuan' }}
               </dt>
-              <dd>
+              <dd v-if="a.application.surat">
                 <button
                   type="button"
                   class="inline-flex items-start gap-1.5 py-2.5 text-left text-tautan underline-offset-2 hover:underline md:py-0"

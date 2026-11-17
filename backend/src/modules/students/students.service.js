@@ -11,17 +11,19 @@ import { hasActiveMou } from '../schools/mou.service.js';
 import { PENDING_APPLICANT, findPendingApplication, findRunningInternship, toPendingApplication } from '../users/users.repository.js';
 import { runWithCompany } from '../../utils/company-context.js';
 
-// Jalur mahasiswa melamar sendiri (keputusan klien 2026-11-11). Siswa SMK/SMA tetap didaftarkan instansinya; mahasiswa
-// aktif boleh melamar sendiri dengan CV, KTM, dan surat pengantar kampus. MOU tetap antara perusahaan dan kampus, jadi
-// lamaran dicatat sebagai pengajuan kampusnya (source `siswa`). Sejak 2026-11-11 penerimaan tidak lagi mensyaratkan MOU kampus
-// aktif; MOU ditagih setelah mahasiswa bergabung. Lamaran yang sudah diterima tampil di akun kampusnya.
+// Jalur mendaftar sendiri. Mahasiswa aktif sejak 2026-11-11 (CV, KTM, dan surat pengantar kampus). Sejak 2026-11-17 siswa
+// SMK/SMA juga boleh, karena ada sekolah yang membebaskan siswanya mencari tempat PKL sendiri: isiannya ringkas (NISN,
+// sekolah, jurusan, kelas, guru pembimbing, telepon sekolah) dan tanpa surat pengantar. Keduanya berperan `mahasiswa`;
+// kategorinya ada di profil. MOU tetap antara perusahaan dan instansi, jadi lamaran dicatat sebagai pengajuan
+// instansinya (source `siswa`). Penerimaan tidak mensyaratkan MOU aktif; MOU ditagih setelah peserta bergabung. Lamaran
+// yang sudah diterima tampil di akun instansinya, dan instansi dikabari lewat telepon instansi (applicants.service).
 
 const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
 const fileSelect = { id: true, originalName: true, mime: true, size: true };
 
 // Akun Google baru selalu dibuat sebagai pemohon. Sebelum mengisi identitas instansi, pemiliknya boleh memilih menjadi
 // mahasiswa; setelah menautkan instansi atau mengirim pengajuan, jenis akun tidak bisa diganti sendiri.
-export async function becomeStudent(user) {
+export async function becomeStudent(user, jenis = 'mahasiswa') {
   const submitted = await prisma.application.count({ where: { submittedByUserId: user.id } });
   if (user.schoolId || user.pendingSchoolId || submitted) {
     throw new AppError('Akun ini sudah dipakai sebagai akun instansi. Hubungi HRD bila perlu diubah.', 409, 'INVALID_STATE');
@@ -30,7 +32,28 @@ export async function becomeStudent(user) {
     await tx.user.update({ where: { id: user.id }, data: { role: 'mahasiswa' } });
     await audit.log(tx, { entity: 'users', entityId: user.id, action: 'update', oldValue: { role: 'pemohon' }, newValue: { role: 'mahasiswa' }, userId: user.id });
   });
-  return { role: 'mahasiswa' };
+  // Kategori disimpan bersama profil; jenis yang dipilih di sini hanya membuka form profil yang sesuai.
+  return { role: 'mahasiswa', kategori: jenis };
+}
+
+// Membatalkan pilihan jenis akun (permintaan pengguna 2026-11-17: salah pilih, mis. mau jadi instansi tetapi menekan
+// Siswa). Hanya selama akun belum pernah mendaftar ke program PKL; profil yang sudah tersimpan ikut dihapus. Akun kembali
+// menjadi pemohon tanpa instansi, jadi diarahkan lagi ke halaman Pilih jenis akun.
+export async function cancelStudentAccount(user) {
+  const applied = await runWithCompany(null, () => prisma.application.count({ where: { submittedByUserId: user.id } }));
+  if (applied) {
+    throw new AppError('Akun ini sudah pernah mendaftar ke program PKL, jadi jenis akunnya tidak bisa diganti sendiri. Hubungi HRD bila perlu diubah.', 409, 'INVALID_STATE');
+  }
+  await prisma.$transaction(async (tx) => {
+    const profile = await tx.studentProfile.findUnique({ where: { userId: user.id }, select: { id: true, kategori: true } });
+    if (profile) await tx.studentProfile.delete({ where: { id: profile.id } });
+    await tx.user.update({ where: { id: user.id }, data: { role: 'pemohon' } });
+    await audit.log(tx, {
+      entity: 'users', entityId: user.id, action: 'update',
+      oldValue: { role: 'mahasiswa', kategori: profile?.kategori ?? null }, newValue: { role: 'pemohon' }, userId: user.id,
+    });
+  });
+  return { role: 'pemohon' };
 }
 
 const profileInclude = {
@@ -47,8 +70,8 @@ function presentProfile(row) {
   const { user, ipk, aktifDinyatakanAt, ...rest } = row;
   return {
     ...rest, nama: user.name, email: user.email, ipk: ipk === null ? null : Number(ipk), aktifDinyatakanAt,
-    // Lengkap = boleh melamar: CV dan KTM sudah diunggah.
-    lengkap: Boolean(row.cvFileId && row.ktmFileId),
+    // Lengkap = boleh melamar: telepon instansi terisi (wajib sejak 2026-11-17), dan untuk mahasiswa CV dan KTM sudah diunggah.
+    lengkap: Boolean(row.teleponInstansi) && (row.kategori === 'siswa' || Boolean(row.cvFileId && row.ktmFileId)),
   };
 }
 
@@ -63,20 +86,33 @@ async function checkFile(fileId, category, user, field, message) {
 }
 
 export async function saveProfile(user, body) {
+  const siswa = body.kategori === 'siswa';
   const major = await prisma.major.findFirst({ where: { id: body.majorId, isActive: true } });
   const details = [
-    !major && { field: 'majorId', message: 'Pilih program studi dari daftar.' },
-    await checkFile(body.cvFileId, 'cv', user, 'cvFileId', 'Unggah ulang CV.'),
-    await checkFile(body.ktmFileId, 'ktm', user, 'ktmFileId', 'Unggah ulang KTM.'),
-    await checkFile(body.transkripFileId, 'transkrip', user, 'transkripFileId', 'Unggah ulang transkrip.'),
+    !major && { field: 'majorId', message: siswa ? 'Pilih jurusan dari daftar.' : 'Pilih program studi dari daftar.' },
+    ...(siswa ? [] : [
+      await checkFile(body.cvFileId, 'cv', user, 'cvFileId', 'Unggah ulang CV.'),
+      await checkFile(body.ktmFileId, 'ktm', user, 'ktmFileId', 'Unggah ulang KTM.'),
+      await checkFile(body.transkripFileId, 'transkrip', user, 'transkripFileId', 'Unggah ulang transkrip.'),
+    ]),
   ].filter(Boolean);
   if (details.length) throw invalid(details);
+  // Kategori tidak bisa diganti setelah mendaftar ke program PKL, supaya lamaran lama tetap sesuai profilnya.
+  const current = await prisma.studentProfile.findUnique({ where: { userId: user.id }, select: { kategori: true } });
+  if (current && current.kategori !== body.kategori) {
+    const applied = await runWithCompany(null, () => prisma.application.count({ where: { submittedByUserId: user.id, source: 'siswa' } }));
+    if (applied) throw new AppError('Anda sudah pernah mendaftar ke program PKL, jadi jenis pendaftar tidak bisa diganti. Hubungi HRD bila perlu diubah.', 409, 'INVALID_STATE');
+  }
   await prisma.$transaction(async (tx) => {
     const school = await resolveSchool(body.kampus, user, tx, { asContact: false });
     const data = {
-      nim: body.nim, schoolId: school.id, majorId: major.id, jenjang: body.jenjang, semester: body.semester, ipk: body.ipk, phone: body.phone,
-      cvFileId: body.cvFileId ?? null, ktmFileId: body.ktmFileId ?? null, transkripFileId: body.transkripFileId ?? null,
-      portofolioUrl: body.portofolioUrl ?? null, aktifDinyatakanAt: new Date(),
+      kategori: body.kategori, nim: body.nim, schoolId: school.id, majorId: major.id, phone: body.phone, teleponInstansi: body.teleponInstansi,
+      // Isian khusus satu kategori dikosongkan untuk kategori lainnya.
+      jenjang: siswa ? null : body.jenjang, semester: siswa ? null : body.semester, ipk: siswa ? null : body.ipk,
+      kelas: siswa ? body.kelas : null, guruPembimbing: siswa ? body.guruPembimbing : null,
+      cvFileId: siswa ? null : body.cvFileId ?? null, ktmFileId: siswa ? null : body.ktmFileId ?? null,
+      transkripFileId: siswa ? null : body.transkripFileId ?? null, portofolioUrl: siswa ? null : body.portofolioUrl ?? null,
+      aktifDinyatakanAt: new Date(),
     };
     const before = await tx.studentProfile.findUnique({ where: { userId: user.id } });
     const saved = await tx.studentProfile.upsert({ where: { userId: user.id }, create: { userId: user.id, ...data }, update: data });
@@ -95,7 +131,7 @@ export async function saveProfile(user, body) {
     });
     await audit.log(tx, {
       entity: 'student_profiles', entityId: saved.id, action: before ? 'update' : 'create',
-      newValue: { nim: data.nim, schoolId: data.schoolId, majorId: data.majorId, jenjang: data.jenjang, semester: data.semester }, userId: user.id,
+      newValue: { kategori: data.kategori, nim: data.nim, schoolId: data.schoolId, majorId: data.majorId, jenjang: data.jenjang, semester: data.semester, kelas: data.kelas }, userId: user.id,
     });
   });
   return getProfile(user);
@@ -116,13 +152,18 @@ const returnedError = (row) => new AppError(
   409, 'PARTICIPATION_RETURNED',
 );
 
-// Lamaran mahasiswa ke satu kuota: profil lengkap, surat pengantar kampus, jenis magang, dan periode yang diinginkan.
-// Validasi kuota sama dengan pengajuan instansi, ditambah sasaran kuota harus mahasiswa atau semua.
+// Lamaran ke satu kuota. Mahasiswa: profil lengkap, surat pengantar kampus, jenis magang, dan periode yang diinginkan;
+// kuota untuk mahasiswa atau semua. Siswa SMK/SMA: cukup profil (periode mengikuti kuota); kuota untuk SMK/SMA atau
+// semua. Validasi kuota lainnya sama dengan pengajuan instansi.
 export async function apply(user, body) {
   const profile = await prisma.studentProfile.findUnique({ where: { userId: user.id }, include: { user: { select: { name: true, email: true } } } });
-  if (!profile) throw new AppError('Lengkapi profil mahasiswa Anda sebelum melamar.', 409, 'PROFILE_REQUIRED');
-  if (!profile.cvFileId || !profile.ktmFileId) {
+  if (!profile) throw new AppError('Lengkapi profil Anda sebelum mendaftar.', 409, 'PROFILE_REQUIRED');
+  const siswa = profile.kategori === 'siswa';
+  if (!siswa && (!profile.cvFileId || !profile.ktmFileId)) {
     throw new AppError('Unggah CV dan KTM di profil Anda sebelum melamar.', 409, 'PROFILE_INCOMPLETE');
+  }
+  if (!profile.teleponInstansi) {
+    throw new AppError(`Isi nomor telepon ${siswa ? 'sekolah' : 'kampus'} yang bisa dihubungi terkait PKL di profil Anda.`, 409, 'PROFILE_INCOMPLETE');
   }
   const running = await findRunningInternship(user.id);
   if (running) {
@@ -133,16 +174,21 @@ export async function apply(user, body) {
   if (returned) throw returnedError(returned);
   const pending = toPendingApplication(await findPendingApplication(user.id));
   if (pending) throw pendingError(pending);
-  const details = [
-    await checkFile(body.suratPengantarFileId, 'surat_pengajuan', user, 'suratPengantarFileId', 'Unggah surat pengantar dari kampus.'),
-    body.periodeSelesai < body.periodeMulai && { field: 'periodeSelesai', message: 'Tanggal selesai harus setelah tanggal mulai.' },
-    body.periodeSelesai < today() && { field: 'periodeSelesai', message: 'Tanggal selesai tidak boleh sebelum hari ini.' },
+  const details = siswa ? [] : [
+    !body.suratPengantarFileId
+      ? { field: 'suratPengantarFileId', message: 'Unggah surat pengantar dari kampus.' }
+      : await checkFile(body.suratPengantarFileId, 'surat_pengajuan', user, 'suratPengantarFileId', 'Unggah surat pengantar dari kampus.'),
+    !body.jenisMagang && { field: 'jenisMagang', message: 'Pilih jenis magang.' },
+    !body.periodeMulai && { field: 'periodeMulai', message: 'Isi tanggal mulai.' },
+    !body.periodeSelesai && { field: 'periodeSelesai', message: 'Isi tanggal selesai.' },
+    body.periodeMulai && body.periodeSelesai && body.periodeSelesai < body.periodeMulai && { field: 'periodeSelesai', message: 'Tanggal selesai harus setelah tanggal mulai.' },
+    body.periodeSelesai && body.periodeSelesai < today() && { field: 'periodeSelesai', message: 'Tanggal selesai tidak boleh sebelum hari ini.' },
   ].filter(Boolean);
   if (details.length) throw invalid(details);
   const student = { nama: profile.user.name, majorId: profile.majorId, nisnNim: profile.nim, email: profile.user.email, phone: profile.phone };
   let validated;
   try {
-    validated = await validateApplication({ requestId: body.requestId, schoolId: profile.schoolId, students: [student], audience: 'mahasiswa' });
+    validated = await validateApplication({ requestId: body.requestId, schoolId: profile.schoolId, students: [student], audience: siswa ? 'sekolah' : 'mahasiswa' });
   } catch (error) {
     // Galat per baris siswa diarahkan ke isian profil yang bersangkutan.
     if (error.details) {
@@ -151,8 +197,8 @@ export async function apply(user, body) {
     throw error;
   }
   const id = await createInTransaction({
-    ...validated, source: 'siswa', user, contact: { name: profile.user.name, email: profile.user.email, phone: profile.phone },
-    students: [student], suratFileId: body.suratPengantarFileId,
+    ...validated, source: 'siswa', kategori: profile.kategori, user, contact: { name: profile.user.name, email: profile.user.email, phone: profile.phone },
+    students: [student], suratFileId: siswa ? null : body.suratPengantarFileId,
     afterCreate: async (tx, application) => {
       // Dua lamaran yang dikirim bersamaan sama-sama lolos pemeriksaan di atas. Kunci per akun menahan lamaran kedua
       // sampai yang pertama selesai, lalu hitungan di bawah melihat lamaran pertama dan menolak yang kedua.
@@ -161,11 +207,15 @@ export async function apply(user, body) {
         where: { status: { in: PENDING_APPLICANT }, application: { submittedByUserId: user.id, source: 'siswa' } },
       }));
       if (open > 1) throw pendingError(toPendingApplication(await findPendingApplication(user.id)));
+      // Siswa tidak memilih periode sendiri; periodenya mengikuti kuota.
+      const periode = siswa ? { mulai: validated.quota.periodeMulai, selesai: validated.quota.periodeSelesai } : { mulai: body.periodeMulai, selesai: body.periodeSelesai };
       await tx.studentApplicationDetail.create({
         data: {
-          applicationStudentId: application.students[0].id, jenjang: profile.jenjang, semester: profile.semester, ipk: profile.ipk,
+          applicationStudentId: application.students[0].id, kategori: profile.kategori, jenjang: profile.jenjang, semester: profile.semester, ipk: profile.ipk,
+          kelas: profile.kelas, guruPembimbing: profile.guruPembimbing, teleponInstansi: profile.teleponInstansi,
           cvFileId: profile.cvFileId, ktmFileId: profile.ktmFileId, transkripFileId: profile.transkripFileId, portofolioUrl: profile.portofolioUrl,
-          jenisMagang: body.jenisMagang, periodeMulai: fromDateString(body.periodeMulai), periodeSelesai: fromDateString(body.periodeSelesai), motivasi: body.motivasi ?? null,
+          jenisMagang: siswa ? null : body.jenisMagang, periodeMulai: fromDateString(periode.mulai), periodeSelesai: fromDateString(periode.selesai),
+          motivasi: body.motivasi ?? null,
         },
       });
     },
@@ -190,7 +240,7 @@ export async function listApplications(user) {
       },
       interviews: { where: { status: 'dijadwalkan' }, orderBy: { scheduledAt: 'desc' }, take: 1, select: { scheduledAt: true, zoomUrl: true } },
       participant: { select: { kodePeserta: true, status: true, tanggalMasuk: true, tanggalSelesai: true, evaluation: { select: { status: true } } } },
-      studentDetail: { select: { jenisMagang: true, periodeMulai: true, periodeSelesai: true } },
+      studentDetail: { select: { kategori: true, jenisMagang: true, periodeMulai: true, periodeSelesai: true } },
     },
   });
   return Promise.all(rows.map(async (row) => {
@@ -202,6 +252,7 @@ export async function listApplications(user) {
       periodeKuota: { mulai: toDateString(app.request.periodeMulai), selesai: toDateString(app.request.periodeSelesai) },
       periodeDiinginkan: row.studentDetail && { mulai: toDateString(row.studentDetail.periodeMulai), selesai: toDateString(row.studentDetail.periodeSelesai) },
       jenisMagang: row.studentDetail?.jenisMagang ?? null,
+      kategori: row.studentDetail?.kategori ?? 'mahasiswa',
       status: row.status,
       alasanDitolak: row.status === 'ditolak' ? row.rejectReason : null,
       interview: row.status === 'interview' ? row.interviews[0] ?? null : null,

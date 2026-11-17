@@ -46,7 +46,7 @@ async function student(ctx, { withFiles = true } = {}) {
   const cv = withFiles ? await upload(account.user, 'cv') : null;
   const ktm = withFiles ? await upload(account.user, 'ktm') : null;
   const profile = await api().put('/api/v1/my/mahasiswa/profil').set(auth(account.token)).send({
-    nama: 'Rina Mahasiswa', nim: '2201001', kampus, majorId: ctx.major.id, jenjang: 's1', semester: 6, ipk: '3.45', phone: '081234567890',
+    nama: 'Rina Mahasiswa', nim: '2201001', kampus, majorId: ctx.major.id, jenjang: 's1', semester: 6, ipk: '3.45', phone: '081234567890', teleponInstansi: '0298-321456',
     cvFileId: cv?.id ?? null, ktmFileId: ktm?.id ?? null, portofolioUrl: 'https://github.com/rina', mahasiswaAktif: true,
   });
   expect(profile.status).toBe(200);
@@ -63,7 +63,7 @@ describe('akun mahasiswa', () => {
     const ctx = await setup();
     const fresh = await loginAs('pemohon');
     const res = await api().post('/api/v1/my/mahasiswa/akun').set(auth(fresh.token)).send({ jenis: 'mahasiswa' });
-    expect(res.body.data).toEqual({ role: 'mahasiswa' });
+    expect(res.body.data).toEqual({ role: 'mahasiswa', kategori: 'mahasiswa' });
     expect((await prisma.user.findUnique({ where: { id: fresh.user.id } })).role).toBe('mahasiswa');
     expect(await prisma.auditLog.count({ where: { entity: 'users', entityId: fresh.user.id, action: 'update' } })).toBe(1);
 
@@ -87,12 +87,12 @@ describe('akun mahasiswa', () => {
 
     const someoneElse = await upload(ctx.hrd.user, 'cv');
     const bad = await api().put('/api/v1/my/mahasiswa/profil').set(auth(incomplete.token)).send({
-      nama: 'Rina Mahasiswa', nim: '2201001', kampus, majorId: ctx.major.id, jenjang: 's1', semester: 6, phone: '081234567890', cvFileId: someoneElse.id, mahasiswaAktif: true,
+      nama: 'Rina Mahasiswa', nim: '2201001', kampus, majorId: ctx.major.id, jenjang: 's1', semester: 6, phone: '081234567890', teleponInstansi: '0298-321456', cvFileId: someoneElse.id, mahasiswaAktif: true,
     });
     expect(bad.status).toBe(400);
     expect(bad.body.error.details).toEqual([{ field: 'cvFileId', message: 'Unggah ulang CV.' }]);
     const notActive = await api().put('/api/v1/my/mahasiswa/profil').set(auth(incomplete.token)).send({
-      nama: 'Rina Mahasiswa', nim: '2201001', kampus, majorId: ctx.major.id, jenjang: 's1', semester: 6, phone: '081234567890', mahasiswaAktif: false,
+      nama: 'Rina Mahasiswa', nim: '2201001', kampus, majorId: ctx.major.id, jenjang: 's1', semester: 6, phone: '081234567890', teleponInstansi: '0298-321456', mahasiswaAktif: false,
     });
     expect(notActive.body.error.details.map((d) => d.field)).toContain('mahasiswaAktif');
 
@@ -369,7 +369,7 @@ describe('lamaran mahasiswa', () => {
     const surat = await upload(mhs.user, 'surat_pengajuan');
     await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(await ctx.quota('mahasiswa'), surat));
     const rename = (nama) => api().put('/api/v1/my/mahasiswa/profil').set(auth(mhs.token)).send({
-      nama, nim: '2201001', kampus, majorId: ctx.major.id, jenjang: 's1', semester: 6, ipk: '3.45', phone: '081234567890',
+      nama, nim: '2201001', kampus, majorId: ctx.major.id, jenjang: 's1', semester: 6, ipk: '3.45', phone: '081234567890', teleponInstansi: '0298-321456',
       cvFileId: mhs.cv.id, ktmFileId: mhs.ktm.id, mahasiswaAktif: true,
     });
     expect((await rename('Rina Kartika Sari')).status).toBe(200);
@@ -436,5 +436,116 @@ describe('data diri peserta dari kampus', () => {
     expect(await missingForComplete({ ...base, school: { type: 'universitas' } })).toEqual([]);
     expect(await missingForComplete({ ...base, school: { type: 'politeknik' } })).toEqual([]);
     expect(await missingForComplete({ ...base, school: { type: 'smk' } })).toEqual(['Surat pernyataan bermaterai terverifikasi']);
+  });
+});
+
+// Siswa SMK/SMA boleh mendaftar sendiri dengan isian ringkas (permintaan pengguna 2026-11-17); sekolah dikabari saat diterima.
+describe('siswa SMK/SMA mendaftar sendiri', () => {
+  const sekolah = { name: 'SMK Mandiri Uji', type: 'smk', address: 'Jl. Sekolah 2', city: 'Kota Salatiga', province: 'Jawa Tengah' };
+  async function siswa(ctx, extra = {}) {
+    const account = await loginAs('pemohon');
+    const chosen = await api().post('/api/v1/my/mahasiswa/akun').set(auth(account.token)).send({ jenis: 'siswa' });
+    expect(chosen.body.data).toEqual({ role: 'mahasiswa', kategori: 'siswa' });
+    const profile = await api().put('/api/v1/my/mahasiswa/profil').set(auth(account.token)).send({
+      kategori: 'siswa', nama: 'Budi Siswa', nim: '0012345678', kampus: sekolah, majorId: ctx.major.id, kelas: 11, phone: '081234567891',
+      teleponInstansi: '0812-7777-8888', guruPembimbing: 'Pak Harto', siswaAktif: true, ...extra,
+    });
+    return { ...account, profile };
+  }
+
+  it('profil ringkas tanpa CV dan KTM; NISN, kelas, guru pembimbing, dan telepon sekolah wajib', async () => {
+    const ctx = await setup();
+    const budi = await siswa(ctx);
+    expect(budi.profile.status).toBe(200);
+    expect(budi.profile.body.data).toMatchObject({
+      kategori: 'siswa', nim: '0012345678', kelas: 11, guruPembimbing: 'Pak Harto', teleponInstansi: '0812-7777-8888',
+      jenjang: null, semester: null, cvFileId: null, lengkap: true, school: { name: 'SMK Mandiri Uji', type: 'smk' },
+    });
+    expect((await api().get('/api/v1/auth/me').set(auth(budi.token))).body.data).toMatchObject({ studentProfile: true, kategoriPelamar: 'siswa' });
+
+    const bad = await api().put('/api/v1/my/mahasiswa/profil').set(auth(budi.token)).send({
+      kategori: 'siswa', nama: 'Budi Siswa', nim: '12345', kampus: { ...sekolah, type: 'universitas' }, majorId: ctx.major.id, phone: '081234567891', siswaAktif: true,
+    });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.details.map((d) => d.field).sort()).toEqual(['guruPembimbing', 'kampus.type', 'kelas', 'nim', 'teleponInstansi']);
+  });
+
+  it('mendaftar ke kuota SMK/SMA tanpa surat pengantar; kuota khusus mahasiswa ditolak; kategori terkunci setelah mendaftar', async () => {
+    const ctx = await setup();
+    const budi = await siswa(ctx);
+    const forMahasiswa = await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(budi.token)).send({ requestId: await ctx.quota('mahasiswa') });
+    expect(forMahasiswa.status).toBe(409);
+    expect(forMahasiswa.body.error.code).toBe('AUDIENCE_MISMATCH');
+
+    const requestId = await ctx.quota('sekolah');
+    const res = await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(budi.token)).send({ requestId });
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ kategori: 'siswa', kampus: 'SMK Mandiri Uji', status: 'pengajuan_masuk', jenisMagang: null, periodeDiinginkan: { mulai: addDays(T, 30), selesai: addDays(T, 180) } });
+    const application = await prisma.application.findFirst({ include: { students: { include: { studentDetail: true } } } });
+    expect(application).toMatchObject({ source: 'siswa', suratPengajuanFileId: null });
+    expect(application.students[0].studentDetail).toMatchObject({ kategori: 'siswa', kelas: 11, guruPembimbing: 'Pak Harto', teleponInstansi: '0812-7777-8888', cvFileId: null });
+    const receipt = await prisma.notificationOutbox.findFirst({ where: { recipient: budi.user.email, channel: 'email' } });
+    expect(receipt.subject).toBe(`Pendaftaran PKL DTECH ${application.noRegistrasi} terkirim`);
+    expect(receipt.body).toContain('Sekolah: SMK Mandiri Uji');
+
+    // HRD melihatnya di Pendaftaran mandiri beserta kelas dan telepon sekolah.
+    const list = await api().get('/api/v1/application-students?source=siswa').set(auth(ctx.hrd.token));
+    expect(list.body.data[0].studentDetail).toMatchObject({ kategori: 'siswa', kelas: 11, teleponInstansi: '0812-7777-8888', cv: null });
+
+    const switched = await api().put('/api/v1/my/mahasiswa/profil').set(auth(budi.token)).send({
+      nama: 'Budi Siswa', nim: '2201009', kampus, majorId: ctx.major.id, jenjang: 's1', semester: 2, phone: '081234567891', teleponInstansi: '0298-321456', mahasiswaAktif: true,
+    });
+    expect(switched.status).toBe(409);
+  });
+
+  it('diterima: siswa menerima email PKL, sekolah dikabari lewat WhatsApp ke telepon sekolah beserta surat balasan', async () => {
+    const ctx = await setup();
+    const budi = await siswa(ctx);
+    await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(budi.token)).send({ requestId: await ctx.quota('semua') });
+    const applicant = await prisma.applicationStudent.findFirst();
+    await prisma.applicationStudent.update({ where: { id: applicant.id }, data: { status: 'interview' } });
+    const { env } = await import('../src/config/env.js');
+    const before = { ...env.whatsapp };
+    Object.assign(env.whatsapp, { baseUrl: 'http://gowa.test', username: 'epkl', password: 'rahasia', deviceId: 'epkl', delayMs: 0 });
+    try {
+      const res = await api().post(`/api/v1/application-students/${applicant.id}/accept`).set(auth(ctx.hrd.token))
+        .send({ divisionId: ctx.division.id, tanggalMasuk: addDays(T, 30), tanggalSelesai: addDays(T, 120) });
+      expect(res.status).toBe(200);
+    } finally {
+      Object.assign(env.whatsapp, before);
+    }
+    const toStudent = await prisma.notificationOutbox.findFirst({ where: { recipient: budi.user.email, channel: 'email', relatedType: 'letter' } });
+    expect(toStudent.subject).toMatch(/^Selamat, Anda diterima PKL di DTECH: /);
+    const toSchool = await prisma.notificationOutbox.findFirst({ where: { recipient: '6281277778888', channel: 'whatsapp' } });
+    expect(toSchool.subject).toMatch(/^Budi Siswa diterima PKL di DTECH$/);
+    expect(toSchool.body).toContain('Halo SMK Mandiri Uji');
+    expect(toSchool.body).toContain('Budi Siswa, siswa SMK Mandiri Uji, mendaftar PKL sendiri');
+    expect(toSchool.body).toContain('Guru pembimbing yang dicantumkan: Pak Harto.');
+    expect(toSchool.payload.attachments).toHaveLength(1);
+  });
+});
+
+// Salah pilih jenis akun (permintaan pengguna 2026-11-17): bisa dibatalkan selama belum pernah mendaftar.
+describe('membatalkan pilihan jenis akun', () => {
+  it('kembali menjadi akun tanpa instansi beserta profilnya; setelah mendaftar tidak bisa', async () => {
+    const ctx = await setup();
+    const fresh = await loginAs('pemohon');
+    await api().post('/api/v1/my/mahasiswa/akun').set(auth(fresh.token)).send({ jenis: 'siswa' });
+    const cancel = await api().post('/api/v1/my/mahasiswa/akun/batal').set(auth(fresh.token));
+    expect(cancel.status).toBe(200);
+    expect(cancel.body.data).toEqual({ role: 'pemohon' });
+    expect((await prisma.user.findUnique({ where: { id: fresh.user.id } })).role).toBe('pemohon');
+
+    const mhs = await student(ctx);
+    expect(await prisma.studentProfile.count({ where: { userId: mhs.user.id } })).toBe(1);
+    const surat = await upload(mhs.user, 'surat_pengajuan');
+    await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(await ctx.quota('mahasiswa'), surat));
+    const locked = await api().post('/api/v1/my/mahasiswa/akun/batal').set(auth(mhs.token));
+    expect(locked.status).toBe(409);
+    expect((await prisma.user.findUnique({ where: { id: mhs.user.id } })).role).toBe('mahasiswa');
+
+    const tanpaLamaran = await student(ctx);
+    expect((await api().post('/api/v1/my/mahasiswa/akun/batal').set(auth(tanpaLamaran.token))).status).toBe(200);
+    expect(await prisma.studentProfile.count({ where: { userId: tanpaLamaran.user.id } })).toBe(0);
   });
 });

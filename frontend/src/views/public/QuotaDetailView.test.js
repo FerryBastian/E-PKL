@@ -80,21 +80,33 @@ describe('detail lowongan', () => {
 
   it('tamu memilih jalur: langkah dan tombol masuk mengikuti jalur terpilih', async () => {
     const wrapper = await open();
-    expect(pathButtons(wrapper).map((b) => b.text())).toEqual(['Sekolah/kampus', 'Mahasiswa']);
+    expect(pathButtons(wrapper).map((b) => b.text())).toEqual(['Sekolah/kampus', 'Siswa', 'Mahasiswa']);
     expect(card(wrapper).text()).toContain('Daftarkan siswa');
     expect(card(wrapper).text()).toContain('Masuk sebagai sekolah/kampus');
     expect(card(wrapper).text()).not.toContain('Instansi');
-    await pathButtons(wrapper)[1].trigger('click');
-    expect(pathButtons(wrapper)[1].attributes('aria-pressed')).toBe('true');
+    await pathButtons(wrapper)[2].trigger('click');
+    expect(pathButtons(wrapper)[2].attributes('aria-pressed')).toBe('true');
     expect(card(wrapper).text()).toContain('Isi profil');
     expect(card(wrapper).text()).toContain('Masuk sebagai mahasiswa');
+    await pathButtons(wrapper)[1].trigger('click');
+    expect(card(wrapper).text()).toContain('Isi profil singkat');
+    expect(card(wrapper).text()).toContain('Masuk sebagai siswa');
   });
 
-  it('lowongan khusus SMK/SMA hanya punya jalur sekolah', async () => {
+  // Sejak 2026-11-17 siswa SMK/SMA juga bisa mendaftar sendiri ke program untuk SMK/SMA.
+  it('lowongan khusus SMK/SMA punya jalur sekolah dan siswa', async () => {
     const wrapper = await open({ sasaran: 'sekolah' });
-    expect(pathButtons(wrapper)).toHaveLength(0);
+    expect(pathButtons(wrapper).map((b) => b.text())).toEqual(['Sekolah', 'Siswa']);
     expect(card(wrapper).text()).toContain('Masuk sebagai sekolah/kampus');
     expect(wrapper.text()).toContain('Untuk siswa SMK/SMA sederajat');
+  });
+
+  it('siswa yang mendaftar sendiri bisa mendaftar ke program SMK/SMA, tidak ke program khusus mahasiswa', async () => {
+    const boleh = await open({ sasaran: 'sekolah' }, 'mahasiswa', { kategoriPelamar: 'siswa' });
+    expect(card(boleh).findAll('button').map((b) => b.text())).toContain('Daftar PKL ini');
+    const ditolak = await open({ sasaran: 'mahasiswa' }, 'mahasiswa', { kategoriPelamar: 'siswa' });
+    expect(card(ditolak).text()).toContain('Program PKL ini hanya untuk mahasiswa.');
+    expect(card(ditolak).findAll('button').map((b) => b.text())).not.toContain('Daftar PKL ini');
   });
 
   it('akun yang sudah masuk hanya melihat jalurnya; mahasiswa tidak bisa melamar lowongan khusus SMK/SMA', async () => {

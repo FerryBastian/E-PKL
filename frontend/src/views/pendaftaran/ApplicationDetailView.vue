@@ -131,10 +131,14 @@ const files = useFilePreviewStore();
               <dd class="break-all text-teks">
                 {{ app.contactEmail }}
               </dd>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+              <!-- Siswa SMK/SMA yang mendaftar sendiri tidak mengunggah surat pengantar (2026-11-17). -->
+              <dt
+                v-if="app.surat"
+                class="text-sm text-teks-lembut sm:pt-0.5"
+              >
                 {{ mandiri ? 'Surat pengantar kampus' : 'Surat pengajuan' }}
               </dt>
-              <dd>
+              <dd v-if="app.surat">
                 <button
                   type="button"
                   class="inline-flex items-start gap-1.5 py-2.5 text-left text-tautan underline-offset-2 hover:underline md:py-0"

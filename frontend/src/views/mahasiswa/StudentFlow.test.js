@@ -3,7 +3,8 @@ import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { me } from '../../api/auth';
-import { applyAsStudent, becomeStudent, getStudentProfile, listMyApplications } from '../../api/students';
+import { applyAsStudent, becomeStudent, cancelStudentAccount, getStudentProfile, listMyApplications, saveStudentProfile } from '../../api/students';
+import { backOverride } from '../../lib/back-navigation';
 import StudentApplicationDialog from '../../components/StudentApplicationDialog.vue';
 import { useAuthStore } from '../../stores/auth';
 import AccountTypeView from './AccountTypeView.vue';
@@ -41,9 +42,22 @@ describe('pilih jenis akun', () => {
     const wrapper = mount(AccountTypeView, { global: { stubs } });
     await wrapper.findAll('button').find((b) => b.text() === 'Lanjut sebagai mahasiswa').trigger('click');
     await flushPromises();
-    expect(becomeStudent).toHaveBeenCalled();
+    expect(becomeStudent).toHaveBeenCalledWith('mahasiswa');
     expect(auth.refreshSession).toHaveBeenCalled();
-    expect(replace).toHaveBeenCalledWith({ name: 'profil-mahasiswa', query: { redirect: '/cari-lowongan/7?daftar=1' } });
+    expect(replace).toHaveBeenCalledWith({ name: 'profil-mahasiswa', query: { redirect: '/cari-lowongan/7?daftar=1', jenis: 'mahasiswa' } });
+  });
+
+  // Siswa SMK/SMA boleh mendaftar sendiri sejak 2026-11-17; kategorinya dibawa ke form profil.
+  it('memilih siswa SMK/SMA membuka form profil siswa', async () => {
+    const auth = useAuthStore();
+    auth.user = { id: 1, role: 'pemohon', school: null };
+    auth.refreshSession = vi.fn().mockResolvedValue(true);
+    becomeStudent.mockResolvedValue({ data: { role: 'mahasiswa', kategori: 'siswa' } });
+    const wrapper = mount(AccountTypeView, { global: { stubs } });
+    await wrapper.findAll('button').find((b) => b.text() === 'Lanjut sebagai siswa').trigger('click');
+    await flushPromises();
+    expect(becomeStudent).toHaveBeenCalledWith('siswa');
+    expect(replace).toHaveBeenCalledWith({ name: 'profil-mahasiswa', query: { redirect: '/cari-lowongan/7?daftar=1', jenis: 'siswa' } });
   });
 });
 
@@ -79,6 +93,21 @@ describe('dialog lamar magang', () => {
       requestId: 7, suratPengantarFileId: 33, jenisMagang: 'mbkm', periodeMulai: '2026-12-01', periodeSelesai: '2027-05-31', motivasi: '',
     });
     expect(wrapper.emitted('saved')).toHaveLength(1);
+  });
+
+  it('siswa SMK/SMA cukup mengirim motivasi; tanpa surat pengantar dan jenis magang', async () => {
+    getStudentProfile.mockResolvedValue(profile({
+      kategori: 'siswa', nim: '0012345678', jenjang: null, semester: null, kelas: 11, guruPembimbing: 'Pak Harto', teleponInstansi: '0298-123456',
+      school: { name: 'SMK Uji' },
+    }));
+    const wrapper = await open();
+    expect(wrapper.text()).toContain('Rina, NISN 0012345678');
+    expect(wrapper.text()).toContain('kelas XI, SMK Uji');
+    expect(wrapper.find('input[value="mbkm"]').exists()).toBe(false);
+    applyAsStudent.mockResolvedValue({ noRegistrasi: 'REG-2026-0010' });
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(applyAsStudent).toHaveBeenCalledWith({ requestId: 7, motivasi: '' });
   });
 
   it('galat kuota dari server tampil di atas formulir', async () => {
@@ -201,5 +230,67 @@ describe('profil mahasiswa', () => {
     const lama = mount(StudentProfileView, { global: { stubs } });
     await flushPromises();
     expect(lama.find('#m-nama').element.value).toBe('Siagian Ferry Bastian');
+  });
+  // Salah pilih jenis akun (2026-11-17): selama profil pertama belum disimpan, tombol Kembali membatalkan pilihannya.
+  it('profil pertama: tombol Kembali membatalkan pilihan jenis akun dan membuka lagi halaman pilihan', async () => {
+    const { listMajors } = await import('../../api/references');
+    listMajors.mockResolvedValue({ items: [] });
+    const { default: StudentProfileView } = await import('./StudentProfileView.vue');
+    const auth = useAuthStore();
+    auth.user = { id: 7, name: 'Ferry', email: 'ferry@gmail.com', role: 'mahasiswa' };
+    auth.refreshSession = vi.fn().mockResolvedValue(true);
+    getStudentProfile.mockResolvedValue(null);
+    cancelStudentAccount.mockResolvedValue({ data: { role: 'pemohon' } });
+    const wrapper = mount(StudentProfileView, { global: { stubs } });
+    await flushPromises();
+    expect(backOverride.value).toBeTypeOf('function');
+    await backOverride.value();
+    await flushPromises();
+    expect(cancelStudentAccount).toHaveBeenCalled();
+    expect(auth.refreshSession).toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledWith({ name: 'jenis-akun', query: { redirect: '/cari-lowongan/7?daftar=1' } });
+    wrapper.unmount();
+    expect(backOverride.value).toBeNull();
+
+    // Profil yang sudah tersimpan: Kembali bekerja seperti biasa.
+    getStudentProfile.mockResolvedValue({
+      ...profile(), phone: '0812', majorId: 1, cvFileId: 1, ktmFileId: 2, transkripFileId: null, school: { name: 'Univ', type: 'universitas' },
+    });
+    const lama = mount(StudentProfileView, { global: { stubs } });
+    await flushPromises();
+    expect(backOverride.value).toBeNull();
+    lama.unmount();
+  });
+
+  // Siswa SMK/SMA (2026-11-17): isian ringkas tanpa berkas; kategori dari pilihan di halaman jenis akun.
+  it('profil siswa: NISN, jurusan, kelas, guru pembimbing, dan telepon sekolah; tanpa CV dan KTM', async () => {
+    const { listMajors } = await import('../../api/references');
+    listMajors.mockResolvedValue({ items: [{ id: 1, name: 'Teknik Mesin' }] });
+    const { default: StudentProfileView } = await import('./StudentProfileView.vue');
+    useAuthStore().user = { id: 6, name: 'Budi', email: 'budi@gmail.com', role: 'mahasiswa' };
+    useAuthStore().reloadProfile = vi.fn().mockResolvedValue(true);
+    route.query = { jenis: 'siswa' };
+    getStudentProfile.mockResolvedValue(null);
+    const wrapper = mount(StudentProfileView, { global: { stubs: { ...stubs, InstitutionNameInput: true } } });
+    await flushPromises();
+    const labels = wrapper.findAll('label').map((l) => l.text());
+    expect(labels).toEqual(expect.arrayContaining(['NISN', 'Jurusan', 'Kelas', 'Guru pembimbing', 'Telepon sekolah']));
+    expect(wrapper.text()).not.toContain('Berkas lamaran');
+    expect(wrapper.find('#m-cv').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Saya masih terdaftar sebagai siswa aktif di sekolah di atas.');
+
+    Object.assign(wrapper.vm.$.setupState.form, {
+      nama: 'Budi Santoso', phone: '081234567891', nim: '0012345678', majorId: 1, kelas: 11, guruPembimbing: 'Pak Harto', teleponInstansi: '0298-123456',
+      kampusName: 'SMK Uji', kampusType: 'smk', address: 'Jl. Uji', city: 'Salatiga', province: 'Jawa Tengah', aktif: true,
+    });
+    saveStudentProfile.mockResolvedValue({ kategori: 'siswa' });
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(saveStudentProfile).toHaveBeenCalledWith({
+      kategori: 'siswa', nama: 'Budi Santoso', phone: '081234567891', nim: '0012345678', majorId: 1, teleponInstansi: '0298-123456',
+      kampus: { name: 'SMK Uji', type: 'smk', address: 'Jl. Uji', city: 'Salatiga', province: 'Jawa Tengah', npsn: '', kampusId: '' },
+      kelas: 11, guruPembimbing: 'Pak Harto', siswaAktif: true,
+    });
+    route.query = { redirect: '/cari-lowongan/7?daftar=1' };
   });
 });

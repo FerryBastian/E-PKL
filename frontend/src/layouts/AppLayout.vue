@@ -12,7 +12,7 @@ import RoleSwitcher from '../components/RoleSwitcher.vue';
 import SidebarNav from '../components/SidebarNav.vue';
 import ThemeToggle from '../components/ThemeToggle.vue';
 import UserMenu from '../components/UserMenu.vue';
-import { arrivedFromPage, showsBack } from '../lib/back-navigation';
+import { arrivedFromPage, backOverride, showsBack } from '../lib/back-navigation';
 import { chatMenus, hasMoreMenu, isMenuActive, menuLink, tabsFor } from '../lib/navigation';
 import { useChatNotifications } from '../lib/use-chat-notifications';
 import { useAuthStore } from '../stores/auth';
@@ -26,7 +26,7 @@ const sidebar = useSidebarStore();
 useChatNotifications();
 // `titleFor` menggantikan judul untuk peran tertentu (mis. lowongan untuk mahasiswa bukan bagian Pengajuan PKL instansi).
 const title = computed(() => route.meta.titleFor?.[auth.user?.role] || route.meta.title || 'DIIP');
-const showBack = computed(() => showsBack(route, auth.user?.role, arrivedFromPage.value));
+const showBack = computed(() => Boolean(backOverride.value) || showsBack(route, auth.user?.role, arrivedFromPage.value));
 // Mulai 1024px daftar dan chat tampil berdampingan, jadi chat yang dibuka dari daftarnya tidak perlu kembali ke mana pun.
 const backOnNarrowOnly = computed(() => route.name === 'pesan-instansi-detail' && !arrivedFromPage.value);
 // Di layar sempit tombol Kembali dan pengalih peran menyisakan terlalu sedikit lebar untuk judul, jadi kata Menu mengalah.

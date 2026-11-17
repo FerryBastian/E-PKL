@@ -31,6 +31,7 @@ import Report from '@carbon/icons/es/report/20';
 import TaskApproved from '@carbon/icons/es/task--approved/20';
 import UserFeedback from '@carbon/icons/es/user--feedback/20';
 import QueueCard from '../components/QueueCard.vue';
+import { applicantOrigin, applicantRoute } from '../lib/applicant-route';
 import { messagePreview } from '../lib/chat-files';
 import { formatDate, formatDateLong, formatDateTime, formatNumber } from '../lib/format';
 import { nurturingCategoryLabels, requestSteps, statusLabel } from '../lib/status';
@@ -183,16 +184,16 @@ const NAME_TO = (name, params) => ({ name, params });
 const STAFF_QUEUES = [
   {
     group: 'keputusan', title: 'Pelamar baru belum diproses', tone: 'warn', icon: TaskApproved, load: applicantsWith('pengajuan_masuk'),
-    to: { name: 'seleksi', query: { status: 'pengajuan_masuk' } }, linkLabel: 'Buka di Seleksi pelamar', loading: 'Memuat pelamar baru…',
-    row: (i) => ({ to: NAME_TO('seleksi-detail', { id: i.id }), title: i.nama, detail: `${i.application.school.name}, diajukan ${formatDate(i.application.submittedAt)}` }),
+    to: { name: 'seleksi', query: { status: 'pengajuan_masuk' } }, linkLabel: 'Buka Pendaftaran instansi', loading: 'Memuat pelamar baru…',
+    row: (i) => ({ to: applicantRoute(i.id, i.application.source), title: i.nama, detail: `${applicantOrigin(i)}, diajukan ${formatDate(i.application.submittedAt)}` }),
   },
   {
     group: 'keputusan', title: 'Tahap interview', tone: 'info', icon: TaskApproved, load: applicantsWith('interview'),
-    to: { name: 'seleksi', query: { status: 'interview' } }, linkLabel: 'Buka di Seleksi pelamar', loading: 'Memuat pelamar tahap interview…',
+    to: { name: 'seleksi', query: { status: 'interview' } }, linkLabel: 'Buka Pendaftaran instansi', loading: 'Memuat pelamar tahap interview…',
     row: (i) => ({
-      to: NAME_TO('seleksi-detail', { id: i.id }),
+      to: applicantRoute(i.id, i.application.source),
       title: i.nama,
-      detail: `${i.application.school.name}, `,
+      detail: `${applicantOrigin(i)}, `,
       accent: nextInterview(i) ? `interview ${formatDateTime(nextInterview(i))}` : 'menunggu keputusan',
       accentClass: nextInterview(i) ? 'tabular-nums' : 'font-medium text-warn',
     }),

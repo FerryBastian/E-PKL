@@ -1,13 +1,14 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { listApplicantGroups, listApplicants } from '../../api/applicants';
+import { listApplicantGroups, listApplicantSchoolGroups, listApplicants } from '../../api/applicants';
 import { listMajors } from '../../api/references';
 import { listRequests } from '../../api/requests';
 import { listSchools } from '../../api/schools';
 import DetailOutlet from '../../components/DetailOutlet.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
+import InlineAlert from '../../components/InlineAlert.vue';
 import ListPager from '../../components/ListPager.vue';
 import ListToolbar from '../../components/ListToolbar.vue';
 import SelectInput from '../../components/SelectInput.vue';
@@ -22,17 +23,21 @@ import { statusLabel } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 import ApplicantGroup from './ApplicantGroup.vue';
 
-// Bawaan per kuota: HRD menerima dan menolak dalam batas kursi tiap kuota. "Semua pelamar" adalah daftar datar lama.
+// Pendaftaran instansi (permintaan pengguna 2026-11-17, dipisah dari mahasiswa yang mendaftar sendiri): hanya pelamar dari
+// pengajuan instansi. Bawaan per instansi, supaya HRD melihat satu sekolah/kampus mengirim siapa saja. Per kuota tetap ada
+// untuk memutuskan dalam batas kursi tiap kuota; "Semua pelamar" adalah daftar datar.
+const loaders = { '': listApplicantSchoolGroups, kuota: listApplicantGroups, semua: listApplicants };
 const { filters, perPage, pageSizes, setPerPage, list, pageCount, offset, load, apply } = useUrlList(
-  ({ view, status, requestId, schoolId, majorId, periode, search, page, limit }) => (view === 'semua' ? listApplicants : listApplicantGroups)(
+  ({ view, status, requestId, schoolId, majorId, periode, search, page, limit }) => (loaders[view] ?? listApplicantSchoolGroups)(
     // Daftar semua pelamar memakai urutan prioritas: yang masih diproses di atas, yang sudah diputuskan di bawah (2026-11-14).
-    // Urutan kelompok per kuota ditentukan server (Dibuka di atas, Terpenuhi di bawah), jadi `sort` di sana diabaikan.
-    { status, requestId, schoolId, majorId, periode, search, page, limit, sort: view === 'semua' ? 'prioritas' : 'submittedAt' },
+    // Urutan kelompok ditentukan server (yang masih menunggu keputusan di atas), jadi `sort` di sana diabaikan.
+    { source: 'sekolah', status, requestId, schoolId, majorId, periode, search, page, limit, sort: view === 'semua' ? 'prioritas' : 'submittedAt' },
   ),
   { params: { view: 'tampilan', status: 'status', requestId: 'kuota', schoolId: 'sekolah', majorId: 'jurusan', periode: 'periode', search: 'cari' } },
 );
 const grouped = computed(() => filters.value.view !== 'semua');
-const views = [{ value: '', label: 'Per kuota' }, { value: 'semua', label: 'Semua pelamar' }];
+const groupKind = computed(() => (filters.value.view === 'kuota' ? 'kuota' : 'instansi'));
+const views = [{ value: '', label: 'Per instansi' }, { value: 'kuota', label: 'Per kuota' }, { value: 'semua', label: 'Semua pelamar' }];
 const filterKeys = ['status', 'requestId', 'schoolId', 'majorId', 'periode', 'search'];
 const hasFilter = computed(() => filterKeys.some((key) => filters.value[key]));
 const router = useRouter();
@@ -43,7 +48,12 @@ const labelIn = (items, value, fallback) => items.find((o) => o.value === value)
 
 const statusOptions = ['pengajuan_masuk', 'interview', 'diterima', 'ditolak'].map((v) => ({ value: v, label: statusLabel(v) }));
 const options = ref({ quotas: [], schools: [], majors: [] });
+// Mahasiswa yang mendaftar sendiri tidak tampil di sini; jumlah yang menunggu keputusan disebut dengan tautan ke menunya.
+const mandiriWaiting = ref(0);
 onMounted(async () => {
+  listApplicants({ source: 'siswa', limit: 1 })
+    .then(({ meta }) => { mandiriWaiting.value = (meta.statusCounts?.pengajuan_masuk ?? 0) + (meta.statusCounts?.interview ?? 0); })
+    .catch(() => {});
   try {
     const [quotas, schools, majors] = await Promise.all([
       listRequests({ limit: 100, sort: '-updatedAt' }),
@@ -63,7 +73,7 @@ onMounted(async () => {
 
 const activeFilters = computed(() => [
   filters.value.requestId && { key: 'requestId', label: labelIn(options.value.quotas, filters.value.requestId, 'Kuota terpilih') },
-  filters.value.schoolId && { key: 'schoolId', label: labelIn(options.value.schools, filters.value.schoolId, 'Sekolah terpilih') },
+  filters.value.schoolId && { key: 'schoolId', label: labelIn(options.value.schools, filters.value.schoolId, 'Instansi terpilih') },
   filters.value.majorId && { key: 'majorId', label: labelIn(options.value.majors, filters.value.majorId, 'Jurusan terpilih') },
   filters.value.periode && { key: 'periode', label: `Mulai ${formatMonth(filters.value.periode)}` },
 ].filter(Boolean));
@@ -81,8 +91,20 @@ const place = (a) => [a.application.request.division.name, a.application.request
 
 <template>
   <div class="flex flex-col gap-4 lg:gap-6">
+    <InlineAlert
+      v-if="mandiriWaiting"
+      tone="info"
+    >
+      {{ mandiriWaiting }} mahasiswa yang mendaftar sendiri menunggu keputusan.
+      <RouterLink
+        :to="{ name: 'seleksi-mandiri', query: { status: 'pengajuan_masuk' } }"
+        class="ml-1 font-medium underline underline-offset-2"
+      >
+        Buka Pendaftaran mandiri
+      </RouterLink>
+    </InlineAlert>
     <section
-      aria-label="Master List Pengajuan"
+      aria-label="Pendaftaran instansi"
       class="rounded-lg border border-garis bg-permukaan"
     >
       <div class="flex flex-wrap items-center justify-between gap-x-4 border-b border-garis">
@@ -128,12 +150,12 @@ const place = (a) => [a.application.request.division.name, a.application.request
 
         <BaseField
           v-slot="field"
-          label="Sekolah"
+          label="Instansi"
         >
           <SelectInput
             :id="field.id"
             :model-value="filters.schoolId"
-            :options="[{ value: '', label: 'Semua sekolah' }, ...options.schools]"
+            :options="[{ value: '', label: 'Semua instansi' }, ...options.schools]"
             @update:model-value="apply({ schoolId: $event })"
           />
         </BaseField>
@@ -163,7 +185,7 @@ const place = (a) => [a.application.request.division.name, a.application.request
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
-        :message="grouped ? 'Memuat kuota dan pelamarnya…' : 'Memuat daftar pelamar…'"
+        :message="grouped ? `Memuat ${groupKind === 'kuota' ? 'kuota' : 'instansi'} dan pelamarnya…` : 'Memuat daftar pelamar…'"
       />
       <StateMessage
         v-else-if="list.state === 'error'"
@@ -180,7 +202,7 @@ const place = (a) => [a.application.request.division.name, a.application.request
       <StateMessage
         v-else-if="!list.items.length"
         kind="empty"
-        :message="hasFilter ? `Tidak ada pelamar${filters.status ? ` dengan status ${statusLabel(filters.status)}` : ''} yang cocok dengan filter ini.` : 'Belum ada pelamar. Pengajuan dari sekolah dan siswa muncul di sini.'"
+        :message="hasFilter ? `Tidak ada pelamar${filters.status ? ` dengan status ${statusLabel(filters.status)}` : ''} yang cocok dengan filter ini.` : 'Belum ada pelamar dari instansi. Pengajuan dari sekolah dan kampus muncul di sini.'"
       >
         <BaseButton
           v-if="hasFilter"
@@ -194,10 +216,11 @@ const place = (a) => [a.application.request.division.name, a.application.request
         <ul class="divide-y divide-garis">
           <li
             v-for="(g, i) in list.items"
-            :key="g.request.id"
+            :key="groupKind === 'kuota' ? `kuota-${g.request.id}` : `instansi-${g.school.id}`"
           >
             <ApplicantGroup
               :group="g"
+              :kind="groupKind"
               :filters="filters"
               :default-open="i === 0 && filters.page === 1"
               :refresh-key="refreshKey"
@@ -211,7 +234,7 @@ const place = (a) => [a.application.request.division.name, a.application.request
           :per-page="perPage"
           :page-sizes="pageSizes"
           :total="list.total"
-          noun="kuota"
+          :noun="groupKind === 'kuota' ? 'kuota' : 'instansi'"
           @go="apply({ page: $event })"
           @size="setPerPage"
         />

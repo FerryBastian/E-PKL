@@ -1,8 +1,8 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { listMajors } from '../../api/references';
-import { getStudentProfile, saveStudentProfile, searchCampuses } from '../../api/students';
+import { cancelStudentAccount, getStudentProfile, saveStudentProfile, searchCampuses, searchSchools } from '../../api/students';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import ErrorSummary from '../../components/ErrorSummary.vue';
@@ -13,13 +13,19 @@ import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
+import { segmentedGroup, segmentedItem } from '../../components/button-classes';
 import { provinces } from '../../lib/provinces';
-import { levelLabels } from '../../lib/status';
+import { backOverride } from '../../lib/back-navigation';
+import { gradeLabels, levelLabels } from '../../lib/status';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 
-// Profil mahasiswa yang melamar sendiri (2026-11-11): diisi sekali, dipakai untuk setiap lamaran. CV dan KTM wajib,
-// transkrip dan portofolio opsional. Kampus dipilih dari saran (alamatnya ikut) atau diketik manual dengan alamatnya.
+// Profil pendaftar mandiri: diisi sekali, dipakai untuk setiap pendaftaran. Instansi dipilih dari saran (alamatnya ikut)
+// atau diketik manual dengan alamatnya. Dua bentuk menurut kategori:
+// - mahasiswa (2026-11-11): NIM, program studi, jenjang, semester, IPK opsional, CV dan KTM wajib, transkrip dan
+//   portofolio opsional;
+// - siswa SMK/SMA (2026-11-17, sengaja ringkas): NISN, jurusan, kelas, dan nama guru pembimbing, tanpa berkas.
+// Keduanya mengisi nomor telepon instansi yang bisa dihubungi terkait PKL.
 const auth = useAuthStore();
 const toast = useToastStore();
 const route = useRoute();
@@ -32,13 +38,27 @@ const campusTypes = [
   { value: 'politeknik', label: 'Politeknik' },
   { value: 'lainnya', label: 'Institut, sekolah tinggi, atau akademi' },
 ];
+const schoolTypes = [
+  { value: 'smk', label: 'SMK' },
+  { value: 'sma', label: 'SMA' },
+  { value: 'lainnya', label: 'MA, MAK, atau sederajat' },
+];
 const levels = Object.entries(levelLabels).map(([value, label]) => ({ value, label }));
+const grades = Object.entries(gradeLabels).map(([value, label]) => ({ value: Number(value), label }));
+const categories = [{ value: 'siswa', label: 'Siswa SMK/SMA' }, { value: 'mahasiswa', label: 'Mahasiswa' }];
 
+// Kategori dari profil tersimpan, lalu dari pilihan di halaman Pilih jenis akun (?jenis=), lalu dari sesi.
+const kategori = ref('mahasiswa');
+const siswa = computed(() => kategori.value === 'siswa');
 const form = reactive({
-  nama: '', phone: '', nim: '', majorId: null, jenjang: null, semester: '', ipk: '',
+  nama: '', phone: '', nim: '', majorId: null, jenjang: null, semester: '', ipk: '', kelas: null, guruPembimbing: '', teleponInstansi: '',
   kampusName: '', kampusType: null, address: '', city: '', province: null,
-  cvFileId: null, ktmFileId: null, transkripFileId: null, portofolioUrl: '', mahasiswaAktif: false,
+  cvFileId: null, ktmFileId: null, transkripFileId: null, portofolioUrl: '', aktif: false,
 });
+// Kata yang berbeda menurut kategori.
+const word = computed(() => (siswa.value
+  ? { instansi: 'sekolah', Instansi: 'Sekolah', nomor: 'NISN', jurusan: 'Jurusan', kartu: 'kartu pelajar', daftar: 'pendaftaran' }
+  : { instansi: 'kampus', Instansi: 'Kampus', nomor: 'NIM', jurusan: 'Program studi', kartu: 'KTM', daftar: 'lamaran' }));
 // Kampus dari saran sumber data: alamat, kota, provinsi, dan jenisnya sudah ada, jadi isian alamat disembunyikan.
 const picked = ref(null);
 const campusComplete = computed(() => Boolean(picked.value?.address && picked.value?.city && picked.value?.province));
@@ -50,13 +70,15 @@ async function load() {
     majors.value = majorList.items.map((m) => ({ value: m.id, label: m.name })).sort((a, b) => a.label.localeCompare(b.label, 'id'));
     // Profil pertama tidak diisi nama akun Google (sering nama panggilan); mahasiswa menulis nama lengkapnya sendiri.
     form.nama = profile?.nama ?? '';
+    kategori.value = profile?.kategori ?? (route.query.jenis === 'siswa' ? 'siswa' : auth.user.kategoriPelamar ?? 'mahasiswa');
     if (profile) {
       Object.assign(form, {
-        phone: profile.phone, nim: profile.nim, majorId: profile.majorId, jenjang: profile.jenjang, semester: String(profile.semester),
-        ipk: profile.ipk === null ? '' : String(profile.ipk), kampusName: profile.school.name, kampusType: profile.school.type,
+        phone: profile.phone, nim: profile.nim, majorId: profile.majorId, jenjang: profile.jenjang, semester: profile.semester === null ? '' : String(profile.semester),
+        ipk: profile.ipk === null ? '' : String(profile.ipk), kelas: profile.kelas, guruPembimbing: profile.guruPembimbing ?? '',
+        teleponInstansi: profile.teleponInstansi ?? '', kampusName: profile.school.name, kampusType: profile.school.type,
         address: profile.school.address ?? '', city: profile.school.city ?? '', province: profile.school.province ?? null,
         cvFileId: profile.cvFileId, ktmFileId: profile.ktmFileId, transkripFileId: profile.transkripFileId,
-        portofolioUrl: profile.portofolioUrl ?? '', mahasiswaAktif: true,
+        portofolioUrl: profile.portofolioUrl ?? '', aktif: true,
       });
       picked.value = { ...profile.school, kampusId: profile.school.kampusId };
     }
@@ -67,6 +89,15 @@ async function load() {
 }
 onMounted(load);
 
+// Ganti kategori sebelum profil pertama disimpan: instansi yang sudah dipilih tidak cocok lagi, jadi dikosongkan.
+function chooseCategory(value) {
+  if (value === kategori.value) return;
+  kategori.value = value;
+  picked.value = null;
+  Object.assign(form, { kampusName: '', kampusType: null, address: '', city: '', province: null });
+  errors.value = {};
+}
+
 function onPick(item) {
   picked.value = item;
   if (!item) return;
@@ -76,17 +107,36 @@ function onPick(item) {
 const ids = {
   nama: 'm-nama', phone: 'm-hp', 'kampus.name': 'm-kampus', 'kampus.type': 'm-jenis-kampus', 'kampus.address': 'm-alamat', 'kampus.city': 'm-kota',
   'kampus.province': 'm-provinsi', nim: 'm-nim', majorId: 'm-prodi', jenjang: 'm-jenjang', semester: 'm-semester', ipk: 'm-ipk',
-  cvFileId: 'm-cv', ktmFileId: 'm-ktm', transkripFileId: 'm-transkrip', portofolioUrl: 'm-portofolio', mahasiswaAktif: 'm-aktif',
+  kelas: 'm-kelas', guruPembimbing: 'm-guru', teleponInstansi: 'm-telepon-instansi',
+  cvFileId: 'm-cv', ktmFileId: 'm-ktm', transkripFileId: 'm-transkrip', portofolioUrl: 'm-portofolio', mahasiswaAktif: 'm-aktif', siswaAktif: 'm-aktif',
 };
-const labels = {
-  nama: 'Nama lengkap', phone: 'Nomor HP', 'kampus.name': 'Nama kampus', 'kampus.type': 'Jenis kampus', 'kampus.address': 'Alamat kampus',
-  'kampus.city': 'Kabupaten/kota', 'kampus.province': 'Provinsi', nim: 'NIM', majorId: 'Program studi', jenjang: 'Jenjang', semester: 'Semester',
-  ipk: 'IPK', cvFileId: 'CV', ktmFileId: 'KTM', transkripFileId: 'Transkrip nilai', portofolioUrl: 'Portofolio', mahasiswaAktif: 'Pernyataan',
-};
+const labels = computed(() => ({
+  nama: 'Nama lengkap', phone: 'Nomor HP', 'kampus.name': `Nama ${word.value.instansi}`, 'kampus.type': `Jenis ${word.value.instansi}`,
+  'kampus.address': `Alamat ${word.value.instansi}`, 'kampus.city': 'Kabupaten/kota', 'kampus.province': 'Provinsi', nim: word.value.nomor,
+  majorId: word.value.jurusan, jenjang: 'Jenjang', semester: 'Semester', ipk: 'IPK', kelas: 'Kelas', guruPembimbing: 'Guru pembimbing',
+  teleponInstansi: `Telepon ${word.value.instansi}`, cvFileId: 'CV', ktmFileId: 'KTM', transkripFileId: 'Transkrip nilai', portofolioUrl: 'Portofolio',
+  mahasiswaAktif: 'Pernyataan', siswaAktif: 'Pernyataan',
+}));
 const errors = ref({});
 const formError = ref('');
 const saving = ref(false);
-const summary = computed(() => Object.entries(errors.value).map(([field, message]) => ({ id: ids[field] ?? ids.nama, message: `${labels[field] ?? 'Isian'}: ${message}` })));
+const summary = computed(() => Object.entries(errors.value).map(([field, message]) => ({ id: ids[field] ?? ids.nama, message: `${labels.value[field] ?? 'Isian'}: ${message}` })));
+const aktifError = computed(() => errors.value.mahasiswaAktif ?? errors.value.siswaAktif);
+
+// Profil pertama belum tersimpan: tombol Kembali di bilah atas membatalkan pilihan jenis akun (salah pilih, mis. mau
+// jadi instansi tetapi menekan Siswa) dan membuka lagi halaman Pilih jenis akun dengan tujuan semula (2026-11-17).
+async function cancelChoice() {
+  formError.value = '';
+  try {
+    await cancelStudentAccount();
+    await auth.refreshSession();
+    router.replace({ name: 'jenis-akun', query: typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : {} });
+  } catch (error) {
+    formError.value = error.message;
+  }
+}
+watch(() => page.value.state === 'ready' && !page.value.profile, (firstTime) => { backOverride.value = firstTime ? cancelChoice : null; }, { immediate: true });
+onBeforeUnmount(() => { backOverride.value = null; });
 
 const redirectTarget = () => {
   const target = route.query.redirect;
@@ -96,10 +146,10 @@ const redirectTarget = () => {
 async function submit() {
   errors.value = {};
   formError.value = '';
-  // CV dan KTM wajib sebelum melamar; dicek di sini supaya profil tidak tersimpan setengah jadi.
+  // CV dan KTM mahasiswa wajib sebelum melamar; dicek di sini supaya profil tidak tersimpan setengah jadi.
   const missing = {};
-  if (!form.cvFileId) missing.cvFileId = 'Unggah CV.';
-  if (!form.ktmFileId) missing.ktmFileId = 'Unggah KTM.';
+  if (!siswa.value && !form.cvFileId) missing.cvFileId = 'Unggah CV.';
+  if (!siswa.value && !form.ktmFileId) missing.ktmFileId = 'Unggah KTM.';
   if (Object.keys(missing).length) {
     errors.value = missing;
     return;
@@ -107,15 +157,20 @@ async function submit() {
   saving.value = true;
   const firstTime = !page.value.profile;
   try {
-    const profile = await saveStudentProfile({
-      nama: form.nama, phone: form.phone, nim: form.nim, majorId: form.majorId, jenjang: form.jenjang, semester: form.semester, ipk: form.ipk,
+    const common = {
+      kategori: kategori.value, nama: form.nama, phone: form.phone, nim: form.nim, majorId: form.majorId, teleponInstansi: form.teleponInstansi,
       kampus: {
         name: form.kampusName, type: form.kampusType ?? '', address: form.address, city: form.city, province: form.province ?? '',
-        npsn: '', kampusId: picked.value?.kampusId ?? '',
+        npsn: siswa.value ? picked.value?.npsn ?? '' : '', kampusId: siswa.value ? '' : picked.value?.kampusId ?? '',
       },
-      cvFileId: form.cvFileId, ktmFileId: form.ktmFileId, transkripFileId: form.transkripFileId, portofolioUrl: form.portofolioUrl,
-      mahasiswaAktif: form.mahasiswaAktif,
-    });
+    };
+    const profile = await saveStudentProfile(siswa.value
+      ? { ...common, kelas: form.kelas, guruPembimbing: form.guruPembimbing, siswaAktif: form.aktif }
+      : {
+        ...common, jenjang: form.jenjang, semester: form.semester, ipk: form.ipk,
+        cvFileId: form.cvFileId, ktmFileId: form.ktmFileId, transkripFileId: form.transkripFileId, portofolioUrl: form.portofolioUrl,
+        mahasiswaAktif: form.aktif,
+      });
     await auth.reloadProfile();
     page.value = { state: 'ready', profile };
     toast.success('Profil disimpan.');
@@ -132,7 +187,12 @@ async function submit() {
 <template>
   <div class="mx-auto flex w-full max-w-3xl flex-col gap-4 lg:gap-6">
     <p class="max-w-prose text-base text-teks-lembut">
-      Profil ini dipakai untuk setiap lamaran Anda. Surat pengantar dari kampus diunggah saat melamar karena ditujukan ke program PKL tertentu.
+      <template v-if="siswa">
+        Profil ini dipakai untuk setiap pendaftaran PKL Anda. Dokumen seperti kartu pelajar baru diminta setelah Anda diterima.
+      </template>
+      <template v-else>
+        Profil ini dipakai untuk setiap lamaran Anda. Surat pengantar dari kampus diunggah saat melamar karena ditujukan ke program PKL tertentu.
+      </template>
     </p>
     <StateMessage
       v-if="page.state === 'loading'"
@@ -166,6 +226,27 @@ async function submit() {
         >
           {{ formError }}
         </InlineAlert>
+        <!-- Kategori bisa diganti selama profil belum disimpan; setelahnya terkunci bersama pendaftarannya. -->
+        <fieldset
+          v-if="!page.profile"
+          class="flex flex-col gap-2"
+        >
+          <legend class="mb-1 text-sm font-medium text-teks">
+            Saya mendaftar sebagai
+          </legend>
+          <div :class="[segmentedGroup, 'self-start']">
+            <button
+              v-for="c in categories"
+              :key="c.value"
+              type="button"
+              :class="segmentedItem(kategori === c.value)"
+              :aria-pressed="kategori === c.value ? 'true' : 'false'"
+              @click="chooseCategory(c.value)"
+            >
+              {{ c.label }}
+            </button>
+          </div>
+        </fieldset>
         <h2 class="text-lg font-semibold">
           Data diri
         </h2>
@@ -173,7 +254,7 @@ async function submit() {
           :id="ids.nama"
           v-slot="field"
           label="Nama lengkap"
-          hint="Sesuai KTM, bukan nama akun Google. Nama ini dipakai di undangan interview, surat balasan, dan sertifikat."
+          :hint="`Sesuai ${word.kartu}, bukan nama akun Google. Nama ini dipakai di undangan interview, surat balasan, dan sertifikat.`"
           :error="errors.nama"
         >
           <TextInput
@@ -220,20 +301,21 @@ async function submit() {
 
       <div class="flex flex-col gap-5 border-t border-garis p-5 md:p-8">
         <h2 class="text-lg font-semibold">
-          Kampus dan studi
+          {{ siswa ? 'Sekolah dan jurusan' : 'Kampus dan studi' }}
         </h2>
         <BaseField
           :id="ids['kampus.name']"
           v-slot="field"
-          label="Nama kampus"
+          :label="`Nama ${word.instansi}`"
           hint="Ketik minimal 3 huruf untuk melihat saran. Nama yang tidak ada di saran tetap bisa dipakai."
           :error="errors['kampus.name']"
         >
           <InstitutionNameInput
             :id="field.id"
+            :key="kategori"
             v-model="form.kampusName"
-            :search="searchCampuses"
-            label="Saran nama kampus"
+            :search="siswa ? searchSchools : searchCampuses"
+            :label="`Saran nama ${word.instansi}`"
             :invalid="field.invalid"
             :described-by="field.describedBy"
             @pick="onPick"
@@ -249,14 +331,14 @@ async function submit() {
           <BaseField
             :id="ids['kampus.type']"
             v-slot="field"
-            label="Jenis kampus"
+            :label="`Jenis ${word.instansi}`"
             :error="errors['kampus.type']"
           >
             <SelectInput
               :id="field.id"
               v-model="form.kampusType"
-              :options="campusTypes"
-              placeholder="Pilih jenis kampus"
+              :options="siswa ? schoolTypes : campusTypes"
+              :placeholder="`Pilih jenis ${word.instansi}`"
               :invalid="field.invalid"
               :described-by="field.describedBy"
             />
@@ -264,7 +346,7 @@ async function submit() {
           <BaseField
             :id="ids['kampus.address']"
             v-slot="field"
-            label="Alamat kampus"
+            :label="`Alamat ${word.instansi}`"
             :error="errors['kampus.address']"
           >
             <TextArea
@@ -310,13 +392,15 @@ async function submit() {
           <BaseField
             :id="ids.nim"
             v-slot="field"
-            label="NIM"
+            :label="word.nomor"
+            :hint="siswa ? '10 angka, tertera di kartu pelajar atau rapor.' : ''"
             :error="errors.nim"
           >
             <TextInput
               :id="field.id"
               v-model="form.nim"
               autocomplete="off"
+              :inputmode="siswa ? 'numeric' : 'text'"
               class="font-mono"
               :invalid="field.invalid"
               :described-by="field.describedBy"
@@ -325,21 +409,59 @@ async function submit() {
           <BaseField
             :id="ids.majorId"
             v-slot="field"
-            label="Program studi"
-            hint="Program PKL hanya bisa dilamar bila program studi Anda termasuk jurusan yang dibuka."
+            :label="word.jurusan"
+            :hint="`Program PKL hanya bisa di${siswa ? 'daftar' : 'lamar'} bila ${word.jurusan.toLowerCase()} Anda termasuk jurusan yang dibuka.`"
             :error="errors.majorId"
           >
             <SelectInput
               :id="field.id"
               v-model="form.majorId"
               :options="majors"
-              placeholder="Pilih program studi"
+              :placeholder="`Pilih ${word.jurusan.toLowerCase()}`"
               :invalid="field.invalid"
               :described-by="field.describedBy"
             />
           </BaseField>
         </div>
-        <div class="grid gap-5 sm:grid-cols-3">
+        <div
+          v-if="siswa"
+          class="grid gap-5 sm:grid-cols-[10rem_minmax(0,1fr)]"
+        >
+          <BaseField
+            :id="ids.kelas"
+            v-slot="field"
+            label="Kelas"
+            :error="errors.kelas"
+          >
+            <SelectInput
+              :id="field.id"
+              v-model="form.kelas"
+              :options="grades"
+              placeholder="Pilih"
+              :invalid="field.invalid"
+              :described-by="field.describedBy"
+            />
+          </BaseField>
+          <BaseField
+            :id="ids.guruPembimbing"
+            v-slot="field"
+            label="Guru pembimbing"
+            hint="Guru atau BKK yang menangani PKL Anda di sekolah."
+            :error="errors.guruPembimbing"
+          >
+            <TextInput
+              :id="field.id"
+              v-model="form.guruPembimbing"
+              autocomplete="off"
+              :invalid="field.invalid"
+              :described-by="field.describedBy"
+            />
+          </BaseField>
+        </div>
+        <div
+          v-else
+          class="grid gap-5 sm:grid-cols-3"
+        >
           <BaseField
             :id="ids.jenjang"
             v-slot="field"
@@ -395,6 +517,53 @@ async function submit() {
 
       <div class="flex flex-col gap-5 border-t border-garis p-5 md:p-8">
         <h2 class="text-lg font-semibold">
+          Kontak {{ word.instansi }}
+        </h2>
+        <BaseField
+          :id="ids.teleponInstansi"
+          v-slot="field"
+          :label="`Telepon ${word.instansi}`"
+          :hint="siswa
+            ? 'Nomor sekolah, guru pembimbing, atau BKK yang bisa dihubungi terkait PKL. Bila nomor HP, sekolah menerima kabar lewat WhatsApp saat Anda diterima.'
+            : 'Nomor bagian akademik, program studi, atau dosen pembimbing yang bisa dihubungi terkait magang.'"
+          :error="errors.teleponInstansi"
+        >
+          <TextInput
+            :id="field.id"
+            v-model="form.teleponInstansi"
+            type="tel"
+            inputmode="tel"
+            class="md:max-w-xs"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <div class="flex flex-col gap-1">
+          <label class="flex min-h-11 items-start gap-3 py-2 text-base text-teks">
+            <input
+              :id="ids.mahasiswaAktif"
+              v-model="form.aktif"
+              type="checkbox"
+              class="mt-1 size-4 shrink-0 accent-tautan"
+              :aria-describedby="aktifError ? 'galat-aktif' : undefined"
+            >
+            Saya masih terdaftar sebagai {{ siswa ? 'siswa' : 'mahasiswa' }} aktif di {{ word.instansi }} di atas.
+          </label>
+          <p
+            v-if="aktifError"
+            id="galat-aktif"
+            class="text-sm text-bahaya"
+          >
+            {{ aktifError }}
+          </p>
+        </div>
+      </div>
+
+      <div
+        v-if="!siswa"
+        class="flex flex-col gap-5 border-t border-garis p-5 md:p-8"
+      >
+        <h2 class="text-lg font-semibold">
           Berkas lamaran
         </h2>
         <div class="grid gap-5 md:grid-cols-2">
@@ -441,25 +610,6 @@ async function submit() {
               :described-by="field.describedBy"
             />
           </BaseField>
-        </div>
-        <div class="flex flex-col gap-1">
-          <label class="flex min-h-11 items-start gap-3 py-2 text-base text-teks">
-            <input
-              :id="ids.mahasiswaAktif"
-              v-model="form.mahasiswaAktif"
-              type="checkbox"
-              class="mt-1 size-4 shrink-0 accent-tautan"
-              :aria-describedby="errors.mahasiswaAktif ? 'galat-aktif' : undefined"
-            >
-            Saya masih terdaftar sebagai mahasiswa aktif di kampus di atas.
-          </label>
-          <p
-            v-if="errors.mahasiswaAktif"
-            id="galat-aktif"
-            class="text-sm text-bahaya"
-          >
-            {{ errors.mahasiswaAktif }}
-          </p>
         </div>
       </div>
 

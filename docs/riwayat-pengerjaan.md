@@ -30,6 +30,69 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-17: Tombol Kembali di profil pertama membatalkan pilihan jenis akun
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** laporan pengguna: setelah memilih jenis akun (mis. salah menekan Siswa padahal mau menjadi instansi), tombol Kembali di form profil tidak bisa dipakai. Peran akun sudah berganti menjadi `mahasiswa`, sehingga halaman Pilih jenis akun tertutup dan penjaga rute selalu mengembalikan ke form profil.
+
+**Perubahan:**
+
+- `backend/src/modules/students/students.service.js`, `students.routes.js`: `POST /my/mahasiswa/akun/batal` mengembalikan akun menjadi `pemohon` tanpa instansi dan menghapus profilnya, hanya selama akun belum pernah mendaftar ke program PKL (selain itu 409); tercatat di audit log.
+- `frontend/src/lib/back-navigation.js`, `components/BackButton.vue`, `layouts/AppLayout.vue`: `backOverride`, tindakan pengganti tombol Kembali dari halaman; selama terisi, tombol selalu tampil.
+- `frontend/src/views/mahasiswa/StudentProfileView.vue`: selama profil pertama belum disimpan, Kembali membatalkan pilihan, memperbarui sesi, lalu membuka Pilih jenis akun dengan tujuan semula; galat tampil di atas form.
+- `frontend/src/router/index.js`: judul halaman profil menjadi "Profil" (berlaku untuk siswa dan mahasiswa). `components/UserMenu.vue`: peran "Pendaftar mandiri" sampai kategori tersimpan. `api/students.js`: `cancelStudentAccount`.
+- Test: `backend/tests/students.test.js`, `frontend/src/views/mahasiswa/StudentFlow.test.js`.
+- `docs/api.md`, `docs/DESIGN.md`, `docs/openapi.json`.
+
+**Verifikasi:** backend `npx vitest run`: 485 lulus, 0 gagal. Frontend `npx vitest run`: 560 lulus, 0 gagal. ESLint bersih di kedua workspace. Belum diperiksa di browser.
+
+## 2026-11-17: Siswa SMK/SMA boleh mendaftar sendiri, telepon instansi di form pendaftaran mandiri
+
+**Ruang lingkup:** backend | frontend | docs | migration
+
+**Alasan:** permintaan pengguna: ada SMA/SMK sederajat yang membebaskan siswanya mencari tempat PKL sendiri tanpa dibantu sekolah, tetapi sekolah harus tahu siswanya PKL di mana. Pendaftaran mandiri dibuka untuk siswa, dengan isian yang lebih ringkas dari mahasiswa, dan form pendaftaran mandiri menyertakan nomor telepon instansi yang bisa dihubungi terkait PKL. Ini mengubah keputusan klien 2026-11-02 (siswa SMK/SMA tidak punya akun). Pilihan pengguna: lewat akun Google; isian siswa NISN, sekolah, jurusan, kelas, HP, telepon sekolah, dan nama guru pembimbing; sekolah dikabari saat siswa diterima; telepon instansi diminta juga dari mahasiswa.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261117090000_pendaftar_mandiri_siswa/`: enum `student_category`; `student_profiles` dan `student_application_details` mendapat `kategori`, `kelas`, `guru_pembimbing`, `telepon_instansi`, dan isian khusus mahasiswa (jenjang, semester, CV, KTM, jenis magang) boleh kosong; `applications.surat_pengajuan_file_id` boleh kosong. Relasi berkas yang menjadi opsional tetap `onDelete: Restrict`. Migration ditulis manual karena `prisma migrate dev` meminta reset database pengembangan (migration lama `20261109060000_multi_perusahaan` tercatat berubah); kecocokan skema dicek dengan `prisma migrate diff` terhadap database test (kosong). Sudah diterapkan ke database pengembangan dengan `prisma migrate deploy`.
+- `backend/src/modules/students/students.schema.js`, `students.service.js`, `students.routes.js`: jenis akun `siswa`; profil dua bentuk (siswa tanpa berkas, NISN 10 angka, kelas 10–13, guru pembimbing; keduanya wajib telepon instansi); kategori terkunci setelah pernah mendaftar; lamaran siswa tanpa surat pengantar, sasaran `sekolah`/`semua`, periode mengikuti kuota.
+- `backend/src/modules/applications/applications.service.js`, template `bukti-lamaran`: istilah Pendaftaran PKL dan Sekolah untuk siswa.
+- `backend/src/modules/applications/applicants.service.js`, template baru `pendaftar-mandiri-diterima`: saat pendaftar mandiri diterima, instansinya dikabari beserta surat balasan lewat WhatsApp ke telepon instansi (bila nomor HP) dan email kontak instansi; siswa disebut PKL, bukan magang.
+- `backend/src/modules/applications/applicants.repository.js`, `backend/src/modules/users/users.repository.js`: daftar pelamar membawa kategori, kelas, dan telepon instansi; `/auth/me` membawa `kategoriPelamar`.
+- Frontend: `AccountTypeView.vue` (tiga pilihan), `StudentProfileView.vue` (form siswa dan telepon instansi), `StudentApplicationDialog.vue` (Daftar PKL untuk siswa), `StudentApplicationsView.vue` (istilah PKL dan sekolah), `QuotaDetailView.vue` dan `QuotasView.vue` (jalur dan saringan siswa), `PublicHomeView.vue` (panel jalur dan tanya jawab), `IndividualApplicantsView.vue` dan `ApplicantDetailView.vue` (data siswa di sisi HRD), `ApplicationDetailView.vue` (tanpa surat), `RequestFormDialog.vue` (keterangan sasaran), `UserMenu.vue` (peran Siswa), `lib/status.js` (`gradeLabels`), `api/students.js`.
+- Test: `backend/tests/students.test.js` (alur siswa: profil, mendaftar, penerimaan dan WhatsApp ke sekolah), `notification-templates.test.js`; `frontend/src/views/mahasiswa/StudentFlow.test.js`, `views/public/QuotaDetailView.test.js`, `PublicHomeView.test.js`, `views/seleksi/ApplicantsView.test.js`.
+- `docs/instruksi-alur-pengeerjaan.md` (keputusan 1.1 ditandai diubah, jalur siswa, model data), `docs/api.md`, `docs/DESIGN.md`, `docs/openapi.json`.
+
+**Verifikasi:** backend `npx vitest run`: 484 lulus, 0 gagal (44 file). Frontend `npx vitest run`: 559 lulus, 0 gagal (76 file). ESLint bersih di kedua workspace. Belum diperiksa di browser.
+
+**Catatan:** profil mahasiswa yang sudah ada belum punya telepon kampus; mereka diminta mengisinya saat mendaftar lagi (409 `PROFILE_INCOMPLETE`, dialog mengarahkan ke profil). Telepon kantor (bukan nomor HP) tidak bisa menerima WhatsApp; sekolah tanpa email kontak tidak menerima kabar otomatis, dan nomornya tampil di detail pelamar untuk dihubungi HRD. Akun siswa tetap berperan `mahasiswa` di sistem.
+
+## 2026-11-17: Seleksi pelamar dipisah menjadi Pendaftaran instansi dan Pendaftaran mandiri
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: rekrutmen di halaman HRD dipisah per instansi dan per individu supaya lebih mudah dipakai. Sebelumnya pelamar dari instansi dan mahasiswa yang mendaftar sendiri tercampur di Seleksi pelamar. Pilihan pengguna: menu Seleksi pelamar diganti dua menu, Pendaftaran instansi dikelompokkan per instansi, Pendaftaran mandiri berupa daftar per orang.
+
+**Perubahan:**
+
+- `backend/src/modules/applications/applicants.schema.js`, `applicants.service.js`: saringan `source` (`sekolah`/`siswa`) di daftar pelamar dan kelompok per kuota; fungsi baru `schoolGroups` (kelompok per instansi, hanya pengajuan instansi, yang masih menunggu keputusan di atas).
+- `backend/src/modules/applications/applicants.routes.js`, `applicants.controller.js`: `GET /application-students/schools`.
+- `backend/src/modules/applications/applicants.repository.js`: daftar pelamar membawa jenjang, semester, CV, dan KTM mahasiswa mandiri; `findSchoolGroupRows`.
+- `backend/src/modules/participants/participants.repository.js`: data pelamar di detail peserta membawa asal pengajuannya.
+- `frontend/src/lib/navigation.js`, `frontend/src/router/index.js`: menu Pendaftaran instansi (`/seleksi`, nama rute tetap) dan Pendaftaran mandiri (`/seleksi/mandiri`, detail `/seleksi/mandiri/:id`); tab HP "Pendaftar".
+- `frontend/src/views/seleksi/ApplicantsView.vue`: menjadi Pendaftaran instansi: tampilan Per instansi (bawaan), Per kuota, dan Semua pelamar, semuanya `source=sekolah`; pemberitahuan dan tautan bila ada pendaftar mandiri yang menunggu keputusan.
+- `frontend/src/views/seleksi/ApplicantGroup.vue`: prop `kind` (`kuota`/`instansi`) untuk kepala dan kolom kelompok per instansi.
+- `frontend/src/views/seleksi/IndividualApplicantsView.vue` (baru): Pendaftaran mandiri, satu baris per mahasiswa dengan kampus, program studi, jenjang, penempatan, interview, tombol CV dan KTM, saringan, dan aksi massal.
+- `frontend/src/lib/applicant-route.js` (baru), `HomeView.vue`, `ParticipantDetailView.vue`, `ApplicantDetailView.vue`: detail pelamar dibuka di menu sesuai asal pendaftarannya; antrean Beranda menandai pendaftar mandiri.
+- `frontend/src/api/applicants.js`: `listApplicantSchoolGroups`.
+- Test: `backend/tests/selection.test.js`, `frontend/src/views/seleksi/ApplicantsView.test.js` (dilepas otomatis antar-test), `frontend/src/components/SidebarRail.test.js`.
+- `docs/api.md`, `docs/openapi.json`, `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md`.
+
+**Verifikasi:** backend `npx vitest run`: 481 lulus, 0 gagal (44 file). Frontend `npx vitest run`: 554 lulus, 0 gagal (76 file). ESLint bersih untuk file yang diubah. Belum diperiksa di browser (login lokal butuh kata sandi dari `.env`).
+
+**Catatan:** angka pelamar di Beranda dan Monitoring masih gabungan kedua asal dan tautannya membuka Pendaftaran instansi; pendaftar mandiri yang menunggu disebut di atas daftar itu dengan tautan ke menunya. Tautan detail dari Audit log selalu membuka Pendaftaran instansi.
+
 ## 2026-11-17: Isian Tugas selama PKL dan Yang akan dipelajari dihapus dari pengajuan kebutuhan
 
 **Ruang lingkup:** backend | frontend | docs

@@ -15,6 +15,8 @@ const listInclude = {
     },
   },
   interviews: { orderBy: { scheduledAt: 'desc' }, take: 1, select: { id: true, scheduledAt: true, status: true } },
+  // Daftar Pendaftaran mandiri (2026-11-17): kategori, jenjang dan semester atau kelas, telepon instansi, CV, dan KTM; kosong untuk pelamar dari instansi.
+  studentDetail: { select: { kategori: true, jenjang: true, semester: true, kelas: true, teleponInstansi: true, cv: { select: { id: true, originalName: true } }, ktm: { select: { id: true, originalName: true } } } },
 };
 const detailInclude = {
   ...listInclude,
@@ -45,8 +47,10 @@ const toApplicant = (row) => row && ({
   participant: row.participant ? toParticipant(row.participant) : row.participant,
   ...(row.studentDetail ? {
     studentDetail: {
-      ...row.studentDetail, ipk: row.studentDetail.ipk === null ? null : Number(row.studentDetail.ipk),
-      periodeMulai: toDateString(row.studentDetail.periodeMulai), periodeSelesai: toDateString(row.studentDetail.periodeSelesai),
+      // Daftar hanya memilih sebagian kolom (listInclude), jadi IPK dan periode diubah hanya bila ikut dipilih.
+      ...row.studentDetail,
+      ...('ipk' in row.studentDetail ? { ipk: row.studentDetail.ipk === null ? null : Number(row.studentDetail.ipk) } : {}),
+      ...('periodeMulai' in row.studentDetail ? { periodeMulai: toDateString(row.studentDetail.periodeMulai), periodeSelesai: toDateString(row.studentDetail.periodeSelesai) } : {}),
     },
   } : {}),
 });
@@ -75,6 +79,10 @@ export const findManyByPriority = async (where, { page, limit }, reverse = false
 // Baris minimal untuk mengelompokkan pelamar per kuota; hanya status, kuota (beserta statusnya), dan waktu pengajuan.
 export const findGroupRows = (where) => prisma.applicationStudent.findMany({
   where, select: { status: true, application: { select: { requestId: true, submittedAt: true, request: { select: { status: true } } } } },
+});
+// Baris minimal untuk mengelompokkan pelamar per instansi: status, pengajuan, instansi, dan waktu pengajuan.
+export const findSchoolGroupRows = (where) => prisma.applicationStudent.findMany({
+  where, select: { status: true, applicationId: true, application: { select: { submittedAt: true, school: { select: { id: true, name: true, city: true } } } } },
 });
 export const findRequests = async (ids) => (await prisma.placementRequest.findMany({ where: { id: { in: ids } }, select: requestSelect }))
   .map((r) => ({ ...r, periodeMulai: toDateString(r.periodeMulai), periodeSelesai: toDateString(r.periodeSelesai) }));

@@ -24,6 +24,7 @@ import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatDateTime, formatPeriod } from '../../lib/format';
 import { documentLabels, letterTypeLabels, nurturingCategoryLabels, nurturingResultLabels, ownerLabels, participantSteps, statusLabel, violationSentence } from '../../lib/status';
+import { applicantRoute } from '../../lib/applicant-route';
 import { today } from '../../lib/today';
 import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
@@ -657,7 +658,7 @@ async function saveEnd() {
               <dd>
                 <RouterLink
                   v-if="p.applicant"
-                  :to="{ name: 'seleksi-detail', params: { id: p.applicant.id } }"
+                  :to="applicantRoute(p.applicant.id, p.applicant.application?.source)"
                   class="inline-flex min-h-11 items-center font-mono text-sm text-tautan underline-offset-2 hover:underline md:min-h-0"
                 >
                   {{ p.applicant.noRegistrasiPeserta }}

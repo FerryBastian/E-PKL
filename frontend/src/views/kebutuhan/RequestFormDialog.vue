@@ -43,8 +43,8 @@ const jenisOptions = [
   { value: 'tambahan', label: 'Tambahan', hint: 'Sekali waktu, tanpa pengingat.' },
 ];
 const audienceOptions = [
-  { value: 'semua', label: 'SMK/SMA dan mahasiswa', short: 'Semua', hint: 'Sekolah, kampus, dan mahasiswa mandiri bisa mendaftar.' },
-  { value: 'sekolah', label: 'SMK/SMA sederajat', short: 'SMK/SMA', hint: 'Hanya sekolah yang mendaftarkan siswanya.' },
+  { value: 'semua', label: 'SMK/SMA dan mahasiswa', short: 'Semua', hint: 'Sekolah, kampus, serta siswa dan mahasiswa yang mendaftar sendiri.' },
+  { value: 'sekolah', label: 'SMK/SMA sederajat', short: 'SMK/SMA', hint: 'Siswa SMK/SMA, didaftarkan sekolahnya atau mendaftar sendiri.' },
   { value: 'mahasiswa', label: 'Mahasiswa', short: 'Mahasiswa', hint: 'Mahasiswa mendaftar sendiri, atau didaftarkan kampusnya.' },
 ];
 const hintOf = (options, value) => options.find((o) => o.value === value)?.hint ?? '';

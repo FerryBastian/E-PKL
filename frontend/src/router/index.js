@@ -85,7 +85,7 @@ const routes = [
     path: '/profil-mahasiswa',
     name: 'profil-mahasiswa',
     component: () => import('../views/mahasiswa/StudentProfileView.vue'),
-    meta: { layout: 'app', roles: ['mahasiswa'], title: 'Profil mahasiswa' },
+    meta: { layout: 'app', roles: ['mahasiswa'], title: 'Profil' },
   },
   {
     path: '/lamaran-saya',
@@ -152,7 +152,9 @@ const routes = [
     path: '/seleksi',
     name: 'seleksi',
     component: () => import('../views/seleksi/ApplicantsView.vue'),
-    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Seleksi pelamar' },
+    // Seleksi pelamar dipisah menurut asal pendaftaran (permintaan pengguna 2026-11-17): rute ini Pendaftaran instansi,
+    // mahasiswa yang mendaftar sendiri di /seleksi/mandiri. Nama rute dan alamatnya tetap supaya tautan lama berlaku.
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Pendaftaran instansi' },
     // Detail dibuka sebagai modal di atas daftar ini (DetailOutlet); alamatnya tetap seperti halaman detail lama.
     children: [
       {
@@ -167,6 +169,20 @@ const routes = [
         name: 'seleksi-pendaftaran',
         component: () => import('../views/pendaftaran/ApplicationDetailView.vue'),
         meta: { roles: ['admin', 'hrd'], modalTitle: 'Detail pengajuan PKL', menu: 'seleksi' },
+      },
+    ],
+  },
+  {
+    path: '/seleksi/mandiri',
+    name: 'seleksi-mandiri',
+    component: () => import('../views/seleksi/IndividualApplicantsView.vue'),
+    meta: { layout: 'app', roles: ['admin', 'hrd'], title: 'Pendaftaran mandiri' },
+    children: [
+      {
+        path: '/seleksi/mandiri/:id(\\d+)',
+        name: 'seleksi-mandiri-detail',
+        component: () => import('../views/seleksi/ApplicantDetailView.vue'),
+        meta: { roles: ['admin', 'hrd'], modalTitle: 'Detail pelamar', menu: 'seleksi-mandiri' },
       },
     ],
   },

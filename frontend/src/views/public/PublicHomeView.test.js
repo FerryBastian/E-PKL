@@ -70,7 +70,7 @@ describe('beranda publik', () => {
 
   it('setiap jalur punya tombol masuknya sendiri, dengan bahasa umum', async () => {
     const wrapper = await render();
-    expect(wrapper.findAll('#jalur a[data-to="masuk"]').map((a) => a.text())).toEqual(['Masuk sebagai sekolah/kampus', 'Masuk sebagai mahasiswa']);
+    expect(wrapper.findAll('#jalur a[data-to="masuk"]').map((a) => a.text())).toEqual(['Masuk sebagai sekolah/kampus', 'Masuk sebagai siswa atau mahasiswa']);
     expect(wrapper.find('#jalur').text()).not.toContain('instansi');
   });
 

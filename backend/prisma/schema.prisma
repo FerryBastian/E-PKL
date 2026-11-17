@@ -199,6 +199,14 @@ enum ApplicationSource {
   @@map("application_source")
 }
 
+// Pelamar yang mendaftar sendiri (akun berperan `mahasiswa`): mahasiswa, atau siswa SMK/SMA sederajat sejak 2026-11-17.
+enum StudentCategory {
+  mahasiswa
+  siswa
+
+  @@map("student_category")
+}
+
 enum ApplicantStatus {
   pengajuan_masuk
   interview
@@ -851,7 +859,8 @@ model Application {
   contactName          String            @map("contact_name")
   contactEmail         String            @map("contact_email")
   contactPhone         String            @map("contact_phone")
-  suratPengajuanFileId Int               @map("surat_pengajuan_file_id")
+  // Kosong untuk siswa SMK/SMA yang mendaftar sendiri (2026-11-17): tanpa surat pengantar sekolah.
+  suratPengajuanFileId Int?              @map("surat_pengajuan_file_id")
   submittedAt          DateTime          @default(now()) @map("submitted_at") @db.Timestamptz(6)
   createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -859,7 +868,7 @@ model Application {
   request     PlacementRequest     @relation(fields: [requestId], references: [id])
   school      School               @relation(fields: [schoolId], references: [id])
   submittedBy User?                @relation(fields: [submittedByUserId], references: [id])
-  surat       File                 @relation(fields: [suratPengajuanFileId], references: [id])
+  surat       File?                @relation(fields: [suratPengajuanFileId], references: [id], onDelete: Restrict)
   students    ApplicationStudent[]
   letters     Letter[]
 
@@ -902,24 +911,32 @@ model ApplicationStudent {
 // Profil mahasiswa yang melamar sendiri (2026-11-11). Diisi sekali dan dipakai ulang untuk setiap lamaran; isinya disalin
 // ke StudentApplicationDetail saat melamar supaya lamaran yang terkirim tidak berubah bila profil diubah.
 model StudentProfile {
-  id                Int          @id @default(autoincrement())
-  userId            Int          @unique @map("user_id")
+  id                Int             @id @default(autoincrement())
+  userId            Int             @unique @map("user_id")
+  // Mahasiswa atau siswa SMK/SMA (2026-11-17). Siswa: NISN di `nim`, sekolah di `schoolId`, jurusan di `majorId`, `kelas`
+  // dan `guruPembimbing` terisi; jenjang, semester, IPK, CV, KTM, transkrip, dan portofolio kosong.
+  kategori          StudentCategory @default(mahasiswa)
   nim               String
-  // Kampus mahasiswa; MOU dan surat balasan mengikuti kampus ini.
-  schoolId          Int          @map("school_id")
-  majorId           Int          @map("major_id")
-  jenjang           StudentLevel
-  semester          Int
-  ipk               Decimal?     @db.Decimal(3, 2)
+  // Kampus atau sekolah; MOU dan surat balasan mengikuti instansi ini.
+  schoolId          Int             @map("school_id")
+  majorId           Int             @map("major_id")
+  jenjang           StudentLevel?
+  semester          Int?
+  ipk               Decimal?        @db.Decimal(3, 2)
+  // Siswa: kelas 10 sampai 13 (SMK empat tahun).
+  kelas             Int?
+  guruPembimbing    String?         @map("guru_pembimbing")
+  // Nomor telepon instansi yang bisa dihubungi terkait PKL (2026-11-17); sekolah dikabari lewat nomor ini saat diterima.
+  teleponInstansi   String?         @map("telepon_instansi")
   phone             String
-  cvFileId          Int?         @map("cv_file_id")
-  ktmFileId         Int?         @map("ktm_file_id")
-  transkripFileId   Int?         @map("transkrip_file_id")
-  portofolioUrl     String?      @map("portofolio_url")
+  cvFileId          Int?            @map("cv_file_id")
+  ktmFileId         Int?            @map("ktm_file_id")
+  transkripFileId   Int?            @map("transkrip_file_id")
+  portofolioUrl     String?         @map("portofolio_url")
   // Pernyataan masih mahasiswa aktif (syarat melamar, keputusan klien 2026-11-11).
-  aktifDinyatakanAt DateTime     @map("aktif_dinyatakan_at") @db.Timestamptz(6)
-  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  aktifDinyatakanAt DateTime        @map("aktif_dinyatakan_at") @db.Timestamptz(6)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   user      User   @relation(fields: [userId], references: [id])
   school    School @relation(fields: [schoolId], references: [id])
@@ -934,22 +951,27 @@ model StudentProfile {
 // Isi lamaran mahasiswa mandiri di luar data siswa biasa: salinan profil saat melamar dan isian khusus lamaran.
 // Surat pengantar kampus (wajib) disimpan sebagai surat pengajuan di Application.
 model StudentApplicationDetail {
-  applicationStudentId Int            @id @map("application_student_id")
-  jenjang              StudentLevel
-  semester             Int
-  ipk                  Decimal?       @db.Decimal(3, 2)
-  cvFileId             Int            @map("cv_file_id")
-  ktmFileId            Int            @map("ktm_file_id")
-  transkripFileId      Int?           @map("transkrip_file_id")
-  portofolioUrl        String?        @map("portofolio_url")
-  jenisMagang          InternshipType @map("jenis_magang")
-  periodeMulai         DateTime       @map("periode_mulai") @db.Date
-  periodeSelesai       DateTime       @map("periode_selesai") @db.Date
+  applicationStudentId Int             @id @map("application_student_id")
+  // Siswa SMK/SMA (2026-11-17): jenjang, semester, CV, KTM, dan jenis magang kosong; periode mengikuti kuota.
+  kategori             StudentCategory @default(mahasiswa)
+  jenjang              StudentLevel?
+  semester             Int?
+  ipk                  Decimal?        @db.Decimal(3, 2)
+  kelas                Int?
+  guruPembimbing       String?         @map("guru_pembimbing")
+  teleponInstansi      String?         @map("telepon_instansi")
+  cvFileId             Int?            @map("cv_file_id")
+  ktmFileId            Int?            @map("ktm_file_id")
+  transkripFileId      Int?            @map("transkrip_file_id")
+  portofolioUrl        String?         @map("portofolio_url")
+  jenisMagang          InternshipType? @map("jenis_magang")
+  periodeMulai         DateTime        @map("periode_mulai") @db.Date
+  periodeSelesai       DateTime        @map("periode_selesai") @db.Date
   motivasi             String?
 
   applicationStudent ApplicationStudent @relation(fields: [applicationStudentId], references: [id])
-  cv                 File               @relation("ApplicationCv", fields: [cvFileId], references: [id])
-  ktm                File               @relation("ApplicationKtm", fields: [ktmFileId], references: [id])
+  cv                 File?              @relation("ApplicationCv", fields: [cvFileId], references: [id], onDelete: Restrict)
+  ktm                File?              @relation("ApplicationKtm", fields: [ktmFileId], references: [id], onDelete: Restrict)
   transkrip          File?              @relation("ApplicationTranscript", fields: [transkripFileId], references: [id])
 
   @@map("student_application_details")

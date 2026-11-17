@@ -1,13 +1,13 @@
-Subjek: Lamaran magang {{perusahaanSingkat}} {{noRegistrasi}} terkirim
+Subjek: {{lamaran}} {{perusahaanSingkat}} {{noRegistrasi}} terkirim
 
 Halo {{name}},
 
-Lamaran magang Anda ke {{perusahaan}} sudah kami terima dengan nomor registrasi {{noRegistrasi}}. Sebutkan nomor ini setiap kali menghubungi HRD.
+{{lamaran}} Anda ke {{perusahaan}} sudah kami terima dengan nomor registrasi {{noRegistrasi}}. Sebutkan nomor ini setiap kali menghubungi HRD.
 
-Kampus: {{sekolah}}
+{{labelInstansi}}: {{sekolah}}
 Penempatan: {{penempatan}}
 Periode kuota: {{periode}}
 
 {{pantau}}
 
-Langkah berikutnya adalah seleksi oleh HRD. Undangan interview dikirim ke email ini. Selama lamaran ini diproses, program PKL lain belum bisa dilamar.
+Langkah berikutnya adalah seleksi oleh HRD. Undangan interview dikirim ke email ini. Selama pendaftaran ini diproses, program PKL lain belum bisa didaftar.

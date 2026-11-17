@@ -30,10 +30,13 @@ const company = useCompanyStore();
 const auth = useAuthStore();
 const router = useRouter();
 const applyOpen = ref(false);
-// Mahasiswa melamar sendiri bila lowongannya terbuka untuk mahasiswa (2026-11-11); siswa SMK/SMA tetap lewat instansinya.
+// Pendaftar mandiri (akun berperan mahasiswa): mahasiswa ke program PKL untuk mahasiswa (2026-11-11), siswa SMK/SMA ke
+// program PKL untuk SMK/SMA (2026-11-17). Program `semua` terbuka untuk keduanya.
 const isStudent = computed(() => auth.hasRole('mahasiswa'));
-const forStudents = computed(() => page.value.quota?.sasaran !== 'sekolah');
+const isSiswa = computed(() => isStudent.value && auth.user?.kategoriPelamar === 'siswa');
+const forStudents = computed(() => page.value.quota?.sasaran !== (isSiswa.value ? 'mahasiswa' : 'sekolah'));
 const forSchools = computed(() => page.value.quota?.sasaran !== 'mahasiswa');
+const forMahasiswa = computed(() => page.value.quota?.sasaran !== 'sekolah');
 // Satu lamaran mahasiswa diproses dalam satu waktu (2026-11-11): selama ada, tombol Lamar diganti keterangan.
 const pending = computed(() => (isStudent.value ? auth.user?.lamaranAktif ?? null : null));
 const lockText = computed(() => {
@@ -86,17 +89,24 @@ watch(id, load, { immediate: true });
 const quota = computed(() => page.value.quota);
 const workshop = computed(() => page.value.division?.workshops.find((w) => w.name === quota.value?.workshop?.name) ?? null);
 
-// Jalur pendaftaran yang terbuka untuk lowongan ini. Sasaran `sekolah` hanya lewat instansi; `mahasiswa` lewat kampus
-// atau mahasiswa sendiri; `semua` keduanya. Akun yang sudah masuk hanya melihat jalurnya sendiri.
+// Jalur pendaftaran yang terbuka untuk lowongan ini. Sasaran `sekolah` lewat sekolah atau siswa sendiri (sejak
+// 2026-11-17); `mahasiswa` lewat kampus atau mahasiswa sendiri; `semua` ketiganya. Akun yang sudah masuk hanya melihat
+// jalurnya sendiri.
 const INSTANSI_STEPS = [
   { who: 'Sekolah atau kampus', title: 'Masuk dengan akun Google', text: 'Guru pembimbing, BKK, atau bagian kerja sama mengisi data sekolah atau kampus sekali.' },
   { who: 'Sekolah atau kampus', title: 'Daftarkan siswa', text: 'Pilih program PKL ini, isi data siswa, lalu unggah surat pengajuan resmi.' },
   { who: 'HRD', title: 'Seleksi dan interview', text: 'Jadwal interview dan hasilnya dikirim ke email setiap siswa.' },
   { who: 'Siswa', title: 'Lengkapi data diri', text: 'Siswa yang diterima mengisi data diri dan mengunggah dokumen lewat tautan di email.' },
 ];
+const SISWA_STEPS = [
+  { who: 'Siswa', title: 'Masuk dengan akun Google', text: 'Pilih Siswa SMK/SMA saat pertama kali masuk.' },
+  { who: 'Siswa', title: 'Isi profil singkat', text: 'NISN, sekolah, jurusan, kelas, guru pembimbing, dan nomor telepon sekolah.' },
+  { who: 'Siswa', title: 'Daftar program PKL ini', text: 'Tanpa surat pengantar. Sekolah dikabari saat Anda diterima.' },
+  { who: 'HRD', title: 'Seleksi dan interview', text: 'Pantau jadwal interview dan hasilnya di menu Lamaran saya.' },
+];
 const MAHASISWA_STEPS = [
   { who: 'Mahasiswa', title: 'Masuk dengan akun Google', text: 'Pilih Mahasiswa saat pertama kali masuk.' },
-  { who: 'Mahasiswa', title: 'Isi profil', text: 'NIM, kampus, program studi, CV, dan KTM. Cukup sekali untuk semua lamaran.' },
+  { who: 'Mahasiswa', title: 'Isi profil', text: 'NIM, kampus, program studi, nomor telepon kampus, CV, dan KTM. Cukup sekali untuk semua lamaran.' },
   { who: 'Mahasiswa', title: 'Lamar program PKL ini', text: 'Unggah surat pengantar dari kampus dan pilih periode magang.' },
   { who: 'HRD', title: 'Seleksi dan interview', text: 'Pantau jadwal interview dan hasilnya di menu Lamaran saya.' },
 ];
@@ -106,9 +116,11 @@ const paths = computed(() => {
     note: 'Sekolah atau kampus yang belum punya perjanjian kerja sama (MOU) dengan perusahaan tetap bisa mendaftar. Siswa tetap bisa diterima; MOU dilengkapi setelah siswa bergabung.' };
   const mahasiswa = { key: 'mahasiswa', label: 'Mahasiswa', steps: MAHASISWA_STEPS,
     note: 'Perjanjian kerja sama (MOU) tetap dibuat antara perusahaan dan kampus Anda. Bila belum ada, HRD yang menghubungi kampus.' };
-  const open = [forSchools.value || forStudents.value ? instansi : null, forStudents.value ? mahasiswa : null].filter(Boolean);
+  const siswa = { key: 'siswa', label: 'Siswa', steps: SISWA_STEPS,
+    note: 'Untuk siswa yang dibebaskan sekolahnya mencari tempat PKL sendiri. Perjanjian kerja sama (MOU) tetap dibuat antara perusahaan dan sekolah.' };
+  const open = [instansi, forSchools.value ? siswa : null, forMahasiswa.value ? mahasiswa : null].filter(Boolean);
   if (auth.hasRole('pemohon')) return [instansi];
-  if (isStudent.value) return [mahasiswa];
+  if (isStudent.value) return [isSiswa.value ? siswa : mahasiswa];
   return open;
 });
 const chosenPath = ref(null);
@@ -131,7 +143,7 @@ const facilities = computed(() => [
   `Sertifikat PKL${quota.value?.kompetensiKeahlian ? ` kompetensi ${quota.value.kompetensiKeahlian}` : ''} setelah dinilai pembimbing`,
   ...lines(owner.value?.fasilitasPkl),
 ]);
-const applyLabel = computed(() => (isStudent.value ? 'Lamar magang' : 'Daftar PKL ini'));
+const applyLabel = computed(() => (isStudent.value && !isSiswa.value ? 'Lamar magang' : 'Daftar PKL ini'));
 
 const copyError = ref('');
 const publicUrl = () => new URL(router.resolve({ name: 'lowongan-detail', params: { id: id.value } }).href, window.location.origin).href;
@@ -650,7 +662,7 @@ async function shareLink() {
           </ol>
           <template v-if="isStudent && !forStudents">
             <p class="text-base text-teks">
-              Program PKL ini hanya untuk siswa SMK/SMA sederajat. Cari program PKL lain yang terbuka untuk mahasiswa.
+              {{ isSiswa ? 'Program PKL ini hanya untuk mahasiswa. Cari program PKL lain yang terbuka untuk siswa SMK/SMA.' : 'Program PKL ini hanya untuk siswa SMK/SMA sederajat. Cari program PKL lain yang terbuka untuk mahasiswa.' }}
             </p>
           </template>
           <template v-else-if="lockText">
@@ -676,7 +688,7 @@ async function shareLink() {
             :to="{ name: 'masuk', query: { redirect: `/lowongan/${quota.id}?daftar=1` } }"
             :class="buttonClasses('primary', { block: true })"
           >
-            {{ path.key === 'mahasiswa' ? 'Masuk sebagai mahasiswa' : 'Masuk sebagai sekolah/kampus' }}
+            {{ { mahasiswa: 'Masuk sebagai mahasiswa', siswa: 'Masuk sebagai siswa' }[path.key] ?? 'Masuk sebagai sekolah/kampus' }}
           </RouterLink>
           <p class="text-sm text-teks-lembut">
             {{ path.note }}

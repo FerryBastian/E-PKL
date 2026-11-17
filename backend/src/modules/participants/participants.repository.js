@@ -29,7 +29,7 @@ const detailInclude = {
   major: { select: { id: true, name: true } },
   division: { select: { id: true, name: true } },
   workshop: { select: { id: true, name: true } },
-  applicant: { select: { id: true, noRegistrasiPeserta: true } },
+  applicant: { select: { id: true, noRegistrasiPeserta: true, application: { select: { source: true } } } },
   request: { select: { id: true, nomor: true } },
   documents: { include: { file: { select: { id: true, originalName: true, mime: true, size: true } } }, orderBy: { type: 'asc' } },
 };
