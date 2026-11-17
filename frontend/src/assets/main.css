@@ -61,11 +61,11 @@
   color-scheme: dark;
   --color-dasar: #0F1319;
   --color-permukaan: #161B21;
-  --color-permukaan-2: #1E242B;
+  --color-permukaan-2: #20272F;
   --color-teks: #EEF2F5;
   --color-teks-lembut: #C3CAD2;
   --color-teks-samar: #98A2AD;
-  --color-garis: #262D35;
+  --color-garis: #303842;
   --color-garis-kuat: #66717D;
   --color-primer: #00AEEE;
   --color-primer-hover: #3DC2F2;
@@ -147,11 +147,11 @@
     color-scheme: dark;
     --color-dasar: #0F1319;
     --color-permukaan: #161B21;
-    --color-permukaan-2: #1E242B;
+    --color-permukaan-2: #20272F;
     --color-teks: #EEF2F5;
     --color-teks-lembut: #C3CAD2;
     --color-teks-samar: #98A2AD;
-    --color-garis: #262D35;
+    --color-garis: #303842;
     --color-garis-kuat: #66717D;
     --color-primer: #00AEEE;
     --color-primer-hover: #3DC2F2;
@@ -210,11 +210,11 @@
 :root[data-theme="dark"] [data-perusahaan="bmi"] {
   --color-dasar: #111214;
   --color-permukaan: #18191C;
-  --color-permukaan-2: #212226;
+  --color-permukaan-2: #25262A;
   --color-teks: #ECECEE;
   --color-teks-lembut: #C4C6CB;
   --color-teks-samar: #A0A3AA;
-  --color-garis: #2B2D31;
+  --color-garis: #33363B;
   --color-garis-kuat: #73767E;
   --color-primer: #DF161E;
   --color-primer-hover: #C21219;
@@ -234,11 +234,11 @@
   :root[data-theme="system"] [data-perusahaan="bmi"] {
     --color-dasar: #111214;
     --color-permukaan: #18191C;
-    --color-permukaan-2: #212226;
+    --color-permukaan-2: #25262A;
     --color-teks: #ECECEE;
     --color-teks-lembut: #C4C6CB;
     --color-teks-samar: #A0A3AA;
-    --color-garis: #2B2D31;
+    --color-garis: #33363B;
     --color-garis-kuat: #73767E;
     --color-primer: #DF161E;
     --color-primer-hover: #C21219;
@@ -268,6 +268,13 @@
 
   body {
     @apply bg-dasar font-sans text-teks antialiased;
+  }
+
+  /* Kepala tabel dibatasi garis-kuat dari isinya (2026-11-17): di mode gelap latar kepala tabel nyaris sama dengan
+     isinya, jadi garis inilah yang menandai batasnya. Tabel yang memberi garis sendiri di kepalanya ikut memakai
+     garis-kuat di baris kepala terakhir. */
+  thead > tr:last-child > th {
+    border-bottom: 1px solid var(--color-garis-kuat);
   }
 
   /* Judul memakai Space Grotesk seperti website DTECH. Jarak huruf -0.025em hanya untuk judul besar (h1, dan h2 besar

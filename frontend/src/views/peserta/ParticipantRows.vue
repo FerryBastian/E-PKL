@@ -76,7 +76,7 @@ const clip = 'block truncate';
           <th
             scope="col"
             :aria-sort="direction('nama')"
-            :class="[headerClass, 'border-b border-garis p-0 sticky left-0 z-10 border-r']"
+            :class="[headerClass, 'border-b border-garis border-b-garis-kuat p-0 sticky left-0 z-10 border-r']"
           >
             <button
               type="button"
@@ -93,14 +93,14 @@ const clip = 'block truncate';
           </th>
           <th
             scope="col"
-            :class="[headerClass, 'border-b border-garis']"
+            :class="[headerClass, 'border-b border-garis border-b-garis-kuat']"
           >
             Asal sekolah
           </th>
           <th
             scope="col"
             :aria-sort="direction('tanggalMasuk')"
-            :class="[headerClass, 'border-b border-garis p-0']"
+            :class="[headerClass, 'border-b border-garis border-b-garis-kuat p-0']"
           >
             <button
               type="button"
@@ -118,7 +118,7 @@ const clip = 'block truncate';
           <th
             scope="col"
             :aria-sort="direction('tanggalSelesai')"
-            :class="[headerClass, 'border-b border-garis p-0']"
+            :class="[headerClass, 'border-b border-garis border-b-garis-kuat p-0']"
           >
             <button
               type="button"
@@ -135,37 +135,37 @@ const clip = 'block truncate';
           </th>
           <th
             scope="col"
-            :class="[headerClass, 'border-b border-garis']"
+            :class="[headerClass, 'border-b border-garis border-b-garis-kuat']"
           >
             Area workshop
           </th>
           <th
             scope="col"
-            :class="[headerClass, 'border-b border-garis']"
+            :class="[headerClass, 'border-b border-garis border-b-garis-kuat']"
           >
             Divisi
           </th>
           <th
             scope="col"
-            :class="[headerClass, 'border-b border-garis']"
+            :class="[headerClass, 'border-b border-garis border-b-garis-kuat']"
           >
             Keterangan
           </th>
           <th
             scope="col"
-            :class="[headerClass, 'border-b border-garis']"
+            :class="[headerClass, 'border-b border-garis border-b-garis-kuat']"
           >
             Sertifikat
           </th>
           <th
             scope="col"
-            :class="[headerClass, 'border-b border-garis']"
+            :class="[headerClass, 'border-b border-garis border-b-garis-kuat']"
           >
             Jurusan
           </th>
           <th
             scope="col"
-            :class="[headerClass, 'border-b border-garis']"
+            :class="[headerClass, 'border-b border-garis border-b-garis-kuat']"
           >
             PIC
           </th>

@@ -335,31 +335,31 @@ async function validate() {
               <tr>
                 <th
                   scope="col"
-                  class="sticky left-0 z-10 w-12 border-b border-garis bg-permukaan-2 px-3 py-2 text-right font-medium max-md:hidden"
+                  class="sticky left-0 z-10 w-12 border-b border-garis border-b-garis-kuat bg-permukaan-2 px-3 py-2 text-right font-medium max-md:hidden"
                 >
                   No
                 </th>
                 <th
                   scope="col"
-                  class="sticky left-12 z-10 min-w-48 border-b border-r border-garis bg-permukaan-2 px-3 py-2 font-medium max-md:left-0 max-md:min-w-0 max-md:w-36"
+                  class="sticky left-12 z-10 min-w-48 border-b border-r border-garis border-b-garis-kuat bg-permukaan-2 px-3 py-2 font-medium max-md:left-0 max-md:min-w-0 max-md:w-36"
                 >
                   Nama
                 </th>
                 <th
                   scope="col"
-                  class="min-w-44 border-b border-garis bg-permukaan-2 px-3 py-2 font-medium"
+                  class="min-w-44 border-b border-garis border-b-garis-kuat bg-permukaan-2 px-3 py-2 font-medium"
                 >
                   Asal sekolah
                 </th>
                 <th
                   scope="col"
-                  class="border-b border-garis bg-permukaan-2 px-3 py-2 font-medium"
+                  class="border-b border-garis border-b-garis-kuat bg-permukaan-2 px-3 py-2 font-medium"
                 >
                   Masuk
                 </th>
                 <th
                   scope="col"
-                  class="border-b border-garis bg-permukaan-2 px-3 py-2 font-medium"
+                  class="border-b border-garis border-b-garis-kuat bg-permukaan-2 px-3 py-2 font-medium"
                 >
                   Selesai
                 </th>
@@ -367,7 +367,7 @@ async function validate() {
                   v-for="date in recap.dates"
                   :key="date"
                   scope="col"
-                  class="w-9 border-b border-garis bg-permukaan-2 px-0.5 py-1 text-center text-xs font-medium tabular-nums"
+                  class="w-9 border-b border-garis border-b-garis-kuat bg-permukaan-2 px-0.5 py-1 text-center text-xs font-medium tabular-nums"
                   :title="longDate(date)"
                 >
                   <span class="block">{{ Number(date.slice(8)) }}</span>
@@ -375,26 +375,26 @@ async function validate() {
                 </th>
                 <th
                   scope="col"
-                  class="border-b border-l border-garis bg-permukaan-2 px-3 py-2 text-right font-medium"
+                  class="border-b border-l border-garis border-b-garis-kuat bg-permukaan-2 px-3 py-2 text-right font-medium"
                 >
                   Worktime (jam)
                 </th>
                 <th
                   scope="col"
-                  class="border-b border-garis bg-permukaan-2 px-3 py-2 text-right font-medium"
+                  class="border-b border-garis border-b-garis-kuat bg-permukaan-2 px-3 py-2 text-right font-medium"
                 >
                   Lost time (jam)
                 </th>
                 <th
                   scope="col"
-                  class="border-b border-garis bg-permukaan-2 px-3 py-2 text-right font-medium"
+                  class="border-b border-garis border-b-garis-kuat bg-permukaan-2 px-3 py-2 text-right font-medium"
                 >
                   Total (jam)
                 </th>
                 <th
                   v-if="showAllowance"
                   scope="col"
-                  class="border-b border-l border-garis bg-permukaan-2 px-3 py-2 text-right font-medium"
+                  class="border-b border-l border-garis border-b-garis-kuat bg-permukaan-2 px-3 py-2 text-right font-medium"
                 >
                   Uang saku (Rp)
                 </th>

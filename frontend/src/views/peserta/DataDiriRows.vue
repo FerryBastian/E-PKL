@@ -38,6 +38,8 @@ const base = [
   { key: 'divisi', label: 'Divisi' },
 ];
 const headerClass = 'whitespace-nowrap border-b border-garis px-3 py-2 font-medium';
+// Sel kepala yang berbatasan dengan isi tabel memakai garis-kuat (2026-11-17), supaya kepala terbaca terpisah di mode gelap.
+const headerEdge = 'border-b-garis-kuat';
 const cell = 'whitespace-nowrap border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2';
 const clip = 'block truncate';
 const columnClass = (c, p) => [cell, c.num && 'tabular-nums', c.cls?.(p)];
@@ -87,7 +89,7 @@ const columnClass = (c, p) => [cell, c.num && 'tabular-nums', c.cls?.(p)];
           <th
             scope="col"
             rowspan="2"
-            :class="[headerClass, 'w-12 bg-permukaan-2 text-right align-bottom']"
+            :class="[headerClass, headerEdge, 'w-12 bg-permukaan-2 text-right align-bottom']"
           >
             No
           </th>
@@ -95,7 +97,7 @@ const columnClass = (c, p) => [cell, c.num && 'tabular-nums', c.cls?.(p)];
             scope="col"
             rowspan="2"
             :aria-sort="direction('nama')"
-            :class="[headerClass, 'sticky left-0 z-10 border-r bg-permukaan-2 p-0 align-bottom']"
+            :class="[headerClass, headerEdge, 'sticky left-0 z-10 border-r bg-permukaan-2 p-0 align-bottom']"
           >
             <button
               type="button"
@@ -134,7 +136,7 @@ const columnClass = (c, p) => [cell, c.num && 'tabular-nums', c.cls?.(p)];
               v-if="c.sortable"
               scope="col"
               :aria-sort="direction(c.key)"
-              :class="[headerClass, 'bg-permukaan-2 p-0']"
+              :class="[headerClass, headerEdge, 'bg-permukaan-2 p-0']"
             >
               <button
                 type="button"
@@ -152,7 +154,7 @@ const columnClass = (c, p) => [cell, c.num && 'tabular-nums', c.cls?.(p)];
             <th
               v-else
               scope="col"
-              :class="[headerClass, 'bg-permukaan-2']"
+              :class="[headerClass, headerEdge, 'bg-permukaan-2']"
             >
               {{ c.label }}
             </th>
@@ -161,7 +163,7 @@ const columnClass = (c, p) => [cell, c.num && 'tabular-nums', c.cls?.(p)];
             v-for="(c, j) in group.columns"
             :key="c.label"
             scope="col"
-            :class="[headerClass, 'bg-primer-lembut text-tautan', j === 0 && 'border-l']"
+            :class="[headerClass, headerEdge, 'bg-primer-lembut text-tautan', j === 0 && 'border-l']"
           >
             {{ c.label }}
           </th>

@@ -32,7 +32,7 @@ Nama token dipakai langsung sebagai kelas Tailwind, misalnya `bg-permukaan`, `te
 |---|---|---|---|
 | `dasar` | `#F3F5F7` | `#0F1319` | Latar halaman |
 | `permukaan` | `#FFFFFF` | `#161B21` | Kartu, tabel, formulir, dialog |
-| `permukaan-2` | `#EBEFF2` | `#1E242B` | Kepala tabel, baris saat di-hover, area isian yang dinonaktifkan, wadah segmen |
+| `permukaan-2` | `#EBEFF2` | `#20272F` | Kepala tabel, baris saat di-hover, area isian yang dinonaktifkan, wadah segmen |
 | `teks` | `#0F1319` | `#EEF2F5` | Teks utama, judul |
 | `teks-lembut` | `#3A4450` | `#C3CAD2` | Label field, kepala kolom tabel, teks pendukung |
 | `teks-samar` | `#55606C` | `#98A2AD` | Keterangan, petunjuk di bawah field, waktu, nomor halaman |
@@ -41,10 +41,12 @@ Nama token dipakai langsung sebagai kelas Tailwind, misalnya `bg-permukaan`, `te
 
 | Token | Terang | Gelap | Dipakai untuk |
 |---|---|---|---|
-| `garis` | `#DCE1E6` | `#262D35` | Pemisah dekoratif saja: antarbaris tabel, antarbagian di dalam kartu, tepi kartu lowongan |
+| `garis` | `#DCE1E6` | `#303842` | Pemisah dekoratif saja: antarbaris tabel, antarbagian di dalam kartu, tepi kartu lowongan |
 | `garis-kuat` | `#737E8A` | `#66717D` | Batas komponen yang harus terlihat: input, select, checkbox, tombol sekunder, wadah segmen |
 
 `garis` sengaja tipis (1.32:1) dan **tidak boleh** dipakai sebagai satu-satunya batas input atau tombol. Batas komponen wajib `garis-kuat`.
+
+**Mode gelap dipertajam (2026-11-17, laporan pengguna: kepala tabel Data Diri PKL kurang terlihat).** `garis` gelap `#262D35` → `#303842` (1.46:1 di atas `permukaan`, sebelumnya 1.24:1) dan `permukaan-2` gelap `#1E242B` → `#20272F` (1.15:1 di atas `permukaan`, sebelumnya 1.11:1); tema BMI gelap `garis` `#2B2D31` → `#33363B` dan `permukaan-2` `#212226` → `#25262A`. Mode gelap butuh selisih sedikit lebih besar dari mode terang (1.32:1 dan 1.16:1) supaya terlihat sama tegasnya. `garis-kuat` di atas `permukaan-2` gelap tetap ≥ 3:1. Sejak tanggal yang sama, baris terakhir **kepala tabel** dibatasi `garis-kuat` dari isinya di semua tabel (aturan dasar di `main.css`; tabel yang memberi warna garis sendiri di kepalanya memakai `border-b-garis-kuat`).
 
 ### Aksi dan navigasi
 
@@ -153,17 +155,17 @@ Dihitung dengan formula WCAG 2.x (skrip `contrast-check.py`), bukan diperkirakan
 |---|---:|:---:|
 | `teks #EEF2F5` / `permukaan #161B21` | 15.38 | PASS |
 | `teks #EEF2F5` / `dasar #0F1319` | 16.55 | PASS |
-| `teks #EEF2F5` / `permukaan-2 #1E242B` | 13.90 | PASS |
+| `teks #EEF2F5` / `permukaan-2 #20272F` | 13.39 | PASS |
 | `teks #EEF2F5` / `primer-lembut #0E2A37` | 13.28 | PASS |
 | `teks-lembut #C3CAD2` / `permukaan #161B21` | 10.47 | PASS |
 | `teks-lembut #C3CAD2` / `dasar #0F1319` | 11.26 | PASS |
-| `teks-lembut #C3CAD2` / `permukaan-2 #1E242B` | 9.46 | PASS |
+| `teks-lembut #C3CAD2` / `permukaan-2 #20272F` | 9.12 | PASS |
 | `teks-samar #98A2AD` / `permukaan #161B21` | 6.68 | PASS |
 | `teks-samar #98A2AD` / `dasar #0F1319` | 7.19 | PASS |
-| `teks-samar #98A2AD` / `permukaan-2 #1E242B` | 6.04 | PASS |
+| `teks-samar #98A2AD` / `permukaan-2 #20272F` | 5.82 | PASS |
 | `tautan #00AEEE` / `permukaan #161B21` | 6.83 | PASS |
 | `tautan #00AEEE` / `dasar #0F1319` | 7.35 | PASS |
-| `tautan #00AEEE` / `permukaan-2 #1E242B` | 6.17 | PASS |
+| `tautan #00AEEE` / `permukaan-2 #20272F` | 5.95 | PASS |
 | `tautan #00AEEE` / `primer-lembut #0E2A37` | 5.90 | PASS |
 | `di-primer #0F1319` / `primer #00AEEE` | 7.35 | PASS |
 | `di-primer #0F1319` / `primer-hover #3DC2F2` | 9.04 | PASS |
@@ -192,9 +194,9 @@ Dihitung dengan formula WCAG 2.x (skrip `contrast-check.py`), bukan diperkirakan
 |---|---:|---:|:---:|
 | `garis-kuat` / `permukaan` | 4.13 | 3.48 | PASS |
 | `garis-kuat` / `dasar` | 3.78 | 3.75 | PASS |
-| `garis-kuat` / `permukaan-2` | 3.57 | 3.15 | PASS |
+| `garis-kuat` / `permukaan-2` | 3.57 | 3.03 | PASS |
 | `tautan` (fokus, isi bar, bingkai segmen aktif) / `permukaan` | 5.34 | 6.83 | PASS |
-| `tautan` (bingkai segmen aktif) / `permukaan-2` | 4.61 | 6.17 | PASS |
+| `tautan` (bingkai segmen aktif) / `permukaan-2` | 4.61 | 5.95 | PASS |
 | `aksen-nav` / `nav` | 7.35 | 7.69 | PASS |
 | `aksen-nav` / `nav-panel` | 6.41 | 6.41 | PASS |
 | `primer` (tombol di atas nav) / `nav` | 7.35 | 7.69 | PASS |
@@ -240,11 +242,11 @@ DIIP dipakai DTECH dan BMI (docs/multi-perusahaan.md). Akun BMI, dan superadmin 
 |---|---|---|
 | `dasar` | `#F4F1E8` | `#111214` |
 | `permukaan` | `#FDFCF9` | `#18191C` |
-| `permukaan-2` | `#F1ECE0` | `#212226` |
+| `permukaan-2` | `#F1ECE0` | `#25262A` |
 | `teks` | `#131C33` | `#ECECEE` |
 | `teks-lembut` | `#454E66` | `#C4C6CB` |
 | `teks-samar` | `#5D6680` | `#A0A3AA` |
-| `garis` | `#E6E1D4` | `#2B2D31` |
+| `garis` | `#E6E1D4` | `#33363B` |
 | `garis-kuat` | `#858072` | `#73767E` |
 | `primer` | `#DF161E` | `#DF161E` |
 | `primer-hover` | `#C21219` | `#C21219` |
@@ -312,17 +314,17 @@ DIIP dipakai DTECH dan BMI (docs/multi-perusahaan.md). Akun BMI, dan superadmin 
 |---|---:|:---:|
 | `teks #ECECEE` / `permukaan #18191C` | 14.90 | PASS |
 | `teks #ECECEE` / `dasar #111214` | 15.89 | PASS |
-| `teks #ECECEE` / `permukaan-2 #212226` | 13.47 | PASS |
+| `teks #ECECEE` / `permukaan-2 #25262A` | 12.81 | PASS |
 | `teks #ECECEE` / `primer-lembut #3A1517` | 13.70 | PASS |
 | `teks-lembut #C4C6CB` / `permukaan #18191C` | 10.29 | PASS |
 | `teks-lembut #C4C6CB` / `dasar #111214` | 10.97 | PASS |
-| `teks-lembut #C4C6CB` / `permukaan-2 #212226` | 9.30 | PASS |
+| `teks-lembut #C4C6CB` / `permukaan-2 #25262A` | 8.84 | PASS |
 | `teks-samar #A0A3AA` / `permukaan #18191C` | 6.96 | PASS |
 | `teks-samar #A0A3AA` / `dasar #111214` | 7.42 | PASS |
-| `teks-samar #A0A3AA` / `permukaan-2 #212226` | 6.29 | PASS |
+| `teks-samar #A0A3AA` / `permukaan-2 #25262A` | 5.98 | PASS |
 | `tautan #FF7A80` / `permukaan #18191C` | 6.99 | PASS |
 | `tautan #FF7A80` / `dasar #111214` | 7.45 | PASS |
-| `tautan #FF7A80` / `permukaan-2 #212226` | 6.32 | PASS |
+| `tautan #FF7A80` / `permukaan-2 #25262A` | 6.01 | PASS |
 | `tautan #FF7A80` / `primer-lembut #3A1517` | 6.42 | PASS |
 | `di-primer #FFFFFF` / `primer #DF161E` | 4.92 | PASS |
 | `di-primer #FFFFFF` / `primer-hover #C21219` | 6.19 | PASS |
@@ -339,7 +341,7 @@ DIIP dipakai DTECH dan BMI (docs/multi-perusahaan.md). Akun BMI, dan superadmin 
 | `nav #210D0D` / `nav-sorot #FF5A60` (lencana) | 6.10 | PASS |
 | `garis-kuat #73767E` / `permukaan #18191C` (3:1) | 3.87 | PASS |
 | `garis-kuat #73767E` / `dasar #111214` (3:1) | 4.12 | PASS |
-| `garis-kuat #73767E` / `permukaan-2 #212226` (3:1) | 3.50 | PASS |
+| `garis-kuat #73767E` / `permukaan-2 #25262A` (3:1) | 3.33 | PASS |
 | `primer #DF161E` / `permukaan #18191C` (3:1, meter dan tombol) | 3.58 | PASS |
 | `primer #DF161E` / `nav #210D0D` (3:1, tombol di atas nav) | 3.79 | PASS |
 | `aksen-nav #FF5A60` / `nav #210D0D` (3:1) | 6.10 | PASS |

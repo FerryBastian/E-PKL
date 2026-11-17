@@ -30,6 +30,20 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-17: Garis dan kepala tabel dipertajam di mode gelap
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** laporan pengguna: kepala tabel Data Diri PKL kurang terlihat di mode gelap. Diukur, garis tabel gelap hanya 1.24:1 di atas permukaan (terang 1.32:1) dan latar kepala tabel gelap 1.11:1 terhadap isinya (terang 1.16:1), jadi batas kepala dan isi hampir tidak tampak.
+
+**Perubahan:**
+
+- `frontend/src/assets/main.css`: token mode gelap DTECH `garis` `#262D35` → `#303842`, `permukaan-2` `#1E242B` → `#20272F`; BMI gelap `garis` `#2B2D31` → `#33363B`, `permukaan-2` `#212226` → `#25262A` (tema gelap dan tema sistem). Aturan dasar baru: baris terakhir kepala tabel dibatasi garis `garis-kuat`.
+- `frontend/src/views/peserta/DataDiriRows.vue`, `ParticipantRows.vue`, `frontend/src/views/absensi/AttendanceRecapView.vue`: sel kepala yang berbatasan dengan isi memakai `border-b-garis-kuat`, karena kelas garis sendiri mengalahkan aturan dasar.
+- `docs/warna.md`: nilai token dan tabel kontras diperbarui (semua tetap lolos; `garis-kuat` di atas `permukaan-2` gelap 3.03:1, BMI 3.33:1). `docs/DESIGN.md`: aturan batas kepala tabel.
+
+**Verifikasi:** `npx vitest run src/views/peserta src/views/absensi`: 26 lulus. ESLint bersih. `vite build` berhasil dan urutan CSS diperiksa (`border-b-garis-kuat` sesudah `border-garis`). Belum dilihat langsung di browser.
+
 ## 2026-11-17: Tombol Kembali di profil pertama membatalkan pilihan jenis akun
 
 **Ruang lingkup:** backend | frontend | docs
