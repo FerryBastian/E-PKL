@@ -181,6 +181,6 @@ describe('siswa hanya lewat halaman publik', () => {
     await setup();
     expect((await api().post('/api/v1/public/applications').send({})).status).toBe(404);
     expect((await api().get('/api/v1/public/schools')).status).toBe(404);
-    expect((await api().get('/api/v1/public/upload-rules')).body.data).toEqual({ maxSizeMb: 5, allowedMimes: ['application/pdf', 'image/jpeg', 'image/png'] });
+    expect((await api().get('/api/v1/public/upload-rules')).body.data).toEqual({ maxSizeMb: 5, maxImageSizeMb: 1, allowedMimes: ['application/pdf', 'image/jpeg', 'image/png'] });
   });
 });

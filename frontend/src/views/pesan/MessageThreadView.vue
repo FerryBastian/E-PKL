@@ -20,7 +20,7 @@ import InlineAlert from '../../components/InlineAlert.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import { subscribeChat, subscribeTyping } from '../../lib/chat-events';
 import { CHAT_ACCEPT, MAX_FILES_PER_SEND, chatFileError, isImage } from '../../lib/chat-files';
-import { compressPhoto } from '../../lib/chat-photo';
+import { compressPhoto, shrinkImage } from '../../lib/chat-photo';
 import { dateKey, formatClock, formatDateLong, formatDateTime } from '../../lib/format';
 import { today } from '../../lib/today';
 import { loadUploadRules } from '../../lib/upload-rules';
@@ -66,14 +66,16 @@ function clearPending() {
   pending.value = [];
 }
 async function addFiles(list) {
-  const { maxSizeMb } = await loadUploadRules().catch(() => ({ maxSizeMb: 5 }));
+  const { maxSizeMb, maxImageSizeMb = maxSizeMb } = await loadUploadRules().catch(() => ({ maxSizeMb: 5, maxImageSizeMb: 1 }));
   const problems = [];
-  for (const file of list) {
+  for (const picked of list) {
     if (pending.value.length >= MAX_FILES_PER_SEND) {
       problems.push(`Maksimal ${MAX_FILES_PER_SEND} file sekali kirim.`);
       break;
     }
-    const problem = chatFileError(file, maxSizeMb);
+    // Foto JPG yang melebihi batas gambar dikecilkan dulu sebelum dinilai.
+    const file = await shrinkImage(picked, maxImageSizeMb * 1024 * 1024);
+    const problem = chatFileError(file, maxSizeMb, maxImageSizeMb);
     if (problem) problems.push(problem);
     else pending.value.push({ id: nextPendingId++, file, url: isImage(file.type) ? URL.createObjectURL(file) : null });
   }

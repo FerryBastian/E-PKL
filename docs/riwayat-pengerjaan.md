@@ -30,6 +30,37 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-17: Batas unggah gambar 1 MB, foto JPG dikecilkan otomatis
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: ukuran unggah diturunkan menjadi 1 MB per gambar. PDF dan dokumen lain tetap memakai batas umum 5 MB, karena surat hasil pindai sering lebih dari 1 MB. Supaya foto dari HP (biasanya 2 sampai 5 MB) tidak ditolak, foto JPG dikecilkan di browser sebelum diunggah.
+
+**Perubahan:**
+
+- `backend/src/config/settings-definitions.js`: pengaturan global baru `upload_max_image_size_mb`, bawaan 1, bilangan bulat 1 sampai 25.
+- `backend/src/modules/files/files.service.js`: setelah jenis file dikenali dari isinya, gambar yang melebihi `upload_max_image_size_mb` ditolak dengan 413 `FILE_TOO_LARGE` ("Ukuran gambar melebihi batas 1 MB. Kecilkan gambar lalu unggah lagi."). Semua unggahan melewati fungsi ini: dokumen peserta, chat, identitas perusahaan, dan profil mahasiswa.
+- `backend/src/modules/references/settings.service.js`: `upload-rules` membawa `maxImageSizeMb`.
+- `backend/tests/files.test.js`: tes gambar di atas 1 MB ditolak, PDF 2 MB diterima, dan batas ikut pengaturan. `applications.test.js` dan `settings-audit.test.js` menyesuaikan kunci baru.
+- `frontend/src/lib/chat-photo.js`: `shrinkImage` mengecilkan JPG/WEBP yang melebihi batas secara bertahap (2000, 1600, 1280, lalu 1024px, dengan mutu menurun) sampai muat. Namanya tetap, dengan akhiran .jpg. PNG tidak diubah karena biasanya logo, cap, atau tanda tangan berlatar transparan.
+- `frontend/src/lib/upload-rules.js`:
+  - keterangan kolom unggah menjadi "PDF, JPG, atau PNG. PDF maksimal 5 MB, gambar maksimal 1 MB.";
+  - `maxBytesFor` dan `sizeError` menulis pesan dengan kata "gambar" atau "file".
+- `frontend/src/components/FileField.vue`, `LocalFileField.vue`: file dikecilkan dulu, lalu dicek batasnya.
+- `frontend/src/lib/chat-files.js` dan `frontend/src/views/pesan/MessageThreadView.vue`: gambar di chat memakai batas gambar, dan foto dikecilkan dulu sebelum dinilai.
+- `frontend/src/views/admin/SettingsView.vue`: baris **Ukuran maksimal gambar** di grup Dokumen dan unggahan. Keterangan Ukuran maksimal file menyebut bahwa batas itu untuk PDF dan dokumen lain.
+- Tes frontend baru: `src/lib/upload-rules.test.js`, `shrinkImage` di `chat-photo.test.js`, dan batas gambar di `chat-files.test.js`.
+- `docs/api.md`, `docs/DESIGN.md`: diperbarui.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 478 lulus, eslint 0 temuan.
+- Frontend `npx vitest run`: 548 lulus, eslint 0 temuan.
+- `npm run docs:openapi`: tidak ada perubahan, karena bentuk endpoint tetap.
+- Dicek di aplikasi yang berjalan: `GET /public/upload-rules` mengembalikan `maxSizeMb: 5, maxImageSizeMb: 1`.
+- Halaman Pengaturan dicek dengan akun superadmin: baris Ukuran maksimal gambar (1 MB) tampil di grup Dokumen dan unggahan dengan tanda "Berlaku untuk semua perusahaan", dan tidak ada galat di console.
+
+**Catatan:** tidak ada migration. Nilai bawaan 1 MB langsung berlaku setelah backend dinyalakan ulang dan bisa diubah admin di Pengaturan. Gambar yang sudah tersimpan tidak terpengaruh.
+
 ## 2026-11-16: Kompetensi sertifikat per divisi dari daftar klien, unsur kepribadian per divisi, dan predikat A sampai E
 
 **Ruang lingkup:** backend | frontend | docs

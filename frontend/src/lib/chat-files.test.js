@@ -17,6 +17,12 @@ describe('chatFileError', () => {
     expect(chatFileError(file(name, type), 5)).toBe(`${name} tidak bisa dikirim. Gunakan gambar, PDF, Word, atau Excel.`);
   });
 
+  it('gambar memakai batas gambar, PDF tetap batas umum (2026-11-16)', () => {
+    const MB = 1024 * 1024;
+    expect(chatFileError(file('foto.jpg', 'image/jpeg', 2 * MB), 5, 1)).toBe('foto.jpg melebihi batas 1 MB.');
+    expect(chatFileError(file('surat.pdf', 'application/pdf', 2 * MB), 5, 1)).toBeNull();
+  });
+
   it('menolak file di atas batas ukuran', () => {
     expect(chatFileError(file('besar.pdf', 'application/pdf', 6 * 1024 * 1024), 5)).toBe('besar.pdf melebihi batas 5 MB.');
     expect(chatFileError(file('pas.pdf', 'application/pdf', 5 * 1024 * 1024), 5)).toBeNull();

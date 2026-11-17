@@ -34,6 +34,13 @@ export async function store({ buffer, originalName, category, uploadedBy = null,
     const accepted = allowed.map((mime) => mimeLabels[mime] ?? mime).join(', ');
     throw new AppError(`Jenis file tidak diterima. Unggah file ${accepted}.`, 415, 'UNSUPPORTED_FILE_TYPE');
   }
+  // Gambar punya batas sendiri (upload_max_image_size_mb); batas umum sudah ditegakkan multer sebelum file sampai di sini.
+  if (detected.mime.startsWith('image/')) {
+    const maxMb = await settings.get('upload_max_image_size_mb');
+    if (buffer.length > maxMb * 1024 * 1024) {
+      throw new AppError(`Ukuran gambar melebihi batas ${maxMb} MB. Kecilkan gambar lalu unggah lagi.`, 413, 'FILE_TOO_LARGE');
+    }
+  }
   const now = new Date();
   const relativeDir = path.join(String(now.getFullYear()), String(now.getMonth() + 1).padStart(2, '0'));
   const storedPath = path.join(relativeDir, `${randomBytes(16).toString('hex')}.${detected.ext}`);

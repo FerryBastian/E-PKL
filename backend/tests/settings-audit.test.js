@@ -71,7 +71,7 @@ describe('pengaturan per perusahaan', () => {
       const rows = await listAs(admin.token, kode);
       expect(valueOf(rows, 'upload_max_size_mb')).toMatchObject({ value: 3, perPerusahaan: false });
       expect(rows.filter((s) => !s.perPerusahaan).map((s) => s.key).sort())
-        .toEqual(['account_invite_ttl_hours', 'reset_password_ttl_minutes', 'upload_allowed_mimes', 'upload_max_size_mb']);
+        .toEqual(['account_invite_ttl_hours', 'reset_password_ttl_minutes', 'upload_allowed_mimes', 'upload_max_image_size_mb', 'upload_max_size_mb']);
     }
     expect(await prisma.setting.count({ where: { key: 'upload_max_size_mb' } })).toBe(1);
   });

@@ -59,5 +59,5 @@ export async function update(key, value, user) {
 
 // Aturan unggah yang boleh dibaca semua pengguna yang sudah masuk, untuk keterangan di field unggah.
 export async function uploadRules() {
-  return { maxSizeMb: await get('upload_max_size_mb'), allowedMimes: await get('upload_allowed_mimes') };
+  return { maxSizeMb: await get('upload_max_size_mb'), maxImageSizeMb: await get('upload_max_image_size_mb'), allowedMimes: await get('upload_allowed_mimes') };
 }

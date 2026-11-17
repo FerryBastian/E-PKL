@@ -3,7 +3,8 @@ import { onMounted, ref, useId } from 'vue';
 import DocumentAttachment from '@carbon/icons/es/document--attachment/20';
 import ErrorFilled from '@carbon/icons/es/error--filled/16';
 import { uploadFile } from '../api/files';
-import { formatSize, loadUploadRules } from '../lib/upload-rules';
+import { shrinkImage } from '../lib/chat-photo';
+import { formatSize, maxBytesFor, loadUploadRules, sizeError } from '../lib/upload-rules';
 import AppIcon from './AppIcon';
 
 // File langsung diunggah saat dipilih; formulir hanya menyimpan id file hasil unggahan.
@@ -32,14 +33,14 @@ onMounted(async () => {
 });
 
 async function onChange(event) {
-  const file = event.target.files?.[0];
+  const picked = event.target.files?.[0];
   event.target.value = '';
-  if (!file) return;
+  if (!picked) return;
   localError.value = '';
-  if (rules.value && file.size > rules.value.maxSizeMb * 1024 * 1024) {
-    localError.value = `Ukuran file ${formatSize(file.size)} melebihi batas ${rules.value.maxSizeMb} MB. Kecilkan file lalu unggah lagi.`;
-    return;
-  }
+  // Foto JPG yang melebihi batas gambar dikecilkan dulu, supaya foto HP tidak ditolak.
+  const file = rules.value ? await shrinkImage(picked, maxBytesFor(picked, rules.value)) : picked;
+  localError.value = sizeError(file, rules.value);
+  if (localError.value) return;
   uploading.value = true;
   try {
     const uploaded = await uploadFile(file, props.category);

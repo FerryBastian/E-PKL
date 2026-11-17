@@ -5,10 +5,12 @@ export const MAX_FILES_PER_SEND = 5;
 
 export const isImage = (mime) => Boolean(mime?.startsWith('image/'));
 
-export function chatFileError(file, maxSizeMb) {
+// Gambar memakai batas gambar (1 MB sejak 2026-11-16), file lain batas umum.
+export function chatFileError(file, maxSizeMb, maxImageSizeMb = maxSizeMb) {
   const ext = file.name.split('.').pop().toLowerCase();
   if (!EXTENSIONS.includes(ext)) return `${file.name} tidak bisa dikirim. Gunakan gambar, PDF, Word, atau Excel.`;
-  if (file.size > maxSizeMb * 1024 * 1024) return `${file.name} melebihi batas ${maxSizeMb} MB.`;
+  const limit = isImage(file.type) || ['jpg', 'jpeg', 'png', 'webp'].includes(ext) ? maxImageSizeMb : maxSizeMb;
+  if (file.size > limit * 1024 * 1024) return `${file.name} melebihi batas ${limit} MB.`;
   return null;
 }
 

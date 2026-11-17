@@ -12,13 +12,32 @@ export function loadUploadRules({ publicPage = false } = {}) {
     cached = (publicPage ? publicUploadRules() : uploadRules()).then((rules) => ({
       ...rules,
       accept: rules.allowedMimes.map((mime) => extensions[mime] ?? mime).join(','),
-      hint: `${joinIndonesian(rules.allowedMimes.map((mime) => labels[mime] ?? mime))}. Maksimal ${rules.maxSizeMb} MB.`,
+      hint: sizeHint(rules),
     })).catch((error) => {
       cached = null;
       throw error;
     });
   }
   return cached;
+}
+
+// Gambar punya batas sendiri (1 MB sejak 2026-11-16); PDF dan dokumen lain memakai batas umum.
+const imageLimit = (rules) => rules.maxImageSizeMb ?? rules.maxSizeMb;
+function sizeHint(rules) {
+  const kinds = joinIndonesian(rules.allowedMimes.map((mime) => labels[mime] ?? mime));
+  const images = rules.allowedMimes.some((mime) => mime.startsWith('image/'));
+  const others = rules.allowedMimes.some((mime) => !mime.startsWith('image/'));
+  if (images && others && imageLimit(rules) !== rules.maxSizeMb) return `${kinds}. PDF maksimal ${rules.maxSizeMb} MB, gambar maksimal ${imageLimit(rules)} MB.`;
+  return `${kinds}. Maksimal ${images && !others ? imageLimit(rules) : rules.maxSizeMb} MB.`;
+}
+export const maxBytesFor = (file, rules) => (file.type?.startsWith('image/') ? imageLimit(rules) : rules.maxSizeMb) * 1024 * 1024;
+
+// Pesan bila file melebihi batasnya, atau kosong bila muat. `action` mengakhiri kalimat (unggah lagi, pilih lagi).
+export function sizeError(file, rules, action = 'unggah lagi') {
+  if (!rules || file.size <= maxBytesFor(file, rules)) return '';
+  const image = file.type?.startsWith('image/');
+  const limit = image ? imageLimit(rules) : rules.maxSizeMb;
+  return `Ukuran ${image ? 'gambar' : 'file'} ${formatSize(file.size)} melebihi batas ${limit} MB. Kecilkan ${image ? 'gambar' : 'file'} lalu ${action}.`;
 }
 
 export function joinIndonesian(items) {

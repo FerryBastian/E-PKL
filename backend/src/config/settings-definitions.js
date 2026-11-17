@@ -23,6 +23,13 @@ export const settingDefinitions = {
     schema: z.object({ wajib: z.array(documentType), opsional: z.array(documentType) }),
   },
   upload_max_size_mb: { value: 5, description: 'Ukuran maksimum satu file unggahan (MB).', schema: z.number().int().min(1).max(25) },
+  // Batas khusus gambar (permintaan pengguna 2026-11-16: 1 MB per gambar). PDF dan dokumen lain tetap memakai
+  // upload_max_size_mb, karena surat hasil pindai sering lebih dari 1 MB.
+  upload_max_image_size_mb: {
+    value: 1,
+    description: 'Ukuran maksimum satu gambar unggahan (MB).',
+    schema: z.number().int().min(1).max(25),
+  },
   upload_allowed_mimes: {
     value: ['application/pdf', 'image/jpeg', 'image/png'],
     description: 'Jenis file yang boleh diunggah, diperiksa dari isi file.',
@@ -98,5 +105,5 @@ export const settingDefinitions = {
 // Aturan DTECH dan BMI dibedakan (keputusan pengguna 2026-11-16): setiap kunci berlaku per perusahaan, kecuali aturan
 // akun dan unggahan di bawah, karena akun superadmin dan instansi tidak terikat ke satu perusahaan. Kunci baru otomatis
 // per perusahaan.
-export const GLOBAL_SETTINGS = new Set(['upload_max_size_mb', 'upload_allowed_mimes', 'reset_password_ttl_minutes', 'account_invite_ttl_hours']);
+export const GLOBAL_SETTINGS = new Set(['upload_max_size_mb', 'upload_max_image_size_mb', 'upload_allowed_mimes', 'reset_password_ttl_minutes', 'account_invite_ttl_hours']);
 export const isPerCompany = (key) => !GLOBAL_SETTINGS.has(key);

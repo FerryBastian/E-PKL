@@ -41,6 +41,20 @@ describe('POST /files', () => {
     expect(res.body.error.code).toBe('FILE_TOO_LARGE');
   });
 
+  // Batas gambar 1 MB (permintaan pengguna 2026-11-16); PDF tetap memakai batas umum 5 MB.
+  it('gambar lebih dari 1 MB ditolak dengan pesan khusus gambar, PDF 2 MB tetap diterima', async () => {
+    const { token } = await loginAs('divisi');
+    const image = Buffer.concat([png, Buffer.alloc(1024 * 1024)]);
+    const res = await upload(token, image, 'foto.png');
+    expect(res.status).toBe(413);
+    expect(res.body).toMatchObject({ message: 'Ukuran gambar melebihi batas 1 MB. Kecilkan gambar lalu unggah lagi.', error: { code: 'FILE_TOO_LARGE' } });
+    expect(await prisma.file.count()).toBe(0);
+    const pdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(2 * 1024 * 1024)]);
+    expect((await upload(token, pdf, 'surat.pdf')).status).toBe(201);
+    await prisma.setting.create({ data: { key: 'upload_max_image_size_mb', value: 2 } });
+    expect((await upload(token, image, 'foto.png')).status).toBe(201);
+  });
+
   it('menolak tanpa login dan tanpa file', async () => {
     expect((await api().post('/api/v1/files').attach('file', png, 'a.png')).status).toBe(401);
     const { token } = await loginAs('divisi');
