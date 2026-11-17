@@ -1,9 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { correctEvaluation, getEvaluation, submitEvaluation } from '../../api/evaluations';
+import { correctEvaluation, getEvaluation, previewCertificate, submitEvaluation } from '../../api/evaluations';
 import { CLOSE_DETAIL } from '../../lib/detail-modal';
+import { formatDate } from '../../lib/format';
+import { today } from '../../lib/today';
 import { useAuthStore } from '../../stores/auth';
+import { useFilePreviewStore } from '../../stores/file-preview';
 import AspectSettingsDialog from './AspectSettingsDialog.vue';
 import EvaluationDetailView from './EvaluationDetailView.vue';
 
@@ -177,5 +180,42 @@ describe('HRD mengoreksi nilai saat finalisasi', () => {
   it('Divisi tidak mendapat tombol koreksi', async () => {
     const wrapper = await open('divisi', { ...data, bisaDinilai: false });
     expect(button(wrapper, 'Koreksi nilai')).toBeUndefined();
+  });
+});
+
+describe('pratinjau sertifikat untuk HRD sebelum terbit', () => {
+  const evaluation = {
+    status: 'menunggu_verifikasi', nilaiAkhir: 78, catatan: null, evaluator: { name: 'PIC' },
+    aspek: [{ nama: 'Finishing', kelompok: 'kompetensi', nilai: 85 }, { nama: 'Disiplin', kelompok: 'kepribadian', nilai: 70 }],
+  };
+  const waiting = (tanggalSelesai) => ({ ...base, status: 'aktif', tanggalSelesai, statusPenilaian: 'menunggu_verifikasi', evaluation });
+  const button = (wrapper, text) => wrapper.findAll('button').find((b) => b.text() === text);
+  const isoAfter = (days) => {
+    const date = new Date(`${today()}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  };
+
+  it('PKL masih berjalan sampai hari ini: pratinjau terbuka, penerbitan menunggu hari berikutnya', async () => {
+    previewCertificate.mockResolvedValue(new Blob(['%PDF-'], { type: 'application/pdf' }));
+    const wrapper = await open('hrd', waiting(today()));
+    expect(button(wrapper, 'Verifikasi dan terbitkan sertifikat').attributes('disabled')).toBeDefined();
+    expect(wrapper.text()).toContain(`Sertifikat bisa diterbitkan mulai ${formatDate(isoAfter(1))}, setelah masa PKL habis.`);
+    await button(wrapper, 'Pratinjau sertifikat').trigger('click');
+    const preview = useFilePreviewStore();
+    expect(preview.target).toMatchObject({ name: 'Pratinjau-sertifikat-PKL-2026-0005.pdf' });
+    await preview.target.load();
+    expect(previewCertificate).toHaveBeenCalledWith(5);
+  });
+
+  it('masa PKL sudah habis: sertifikat bisa diterbitkan', async () => {
+    const wrapper = await open('hrd', waiting(isoAfter(-1)));
+    expect(button(wrapper, 'Verifikasi dan terbitkan sertifikat').attributes('disabled')).toBeUndefined();
+    expect(button(wrapper, 'Pratinjau sertifikat')).toBeDefined();
+  });
+
+  it('Divisi tidak mendapat tombol pratinjau', async () => {
+    const wrapper = await open('divisi', waiting(today()));
+    expect(button(wrapper, 'Pratinjau sertifikat')).toBeUndefined();
   });
 });

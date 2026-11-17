@@ -34,6 +34,16 @@ router.post('/:participantId/return', authorize('admin', 'hrd'), validate({ ...b
   asyncHandler(async (req, res) => success(res, await service.returnForFix(req.params.participantId, req.body.alasan, req.user), 'Nilai dikembalikan ke Divisi untuk diperbaiki.')));
 router.put('/:participantId/correction', authorize('admin', 'hrd'), validate({ ...byParticipant, body: schema.correctBody }),
   asyncHandler(async (req, res) => success(res, await service.correct(req.params.participantId, req.body, req.user), 'Koreksi nilai disimpan. Sertifikat memakai nilai ini saat diterbitkan.')));
+// Pratinjau PDF sebelum terbit, inline untuk penampil berkas dan tidak disimpan di cache.
+router.get('/:participantId/certificate-preview', authorize('admin', 'hrd'), validate(byParticipant), asyncHandler(async (req, res) => {
+  const { kodePeserta, buffer } = await service.previewCertificate(req.params.participantId, req.user);
+  res.set({
+    'Cache-Control': 'private, no-store',
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `inline; filename="Pratinjau-sertifikat-${kodePeserta}.pdf"`,
+  });
+  res.send(buffer);
+}));
 router.post('/:participantId/verify', authorize('admin', 'hrd'), validate(byParticipant),
   asyncHandler(async (req, res) => success(res, await service.verify(req.params.participantId, req.user), 'Nilai diverifikasi dan sertifikat diterbitkan.')));
 export default router;

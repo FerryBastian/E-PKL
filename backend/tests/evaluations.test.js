@@ -105,6 +105,39 @@ describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
     expect(early.status).toBe(409);
     const far = await ctx.participant({ masuk: addDays(T, -10), selesai: addDays(T, 100) });
     expect((await api().put(`/api/v1/evaluations/${far.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80]))).status).toBe(409);
+    // Hari terakhir PKL masih masa PKL; sertifikat baru bisa terbit besoknya.
+    const lastDay = await ctx.participant({ masuk: addDays(T, -170), selesai: T });
+    await api().put(`/api/v1/evaluations/${lastDay.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80]));
+    const sameDay = await api().post(`/api/v1/evaluations/${lastDay.id}/verify`).set(auth(ctx.hrd.token));
+    expect(sameDay.status).toBe(409);
+    expect(sameDay.body.message).toContain('setelah masa PKL habis');
+    expect(await prisma.participantEvaluation.count({ where: { status: 'siap_diunduh' } })).toBe(0);
+  });
+
+  it('HRD mempratinjau sertifikat selama PKL berjalan tanpa menerbitkan atau memakai nomor', async () => {
+    const ctx = await setup();
+    const running = await ctx.participant({ nama: 'Eka', masuk: addDays(T, -170), selesai: addDays(T, 5) });
+    const url = `/api/v1/evaluations/${running.id}/certificate-preview`;
+    const binary = (req) => req.buffer(true).parse((res, cb) => { const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks))); });
+    expect((await api().get(url).set(auth(ctx.hrd.token))).status).toBe(409);
+
+    await api().put(`/api/v1/evaluations/${running.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80]));
+    const pdf = await binary(api().get(url).set(auth(ctx.hrd.token)));
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(pdf.headers['cache-control']).toBe('private, no-store');
+    expect(pdf.body.subarray(0, 5).toString()).toBe('%PDF-');
+    expect((await api().get(url).set(auth(ctx.divisi.token))).status).toBe(403);
+
+    // Pratinjau tidak mengubah status dan tidak menyimpan berkas; nomor pertama tetap untuk sertifikat yang benar-benar terbit.
+    expect((await api().get(`/api/v1/evaluations/${running.id}`).set(auth(ctx.hrd.token))).body.data).toMatchObject({ statusPenilaian: 'menunggu_verifikasi', evaluation: { certificateNumber: null } });
+    expect(await prisma.file.count({ where: { category: 'sertifikat' } })).toBe(0);
+    const done = await ctx.participant({ nama: 'Fajar', masuk: addDays(T, -180), selesai: addDays(T, -1), status: 'selesai' });
+    await api().put(`/api/v1/evaluations/${done.id}`).set(auth(ctx.divisi.token)).send(nilai([80, 80, 80, 80]));
+    expect((await binary(api().get(`/api/v1/evaluations/${done.id}/certificate-preview`).set(auth(ctx.hrd.token)))).status).toBe(200);
+    const verified = await api().post(`/api/v1/evaluations/${done.id}/verify`).set(auth(ctx.hrd.token));
+    expect(verified.body.data.evaluation.certificateNumber).toMatch(/^13\.0001\//);
+    expect((await api().get(`/api/v1/evaluations/${done.id}/certificate-preview`).set(auth(ctx.hrd.token))).status).toBe(409);
   });
 
   it('penilaian dibuka 30 hari sebelum tanggal selesai, dan jaraknya ikut dikirim ke tampilan', async () => {

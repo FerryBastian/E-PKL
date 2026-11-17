@@ -39,8 +39,9 @@ const open = ref(props.defaultOpen);
 const page = ref(1);
 const rows = ref({ state: 'idle', items: [], total: 0 });
 const pageCount = computed(() => Math.max(1, Math.ceil(rows.value.total / limit)));
-// Sertifikat baru terbit setelah PKL selesai, jadi hanya nilai yang menunggu verifikasi dan pesertanya sudah selesai.
-const ready = (p) => p.statusPenilaian === 'menunggu_verifikasi' && p.tanggalSelesai <= today();
+// Sertifikat baru terbit setelah masa PKL habis (sehari sesudah tanggal selesai), jadi hanya nilai yang menunggu
+// verifikasi dan masa PKL pesertanya sudah lewat.
+const ready = (p) => p.statusPenilaian === 'menunggu_verifikasi' && p.tanggalSelesai < today();
 const selected = ref([]);
 
 async function load({ quiet = false } = {}) {

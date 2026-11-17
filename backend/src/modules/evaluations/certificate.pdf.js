@@ -19,9 +19,12 @@ const ACCENTS = {
 // - belakang: daftar nilai berisi tabel kompetensi/sub kompetensi dan tabel unsur kepribadian (angka dan predikat huruf,
 //   masing-masing dengan rata-rata), lalu penanggung jawab dari Divisi.
 // Gambar logo, cap, dan tanda tangan berupa Buffer; yang belum diunggah dibiarkan kosong.
-export function renderCertificatePdf({ company, nomor, tanggal, peserta, kompetensi, kepribadian, predikat, penanggungJawab }) {
+// `preview`: pratinjau HRD sebelum terbit. Nomor belum ada, dan kedua halaman diberi tanda air PRATINJAU supaya
+// berkasnya tidak bisa dipakai sebagai sertifikat.
+export function renderCertificatePdf({ company, nomor, tanggal, peserta, kompetensi, kepribadian, predikat, penanggungJawab, preview = false }) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 0, info: { Title: `Sertifikat PKL ${peserta.nama}`, Author: company.name } });
+    const title = `${preview ? 'Pratinjau sertifikat' : 'Sertifikat'} PKL ${peserta.nama}`;
+    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 0, info: { Title: title, Author: company.name } });
     const chunks = [];
     doc.on('data', (chunk) => chunks.push(chunk));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -30,11 +33,22 @@ export function renderCertificatePdf({ company, nomor, tanggal, peserta, kompete
     doc.registerFont('semibold', fonts.semibold);
     doc.registerFont('bold', fonts.bold);
     const accent = ACCENTS[company.tema] ?? ACCENTS.biru;
-    drawFront(doc, { company, nomor, tanggal, peserta, predikat, accent });
+    drawFront(doc, { company, nomor: preview ? '(diberikan saat sertifikat terbit)' : nomor, tanggal, peserta, predikat, accent });
+    if (preview) watermark(doc);
     doc.addPage({ size: 'A4', layout: 'landscape', margin: 0 });
     drawBack(doc, { company, peserta, kompetensi, kepribadian, penanggungJawab });
+    if (preview) watermark(doc);
     doc.end();
   });
+}
+
+// Tanda air miring di tengah halaman, digambar paling akhir supaya tidak tertutup tabel atau gambar.
+function watermark(doc) {
+  const { width: W, height: H } = doc.page;
+  doc.save().rotate(-24, { origin: [W / 2, H / 2] });
+  doc.font('bold').fontSize(120).fillColor('#000000').fillOpacity(0.08);
+  doc.text('PRATINJAU', 0, H / 2 - 60, { width: W, align: 'center', lineBreak: false });
+  doc.restore();
 }
 
 const image = (doc, buffer, x, y, options) => {

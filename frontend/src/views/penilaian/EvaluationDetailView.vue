@@ -2,7 +2,7 @@
 import { computed, inject, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import View from '@carbon/icons/es/view/16';
-import { getEvaluation, returnEvaluation, submitEvaluation, verifyEvaluation } from '../../api/evaluations';
+import { getEvaluation, previewCertificate, returnEvaluation, submitEvaluation, verifyEvaluation } from '../../api/evaluations';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
@@ -14,7 +14,7 @@ import StatusChip from '../../components/StatusChip.vue';
 import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { CLOSE_DETAIL } from '../../lib/detail-modal';
-import { formatDateTime, formatPeriod } from '../../lib/format';
+import { formatDate, formatDateTime, formatPeriod } from '../../lib/format';
 import { today } from '../../lib/today';
 import { useAuthStore } from '../../stores/auth';
 import { useFilePreviewStore } from '../../stores/file-preview';
@@ -23,7 +23,8 @@ import AspectSettingsDialog from './AspectSettingsDialog.vue';
 import EvaluationCorrectionForm from './EvaluationCorrectionForm.vue';
 
 // Detail penilaian satu peserta (modal di atas daftar Penilaian). Divisi mengisi nilai per aspek 0–100; nilai akhir
-// adalah rata-ratanya. HRD memverifikasi (sertifikat terbit setelah PKL selesai) atau mengembalikan dengan alasan.
+// adalah rata-ratanya. HRD memverifikasi (sertifikat terbit setelah masa PKL habis) atau mengembalikan dengan alasan.
+// Sebelum itu, termasuk selama PKL berjalan, HRD bisa mempratinjau sertifikatnya.
 const route = useRoute();
 const auth = useAuthStore();
 const toast = useToastStore();
@@ -91,7 +92,13 @@ const offsetOf = (gi) => groups.value.slice(0, gi).reduce((sum, g) => sum + g.na
 const savedGroups = computed(() => ['kompetensi', 'kepribadian']
   .map((key) => ({ key, label: key === 'kompetensi' ? 'Kompetensi/sub kompetensi' : 'Unsur kepribadian', items: (ev.value?.aspek ?? []).filter((a) => (a.kelompok ?? 'kompetensi') === key) }))
   .filter((g) => g.items.length));
-const finished = computed(() => p.value && p.value.tanggalSelesai <= today());
+// Masa PKL habis setelah tanggal selesai lewat; hari terakhir PKL belum boleh menerbitkan sertifikat.
+const finished = computed(() => p.value && p.value.tanggalSelesai < today());
+const issuableFrom = computed(() => {
+  const date = new Date(`${p.value.tanggalSelesai}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+});
 
 const closeDetail = inject(CLOSE_DETAIL, null);
 const errors = ref({});
@@ -149,6 +156,12 @@ async function confirmReturn() {
 }
 
 const files = useFilePreviewStore();
+// PDF dibuat ulang setiap dibuka, jadi pratinjau setelah koreksi memakai nilai terbaru.
+const openPreview = () => files.open({
+  key: `pratinjau-sertifikat-${p.value.id}`,
+  name: `Pratinjau-sertifikat-${p.value.kodePeserta}.pdf`,
+  load: () => previewCertificate(p.value.id),
+});
 </script>
 
 <template>
@@ -458,14 +471,20 @@ const files = useFilePreviewStore();
         </p>
         <template v-if="isStaff && p.statusPenilaian === 'menunggu_verifikasi'">
           <p class="text-sm text-teks-lembut">
-            Periksa kelengkapan nilai, periode, dan identitas peserta. {{ finished ? 'Verifikasi menerbitkan sertifikat dan mengirim email ke peserta.' : 'Sertifikat bisa diterbitkan setelah PKL selesai.' }}
+            Periksa nilai, periode, dan identitas peserta di pratinjau sertifikat.
+            <template v-if="finished">
+              Verifikasi menerbitkan sertifikat dan mengirim email ke peserta.
+            </template>
+            <template v-else>
+              Sertifikat bisa diterbitkan mulai <span class="tabular-nums">{{ formatDate(issuableFrom) }}</span>, setelah masa PKL habis.
+            </template>
             Ada yang perlu dibetulkan? Koreksi langsung di sini, atau kembalikan ke Divisi.
           </p>
           <p
             v-if="correcting"
             class="text-sm font-medium text-teks"
           >
-            Simpan atau batalkan koreksi dulu sebelum menerbitkan sertifikat.
+            Simpan atau batalkan koreksi dulu sebelum mempratinjau atau menerbitkan sertifikat.
           </p>
           <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <BaseButton
@@ -475,6 +494,14 @@ const files = useFilePreviewStore();
               @click="verify"
             >
               Verifikasi dan terbitkan sertifikat
+            </BaseButton>
+            <BaseButton
+              variant="secondary"
+              :disabled="correcting"
+              @click="openPreview"
+            >
+              <AppIcon :icon="View" />
+              Pratinjau sertifikat
             </BaseButton>
             <BaseButton
               v-if="!correcting"

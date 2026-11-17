@@ -30,6 +30,28 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-17: Sertifikat terbit setelah masa PKL habis, HRD bisa mempratinjau lebih dulu
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna untuk HRD: sertifikat muncul dan diterbitkan setelah masa PKL habis, dan sebelum itu HRD bisa melihat pratinjaunya. Sebelumnya verifikasi sudah boleh di hari terakhir PKL, dan HRD baru bisa melihat isi sertifikat setelah terbit.
+
+**Perubahan:**
+
+- `backend/src/modules/evaluations/evaluations.service.js`: sertifikat terbit paling cepat sehari setelah tanggal selesai (`issuableFrom`), sama dengan hari status peserta berpindah ke Selesai; pesan 409 menyebut tanggal mulai bisa terbit. Isi PDF dipisah ke `certificateInput` dan dipakai bersama oleh verifikasi dan fungsi baru `previewCertificate` (tanpa nomor, tidak disimpan, status tetap, bertanggal hari paling cepat terbit; 409 bila belum dinilai atau sudah terbit). Verifikasi massal ikut aturan yang sama.
+- `backend/src/modules/evaluations/evaluations.routes.js`: `GET /evaluations/:participantId/certificate-preview` (admin, hrd), PDF inline tanpa cache.
+- `backend/src/modules/evaluations/certificate.pdf.js`: opsi `preview`: nomor "(diberikan saat sertifikat terbit)", judul berkas "Pratinjau sertifikat", dan tanda air PRATINJAU miring di kedua halaman.
+- `backend/tests/evaluations.test.js`: verifikasi di hari terakhir PKL ditolak; pratinjau selama PKL berjalan, Divisi ditolak 403, tidak menyimpan berkas, dan nomor pertama tetap dipakai sertifikat yang benar-benar terbit.
+- `frontend/src/api/evaluations.js`: `previewCertificate`.
+- `frontend/src/views/penilaian/EvaluationDetailView.vue`: tombol `secondary` **Pratinjau sertifikat** untuk HRD/admin selama nilai menunggu verifikasi (nonaktif saat koreksi terbuka), dibuka di penampil berkas. Tombol Verifikasi aktif mulai sehari setelah tanggal selesai, dan keterangannya menyebut tanggal itu.
+- `frontend/src/views/penilaian/EvaluationDivision.vue`: centang verifikasi massal hanya untuk peserta yang tanggal selesainya sudah lewat.
+- `frontend/src/views/penilaian/EvaluationDetailView.test.js`: test pratinjau, tombol Verifikasi di hari terakhir dan sesudahnya, dan Divisi tanpa tombol pratinjau.
+- `docs/api.md`, `docs/openapi.json` (dibuat ulang `npm run docs:openapi`), `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`: endpoint pratinjau dan aturan terbit setelah masa PKL habis.
+
+**Verifikasi:** backend `npx vitest run`: 479 lulus, 0 gagal (44 file). Frontend `npx vitest run`: 551 lulus, 0 gagal (76 file). ESLint bersih untuk file yang diubah. PDF pratinjau contoh dirender ke PNG dan diperiksa: dua halaman, tanda air terbaca tanpa menutupi isi.
+
+**Catatan:** peserta yang tanggal selesainya hari ini dan sudah dinilai tidak lagi bisa diverifikasi hari ini; sertifikatnya diterbitkan besok.
+
 ## 2026-11-17: Batas unggah gambar 1 MB, foto JPG dikecilkan otomatis
 
 **Ruang lingkup:** backend | frontend | docs

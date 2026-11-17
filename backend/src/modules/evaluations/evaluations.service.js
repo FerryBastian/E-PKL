@@ -313,7 +313,7 @@ function scoreTable(aspek, kelompok, predicates) {
   return { rows, rata, huruf: letter(rata) };
 }
 
-// HRD memverifikasi: sertifikat PDF terbit setelah PKL selesai, peserta menerima email (dan DBIS bila didukung)
+// HRD memverifikasi: sertifikat PDF terbit setelah masa PKL habis, peserta menerima email (dan DBIS bila didukung)
 // berisi tautan status baru untuk mengunduhnya.
 // Koreksi HRD saat finalisasi, sebelum sertifikat terbit (permintaan pengguna 2026-11-10): HRD boleh membetulkan nama,
 // urutan, jumlah, dan nilai kompetensi, nilai unsur kepribadian, serta kompetensi keahlian, tanpa mengembalikan ke Divisi.
@@ -350,26 +350,48 @@ export async function correct(participantId, body, user) {
   return get(participantId, user);
 }
 
+// Sertifikat terbit setelah masa PKL habis: paling cepat sehari sesudah tanggal selesai, hari yang sama dengan status
+// peserta berpindah ke Selesai (participant-jobs). Hari terakhir PKL masih termasuk masa PKL (permintaan pengguna 2026-11-17).
+const issuableFrom = (item) => addDays(item.tanggalSelesai, 1);
+
+// Isi PDF sertifikat dari nilai yang tersimpan, termasuk koreksi HRD. Dipakai saat terbit dan saat pratinjau.
+async function certificateInput(item, db, { nomor, date }) {
+  const predicates = await settings.get('evaluation_predicates', db);
+  return {
+    company: await certificateCompany(db), nomor, tanggal: longDate(date), predikat: item.predikat,
+    peserta: {
+      nama: item.nama, nisnNim: item.nisnNim, sekolah: item.school.name, kompetensiKeahlian: item.evaluation.kompetensiKeahlian || skillOf(item),
+      mulai: longDate(item.tanggalMasuk), selesai: longDate(item.tanggalSelesai),
+    },
+    kompetensi: scoreTable(item.evaluation.aspek, 'kompetensi', predicates),
+    kepribadian: scoreTable(item.evaluation.aspek, 'kepribadian', predicates),
+    penanggungJawab: item.evaluation.evaluator?.name ?? null,
+  };
+}
+
+// Pratinjau sertifikat untuk HRD sebelum terbit, juga selama PKL masih berjalan (permintaan pengguna 2026-11-17).
+// Nomor belum diambil sehingga urutan nomor tidak bergeser, PDF bertanda PRATINJAU dan tidak disimpan, dan status
+// penilaian tidak berubah. Tanggal di sertifikat adalah tanggal paling cepat sertifikat bisa terbit.
+export async function previewCertificate(participantId, user) {
+  const item = await getScoped(participantId, user);
+  if (!item.evaluation) throw new AppError('Divisi belum mengisi nilai peserta ini, jadi sertifikatnya belum bisa dipratinjau.', 409, 'INVALID_STATE');
+  if (item.statusPenilaian === 'siap_diunduh') throw new AppError('Sertifikat peserta ini sudah terbit. Buka sertifikatnya dari halaman penilaian.', 409, 'INVALID_STATE');
+  const now = today();
+  const from = issuableFrom(item);
+  const buffer = await renderCertificatePdf({ ...await certificateInput(item, prisma, { nomor: null, date: now < from ? from : now }), preview: true });
+  return { kodePeserta: item.kodePeserta, buffer };
+}
+
 export async function verify(participantId, user) {
   const item = await getScoped(participantId, user);
   if (item.statusPenilaian !== 'menunggu_verifikasi') throw new AppError('Hanya nilai yang menunggu verifikasi yang bisa diverifikasi.', 409, 'INVALID_STATE');
   const date = today();
-  if (item.tanggalSelesai > date) {
-    throw new AppError(`Sertifikat diterbitkan setelah PKL selesai (${longDate(item.tanggalSelesai)}). Verifikasi lagi setelah tanggal itu.`, 409, 'INVALID_STATE');
+  if (date < issuableFrom(item)) {
+    throw new AppError(`Sertifikat terbit setelah masa PKL habis (selesai ${longDate(item.tanggalSelesai)}). Verifikasi bisa dilakukan mulai ${longDate(issuableFrom(item))}.`, 409, 'INVALID_STATE');
   }
   await prisma.$transaction(async (tx) => {
     const nomor = await nextCertificateNumber(tx, date);
-    const predicates = await settings.get('evaluation_predicates', tx);
-    const pdf = await renderCertificatePdf({
-      company: await certificateCompany(tx), nomor, tanggal: longDate(date), predikat: item.predikat,
-      peserta: {
-        nama: item.nama, nisnNim: item.nisnNim, sekolah: item.school.name, kompetensiKeahlian: item.evaluation.kompetensiKeahlian || skillOf(item),
-        mulai: longDate(item.tanggalMasuk), selesai: longDate(item.tanggalSelesai),
-      },
-      kompetensi: scoreTable(item.evaluation.aspek, 'kompetensi', predicates),
-      kepribadian: scoreTable(item.evaluation.aspek, 'kepribadian', predicates),
-      penanggungJawab: item.evaluation.evaluator?.name ?? null,
-    });
+    const pdf = await renderCertificatePdf(await certificateInput(item, tx, { nomor, date }));
     const file = await files.storeGenerated({ buffer: pdf, originalName: `Sertifikat-PKL-${item.kodePeserta}.pdf`, mime: 'application/pdf', ext: 'pdf', category: 'sertifikat', uploadedBy: user.id }, tx);
     await tx.participantEvaluation.update({
       where: { participantId }, data: { status: 'siap_diunduh', verifiedBy: user.id, verifiedAt: new Date(), certificateNumber: nomor, certificateFileId: file.id, reviewNote: null },
@@ -447,7 +469,7 @@ export async function sendEvaluationReminders(date = today()) {
 }
 
 // Verifikasi beberapa nilai sekaligus dari kelompok divisi. Setiap peserta diverifikasi dengan aturan yang sama seperti
-// satu per satu (status, tanggal selesai, nomor sertifikat) di transaksinya sendiri; yang gagal dilaporkan tanpa
+// satu per satu (status, masa PKL sudah habis, nomor sertifikat) di transaksinya sendiri; yang gagal dilaporkan tanpa
 // membatalkan yang berhasil.
 export async function bulkVerify({ participantIds }, user) {
   const names = new Map((await prisma.participant.findMany({ where: { id: { in: participantIds } }, select: { id: true, nama: true } })).map((r) => [r.id, r.nama]));
