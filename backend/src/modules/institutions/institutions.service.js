@@ -50,21 +50,33 @@ async function present(user) {
   };
 }
 
+// Rekan di instansi yang sama diberi tahu saat akun baru menautkan diri, karena merekalah yang menyetujui. Bila instansi
+// belum punya akun yang disetujui, HRD yang memutuskan, tetapi HRD baru diberi tahu saat akun itu mengirim pengajuan
+// pertamanya (askHrdApproval), bukan saat baru mendaftar (permintaan pengguna 2026-11-17). Sampai saat itu permintaannya
+// tetap terlihat di detail instansi.
 async function notifyApprovers(tx, school, user, peers) {
-  const base = { pemohon: user.name, email: user.email, instansi: school.name };
-  if (peers.length) {
-    for (const peer of peers) {
-      await notifications.enqueue(tx, {
-        recipient: peer.email, template: 'akun-instansi-minta-gabung', data: { ...base, name: peer.name, url: `${env.appBaseUrl}/identitas-instansi` },
-        relatedType: 'school', relatedId: school.id,
-      });
-    }
-    return;
+  for (const peer of peers) {
+    await notifications.enqueue(tx, {
+      recipient: peer.email, template: 'akun-instansi-minta-gabung',
+      data: { pemohon: user.name, instansi: school.name, name: school.name, url: `${env.appBaseUrl}/identitas-instansi` },
+      relatedType: 'school', relatedId: school.id,
+    });
   }
+}
+
+// Dipanggil di transaksi pengajuan (dengan perusahaan pengajuan aktif) dari akun yang belum disetujui. Hanya bila instansi
+// belum punya akun yang disetujui, dan sekali per akun per perusahaan: pengajuan berikutnya tidak mengirim lagi.
+export async function askHrdApproval(tx, { school, user, noRegistrasi }) {
+  if ((await verifiedPeers(school.id, user.id, tx)).length) return;
+  const sent = await tx.notificationOutbox.findFirst({
+    where: { relatedType: 'user', relatedId: user.id, payload: { path: ['template'], equals: 'akun-instansi-perlu-persetujuan' } }, select: { id: true },
+  });
+  if (sent) return;
   for (const hrd of await users.findActiveByRole('hrd', tx)) {
     await notifications.enqueue(tx, {
-      recipient: hrd.email, template: 'akun-instansi-perlu-persetujuan', data: { ...base, name: hrd.name, url: `${env.appBaseUrl}/sekolah/${school.id}` },
-      relatedType: 'school', relatedId: school.id,
+      recipient: hrd.email, template: 'akun-instansi-perlu-persetujuan',
+      data: { name: hrd.name, pemohon: user.name, instansi: school.name, noRegistrasi, url: `${env.appBaseUrl}/sekolah/${school.id}` },
+      relatedType: 'user', relatedId: user.id,
     });
   }
 }
@@ -84,10 +96,11 @@ async function findExisting(body, tx) {
   return tx.school.findFirst({ where: { name: { equals: body.name, mode: 'insensitive' }, deletedAt: null }, orderBy: { id: 'asc' } });
 }
 
-// Instansi dari isian identitas (hasil pencarian atau manual): dipakai ulang bila sudah ada, dibuat bila belum, dan HRD
-// diberi tahu instansi baru supaya bisa memulai MOU. Dipakai identitas instansi dan profil mahasiswa (kampusnya). Kampus
-// yang dibuat dari profil mahasiswa tidak memakai mahasiswa itu sebagai kontak instansi (`asContact: false`), supaya surat
-// dan pesan untuk kampus tidak terkirim ke mahasiswa.
+// Instansi dari isian identitas (hasil pencarian atau manual): dipakai ulang bila sudah ada, dibuat bila belum. HRD tidak
+// diberi tahu di sini; pesan instansi baru dikirim saat pelamar pertamanya dijadwalkan interview (applicants.service,
+// sejak 2026-11-17). Dipakai identitas instansi dan profil mahasiswa (kampusnya). Kampus yang dibuat dari profil
+// mahasiswa tidak memakai mahasiswa itu sebagai kontak instansi (`asContact: false`), supaya surat dan pesan untuk
+// kampus tidak terkirim ke mahasiswa.
 export async function resolveSchool(body, user, tx, { asContact = true } = {}) {
   let school = await findExisting(body, tx);
   if (school) {
@@ -107,21 +120,6 @@ export async function resolveSchool(body, user, tx, { asContact = true } = {}) {
       },
     });
     await audit.log(tx, { entity: 'schools', entityId: school.id, action: 'create', newValue: { name: school.name, npsn: school.npsn, kampusId: school.kampusId, selfRegistered: true }, userId: user.id });
-    // HRD diberi tahu ada instansi baru supaya bisa memulai proses MOU.
-    for (const hrd of await users.findActiveByRole('hrd', tx)) {
-      await notifications.enqueue(tx, {
-        recipient: hrd.email,
-        template: 'instansi-baru',
-        data: {
-          name: hrd.name, instansi: school.name, wilayah: [school.city, school.province].filter(Boolean).join(', '),
-          pendaftar: user.name, email: user.email, url: `${env.appBaseUrl}/sekolah/${school.id}`,
-          // Kampus dari profil mahasiswa tidak "didaftarkan" mahasiswa itu; ia hanya menyebut kampusnya.
-          cara: asContact ? 'mendaftarkan instansi berikut di DIIP sebagai perwakilan instansi' : 'menyebut kampus berikut di profil mahasiswanya, dan kampus ini belum tercatat di DIIP',
-        },
-        relatedType: 'school',
-        relatedId: school.id,
-      });
-    }
   }
   return school;
 }

@@ -107,7 +107,7 @@ describe('pencarian data sekolah dan kampus', () => {
 });
 
 describe('identitas instansi akun pemohon', () => {
-  it('isian manual membuat instansi baru tanpa MOU, menautkan akun, dan memberi tahu HRD', async () => {
+  it('isian manual membuat instansi baru tanpa MOU dan menautkan akun, tanpa pesan ke HRD saat baru mendaftar', async () => {
     await createUser('hrd', { email: 'hrd@uji.test' });
     const { token, user } = await loginAs('pemohon', { name: 'Bu Sari' });
     expect((await mine(token)).body.data).toMatchObject({ school: null, locked: false, lookup: { sekolah: 'komunitas', kampus: null } });
@@ -118,12 +118,8 @@ describe('identitas instansi akun pemohon', () => {
     const school = await prisma.school.findFirst({ where: { name: 'SMK Harapan Baru' } });
     expect(school).toMatchObject({ selfRegistered: true, createdBy: user.id, contactName: 'Bu Sari', contactEmail: user.email });
     expect((await prisma.user.findUnique({ where: { id: user.id } })).schoolId).toBe(school.id);
-    const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: 'hrd@uji.test' } });
-    expect(mail.subject).toBe('Instansi baru tercatat: SMK Harapan Baru');
-    expect(mail.body).toContain('mendaftarkan instansi berikut di DIIP sebagai perwakilan instansi');
-    // Aturan MOU lama ("baru bisa diterima setelah MOU aktif") tidak lagi tertulis.
-    expect(mail.body).toContain('Siswanya tetap bisa mendaftar dan diterima');
-    expect(mail.body).toContain(`/sekolah/${school.id}`);
+    // HRD baru diberi tahu saat pelamar pertama dari instansi ini dijadwalkan interview (tests/selection.test.js).
+    expect(await prisma.notificationOutbox.count({ where: { recipient: 'hrd@uji.test' } })).toBe(0);
 
     // Profil sesi ikut memuat instansi, dipakai frontend untuk berhenti mengarahkan ke form identitas.
     expect((await api().get('/api/v1/auth/me').set(auth(token))).body.data.school).toMatchObject({ id: school.id });
@@ -136,7 +132,8 @@ describe('identitas instansi akun pemohon', () => {
     const second = await loginAs('pemohon');
     await save(second.token, { ...manual, name: 'SMKN 2 Salatiga (ditulis lain)', npsn: '20328460' });
     expect(await prisma.school.count({ where: { npsn: '20328460' } })).toBe(1);
-    expect(await prisma.notificationOutbox.count({ where: { recipient: 'hrd@uji.test' } })).toBe(1);
+    // Akun kedua meminta persetujuan ke akun pertama, bukan ke HRD, dan instansi baru belum disampaikan ke HRD.
+    expect(await prisma.notificationOutbox.count({ where: { recipient: 'hrd@uji.test' } })).toBe(0);
 
     const existing = await createSchool({ name: 'SMK Bermou' });
     await createMou(existing.id, { tanggalMulai: addDays(today(), -10), tanggalBerakhir: addDays(today(), 300) });
@@ -251,8 +248,35 @@ describe('persetujuan akun instansi', () => {
     await createMou(imported.id, { tanggalMulai: addDays(today(), -10), tanggalBerakhir: addDays(today(), 300) });
     const claimant = await loginAs('pemohon');
     expect((await save(claimant.token, { ...manual, name: 'smk impor sheet' })).body.data).toMatchObject({ menunggu: true, penyetuju: 'hrd' });
-    expect(await sent(hrd.user.email, 'akun-instansi-perlu-persetujuan')).toBe(1);
+    // Baru mendaftar belum memberi tahu HRD; permintaannya sudah terlihat di detail instansi.
+    expect(await sent(hrd.user.email, 'akun-instansi-perlu-persetujuan')).toBe(0);
     expect((await get(claimant.token, '/my/mou')).status).toBe(403);
+
+    // Pengajuan pertama dari akun itu memberi tahu HRD, sekali saja.
+    const major = await prisma.major.create({ data: { name: 'Teknik Mesin' } });
+    const quota = await prisma.placementRequest.create({
+      data: {
+        nomor: 'REQ-2099-0010', divisionId: (await prisma.division.create({ data: { name: 'Produksi' } })).id, picUserId: hrd.user.id, jumlah: 5, jenis: 'rutin', status: 'dibuka', alasan: 'x',
+        periodeMulai: new Date(`${addDays(today(), 30)}T00:00:00Z`), periodeSelesai: new Date(`${addDays(today(), 200)}T00:00:00Z`), batasPendaftaran: new Date(`${addDays(today(), 10)}T00:00:00Z`),
+        majors: { create: [{ majorId: major.id }] },
+      },
+    });
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+    const submit = async (nisnNim) => {
+      const surat = await api().post('/api/v1/files').set(auth(claimant.token)).field('category', 'surat_pengajuan').attach('file', png, 'surat.png');
+      return api().post('/api/v1/applications').set(auth(claimant.token)).send({
+        requestId: quota.id, contactName: 'Bu Guru', contactEmail: 'guru@smk.test', contactPhone: '0811111111', suratFileId: surat.body.data.id,
+        students: [{ nama: `Siswa ${nisnNim}`, majorId: major.id, nisnNim, email: `${nisnNim}@uji.test`, phone: '081234567890' }],
+      });
+    };
+    const first = await submit('0011111111');
+    expect(first.status).toBe(201);
+    const notice = await prisma.notificationOutbox.findFirst({ where: { recipient: hrd.user.email, payload: { path: ['template'], equals: 'akun-instansi-perlu-persetujuan' } } });
+    expect(notice.subject).toBe('Akun baru dari SMK Impor Sheet menunggu persetujuan HRD');
+    expect(notice.body).toContain(`mengirim pengajuan PKL ${first.body.data.noRegistrasi} atas nama SMK Impor Sheet`);
+    expect(notice.body).toContain(`/sekolah/${imported.id}`);
+    expect((await submit('0022222222')).status).toBe(201);
+    expect(await sent(hrd.user.email, 'akun-instansi-perlu-persetujuan')).toBe(1);
 
     const accounts = await get(hrd.token, `/schools/${imported.id}/accounts`);
     expect(accounts.body.data).toEqual([expect.objectContaining({ email: claimant.user.email, menunggu: true })]);

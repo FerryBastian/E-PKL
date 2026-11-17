@@ -1,8 +1,8 @@
-Subjek: Akun baru minta bergabung dengan {{instansi}}
+Subjek: Akun baru dari {{instansi}} menunggu persetujuan HRD
 
 Halo {{name}},
 
-{{pemohon}} ({{email}}) menautkan akunnya ke {{instansi}}. Instansi ini sudah punya data di DIIP tetapi belum punya akun instansi yang disetujui, jadi HRD yang memutuskan.
+{{pemohon}} mengirim pengajuan PKL {{noRegistrasi}} atas nama {{instansi}}, tetapi akunnya belum disetujui sebagai akun instansi tersebut. {{instansi}} belum punya akun lain yang bisa menyetujuinya, jadi HRD yang memutuskan.
 
-Setelah disetujui, akun itu bisa melihat semua pengajuan, Monitoring siswa, MOU, dan chat HRD milik {{instansi}}. Pastikan akun ini benar milik perwakilan instansi, misalnya dengan menghubungi kontak sekolah, lalu setujui atau tolak di detail sekolah:
+Pengajuannya tetap masuk seleksi seperti biasa. Persetujuan hanya menentukan apakah akun ini boleh melihat semua pengajuan, Monitoring siswa, MOU, dan chat HRD milik {{instansi}}. Pastikan akun ini benar milik perwakilan instansi, misalnya dengan menghubungi kontak instansinya, lalu setujui atau tolak di detail instansi:
 {{url}}

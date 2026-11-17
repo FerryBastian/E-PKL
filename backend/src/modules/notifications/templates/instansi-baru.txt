@@ -1,11 +1,10 @@
-Subjek: Instansi baru tercatat: {{instansi}}
+Subjek: Interview pelamar dari instansi tanpa MOU: {{instansi}}
 
 Halo {{name}},
 
-{{pendaftar}} ({{email}}) {{cara}}:
+{{pelamar}} dari {{instansi}} dijadwalkan interview untuk {{penempatan}} pada {{tanggal}} pukul {{jam}}.
 
-{{instansi}}
-{{wilayah}}
+{{instansi}} belum punya MOU aktif dengan {{perusahaan}}. {{asal}}
 
-Instansi ini belum punya MOU dengan perusahaan. Siswanya tetap bisa mendaftar dan diterima; MOU dilengkapi setelah peserta bergabung. Periksa data instansinya lalu mulai proses MOU bila diperlukan:
+Pelamar tetap bisa diterima, dan MOU dilengkapi setelah peserta bergabung. Mulai proses MOU dari halaman instansinya:
 {{url}}

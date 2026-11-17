@@ -81,9 +81,8 @@ describe('akun mahasiswa', () => {
     expect(incomplete.profile).toMatchObject({ nim: '2201001', nama: 'Rina Mahasiswa', jenjang: 's1', semester: 6, ipk: 3.45, lengkap: false, school: { name: 'Universitas Uji Coba' } });
     const school = await prisma.school.findFirst({ where: { name: 'Universitas Uji Coba' } });
     expect(school).toMatchObject({ type: 'universitas', contactEmail: null, contactName: null, selfRegistered: true });
-    // HRD diberi tahu kampus baru, tanpa menyebut mahasiswa itu sebagai pendaftar instansi.
-    const kampusMail = await prisma.notificationOutbox.findFirst({ where: { subject: 'Instansi baru tercatat: Universitas Uji Coba', channel: 'email' } });
-    expect(kampusMail.body).toContain('menyebut kampus berikut di profil mahasiswanya');
+    // Mengisi profil tidak memberi tahu HRD; kampus baru disampaikan saat lamaran pertamanya dijadwalkan interview.
+    expect(await prisma.notificationOutbox.count({ where: { relatedType: 'school', relatedId: school.id } })).toBe(0);
     expect((await prisma.user.findUnique({ where: { id: incomplete.user.id } })).phone).toBe('081234567890');
 
     const someoneElse = await upload(ctx.hrd.user, 'cv');

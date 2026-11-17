@@ -10,6 +10,7 @@ import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
 import { certificateForStudent } from '../evaluations/evaluations.service.js';
 import * as files from '../files/files.service.js';
+import { askHrdApproval } from '../institutions/institutions.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as participants from '../participants/participants.repository.js';
 import * as contacts from '../references/hrd-contact.js';
@@ -120,7 +121,8 @@ export async function createInTransaction({ quota, school, source, user, contact
     await notifications.enqueue(tx, {
       recipient: contact.email,
       template: mandiri ? 'bukti-lamaran' : 'bukti-pendaftaran',
-      data: { name: contact.name, noRegistrasi, sekolah: school.name, penempatan, periode, daftar, pantau },
+      // Instansi disapa dengan nama instansinya, mahasiswa dengan nama di profilnya (permintaan pengguna 2026-11-17).
+      data: { name: mandiri ? contact.name : school.name, noRegistrasi, sekolah: school.name, penempatan, periode, daftar, pantau },
       relatedType: 'application',
       relatedId: application.id,
     });
@@ -155,8 +157,11 @@ export async function createBySchool(body, user) {
   const surat = await files.findActive(body.suratFileId);
   if (!surat || surat.uploadedBy !== user.id) throw invalid([{ field: 'suratFileId', message: 'Unggah surat pengajuan dari sekolah.' }]);
   const { quota, school } = await validateApplication({ requestId: body.requestId, schoolId, students: body.students });
+  // Akun yang belum disetujui dan instansinya tanpa akun yang bisa menyetujui: HRD diberi tahu bersama pengajuan ini.
+  const afterCreate = user.pendingSchoolId ? (tx, application) => askHrdApproval(tx, { school, user, noRegistrasi: application.noRegistrasi }) : undefined;
   const id = await createInTransaction({
     quota, school, source: 'sekolah', user, contact: { name: body.contactName, email: body.contactEmail, phone: body.contactPhone }, students: body.students, suratFileId: surat.id,
+    afterCreate,
   });
   return { ...await repository.findById(id), mouAktif: await hasActiveMou(school.id) };
 }

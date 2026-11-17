@@ -236,7 +236,8 @@ export async function approve(id, user) {
   return get(id);
 }
 
-// Penerima per jenis surat: sekolah untuk permohonan; peserta dan sekolah untuk surat tentang peserta.
+// Penerima per jenis surat: sekolah untuk permohonan; peserta dan sekolah untuk surat tentang peserta. Sekolah disapa
+// dengan nama sekolahnya, bukan nama kontaknya (permintaan pengguna 2026-11-17).
 async function recipientsFor(letter, tx) {
   const list = [];
   const school = letter.schoolId ? await schools.findActiveById(letter.schoolId, tx) : null;
@@ -245,9 +246,9 @@ async function recipientsFor(letter, tx) {
     if (participant.email) list.push({ email: participant.email, name: participant.nama });
     // Peserta hasil impor tidak punya pengajuan; kontaknya hanya dari data sekolah.
     const contact = school?.contactEmail ?? (participant.applicationStudentId ? await repository.applicationContact(participant.applicationStudentId, tx) : null);
-    if (contact) list.push({ email: contact, name: school?.contactName ?? school?.name ?? 'Bapak/Ibu' });
+    if (contact) list.push({ email: contact, name: school?.name ?? 'Bapak/Ibu' });
   } else if (school?.contactEmail) {
-    list.push({ email: school.contactEmail, name: school.contactName ?? school.name });
+    list.push({ email: school.contactEmail, name: school.name });
   }
   if (!list.length) throw new AppError('Sekolah belum punya email kontak. Isi email kontak di data sekolah lalu kirim ulang.', 409, 'NO_RECIPIENT');
   return [...new Map(list.map((r) => [r.email.toLowerCase(), r])).values()];

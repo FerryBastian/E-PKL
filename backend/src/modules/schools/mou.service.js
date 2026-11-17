@@ -25,7 +25,7 @@ function notifyUploader(tx, mou, template, extra = {}) {
   return notifications.enqueue(tx, {
     recipient: mou.creator.email,
     template,
-    data: { name: mou.creator.name, instansi: mou.school.name, nomor: mou.nomor ?? '-', masa: masaBerlaku(mou), url: `${env.appBaseUrl}/identitas-instansi`, ...extra },
+    data: { name: mou.school.name, instansi: mou.school.name, nomor: mou.nomor ?? '-', masa: masaBerlaku(mou), url: `${env.appBaseUrl}/identitas-instansi`, ...extra },
     relatedType: 'mou',
     relatedId: mou.id,
   });
@@ -86,7 +86,7 @@ export async function submitByInstitution(user, body) {
         recipient: hrd.email,
         template: 'mou-diunggah',
         data: {
-          name: hrd.name, instansi: mou.school.name, pengunggah: user.name, email: user.email, nomor: mou.nomor, masa: masaBerlaku(mou),
+          name: hrd.name, instansi: mou.school.name, pengunggah: user.name, nomor: mou.nomor, masa: masaBerlaku(mou),
           url: `${env.appBaseUrl}/sekolah/${mou.schoolId}`,
         },
         relatedType: 'mou',

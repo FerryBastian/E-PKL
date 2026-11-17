@@ -30,6 +30,66 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-17: Sapaan pesan memakai nama pendaftar, tanpa alamat email di isi pesan
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** permintaan pengguna setelah pemeriksaan pengirim dan penerima semua template: penerima disapa dengan nama yang dipakai untuk mendaftar (nama instansi, atau nama mahasiswa yang mendaftar sendiri), dan alamat email tidak dicantumkan di pesan. Sebelumnya pesan ke instansi menyapa nama kontak di formulir atau nama akun Google, dan beberapa pesan mencetak email orang lain.
+
+**Perubahan:**
+
+- `backend/src/modules/applications/applications.service.js`: `bukti-pendaftaran` menyapa nama instansi; `bukti-lamaran` tetap menyapa nama di profil mahasiswa.
+- `backend/src/modules/applications/applicants.service.js`: `surat-balasan` dan `hasil-ditolak-instansi` menyapa nama instansi; `instansi-baru` menyebut akun pendaftar tanpa emailnya.
+- `backend/src/modules/letters/letters.service.js`: `surat-umum` ke instansi menyapa nama instansi, bukan nama kontak.
+- `backend/src/modules/schools/mou.service.js`: `mou-divalidasi` dan `mou-ditolak` menyapa nama instansi; `mou-diunggah` tanpa email pengunggah.
+- `backend/src/modules/institutions/institutions.service.js`: `akun-instansi-minta-gabung` menyapa nama instansi; email pemohon tidak dikirim ke template permintaan bergabung dan persetujuan HRD.
+- Template `akun-instansi-minta-gabung`, `akun-instansi-perlu-persetujuan`, `mou-diunggah`: "{nama} ({email})" menjadi nama saja; MOU berbunyi "{pengunggah} dari {instansi} mengunggah MOU di DIIP".
+- `backend/tests/applications.test.js`, `selection.test.js`, `mou-institution.test.js`: sapaan "Halo SMK Bermou" di bukti pengajuan dan surat balasan, pesan instansi baru dan MOU tanpa email.
+- `docs/instruksi-alur-pengeerjaan.md`: aturan sapaan dan larangan email di isi pesan.
+
+**Verifikasi:** backend `npx vitest run`: 480 lulus, 0 gagal (44 file). ESLint bersih untuk file yang diubah.
+
+**Catatan:** yang sengaja tetap: `akun-instansi-disetujui`/`akun-instansi-ditolak` menyapa nama akun karena pesannya tentang orang itu; kontak HRD (telepon atau email perusahaan) di pesan pembekalan dan nurturing tetap ada karena dipakai peserta untuk menghubungi HRD. Pengirim (penutup "Salam, HRD <perusahaan>" untuk penerima luar, tanpa penutup untuk staf dan pesan tanpa perusahaan) sudah sesuai dan tidak diubah.
+
+## 2026-11-17: Pesan persetujuan akun instansi ke HRD dikirim saat pengajuan pertama, istilah di pesan sertifikat
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** lanjutan pemeriksaan semua template pesan atas permintaan pengguna (pesan tidak dikirim saat orang baru mendaftar). Setelah `instansi-baru` dipindah, tinggal `akun-instansi-perlu-persetujuan` yang masih terkirim ke HRD saat akun instansi baru menautkan diri ke instansi yang sudah punya data. Pengguna menyerahkan keputusannya: pesan ditunda sampai akun itu mengirim pengajuan pertama, saat HRD memang punya hal untuk ditindaklanjuti. Di `sertifikat-siap` tertulis "Praktik Kerja Lapangan", sedangkan PDF sertifikat menulis "Praktek Kerja Industri".
+
+**Perubahan:**
+
+- `backend/src/modules/institutions/institutions.service.js`: `notifyApprovers` hanya memberi tahu rekan instansi (`akun-instansi-minta-gabung`, tidak berubah). Fungsi baru `askHrdApproval` mengirim `akun-instansi-perlu-persetujuan` ke HRD perusahaan pengajuan bila instansi belum punya akun yang disetujui, sekali per akun per perusahaan (`relatedType: 'user'`).
+- `backend/src/modules/applications/applications.service.js`: `createBySchool` memanggil `askHrdApproval` di transaksi pengajuan untuk akun yang belum disetujui.
+- `backend/src/modules/notifications/templates/akun-instansi-perlu-persetujuan.txt`: ditulis ulang; menyebut nomor registrasi pengajuan, bahwa pengajuan tetap masuk seleksi, dan apa yang ditentukan persetujuan. "Kontak sekolah" menjadi "kontak instansinya".
+- `backend/src/modules/notifications/templates/sertifikat-siap.txt`: "Praktik Kerja Lapangan" menjadi "PKL".
+- `frontend/src/views/instansi/InstitutionView.vue`: pemberitahuan menunggu persetujuan HRD menambahkan "HRD diberi tahu saat Anda mengirim pengajuan pertama."
+- `backend/tests/institutions.test.js`: menautkan instansi tidak mengirim pesan ke HRD; pengajuan pertama mengirim satu pesan dengan nomor registrasinya; pengajuan kedua tidak mengirim lagi.
+- `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`: waktu kirim yang baru.
+
+**Verifikasi:** backend `npx vitest run`: 480 lulus, 0 gagal (44 file). Frontend `npx vitest run src/views/instansi`: 42 lulus. ESLint bersih untuk file yang diubah.
+
+**Catatan:** pesan lain yang terkirim sebelum pelamar diterima sengaja tetap: `bukti-lamaran`, `bukti-pendaftaran`, dan `tautan-status` hanya ke orang yang mendaftar sendiri (bukti dan tautan pantau; siswa SMK tidak punya akun), `akun-instansi-minta-gabung` ke rekan instansi yang menyetujui, serta `undangan-interview` dan hasil seleksi. Semua pesan internal lain terpicu oleh tindakan staf atau job harian.
+
+## 2026-11-17: Pesan instansi baru ke HRD dikirim saat interview pertama, bukan saat mendaftar
+
+**Ruang lingkup:** backend | docs
+
+**Alasan:** permintaan pengguna. Pesan "Instansi baru tercatat" (email dan WhatsApp) terkirim ke HRD begitu mahasiswa menyimpan profil atau akun instansi mengisi identitas. Saat itu belum ada yang bisa ditindaklanjuti HRD, dan isi pesannya tidak jelas. Pengguna memilih pesan dikirim saat pelamar dari instansi itu dijadwalkan interview, untuk jalur mahasiswa maupun akun instansi.
+
+**Perubahan:**
+
+- `backend/src/modules/institutions/institutions.service.js`: `resolveSchool` tidak lagi mengirim `instansi-baru` saat instansi baru dibuat.
+- `backend/src/modules/applications/applicants.service.js`: `notifyNewInstitution` dipanggil setiap penjadwalan interview (satuan dan massal). Pesan dikirim ke semua HRD aktif perusahaan itu bila instansinya `selfRegistered` dan belum punya MOU aktif, sekali per instansi per perusahaan (dicek dari outbox perusahaan aktif).
+- `backend/src/modules/notifications/templates/instansi-baru.txt`: ditulis ulang. Subjek "Interview pelamar dari instansi tanpa MOU: {instansi}"; isinya nama pelamar, penempatan, jadwal interview, asal instansi (akun instansi beserta kontaknya, atau kampus dari profil mahasiswa tanpa kontak), dan tautan ke halaman instansi. Alamat isian pendaftar tidak lagi dicetak.
+- `backend/tests/selection.test.js`: test baru: MOU aktif tidak mengirim pesan; tanpa MOU, interview pertama mengirim satu pesan; jadwal ulang dan pelamar berikutnya tidak mengirim lagi.
+- `backend/tests/institutions.test.js`, `backend/tests/students.test.js`: pendaftaran instansi dan profil mahasiswa tidak lagi mengirim pesan ke HRD.
+- `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/keamanan.md`: waktu kirim `instansi-baru` yang baru.
+
+**Verifikasi:** backend `npx vitest run`: 480 lulus, 0 gagal (44 file). ESLint bersih untuk file yang diubah. Contoh pesan dirender dan diperiksa isinya.
+
+**Catatan:** instansi yang sudah diberitahukan saat mendaftar (sebelum perubahan ini) akan diberitahukan sekali lagi saat interview pertamanya, karena pesan lama tercatat tanpa perusahaan. Dua HRD yang menjadwalkan interview pelamar dari instansi yang sama pada detik yang sama bisa memicu dua pesan; tidak dikunci karena kemungkinannya kecil.
+
 ## 2026-11-17: Sertifikat terbit setelah masa PKL habis, HRD bisa mempratinjau lebih dulu
 
 **Ruang lingkup:** backend | frontend | docs

@@ -29,7 +29,8 @@ describe('MOU diunggah instansi lalu diperiksa HRD', () => {
     expect(res.body.data).toMatchObject({ status: 'draft', fromInstitution: true, schoolId: ctx.school.id, nomor: 'MOU/SMK/2026/07' });
     const [mail] = await outbox('menunggu validasi');
     expect(mail).toMatchObject({ recipient: ctx.hrd.user.email });
-    expect(mail.body).toContain('SMK Pengunggah');
+    expect(mail.body).toContain('Bu Guru dari SMK Pengunggah mengunggah MOU di DIIP');
+    expect(mail.body).not.toContain('@');
 
     const again = await api().post('/api/v1/my/mou').set(auth(ctx.rekan.token)).send(body(await upload(ctx.rekan.token)));
     expect(again.status).toBe(409);

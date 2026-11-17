@@ -95,6 +95,32 @@ describe('interview', () => {
     expect(attended.body.data.interviews[0].status).toBe('hadir');
     expect((await api().patch(`/api/v1/interviews/${current}`).set(auth(ctx.hrd.token)).send({ status: 'tidak_hadir' })).status).toBe(409);
   });
+
+  it('instansi yang mendaftar sendiri tanpa MOU aktif disampaikan ke HRD saat interview pertama, sekali saja', async () => {
+    const ctx = await setup({ applicants: 3 });
+    const [a, b, c] = ctx.students.map((s) => s.id);
+    await prisma.school.update({ where: { id: ctx.school.id }, data: { selfRegistered: true, contactName: 'Bu Guru', contactEmail: 'guru@smk.test' } });
+    const notices = () => prisma.notificationOutbox.findMany({ where: { relatedType: 'school', relatedId: ctx.school.id, channel: 'email' } });
+
+    // MOU masih aktif: tidak ada yang perlu diurus HRD.
+    await schedule(ctx, a);
+    expect(await notices()).toHaveLength(0);
+
+    await prisma.mou.updateMany({ where: { schoolId: ctx.school.id }, data: { status: 'kedaluwarsa' } });
+    await schedule(ctx, b);
+    const [notice] = await notices();
+    expect(notice.recipient).toBe(ctx.hrd.user.email);
+    expect(notice.subject).toBe('Interview pelamar dari instansi tanpa MOU: SMK Bermou');
+    expect(notice.body).toContain('Siswa 2 dari SMK Bermou dijadwalkan interview untuk Produksi, WS Perakitan pada');
+    expect(notice.body).toContain('mendaftar sendiri di DIIP lewat akun Bu Guru.');
+    expect(notice.body).not.toContain('guru@smk.test');
+    expect(notice.body).toContain(`/sekolah/${ctx.school.id}`);
+
+    // Jadwal ulang dan pelamar berikutnya dari instansi yang sama tidak mengirim lagi.
+    await schedule(ctx, b, { zoomUrl: 'https://zoom.us/j/999' });
+    await schedule(ctx, c);
+    expect(await notices()).toHaveLength(1);
+  });
 });
 
 describe('penerimaan', () => {
@@ -137,6 +163,7 @@ describe('penerimaan', () => {
     expect(studentMail.subject).toBe(`Selamat, Anda diterima PKL di DTECH: PKL-${YEAR}-0001`);
     const schoolMail = await prisma.notificationOutbox.findFirst({ where: { recipient: 'guru@smk.test', subject: { startsWith: 'Surat balasan' } } });
     expect(schoolMail.body).toContain(`/pendaftaran/${res.body.data.application.id}`);
+    expect(schoolMail.body.startsWith('Halo SMK Bermou,')).toBe(true);
     const dataLink = await prisma.notificationOutbox.findFirst({ where: { recipient: 'siswa1@uji.test', subject: { startsWith: 'Lengkapi data diri' } } });
     expect(dataLink.payload.sensitive).toBe(true);
     expect(dataLink.body).toMatch(/\/data-diri\/[\w-]+/);

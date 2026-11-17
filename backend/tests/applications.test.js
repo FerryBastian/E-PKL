@@ -56,6 +56,8 @@ describe('pendaftaran jalur sekolah oleh pemohon', () => {
     // "Tercatat", bukan "diterima", supaya tidak terbaca sebagai lolos seleksi; perusahaan disebut di subjek, isi, dan penutup.
     expect(receipt.subject).toBe(`Pengajuan PKL DTECH REG-${YEAR}-0001 tercatat`);
     expect(receipt.body).toContain('Pengajuan PKL Anda ke PT DTech Inovasi Indonesia sudah kami terima');
+    // Instansi disapa dengan nama instansinya, bukan nama kontak di formulir.
+    expect(receipt.body.startsWith('Halo SMK Bermou,')).toBe(true);
     expect(receipt.body.endsWith('Salam,\nHRD PT DTech Inovasi Indonesia')).toBe(true);
     expect(receipt.payload.html).toContain('>PT DTech Inovasi Indonesia</p>');
     expect(receipt.body).toContain(`Siti (REG-${YEAR}-0001-02)`);
