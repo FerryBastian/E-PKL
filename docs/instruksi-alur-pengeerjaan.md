@@ -240,7 +240,7 @@ Status `aktif` dianggap valid hanya jika hari ini berada di antara `tanggal_mula
 
 | Tabel | Kolom pokok |
 |---|---|
-| `placement_requests` | nomor, division_id, workshop_id?, pic_user_id, jumlah, jenis (`rutin`/`tambahan`), sasaran (`sekolah`/`mahasiswa`/`semua`, bawaan `semua`, sejak 2026-11-11), periode_mulai, periode_selesai, alasan, persyaratan, tugas (wajib saat diajukan), kompetensi?, batas_pendaftaran, status, reviewed_by, reviewed_at, review_note, closed_by?, closed_at?, close_reason? (pendaftaran ditutup HRD sebelum penuh, sejak 2026-11-11) |
+| `placement_requests` | nomor, division_id, workshop_id?, pic_user_id, jumlah, jenis (`rutin`/`tambahan`), sasaran (`sekolah`/`mahasiswa`/`semua`, bawaan `semua`, sejak 2026-11-11), periode_mulai, periode_selesai, alasan, persyaratan, tugas?, kompetensi? (tidak lagi diisi dari form, tidak wajib, dan tidak ditampilkan sejak 2026-11-17; kolom dan isi lama dibiarkan), batas_pendaftaran, status, reviewed_by, reviewed_at, review_note, closed_by?, closed_at?, close_reason? (pendaftaran ditutup HRD sebelum penuh, sejak 2026-11-11) |
 | `placement_request_majors` | request_id, major_id |
 
 ### 5.4 Pendaftaran dan seleksi
@@ -311,7 +311,7 @@ Tabel A di dokumen workflow memakai "Menunggu Review". Itu disamakan dengan **Di
 
 | Dari | Ke | Oleh | Syarat |
 |---|---|---|---|
-| `draft` | `diajukan` | divisi | Semua field wajib terisi: tanggal mulai dan selesai, alasan, tugas selama PKL (sejak 2026-11-11), dan minimal satu jurusan |
+| `draft` | `diajukan` | divisi | Semua field wajib terisi: tanggal mulai dan selesai, alasan, dan minimal satu jurusan (tugas selama PKL wajib 2026-11-11 sampai 2026-11-16, lalu dihapus dari form) |
 | `diajukan` | `perlu_revisi` | hrd | Catatan wajib |
 | `diajukan` | `disetujui` | hrd | Jumlah yang disahkan boleh lebih kecil dari usulan, tidak lebih besar (2026-11-11) |
 | `diajukan` | `ditolak` | hrd | Alasan wajib |

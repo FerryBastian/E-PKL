@@ -5,13 +5,12 @@ import { formatDate } from '../../lib/format';
 import { audienceLabels } from '../../lib/status';
 
 // Deskripsi satu kuota di panel samping Kebutuhan PKL (permintaan pengguna 2026-11-16): isi yang membedakan kuota satu
-// dengan lainnya (tugas, yang dipelajari, persyaratan) dan data yang dipakai HRD saat memutuskan (jurusan, peserta yang
+// dengan lainnya (persyaratan) dan data yang dipakai HRD saat memutuskan (jurusan, peserta yang
 // dicari, batas pendaftaran, PIC, alasan). Satu kolom karena panelnya sempit. Riwayat dan tindakan tetap di modal Detail.
+// Tugas dan yang akan dipelajari tidak lagi diisi Divisi (permintaan pengguna 2026-11-17), jadi tidak ditampilkan.
 const props = defineProps({ request: { type: Object, required: true } });
 const lines = (text) => (text ? text.split('\n').map((l) => l.trim()).filter(Boolean) : []);
 const lists = computed(() => [
-  { title: 'Tugas selama PKL', items: lines(props.request.tugas), empty: 'Belum diisi' },
-  { title: 'Yang akan dipelajari', items: lines(props.request.kompetensi), empty: 'Tidak diisi' },
   { title: 'Persyaratan', items: lines(props.request.persyaratan), empty: 'Tidak ada' },
 ]);
 const facts = computed(() => [

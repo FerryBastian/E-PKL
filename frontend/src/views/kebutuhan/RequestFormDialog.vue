@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, useId, watch } from 'vue';
-import { createRequest, getRequest, listRequests, submitRequest, updateRequest } from '../../api/requests';
+import { createRequest, getRequest, submitRequest, updateRequest } from '../../api/requests';
 import { listMajors, listWorkshops } from '../../api/references';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
@@ -35,8 +35,6 @@ const page = ref({ state: 'loading', message: '' });
 const workshops = ref([]);
 const majors = ref([]);
 const reviewNote = ref('');
-// Pengajuan Divisi yang sudah pernah dibuat, sumber Salin dari pengajuan sebelumnya (2026-11-12).
-const previous = ref([]);
 
 // Pilihan pendek di tombol pilih, keterangannya satu baris di bawah sesuai pilihan aktif (2026-11-12: formulir muat
 // tanpa digulir).
@@ -51,28 +49,11 @@ const audienceOptions = [
 ];
 const hintOf = (options, value) => options.find((o) => o.value === value)?.hint ?? '';
 const blank = () => ({
-  workshopId: null, jenis: 'rutin', sasaran: 'semua', jumlah: '1', periodeMulai: '', periodeSelesai: '', majors: [], alasan: '', persyaratan: '', tugas: '', kompetensi: '', batasPendaftaran: '',
+  workshopId: null, jenis: 'rutin', sasaran: 'semua', jumlah: '1', periodeMulai: '', periodeSelesai: '', majors: [], alasan: '', persyaratan: '', batasPendaftaran: '',
 });
 const form = reactive(blank());
 const snapshot = ref('');
 const dirty = computed(() => page.value.state === 'ready' && JSON.stringify(form) !== snapshot.value);
-
-// Salin tugas dan yang dipelajari dari pengajuan terakhir workshop yang sama (atau divisi, bila tanpa workshop) yang
-// sudah berisi tugas. Hanya ditawarkan selama kedua isian masih kosong, supaya ketikan tidak tertimpa.
-const copySource = computed(() => {
-  if (form.tugas.trim() || form.kompetensi.trim()) return null;
-  const candidates = previous.value
-    .filter((r) => r.id !== currentId.value && r.tugas?.trim() && (r.workshopId ?? null) === (form.workshopId ?? null))
-    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-  return candidates[0] ?? null;
-});
-function copyPrevious() {
-  const source = copySource.value;
-  if (!source) return;
-  form.tugas = source.tugas ?? '';
-  form.kompetensi = source.kompetensi ?? '';
-  toast.success(`Tugas dan yang dipelajari disalin dari ${source.nomor}. Periksa lagi sebelum mengajukan.`);
-}
 
 const errors = ref({});
 const formError = ref('');
@@ -86,12 +67,10 @@ async function load() {
   Object.assign(form, blank());
   page.value = { state: 'loading', message: '' };
   try {
-    const [ws, mj, past] = await Promise.all([
+    const [ws, mj] = await Promise.all([
       listWorkshops({ divisionId: auth.user.division?.id }),
       listMajors(),
-      listRequests({ limit: 50 }).catch(() => ({ items: [] })),
     ]);
-    previous.value = past.items;
     workshops.value = ws.items.map((w) => ({ value: w.id, label: w.name }));
     majors.value = mj.items.map((m) => ({ id: m.id, name: m.name }));
     // Akun yang terikat workshop hanya mengajukan untuk workshopnya (aturan akses 2026-11-14); server juga memaksanya.
@@ -108,7 +87,6 @@ async function load() {
         workshopId: request.workshopId, jenis: request.jenis, sasaran: request.sasaran, jumlah: String(request.jumlah),
         periodeMulai: request.periodeMulai ?? '', periodeSelesai: request.periodeSelesai ?? '',
         majors: request.majors.map((m) => ({ id: m.id, name: m.name })), alasan: request.alasan ?? '', persyaratan: request.persyaratan ?? '',
-        tugas: request.tugas ?? '', kompetensi: request.kompetensi ?? '',
         batasPendaftaran: request.batasPendaftaran ?? '',
       });
     }
@@ -122,7 +100,7 @@ watch(open, (value) => { if (value) load(); }, { immediate: true });
 
 const fieldIds = {
   workshopId: 'f-workshop', jenis: 'f-jenis-rutin', sasaran: 'f-sasaran-semua', jumlah: 'f-jumlah', periodeMulai: 'f-mulai', periodeSelesai: 'f-selesai',
-  majorIds: 'f-jurusan', majorNames: 'f-jurusan', alasan: 'f-alasan', persyaratan: 'f-persyaratan', tugas: 'f-tugas', kompetensi: 'f-kompetensi', batasPendaftaran: 'f-batas',
+  majorIds: 'f-jurusan', majorNames: 'f-jurusan', alasan: 'f-alasan', persyaratan: 'f-persyaratan', batasPendaftaran: 'f-batas',
 };
 const summary = computed(() => Object.entries(errors.value).map(([field, message]) => ({ id: fieldIds[field] ?? 'f-jumlah', message })));
 
@@ -137,8 +115,6 @@ const payload = () => ({
   majorNames: form.majors.filter((m) => !m.id).map((m) => m.name),
   alasan: form.alasan,
   persyaratan: form.persyaratan,
-  tugas: form.tugas,
-  kompetensi: form.kompetensi,
   batasPendaftaran: form.batasPendaftaran || null,
 });
 
@@ -424,49 +400,6 @@ async function save(andSubmit) {
               v-model="form.persyaratan"
               noun="Persyaratan"
               placeholder="Misalnya Siswa kelas XI atau semester 5"
-              :invalid="field.invalid"
-              :described-by="field.describedBy"
-            />
-          </BaseField>
-          <!-- Persyaratan, tugas, dan yang dipelajari (2026-11-12): bentuk isian sama, satu kotak per butir. Tugas dan yang
-               dipelajari wajib saat diajukan, persyaratan boleh kosong.
-               Salin dari pengajuan sebelumnya ada di baris judul Tugas selama kedua isian kosong. -->
-          <div class="relative">
-            <button
-              v-if="copySource"
-              type="button"
-              class="absolute right-0 top-0 z-10 inline-flex min-h-6 items-center text-sm font-medium text-tautan underline underline-offset-2 hover:no-underline"
-              @click="copyPrevious"
-            >
-              Salin dari {{ copySource.nomor }}
-            </button>
-            <BaseField
-              id="f-tugas"
-              v-slot="field"
-              label="Tugas selama PKL"
-              :error="errors.tugas"
-            >
-              <ListItemsInput
-                :id="field.id"
-                v-model="form.tugas"
-                noun="Tugas"
-                placeholder="Misalnya Membantu operator merakit komponen"
-                :invalid="field.invalid"
-                :described-by="field.describedBy"
-              />
-            </BaseField>
-          </div>
-          <BaseField
-            id="f-kompetensi"
-            v-slot="field"
-            label="Yang akan dipelajari"
-            :error="errors.kompetensi"
-          >
-            <ListItemsInput
-              :id="field.id"
-              v-model="form.kompetensi"
-              noun="Keterampilan"
-              placeholder="Misalnya Membaca gambar kerja"
               :invalid="field.invalid"
               :described-by="field.describedBy"
             />

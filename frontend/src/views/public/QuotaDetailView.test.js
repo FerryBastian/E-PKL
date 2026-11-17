@@ -35,16 +35,19 @@ beforeEach(() => {
 });
 
 describe('isi lowongan', () => {
-  it('tugas, kompetensi, persyaratan, pembimbing, fasilitas, profil perusahaan, dan kontak HRD', async () => {
+  it('kegiatan workshop, pembimbing, persyaratan, fasilitas, profil perusahaan, dan kontak HRD', async () => {
+    listPublicDivisions.mockResolvedValue([{ name: 'CDI', deskripsi: null, workshops: [{ name: 'WORKSHOP PELITA', kegiatan: ['Merakit modul CDI', 'Menguji modul'] }] }]);
     listPublicCompanies.mockResolvedValue([{ kode: 'bmi', nama: 'PT Bakti Maju Inovasi', namaSingkat: 'BMI', alamat: 'Jl. Hasanudin', tentang: 'Produsen komponen sepeda motor.', fasilitasPkl: 'Makan siang\nBPJS Ketenagakerjaan' }]);
     const wrapper = await open({
-      tugas: 'Merakit modul CDI\n\nMenguji modul', kompetensi: 'Membaca skema\nMemakai alat uji', kompetensiKeahlian: 'Perakitan Elektronika',
+      kompetensiKeahlian: 'Perakitan Elektronika',
       persyaratan: 'Siswa kelas XI\nSehat jasmani',
       kontakHrd: { email: 'hrd@bmi.test', phone: '0298-1' },
     });
     const section = (id) => wrapper.find(`#${id}`).element.closest('section');
     expect([...section('judul-tugas').querySelectorAll('li')].map((li) => li.textContent.trim())).toEqual(['Merakit modul CDI', 'Menguji modul']);
-    expect([...section('judul-belajar').querySelectorAll('li')].map((li) => li.textContent.trim())).toEqual(['Membaca skema', 'Memakai alat uji']);
+    // Tugas dan yang akan dipelajari tidak lagi diisi di kebutuhan (2026-11-17); bagian ini tinggal bimbingan dan penilaian.
+    expect(wrapper.find('#judul-belajar').text()).toBe('Bimbingan dan penilaian');
+    expect(section('judul-belajar').querySelectorAll('li')).toHaveLength(0);
     expect(section('judul-belajar').textContent).toContain('dibimbing instruktur dari divisi CDI');
     expect([...section('judul-syarat').querySelectorAll('li')].map((li) => li.textContent.trim())).toEqual(['Siswa kelas XI', 'Sehat jasmani']);
     expect([...section('judul-fasilitas').querySelectorAll('li')].map((li) => li.textContent.trim())).toEqual([
@@ -56,8 +59,8 @@ describe('isi lowongan', () => {
     expect(card(wrapper).text()).toContain('tidak dipungut biaya');
   });
 
-  it('lowongan lama tanpa tugas tidak menampilkan bagian Yang akan dikerjakan; fasilitas minimal sertifikat', async () => {
-    const wrapper = await open({ tugas: null, kompetensi: null, kompetensiKeahlian: null });
+  it('workshop tanpa kegiatan tidak menampilkan bagian Yang akan dikerjakan, walau kuota lama masih berisi tugas; fasilitas minimal sertifikat', async () => {
+    const wrapper = await open({ tugas: 'Tugas lama', kompetensi: 'Kompetensi lama', kompetensiKeahlian: null });
     expect(wrapper.find('#judul-tugas').exists()).toBe(false);
     expect(wrapper.find('#judul-fasilitas').element.closest('section').textContent).toContain('Sertifikat PKL setelah dinilai pembimbing');
   });

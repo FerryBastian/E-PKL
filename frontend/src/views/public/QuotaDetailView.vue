@@ -121,12 +121,11 @@ const duration = computed(() => {
   const months = Math.round(days / 30.44);
   return months >= 1 ? `sekitar ${months} bulan` : `${Math.round(days)} hari`;
 });
-// Isi lowongan (2026-11-11): tugas dan kompetensi dari kebutuhan (satu butir per baris). Lowongan lama tanpa tugas memakai
-// kegiatan workshop dari data divisi bila ada. Fasilitas dari profil perusahaan; sertifikat selalu ada karena nilai akhir
-// dan sertifikat terbit di E-PKL.
+// Isi lowongan: kegiatan workshop dari data divisi (satu butir per baris). Tugas dan yang akan dipelajari tidak lagi diisi
+// di kebutuhan (permintaan pengguna 2026-11-17). Fasilitas dari profil perusahaan; sertifikat selalu ada karena nilai
+// akhir dan sertifikat terbit di E-PKL.
 const lines = (text) => (text ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
-const tasks = computed(() => (lines(quota.value?.tugas).length ? lines(quota.value.tugas) : workshop.value?.kegiatan ?? []));
-const skills = computed(() => lines(quota.value?.kompetensi));
+const tasks = computed(() => workshop.value?.kegiatan ?? []);
 const requirements = computed(() => lines(quota.value?.persyaratan));
 const facilities = computed(() => [
   `Sertifikat PKL${quota.value?.kompetensiKeahlian ? ` kompetensi ${quota.value.kompetensiKeahlian}` : ''} setelah dinilai pembimbing`,
@@ -402,20 +401,8 @@ async function shareLink() {
               id="judul-belajar"
               class="text-xl font-bold"
             >
-              Yang akan dipelajari
+              Bimbingan dan penilaian
             </h2>
-            <ul
-              v-if="skills.length"
-              class="mt-3 flex flex-wrap gap-2"
-            >
-              <li
-                v-for="k in skills"
-                :key="k"
-                class="rounded-md bg-primer-lembut px-3 py-1.5 text-sm font-medium text-tautan"
-              >
-                {{ k }}
-              </li>
-            </ul>
             <!-- Permendikbud 50/2020 Pasal 12 dan 13: peserta dibimbing dan dinilai instruktur dari tempat PKL. -->
             <p class="mt-3 max-w-prose text-base text-teks-lembut">
               Selama PKL Anda dibimbing instruktur dari divisi {{ quota.division.name }}, yang juga memberi nilai akhir untuk sertifikat.

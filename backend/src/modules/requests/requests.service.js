@@ -255,10 +255,7 @@ export async function submit(id, user) {
     if (!current.periodeMulai) missing.push({ field: 'periodeMulai', message: 'Isi tanggal mulai.' });
     if (!current.periodeSelesai) missing.push({ field: 'periodeSelesai', message: 'Isi tanggal selesai.' });
     if (!current.alasan) missing.push({ field: 'alasan', message: 'Tulis alasan kebutuhan.' });
-    // Jobdesk wajib supaya tidak ada lowongan tanpa keterangan pekerjaan (2026-11-11).
-    if (!current.tugas) missing.push({ field: 'tugas', message: 'Tulis tugas peserta selama PKL.' });
-    // Yang akan dipelajari ikut wajib (permintaan pengguna 2026-11-12), sama seperti tugas.
-    if (!current.kompetensi) missing.push({ field: 'kompetensi', message: 'Tulis keterampilan yang akan dipelajari.' });
+    // Tugas dan yang akan dipelajari tidak lagi diisi dan tidak wajib (permintaan pengguna 2026-11-17).
     if (!current.majors.length) missing.push({ field: 'majorIds', message: 'Pilih minimal satu jurusan.' });
     if (missing.length) throw new AppError('Pengajuan belum lengkap. Lengkapi isian berikut sebelum diajukan.', 400, 'REQUEST_INCOMPLETE', missing);
     checkDates(current, { requireFuture: true });

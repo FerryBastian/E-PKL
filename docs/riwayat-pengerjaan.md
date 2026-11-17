@@ -30,6 +30,27 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-17: Isian Tugas selama PKL dan Yang akan dipelajari dihapus dari pengajuan kebutuhan
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: form Ajukan kebutuhan PKL tidak membutuhkan isian Tugas selama PKL dan Yang akan dipelajari.
+
+**Perubahan:**
+
+- `frontend/src/views/kebutuhan/RequestFormDialog.vue`: kedua isian dihapus, beserta tautan Salin dari REQ-… (hanya menyalin keduanya) dan pemuatan daftar pengajuan untuk tautan itu. Payload tidak lagi mengirim `tugas` dan `kompetensi`, jadi isi lama di draft tidak tertimpa.
+- `frontend/src/views/kebutuhan/RequestDescription.vue` (panel samping HRD) dan `RequestDetailView.vue`: kedua bagian tidak ditampilkan lagi.
+- `frontend/src/views/public/QuotaDetailView.vue`: Yang akan dikerjakan memakai kegiatan workshop saja; bagian Yang akan dipelajari menjadi Bimbingan dan penilaian (tinggal kalimat pembimbing).
+- `backend/src/modules/requests/requests.service.js`: tugas dan kompetensi tidak lagi wajib saat diajukan.
+- `backend/src/modules/requests/requests.schema.js`: isian tetap diterima (opsional) supaya klien lama tidak ditolak.
+- `backend/src/modules/public/public.service.js`: kuota publik tidak lagi mengirim `tugas` dan `kompetensi`.
+- Test: `backend/tests/requests.test.js` (pengajuan lengkap tanpa kedua isian, kuota publik tanpa keduanya), `frontend/src/views/kebutuhan/RequestsView.test.js`, `frontend/src/views/public/QuotaDetailView.test.js`.
+- `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/api.md`: form, panel, portal, dan syarat pengajuan yang baru.
+
+**Verifikasi:** backend `npx vitest run`: 480 lulus, 0 gagal (44 file). Frontend `npx vitest run`: 551 lulus, 0 gagal (76 file). ESLint bersih untuk file yang diubah.
+
+**Catatan:** kolom `placement_requests.tugas` dan `kompetensi` dibiarkan (tanpa migration), begitu juga isi lama; keduanya tidak ditampilkan di mana pun. Bisa dihapus lewat migration bila sudah pasti tidak dipakai lagi. Kolom kanan form kini hanya berisi Jurusan dan Persyaratan, jadi lebih pendek dari kolom kiri.
+
 ## 2026-11-17: Sapaan pesan memakai nama pendaftar, tanpa alamat email di isi pesan
 
 **Ruang lingkup:** backend | docs

@@ -33,9 +33,7 @@ const toPublic = (request, filled, byId) => ({
   batasPendaftaran: request.batasPendaftaran,
   persyaratan: request.persyaratan,
   sasaran: request.sasaran,
-  // Isi lowongan (2026-11-11): tugas dan kompetensi dari kebutuhan, kompetensi keahlian sertifikat dari workshop atau divisi.
-  tugas: request.tugas ?? null,
-  kompetensi: request.kompetensi ?? null,
+  // Kompetensi keahlian sertifikat dari workshop atau divisi. Tugas dan kompetensi kebutuhan tidak lagi dikirim (2026-11-17).
   kompetensiKeahlian: request.workshop?.kompetensiKeahlian || request.division.kompetensiKeahlian || null,
 });
 

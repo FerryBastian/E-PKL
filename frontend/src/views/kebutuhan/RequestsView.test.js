@@ -13,7 +13,7 @@ vi.mock('../../api/requests');
 const divisi = { id: 2, name: 'PIC Produksi', role: 'divisi', division: { id: 5, name: 'PRODUKSI' }, workshop: null };
 const hrd = { id: 1, name: 'Bu HRD', role: 'hrd' };
 const items = [
-  { id: 22, nomor: 'REQ-2026-0022', status: 'diajukan', jenis: 'rutin', jumlah: 2, tugas: 'Merakit panel\nMengecek kabel', kompetensi: '', persyaratan: null, majors: [{ id: 1, name: 'Teknik Elektro' }], sasaran: 'sekolah', pic: { name: 'PIC Produksi' }, alasan: 'Proyek baru', periodeMulai: '2026-12-24', periodeSelesai: '2027-06-22', updatedAt: '2026-11-11T03:00:00Z', division: { id: 5, name: 'PRODUKSI' }, workshop: { id: 17, name: 'WORKSHOP BENER' } },
+  { id: 22, nomor: 'REQ-2026-0022', status: 'diajukan', jenis: 'rutin', jumlah: 2, tugas: 'Merakit panel\nMengecek kabel', kompetensi: '', persyaratan: 'Siswa kelas XI\nSehat jasmani', majors: [{ id: 1, name: 'Teknik Elektro' }], sasaran: 'sekolah', pic: { name: 'PIC Produksi' }, alasan: 'Proyek baru', periodeMulai: '2026-12-24', periodeSelesai: '2027-06-22', updatedAt: '2026-11-11T03:00:00Z', division: { id: 5, name: 'PRODUKSI' }, workshop: { id: 17, name: 'WORKSHOP BENER' } },
   { id: 18, nomor: 'REQ-2026-0018', status: 'dibuka', jenis: 'tambahan', jumlah: 3, periodeMulai: '2026-12-09', periodeSelesai: '2027-04-08', updatedAt: '2026-11-11T03:00:00Z', pendaftaranDitutup: true, division: { id: 5, name: 'PRODUKSI' }, workshop: null },
 ];
 
@@ -138,11 +138,12 @@ describe('daftar Kebutuhan PKL untuk HRD', () => {
     expect(panel.find('h2').text()).toBe('REQ-2026-0022');
     expect(panel.text()).toContain('PRODUKSI, WORKSHOP BENER');
     expect(panel.text()).toContain('2 peserta, Rutin');
-    expect(panel.findAll('li').map((li) => li.text())).toEqual(['Merakit panel', 'Mengecek kabel']);
+    // Tugas lama tidak ditampilkan lagi (2026-11-17); daftar di panel tinggal persyaratan.
+    expect(panel.findAll('li').map((li) => li.text())).toEqual(['Siswa kelas XI', 'Sehat jasmani']);
+    expect(panel.text()).not.toContain('Merakit panel');
     expect(panel.text()).toContain('Teknik Elektro');
     expect(panel.text()).toContain('SMK/SMA sederajat');
     expect(panel.text()).toContain('Proyek baru');
-    expect(panel.text()).toContain('Tidak ada');
     expect(row.classes()).toContain('bg-primer-lembut');
     const button = row.find('button');
     expect(button.attributes()).toMatchObject({ 'aria-expanded': 'true', 'aria-controls': 'deskripsi-kuota' });
@@ -181,7 +182,7 @@ describe('daftar Kebutuhan PKL untuk HRD', () => {
     expect(button.attributes()).toMatchObject({ 'aria-expanded': 'false', 'aria-haspopup': 'dialog' });
     await button.trigger('click');
     expect(button.attributes('aria-expanded')).toBe('true');
-    expect(wrapper.find('[data-panel-kuota]').text()).toContain('Merakit panel');
+    expect(wrapper.find('[data-panel-kuota]').text()).toContain('Sehat jasmani');
   });
 });
 
