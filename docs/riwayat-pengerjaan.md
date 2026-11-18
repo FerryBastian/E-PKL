@@ -30,6 +30,22 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-18: Kepala kartu antrean Beranda dibuat netral
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** rekan pengguna menilai warna kartu antrean Beranda tidak cocok. Diukur di tema BMI gelap: kepala `warn-latar` `#3A2D16` (hue 38°, terang 16%, jenuh 45%) bersanding dengan tile maroon `#371516` (hue 358°, terang 15%, jenuh 45%). Kuning gelap terbaca cokelat dan bertabrakan dengan maroon, dan warna status selebar kepala bersaing dengan warna identitas.
+
+**Perubahan:**
+
+- `frontend/src/components/QueueCard.vue`: latar kepala selalu `permukaan-2`; warna status hanya pada ikon dan jumlah (`toneText` menggantikan `look`).
+- `frontend/src/lib/card-tones.js`: komentar menjelaskan bahwa QueueCard kini hanya memakai `text`, Monitoring tetap memakai `head`.
+- `docs/DESIGN.md`: aturan kepala kartu antrean diperbarui beserta alasan dan hasil uji kontras angka status di atas kepala netral.
+
+**Verifikasi:** `npx vitest run src/views/HomeView.test.js src/views/monitoring`: 52 lulus, 0 gagal. `npx eslint` pada dua file yang diubah: bersih. Kontras jumlah status di atas `permukaan-2` dihitung dengan `contrast-check.py`, semua ≥ 4.61:1. Tampilan di browser belum dicek; pengguna akan menilai sendiri.
+
+**Catatan:** percobaan, menunggu penilaian pengguna. Kartu angka Monitoring masih berkepala warna (`cardTones.head`) dan belum diubah, karena bentuknya keputusan pengguna 2026-11-14.
+
 ## 2026-11-17: Garis dan kepala tabel dipertajam di mode gelap
 
 **Ruang lingkup:** frontend | docs

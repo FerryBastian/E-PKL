@@ -9,8 +9,9 @@ import StateMessage from './StateMessage.vue';
 
 // Satu antrean di beranda: judul, jumlah, tautan ke daftar lengkap, dan empat keadaan data.
 // `load` mengembalikan { items, total }; isi tiap baris lewat slot `item`. `loaded` membawa total untuk ringkasan beranda.
-// Kepala kartu berwarna menurut makna antrean (warna.md bagian 3): warn = menunggu tindakan, info = sedang berjalan,
-// bahaya = gagal, netral = belum dimulai. Antrean kosong tidak ditampilkan sama sekali (beranda hanya berisi yang perlu
+// Kepala kartu selalu netral (`permukaan-2`); makna antrean dibawa warna ikon dan jumlah (warna.md bagian 3): warn =
+// menunggu tindakan, info = sedang berjalan, bahaya = gagal, netral = belum dimulai. Latar status selebar kepala dilepas
+// 2026-11-18 karena kuning gelap terbaca cokelat dan bertabrakan dengan maroon tema BMI. Antrean kosong tidak ditampilkan sama sekali (beranda hanya berisi yang perlu
 // ditangani); `failed` dipancarkan bila gagal dimuat supaya beranda tidak menunggu selamanya.
 // Semua kartu satu bentuk (kepala, jumlah, baris dua tingkat, kaki) supaya rapi bersebelahan; `alert` hanya menambah
 // bingkai `bahaya` untuk kegagalan yang harus langsung terlihat.
@@ -47,10 +48,7 @@ onMounted(run);
 const TONES = cardTones;
 const empty = computed(() => state.value.status === 'ready' && !state.value.items.length);
 const shown = computed(() => (props.maxRows ? state.value.items.slice(0, props.maxRows) : state.value.items));
-const look = computed(() => {
-  if (state.value.status !== 'ready') return { head: 'bg-permukaan-2', text: 'text-teks-lembut' };
-  return TONES[props.tone];
-});
+const toneText = computed(() => (state.value.status === 'ready' ? TONES[props.tone].text : 'text-teks-lembut'));
 </script>
 
 <template>
@@ -60,13 +58,10 @@ const look = computed(() => {
     class="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-permukaan"
     :class="alert && state.status === 'ready' ? 'border-bahaya' : 'border-garis'"
   >
-    <div
-      class="flex items-center gap-3 px-4 py-4 md:gap-4 md:px-6"
-      :class="look.head"
-    >
+    <div class="flex items-center gap-3 bg-permukaan-2 px-4 py-4 md:gap-4 md:px-6">
       <span
         class="inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-permukaan"
-        :class="look.text"
+        :class="toneText"
         aria-hidden="true"
       >
         <AppIcon :icon="icon" />
@@ -83,7 +78,7 @@ const look = computed(() => {
       <span
         v-if="state.status === 'ready' && state.total"
         class="shrink-0 text-3xl font-semibold tabular-nums leading-none"
-        :class="look.text"
+        :class="toneText"
         aria-hidden="true"
       >{{ formatNumber(state.total) }}</span>
     </div>
