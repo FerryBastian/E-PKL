@@ -1,7 +1,11 @@
 <script setup>
+import ArrowDown from '@carbon/icons/es/arrow--down/16';
+import ArrowUp from '@carbon/icons/es/arrow--up/16';
+import ArrowsVertical from '@carbon/icons/es/arrows--vertical/16';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { listDivisions, listWorkshops } from '../../api/references';
 import { createUser, deleteUser, listUsers, resendPasswordLink, updateUser } from '../../api/users';
+import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
@@ -13,7 +17,7 @@ import SelectInput from '../../components/SelectInput.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import TextInput from '../../components/TextInput.vue';
-import { formatDateTime } from '../../lib/format';
+import { dateKey, formatDate, formatTime } from '../../lib/format';
 import { roleLabels } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
@@ -25,11 +29,27 @@ const roleOptions = Object.entries(roleLabels).map(([value, label]) => ({ value,
 // Akun instansi dan mahasiswa dibuat lewat login Google, jadi admin hanya membuat akun staf (instruksi bagian 4).
 const staffRoleOptions = roleOptions.filter((option) => !['pemohon', 'mahasiswa'].includes(option.value));
 
+// Kolom seperti Kelola Akun E-PROC (permintaan pengguna 2026-11-18): Nama dan Terakhir masuk bisa diurutkan lewat query
+// `urut`, dan status akun bisa disaring. Terakhir masuk pertama kali diurutkan dari yang terbaru.
+const SORTS = ['name', '-name', 'lastLoginAt', '-lastLoginAt'];
+const STATUS_FILTER = { aktif: 'true', nonaktif: 'false' };
+const statusOptions = [{ value: '', label: 'Semua status' }, { value: 'aktif', label: 'Aktif' }, { value: 'nonaktif', label: 'Nonaktif' }];
 const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
-  ({ role, search, page, limit, sort }) => listUsers({ role, search, page, limit, sort }),
-  { params: { role: 'peran', search: 'cari' }, sort: 'name' },
+  ({ role, status, search, page, limit, urut }) => listUsers({ role, isActive: STATUS_FILTER[status], search, page, limit, sort: SORTS.includes(urut) ? urut : 'name' }),
+  { params: { role: 'peran', status: 'status', search: 'cari', urut: 'urut' } },
 );
-const activeFilters = computed(() => (filters.value.role ? [{ key: 'role', label: roleLabels[filters.value.role] ?? filters.value.role }] : []));
+const activeFilters = computed(() => [
+  filters.value.role && { key: 'role', label: roleLabels[filters.value.role] ?? filters.value.role },
+  STATUS_FILTER[filters.value.status] && { key: 'status', label: filters.value.status === 'aktif' ? 'Aktif' : 'Nonaktif' },
+].filter(Boolean));
+const sort = computed(() => (SORTS.includes(filters.value.urut) ? filters.value.urut : 'name'));
+const direction = (field) => (sort.value === field ? 'ascending' : sort.value === `-${field}` ? 'descending' : 'none');
+const sortIcon = (field) => ({ ascending: ArrowUp, descending: ArrowDown, none: ArrowsVertical })[direction(field)];
+function toggleSort(field) {
+  const first = field === 'lastLoginAt' ? `-${field}` : field;
+  const next = sort.value === first ? (first.startsWith('-') ? field : `-${field}`) : first;
+  apply({ urut: next === 'name' ? '' : next });
+}
 
 const divisions = ref([]);
 const workshops = ref([]);
@@ -160,6 +180,25 @@ async function resend(user) {
 }
 
 const placement = (user) => (user.division ? [user.division.name, user.workshop?.name].filter(Boolean).join(', ') : user.school?.name ?? '');
+// Divisi atau instansi: penempatan di DIIP, lalu divisi DBIS (HRD karyawan tidak terikat divisi di DIIP).
+const unitOf = (user) => placement(user) || user.dbisDivisi || '';
+// Di kartu HP dan sel Peran (tanpa kepala kolom sendiri) divisinya diberi label, supaya "HRD" peran dan "HRD" divisi tidak
+// terbaca sebagai pengulangan.
+const unitLine = (user) => (unitOf(user) ? `${user.division || !user.school ? 'Divisi' : 'Instansi'}: ${unitOf(user)}` : '');
+// Karyawan DBIS dikenali dari username-nya; email buatan sistem untuk karyawan tanpa email tidak ditampilkan.
+const loginId = (user) => user.dbisUsername || (user.email.endsWith('@karyawan.invalid') ? '' : user.email);
+// Hari dan jam terakhir masuk; tabel menaruh jam di baris kedua di bawah 1536px, tempat kolomnya bisa sempit.
+function lastLoginParts(value) {
+  const key = dateKey(value);
+  if (key === dateKey(Date.now())) return { day: 'Hari ini', time: formatTime(value) };
+  if (key === dateKey(Date.now() - 86400000)) return { day: 'Kemarin', time: formatTime(value) };
+  return { day: formatDate(value), time: formatTime(value) };
+}
+function lastLogin(value) {
+  if (!value) return 'Belum pernah';
+  const { day, time } = lastLoginParts(value);
+  return `${day}, ${time}`;
+}
 </script>
 
 <template>
@@ -185,14 +224,14 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
     >
       <ListToolbar
         :search="filters.search"
-        search-label="Cari nama atau email"
+        search-label="Cari nama, email, atau username"
         :total="list.state === 'ready' ? list.total : null"
         noun="pengguna"
         :active="activeFilters"
-        :inline-keys="['role']"
+        :inline-keys="['role', 'status']"
         @update:search="apply({ search: $event })"
         @remove="apply({ [$event]: '' })"
-        @clear="apply({ role: '' })"
+        @clear="apply({ role: '', status: '' })"
       >
         <template #inline>
           <BaseField
@@ -205,6 +244,18 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
               :model-value="filters.role"
               :options="[{ value: '', label: 'Semua peran' }, ...roleOptions]"
               @update:model-value="apply({ role: $event })"
+            />
+          </BaseField>
+          <BaseField
+            v-slot="field"
+            label="Status akun"
+            hide-label
+          >
+            <SelectInput
+              :id="field.id"
+              :model-value="filters.status"
+              :options="statusOptions"
+              @update:model-value="apply({ status: $event })"
             />
           </BaseField>
         </template>
@@ -253,17 +304,22 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
             >{{ offset + i + 1 }}</span>
             <div class="flex items-start justify-between gap-3">
               <span class="font-medium text-teks">{{ user.name }}</span>
-              <StatusChip
-                v-if="!user.isActive"
-                value="nonaktif"
-              />
+              <StatusChip :value="user.isActive ? 'aktif' : 'nonaktif'" />
             </div>
-            <span class="break-all text-sm text-teks-lembut">{{ user.email }}</span>
+            <span
+              v-if="loginId(user)"
+              :class="['break-all text-sm text-teks-lembut', user.dbisUsername && 'font-mono']"
+            >{{ loginId(user) }}</span>
+            <span class="text-sm text-teks">{{ roleLabels[user.role] }}</span>
             <span
               v-if="user.dbisId"
               class="text-sm text-teks-lembut"
             >Karyawan DBIS, {{ user.jabatan }}</span>
-            <span class="text-sm text-teks-lembut">{{ roleLabels[user.role] }}<template v-if="placement(user)">, {{ placement(user) }}</template></span>
+            <span
+              v-if="unitOf(user)"
+              class="text-sm text-teks-lembut"
+            >{{ unitLine(user) }}</span>
+            <span class="text-sm text-teks-lembut">Terakhir masuk: {{ lastLogin(user.lastLoginAt) }}</span>
             <div class="mt-2 flex flex-col gap-2">
               <BaseButton
                 variant="secondary"
@@ -298,9 +354,21 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
                 </th>
                 <th
                   scope="col"
-                  class="px-3 py-2 font-medium"
+                  :aria-sort="direction('name')"
+                  class="min-w-60 p-0 font-medium"
                 >
-                  Nama
+                  <button
+                    type="button"
+                    class="inline-flex min-h-10 w-full items-center gap-1.5 px-3 py-2 text-left font-medium hover:text-teks"
+                    @click="toggleSort('name')"
+                  >
+                    Nama
+                    <AppIcon
+                      :icon="sortIcon('name')"
+                      :class="direction('name') === 'none' ? 'text-teks-samar' : 'text-tautan'"
+                    />
+                    <span class="sr-only">, urutkan</span>
+                  </button>
                 </th>
                 <th
                   scope="col"
@@ -310,9 +378,33 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
                 </th>
                 <th
                   scope="col"
-                  class="hidden px-3 py-2 font-medium lg:table-cell"
+                  class="hidden px-3 py-2 font-medium xl:table-cell"
                 >
-                  Terakhir masuk
+                  Divisi atau instansi
+                </th>
+                <th
+                  scope="col"
+                  :aria-sort="direction('lastLoginAt')"
+                  class="p-0 font-medium"
+                >
+                  <button
+                    type="button"
+                    class="inline-flex min-h-10 w-full items-center gap-1.5 whitespace-nowrap px-3 py-2 text-left font-medium hover:text-teks"
+                    @click="toggleSort('lastLoginAt')"
+                  >
+                    Terakhir masuk
+                    <AppIcon
+                      :icon="sortIcon('lastLoginAt')"
+                      :class="direction('lastLoginAt') === 'none' ? 'text-teks-samar' : 'text-tautan'"
+                    />
+                    <span class="sr-only">, urutkan</span>
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  class="px-3 py-2 font-medium"
+                >
+                  Status
                 </th>
                 <th
                   scope="col"
@@ -333,26 +425,46 @@ const placement = (user) => (user.division ? [user.division.name, user.workshop?
                 </td>
                 <td class="px-3 py-2">
                   <span class="font-medium text-teks">{{ user.name }}</span>
-                  <StatusChip
-                    v-if="!user.isActive"
-                    value="nonaktif"
-                    class="ml-2"
-                  />
-                  <span class="block break-all text-teks-lembut">{{ user.email }}</span>
                   <span
-                    v-if="user.dbisId"
-                    class="block text-teks-lembut"
-                  >Karyawan DBIS, {{ user.jabatan }}</span>
+                    v-if="loginId(user)"
+                    :class="['block text-teks-lembut [overflow-wrap:anywhere]', user.dbisUsername && 'font-mono']"
+                  >{{ loginId(user) }}</span>
                 </td>
                 <td class="px-3 py-2 text-teks">
                   {{ roleLabels[user.role] }}
                   <span
-                    v-if="placement(user)"
+                    v-if="user.dbisId"
                     class="block text-teks-lembut"
-                  >{{ placement(user) }}</span>
+                  >Karyawan DBIS, {{ user.jabatan }}</span>
+                  <span
+                    v-if="unitOf(user)"
+                    class="block text-teks-lembut xl:hidden"
+                  >{{ unitLine(user) }}</span>
                 </td>
-                <td class="hidden whitespace-nowrap px-3 py-2 tabular-nums text-teks lg:table-cell">
-                  {{ user.lastLoginAt ? formatDateTime(user.lastLoginAt) : 'Belum pernah' }}
+                <td class="hidden px-3 py-2 text-teks xl:table-cell">
+                  <template v-if="unitOf(user)">
+                    {{ unitOf(user) }}
+                  </template>
+                  <span
+                    v-else
+                    class="text-teks-samar"
+                  >—<span class="sr-only">Tidak ada</span></span>
+                </td>
+                <td
+                  class="px-3 py-2 tabular-nums"
+                  :class="user.lastLoginAt ? 'text-teks' : 'text-teks-lembut'"
+                >
+                  <template v-if="user.lastLoginAt">
+                    <span class="whitespace-nowrap">{{ lastLoginParts(user.lastLoginAt).day }}<span class="max-2xl:sr-only">,</span></span>
+                    {{ ' ' }}<span class="whitespace-nowrap max-2xl:block">{{ lastLoginParts(user.lastLoginAt).time }}</span>
+                  </template>
+                  <span
+                    v-else
+                    class="whitespace-nowrap"
+                  >Belum pernah</span>
+                </td>
+                <td class="px-3 py-2">
+                  <StatusChip :value="user.isActive ? 'aktif' : 'nonaktif'" />
                 </td>
                 <td class="px-3 py-1.5">
                   <div class="flex flex-wrap justify-end gap-2">

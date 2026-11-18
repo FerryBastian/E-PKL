@@ -30,6 +30,25 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-18: Kolom daftar Pengguna seperti Kelola Akun E-PROC, username dan divisi DBIS disimpan
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: daftar Pengguna perlu kolom seperti halaman Kelola Akun & Role di E-PROC (nama dan username, role, divisi, terakhir masuk yang bisa diurutkan, status), karena akun karyawan DIIP juga diambil dari DBIS. Username karyawan dan divisi DBIS-nya belum disimpan, dan HRD karyawan tidak terikat divisi di DIIP, sehingga kolom divisinya akan kosong.
+
+**Perubahan:**
+
+- `backend/prisma/migrations/20261118100000_username_divisi_dbis/migration.sql`, `backend/prisma/schema.prisma`: kolom `users.dbis_username` dan `users.dbis_divisi`.
+- `backend/src/modules/employees/employees.service.js`: login DBIS menyimpan username (huruf kecil) dan nama divisi DBIS setiap kali karyawan masuk.
+- `backend/src/modules/users/users.repository.js`, `users.service.js`: daftar memuat `dbisUsername` dan `dbisDivisi`; pencarian juga mencocokkan username; urutan `lastLoginAt` dan `-lastLoginAt` menaruh akun yang belum pernah masuk di bawah lalu urut nama.
+- `frontend/src/views/admin/UsersView.vue`: kolom No, Nama (urut), Peran, Divisi atau instansi, Terakhir masuk (urut, "Hari ini"/"Kemarin"), Status, Aksi; saringan Status akun; urutan di query `urut`; kartu HP dengan isi yang sama. Penyesuaian lebar: kolom Divisi mulai 1280px (sebelumnya label "Divisi:"/"Instansi:" di sel Peran), kolom Nama minimal 15rem, tanggal dan jam dua baris di bawah 1536px.
+- Tes: `backend/tests/employees.test.js` (username dan divisi DBIS tersimpan, juga untuk HRD; pencarian username; urutan terakhir masuk), `frontend/src/views/admin/UsersView.test.js` (kolom, urutan dan `aria-sort`, saringan status).
+- `docs/DESIGN.md`: uraian Daftar Pengguna. `docs/api.md`: `GET /users`.
+
+**Verifikasi:** backend `npx vitest run`: 486 lulus, 0 gagal; `npm run lint`: bersih. Frontend `npx vitest run`: 569 lulus, 0 gagal; `npx eslint src`: bersih; `npx vite build`: berhasil. Migration diterapkan ke database dev (`prisma migrate deploy`). Dicek di browser (`playwright-cli`, server dev, superadmin demo) di 390, 768, 1024, 1280, 1536 (terang dan gelap), dan 1920px: tanpa gulir samping halaman maupun tabel, email tidak patah. Klik urut Terakhir masuk menghasilkan `?urut=-lastLoginAt`, urutan terbaru dulu, dan `aria-sort="descending"`. Username dan divisi DBIS di browser memakai respons `/users` asli yang disuntik nilai DBIS untuk satu akun HRD, karena `DBIS_MOCK_PASSWORD` di `.env` dev kosong sehingga karyawan contoh tidak bisa masuk.
+
+**Catatan:** akun karyawan yang sudah ada baru mendapat username dan divisi DBIS saat masuk lagi lewat DBIS. Tombol Menu (akses per menu) di E-PROC tidak ditiru karena DIIP mengatur akses lewat peran; perlu keputusan sendiri bila dibutuhkan.
+
 ## 2026-11-18: Halaman internal memakai istilah portal publik: kebutuhan PKL, program PKL, dan kuota
 
 **Ruang lingkup:** frontend | backend | docs

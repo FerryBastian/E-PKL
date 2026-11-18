@@ -25,7 +25,7 @@ describe('login karyawan DBIS', () => {
     expect(ok.body.data.user).toMatchObject({ role: 'divisi', name: 'Budi Santoso', division: { id: welding.id }, workshop: { name: 'WORKSHOP BENER' }, company: { kode: 'dtech' } });
     expect((await prisma.division.findUnique({ where: { id: welding.id } })).dbisId).toBe('DT-WELD');
     const user = await prisma.user.findUnique({ where: { dbisId: 'DT-1002' } });
-    expect(user).toMatchObject({ jabatan: 'Supervisor Produksi', roleManual: false, email: 'budi.santoso@karyawan.test' });
+    expect(user).toMatchObject({ jabatan: 'Supervisor Produksi', roleManual: false, email: 'budi.santoso@karyawan.test', dbisUsername: 'budi.welding', dbisDivisi: 'WELDING' });
     expect((await api().get('/api/v1/job-mappings').set(auth(admin.token))).body.data[0].jumlahAkun).toBe(1);
   });
 
@@ -36,6 +36,8 @@ describe('login karyawan DBIS', () => {
     expect((await masuk('tidak.ada')).status).toBe(401);
     const bmi = await masuk('sari.hrd');
     expect(bmi.body.data.user).toMatchObject({ role: 'hrd', company: { kode: 'bmi' }, division: null });
+    // HRD tidak terikat divisi di DIIP, tetapi divisi DBIS-nya tetap tercatat untuk daftar Pengguna (2026-11-18).
+    expect(await prisma.user.findUnique({ where: { dbisId: 'BM-2001' } })).toMatchObject({ divisionId: null, dbisUsername: 'sari.hrd', dbisDivisi: 'HRD' });
     const staff = await createUser('hrd', { email: 'hrd.lama@uji.test' });
     expect((await masuk(staff.email, 'kata-sandi-uji-123')).status).toBe(200);
   });
@@ -84,5 +86,26 @@ describe('login karyawan DBIS', () => {
 
   it('opsi login menyebut login karyawan tersedia', async () => {
     expect((await api().get('/api/v1/auth/options')).body.data).toMatchObject({ dbis: true });
+  });
+});
+
+// Kolom daftar Pengguna seperti Kelola Akun E-PROC (2026-11-18).
+describe('daftar pengguna untuk karyawan DBIS', () => {
+  it('memuat username dan divisi DBIS, bisa dicari lewat username, dan yang belum pernah masuk selalu di bawah', async () => {
+    const admin = await loginAs('admin');
+    await mapping(admin.token, { jabatan: 'staff hrd', role: 'hrd' });
+    expect((await masuk('maya.hrd')).status).toBe(200);
+    const users = (query) => api().get('/api/v1/users').query(query).set(auth(admin.token));
+
+    const found = await users({ search: 'maya.h' });
+    expect(found.body.data).toEqual([expect.objectContaining({ name: 'Maya Lestari', dbisUsername: 'maya.hrd', dbisDivisi: 'HRD', jabatan: 'Staff HRD' })]);
+
+    const never = await createUser('hrd', { email: 'belum.masuk@uji.test', companyId: await companyId('dtech') });
+    await prisma.user.update({ where: { id: never.id }, data: { lastLoginAt: null } });
+    for (const sort of ['-lastLoginAt', 'lastLoginAt']) {
+      const rows = (await users({ sort, limit: 100 })).body.data;
+      expect(rows.at(-1).id, sort).toBe(never.id);
+      expect(rows.slice(0, -1).every((r) => r.lastLoginAt), sort).toBe(true);
+    }
   });
 });

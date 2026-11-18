@@ -64,7 +64,7 @@ Spesifikasi OpenAPI 3.1 ada di `docs/openapi.json`, dibangkitkan dari route dan 
 | Metode dan path | Akses | Keterangan |
 |---|---|---|
 | `GET /settings/upload-rules` | login | `{ maxSizeMb, maxImageSizeMb, allowedMimes }` untuk keterangan di field unggah (`maxImageSizeMb` sejak 2026-11-16) |
-| `GET /users` | admin | Query `page, limit, search, sort, role, isActive`. Item memuat `dbisId`, `jabatan`, `roleManual` (sejak 2026-11-13) |
+| `GET /users` | admin | Query `page, limit, search, sort, role, isActive`. `search` mencocokkan nama, email, dan username DBIS; `sort` `lastLoginAt` dan `-lastLoginAt` selalu menaruh akun yang belum pernah masuk di bawah. Item memuat `dbisId`, `jabatan`, `roleManual` (sejak 2026-11-13), `dbisUsername`, dan `dbisDivisi` (sejak 2026-11-18, diisi saat karyawan masuk lewat DBIS) |
 | `POST /users` | admin | Body `{ name, email, role, divisionId?, workshopId? }`. Peran hanya `admin`, `hrd`, atau `divisi`; `divisi` wajib `divisionId`, dan `workshopId` (opsional) harus workshop aktif di divisi itu. Tautan pembuatan kata sandi dikirim lewat outbox (`settings.account_invite_ttl_hours`) |
 | `PATCH /users/:id` | admin | `name, role, divisionId, workshopId, isActive`. Mengganti divisi tanpa mengirim `workshopId` melepas workshop lama yang tidak cocok; peran selain `divisi` selalu tanpa divisi dan workshop. Menonaktifkan akun mencabut sesinya. Admin tidak bisa mengubah peran atau menonaktifkan dirinya sendiri Karyawan DBIS: mengubah `role` membuat `roleManual: true`; `ikutiJabatan: true` mengembalikan role ke Pemetaan jabatan (400 bila jabatannya belum diberi akses) |
 | `POST /users/:id/password-link` | admin | Kirim ulang tautan pembuatan kata sandi |

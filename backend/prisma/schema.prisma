@@ -384,6 +384,10 @@ model User {
   // superadmin dan tidak mengikuti pemetaan jabatan; akun staf yang dibuat di menu Pengguna selalu manual.
   dbisId           String?   @unique @map("dbis_id")
   jabatan          String?
+  // Username dan nama divisi karyawan di DBIS untuk daftar Pengguna (2026-11-18). Divisi DBIS dicatat untuk semua
+  // karyawan, termasuk HRD yang tidak terikat `divisionId`.
+  dbisUsername     String?   @map("dbis_username")
+  dbisDivisi       String?   @map("dbis_divisi")
   roleManual       Boolean   @default(true) @map("role_manual")
   isActive         Boolean   @default(true) @map("is_active")
   emailVerifiedAt  DateTime? @map("email_verified_at") @db.Timestamptz(6)

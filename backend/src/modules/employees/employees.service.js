@@ -76,6 +76,8 @@ export async function loginWithDbis(username, password, meta) {
 
     const data = {
       name: employee.nama, dbisId: employee.dbisId, jabatan: employee.jabatan.trim(), role,
+      // Ditampilkan di daftar Pengguna (2026-11-18); divisi DBIS dicatat juga untuk HRD yang tidak terikat divisi.
+      dbisUsername: employee.username?.trim().toLowerCase() || null, dbisDivisi: employee.divisi?.nama?.trim() || null,
       companyId: role === 'admin' ? null : company.id, lastLoginAt: now,
       // Hanya PIC Divisi yang terikat divisi (sama dengan akun buatan menu Pengguna); HRD tidak membuat divisi "HRD".
       ...(role === 'divisi' ? await resolveAssignment(tx, company.id, employee) : { divisionId: null, workshopId: null }),

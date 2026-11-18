@@ -57,9 +57,13 @@ export async function list(query, actor) {
   if (query.role) where.role = query.role;
   if (query.isActive !== undefined) where.isActive = query.isActive;
   if (query.search) {
-    where.AND = [{ OR: [{ name: { contains: query.search, mode: 'insensitive' } }, { email: { contains: query.search, mode: 'insensitive' } }] }];
+    where.AND = [{ OR: ['name', 'email', 'dbisUsername'].map((field) => ({ [field]: { contains: query.search, mode: 'insensitive' } })) }];
   }
-  const [items, total] = await repository.findMany(where, toPrismaPage(query));
+  const page = toPrismaPage(query);
+  // Akun yang belum pernah masuk selalu di bawah, ke arah mana pun urutan Terakhir masuk (PostgreSQL menaruh NULL paling
+  // atas pada urutan menurun).
+  if (page.orderBy.lastLoginAt) page.orderBy = [{ lastLoginAt: { sort: page.orderBy.lastLoginAt, nulls: 'last' } }, { name: 'asc' }];
+  const [items, total] = await repository.findMany(where, page);
   return { items, meta: pageMeta(query, total) };
 }
 
