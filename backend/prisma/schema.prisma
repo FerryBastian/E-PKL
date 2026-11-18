@@ -51,6 +51,8 @@ enum NotificationStatus {
   pending
   sent
   failed
+  // Dicatat selama pengiriman email dan WhatsApp dimatikan (MESSAGING_PAUSED); tidak dikirim otomatis.
+  ditahan
 
   @@map("notification_status")
 }

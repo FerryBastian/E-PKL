@@ -39,6 +39,9 @@ async function profileFor(userId, actor, db) {
   const roleSwitch = canSwitchAccounts(owner) ? { actor: { id: owner.id, name: owner.name }, active: Boolean(actor) } : null;
   // Superadmin memilih perusahaan aktif sendiri, jadi daftar perusahaannya ikut di setiap profil (docs/multi-perusahaan.md).
   const extra = profile.role === 'admin' ? { companies: await companies.listActive() } : {};
+  // Admin dan HRD diberi tahu bila pengiriman email dan WhatsApp sedang dimatikan (MESSAGING_PAUSED, 2026-11-18), supaya
+  // kalimat "dikirim ke email" di aplikasi tidak disangka benar-benar terkirim. Ikut di profil login, refresh, dan /me.
+  if (['admin', 'hrd'].includes(profile.role)) extra.pengirimanDimatikan = env.messagingPaused;
   // Mahasiswa yang magangnya sedang berjalan tidak melihat menu Cari lowongan.
   if (profile.role === 'mahasiswa') {
     extra.pklBerjalan = Boolean(await users.findRunningInternship(profile.id, db));

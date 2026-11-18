@@ -30,6 +30,49 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-18: Saklar sementara pengiriman email dan WhatsApp (MESSAGING_PAUSED), dinyalakan di server pengembangan
+
+**Ruang lingkup:** backend | frontend | docs | infra
+
+**Alasan:** permintaan pengguna: sistem masih dikembangkan dengan data seed dan data sungguhan, dan produksi masih lewat ngrok, jadi tidak boleh ada email atau WhatsApp yang terkirim otomatis sampai pengguna menyuruh menyalakannya lagi.
+
+**Perubahan:**
+
+- `backend/prisma/migrations/20261118120000_pesan_ditahan/migration.sql`, `backend/prisma/schema.prisma`: status outbox `ditahan`.
+- `backend/src/config/env.js`, `backend/.env.example`: variabel `MESSAGING_PAUSED` (bawaan `false`).
+- `backend/src/modules/notifications/notifications.service.js`, `notifications.repository.js`, `notifications.schema.js`: email dan WhatsApp baru dicatat `ditahan`; baris `pending` yang ada ditahan worker tanpa menambah percobaan; pesan ditahan tidak pernah dikirim otomatis; kirim ulang (sekarang juga untuk `ditahan`), email uji, dan WhatsApp uji ditolak 409 `MESSAGING_PAUSED` selama mati; daftar outbox bisa disaring `ditahan` dan membawa `meta.pengirimanDimatikan`. DBIS tidak ikut ditahan.
+- `backend/src/modules/auth/auth.service.js`: profil admin dan HRD (login, refresh, `/auth/me`) membawa `pengirimanDimatikan`.
+- `backend/vitest.config.js`: test selalu berjalan dengan saklar mati.
+- `frontend/src/layouts/AppLayout.vue`: pemberitahuan `warn` "Pengiriman email dan WhatsApp sedang dimatikan" dengan tautan ke Pesan keluar tersaring Ditahan, untuk admin dan HRD.
+- `frontend/src/views/admin/NotificationsView.vue`, `frontend/src/lib/status.js`: tab dan label Ditahan; tombol uji coba dan Kirim ulang disembunyikan selama mati; alasan ditampilkan untuk baris Ditahan.
+- `frontend/src/views/surat/LettersView.vue`: email surat yang ditahan ditulis "Ditahan, belum dikirim ke …" dengan chip Ditahan, bukan "Sedang dikirim".
+- Tes: `backend/tests/notifications.test.js` (pesan baru dan lama ditahan, tidak terkirim setelah dinyalakan, uji dan kirim ulang ditolak, profil login dan `/me`), `frontend/src/views/surat/LettersView.test.js`.
+- `docs/instruksi-alur-pengeerjaan.md` bagian 9 dan 5.7, `docs/api.md`, `docs/whatsapp-gowa.md`, `docs/openapi.json` (dibuat ulang).
+- Server pengembangan (yang juga melayani ngrok): migration diterapkan dan `MESSAGING_PAUSED=true` ditambahkan di `backend/.env` (tidak masuk git).
+
+**Verifikasi:** backend `npx vitest run`: 489 lulus, 0 gagal; `npm run lint`: bersih. Frontend `npx vitest run`: 572 lulus, 0 gagal; `npx eslint src`: bersih. Di server dev yang berjalan: antrean tidak berisi pesan `pending` sebelum saklar dinyalakan; `/auth/me` superadmin `pengirimanDimatikan: true`; email uji ditolak `MESSAGING_PAUSED`; permintaan lupa kata sandi akun contoh `hrd@epkl.test` menghasilkan satu email dan satu WhatsApp berstatus Ditahan dengan 0 percobaan (WhatsApp itu menuju nomor HP nyata akun contoh). Di browser: pemberitahuan tampil di Beranda 1440px dan 390px setelah login, tab Ditahan memuat dua pesan itu, dan tombol uji coba serta Kirim ulang tidak tampil.
+
+**Catatan:** untuk menyalakan lagi, ganti `MESSAGING_PAUSED=false` di `backend/.env` dan mulai ulang backend. Pesan Ditahan tetap tidak terkirim; pilih yang perlu lewat Kirim ulang di Pesan keluar. Selama mati, alur yang mengandalkan email (tautan buat kata sandi akun baru, lupa kata sandi, undangan interview, tautan data diri peserta) tidak sampai ke penerimanya.
+
+## 2026-11-18: Halaman Surat untuk memantau pengiriman: status menurut pekerjaan, penerima, pembuat, dan penyetuju
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** pengguna menilai halaman Surat ambigu. Dicek terhadap workflow (bagian 12 "Fitur Surat-Menyurat PKL"): halaman ini tepat sebagai tempat memantau surat yang belum sampai ke penerimanya, tetapi daftar tidak menyebut penerima ("0 dari 0 email terkirim"), asal surat berputar ("dibuat HRD di halaman ini"), pembuat dan penyetuju yang disyaratkan workflow tidak tampil, surat otomatis tampak "Disetujui" seolah ada yang menyetujui, dan surat yang emailnya gagal tetap tampil Terkirim.
+
+**Perubahan:**
+
+- `backend/src/modules/letters/letters.service.js`: penentuan penerima dipisah menjadi `collectRecipients` (tanpa galat, kueri peserta ringan) yang dipakai pengiriman dan daftar; `GET /letters` membawa `pembuat`, `penyetuju`, dan `penerima` untuk surat yang belum terkirim.
+- `frontend/src/views/surat/LettersView.vue`: tab Perlu disetujui, Belum dikirim, Terkirim; chip status dari hasil pengiriman (Terkirim, Sedang dikirim, Gagal terkirim); baris penerima dengan tautan Isi email kontak sekolah dan Kirim ulang di Pesan keluar; asal surat dari prosesnya beserta pembuat dan penyetuju; Kirim dan centang massal hanya untuk surat yang punya email tujuan; chip jenis berjumlah 0 disembunyikan; status dan tombol di bawah teks di bawah 1280px.
+- `frontend/src/lib/status.js`: `letterOrigins` berisi peristiwa pemicu (pasif dan aktif), tempat pembuatan, dan `langsungSetuju`.
+- `frontend/src/components/StatusChip.vue`: `label` dan `tone` opsional.
+- Tes: `backend/tests/selection.test.js` (pembuat, penyetuju, penerima sama dengan tujuan pengiriman), `frontend/src/views/surat/LettersView.test.js` (asal, chip jenis, tab, baris penerima, tautan, tombol Kirim, centang).
+- `docs/DESIGN.md`: uraian Surat untuk memantau pengiriman. `docs/api.md`: field baru `GET /letters`.
+
+**Verifikasi:** backend `npx vitest run`: 487 lulus, 0 gagal; `npm run lint`: bersih. Frontend `npx vitest run`: 571 lulus, 0 gagal; `npx eslint src`: bersih; `npx vite build`: berhasil. Dicek di browser (`playwright-cli`, server dev, akun HRD demo, data asli) di 390, 768, 1024, 1280, dan 1920px tanpa gulir samping. Data dev memperlihatkan surat perpanjangan 002/PPJ/PKL-HRD/XI/2026 yang gagal terkirim ke dua email (sebelumnya tampil Terkirim) dan surat permohonan yang masih di antrean; tautan Kirim ulang membuka Pesan keluar tersaring dua email gagal itu.
+
+**Catatan:** belum diputuskan apakah surat perlu disetujui orang lain selain pembuatnya (workflow: pemeriksa/penyetuju); status `diperiksa` belum dipakai. Kartu Surat di detail peserta masih memakai "N dari M email terkirim".
+
 ## 2026-11-18: Kolom daftar Pengguna seperti Kelola Akun E-PROC, username dan divisi DBIS disimpan
 
 **Ruang lingkup:** backend | frontend | docs

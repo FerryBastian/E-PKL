@@ -16,6 +16,8 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL: testUrl.toString(),
       JOBS_ENABLED: 'false',
+      // Saklar pengiriman di .env pengembang tidak boleh mengubah perilaku test; test saklar menyalakannya sendiri.
+      MESSAGING_PAUSED: 'false',
       SMTP_HOST: '',
       // Test tidak boleh memakai GOWA dari .env: nomor contoh di test bisa milik orang sungguhan.
       GOWA_BASE_URL: '',

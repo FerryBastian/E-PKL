@@ -53,9 +53,9 @@ Spesifikasi OpenAPI 3.1 ada di `docs/openapi.json`, dibangkitkan dari route dan 
 | `GET /files/:id` | login | Unduh. Fase 0: admin dan HRD semua file, pengguna lain hanya file unggahannya sendiri |
 | `GET /settings` | admin, hrd | Semua parameter beserta nilai bawaan. Sejak 2026-11-16 setiap parameter membawa `perPerusahaan`: parameter per perusahaan bernilai milik perusahaan aktif (HRD: perusahaan akunnya; admin: `X-Company`). Hanya `upload_max_size_mb`, `upload_max_image_size_mb`, `upload_allowed_mimes`, `reset_password_ttl_minutes`, dan `account_invite_ttl_hours` yang global |
 | `PATCH /settings/:key` | admin | Body `{ value }`, divalidasi per kunci (`backend/src/config/settings-definitions.js`), tercatat di audit log. Parameter per perusahaan hanya mengubah milik perusahaan aktif (`X-Company`); audit log mencatat perusahaannya |
-| `GET /notifications/outbox` | admin, hrd | Daftar outbox. Query `page, limit, search, sort, status, channel` (`email`, `dbis`, `whatsapp`). Isi pesan tidak ikut dikirim |
-| `POST /notifications/:id/retry` | admin, hrd | Kirim ulang notifikasi berstatus `failed` |
-| `POST /notifications/test-email` | admin | Body `{ recipient }`. Memasukkan email uji coba ke outbox |
+| `GET /notifications/outbox` | admin, hrd | Daftar outbox. Query `page, limit, search, sort, status` (`pending`, `sent`, `failed`, `ditahan`), `channel` (`email`, `dbis`, `whatsapp`). Isi pesan tidak ikut dikirim. `meta.pengirimanDimatikan` bernilai `true` selama `MESSAGING_PAUSED` |
+| `POST /notifications/:id/retry` | admin, hrd | Kirim ulang notifikasi berstatus `failed` atau `ditahan`. 409 `MESSAGING_PAUSED` selama pengiriman email dan WhatsApp dimatikan |
+| `POST /notifications/test-email` | admin | Body `{ recipient }`. Memasukkan email uji coba ke outbox. 409 `MESSAGING_PAUSED` selama pengiriman dimatikan (juga `test-whatsapp`) |
 | `POST /notifications/test-whatsapp` | admin | Body `{ recipient }` berisi nomor HP. Memasukkan pesan WhatsApp uji coba ke outbox. 409 bila `GOWA_BASE_URL` kosong |
 | `GET /audit-logs` | admin, hrd | Query `page, limit, search, sort, entity, entityId, userId, from, to` (`YYYY-MM-DD`, hari penuh WIB; `from`/`to` ditambahkan di Fase 8) |
 
@@ -214,7 +214,7 @@ Tautan data diri dikirim otomatis saat pelamar diterima (`settings.data_form_ttl
 | `POST /letters/:id/approve` | admin, hrd | Draft → Disetujui |
 | `POST /letters/:id/reprint` | admin, hrd | Hanya Draft (selain itu 409 `INVALID_STATE`). PDF dibuat ulang dari data peserta, sekolah, kuota, dan identitas perusahaan saat ini dengan nomor dan tanggal yang sama; `version` bertambah dan PDF lama dihapus. Surat permohonan tanpa `requestId` (dibuat sebelum 2026-11-13) → 409 `REPRINT_UNAVAILABLE`. Sejak 2026-11-13 |
 | `POST /letters/:id/send` | admin, hrd | Disetujui → Terkirim. Penerima: kontak sekolah (permohonan); peserta dan kontak sekolah/pemohon (surat tentang peserta). Tanpa email kontak → `NO_RECIPIENT` |
-| `GET /letters` | admin, hrd | Filter tambahan `status, participantId`. `sort=antrean` menaruh surat menurut status (Draft, Diperiksa, Disetujui, Terkirim) lalu yang terbaru. `meta.typeCounts` berisi jumlah per jenis dengan filter yang sama, kecuali filter jenis, untuk filter Asal surat |
+| `GET /letters` | admin, hrd | Filter tambahan `status, participantId`. `sort=antrean` menaruh surat menurut status (Draft, Diperiksa, Disetujui, Terkirim) lalu yang terbaru. `meta.typeCounts` berisi jumlah per jenis dengan filter yang sama, kecuali filter jenis, untuk filter Asal surat. Sejak 2026-11-18 setiap item daftar membawa `pembuat` dan `penyetuju` (`{ id, name }` atau `null`) dan `penerima` (email yang akan dituju, dihitung dengan aturan yang sama dengan pengiriman; `[]` bila belum ada kontak; `null` untuk surat Terkirim, yang tujuannya ada di `deliveries`) |
 
 ## Endpoint Fase 8
 

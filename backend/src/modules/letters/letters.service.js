@@ -78,6 +78,19 @@ const pageOf = (query) => (query.sort === 'antrean'
   ? { ...toPrismaPage(query), orderBy: [{ status: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }] }
   : toPrismaPage(query));
 
+// Untuk daftar Surat (2026-11-18, workflow bagian 12: setiap surat punya pembuat, penyetuju, dan riwayat pengiriman):
+// nama pembuat dan penyetuju, serta penerima untuk surat yang belum terkirim supaya HRD tahu surat itu akan ke mana.
+async function forRegister(letters) {
+  const ids = [...new Set(letters.flatMap((l) => [l.createdBy, l.approvedBy]).filter(Boolean))];
+  const names = new Map((ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : []).map((u) => [u.id, u]));
+  return Promise.all(letters.map(async (letter) => ({
+    ...await withDeliveryStatus(letter),
+    pembuat: names.get(letter.createdBy) ?? null,
+    penyetuju: names.get(letter.approvedBy) ?? null,
+    penerima: letter.status === 'terkirim' ? null : (await collectRecipients(letter)).map((r) => r.email),
+  })));
+}
+
 export async function list(query) {
   const where = {};
   if (query.type) where.type = query.type;
@@ -95,7 +108,7 @@ export async function list(query) {
   const [[items, total], counts, typeCounts] = await Promise.all([
     repository.findMany(where, pageOf(query)), statusCounts(prisma.letter, where), repository.countByType(otherFilters),
   ]);
-  return { items: await Promise.all(items.map(withDeliveryStatus)), meta: { ...pageMeta(query, total), statusCounts: counts, typeCounts } };
+  return { items: await forRegister(items), meta: { ...pageMeta(query, total), statusCounts: counts, typeCounts } };
 }
 
 export async function get(id) {
@@ -238,20 +251,27 @@ export async function approve(id, user) {
 
 // Penerima per jenis surat: sekolah untuk permohonan; peserta dan sekolah untuk surat tentang peserta. Sekolah disapa
 // dengan nama sekolahnya, bukan nama kontaknya (permintaan pengguna 2026-11-17).
-async function recipientsFor(letter, tx) {
+// Penerima surat: peserta (bila surat tentang satu peserta) dan kontak instansinya. Dipakai saat mengirim dan untuk
+// menampilkan penerima di daftar Surat sebelum dikirim (2026-11-18), jadi tidak melempar galat bila kosong.
+async function collectRecipients(letter, db = prisma) {
   const list = [];
-  const school = letter.schoolId ? await schools.findActiveById(letter.schoolId, tx) : null;
+  const school = letter.schoolId ? await schools.findActiveById(letter.schoolId, db) : null;
   if (letter.participantId) {
-    const participant = await participants.findById(letter.participantId, tx);
-    if (participant.email) list.push({ email: participant.email, name: participant.nama });
+    const participant = await db.participant.findUnique({ where: { id: letter.participantId }, select: { nama: true, email: true, applicationStudentId: true } });
+    if (participant?.email) list.push({ email: participant.email, name: participant.nama });
     // Peserta hasil impor tidak punya pengajuan; kontaknya hanya dari data sekolah.
-    const contact = school?.contactEmail ?? (participant.applicationStudentId ? await repository.applicationContact(participant.applicationStudentId, tx) : null);
+    const contact = school?.contactEmail ?? (participant?.applicationStudentId ? await repository.applicationContact(participant.applicationStudentId, db) : null);
     if (contact) list.push({ email: contact, name: school?.name ?? 'Bapak/Ibu' });
   } else if (school?.contactEmail) {
     list.push({ email: school.contactEmail, name: school.name });
   }
-  if (!list.length) throw new AppError('Sekolah belum punya email kontak. Isi email kontak di data sekolah lalu kirim ulang.', 409, 'NO_RECIPIENT');
   return [...new Map(list.map((r) => [r.email.toLowerCase(), r])).values()];
+}
+
+async function recipientsFor(letter, tx) {
+  const list = await collectRecipients(letter, tx);
+  if (!list.length) throw new AppError('Sekolah belum punya email kontak. Isi email kontak di data sekolah lalu kirim ulang.', 409, 'NO_RECIPIENT');
+  return list;
 }
 
 // Kontak instansi untuk surat tentang peserta: email kontak sekolah, atau kontak di pengajuannya.

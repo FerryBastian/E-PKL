@@ -8072,7 +8072,8 @@
               "enum": [
                 "pending",
                 "sent",
-                "failed"
+                "failed",
+                "ditahan"
               ]
             }
           },

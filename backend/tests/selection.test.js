@@ -233,6 +233,23 @@ describe('penerimaan', () => {
     expect(other.body.meta).toMatchObject({ total: 0, typeCounts: { balasan: 2 } });
   });
 
+  // Workflow bagian 12: setiap surat punya pembuat, penyetuju, dan riwayat pengiriman (daftar Surat, 2026-11-18).
+  it('daftar surat menyebut pembuat dan penyetuju, dan penerima untuk surat yang belum terkirim', async () => {
+    const ctx = await setup({ jumlah: 2, applicants: 1 });
+    await schedule(ctx, ctx.students[0].id);
+    await accept(ctx, ctx.students[0].id);
+    const list = async () => (await api().get('/api/v1/letters?type=balasan').set(auth(ctx.hrd.token))).body.data[0];
+    const sent = await list();
+    const hrd = await prisma.user.findUnique({ where: { id: sent.createdBy } });
+    expect(sent).toMatchObject({ status: 'terkirim', penerima: null, pembuat: { id: hrd.id, name: hrd.name }, penyetuju: { id: hrd.id, name: hrd.name } });
+    const tujuan = sent.deliveries.map((d) => d.recipient).sort();
+    expect(tujuan.length).toBeGreaterThan(0);
+
+    // Surat yang belum terkirim membawa daftar email tujuannya, sama dengan yang dipakai saat mengirim.
+    await prisma.letter.update({ where: { id: sent.id }, data: { status: 'disetujui' } });
+    expect((await list()).penerima.sort()).toEqual(tujuan);
+  });
+
   it('urutan antrean menaruh surat yang masih perlu ditindak di atas, lintas halaman', async () => {
     const ctx = await setup({ jumlah: 3, applicants: 3 });
     const nomor = [];

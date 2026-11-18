@@ -76,6 +76,8 @@ export const statuses = {
   pending: { label: 'Menunggu', tone: 'info' },
   sent: { label: 'Terkirim', tone: 'sukses' },
   failed: { label: 'Gagal', tone: 'bahaya' },
+  // Pesan keluar saat pengiriman email dan WhatsApp dimatikan sementara (MESSAGING_PAUSED, 2026-11-18).
+  ditahan: { label: 'Ditahan', tone: 'warn' },
 };
 
 export const statusLabel = (value) => statuses[value]?.label ?? value;
@@ -92,14 +94,17 @@ export const letterTypeLabels = {
   pemberhentian: 'Pemberhentian', keterangan_pkl: 'Keterangan PKL', perpanjangan: 'Perpanjangan',
 };
 // Setiap jenis surat punya satu asal. Urutannya mengikuti alur: pendaftaran, masa PKL, lalu surat yang dibuat HRD.
+// Surat otomatis: `saat` (pasif) dan `oleh` (kalimat aktif setelah nama pembuat) menyebut peristiwa pemicunya. Surat
+// buatan HRD: `tempat`. `langsungSetuju` = surat otomatis yang tidak melewati persetujuan (workflow bagian 12: surat
+// balasan dibuat otomatis dari template); surat otomatis lain lahir sebagai Draft.
 export const letterOrigins = {
-  balasan: { label: 'Pendaftaran', note: 'otomatis saat calon peserta PKL diterima' },
-  perpanjangan: { label: 'Perpanjangan', note: 'otomatis saat perpanjangan disetujui' },
-  pengembalian: { label: 'Pengembalian (ditarik)', note: 'draft otomatis saat peserta ditarik instansinya' },
-  pengembalian_pelanggaran: { label: 'Pengembalian (pelanggaran)', note: 'draft otomatis saat peserta dikembalikan karena pelanggaran' },
-  pemberhentian: { label: 'Pemberhentian', note: 'draft otomatis saat PKL peserta dihentikan perusahaan' },
-  keterangan_pkl: { label: 'Detail peserta', note: 'dibuat HRD' },
-  permohonan: { label: 'Permohonan HRD', note: 'dibuat HRD di halaman ini' },
+  balasan: { saat: 'calon peserta PKL diterima', oleh: 'menerima calon peserta PKL', langsungSetuju: true },
+  perpanjangan: { saat: 'perpanjangan disetujui', oleh: 'menyetujui perpanjangan', langsungSetuju: true },
+  pengembalian: { saat: 'peserta ditarik instansinya', oleh: 'mencatat peserta ditarik instansinya' },
+  pengembalian_pelanggaran: { saat: 'peserta dikembalikan karena pelanggaran', oleh: 'mengembalikan peserta karena pelanggaran' },
+  pemberhentian: { saat: 'PKL peserta dihentikan perusahaan', oleh: 'menghentikan PKL peserta' },
+  keterangan_pkl: { tempat: 'dari detail peserta' },
+  permohonan: { tempat: 'lewat Buat surat permohonan' },
 };
 // Nurturing: kategori pelanggaran dan hasil. SP diajukan di DBIS; E-PKL hanya mencatat tingkatnya.
 export const nurturingCategoryLabels = { absensi: 'Absensi', kedisiplinan: 'Kedisiplinan', sikap_etika: 'Sikap dan etika', k3: 'Keselamatan kerja (K3)', lainnya: 'Lainnya' };

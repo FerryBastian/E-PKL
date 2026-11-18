@@ -3,7 +3,7 @@ import { listQuery } from '../../utils/pagination.js';
 import { toWhatsappNumber } from '../../utils/phone.js';
 
 export const listOutboxQuery = listQuery(['createdAt', 'updatedAt', 'status', 'recipient']).extend({
-  status: z.enum(['pending', 'sent', 'failed']).optional(),
+  status: z.enum(['pending', 'sent', 'failed', 'ditahan']).optional(),
   channel: z.enum(['email', 'dbis', 'whatsapp']).optional(),
 });
 

@@ -46,6 +46,9 @@ export const env = {
     from: process.env.SMTP_FROM || 'DIIP <no-reply@localhost>',
   },
   jobsEnabled: process.env.JOBS_ENABLED !== 'false',
+  // Saklar sementara (permintaan pengguna 2026-11-18): selama `true`, email dan WhatsApp tidak dikirim. Pesannya tetap
+  // tercatat di Pesan keluar berstatus Ditahan dan tidak terkirim otomatis setelah saklar dimatikan.
+  messagingPaused: process.env.MESSAGING_PAUSED === 'true',
   // Pengiriman WhatsApp lewat layanan GOWA. Selama GOWA_BASE_URL kosong, tidak ada pesan WhatsApp yang diantrekan.
   whatsapp: {
     baseUrl: (process.env.GOWA_BASE_URL || '').replace(/\/+$/, ''),

@@ -8,6 +8,7 @@ import BackButton from '../components/BackButton.vue';
 import ChatAlert from '../components/ChatAlert.vue';
 import MobileTabBar from '../components/MobileTabBar.vue';
 import CompanySwitcher from '../components/CompanySwitcher.vue';
+import InlineAlert from '../components/InlineAlert.vue';
 import RoleSwitcher from '../components/RoleSwitcher.vue';
 import SidebarNav from '../components/SidebarNav.vue';
 import ThemeToggle from '../components/ThemeToggle.vue';
@@ -126,6 +127,21 @@ const tabs = computed(() => {
         <UserMenu />
       </header>
       <main class="px-4 pt-5 pb-[calc(1.5rem+var(--bilah-bawah))] md:px-6 lg:px-8">
+        <!-- Saklar MESSAGING_PAUSED (2026-11-18): admin dan HRD perlu tahu bahwa kalimat "dikirim ke email" di aplikasi
+             sedang tidak benar-benar terkirim. -->
+        <InlineAlert
+          v-if="auth.user?.pengirimanDimatikan"
+          tone="warn"
+          title="Pengiriman email dan WhatsApp sedang dimatikan"
+          class="mb-4"
+        >
+          Pesan dari sistem tetap dicatat di
+          <RouterLink
+            :to="{ name: 'pesan-keluar', query: { status: 'ditahan' } }"
+            class="font-medium underline underline-offset-2"
+          >Pesan keluar</RouterLink>
+          dengan status Ditahan, tetapi tidak dikirim ke siapa pun.
+        </InlineAlert>
         <!-- Judul halaman di baris sendiri, tanpa tombol atau navigasi (keputusan klien 2026-11-10). Aksi halaman ada di
              ujung kanan toolbar daftar (PageIntro), seperti toolbar tabel IBM Carbon. Halaman dengan sambutan sendiri
              (Beranda, meta.hideTitle) menyimpan judulnya hanya untuk pembaca layar. -->

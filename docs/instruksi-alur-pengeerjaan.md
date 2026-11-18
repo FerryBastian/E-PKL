@@ -294,7 +294,7 @@ Surat permohonan beberapa kuota (permintaan pengguna 2026-11-16: permohonan ke s
 
 | Tabel | Kolom pokok |
 |---|---|
-| `notification_outbox` | channel (`email`/`dbis`/`whatsapp`), recipient, subject, body, payload (jsonb), status (`pending`/`sent`/`failed`), attempts, last_error, related_type, related_id, sent_at |
+| `notification_outbox` | channel (`email`/`dbis`/`whatsapp`), recipient, subject, body, payload (jsonb), status (`pending`/`sent`/`failed`/`ditahan`, sejak 2026-11-18), attempts, last_error, related_type, related_id, sent_at |
 | `reminder_logs` | type, entity_id, scheduled_for (date), sent_at. Constraint `UNIQUE(type, entity_id, scheduled_for)` untuk mencegah pengingat ganda |
 | `audit_logs` | entity, entity_id, action, old_value (jsonb), new_value (jsonb), reason, user_id, created_at |
 | `dbis_sync_logs` | direction, entity, entity_id, status, request, response, created_at |
@@ -519,6 +519,15 @@ Semua pengiriman lewat tabel `notification_outbox`, bukan dikirim langsung di da
 1. Service menulis baris `pending` ke outbox (dalam transaksi bisnis yang sama).
 2. Worker (cron tiap menit) mengambil baris `pending`, mengirim via channel (`email` lewat nodemailer, `dbis` lewat adapter), lalu menandai `sent` atau `failed` (simpan `last_error`, naikkan `attempts`, retry maksimal 3 kali dengan jeda bertahap).
 3. HRD dapat melihat notifikasi gagal dan menekan "kirim ulang" (`GET /notifications/outbox?status=failed`, `POST /notifications/:id/retry`).
+
+**Saklar pengiriman (`MESSAGING_PAUSED`, permintaan pengguna 2026-11-18).** Selama sistem dikembangkan dengan data seed dan data sungguhan, dan produksi masih lewat ngrok, pengiriman email dan WhatsApp bisa dimatikan dengan `MESSAGING_PAUSED=true` di `backend/.env` (mulai ulang backend). Selama mati:
+
+- Baris email dan WhatsApp baru langsung berstatus `ditahan` (`last_error` menyebut alasannya); baris `pending` yang sudah ada ikut ditahan oleh worker tanpa menambah `attempts`. Channel `dbis` tidak ikut ditahan.
+- Pesan `ditahan` **tidak pernah dikirim otomatis**, juga setelah saklar dimatikan, supaya pesan yang menumpuk selama pengembangan tidak terkirim sekaligus. Yang perlu dikirim dipilih lewat Kirim ulang di Pesan keluar setelah pengiriman dinyalakan.
+- Kirim ulang, email uji coba, dan WhatsApp uji coba ditolak (409 `MESSAGING_PAUSED`).
+- Profil admin dan HRD membawa `pengirimanDimatikan`, dan aplikasi menampilkan pemberitahuan `warn` di atas setiap halaman. Status surat di halaman Surat menyebut email yang ditahan ("Ditahan, belum dikirim ke …").
+- Pemeriksaan "sudah pernah diberi tahu" (mis. email instansi baru sekali per instansi) menghitung pesan yang ditahan sebagai sudah tercatat.
+- Test selalu berjalan dengan saklar mati (`vitest.config.js`), kecuali test saklar sendiri.
 
 **WhatsApp** mendampingi email lewat `enqueue`, jadi pemanggil notifikasi tidak perlu tahu channel ini:
 

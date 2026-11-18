@@ -11,6 +11,10 @@ GOWA adalah layanan terpisah di folder `gowa/` (repo `aldinokemal/go-whatsapp-we
 - GOWA menyimpan semua chat nomor yang ditautkan di `gowa/storages/chatstorage.db`, termasuk riwayat chat lama yang ikut tersinkron saat QR dipindai. Penyimpanan ini tidak bisa dimatikan: `WHATSAPP_CHAT_STORAGE` di contoh `.env` tidak dibaca oleh GOWA. Karena itu nomor yang dipakai untuk chat pribadi membuat isi chat pribadinya ikut tersimpan di server.
 - Penerima termasuk siswa di bawah 18 tahun, dan pesan bisa berisi tautan pribadi. Pesan yang sudah terkirim tersimpan di HP penerima.
 
+## Saklar sementara
+
+Sejak 2026-11-18 pengiriman email dan WhatsApp bisa dimatikan tanpa mencabut GOWA atau SMTP: isi `MESSAGING_PAUSED=true` di `backend/.env` lalu mulai ulang backend. Pesan tetap tercatat di Pesan keluar berstatus Ditahan dan tidak pernah dikirim otomatis, juga setelah saklar diganti `false`. Rinciannya di `docs/instruksi-alur-pengeerjaan.md` bagian 9.
+
 ## Menyalakan
 
 Butuh Docker, atau Go 1.26 untuk menjalankan dari sumber. Di Ubuntu 24.04, Docker dipasang dengan `sudo apt-get install docker.io docker-compose-v2 docker-buildx`, lalu `sudo systemctl enable --now docker`.

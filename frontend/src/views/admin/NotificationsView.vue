@@ -19,7 +19,7 @@ import { statusLabel } from '../../lib/status';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 
-const statusValues = ['pending', 'sent', 'failed'];
+const statusValues = ['pending', 'sent', 'failed', 'ditahan'];
 const statusOptions = statusValues.map((value) => ({ value, label: statusLabel(value) }));
 
 const auth = useAuthStore();
@@ -40,6 +40,8 @@ const hasFilter = computed(() => Boolean(filters.value.status || filters.value.s
 const list = ref({ state: 'loading', items: [], total: 0 });
 const pageCount = computed(() => Math.max(1, Math.ceil(list.value.total / filters.value.perPage)));
 const actionError = ref('');
+// Saklar MESSAGING_PAUSED di server (2026-11-18): uji coba dan kirim ulang tidak tersedia selama pengiriman dimatikan.
+const paused = ref(Boolean(auth.user?.pengirimanDimatikan));
 const retrying = ref(null);
 
 async function load() {
@@ -49,6 +51,7 @@ async function load() {
       status: filters.value.status, search: filters.value.search, page: filters.value.page, limit: filters.value.perPage, sort: '-createdAt',
     });
     list.value = { state: 'ready', items, total: meta.total };
+    paused.value = Boolean(meta.pengirimanDimatikan);
   } catch {
     list.value = { state: 'error', items: [], total: 0 };
   }
@@ -136,7 +139,7 @@ const emptyMessage = computed(() => {
       {{ actionError }}
     </InlineAlert>
 
-    <PageIntro v-if="auth.user.role === 'admin'">
+    <PageIntro v-if="auth.user.role === 'admin' && !paused">
       <BaseButton
         variant="secondary"
         @click="openTestDialog(testKinds.whatsapp)"
@@ -222,13 +225,13 @@ const emptyMessage = computed(() => {
               {{ channelLabels[item.channel] }}, {{ item.recipient }}
             </p>
             <p
-              v-if="item.status === 'failed' && item.lastError"
+              v-if="['failed', 'ditahan'].includes(item.status) && item.lastError"
               class="text-sm text-teks-lembut"
             >
               Alasan: {{ item.lastError }}
             </p>
             <BaseButton
-              v-if="item.status === 'failed'"
+              v-if="!paused && ['failed', 'ditahan'].includes(item.status)"
               variant="secondary"
               block
               :loading="retrying === item.id"
@@ -314,7 +317,7 @@ const emptyMessage = computed(() => {
                     :title="item.subject"
                   >{{ item.subject }}</span>
                   <span
-                    v-if="item.status === 'failed' && item.lastError"
+                    v-if="['failed', 'ditahan'].includes(item.status) && item.lastError"
                     class="mt-0.5 block truncate text-teks-lembut"
                     :title="item.lastError"
                   >Alasan: {{ item.lastError }}</span>
@@ -327,7 +330,7 @@ const emptyMessage = computed(() => {
                 </td>
                 <td class="px-3 py-1.5 text-right">
                   <BaseButton
-                    v-if="item.status === 'failed'"
+                    v-if="!paused && ['failed', 'ditahan'].includes(item.status)"
                     variant="secondary"
                     compact
                     :loading="retrying === item.id"

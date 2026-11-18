@@ -16,22 +16,65 @@ import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import StatusTabs from '../../components/StatusTabs.vue';
 import { chipGroup, chipItem } from '../../components/button-classes';
-import { formatDate } from '../../lib/format';
+import { formatDate, formatDateTime } from '../../lib/format';
 import { letterOrigins, letterTypeLabels } from '../../lib/status';
 import PermohonanDialog from './PermohonanDialog.vue';
 import { useUrlList } from '../../lib/use-url-list';
 
 const toast = useToastStore();
-const statusOptions = [{ value: 'draft', label: 'Draft' }, { value: 'disetujui', label: 'Disetujui' }, { value: 'terkirim', label: 'Terkirim' }];
+// Status dinamai menurut pekerjaannya (2026-11-18): halaman ini dipakai untuk memantau surat yang belum sampai ke
+// penerimanya. Nilai di server tetap draft, disetujui, dan terkirim.
+const statusOptions = [{ value: 'draft', label: 'Perlu disetujui' }, { value: 'disetujui', label: 'Belum dikirim' }, { value: 'terkirim', label: 'Terkirim' }];
+// `pending` = masih di antrean; `ditahan` = dicatat saat pengiriman email dan WhatsApp dimatikan (MESSAGING_PAUSED).
+const sentTo = (letter, status) => letter.deliveries.filter((d) => (status === 'pending' ? !['sent', 'failed', 'ditahan'].includes(d.status) : d.status === status)).map((d) => d.recipient);
+function chipOf(letter) {
+  if (letter.status === 'draft') return { label: 'Perlu disetujui', tone: 'warn' };
+  if (letter.status !== 'terkirim') return { label: 'Belum dikirim', tone: 'warn' };
+  if (sentTo(letter, 'failed').length) return { label: 'Gagal terkirim', tone: 'bahaya' };
+  if (sentTo(letter, 'ditahan').length) return { label: 'Ditahan', tone: 'warn' };
+  if (sentTo(letter, 'pending').length) return { label: 'Sedang dikirim', tone: 'info' };
+  return { label: 'Terkirim', tone: 'sukses' };
+}
+// Penerima (2026-11-18, menggantikan "N dari M email terkirim"): sebelum dikirim, email yang akan dituju; sesudahnya,
+// hasil pengiriman per email. Tanpa email tujuan, HRD diarahkan melengkapi email kontak sekolah.
+function recipientLine(letter) {
+  if (letter.status !== 'terkirim') {
+    return letter.penerima?.length ? { text: `Akan dikirim ke ${letter.penerima.join(', ')}`, tone: '' } : { text: 'Belum ada email tujuan.', tone: 'warn', missing: true };
+  }
+  const failed = sentTo(letter, 'failed');
+  const sent = sentTo(letter, 'sent');
+  const waiting = sentTo(letter, 'pending');
+  const held = sentTo(letter, 'ditahan');
+  const parts = [];
+  if (failed.length) parts.push(`Gagal terkirim ke ${failed.join(', ')}`);
+  if (held.length) parts.push(`Ditahan, belum dikirim ke ${held.join(', ')}`);
+  if (waiting.length) parts.push(`Sedang dikirim ke ${waiting.join(', ')}`);
+  if (sent.length) {
+    const last = letter.deliveries.map((d) => d.sentAt).filter(Boolean).sort().at(-1);
+    parts.push(`Terkirim ke ${sent.join(', ')}${last && !failed.length && !waiting.length && !held.length ? `, ${formatDateTime(last)}` : ''}`);
+  }
+  return { text: parts.join('; ') || 'Belum ada catatan pengiriman.', tone: failed.length ? 'bahaya' : held.length ? 'warn' : '', retry: failed.length > 0 };
+}
+// Asal surat dari prosesnya, dengan pembuat dan penyetujunya (workflow bagian 12). Surat balasan dan perpanjangan dibuat
+// otomatis tanpa persetujuan, jadi tidak disebut penyetujunya.
+function originOf(letter) {
+  const o = letterOrigins[letter.type];
+  const by = letter.pembuat?.name;
+  let text = o.tempat ? `Dibuat ${by ?? 'HRD'} ${o.tempat}` : `Otomatis saat ${by ? `${by} ${o.oleh}` : o.saat}`;
+  if (!o.langsungSetuju && letter.status !== 'draft' && letter.penyetuju) text += `, disetujui ${letter.penyetuju.name}`;
+  return text;
+}
 // Jenis surat sebagai deretan tombol pilih yang selalu terlihat (permintaan pengguna 2026-11-12, menggantikan dropdown
 // asal surat): setiap surat jelas masuk kelompok mana dan bisa disaring sekali klik. Label sama dengan judul baris surat,
-// urutan mengikuti alur (letterOrigins); tab di atasnya tetap untuk status.
+// urutan mengikuti alur (letterOrigins); tab di atasnya tetap untuk status. Jenis yang tidak punya surat di saringan ini
+// disembunyikan supaya deretnya tidak ramai (2026-11-18), kecuali yang sedang dipilih.
 const typeChips = computed(() => {
   const counts = list.value.meta?.typeCounts ?? {};
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
   return [
     { value: '', label: 'Semua jenis', count: total },
-    ...Object.keys(letterOrigins).map((value) => ({ value, label: letterTypeLabels[value], count: counts[value] ?? 0 })),
+    ...Object.keys(letterOrigins).map((value) => ({ value, label: letterTypeLabels[value], count: counts[value] ?? 0 }))
+      .filter((c) => c.count || filters.value.type === c.value),
   ];
 });
 const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
@@ -39,9 +82,10 @@ const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, off
   { params: { type: 'jenis', status: 'status', search: 'cari' } },
 );
 
-// Setujui dan kirim beberapa surat sekaligus. Hanya Draft dan Disetujui yang bisa dicentang; pilihan dilepas saat
-// barisnya tidak tampil lagi (pindah halaman, filter, atau surat sudah terkirim).
-const pending = (letter) => ['draft', 'disetujui'].includes(letter.status);
+// Setujui dan kirim beberapa surat sekaligus. Hanya Draft dan Disetujui yang sudah punya email tujuan yang bisa
+// dicentang (yang belum punya pasti gagal dikirim); pilihan dilepas saat barisnya tidak tampil lagi (pindah halaman,
+// filter, atau surat sudah terkirim).
+const pending = (letter) => ['draft', 'disetujui'].includes(letter.status) && letter.penerima?.length > 0;
 const selected = ref([]);
 const pendingRows = computed(() => list.value.items.filter(pending));
 const chosen = computed(() => list.value.items.filter((l) => selected.value.includes(l.id)));
@@ -213,13 +257,13 @@ const files = useFilePreviewStore();
               @change="selected = $event.target.checked ? pendingRows.map((l) => l.id) : []"
             >
           </span>
-          Pilih semua surat Draft dan Disetujui di halaman ini
+          Pilih semua surat yang bisa disetujui dan dikirim di halaman ini
         </label>
         <ul class="divide-y divide-garis">
           <li
             v-for="(letter, i) in list.items"
             :key="letter.id"
-            class="relative flex flex-col gap-2 py-3 pr-4 md:flex-row md:items-center md:gap-4 md:pr-6"
+            class="relative flex flex-col gap-2 py-3 pr-4 md:pr-6 xl:flex-row xl:items-center xl:gap-4"
             :class="[pendingRows.length ? 'pl-20 md:pl-24' : 'pl-12 md:pl-16', selected.includes(letter.id) ? 'bg-primer-lembut' : '']"
           >
             <label
@@ -239,8 +283,10 @@ const files = useFilePreviewStore();
               :class="pendingRows.length ? 'left-12 md:left-14' : 'left-4 md:left-6'"
               aria-hidden="true"
             >{{ offset + i + 1 }}</span>
-            <!-- Tiga baris: jenis dan peserta (yang dicari HRD), nomor/sekolah/tanggal, lalu asal surat yang dipotong bila
-                 panjang (teks lengkap di tooltip). -->
+            <!-- Mulai 1280px status dan tombol di kanan teks; di bawahnya di bawah teks, karena di 1024px (sidebar 256px) kolom
+                 teks tinggal sekitar 110px bila keduanya berdampingan. -->
+            <!-- Empat baris: jenis dan peserta (yang dicari HRD), nomor/sekolah/tanggal, penerima email, lalu asal surat
+                 beserta pembuat dan penyetujunya (dipotong bila panjang, teks lengkap di tooltip). -->
             <div class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="truncate font-medium text-teks">
                 {{ letterTypeLabels[letter.type] }}<template v-if="letter.participant">, {{ letter.participant.nama }} ({{ letter.participant.kodePeserta }})</template>
@@ -249,22 +295,41 @@ const files = useFilePreviewStore();
                 <span class="font-mono text-teks">{{ letter.nomor }}</span><template v-if="letter.school">, {{ letter.school.name }}</template>, {{ formatDate(letter.tanggal) }}
               </span>
               <span
+                data-penerima
+                class="text-sm [overflow-wrap:anywhere]"
+                :class="{ warn: 'font-medium text-warn', bahaya: 'font-medium text-bahaya' }[recipientLine(letter).tone] ?? 'text-teks-lembut'"
+              >
+                {{ recipientLine(letter).text }}
+                <RouterLink
+                  v-if="recipientLine(letter).missing && letter.school"
+                  :to="{ name: 'sekolah-detail', params: { id: letter.school.id } }"
+                  class="font-medium text-tautan underline underline-offset-2"
+                >Isi email kontak {{ letter.school.name }}</RouterLink>
+                <!-- Surat yang gagal sudah berstatus Terkirim; pengiriman ulangnya lewat Pesan keluar, disaring nomor surat. -->
+                <RouterLink
+                  v-if="recipientLine(letter).retry"
+                  :to="{ name: 'pesan-keluar', query: { status: 'failed', cari: letter.nomor } }"
+                  class="font-medium text-tautan underline underline-offset-2"
+                >Kirim ulang di Pesan keluar</RouterLink>
+              </span>
+              <!-- Surat dari pendaftaran menyebut nomor registrasinya, nomor yang dipakai HRD dan sekolah saat saling menghubungi. -->
+              <span
                 data-asal
                 class="truncate text-sm text-teks-lembut"
-                :title="`Asal: ${letterOrigins[letter.type].label}, ${letterOrigins[letter.type].note}`"
+                :title="originOf(letter)"
               >
-                <!-- Surat dari pendaftaran menyebut nomor registrasinya, nomor yang dipakai HRD dan sekolah saat saling menghubungi. -->
-                Asal: {{ letterOrigins[letter.type].label }}<template v-if="letter.application">{{ ' ' }}<span class="whitespace-nowrap font-mono">{{ letter.application.noRegistrasi }}</span></template>, {{ letterOrigins[letter.type].note }}
+                {{ originOf(letter) }}<template v-if="letter.application">, pengajuan <span class="whitespace-nowrap font-mono">{{ letter.application.noRegistrasi }}</span></template>
               </span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <StatusChip :value="letter.status" />
-              <span class="text-sm tabular-nums text-teks-lembut">
-                {{ letter.deliveries.filter((x) => x.status === 'sent').length }} dari {{ letter.deliveries.length }} email terkirim
-              </span>
+              <StatusChip
+                :value="letter.status"
+                :label="chipOf(letter).label"
+                :tone="chipOf(letter).tone"
+              />
             </div>
-            <div class="flex gap-2 max-md:[&>*]:flex-1 md:contents">
-              <div class="flex flex-col gap-2 max-md:empty:hidden sm:flex-row">
+            <div class="flex flex-wrap gap-2 max-md:[&>*]:flex-1 xl:contents">
+              <div class="flex flex-col gap-2 empty:hidden sm:flex-row">
                 <BaseButton
                   v-if="letter.status === 'draft'"
                   variant="secondary"
@@ -290,7 +355,7 @@ const files = useFilePreviewStore();
                   Cetak ulang
                 </BaseButton>
                 <BaseButton
-                  v-if="letter.status === 'disetujui'"
+                  v-if="letter.status === 'disetujui' && letter.penerima?.length"
                   variant="secondary"
                   compact
                   :loading="busy === `s${letter.id}`"

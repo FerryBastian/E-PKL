@@ -13,6 +13,16 @@ export const MAX_ATTEMPTS = 3;
 // Jeda sebelum percobaan ke-2 dan ke-3.
 const RETRY_DELAYS_MINUTES = [1, 5];
 
+// Saklar MESSAGING_PAUSED (2026-11-18): email dan WhatsApp dicatat berstatus `ditahan` dan tidak dikirim. DBIS tidak
+// termasuk, karena pemberitahuannya masuk ke sistem internal, bukan ke kotak masuk atau WhatsApp orang.
+const PAUSABLE = new Set(['email', 'whatsapp']);
+export const PAUSED_NOTE = 'Pengiriman email dan WhatsApp sedang dimatikan sementara.';
+const held = (channel) => env.messagingPaused && PAUSABLE.has(channel);
+const holdFields = (channel) => (held(channel) ? { status: 'ditahan', lastError: PAUSED_NOTE } : {});
+const assertNotPaused = () => {
+  if (env.messagingPaused) throw new AppError(`${PAUSED_NOTE} Pesan tidak dikirim.`, 409, 'MESSAGING_PAUSED');
+};
+
 // Email uji coba memeriksa SMTP untuk alamat sembarang, bukan pemberitahuan bagi pemilik alamat itu.
 const NOT_FOR_WHATSAPP = new Set(['uji-coba']);
 
@@ -23,9 +33,9 @@ async function enqueueWhatsapp(db, { recipient, subject, text, template, sensiti
   const number = await repository.findWhatsappNumber(db, recipient);
   if (!number) return;
   const row = { channel: 'whatsapp', recipient: number, subject, ...related };
-  await repository.create(db, { ...row, body: toWhatsappText(subject, text), payload: { template, sensitive, attachments: [] } });
+  await repository.create(db, { ...row, ...holdFields('whatsapp'), body: toWhatsappText(subject, text), payload: { template, sensitive, attachments: [] } });
   for (const id of attachments) {
-    await repository.create(db, { ...row, body: subject, payload: { template, sensitive, attachments: [id] } });
+    await repository.create(db, { ...row, ...holdFields('whatsapp'), body: subject, payload: { template, sensitive, attachments: [id] } });
   }
 }
 
@@ -54,6 +64,7 @@ export async function enqueue(db, {
   const related = { relatedType, relatedId, createdBy };
   const row = await repository.create(db, {
     channel, recipient, subject, body: channel === 'whatsapp' ? toWhatsappText(subject, text) : text, payload: { template, html, sensitive, attachments }, ...related,
+    ...holdFields(channel),
   });
   if (channel === 'email') await enqueueWhatsapp(db, { recipient, subject, text, template, sensitive, attachments, ...related });
   return row;
@@ -64,6 +75,12 @@ export async function processOutbox({ limit = 20 } = {}) {
   const rows = (await repository.claimDue(limit)).sort((a, b) => a.id - b.id);
   const result = { sent: 0, retried: 0, failed: 0 };
   for (const row of rows) {
+    // Pesan yang sudah menunggu sebelum saklar dinyalakan ikut ditahan, tanpa menghabiskan jatah percobaan.
+    if (held(row.channel)) {
+      await repository.markHeld(row.id, PAUSED_NOTE);
+      result.held = (result.held ?? 0) + 1;
+      continue;
+    }
     const attempts = row.attempts + 1;
     try {
       const send = channels[row.channel];
@@ -94,21 +111,24 @@ export async function list(query) {
   if (query.channel) where.channel = query.channel;
   if (query.search) where.OR = [{ recipient: { contains: query.search, mode: 'insensitive' } }, { subject: { contains: query.search, mode: 'insensitive' } }];
   const [items, total] = await repository.findMany(where, toPrismaPage(query));
-  return { items, meta: pageMeta(query, total) };
+  return { items, meta: { ...pageMeta(query, total), pengirimanDimatikan: env.messagingPaused } };
 }
 
 export async function retry(id) {
   const row = await repository.findById(id);
   if (!row) throw new AppError('Notifikasi tidak ditemukan.', 404, 'NOT_FOUND');
-  if (row.status !== 'failed') throw new AppError('Hanya notifikasi berstatus Gagal yang bisa dikirim ulang.', 409, 'INVALID_STATE');
+  if (!['failed', 'ditahan'].includes(row.status)) throw new AppError('Hanya notifikasi berstatus Gagal atau Ditahan yang bisa dikirim ulang.', 409, 'INVALID_STATE');
+  if (held(row.channel)) assertNotPaused();
   return repository.resetForRetry(id);
 }
 
-export const sendTestEmail = (recipient, user) => enqueue(prisma, {
-  recipient, template: 'uji-coba', data: { senderName: user.name }, relatedType: 'test', createdBy: user.id,
-});
+export function sendTestEmail(recipient, user) {
+  assertNotPaused();
+  return enqueue(prisma, { recipient, template: 'uji-coba', data: { senderName: user.name }, relatedType: 'test', createdBy: user.id });
+}
 
 export function sendTestWhatsapp(recipient, user) {
+  assertNotPaused();
   if (!env.whatsapp.baseUrl) throw new AppError('Pengiriman WhatsApp belum diaktifkan. Atur GOWA_BASE_URL di server lalu mulai ulang backend.', 409, 'NOT_CONFIGURED');
   return enqueue(prisma, {
     channel: 'whatsapp', recipient, template: 'uji-coba-whatsapp', data: { senderName: user.name }, relatedType: 'test', createdBy: user.id,

@@ -37,6 +37,9 @@ export const findMany = (where, page) => prisma.$transaction([
   prisma.notificationOutbox.count({ where }),
 ]);
 
+// Ditahan karena saklar MESSAGING_PAUSED: keluar dari antrean tanpa menambah percobaan.
+export const markHeld = (id, note) => prisma.notificationOutbox.update({ where: { id }, data: { status: 'ditahan', lastError: note } });
+
 export const resetForRetry = (id) => prisma.notificationOutbox.update({
   where: { id },
   data: { status: 'pending', attempts: 0, nextAttemptAt: new Date() },
