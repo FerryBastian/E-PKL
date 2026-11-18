@@ -64,7 +64,7 @@ onMounted(async () => {
 });
 
 const activeFilters = computed(() => [
-  filters.value.requestId && { key: 'requestId', label: labelIn(options.value.quotas, filters.value.requestId, 'Kuota terpilih') },
+  filters.value.requestId && { key: 'requestId', label: labelIn(options.value.quotas, filters.value.requestId, 'Program PKL terpilih') },
   filters.value.schoolId && { key: 'schoolId', label: labelIn(options.value.schools, filters.value.schoolId, 'Sekolah atau kampus terpilih') },
   filters.value.majorId && { key: 'majorId', label: labelIn(options.value.majors, filters.value.majorId, 'Jurusan terpilih') },
   filters.value.periode && { key: 'periode', label: `Mulai ${formatMonth(filters.value.periode)}` },
@@ -137,13 +137,13 @@ function refresh() {
         <template #inline>
           <BaseField
             v-slot="field"
-            label="Kuota"
+            label="Program PKL"
             hide-label
           >
             <SelectInput
               :id="field.id"
               :model-value="filters.requestId"
-              :options="[{ value: '', label: 'Semua kuota' }, ...options.quotas]"
+              :options="[{ value: '', label: 'Semua program PKL' }, ...options.quotas]"
               @update:model-value="apply({ requestId: $event })"
             />
           </BaseField>
@@ -217,7 +217,7 @@ function refresh() {
         <InlineAlert
           v-if="failures.length"
           tone="warn"
-          :title="`${failures.length} pelamar tidak diproses`"
+          :title="`${failures.length} calon peserta PKL tidak diproses`"
           class="mx-4 mt-4 md:mx-6"
         >
           <ul class="mt-1 flex flex-col gap-1">
@@ -225,7 +225,7 @@ function refresh() {
               v-for="f in failures"
               :key="f.id"
             >
-              {{ f.nama ?? `Pelamar #${f.id}` }}: {{ f.message }}
+              {{ f.nama ?? `Calon peserta PKL #${f.id}` }}: {{ f.message }}
             </li>
           </ul>
         </InlineAlert>

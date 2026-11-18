@@ -58,7 +58,7 @@ async function submit() {
 <template>
   <BaseDialog
     v-model:open="open"
-    :title="isSchedule ? `Jadwalkan interview ${count} pelamar` : `Tolak ${count} pelamar`"
+    :title="isSchedule ? `Jadwalkan interview ${count} calon peserta PKL` : `Tolak ${count} calon peserta PKL`"
     :dirty="dirty && !form.saving"
   >
     <form
@@ -68,21 +68,21 @@ async function submit() {
     >
       <p class="text-base text-teks">
         <template v-if="isSchedule">
-          Semua pelamar di bawah menerima undangan dengan jadwal dan tautan Zoom yang sama, lalu berstatus Interview.
+          Semua calon peserta PKL di bawah menerima undangan dengan jadwal dan tautan Zoom yang sama, lalu berstatus Interview.
         </template>
         <template v-else>
-          Alasan yang sama dikirim ke email setiap pelamar dan pemohonnya. Jadwal interview yang belum terlaksana dibatalkan.
+          Alasan yang sama dikirim ke email setiap calon peserta PKL dan pemohonnya. Jadwal interview yang belum terlaksana dibatalkan.
         </template>
         <span
           v-if="skipped"
           class="mt-1 block text-sm text-teks-lembut"
         >
-          {{ skipped }} pelamar terpilih yang sudah berstatus Interview tidak ikut dijadwalkan. Jadwal ulang dari detail pelamar.
+          {{ skipped }} calon peserta PKL terpilih yang sudah berstatus Interview tidak ikut dijadwalkan. Jadwal ulang dari detail calon peserta PKL.
         </span>
       </p>
       <ul
         class="max-h-40 overflow-y-auto rounded-md border border-garis px-3 py-2 text-sm text-teks"
-        :aria-label="isSchedule ? 'Pelamar yang dijadwalkan' : 'Pelamar yang ditolak'"
+        :aria-label="isSchedule ? 'Calon peserta PKL yang dijadwalkan' : 'Calon peserta PKL yang ditolak'"
       >
         <li
           v-for="a in applicants"
@@ -143,7 +143,7 @@ async function submit() {
         </BaseField>
         <BaseField
           v-slot="field"
-          label="Catatan untuk pelamar"
+          label="Catatan untuk calon peserta PKL"
           optional
         >
           <TextArea
@@ -181,7 +181,7 @@ async function submit() {
           :loading="form.saving"
           :loading-text="isSchedule ? 'Mengirim undangan…' : 'Menyimpan…'"
         >
-          {{ isSchedule ? `Simpan dan undang ${count} pelamar` : `Tolak ${count} pelamar` }}
+          {{ isSchedule ? `Simpan dan undang ${count} calon peserta PKL` : `Tolak ${count} calon peserta PKL` }}
         </BaseButton>
       </div>
     </form>

@@ -155,7 +155,7 @@ function done({ data, message }) {
             class="text-sm font-normal tabular-nums"
             :class="full && waiting ? 'font-medium text-warn' : 'text-teks'"
           >
-            {{ full ? `Kuota penuh, ${request.terisi} dari ${request.jumlah} kursi` : `Terisi ${request.terisi} dari ${request.jumlah} kursi` }}
+            {{ full ? `Kuota penuh, ${request.terisi} dari ${request.jumlah} terisi` : `Terisi ${request.terisi} dari ${request.jumlah} kuota` }}
           </span>
           <SeatMeter
             :jumlah="request.jumlah"
@@ -167,12 +167,12 @@ function done({ data, message }) {
     <StateMessage
       v-if="rows.state === 'loading' || rows.state === 'idle'"
       kind="loading"
-      :message="bySchool ? 'Memuat pelamar instansi ini…' : 'Memuat pelamar kuota ini…'"
+      :message="bySchool ? 'Memuat calon peserta PKL instansi ini…' : 'Memuat calon peserta PKL program ini…'"
     />
     <StateMessage
       v-else-if="rows.state === 'error'"
       kind="error"
-      :message="`Pelamar ${bySchool ? 'instansi' : 'kuota'} ini tidak dapat dimuat. Periksa koneksi lalu coba lagi.`"
+      :message="`Calon peserta PKL ${bySchool ? 'instansi' : 'program PKL'} ini tidak dapat dimuat. Periksa koneksi lalu coba lagi.`"
     >
       <BaseButton
         variant="secondary"
@@ -185,7 +185,7 @@ function done({ data, message }) {
       <InlineAlert
         v-if="failures.length"
         tone="warn"
-        :title="`${failures.length} pelamar tidak diproses`"
+        :title="`${failures.length} calon peserta PKL tidak diproses`"
         class="mx-4 mt-4 md:mx-6"
       >
         <ul class="mt-1 flex flex-col gap-1">
@@ -193,7 +193,7 @@ function done({ data, message }) {
             v-for="f in failures"
             :key="f.id"
           >
-            {{ f.nama ?? `Pelamar #${f.id}` }}: {{ f.message }}
+            {{ f.nama ?? `Calon peserta PKL #${f.id}` }}: {{ f.message }}
           </li>
         </ul>
       </InlineAlert>
@@ -202,7 +202,7 @@ function done({ data, message }) {
         tone="warn"
         class="mx-4 mt-4 md:mx-6"
       >
-        Semua kursi sudah terisi. Pelamar yang belum diputuskan tidak bisa diterima lagi di kuota ini.
+        Kuota program PKL ini sudah penuh. Calon peserta PKL yang belum diputuskan tidak bisa diterima lagi.
       </InlineAlert>
 
       <ul class="divide-y divide-garis md:hidden">
@@ -262,7 +262,7 @@ function done({ data, message }) {
                   class="size-4 rounded-sm accent-tautan"
                   :checked="allChecked"
                   :indeterminate="someChecked"
-                  aria-label="Pilih semua pelamar yang belum diputuskan di halaman ini"
+                  aria-label="Pilih semua calon peserta PKL yang belum diputuskan di halaman ini"
                   @change="toggleAll($event.target.checked)"
                 >
                 <span
@@ -360,12 +360,12 @@ function done({ data, message }) {
         :page-count="pageCount"
         :per-page="limit"
         :total="rows.total"
-        :noun="bySchool ? 'pelamar dari instansi ini' : 'pelamar di kuota ini'"
+        :noun="bySchool ? 'calon peserta PKL dari instansi ini' : 'calon peserta PKL di program PKL ini'"
         @go="go"
       />
       <SelectionBar
         :count="selected.length"
-        noun="pelamar"
+        noun="calon peserta PKL"
         @clear="selected = []"
       >
         <BaseButton

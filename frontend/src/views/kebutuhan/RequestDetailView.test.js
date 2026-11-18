@@ -41,7 +41,7 @@ describe('tutup pendaftaran kuota', () => {
     await button(wrapper, 'Tutup pendaftaran').trigger('click');
     const dialog = wrapper.find('dialog[open]');
     expect(dialog.text()).toContain('Sudah diterima 1 dari 3 peserta.');
-    expect(dialog.text()).toContain('2 pelamar belum diputuskan');
+    expect(dialog.text()).toContain('2 calon peserta PKL belum diputuskan');
     closeRequest.mockResolvedValue(request({
       status: 'terpenuhi', closedAt: '2026-11-11T03:00:00.000Z', closer: { id: 1, name: 'Bu HRD' }, closeReason: 'Sudah cukup dari jalur lain.',
     }));
@@ -75,5 +75,18 @@ describe('review kuota', () => {
     const input = wrapper.find('dialog[open] input[type="number"]');
     expect(input.attributes('max')).toBe('3');
     expect(wrapper.find('dialog[open]').text()).toContain('Diajukan 3 peserta. Boleh dikurangi, tidak bisa melebihi usulan.');
+  });
+});
+
+// Istilah sama dengan portal publik (2026-11-18): kebutuhan yang dibuka adalah program PKL, kuota adalah jumlah tempatnya.
+describe('buka program PKL', () => {
+  it('kebutuhan Disetujui dibuka sebagai program PKL dengan kuota pesertanya', async () => {
+    getRequest.mockResolvedValue(request({ status: 'disetujui', batasPendaftaran: null, pelamarMenunggu: 0, terisi: 0 }));
+    const wrapper = await open('hrd');
+    expect(wrapper.text()).not.toMatch(/buka kuota/i);
+    await button(wrapper, 'Buka program PKL').trigger('click');
+    const dialog = wrapper.find('dialog[open]');
+    expect(dialog.text()).toContain('Buka program PKL');
+    expect(dialog.text()).toContain('Program PKL dengan kuota 3 peserta tampil di portal publik sampai batas pendaftaran.');
   });
 });

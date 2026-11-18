@@ -400,7 +400,7 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
       <StateMessage
         v-else-if="!list.items.length"
         kind="empty"
-        :message="hasFilter ? 'Tidak ada peserta yang cocok dengan filter ini.' : dataDiri ? 'Belum ada peserta. Peserta tercatat di sini saat pelamar diterima di Seleksi pelamar.' : 'Belum ada peserta yang sedang PKL atau siap mulai. Peserta tampil di sini setelah berstatus Siap Mulai.'"
+        :message="hasFilter ? 'Tidak ada peserta yang cocok dengan filter ini.' : dataDiri ? 'Belum ada peserta. Peserta tercatat di sini saat calon peserta PKL diterima di Pendaftaran instansi atau Pendaftaran mandiri.' : 'Belum ada peserta yang sedang PKL atau siap mulai. Peserta tampil di sini setelah berstatus Siap Mulai.'"
       >
         <BaseButton
           v-if="hasFilter"

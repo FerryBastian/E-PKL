@@ -140,8 +140,8 @@ const metrics = computed(() => {
   // Pelamar perlu diproses adalah keputusan pertama HRD setiap hari, jadi satu-satunya tile yang disorot (focal).
   // Peserta aktif tidak lagi jadi tile: angkanya ada di Jejak Tahap tepat di bawahnya.
   return [
-    { label: 'Pelamar perlu diproses', value: masuk + interview, hint: `${masuk} pengajuan masuk, ${interview} interview`, to: { name: 'seleksi', query: { status: 'pengajuan_masuk' } }, focal: true },
-    { label: 'Kursi tersisa', value: d.kuota.sisa, hint: `di ${d.kuota.pengajuan} kuota yang dibuka`, to: { name: 'kebutuhan', query: { status: 'dibuka' } } },
+    { label: 'Calon peserta PKL perlu diproses', value: masuk + interview, hint: `${masuk} pengajuan masuk, ${interview} interview`, to: { name: 'seleksi', query: { status: 'pengajuan_masuk' } }, focal: true },
+    { label: 'Kuota tersisa', value: d.kuota.sisa, hint: `dari ${d.kuota.pengajuan} program PKL yang dibuka`, to: { name: 'kebutuhan', query: { status: 'dibuka' } } },
     { label: 'Dokumen menunggu verifikasi', value: d.dokumen.menungguVerifikasi, hint: `${d.dokumen.ditolak} ditolak, menunggu unggah ulang`, to: { name: 'peserta', query: { dokumen: 'menunggu' } } },
   ];
 });
@@ -164,7 +164,7 @@ const flowSteps = computed(() => {
     }));
   }
   if (!isStaff) return [];
-  const pelamar = (key, to) => ({ key, label: statusLabel(key), total: countOf(d.pelamar, key), unit: 'pelamar', to });
+  const pelamar = (key, to) => ({ key, label: statusLabel(key), total: countOf(d.pelamar, key), unit: 'calon peserta PKL', to });
   const peserta = (key, name, extra = {}) => ({ key, label: statusLabel(key), total: countOf(d.peserta, key), unit: 'peserta', to: { name, query: { status: key } }, ...extra });
   return [
     pelamar('pengajuan_masuk', { name: 'seleksi', query: { status: 'pengajuan_masuk' } }),
@@ -183,13 +183,13 @@ const flowSteps = computed(() => {
 const NAME_TO = (name, params) => ({ name, params });
 const STAFF_QUEUES = [
   {
-    group: 'keputusan', title: 'Pelamar baru belum diproses', tone: 'warn', icon: TaskApproved, load: applicantsWith('pengajuan_masuk'),
-    to: { name: 'seleksi', query: { status: 'pengajuan_masuk' } }, linkLabel: 'Buka Pendaftaran instansi', loading: 'Memuat pelamar baru…',
+    group: 'keputusan', title: 'Calon peserta PKL baru belum diproses', tone: 'warn', icon: TaskApproved, load: applicantsWith('pengajuan_masuk'),
+    to: { name: 'seleksi', query: { status: 'pengajuan_masuk' } }, linkLabel: 'Buka Pendaftaran instansi', loading: 'Memuat calon peserta PKL baru…',
     row: (i) => ({ to: applicantRoute(i.id, i.application.source), title: i.nama, detail: `${applicantOrigin(i)}, diajukan ${formatDate(i.application.submittedAt)}` }),
   },
   {
     group: 'keputusan', title: 'Tahap interview', tone: 'info', icon: TaskApproved, load: applicantsWith('interview'),
-    to: { name: 'seleksi', query: { status: 'interview' } }, linkLabel: 'Buka Pendaftaran instansi', loading: 'Memuat pelamar tahap interview…',
+    to: { name: 'seleksi', query: { status: 'interview' } }, linkLabel: 'Buka Pendaftaran instansi', loading: 'Memuat calon peserta PKL tahap interview…',
     row: (i) => ({
       to: applicantRoute(i.id, i.application.source),
       title: i.nama,
@@ -204,7 +204,7 @@ const STAFF_QUEUES = [
     row: (i) => ({ to: NAME_TO('kebutuhan-detail', { id: i.id }), title: requestTitle(i), detail: `${i.jumlah} peserta, `, accent: i.nomor, accentClass: 'font-mono' }),
   },
   {
-    group: 'keputusan', title: 'Disetujui, kuota belum dibuka', tone: 'info', icon: ListChecked, load: requestsWith('disetujui', 'updatedAt'),
+    group: 'keputusan', title: 'Disetujui, program PKL belum dibuka', tone: 'info', icon: ListChecked, load: requestsWith('disetujui', 'updatedAt'),
     to: { name: 'kebutuhan', query: { status: 'disetujui' } }, loading: 'Memuat pengajuan yang sudah disetujui…',
     row: (i) => ({ to: NAME_TO('kebutuhan-detail', { id: i.id }), title: requestTitle(i), detail: `${i.jumlah} peserta, mulai ${formatDate(i.periodeMulai)}` }),
   },
@@ -328,7 +328,7 @@ const queuesIn = (group) => QUEUES.filter((q) => q.group === group);
 // Pertanyaan yang dijawab Jejak Tahap: HRD melihat pelamar dan peserta, Divisi melihat kebutuhan yang diajukannya.
 const FLOW = isDivisi
   ? { title: `Di tahap mana kebutuhan PKL ${unitLabel} Anda sekarang?`, label: 'Jumlah kebutuhan per tahap' }
-  : { title: 'Di tahap mana pelamar dan peserta sekarang?', label: 'Jumlah orang per tahap' };
+  : { title: 'Di tahap mana calon peserta PKL dan peserta sekarang?', label: 'Jumlah orang per tahap' };
 
 // Beranda hanya berisi antrean yang ada isinya (antrean kosong tidak dirender). Daftar baru ditampilkan setelah semua
 // antrean selesai dimuat atau gagal, supaya kartu tidak muncul lalu hilang. Jumlahnya mengikuti daftar antrean peran.

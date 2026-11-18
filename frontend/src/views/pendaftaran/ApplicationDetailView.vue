@@ -120,13 +120,13 @@ const files = useFilePreviewStore();
           <section class="rounded-lg border border-garis bg-permukaan p-4 md:p-6">
             <dl class="grid gap-x-6 gap-y-2 text-base @md:grid-cols-[10rem_1fr]">
               <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                {{ mandiri ? 'Pelamar' : 'Pemohon' }}
+                {{ mandiri ? 'Calon peserta PKL' : 'Pemohon' }}
               </dt>
               <dd class="text-teks">
                 {{ app.contactName }}, {{ app.contactPhone }}
               </dd>
               <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                {{ mandiri ? 'Email pelamar' : 'Email pemohon' }}
+                {{ mandiri ? 'Email calon peserta PKL' : 'Email pemohon' }}
               </dt>
               <dd class="break-all text-teks">
                 {{ app.contactEmail }}

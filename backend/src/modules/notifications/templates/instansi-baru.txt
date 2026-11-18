@@ -1,4 +1,4 @@
-Subjek: Interview pelamar dari instansi tanpa MOU: {{instansi}}
+Subjek: Interview calon peserta PKL dari instansi tanpa MOU: {{instansi}}
 
 Halo {{name}},
 
@@ -6,5 +6,5 @@ Halo {{name}},
 
 {{instansi}} belum punya MOU aktif dengan {{perusahaan}}. {{asal}}
 
-Pelamar tetap bisa diterima, dan MOU dilengkapi setelah peserta bergabung. Mulai proses MOU dari halaman instansinya:
+Calon peserta PKL tetap bisa diterima, dan MOU dilengkapi setelah peserta bergabung. Mulai proses MOU dari halaman instansinya:
 {{url}}

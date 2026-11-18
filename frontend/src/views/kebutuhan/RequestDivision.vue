@@ -92,7 +92,7 @@ function go(next) {
           >{{ formatNumber(waiting) }} menunggu review</span>
         </span>
         <span class="flex flex-wrap gap-x-3 text-sm tabular-nums text-teks-lembut">
-          <span class="font-medium text-teks">{{ formatNumber(group.total) }} kuota<template v-if="workshops.length > 1"> di {{ formatNumber(workshops.length) }} workshop</template></span>
+          <span class="font-medium text-teks">{{ formatNumber(group.total) }} kebutuhan<template v-if="workshops.length > 1"> di {{ formatNumber(workshops.length) }} workshop</template></span>
           <span v-if="counts">{{ counts }}</span>
         </span>
         <!-- Hanya saat tertutup: saat dibuka, workshop sudah tampil di kolom pertama tabelnya. -->
@@ -114,12 +114,12 @@ function go(next) {
     <StateMessage
       v-if="rows.state === 'loading' || rows.state === 'idle'"
       kind="loading"
-      message="Memuat kuota divisi ini…"
+      message="Memuat kebutuhan divisi ini…"
     />
     <StateMessage
       v-else-if="rows.state === 'error'"
       kind="error"
-      message="Kuota divisi ini tidak dapat dimuat. Periksa koneksi lalu coba lagi."
+      message="Kebutuhan divisi ini tidak dapat dimuat. Periksa koneksi lalu coba lagi."
     >
       <BaseButton
         variant="secondary"
@@ -142,7 +142,7 @@ function go(next) {
         :page-count="pageCount"
         :per-page="limit"
         :total="rows.total"
-        noun="kuota di divisi ini"
+        noun="kebutuhan di divisi ini"
         @go="go"
       />
     </template>

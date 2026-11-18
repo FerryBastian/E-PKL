@@ -709,7 +709,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
             Tidak ada program PKL yang cocok dengan filter ini.
           </template>
           <template v-else>
-            Belum ada program PKL yang dibuka. Program PKL baru tampil di sini begitu HRD membuka kuota.
+            Belum ada program PKL yang dibuka. Program PKL baru tampil di sini begitu HRD membukanya.
           </template>
         </p>
         <BaseButton

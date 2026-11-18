@@ -15,7 +15,7 @@ export const idParams = z.object({ id });
 export const listApplicationsQuery = listQuery(['submittedAt', 'createdAt'], '-submittedAt').extend({ requestId: id.optional() });
 // Pengajuan oleh akun pemohon (guru, BKK, bagian kerja sama); instansinya diambil dari akun, bukan dari isian.
 export const schoolApplicationBody = z.object({
-  requestId: pick('Pilih kuota.'),
+  requestId: pick('Pilih program PKL.'),
   contactName: name,
   contactEmail: email,
   contactPhone: phone,

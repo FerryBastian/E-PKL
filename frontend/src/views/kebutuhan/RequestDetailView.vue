@@ -89,7 +89,7 @@ async function confirmReview() {
   if (review.keputusan === 'disetujui') body.jumlah = Number(review.jumlah);
   try {
     page.value.request = await requestsApi.reviewRequest(id.value, body);
-    toast.success({ disetujui: 'Pengajuan disetujui. Buka kuota agar tampil di portal.', perlu_revisi: 'Catatan revisi dikirim ke PIC Divisi.', ditolak: 'Pengajuan ditolak dan PIC Divisi diberi tahu.' }[review.keputusan]);
+    toast.success({ disetujui: 'Pengajuan disetujui. Buka program PKL agar tampil di portal.', perlu_revisi: 'Catatan revisi dikirim ke PIC Divisi.', ditolak: 'Pengajuan ditolak dan PIC Divisi diberi tahu.' }[review.keputusan]);
     reviewDialog.value = false;
   } catch (error) {
     if (error.details) review.errors = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
@@ -135,7 +135,7 @@ async function confirmPublish() {
   publish.errors = {};
   try {
     page.value.request = await requestsApi.publishRequest(id.value, { batasPendaftaran: publish.batasPendaftaran, persyaratan: publish.persyaratan });
-    toast.success('Kuota dibuka dan tampil di portal.');
+    toast.success('Program PKL dibuka dan tampil di portal.');
     publishDialog.value = false;
   } catch (error) {
     if (error.details) publish.errors = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
@@ -219,7 +219,7 @@ async function confirmPublish() {
         v-if="request.pendaftaranDitutup"
         tone="info"
       >
-        Batas pendaftaran sudah lewat, jadi kuota ini tidak lagi tampil di portal.
+        Batas pendaftaran sudah lewat, jadi program PKL ini tidak lagi tampil di portal.
       </InlineAlert>
       <InlineAlert
         v-if="actionError"
@@ -279,7 +279,7 @@ async function confirmPublish() {
             v-if="isStaff && request.status === 'disetujui'"
             @click="openPublish"
           >
-            Buka kuota
+            Buka program PKL
           </BaseButton>
           <RouterLink
             v-if="request.status === 'dibuka' && !request.pendaftaranDitutup"
@@ -368,7 +368,7 @@ async function confirmPublish() {
             Batas pendaftaran
           </dt>
           <dd class="tabular-nums text-teks">
-            {{ request.batasPendaftaran ? formatDateLong(request.batasPendaftaran) : 'Ditetapkan HRD saat membuka kuota' }}
+            {{ request.batasPendaftaran ? formatDateLong(request.batasPendaftaran) : 'Ditetapkan HRD saat membuka program PKL' }}
           </dd>
           <dt class="text-sm text-teks-lembut sm:pt-0.5">
             PIC Divisi
@@ -415,7 +415,7 @@ async function confirmPublish() {
       >
         <p class="text-base text-teks">
           <template v-if="review.keputusan === 'disetujui'">
-            Setelah disetujui, buka kuota agar tampil di portal dan bisa didaftari sekolah.
+            Setelah disetujui, buka program PKL agar tampil di portal dan bisa didaftari sekolah.
           </template>
           <template v-else>
             PIC Divisi menerima email berisi catatan ini.
@@ -480,7 +480,7 @@ async function confirmPublish() {
 
     <BaseDialog
       v-model:open="publishDialog"
-      title="Buka kuota"
+      title="Buka program PKL"
     >
       <form
         class="flex flex-col gap-4"
@@ -488,7 +488,7 @@ async function confirmPublish() {
         @submit.prevent="confirmPublish"
       >
         <p class="text-base text-teks">
-          Kuota {{ request?.jumlah }} peserta tampil di portal publik sampai batas pendaftaran. Yang tampil hanya penempatan, jurusan, jumlah, periode, persyaratan, dan batas pendaftaran.
+          Program PKL dengan kuota {{ request?.jumlah }} peserta tampil di portal publik sampai batas pendaftaran. Yang tampil hanya penempatan, jurusan, jumlah, periode, persyaratan, dan batas pendaftaran.
         </p>
         <InlineAlert
           v-if="publish.error"
@@ -537,7 +537,7 @@ async function confirmPublish() {
             :loading="publish.saving"
             loading-text="Membuka…"
           >
-            Buka kuota
+            Buka program PKL
           </BaseButton>
         </div>
       </form>
@@ -552,13 +552,13 @@ async function confirmPublish() {
         @submit.prevent="confirmClose"
       >
         <p class="text-base text-teks">
-          Kuota tidak lagi tampil di portal dan statusnya menjadi Terpenuhi. Sudah diterima {{ request?.terisi }} dari {{ request?.jumlah }} peserta. PIC Divisi menerima email berisi alasan ini.
+          Program PKL tidak lagi tampil di portal dan statusnya menjadi Terpenuhi. Sudah diterima {{ request?.terisi }} dari {{ request?.jumlah }} peserta. PIC Divisi menerima email berisi alasan ini.
         </p>
         <InlineAlert
           v-if="request?.pelamarMenunggu"
           tone="warn"
         >
-          {{ request.pelamarMenunggu }} pelamar belum diputuskan dan tidak bisa diterima lagi setelah pendaftaran ditutup. Putuskan mereka dulu di Seleksi pelamar bila masih ada yang ingin diterima.
+          {{ request.pelamarMenunggu }} calon peserta PKL belum diputuskan dan tidak bisa diterima lagi setelah pendaftaran ditutup. Putuskan mereka dulu di Pendaftaran instansi atau Pendaftaran mandiri bila masih ada yang ingin diterima.
         </InlineAlert>
         <InlineAlert
           v-if="closing.error"

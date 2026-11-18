@@ -174,7 +174,7 @@ const files = useFilePreviewStore();
       <StateMessage
         v-else-if="!list.items.length"
         kind="empty"
-        :message="hasFilter ? 'Tidak ada surat yang cocok dengan filter ini.' : 'Belum ada surat. Surat balasan dibuat otomatis saat pelamar diterima; surat lain dibuat dari halaman ini atau detail peserta.'"
+        :message="hasFilter ? 'Tidak ada surat yang cocok dengan filter ini.' : 'Belum ada surat. Surat balasan dibuat otomatis saat calon peserta PKL diterima; surat lain dibuat dari halaman ini atau detail peserta.'"
       >
         <BaseButton
           v-if="hasFilter"
@@ -284,7 +284,7 @@ const files = useFilePreviewStore();
                   :loading="busy === `r${letter.id}`"
                   loading-text="Mencetak…"
                   :aria-label="`Cetak ulang surat ${letter.nomor} dari data terbaru`"
-                  title="Buat ulang PDF dari data peserta, sekolah, kuota, dan identitas perusahaan saat ini"
+                  title="Buat ulang PDF dari data peserta, sekolah, kebutuhan PKL, dan identitas perusahaan saat ini"
                   @click="act(`r${letter.id}`, () => reprintLetter(letter.id), 'Surat dicetak ulang dari data terbaru.')"
                 >
                   Cetak ulang

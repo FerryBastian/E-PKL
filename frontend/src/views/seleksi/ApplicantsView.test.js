@@ -88,6 +88,30 @@ describe('Pendaftaran instansi', () => {
   });
 });
 
+// Kata "kursi" ditolak klien (2026-11-18): kuota berarti jumlah tempat, kebutuhan yang dibuka disebut program PKL seperti portal publik.
+describe('kelompok per kuota', () => {
+  const request = (patch) => ({ id: 7, nomor: 'REQ-1', status: 'dibuka', jumlah: 4, terisi: 1, division: { name: 'Produksi' }, workshop: null, periodeMulai: '2026-12-01', periodeSelesai: '2027-05-01', ...patch });
+  const ana = { id: 51, nama: 'Ana', noRegistrasiPeserta: 'REG-1-01', status: 'pengajuan_masuk', interviews: [], major: { name: 'Teknik Mesin' }, application: { submittedAt: '2026-11-16T03:00:00Z', school: { name: 'SMK Bermou' }, request: { division: { name: 'Produksi' }, workshop: null } } };
+
+  it('menyebut berapa dari kuotanya yang sudah terisi', async () => {
+    const group = { request: request(), statusCounts: {}, total: 0 };
+    const wrapper = mount(ApplicantGroup, { props: { group, filters: {} }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Terisi 1 dari 4 kuota');
+    expect(wrapper.text()).not.toMatch(/kursi/i);
+  });
+
+  it('kuota penuh dengan calon peserta PKL yang menunggu memberi peringatan tanpa kata kursi', async () => {
+    listApplicants.mockResolvedValue({ items: [ana], meta: { total: 1, statusCounts: { pengajuan_masuk: 1 } } });
+    const group = { request: request({ jumlah: 2, terisi: 2 }), statusCounts: { pengajuan_masuk: 1 }, total: 1 };
+    const wrapper = mount(ApplicantGroup, { props: { group, filters: {}, defaultOpen: true }, global: { stubs } });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Kuota penuh, 2 dari 2 terisi');
+    expect(wrapper.text()).toContain('Kuota program PKL ini sudah penuh. Calon peserta PKL yang belum diputuskan tidak bisa diterima lagi.');
+    expect(wrapper.text()).not.toMatch(/kursi/i);
+  });
+});
+
 describe('Pendaftaran mandiri', () => {
   const rina = {
     id: 31, nama: 'Rina Mandiri', noRegistrasiPeserta: 'REG-2026-0003-01', status: 'pengajuan_masuk', interviews: [],

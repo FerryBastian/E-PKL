@@ -64,10 +64,10 @@ export async function getQuota(id) {
   const request = await requests.findById(id);
   const date = today();
   if (!request || request.status !== 'dibuka' || !request.batasPendaftaran || request.batasPendaftaran < date) {
-    throw new AppError('Kuota tidak ditemukan atau pendaftarannya sudah ditutup.', 404, 'NOT_FOUND');
+    throw new AppError('Program PKL tidak ditemukan atau pendaftarannya sudah ditutup.', 404, 'NOT_FOUND');
   }
   const filled = await countFilled([id]);
-  if ((filled.get(id) ?? 0) >= request.jumlah) throw new AppError('Kuota ini sudah terpenuhi.', 404, 'NOT_FOUND');
+  if ((filled.get(id) ?? 0) >= request.jumlah) throw new AppError('Kuota program PKL ini sudah terpenuhi.', 404, 'NOT_FOUND');
   return { ...toPublic(request, filled, await companiesById()), kontakHrd: await contacts.hrdContactOf(request.companyId) };
 }
 

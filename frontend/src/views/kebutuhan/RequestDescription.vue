@@ -16,7 +16,7 @@ const lists = computed(() => [
 const facts = computed(() => [
   { label: 'Jurusan', value: props.request.majors?.map((m) => m.name).join(', ') || 'Belum dipilih' },
   { label: 'Peserta yang dicari', value: audienceLabels[props.request.sasaran] ?? audienceLabels.semua },
-  { label: 'Batas pendaftaran', value: props.request.batasPendaftaran ? formatDate(props.request.batasPendaftaran) : 'Ditetapkan HRD saat membuka kuota' },
+  { label: 'Batas pendaftaran', value: props.request.batasPendaftaran ? formatDate(props.request.batasPendaftaran) : 'Ditetapkan HRD saat membuka program PKL' },
   { label: 'PIC Divisi', value: props.request.pic?.name ?? '–' },
 ]);
 </script>

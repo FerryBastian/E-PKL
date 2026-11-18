@@ -272,7 +272,7 @@ export async function submit(id, user) {
 
 const reviewText = {
   perlu_revisi: (r) => `Catatan HRD: ${r.reviewNote}\n\nPerbaiki pengajuan sesuai catatan, lalu ajukan kembali.`,
-  disetujui: (r) => `Jumlah yang disahkan: ${r.jumlah} peserta. HRD akan membuka kuota untuk pendaftaran.${r.reviewNote ? `\n\nCatatan HRD: ${r.reviewNote}` : ''}`,
+  disetujui: (r) => `Jumlah yang disahkan: ${r.jumlah} peserta. HRD akan membuka program PKL untuk pendaftaran.${r.reviewNote ? `\n\nCatatan HRD: ${r.reviewNote}` : ''}`,
   ditolak: (r) => `Alasan: ${r.reviewNote}`,
 };
 
@@ -314,7 +314,7 @@ export async function publish(id, { batasPendaftaran, persyaratan }, user) {
     const after = await repository.findById(id, tx);
     await audit.log(tx, { entity: 'placement_requests', entityId: id, action: 'publish', oldValue: auditFields(current), newValue: auditFields(after), userId: user.id });
     const batas = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${batasPendaftaran}T00:00:00Z`));
-    await notifyPic(tx, after, `Kuota ${after.jumlah} peserta sudah tampil di portal dan menerima pendaftaran sampai ${batas}.`);
+    await notifyPic(tx, after, `Program PKL dengan kuota ${after.jumlah} peserta sudah tampil di portal dan menerima pendaftaran sampai ${batas}.`);
     return after;
   });
   return withComputed(updated);

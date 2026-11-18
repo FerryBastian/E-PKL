@@ -50,7 +50,7 @@ describe('urutan surat', () => {
 describe('asal surat', () => {
   it('setiap surat menyebut dari mana asalnya', async () => {
     expect(asal(await open())).toEqual([
-      'Asal: Pendaftaran REG-2026-0002, otomatis saat pelamar diterima',
+      'Asal: Pendaftaran REG-2026-0002, otomatis saat calon peserta PKL diterima',
       'Asal: Perpanjangan, otomatis saat perpanjangan disetujui',
       'Asal: Pengembalian (ditarik), draft otomatis saat peserta ditarik instansinya',
       'Asal: Detail peserta, dibuat HRD',

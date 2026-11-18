@@ -93,7 +93,7 @@ export const letterTypeLabels = {
 };
 // Setiap jenis surat punya satu asal. Urutannya mengikuti alur: pendaftaran, masa PKL, lalu surat yang dibuat HRD.
 export const letterOrigins = {
-  balasan: { label: 'Pendaftaran', note: 'otomatis saat pelamar diterima' },
+  balasan: { label: 'Pendaftaran', note: 'otomatis saat calon peserta PKL diterima' },
   perpanjangan: { label: 'Perpanjangan', note: 'otomatis saat perpanjangan disetujui' },
   pengembalian: { label: 'Pengembalian (ditarik)', note: 'draft otomatis saat peserta ditarik instansinya' },
   pengembalian_pelanggaran: { label: 'Pengembalian (pelanggaran)', note: 'draft otomatis saat peserta dikembalikan karena pelanggaran' },

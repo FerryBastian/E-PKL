@@ -34,7 +34,7 @@ export const acceptBody = z.object({
   tanggalSelesai: date,
 });
 export const rejectBody = z.object({ alasan: z.string().trim().min(1).max(1000) });
-const bulkIds = z.array(id).min(1, { message: 'Pilih minimal satu pelamar.' }).max(100, { message: 'Maksimal 100 pelamar sekali proses.' })
-  .refine((ids) => new Set(ids).size === ids.length, { message: 'Ada pelamar yang terpilih dua kali.' });
+const bulkIds = z.array(id).min(1, { message: 'Pilih minimal satu calon peserta PKL.' }).max(100, { message: 'Maksimal 100 calon peserta PKL sekali proses.' })
+  .refine((ids) => new Set(ids).size === ids.length, { message: 'Ada calon peserta PKL yang terpilih dua kali.' });
 export const bulkScheduleBody = scheduleBody.extend({ ids: bulkIds });
 export const bulkRejectBody = rejectBody.extend({ ids: bulkIds });

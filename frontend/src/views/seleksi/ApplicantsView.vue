@@ -37,7 +37,7 @@ const { filters, perPage, pageSizes, setPerPage, list, pageCount, offset, load, 
 );
 const grouped = computed(() => filters.value.view !== 'semua');
 const groupKind = computed(() => (filters.value.view === 'kuota' ? 'kuota' : 'instansi'));
-const views = [{ value: '', label: 'Per instansi' }, { value: 'kuota', label: 'Per kuota' }, { value: 'semua', label: 'Semua pelamar' }];
+const views = [{ value: '', label: 'Per instansi', short: 'Instansi' }, { value: 'kuota', label: 'Per program PKL', short: 'Program' }, { value: 'semua', label: 'Semua calon peserta PKL', short: 'Semua' }];
 const filterKeys = ['status', 'requestId', 'schoolId', 'majorId', 'periode', 'search'];
 const hasFilter = computed(() => filterKeys.some((key) => filters.value[key]));
 const router = useRouter();
@@ -72,7 +72,7 @@ onMounted(async () => {
 });
 
 const activeFilters = computed(() => [
-  filters.value.requestId && { key: 'requestId', label: labelIn(options.value.quotas, filters.value.requestId, 'Kuota terpilih') },
+  filters.value.requestId && { key: 'requestId', label: labelIn(options.value.quotas, filters.value.requestId, 'Program PKL terpilih') },
   filters.value.schoolId && { key: 'schoolId', label: labelIn(options.value.schools, filters.value.schoolId, 'Instansi terpilih') },
   filters.value.majorId && { key: 'majorId', label: labelIn(options.value.majors, filters.value.majorId, 'Jurusan terpilih') },
   filters.value.periode && { key: 'periode', label: `Mulai ${formatMonth(filters.value.periode)}` },
@@ -129,13 +129,13 @@ const place = (a) => [a.application.request.division.name, a.application.request
         <template #inline>
           <BaseField
             v-slot="field"
-            label="Kuota"
+            label="Program PKL"
             hide-label
           >
             <SelectInput
               :id="field.id"
               :model-value="filters.requestId"
-              :options="[{ value: '', label: 'Semua kuota' }, ...options.quotas]"
+              :options="[{ value: '', label: 'Semua program PKL' }, ...options.quotas]"
               @update:model-value="apply({ requestId: $event })"
             />
           </BaseField>
@@ -185,7 +185,7 @@ const place = (a) => [a.application.request.division.name, a.application.request
       <StateMessage
         v-if="list.state === 'loading'"
         kind="loading"
-        :message="grouped ? `Memuat ${groupKind === 'kuota' ? 'kuota' : 'instansi'} dan pelamarnya…` : 'Memuat daftar pelamar…'"
+        :message="grouped ? `Memuat ${groupKind === 'kuota' ? 'program PKL' : 'instansi'} dan calon peserta PKL…` : 'Memuat daftar calon peserta PKL…'"
       />
       <StateMessage
         v-else-if="list.state === 'error'"
@@ -202,7 +202,7 @@ const place = (a) => [a.application.request.division.name, a.application.request
       <StateMessage
         v-else-if="!list.items.length"
         kind="empty"
-        :message="hasFilter ? `Tidak ada pelamar${filters.status ? ` dengan status ${statusLabel(filters.status)}` : ''} yang cocok dengan filter ini.` : 'Belum ada pelamar dari instansi. Pengajuan dari sekolah dan kampus muncul di sini.'"
+        :message="hasFilter ? `Tidak ada calon peserta PKL${filters.status ? ` dengan status ${statusLabel(filters.status)}` : ''} yang cocok dengan filter ini.` : 'Belum ada calon peserta PKL dari instansi. Pengajuan dari sekolah dan kampus muncul di sini.'"
       >
         <BaseButton
           v-if="hasFilter"
@@ -234,7 +234,7 @@ const place = (a) => [a.application.request.division.name, a.application.request
           :per-page="perPage"
           :page-sizes="pageSizes"
           :total="list.total"
-          :noun="groupKind === 'kuota' ? 'kuota' : 'instansi'"
+          :noun="groupKind === 'kuota' ? 'program PKL' : 'instansi'"
           @go="apply({ page: $event })"
           @size="setPerPage"
         />
@@ -360,7 +360,7 @@ const place = (a) => [a.application.request.division.name, a.application.request
           :per-page="perPage"
           :page-sizes="pageSizes"
           :total="list.total"
-          noun="pelamar"
+          noun="calon peserta PKL"
           @go="apply({ page: $event })"
           @size="setPerPage"
         />

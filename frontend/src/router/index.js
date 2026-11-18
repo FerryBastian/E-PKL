@@ -161,7 +161,7 @@ const routes = [
         path: '/seleksi/:id(\\d+)',
         name: 'seleksi-detail',
         component: () => import('../views/seleksi/ApplicantDetailView.vue'),
-        meta: { roles: ['admin', 'hrd'], modalTitle: 'Detail pelamar', menu: 'seleksi' },
+        meta: { roles: ['admin', 'hrd'], modalTitle: 'Detail calon peserta PKL', menu: 'seleksi' },
       },
       // Pendaftaran yang dibuka staf (mis. dari Audit log); pemohon membuka /pendaftaran/:id di atas Pengajuan PKL.
       {
@@ -182,7 +182,7 @@ const routes = [
         path: '/seleksi/mandiri/:id(\\d+)',
         name: 'seleksi-mandiri-detail',
         component: () => import('../views/seleksi/ApplicantDetailView.vue'),
-        meta: { roles: ['admin', 'hrd'], modalTitle: 'Detail pelamar', menu: 'seleksi-mandiri' },
+        meta: { roles: ['admin', 'hrd'], modalTitle: 'Detail calon peserta PKL', menu: 'seleksi-mandiri' },
       },
     ],
   },

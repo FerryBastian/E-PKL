@@ -6,7 +6,7 @@ Halo {{name}},
 
 {{labelInstansi}}: {{sekolah}}
 Penempatan: {{penempatan}}
-Periode kuota: {{periode}}
+Periode program PKL: {{periode}}
 
 {{pantau}}
 

@@ -35,7 +35,7 @@ const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, off
   { params: { view: 'tampilan', status: 'status', search: 'cari' }, sort: 'prioritas' },
 );
 const grouped = computed(() => !isDivisi && filters.value.view !== 'semua');
-const views = [{ value: '', label: 'Per divisi' }, { value: 'semua', label: 'Semua kuota' }];
+const views = [{ value: '', label: 'Per divisi' }, { value: 'semua', label: 'Semua kebutuhan' }];
 const refreshKey = ref(0);
 function refresh() {
   refreshKey.value += 1;
@@ -66,7 +66,7 @@ const emptyMessage = computed(() => {
   <div class="flex flex-col gap-4 lg:gap-6">
     <PageIntro
       v-if="isDivisi"
-      description="Kuota dibuka HRD setelah pengajuan disetujui."
+      description="Program PKL dibuka HRD setelah pengajuan disetujui."
     >
       <BaseButton @click="formOpen = true">
         Ajukan kebutuhan

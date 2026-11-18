@@ -64,7 +64,7 @@ describe('PermohonanDialog', () => {
 
   it('pratinjau mengikuti kuota yang dicentang: baris per divisi, jumlah peserta, dan periode gabungan', async () => {
     const wrapper = await open();
-    expect(wrapper.find('[data-pratinjau]').text()).toContain('Belum ada kuota dipilih');
+    expect(wrapper.find('[data-pratinjau]').text()).toContain('Belum ada kebutuhan dipilih');
     const check = async (nomor) => {
       const row = wrapper.findAll('[data-kuota]').find((r) => r.text().includes(nomor));
       await row.find('input').setValue(true);
@@ -78,7 +78,7 @@ describe('PermohonanDialog', () => {
       ['2', 'OP CNC', 'WORKSHOP NOBOREJO', '3 orang', 'Teknik Mesin'],
     ]);
     expect(preview.text()).toContain('20 Nov 2026 sampai 31 Mar 2027');
-    expect(wrapper.text()).toContain('2 kuota, 5 peserta');
+    expect(wrapper.text()).toContain('2 kebutuhan, 5 peserta');
   });
 
   it('mengirim semua kuota yang dicentang dalam satu surat, urut seperti pratinjau', async () => {
@@ -97,6 +97,6 @@ describe('PermohonanDialog', () => {
     await wrapper.find('form').trigger('submit');
     await flushPromises();
     expect(generateLetter).not.toHaveBeenCalled();
-    expect(wrapper.text()).toContain('Pilih sekolah tujuan dan minimal satu kuota.');
+    expect(wrapper.text()).toContain('Pilih sekolah tujuan dan minimal satu kebutuhan PKL.');
   });
 });

@@ -13,7 +13,7 @@ export const schoolGroups = async (req, res) => {
   const { items, meta } = await service.schoolGroups(req.validatedQuery);
   successList(res, items, meta);
 };
-const bulkMessage = (done, verb) => `${done.berhasil.length} pelamar ${verb}${done.gagal.length ? `, ${done.gagal.length} gagal` : ''}.`;
+const bulkMessage = (done, verb) => `${done.berhasil.length} calon peserta PKL ${verb}${done.gagal.length ? `, ${done.gagal.length} gagal` : ''}.`;
 export const bulkSchedule = async (req, res) => {
   const done = await service.bulkSchedule(req.body, req.user);
   success(res, done, bulkMessage(done, 'dijadwalkan interview dan diundang lewat email'));
@@ -27,6 +27,6 @@ export const schedule = async (req, res) => success(res, await service.scheduleI
 export const attendance = async (req, res) => success(res, await service.recordAttendance(req.params.id, req.body, req.user), 'Kehadiran interview dicatat.');
 export const accept = async (req, res) => {
   const result = await service.accept(req.params.id, req.body, req.user);
-  success(res, result, `Pelamar diterima sebagai ${result.accepted.participant.kodePeserta}. Surat balasan ${result.accepted.letter.nomor} dikirim.`);
+  success(res, result, `Calon peserta PKL diterima sebagai ${result.accepted.participant.kodePeserta}. Surat balasan ${result.accepted.letter.nomor} dikirim.`);
 };
-export const reject = async (req, res) => success(res, await service.reject(req.params.id, req.body, req.user), 'Pelamar ditolak dan diberi tahu lewat email.');
+export const reject = async (req, res) => success(res, await service.reject(req.params.id, req.body, req.user), 'Calon peserta PKL ditolak dan diberi tahu lewat email.');

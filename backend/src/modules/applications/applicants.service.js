@@ -34,13 +34,13 @@ const calendarDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric
 
 export function assertTransition(from, to) {
   if (!TRANSITIONS[from]?.includes(to)) {
-    throw new AppError(`Pelamar berstatus ${LABELS[from]} tidak bisa diubah ke ${LABELS[to]}.`, 409, 'INVALID_TRANSITION');
+    throw new AppError(`Calon peserta PKL berstatus ${LABELS[from]} tidak bisa diubah ke ${LABELS[to]}.`, 409, 'INVALID_TRANSITION');
   }
 }
 
 async function getOr404(id, db) {
   const applicant = await repository.findById(id, db);
-  if (!applicant) throw new AppError('Pelamar tidak ditemukan.', 404, 'NOT_FOUND');
+  if (!applicant) throw new AppError('Calon peserta PKL tidak ditemukan.', 404, 'NOT_FOUND');
   return applicant;
 }
 
@@ -187,15 +187,15 @@ async function scheduleOne(id, { scheduledAt, zoomUrl, catatan }, user, { onlyNe
   await prisma.$transaction(async (tx) => {
     const applicant = await getOr404(id, tx);
     if (onlyNew && applicant.status === 'interview') {
-      throw new AppError('Sudah berstatus Interview. Jadwal ulang dari detail pelamar.', 409, 'INVALID_TRANSITION');
+      throw new AppError('Sudah berstatus Interview. Jadwal ulang dari detail calon peserta PKL.', 409, 'INVALID_TRANSITION');
     }
     if (applicant.status === 'pengajuan_masuk') {
       assertTransition(applicant.status, 'interview');
       const { count } = await repository.updateStatusIf(id, ['pengajuan_masuk'], { status: 'interview' }, tx);
-      if (!count) throw new AppError('Status pelamar baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
+      if (!count) throw new AppError('Status calon peserta PKL baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
       await audit.log(tx, { entity: 'application_students', entityId: id, action: 'status', oldValue: { status: 'pengajuan_masuk' }, newValue: { status: 'interview' }, userId: user.id });
     } else if (applicant.status !== 'interview') {
-      throw new AppError(`Pelamar berstatus ${LABELS[applicant.status]} tidak bisa dijadwalkan interview.`, 409, 'INVALID_TRANSITION');
+      throw new AppError(`Calon peserta PKL berstatus ${LABELS[applicant.status]} tidak bisa dijadwalkan interview.`, 409, 'INVALID_TRANSITION');
     }
     const rescheduled = (await repository.supersedeScheduled(id, tx)).count > 0;
     const interview = await repository.createInterview({
@@ -291,12 +291,12 @@ export async function accept(id, body, user) {
     // MOU tetap wajib dilengkapi setelah bergabung: email penerimaan memintanya dan Monitoring mendaftar instansinya.
     const mouAktif = await hasActiveMou(applicant.application.school.id, undefined, tx);
     const request = await repository.lockRequest(applicant.application.request.id, tx);
-    if (request.status !== 'dibuka') throw new AppError('Kuota ini sudah terpenuhi atau tidak dibuka.', 409, 'QUOTA_FULL');
+    if (request.status !== 'dibuka') throw new AppError('Program PKL ini sudah terpenuhi atau tidak dibuka.', 409, 'QUOTA_FULL');
     const filled = await participants.countByRequest(request.id, tx);
     if (filled >= request.jumlah) throw new AppError('Kuota sudah penuh.', 409, 'QUOTA_FULL');
 
     const { count } = await repository.updateStatusIf(id, ['interview'], { status: 'diterima' }, tx);
-    if (!count) throw new AppError('Status pelamar baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
+    if (!count) throw new AppError('Status calon peserta PKL baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
     await repository.supersedeScheduled(id, tx);
     const participant = await participants.create({
       kodePeserta: await nextDocumentNumber(tx, 'PKL'),
@@ -408,7 +408,7 @@ async function rejectOne(id, { alasan }, user) {
     const applicant = await getOr404(id, tx);
     assertTransition(applicant.status, 'ditolak');
     const { count } = await repository.updateStatusIf(id, [applicant.status], { status: 'ditolak', rejectReason: alasan }, tx);
-    if (!count) throw new AppError('Status pelamar baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
+    if (!count) throw new AppError('Status calon peserta PKL baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
     await repository.supersedeScheduled(id, tx);
     await audit.log(tx, {
       entity: 'application_students', entityId: id, action: 'status', oldValue: { status: applicant.status }, newValue: { status: 'ditolak' }, reason: alasan, userId: user.id,

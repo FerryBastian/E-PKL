@@ -1439,7 +1439,7 @@ async function saveEnd() {
           />
         </BaseField>
         <p class="text-sm text-teks-lembut">
-          Kuota tidak dibuka lagi otomatis. Status ini tidak bisa dibatalkan dari aplikasi.
+          Kuota yang ditinggalkan tidak dibuka lagi otomatis. Status ini tidak bisa dibatalkan dari aplikasi.
         </p>
         <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
           <BaseButton

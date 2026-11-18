@@ -69,9 +69,10 @@ describe('kepala dan strip angka utama', () => {
     expect(strip[0].text).toContain('66');
     expect(strip[0].to).toEqual({ name: 'peserta', query: { status: 'aktif' } });
     expect(strip[1]).toMatchObject({ to: { name: 'kebutuhan', query: { status: 'dibuka' } } });
-    expect(strip[1].text).toContain('Kursi tersisa');
+    expect(strip[1].text).toContain('Kuota tersisa');
+    expect(strip[1].text).toContain('dari 2 program PKL yang dibuka');
     expect(strip[1].text).toContain('4');
-    expect(strip[2].text).toContain('Pelamar dalam proses');
+    expect(strip[2].text).toContain('Calon peserta PKL dalam proses');
     expect(strip[2].text).toContain('3');
     expect(strip[3].to).toEqual({ name: 'peserta', query: { dokumen: 'menunggu' } });
     expect(wrapper.find('ul[aria-label="Angka utama"]').html()).not.toContain('bg-nav');
@@ -99,7 +100,7 @@ describe('empat kartu angka utama: kepala berwarna menurut makna status (warna.m
     }
   });
 
-  it('Peserta aktif info, Kursi tersisa netral, Pelamar dan Dokumen warn bila ada', async () => {
+  it('Peserta aktif info, Kuota tersisa netral, Pelamar dan Dokumen warn bila ada', async () => {
     const wrapper = await open();
     expect([0, 1, 2, 3].map((i) => bg(head(wrapper, i)))).toEqual([['bg-info-latar'], ['bg-permukaan-2'], ['bg-warn-latar'], ['bg-warn-latar']]);
   });
@@ -141,8 +142,8 @@ describe('alur tahap untuk kebutuhan, pelamar, dan peserta', () => {
     expect(kebutuhan[2].text).toContain('Dibuka');
     expect(kebutuhan[2].text).toContain('5');
     expect(kebutuhan[2].to.name).toBe('kebutuhan');
-    expect(flow(wrapper, 'pelamar').map((s) => s.to.query.status)).toEqual(['pengajuan_masuk', 'interview', 'diterima']);
-    expect(flow(wrapper, 'pelamar')[1].to.name).toBe('seleksi');
+    expect(flow(wrapper, 'calon peserta PKL').map((s) => s.to.query.status)).toEqual(['pengajuan_masuk', 'interview', 'diterima']);
+    expect(flow(wrapper, 'calon peserta PKL')[1].to.name).toBe('seleksi');
     const peserta = flow(wrapper, 'peserta');
     expect(peserta.map((s) => s.to.query.status)).toEqual(['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai']);
     expect(peserta[3].text).toContain('66');
@@ -188,7 +189,7 @@ describe('alur tahap untuk kebutuhan, pelamar, dan peserta', () => {
   it('judul alur menyebut jumlah yang sedang berjalan, tanpa menghitung tahap tuntas', async () => {
     const section = text((await open()).find('section[aria-labelledby="m-proporsi"]'));
     expect(section).toContain('8 kebutuhan sedang berjalan');
-    expect(section).toContain('3 pelamar sedang berjalan');
+    expect(section).toContain('3 calon peserta PKL sedang berjalan');
     expect(section).toContain('112 peserta sedang berjalan');
   });
 
@@ -243,7 +244,7 @@ describe('tabel per divisi dan workshop', () => {
   it('kepala kolom menyebut isi tiap angka', async () => {
     const wrapper = await open();
     const heads = wrapper.findAll('section[aria-labelledby="m-divisi"] table thead th').map(text);
-    expect(heads).toEqual(['Divisi dan workshop', 'Aktif', 'Siap mulai', 'Selesai dalam 30 hari', 'Sudah selesai', 'Kursi tersisa', 'Pelamar diproses']);
+    expect(heads).toEqual(['Divisi dan workshop', 'Aktif', 'Siap mulai', 'Selesai dalam 30 hari', 'Sudah selesai', 'Kuota tersisa', 'Calon peserta PKL diproses']);
   });
 
   it('tiap baris menaut ke PKL Berjalan penempatan itu; baris Tanpa workshop hanya menyaring divisinya', async () => {
@@ -260,7 +261,7 @@ describe('tabel per divisi dan workshop', () => {
     const list = wrapper.find('section[aria-labelledby="m-divisi"] ul[data-divisi-hp]');
     expect(list.exists()).toBe(true);
     expect(text(list)).toContain('Integrator Electrical');
-    expect(text(list)).toContain('Kursi tersisa');
+    expect(text(list)).toContain('Kuota tersisa');
     expect(text(list)).toContain('WORKSHOP BENER');
   });
 
@@ -284,7 +285,7 @@ describe('tabel per divisi dan workshop', () => {
 
   it('tanpa data penempatan menjelaskan artinya', async () => {
     const wrapper = await open(summary({ perDivisi: [] }));
-    expect(wrapper.find('section[aria-labelledby="m-divisi"]').text()).toContain('Belum ada peserta, kuota dibuka, atau pelamar');
+    expect(wrapper.find('section[aria-labelledby="m-divisi"]').text()).toContain('Belum ada peserta, program PKL dibuka, atau calon peserta PKL');
     expect(wrapper.find('section[aria-labelledby="m-divisi"] table').exists()).toBe(false);
   });
 });
@@ -316,7 +317,7 @@ describe('Perlu perhatian', () => {
     expect(cards).toHaveLength(5);
     expect(cards.every((c) => c.classes().includes('border') && c.classes().includes('rounded-lg'))).toBe(true);
     const alur = wrapper.findAll('section[aria-labelledby="m-proporsi"] [data-kartu]');
-    expect(alur.map((c) => c.find('h3').text())).toEqual(['Kebutuhan PKL', 'Pelamar', 'Peserta']);
+    expect(alur.map((c) => c.find('h3').text())).toEqual(['Kebutuhan PKL', 'Calon peserta PKL', 'Peserta']);
     expect(wrapper.find('section[aria-labelledby="m-proporsi"] > h2, section[aria-labelledby="m-proporsi"] h2#m-proporsi').exists()).toBe(true);
   });
 
@@ -366,14 +367,15 @@ describe('Perlu perhatian', () => {
 });
 
 describe('Kuota dibuka', () => {
-  it('daftar baris dengan kursi terisi dan sisa hari ke batas pendaftaran', async () => {
+  it('daftar baris dengan kuota terisi dan sisa hari ke batas pendaftaran', async () => {
     const wrapper = await open();
     const section = wrapper.find('section[aria-labelledby="m-kuota"]');
     const items = section.findAll('ul > li');
+    expect(section.text()).toContain('2 program PKL, kuota 5 peserta: 1 terisi, 4 sisa.');
     expect(items).toHaveLength(2);
     expect(items[0].text()).toContain('Integrator Electrical, WORKSHOP NOBOREJO');
     expect(items[0].text()).toContain('REQ-2026-0011');
-    expect(items[0].text()).toContain('1 dari 3 terisi');
+    expect(items[0].text()).toContain('1 dari 3 kuota terisi');
     expect(items[0].text()).toContain('3 hari lagi');
     expect(items[1].text()).toContain('OP CNC');
     expect(items[1].text()).toContain('46 hari lagi');

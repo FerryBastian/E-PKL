@@ -110,7 +110,7 @@ describe('interview', () => {
     await schedule(ctx, b);
     const [notice] = await notices();
     expect(notice.recipient).toBe(ctx.hrd.user.email);
-    expect(notice.subject).toBe('Interview pelamar dari instansi tanpa MOU: SMK Bermou');
+    expect(notice.subject).toBe('Interview calon peserta PKL dari instansi tanpa MOU: SMK Bermou');
     expect(notice.body).toContain('Siswa 2 dari SMK Bermou dijadwalkan interview untuk Produksi, WS Perakitan pada');
     expect(notice.body).toContain('mendaftar sendiri di DIIP lewat akun Bu Guru.');
     expect(notice.body).not.toContain('guru@smk.test');
@@ -394,9 +394,9 @@ describe('aksi massal', () => {
 
     const res = await bulk(ctx, 'interviews', body);
     expect(res.status).toBe(200);
-    expect(res.body.message).toBe('2 pelamar dijadwalkan interview dan diundang lewat email, 1 gagal.');
+    expect(res.body.message).toBe('2 calon peserta PKL dijadwalkan interview dan diundang lewat email, 1 gagal.');
     expect(res.body.data.berhasil).toEqual([a, b]);
-    expect(res.body.data.gagal).toEqual([{ id: c, nama: 'Siswa 3', message: 'Sudah berstatus Interview. Jadwal ulang dari detail pelamar.' }]);
+    expect(res.body.data.gagal).toEqual([{ id: c, nama: 'Siswa 3', message: 'Sudah berstatus Interview. Jadwal ulang dari detail calon peserta PKL.' }]);
     const statuses = await prisma.applicationStudent.findMany({ where: { id: { in: [a, b] } }, select: { status: true } });
     expect(statuses.map((s) => s.status)).toEqual(['interview', 'interview']);
     const invites = await prisma.notificationOutbox.findMany({ where: { body: { contains: 'https://zoom.us/j/555' } } });

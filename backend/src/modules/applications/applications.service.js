@@ -37,19 +37,19 @@ const AUDIENCE_LABEL = { sekolah: 'SMK/SMA sederajat', mahasiswa: 'mahasiswa' };
 export async function validateApplication({ requestId, schoolId, students, audience }) {
   const quota = await requests.findById(requestId);
   if (!quota || !['dibuka', 'terpenuhi'].includes(quota.status)) {
-    throw new AppError('Kuota tidak ditemukan atau belum dibuka.', 409, 'QUOTA_CLOSED', [{ field: 'requestId', message: 'Pilih kuota yang sedang dibuka.' }]);
+    throw new AppError('Program PKL tidak ditemukan atau belum dibuka.', 409, 'QUOTA_CLOSED', [{ field: 'requestId', message: 'Pilih program PKL yang sedang dibuka.' }]);
   }
   if (quota.status === 'terpenuhi') {
-    throw new AppError('Kuota ini sudah terpenuhi.', 409, 'QUOTA_FULL', [{ field: 'requestId', message: 'Kuota sudah terpenuhi. Pilih kuota lain.' }]);
+    throw new AppError('Kuota program PKL ini sudah terpenuhi.', 409, 'QUOTA_FULL', [{ field: 'requestId', message: 'Kuota sudah terpenuhi. Pilih program PKL lain.' }]);
   }
   if (quota.batasPendaftaran < today()) {
-    throw new AppError('Pendaftaran untuk kuota ini sudah ditutup.', 409, 'QUOTA_CLOSED', [{ field: 'requestId', message: 'Batas pendaftaran sudah lewat. Pilih kuota lain.' }]);
+    throw new AppError('Pendaftaran untuk program PKL ini sudah ditutup.', 409, 'QUOTA_CLOSED', [{ field: 'requestId', message: 'Batas pendaftaran sudah lewat. Pilih program PKL lain.' }]);
   }
   const school = await schools.findActiveById(schoolId);
   if (!school) throw new AppError('Instansi akun ini tidak ditemukan. Lengkapi identitas instansi dulu.', 409, 'INSTITUTION_REQUIRED');
   const pelamar = audience ?? AUDIENCE_BY_TYPE[school.type];
   if (pelamar && quota.sasaran !== 'semua' && quota.sasaran !== pelamar) {
-    throw new AppError(`Kuota ini hanya untuk ${AUDIENCE_LABEL[quota.sasaran]}.`, 409, 'AUDIENCE_MISMATCH', [{ field: 'requestId', message: `Kuota ini hanya untuk ${AUDIENCE_LABEL[quota.sasaran]}. Pilih kuota lain.` }]);
+    throw new AppError(`Program PKL ini hanya untuk ${AUDIENCE_LABEL[quota.sasaran]}.`, 409, 'AUDIENCE_MISMATCH', [{ field: 'requestId', message: `Program PKL ini hanya untuk ${AUDIENCE_LABEL[quota.sasaran]}. Pilih program PKL lain.` }]);
   }
 
   const details = [];
@@ -57,7 +57,7 @@ export async function validateApplication({ requestId, schoolId, students, audie
   const seen = new Map();
   students.forEach((student, i) => {
     if (!allowedMajors.has(student.majorId)) {
-      details.push({ field: `students.${i}.majorId`, message: `Jurusan tidak dibuka pada kuota ini. Pilih: ${quota.majors.map((m) => m.name).join(', ')}.` });
+      details.push({ field: `students.${i}.majorId`, message: `Jurusan tidak dibuka pada program PKL ini. Pilih: ${quota.majors.map((m) => m.name).join(', ')}.` });
     }
     if (seen.has(student.nisnNim)) {
       details.push({ field: `students.${i}.nisnNim`, message: `NISN/NIM sama dengan siswa baris ${seen.get(student.nisnNim) + 1}.` });
@@ -67,7 +67,7 @@ export async function validateApplication({ requestId, schoolId, students, audie
   });
   for (const duplicate of await repository.findActiveDuplicates(requestId, students)) {
     const i = students.findIndex((s) => s.nisnNim === duplicate.nisnNim && s.email === duplicate.email);
-    details.push({ field: `students.${i}.nisnNim`, message: `Siswa ini sudah punya pengajuan aktif pada kuota yang sama (${duplicate.noRegistrasiPeserta}).` });
+    details.push({ field: `students.${i}.nisnNim`, message: `Siswa ini sudah punya pengajuan aktif pada program PKL yang sama (${duplicate.noRegistrasiPeserta}).` });
   }
   const returned = await participants.findBlockingReturns({ schoolId: school.id, students });
   students.forEach((student, i) => {

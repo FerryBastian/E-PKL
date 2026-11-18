@@ -75,7 +75,7 @@ describe('pendaftaran jalur sekolah oleh pemohon', () => {
     });
     expect(res.status).toBe(400);
     expect(res.body.error.details).toEqual(expect.arrayContaining([
-      { field: 'requestId', message: 'Pilih kuota.' },
+      { field: 'requestId', message: 'Pilih program PKL.' },
       { field: 'suratFileId', message: 'Unggah surat pengajuan resmi dari sekolah.' },
       { field: 'students.0.majorId', message: 'Pilih jurusan.' },
     ]));
@@ -117,14 +117,14 @@ describe('pendaftaran jalur sekolah oleh pemohon', () => {
       .send(schoolBody(ctx, fileId, [student(ctx, { majorId: ctx.akuntansi.id }), student(ctx, { email: 'lain@uji.test' })]));
     expect(wrongMajor.status).toBe(400);
     expect(wrongMajor.body.error.details).toEqual([
-      { field: 'students.0.majorId', message: 'Jurusan tidak dibuka pada kuota ini. Pilih: Teknik Mesin.' },
+      { field: 'students.0.majorId', message: 'Jurusan tidak dibuka pada program PKL ini. Pilih: Teknik Mesin.' },
       { field: 'students.1.nisnNim', message: 'NISN/NIM sama dengan siswa baris 1.' },
     ]);
 
     expect((await api().post('/api/v1/applications').set(auth(ctx.pemohon.token)).send(schoolBody(ctx, fileId, [student(ctx)]))).status).toBe(201);
     const again = await api().post('/api/v1/applications').set(auth(ctx.pemohon.token)).send(schoolBody(ctx, fileId, [student(ctx)]));
     expect(again.status).toBe(400);
-    expect(again.body.error.details[0]).toEqual({ field: 'students.0.nisnNim', message: `Siswa ini sudah punya pengajuan aktif pada kuota yang sama (REG-${YEAR}-0001-01).` });
+    expect(again.body.error.details[0]).toEqual({ field: 'students.0.nisnNim', message: `Siswa ini sudah punya pengajuan aktif pada program PKL yang sama (REG-${YEAR}-0001-01).` });
 
     await prisma.applicationStudent.updateMany({ data: { status: 'ditolak' } });
     expect((await api().post('/api/v1/applications').set(auth(ctx.pemohon.token)).send(schoolBody(ctx, fileId, [student(ctx)]))).status).toBe(201);

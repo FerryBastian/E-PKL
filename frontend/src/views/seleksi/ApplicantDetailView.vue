@@ -65,7 +65,7 @@ async function saveSchedule() {
     page.value.data = await applicantsApi.scheduleInterview(id.value, {
       scheduledAt: `${sched.tanggal}T${sched.jam}:00+07:00`, zoomUrl: sched.zoomUrl, catatan: sched.catatan || undefined,
     });
-    toast.success('Jadwal interview disimpan dan undangan dikirim ke email pelamar.');
+    toast.success('Jadwal interview disimpan dan undangan dikirim ke email calon peserta PKL.');
     scheduleDialog.value = false;
   } catch (error) {
     if (error.details) sched.errors = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
@@ -81,7 +81,7 @@ async function attendance(interview, status) {
   attending.value = `${interview.id}-${status}`;
   try {
     page.value.data = await applicantsApi.recordAttendance(interview.id, { status });
-    toast.success(status === 'hadir' ? 'Pelamar dicatat hadir.' : 'Pelamar dicatat tidak hadir.');
+    toast.success(status === 'hadir' ? 'Calon peserta PKL dicatat hadir.' : 'Calon peserta PKL dicatat tidak hadir.');
   } catch (error) {
     actionError.value = error.message;
   } finally {
@@ -147,7 +147,7 @@ async function saveReject() {
   rej.fieldError = '';
   try {
     page.value.data = await applicantsApi.rejectApplicant(id.value, rej.alasan);
-    toast.success('Pelamar ditolak dan diberi tahu lewat email.');
+    toast.success('Calon peserta PKL ditolak dan diberi tahu lewat email.');
     rejectDialog.value = false;
   } catch (error) {
     if (error.details) rej.fieldError = error.details[0].message;
@@ -165,7 +165,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
     <StateMessage
       v-if="page.state === 'loading'"
       kind="loading"
-      message="Memuat data pelamar…"
+      message="Memuat data calon peserta PKL…"
     />
     <section
       v-else-if="page.state !== 'ready'"
@@ -173,7 +173,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
     >
       <StateMessage
         :kind="page.state === 'error' ? 'error' : 'empty'"
-        :message="page.state === 'missing' ? 'Pelamar tidak ditemukan.' : 'Data pelamar tidak dapat dimuat. Periksa koneksi lalu coba lagi.'"
+        :message="page.state === 'missing' ? 'Calon peserta PKL tidak ditemukan.' : 'Data calon peserta PKL tidak dapat dimuat. Periksa koneksi lalu coba lagi.'"
       >
         <BaseButton
           v-if="page.state === 'error'"
@@ -212,7 +212,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
         tone="warn"
         title="Instansi belum memiliki MOU aktif"
       >
-        Pelamar tetap bisa diterima. MOU dengan {{ a.application.school.name }} wajib dilengkapi setelah peserta bergabung; email penerimaan memintanya.
+        Calon peserta PKL tetap bisa diterima. MOU dengan {{ a.application.school.name }} wajib dilengkapi setelah peserta bergabung; email penerimaan memintanya.
         <RouterLink
           :to="{ name: 'sekolah-detail', params: { id: a.application.school.id } }"
           class="text-tautan underline underline-offset-2"
@@ -250,7 +250,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
               </BaseButton>
               <template v-else>
                 <BaseButton @click="openAccept">
-                  Terima pelamar
+                  Terima calon peserta PKL
                 </BaseButton>
                 <BaseButton
                   variant="secondary"
@@ -278,7 +278,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
               id="judul-pelamar"
               class="mb-4 text-lg font-semibold"
             >
-              Data pelamar
+              Data calon peserta PKL
             </h3>
             <dl class="grid gap-x-6 gap-y-1 text-base @md:grid-cols-[10rem_1fr] @md:gap-y-2">
               <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
@@ -544,7 +544,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
             </h3>
             <dl class="grid gap-x-6 gap-y-1 text-base @md:grid-cols-[10rem_1fr] @md:gap-y-2">
               <dt class="text-sm text-teks-lembut not-first:mt-3 sm:pt-0.5 @md:not-first:mt-0">
-                Kuota
+                Program PKL
               </dt>
               <dd class="text-teks">
                 {{ request.division.name }}{{ request.workshop ? `, ${request.workshop.name}` : '' }}
@@ -658,7 +658,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
         </BaseField>
         <BaseField
           v-slot="field"
-          label="Catatan untuk pelamar"
+          label="Catatan untuk calon peserta PKL"
           optional
         >
           <TextArea
@@ -688,7 +688,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
 
     <BaseDialog
       v-model:open="acceptDialog"
-      title="Terima pelamar"
+      title="Terima calon peserta PKL"
     >
       <form
         class="flex flex-col gap-4"
@@ -785,7 +785,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
 
     <BaseDialog
       v-model:open="rejectDialog"
-      title="Tolak pelamar"
+      title="Tolak calon peserta PKL"
     >
       <form
         class="flex flex-col gap-4"
@@ -827,7 +827,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
             :loading="rej.saving"
             loading-text="Menyimpan…"
           >
-            Tolak pelamar
+            Tolak calon peserta PKL
           </BaseButton>
         </div>
       </form>

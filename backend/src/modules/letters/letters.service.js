@@ -133,8 +133,8 @@ async function permohonanQuotas(tx, ids) {
   const quotas = [];
   for (const id of ids) {
     const quota = await requests.findById(id, tx);
-    if (!quota) throw new AppError('Kuota tidak ditemukan.', 404, 'NOT_FOUND');
-    if (!['disetujui', 'dibuka'].includes(quota.status)) throw new AppError(`Kuota ${quota.nomor} belum disetujui atau sudah ditutup. Pilih kuota yang disetujui atau dibuka.`, 409, 'INVALID_STATE');
+    if (!quota) throw new AppError('Kebutuhan PKL tidak ditemukan.', 404, 'NOT_FOUND');
+    if (!['disetujui', 'dibuka'].includes(quota.status)) throw new AppError(`Kebutuhan ${quota.nomor} belum disetujui atau sudah ditutup. Pilih kebutuhan yang disetujui atau dibuka.`, 409, 'INVALID_STATE');
     quotas.push(quota);
   }
   return quotas;
@@ -163,7 +163,7 @@ export async function generateManual(body, user) {
       const school = await schools.findActiveById(body.schoolId, tx);
       if (!school) throw new AppError('Sekolah tidak ditemukan.', 404, 'NOT_FOUND');
       const ids = body.requestIds ?? (body.requestId ? [body.requestId] : []);
-      if (!ids.length) throw new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', [{ field: 'requestIds', message: 'Pilih minimal satu kuota.' }]);
+      if (!ids.length) throw new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', [{ field: 'requestIds', message: 'Pilih minimal satu kebutuhan PKL.' }]);
       const quotas = await permohonanQuotas(tx, ids);
       return generate(tx, {
         type: 'permohonan', status: 'draft', schoolId: school.id, requestId: quotas[0].id, requestIds: quotas.map((q) => q.id), createdBy: user.id, data: permohonanData(quotas),
@@ -186,7 +186,7 @@ async function reprintSource(tx, letter) {
   if (letter.type === 'permohonan') {
     const ids = letter.requestIds?.length ? letter.requestIds : [letter.requestId].filter(Boolean);
     const quotas = (await Promise.all(ids.map((id) => requests.findById(id, tx)))).filter(Boolean);
-    if (!ids.length || quotas.length !== ids.length) throw unavailable('Kuota surat permohonan ini tidak tercatat karena suratnya dibuat sebelum ada fitur cetak ulang. Buat surat permohonan baru dari kuota yang benar.');
+    if (!ids.length || quotas.length !== ids.length) throw unavailable('Kebutuhan PKL di surat permohonan ini tidak tercatat karena suratnya dibuat sebelum ada fitur cetak ulang. Buat surat permohonan baru dari kebutuhan yang benar.');
     return { schoolId: letter.schoolId, data: permohonanData(quotas) };
   }
   const participant = letter.participantId ? await participants.findById(letter.participantId, tx) : null;

@@ -47,8 +47,8 @@ const strip = computed(() => {
   const waiting = (value) => (value > 0 ? 'warn' : 'netral');
   return [
     { label: 'Peserta aktif', value: countOf(d.peserta, 'aktif'), hint: `${d.akanSelesai.total} selesai dalam ${d.akanSelesai.hari} hari`, to: pesertaTo('aktif'), tone: 'info', icon: Table },
-    { label: 'Kursi tersisa', value: d.kuota.sisa, hint: `di ${d.kuota.pengajuan} kuota yang dibuka`, to: { name: 'kebutuhan', query: { status: 'dibuka' } }, tone: 'netral', icon: ListChecked },
-    { label: 'Pelamar dalam proses', value: masuk + interview, hint: `${masuk} pengajuan masuk, ${interview} interview`, to: { name: 'seleksi', query: { status: 'pengajuan_masuk' } }, tone: waiting(masuk + interview), icon: TaskApproved },
+    { label: 'Kuota tersisa', value: d.kuota.sisa, hint: `dari ${d.kuota.pengajuan} program PKL yang dibuka`, to: { name: 'kebutuhan', query: { status: 'dibuka' } }, tone: 'netral', icon: ListChecked },
+    { label: 'Calon peserta PKL dalam proses', value: masuk + interview, hint: `${masuk} pengajuan masuk, ${interview} interview`, to: { name: 'seleksi', query: { status: 'pengajuan_masuk' } }, tone: waiting(masuk + interview), icon: TaskApproved },
     { label: 'Dokumen menunggu verifikasi', value: d.dokumen.menungguVerifikasi, hint: `${d.dokumen.ditolak} ditolak, menunggu unggah ulang`, to: { name: 'peserta', query: { dokumen: 'menunggu' } }, tone: waiting(d.dokumen.menungguVerifikasi), icon: Identification },
   ];
 });
@@ -72,7 +72,7 @@ const flows = computed(() => {
   const toSeleksi = (status) => ({ name: 'seleksi', query: { status } });
   return [
     make({ title: 'Kebutuhan PKL', noun: 'kebutuhan', steps: requestSteps, active: ['diajukan', 'disetujui', 'dibuka'], done: 'terpenuhi', rows: d.kebutuhan, to: toKebutuhan, others: ['draft', 'perlu_revisi', 'ditolak'] }),
-    make({ title: 'Pelamar', noun: 'pelamar', steps: applicantSteps, active: ['pengajuan_masuk', 'interview'], done: 'diterima', rows: d.pelamar, to: toSeleksi, others: ['ditolak'] }),
+    make({ title: 'Calon peserta PKL', noun: 'calon peserta PKL', steps: applicantSteps, active: ['pengajuan_masuk', 'interview'], done: 'diterima', rows: d.pelamar, to: toSeleksi, others: ['ditolak'] }),
     make({ title: 'Peserta', noun: 'peserta', steps: participantSteps, active: ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'], done: 'selesai', rows: d.peserta, to: pesertaTo, others: ['mengundurkan_diri', 'dikembalikan'] }),
   ];
 });
@@ -84,8 +84,8 @@ const columns = computed(() => [
   { key: 'siapMulai', label: 'Siap mulai' },
   { key: 'akanSelesai', label: `Selesai dalam ${s.value.akanSelesai.hari} hari` },
   { key: 'selesai', label: 'Sudah selesai' },
-  { key: 'kursiSisa', label: 'Kursi tersisa' },
-  { key: 'pelamar', label: 'Pelamar diproses' },
+  { key: 'kursiSisa', label: 'Kuota tersisa' },
+  { key: 'pelamar', label: 'Calon peserta PKL diproses' },
 ]);
 const divisionTo = (id, area) => ({ name: 'peserta', query: { status: 'aktif', divisi: String(id), ...(area ? { area } : {}) } });
 const UNIT_LIMIT = 10;
@@ -403,14 +403,14 @@ const rowLink = 'flex min-h-11 items-center justify-between gap-3 px-4 py-2 text
             Per divisi dan workshop
           </h2>
           <p class="text-sm text-teks-lembut">
-            Peserta menurut penempatan sekarang. Kursi tersisa dari kuota Dibuka; pelamar yang masih Pengajuan Masuk atau Interview.
+            Peserta menurut penempatan sekarang. Kuota tersisa dihitung dari program PKL yang dibuka; calon peserta PKL diproses adalah yang masih Pengajuan Masuk atau Interview.
           </p>
         </div>
         <p
           v-if="!unitRows.length"
           class="border-t border-garis px-4 py-6 text-sm text-teks-lembut md:px-6"
         >
-          Belum ada peserta, kuota dibuka, atau pelamar yang tercatat di divisi mana pun.
+          Belum ada peserta, program PKL dibuka, atau calon peserta PKL yang tercatat di divisi mana pun.
         </p>
         <template v-else>
           <div class="hidden border-t border-garis md:block">
@@ -522,17 +522,17 @@ const rowLink = 'flex min-h-11 items-center justify-between gap-3 px-4 py-2 text
             id="m-kuota"
             class="text-lg font-semibold text-teks"
           >
-            Kuota dibuka
+            Program PKL dibuka
           </h2>
           <p class="text-sm tabular-nums text-teks-lembut">
-            {{ formatNumber(s.kuota.pengajuan) }} kuota, {{ formatNumber(s.kuota.jumlah) }} kursi: {{ formatNumber(s.kuota.terisi) }} terisi, {{ formatNumber(s.kuota.sisa) }} sisa.
+            {{ formatNumber(s.kuota.pengajuan) }} program PKL, kuota {{ formatNumber(s.kuota.jumlah) }} peserta: {{ formatNumber(s.kuota.terisi) }} terisi, {{ formatNumber(s.kuota.sisa) }} sisa.
           </p>
         </div>
         <p
           v-if="!s.kuota.items.length"
           class="border-t border-garis px-4 py-6 text-sm text-teks-lembut md:px-6"
         >
-          Tidak ada kebutuhan berstatus Dibuka. Kuota baru muncul di sini setelah HRD membuka kebutuhan yang disetujui.
+          Tidak ada kebutuhan berstatus Dibuka. Program PKL baru muncul di sini setelah HRD membuka kebutuhan yang disetujui.
         </p>
         <ul
           v-else
@@ -562,7 +562,7 @@ const rowLink = 'flex min-h-11 items-center justify-between gap-3 px-4 py-2 text
                   :jumlah="r.jumlah"
                   :sisa="Math.max(0, r.jumlah - r.terisi)"
                 />
-                <span class="text-sm tabular-nums text-teks-lembut">{{ r.terisi }} dari {{ r.jumlah }} terisi</span>
+                <span class="text-sm tabular-nums text-teks-lembut">{{ r.terisi }} dari {{ r.jumlah }} kuota terisi</span>
               </span>
               <span class="text-sm tabular-nums text-teks-lembut">
                 Batas {{ formatDate(r.batasPendaftaran) }},

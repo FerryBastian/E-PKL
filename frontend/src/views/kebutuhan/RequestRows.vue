@@ -58,7 +58,7 @@ watch(() => props.items.concat(...(props.sections ?? []).map((s) => s.items)), (
         <span
           v-if="b.total != null"
           class="tabular-nums text-teks-lembut"
-        >{{ b.total }} kuota<template v-if="b.summary">: {{ b.summary }}</template></span>
+        >{{ b.total }} kebutuhan<template v-if="b.summary">: {{ b.summary }}</template></span>
       </h4>
       <ul class="divide-y divide-garis">
         <li
@@ -197,7 +197,7 @@ watch(() => props.items.concat(...(props.sections ?? []).map((s) => s.items)), (
           >
             <span class="block font-semibold text-teks">{{ b.title }}</span>{{ ' ' }}
             <template v-if="b.total != null">
-              <span class="mt-0.5 block tabular-nums text-teks-lembut">{{ b.total }} kuota<span
+              <span class="mt-0.5 block tabular-nums text-teks-lembut">{{ b.total }} kebutuhan<span
                 v-if="b.summary"
                 class="sr-only"
               >: </span></span>

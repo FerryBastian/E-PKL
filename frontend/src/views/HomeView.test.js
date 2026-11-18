@@ -101,11 +101,22 @@ describe('panel ringkasan beranda HRD', () => {
     dashboardSummary.mockResolvedValue(summary({ pelamar: [{ status: 'pengajuan_masuk', total: 1 }, { status: 'interview', total: 2 }] }));
     const wrapper = await open(hrd);
     const [pelamar] = tiles(wrapper);
-    expect(pelamar.text).toContain('Pelamar perlu diproses');
+    expect(pelamar.text).toContain('Calon peserta PKL perlu diproses');
     expect(pelamar.text).toContain('3');
     expect(pelamar.text).toContain('1 pengajuan masuk, 2 interview');
     expect(pelamar.to).toEqual({ name: 'seleksi', query: { status: 'pengajuan_masuk' } });
     expect(wrapper.find('section[aria-labelledby="judul-ringkasan"] ul a').classes()).toContain('bg-nav-aktif');
+  });
+
+  it('tile kedua menyebut kuota tersisa dari program PKL yang dibuka, tanpa kata kursi', async () => {
+    dashboardSummary.mockResolvedValue(summary());
+    const wrapper = await open(hrd);
+    const sisa = tiles(wrapper)[1];
+    expect(sisa.text).toContain('Kuota tersisa');
+    expect(sisa.text).toContain('5');
+    expect(sisa.text).toContain('dari 2 program PKL yang dibuka');
+    expect(sisa.text).not.toMatch(/kursi/i);
+    expect(sisa.to).toEqual({ name: 'kebutuhan', query: { status: 'dibuka' } });
   });
 });
 

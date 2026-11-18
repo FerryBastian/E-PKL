@@ -84,7 +84,7 @@ describe('daftar Kebutuhan PKL untuk HRD', () => {
     const heads = wrapper.findAll('[data-grup] h3');
     expect(heads.map((h) => h.find('[data-divisi]').text())).toEqual(['PRODUKSI', 'OP CNC']);
     expect(heads[0].text()).toContain('1 menunggu review');
-    expect(heads[0].text()).toContain('2 kuota di 2 workshop');
+    expect(heads[0].text()).toContain('2 kebutuhan di 2 workshop');
     // Ringkasan workshop di kepala hanya saat tertutup; saat dibuka workshop sudah tampil di kolom pertama tabel.
     expect(heads[0].find('[data-workshop-ringkas]').exists()).toBe(false);
     expect(heads[1].find('[data-workshop-ringkas]').text()).toBe('WORKSHOP NOBOREJO 1');
@@ -106,16 +106,16 @@ describe('daftar Kebutuhan PKL untuk HRD', () => {
     const parts = tables[0].findAll('tbody');
     expect(parts).toHaveLength(2);
     const cell = (part) => part.find('th[data-workshop]');
-    expect(cell(parts[0]).text().replace(/\s+/g, ' ')).toBe('WORKSHOP BENER 1 kuota: 1 Diajukan, 1 Ditolak');
+    expect(cell(parts[0]).text().replace(/\s+/g, ' ')).toBe('WORKSHOP BENER 1 kebutuhan: 1 Diajukan, 1 Ditolak');
     expect(cell(parts[0]).attributes()).toMatchObject({ scope: 'rowgroup', rowspan: '1' });
     expect(parts[0].text()).toContain('REQ-2026-0022');
-    expect(cell(parts[1]).text().replace(/\s+/g, ' ')).toBe('Semua workshop 1 kuota: 1 Dibuka');
+    expect(cell(parts[1]).text().replace(/\s+/g, ' ')).toBe('Semua workshop 1 kebutuhan: 1 Dibuka');
     expect(parts[1].text()).toContain('REQ-2026-0018');
     // Kolom nomor baris: sel pertama setelah sel workshop.
     expect(tables[0].findAll('tr[data-kuota]').map((tr) => tr.find('td').text())).toEqual(['1', '2']);
     // Di HP workshop menjadi judul di atas daftarnya, dan baris kuota tidak mengulang namanya.
     const hp = wrapper.findAll('[data-grup]')[0].findAll('.md\\:hidden h4[data-workshop]');
-    expect(hp.map((h) => h.text().replace(/\s+/g, ' '))).toEqual(['WORKSHOP BENER 1 kuota: 1 Diajukan, 1 Ditolak', 'Semua workshop 1 kuota: 1 Dibuka']);
+    expect(hp.map((h) => h.text().replace(/\s+/g, ' '))).toEqual(['WORKSHOP BENER 1 kebutuhan: 1 Diajukan, 1 Ditolak', 'Semua workshop 1 kebutuhan: 1 Dibuka']);
     expect(wrapper.find('.md\\:hidden li[data-kuota]').text()).not.toContain('WORKSHOP BENER');
   });
 

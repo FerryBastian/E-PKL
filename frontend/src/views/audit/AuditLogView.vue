@@ -26,7 +26,7 @@ const entities = {
   participant_documents: { label: 'Dokumen peserta', link: (e) => e.newValue?.participantId && { name: 'peserta-detail', params: { id: e.newValue.participantId } } },
   placement_requests: { label: 'Kebutuhan PKL', link: (e) => e.entityId && { name: 'kebutuhan-detail', params: { id: e.entityId } } },
   applications: { label: 'Pendaftaran', link: (e) => e.entityId && { name: 'pendaftaran-detail', params: { id: e.entityId } } },
-  application_students: { label: 'Pelamar', link: (e) => e.entityId && { name: 'seleksi-detail', params: { id: e.entityId } } },
+  application_students: { label: 'Calon peserta PKL', link: (e) => e.entityId && { name: 'seleksi-detail', params: { id: e.entityId } } },
   interviews: { label: 'Interview' },
   extension_requests: { label: 'Perpanjangan' },
   letters: { label: 'Surat' },
@@ -41,7 +41,7 @@ const entities = {
 };
 const entityOptions = [{ value: '', label: 'Semua data' }, ...Object.entries(entities).map(([value, e]) => ({ value, label: e.label }))];
 const actionLabels = {
-  create: 'Dibuat', update: 'Diubah', status: 'Status diubah', submit: 'Diajukan', review: 'Direview', publish: 'Kuota dibuka', fulfilled: 'Kuota terpenuhi',
+  create: 'Dibuat', update: 'Diubah', status: 'Status diubah', submit: 'Diajukan', review: 'Direview', publish: 'Program PKL dibuka', fulfilled: 'Kuota terpenuhi',
   approve: 'Disetujui', reject: 'Ditolak', validate: 'Divalidasi', expire: 'Kedaluwarsa otomatis', archive: 'Diarsipkan', register: 'Mendaftar akun',
   reset_password: 'Kata sandi diatur ulang', data_diri: 'Data diri dikirim peserta', update_penempatan: 'Penempatan atau tanggal diubah', dbis: 'Status DBIS diubah',
   invite: 'Diundang pembekalan', attendance: 'Kehadiran dicatat', terverifikasi: 'Dokumen diverifikasi', ditolak: 'Dokumen ditolak',

@@ -73,7 +73,7 @@ const periode = computed(() => {
   return { text: formatPeriod(starts[0], ends.at(-1)), distinct };
 });
 const countText = computed(() => {
-  const base = `${formatNumber(chosen.value.length)} dari ${formatNumber(choices.value.quotas.length)} kuota dipilih`;
+  const base = `${formatNumber(chosen.value.length)} dari ${formatNumber(choices.value.quotas.length)} kebutuhan dipilih`;
   return search.value.trim() ? `${base}, ${formatNumber(shown.value.length)} cocok dengan pencarian.` : `${base}.`;
 });
 // Kuota dikelompokkan per divisi (koreksi pengguna 2026-11-16: kartu per kuota mengulang nama divisi dan sulit dipilih per
@@ -99,7 +99,7 @@ function toggleShown() {
 async function submit() {
   formError.value = '';
   if (!form.value.schoolId || !chosen.value.length) {
-    formError.value = 'Pilih sekolah tujuan dan minimal satu kuota.';
+    formError.value = 'Pilih sekolah tujuan dan minimal satu kebutuhan PKL.';
     return;
   }
   saving.value = true;
@@ -155,16 +155,16 @@ async function submit() {
 
         <fieldset class="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
           <legend class="mb-1 text-base font-medium text-teks">
-            Kuota PKL
+            Kebutuhan PKL
           </legend>
           <p class="text-sm text-teks-lembut">
-            Centang kuota Disetujui atau Dibuka, atau centang nama divisi untuk semua kuotanya. Setiap kuota menjadi satu baris di surat.
+            Centang kebutuhan berstatus Disetujui atau Dibuka, atau centang nama divisi untuk semua kebutuhannya. Setiap kebutuhan menjadi satu baris di surat.
           </p>
           <InlineAlert
             v-if="choices.state === 'error'"
             tone="bahaya"
           >
-            Daftar kuota tidak dapat dimuat. {{ choices.message }}
+            Daftar kebutuhan tidak dapat dimuat. {{ choices.message }}
             <BaseButton
               variant="text"
               class="ml-2"
@@ -177,13 +177,13 @@ async function submit() {
             v-else-if="choices.state === 'loading'"
             class="rounded-lg border border-dashed border-garis px-4 py-6 text-center text-sm text-teks-lembut"
           >
-            Memuat kuota…
+            Memuat kebutuhan…
           </p>
           <p
             v-else-if="!choices.quotas.length"
             class="rounded-lg border border-dashed border-garis px-4 py-6 text-center text-sm text-teks-lembut"
           >
-            Belum ada kuota berstatus Disetujui atau Dibuka. Setujui kebutuhan PKL di menu Kebutuhan PKL lebih dulu.
+            Belum ada kebutuhan berstatus Disetujui atau Dibuka. Setujui kebutuhan PKL di menu Kebutuhan PKL lebih dulu.
           </p>
           <template v-else>
             <div class="flex flex-wrap items-center gap-2">
@@ -191,7 +191,7 @@ async function submit() {
                 <label
                   :for="searchId"
                   class="sr-only"
-                >Cari kuota</label>
+                >Cari kebutuhan</label>
                 <AppIcon
                   :icon="Search"
                   class="pointer-events-none absolute left-3 top-3 text-teks-samar"
@@ -224,7 +224,7 @@ async function submit() {
                 v-if="!shown.length"
                 class="px-4 py-6 text-center text-sm text-teks-lembut"
               >
-                Tidak ada kuota yang cocok dengan pencarian ini.
+                Tidak ada kebutuhan yang cocok dengan pencarian ini.
               </p>
               <section
                 v-for="group in groups"
@@ -244,7 +244,7 @@ async function submit() {
                     data-divisi
                     class="min-w-0 flex-1 truncate text-sm font-semibold text-teks"
                   >{{ group.name }}</span>
-                  <span class="shrink-0 text-xs tabular-nums text-teks-lembut">{{ group.quotas.length }} kuota</span>
+                  <span class="shrink-0 text-xs tabular-nums text-teks-lembut">{{ group.quotas.length }} kebutuhan</span>
                 </label>
                 <ul class="divide-y divide-garis">
                   <li
@@ -304,7 +304,7 @@ async function submit() {
           v-if="!chosen.length"
           class="grid flex-1 place-items-center rounded-lg border border-dashed border-garis px-6 py-10 text-center text-sm text-teks-lembut"
         >
-          Belum ada kuota dipilih. Kuota yang dicentang tampil di sini sebagai baris tabel surat.
+          Belum ada kebutuhan dipilih. Kebutuhan yang dicentang tampil di sini sebagai baris tabel surat.
         </p>
         <template v-else>
           <dl class="grid grid-cols-2 gap-3">
@@ -329,7 +329,7 @@ async function submit() {
             v-if="periode.distinct"
             class="text-xs text-teks-lembut"
           >
-            Periode kuota berbeda, jadi surat memakai satu periode dari tanggal mulai paling awal sampai tanggal selesai paling akhir.
+            Periode kebutuhan berbeda, jadi surat memakai satu periode dari tanggal mulai paling awal sampai tanggal selesai paling akhir.
           </p>
           <div class="min-h-0 flex-1 overflow-y-auto rounded-lg border border-garis">
             <table class="w-full table-fixed text-left text-sm">
@@ -398,7 +398,7 @@ async function submit() {
 
     <template #footer>
       <div class="flex items-center justify-end gap-3">
-        <span class="mr-auto text-sm tabular-nums text-teks-lembut">{{ formatNumber(chosen.length) }} kuota, {{ formatNumber(totalPeserta) }} peserta</span>
+        <span class="mr-auto text-sm tabular-nums text-teks-lembut">{{ formatNumber(chosen.length) }} kebutuhan, {{ formatNumber(totalPeserta) }} peserta</span>
         <BaseButton
           variant="text"
           class="max-md:hidden"

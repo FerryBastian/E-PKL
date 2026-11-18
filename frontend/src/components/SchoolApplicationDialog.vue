@@ -119,12 +119,12 @@ async function submit() {
     <StateMessage
       v-if="quotas.state === 'loading'"
       kind="loading"
-      message="Memuat kuota yang dibuka…"
+      message="Memuat program PKL yang dibuka…"
     />
     <StateMessage
       v-else-if="quotas.state === 'error'"
       kind="error"
-      message="Daftar kuota tidak dapat dimuat. Periksa koneksi lalu coba lagi."
+      message="Daftar program PKL tidak dapat dimuat. Periksa koneksi lalu coba lagi."
     >
       <BaseButton
         variant="secondary"
@@ -136,7 +136,7 @@ async function submit() {
     <StateMessage
       v-else-if="!quotas.items.length"
       kind="empty"
-      message="Belum ada kuota PKL yang dibuka. Halaman kuota diperbarui saat HRD membuka kuota baru."
+      message="Belum ada program PKL yang dibuka. Daftar ini diperbarui saat HRD membuka program PKL baru."
     />
 
     <form
@@ -158,21 +158,21 @@ async function submit() {
       <div class="grid gap-8 lg:grid-cols-2">
         <section class="flex flex-col gap-4">
           <h3 class="text-lg font-semibold">
-            Kuota dan instansi
+            Program PKL dan instansi
           </h3>
           <div class="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-1 lg:gap-4">
             <div class="flex flex-col gap-4">
               <BaseField
                 id="a-kuota"
                 v-slot="field"
-                label="Kuota yang dipilih"
+                label="Program PKL yang dipilih"
                 :error="errors.requestId"
               >
                 <SelectInput
                   :id="field.id"
                   v-model="form.requestId"
                   :options="quotaOptions"
-                  placeholder="Pilih kuota"
+                  placeholder="Pilih program PKL"
                   :invalid="field.invalid"
                   :described-by="field.describedBy"
                 />
@@ -300,7 +300,7 @@ async function submit() {
           v-if="!selected"
           class="text-base text-teks-lembut"
         >
-          Pilih kuota dulu supaya pilihan jurusan sesuai kuota.
+          Pilih program PKL dulu supaya pilihan jurusannya sesuai.
         </p>
         <fieldset
           v-for="(student, i) in form.students"

@@ -30,6 +30,68 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-18: Halaman internal memakai istilah portal publik: kebutuhan PKL, program PKL, dan kuota
+
+**Ruang lingkup:** frontend | backend | docs
+
+**Alasan:** permintaan pengguna, supaya istilah halaman internal sama dengan portal publik (keputusan 2026-11-16: "program PKL" untuk kebutuhan yang dibuka, "kuota" untuk jumlah peserta yang bisa diterima). Menggantikan pilihan "dihitung dalam peserta" ("Masih bisa diterima") dari entri sebelumnya di hari yang sama. Sebelumnya "kuota" di halaman HRD berarti kebutuhan yang dibuka, sehingga tidak bisa dipakai untuk jumlah tempat setelah klien menolak kata "kursi".
+
+**Perubahan:**
+
+- Pemetaan istilah: kebutuhan di status apa pun = **kebutuhan PKL**, kebutuhan yang sudah dibuka HRD = **program PKL**, jumlah tempat = **kuota**. Setiap teks dipilah menurut artinya, bukan diganti massal.
+- `frontend/src/views/HomeView.vue`, `views/monitoring/MonitoringView.vue`: "Kuota tersisa 11, dari 5 program PKL yang dibuka"; antrean "Disetujui, program PKL belum dibuka"; kartu "Program PKL dibuka" dengan "5 program PKL, kuota 11 peserta: 0 terisi, 11 sisa." dan baris "0 dari 2 kuota terisi"; kolom dan keterangan tabel per divisi.
+- `frontend/src/views/kebutuhan/` (RequestDetailView, RequestDescription, RequestsView, RequestRows, RequestDivision): tombol dan dialog "Buka program PKL", toast, keterangan batas pendaftaran, dialog tutup pendaftaran; hitungan daftar "N kebutuhan" dan pilihan tampilan "Semua kebutuhan".
+- `frontend/src/views/seleksi/` (ApplicantsView, IndividualApplicantsView, ApplicantGroup, ApplicantDetailView): pilihan tampilan "Per program PKL", saringan "Program PKL" / "Semua program PKL" / "Program PKL terpilih", kepala kelompok "Terisi X dari Y kuota" dan "Kuota penuh, X dari Y terisi", peringatan "Kuota program PKL ini sudah penuh", judul "Program PKL" di detail. Label pendek HP pilihan tampilan menjadi "Instansi", "Program", "Semua".
+- `frontend/src/components/SchoolApplicationDialog.vue` (akun instansi): "Program PKL yang dipilih", "Pilih program PKL", pesan memuat dan kosong; "Sisa kuota" tetap.
+- `frontend/src/views/surat/PermohonanDialog.vue`, `LettersView.vue`: surat permohonan memilih "kebutuhan" (Disetujui atau Dibuka), bukan "kuota".
+- `frontend/src/views/audit/AuditLogView.vue`: aksi publish "Program PKL dibuka". `views/peserta/ParticipantDetailView.vue`: "Kuota yang ditinggalkan tidak dibuka lagi otomatis." `views/public/PublicHomeView.vue`: "Program PKL baru tampil di sini begitu HRD membukanya."
+- `backend/src/modules/applications/` (applications.service, applications.schema, applicants.service), `public/public.service.js`, `requests/` (controller, service: pesan ke PIC Divisi), `letters/` (schema, service): pesan sukses dan galat memakai istilah yang sama.
+- `backend/src/modules/notifications/templates/bukti-lamaran.txt`: "Periode program PKL".
+- Tes: ekspektasi teks di `HomeView`, `MonitoringView`, `RequestsView`, `ApplicantsView`, `PermohonanDialog`, dan `backend/tests/applications.test.js` diperbarui; tes baru "buka program PKL" di `RequestDetailView.test.js`.
+- `docs/DESIGN.md`: aturan "Istilah yang sama di halaman internal" (tiga istilah beserta contohnya), label yang dikutip, dan pengecualian istilah dokumen workflow. `docs/api.md`: pesan "Pilih program PKL.".
+
+**Verifikasi:** frontend `npx vitest run`: 566 lulus, 0 gagal; `npx eslint src`: bersih; `npx vite build`: berhasil. Backend `npx vitest run`: 485 lulus, 0 gagal; `npm run lint`: bersih. Dicek di browser (`playwright-cli`, server dev, akun HRD demo): Beranda, Monitoring, Kebutuhan PKL, dan Pendaftaran instansi per program PKL di 1920px; pilihan tampilan Pendaftaran instansi dan Kebutuhan PKL diukur di 320, 360, 390, dan 768px tanpa gulir samping dan tanpa tombol keluar dari wadah (label pendek sebelumnya "Per program" keluar 8px di 360px, lalu diganti "Program").
+
+**Catatan:** nama field dan rute (`kursiSisa`, `kuota`, `quotas`, rute `kuota`, query `?kuota=`, `tampilan=kuota`) tidak diubah. Dialog pendaftaran akun instansi (`SchoolApplicationDialog`) tidak dicek di browser karena butuh akun instansi, dan belum punya tes. Panduan `docs/panduan/pendaftaran-pkl.html` dan PDF-nya masih tertinggal (lihat entri sebelumnya).
+
+## 2026-11-18: Kata "kursi" dihapus, jumlah tempat ditulis dalam peserta
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** klien menolak kata "kursi" karena kurang bagus. Permintaan awal pengguna adalah mengganti "kursi" menjadi "kuota". Di halaman HRD, "kuota" sudah berarti kebutuhan PKL yang dibuka ("Buka kuota", "Per kuota", "12 kuota"), jadi penggantian langsung menghasilkan "Kuota tersisa 11, di 5 kuota yang dibuka". Pengguna memilih usulan agar jumlah tempat ditulis dalam peserta.
+
+**Perubahan:**
+
+- `frontend/src/views/HomeView.vue`: tile "Kursi tersisa" menjadi "Masih bisa diterima", keterangan "peserta, di N kuota yang dibuka".
+- `frontend/src/views/monitoring/MonitoringView.vue`: kartu angka dan kepala kolom "Masih bisa diterima"; keterangan tabel per divisi; kartu Kuota dibuka "N kuota untuk M peserta: X diterima, Y sisa." dan baris "X dari Y diterima".
+- `frontend/src/views/seleksi/ApplicantGroup.vue`: "Diterima X dari Y peserta", "Kuota penuh, X dari Y diterima", dan peringatan "Kuota ini sudah penuh. Calon peserta PKL yang belum diputuskan tidak bisa diterima lagi."
+- `frontend/src/components/ViewToggle.vue`: pilihan boleh punya label pendek `short` untuk layar di bawah 768px; nama yang dibacakan tetap label lengkap. `frontend/src/views/seleksi/ApplicantsView.vue`: "Semua calon peserta PKL" berlabel "Semua" di HP (sebelumnya terpotong menjadi "Semua calo" di 390px, akibat penggantian istilah pelamar di entri sebelumnya).
+- Tes: `MonitoringView.test.js` dan `HomeView.test.js` diperbarui dan ditambah ekspektasi teks baru; `ApplicantsView.test.js` mendapat dua tes kelompok per kuota; `ViewToggle.test.js` baru.
+- `docs/DESIGN.md`: aturan istilah (kata "kursi" tidak dipakai lagi, alasan tidak memakai "kuota" untuk jumlah tempat), label yang dikutip di Beranda, Monitoring, dan Pendaftaran instansi, serta label pendek `ViewToggle`.
+
+**Verifikasi:** frontend `npx vitest run`: 565 lulus, 0 gagal; `npx eslint src`: bersih; `npx vite build`: berhasil. Dicek di browser (`playwright-cli`, server dev, akun HRD demo) pada Beranda, Monitoring, dan Pendaftaran instansi per kuota di 1920px dan 390px, tanpa gulir samping; pilihan tampilan Pendaftaran instansi diukur di 390, 768, dan 1024px dan semua tombolnya di dalam wadah.
+
+**Catatan:** nama field `kursiSisa` dan komponen `SeatMeter` tetap. Panduan `docs/panduan/pendaftaran-pkl.html` dan PDF-nya belum diubah: selain "Kursi tersedia", panduan itu masih memakai "lowongan" (33 kali), nama E-PKL (8 kali), dan tangkapan layar 2026-11-12, jadi perlu diperbarui menyeluruh sebagai pekerjaan sendiri.
+
+## 2026-11-18: Kata "pelamar" diganti "calon peserta PKL" di semua halaman
+
+**Ruang lingkup:** frontend | backend | docs
+
+**Alasan:** permintaan pengguna: istilah "calon peserta PKL" lebih rapi dan profesional untuk program PKL dibanding "pelamar".
+
+**Perubahan:**
+
+- `frontend/src/views/` (Beranda, Monitoring, Pendaftaran instansi dan mandiri, detail dan dialog seleksi, Kebutuhan PKL, PKL Berjalan, Surat, Log audit, detail pendaftaran), `frontend/src/router/index.js`, `frontend/src/lib/status.js`: semua teks yang tampil (judul, label, tombol, toast, pesan kosong dan memuat, label aksesibilitas) memakai "calon peserta PKL", dengan huruf kapital gaya kalimat.
+- `frontend/src/views/kebutuhan/RequestDetailView.vue`, `frontend/src/views/peserta/ParticipantsView.vue`: kalimat yang menyebut menu lama "Seleksi pelamar" kini menyebut Pendaftaran instansi atau Pendaftaran mandiri.
+- `backend/src/modules/applications/` (controller, schema, service): pesan sukses dan galat yang tampil sebagai toast.
+- `backend/src/modules/notifications/templates/instansi-baru.txt`: subjek dan isi email ke HRD.
+- Tes frontend dan backend yang mencocokkan teks lama diperbarui.
+- `docs/DESIGN.md`: aturan "Istilah untuk calon peserta PKL", label yang dikutip, dan pengecualian istilah dokumen workflow. `docs/api.md`: uraian endpoint detail.
+
+**Verifikasi:** frontend `npx vitest run`: 560 lulus, 0 gagal; `npx eslint src`: bersih. Backend `npx vitest run`: 485 lulus, 0 gagal; `npm run lint`: bersih. Tampilan di browser belum dicek.
+
+**Catatan:** nama variabel, field API (`pelamar`, `pelamarMenunggu`, `kategoriPelamar`), nama rute, dan komentar kode tidak diubah. Aspek penilaian Divisi HRD "Observasi proses interview pelamar" tetap, karena maksudnya pelamar kerja. Label yang lebih panjang, misalnya "Semua calon peserta PKL" di pilihan tampilan dan "Calon peserta PKL diproses" di kepala kolom Monitoring, perlu dicek di HP.
+
 ## 2026-11-18: Kepala kartu antrean Beranda dibuat netral
 
 **Ruang lingkup:** frontend | docs
