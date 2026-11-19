@@ -1,3 +1,4 @@
+import { sentOrHeld } from '../../utils/delivery.js';
 import { Router } from 'express';
 import { authenticate, authorize } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
@@ -21,7 +22,7 @@ router.get('/:id', validate(byId), asyncHandler(async (req, res) => success(res,
 router.patch('/:id', validate({ ...byId, body: schema.updateBody }),
   asyncHandler(async (req, res) => success(res, await service.update(req.params.id, req.body, req.user), 'Laporan nurturing diperbarui.')));
 router.post('/:id/schedule', staff, validate({ ...byId, body: schema.scheduleBody }),
-  asyncHandler(async (req, res) => success(res, await service.schedule(req.params.id, req.body, req.user), 'Jadwal disimpan. Panggilan dikirim ke siswa.')));
+  asyncHandler(async (req, res) => success(res, await service.schedule(req.params.id, req.body, req.user), `Jadwal disimpan. ${sentOrHeld('Panggilan dikirim ke siswa.', 'Panggilan ke siswa ditahan karena pengiriman email dan WhatsApp sedang dimatikan.')}`)));
 router.post('/:id/complete', staff, validate({ ...byId, body: schema.completeBody }),
   asyncHandler(async (req, res) => success(res, await service.complete(req.params.id, req.body, req.user), 'Hasil nurturing dicatat.')));
 router.post('/:id/cancel', staff, validate({ ...byId, body: schema.cancelBody }),

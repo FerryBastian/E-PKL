@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../../lib/use-error-reset';
 import { computed, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import BaseButton from '../../components/BaseButton.vue';
@@ -16,6 +17,7 @@ const token = computed(() => (typeof route.query.token === 'string' ? route.quer
 
 const form = reactive({ password: '', confirm: '' });
 const errors = ref({});
+useErrorReset(errors, () => form);
 const formError = ref('');
 const tokenInvalid = ref(false);
 const submitting = ref(false);

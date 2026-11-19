@@ -1,10 +1,15 @@
 <script setup>
+import { useFillHeight } from '../../lib/use-fill-height';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { setMyChatCompany } from '../../api/messages';
 import { listPublicCompanies } from '../../api/public';
 import StatusTabs from '../../components/StatusTabs.vue';
 import MessageThreadView from './MessageThreadView.vue';
+
+// Tinggi panel mengikuti sisa layar di bawah judul dan pemberitahuan (audit 2026-11-19).
+const panel = ref(null);
+useFillHeight(panel);
 
 // Chat HRD untuk akun instansi: satu percakapan berkelanjutan dengan HRD tiap perusahaan (docs/multi-perusahaan.md).
 // Tab memilih HRD DTECH atau BMI; pilihannya disimpan di alamat (?perusahaan=) supaya bisa dibagikan dan bertahan saat
@@ -28,7 +33,10 @@ const choose = (kode) => router.replace({ query: { ...route.query, perusahaan: k
 <template>
   <!-- Tinggi layar dikurangi bilah atas (56px) dan jarak atas-bawah main (48px): hanya isi chat yang menggulir. -->
   <!-- Di HP chat selebar layar seperti aplikasi chat, dan menyusut mengikuti keyboard (dvh) serta bilah bawah. -->
-  <div class="mx-auto flex h-[calc(100dvh-6.5rem)] min-h-[28rem] max-w-5xl flex-col overflow-hidden rounded-lg border border-garis bg-dasar max-md:-mx-4 max-md:-my-6 max-md:h-[calc(100dvh-3.5rem-var(--bilah-bawah))] max-md:min-h-0 max-md:rounded-none max-md:border-0">
+  <div
+    ref="panel"
+    class="mx-auto flex h-[calc(100dvh-var(--isi-atas,5rem)-1.5rem)] min-h-[28rem] max-w-5xl flex-col overflow-hidden rounded-lg border border-garis bg-dasar max-md:-mx-4 max-md:-mb-6 max-md:h-[calc(100dvh-var(--isi-atas,3.5rem)-var(--bilah-bawah))] max-md:min-h-0 max-md:rounded-none max-md:border-0"
+  >
     <StatusTabs
       v-if="options.length > 1"
       :model-value="active"

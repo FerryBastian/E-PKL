@@ -42,7 +42,12 @@ async function upload(category, originalName, perihal, uploadedBy = null) {
 async function account(email, name, role, password, extra = {}) {
   const companyId = ['hrd', 'divisi'].includes(role) ? currentCompanyId() : null;
   return await prisma.user.findUnique({ where: { email } }) ?? prisma.user.create({
-    data: { email, name, role, companyId, passwordHash: await argon2.hash(password), emailVerifiedAt: new Date(), approvedAt: new Date(), ...extra },
+    // Akun instansi demo sudah disetujui bergabung ke instansinya, supaya Monitoring siswa, Chat HRD, dan MOU tampil saat
+    // demo (audit 2026-11-19).
+    data: {
+      email, name, role, companyId, passwordHash: await argon2.hash(password), emailVerifiedAt: new Date(), approvedAt: new Date(),
+      ...(role === 'pemohon' && extra.schoolId ? { schoolVerifiedAt: new Date() } : {}), ...extra,
+    },
   });
 }
 
@@ -129,6 +134,7 @@ async function setupSchools(hrd, password) {
 
   // Akun pemohon mewakili instansinya (guru hubin, bagian kerja sama); hanya instansi yang mendaftarkan PKL.
   await prisma.user.updateMany({ where: { email: 'sekolah@epkl.test', schoolId: null }, data: { schoolId: s.contoh.id } });
+  await prisma.user.updateMany({ where: { email: 'sekolah@epkl.test', schoolVerifiedAt: null }, data: { schoolVerifiedAt: new Date() } });
   const users = {
     contoh: await prisma.user.findUnique({ where: { email: 'sekolah@epkl.test' } }),
     sukamaju: await account('hubin@smkn2sukamaju.test', 'Endang Kurnia', 'pemohon', password, { schoolId: s.sukamaju.id }),

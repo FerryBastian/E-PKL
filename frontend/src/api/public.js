@@ -10,7 +10,7 @@ export const quotaFilters = () => api('/public/quotas/filters', open);
 export const getQuota = (id) => api(`/public/quotas/${id}`, open);
 export const listPublicDivisions = () => api('/public/divisions', open);
 export const getCompany = (kode) => api(withQuery('/public/company', { perusahaan: kode }), open);
-export const listPublicCompanies = () => api('/public/companies', open);
+export const listPublicCompanies = (sasaran) => api(withQuery('/public/companies', { sasaran }), open);
 // Kontak HRD setiap perusahaan untuk kaki halaman publik (2026-11-16): [{ kode, nama, namaSingkat, email, phone }], hanya
 // perusahaan yang sudah mengisi kontak.
 export const getHrdContacts = () => api('/public/contact', open);

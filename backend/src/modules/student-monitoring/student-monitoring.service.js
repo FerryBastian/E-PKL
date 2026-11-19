@@ -53,7 +53,11 @@ export async function list(query, user) {
   const range = await periodRange(user);
   return {
     items: rows.map(toStudent).map(withEnding(await endings(rows))),
-    meta: { ...pageMeta(query, total), statusCounts, periodeBerjalan: range?.berjalan ?? await currentPeriodeOf(), periodePertama: range?.pertama ?? null },
+    // periodeTerakhir (2026-11-19): periode terakhir yang masih punya siswa; bulan sesudahnya tidak ditawarkan karena unduhannya kosong.
+    meta: {
+      ...pageMeta(query, total), statusCounts, periodeBerjalan: range?.berjalan ?? await currentPeriodeOf(), periodePertama: range?.pertama ?? null,
+      periodeTerakhir: range?.terakhir ?? null,
+    },
   };
 }
 

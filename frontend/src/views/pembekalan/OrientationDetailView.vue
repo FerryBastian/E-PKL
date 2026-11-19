@@ -1,4 +1,5 @@
 <script setup>
+import { sentOrHeld } from '../../lib/delivery';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { setDbisActivation } from '../../api/dbis';
@@ -238,7 +239,7 @@ async function sendInvites() {
               >
                 {{ a.participant.nama }}
               </RouterLink>
-              <span class="text-sm text-teks-lembut"><span class="font-mono">{{ a.participant.kodePeserta }}</span>, {{ a.participant.school.name }}</span>
+              <span class="text-sm text-teks-lembut"><span class="font-mono whitespace-nowrap">{{ a.participant.kodePeserta }}</span>, {{ a.participant.school.name }}</span>
               <dl class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-teks-lembut">
                 <div class="flex items-center gap-1.5">
                   <dt>Kehadiran</dt>
@@ -358,7 +359,7 @@ async function sendInvites() {
     >
       <div class="flex flex-col gap-4">
         <p class="text-base text-teks">
-          Hanya peserta berstatus Data Lengkap yang belum diundang ke sesi lain. Undangan dikirim ke email peserta.
+          Hanya peserta berstatus Data Lengkap yang belum diundang ke sesi lain. {{ sentOrHeld('Undangan dikirim ke email peserta.', 'Undangannya ditahan karena pengiriman email sedang dimatikan.') }}
         </p>
         <InlineAlert
           v-if="inviteError"

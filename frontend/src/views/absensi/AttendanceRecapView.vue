@@ -63,7 +63,8 @@ const shift = (periode, n) => {
 const monthName = (periode) => new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${periode}-01T00:00:00Z`));
 const periodOptions = computed(() => {
   if (!recap.value) return [];
-  return Array.from({ length: 13 }, (_, i) => shift(recap.value.periode, 1 - i)).map((p) => ({ value: p, label: `Cut-off ${monthName(p)}` }));
+  // Cukup nama bulan: "Cut-off November 2026" terpotong di HP (audit 2026-11-19); kata cut-off ada di label kontrolnya.
+  return Array.from({ length: 13 }, (_, i) => shift(recap.value.periode, 1 - i)).map((p) => ({ value: p, label: monthName(p) }));
 });
 const goPeriode = (periode) => apply({ periode, divisionId: filters.value.divisionId, search: filters.value.search });
 
@@ -146,7 +147,7 @@ async function validate() {
             <span
               id="label-periode"
               class="sr-only"
-            >Periode</span>
+            >Periode cut-off</span>
             <button
               type="button"
               class="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-garis-kuat bg-permukaan text-teks hover:bg-permukaan-2 disabled:opacity-40"

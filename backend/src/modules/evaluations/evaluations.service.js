@@ -391,7 +391,7 @@ export async function verify(participantId, user) {
   await prisma.$transaction(async (tx) => {
     const nomor = await nextCertificateNumber(tx, date);
     const pdf = await renderCertificatePdf(await certificateInput(item, tx, { nomor, date }));
-    const file = await files.storeGenerated({ buffer: pdf, originalName: `Sertifikat-PKL-${item.kodePeserta}.pdf`, mime: 'application/pdf', ext: 'pdf', category: 'sertifikat', uploadedBy: user.id }, tx);
+    const file = await files.storeGenerated({ buffer: pdf, originalName: `Sertifikat-${item.kodePeserta}.pdf`, mime: 'application/pdf', ext: 'pdf', category: 'sertifikat', uploadedBy: user.id }, tx);
     await tx.participantEvaluation.update({
       where: { participantId }, data: { status: 'siap_diunduh', verifiedBy: user.id, verifiedAt: new Date(), certificateNumber: nomor, certificateFileId: file.id, reviewNote: null },
     });

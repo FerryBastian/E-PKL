@@ -1,9 +1,8 @@
-import { z } from '../../config/zod.js';
-import { isDateString } from '../../utils/dates.js';
+import { formDate, formId, formNumber, z } from '../../config/zod.js';
 import { listQuery } from '../../utils/pagination.js';
 
-const id = z.coerce.number().int().positive();
-const date = z.string().refine(isDateString, { message: 'Tanggal tidak valid.' });
+const id = formId();
+const date = formDate();
 const optionalText = (max) => z.string().trim().max(max).transform((value) => value || null).nullable().optional();
 const status = z.enum(['draft', 'diajukan', 'perlu_revisi', 'disetujui', 'ditolak', 'dibuka', 'terpenuhi']);
 
@@ -23,7 +22,7 @@ export const groupsRequestsQuery = listQuery(['prioritas'], 'prioritas').extend(
 
 const fields = {
   workshopId: id.nullable().optional(),
-  jumlah: z.coerce.number().int().min(1).max(500),
+  jumlah: formNumber((n) => n.int().min(1).max(500), 'Isi jumlah peserta.'),
   jenis: z.enum(['rutin', 'tambahan']),
   // Peserta yang dicari: SMK/SMA sederajat, mahasiswa, atau keduanya (bawaan database).
   sasaran: z.enum(['sekolah', 'mahasiswa', 'semua']).optional(),
@@ -47,7 +46,7 @@ export const updateRequestBody = z.object(fields).partial()
 export const reviewBody = z.object({
   keputusan: z.enum(['disetujui', 'perlu_revisi', 'ditolak']),
   catatan: optionalText(2000),
-  jumlah: z.coerce.number().int().min(1).max(500).optional(),
+  jumlah: formNumber((n) => n.int().min(1).max(500), 'Isi jumlah peserta.').optional(),
 });
 export const publishBody = z.object({ batasPendaftaran: date, persyaratan: optionalText(4000) });
 export const closeBody = z.object({ alasan: z.string().trim().min(5, { message: 'Tulis alasan minimal 5 karakter.' }).max(1000) });

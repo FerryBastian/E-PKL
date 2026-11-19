@@ -9,7 +9,12 @@ import { currentCompanyId } from '../../utils/company-context.js';
 const PAGE_SIZE = 30;
 const MAX_TEXT = 1000;
 
-const clip = (text) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT - 1)}…` : text);
+// Alasan yang diketik pengguna sering sudah diakhiri titik; titik ganda ("belum ada.. Unggah") dirapikan (audit 2026-11-19).
+const tidy = (text) => String(text).replace(/([.!?])\.+/g, '$1');
+const clip = (raw) => {
+  const text = tidy(raw);
+  return text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT - 1)}…` : text;
+};
 
 // `recipients`: akun ({ id }) atau id akun. Penerima ganda dan `exceptUserId` (pelaku peristiwa) dilewati, karena orang
 // yang menekan tombolnya sendiri tidak perlu diberi tahu.

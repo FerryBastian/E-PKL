@@ -114,10 +114,12 @@ export async function companyProfile() {
 }
 
 // Perusahaan pemakai portal: penyaring lowongan, kaki halaman publik (nama dan alamat), dan jumlah lowongan dibuka.
-export async function listCompanies() {
+// `sasaran` (2026-11-19): pendaftar mandiri hanya melihat lowongan untuknya, jadi jumlah per perusahaan memakai saringan
+// yang sama dengan daftarnya; tanpa itu tab menulis 13 sementara daftar 12.
+export async function listCompanies({ sasaran } = {}) {
   const rows = await companies.listActive();
   return Promise.all(rows.map(async (c) => ({
     ...companyCard(c), kota: c.kota, alamat: c.alamat, mapsUrl: c.mapsUrl, tentang: c.tentang, fasilitasPkl: c.fasilitasPkl,
-    lowonganDibuka: await runWithCompany(c.id, async () => (await listQuotas({ page: 1, limit: 1 })).meta.total),
+    lowonganDibuka: await runWithCompany(c.id, async () => (await listQuotas({ page: 1, limit: 1, sasaran })).meta.total),
   })));
 }

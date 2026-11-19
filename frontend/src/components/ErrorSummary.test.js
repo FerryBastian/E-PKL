@@ -26,4 +26,14 @@ describe('ErrorSummary', () => {
     wrapper.unmount();
     input.remove();
   });
+
+  it('pesan umum diberi nama isian dari labelnya; pesan yang sudah menyebut labelnya dibiarkan (audit 2026-11-19)', () => {
+    document.body.innerHTML = '<label for="f-hp">Nomor HP</label><input id="f-hp"><label for="f-nama">Nama lengkap</label><input id="f-nama">';
+    const wrapper = mount(ErrorSummary, {
+      props: { errors: [{ id: 'f-hp', message: 'Siswa 1: Wajib diisi.' }, { id: 'f-nama', message: 'Nama lengkap: Wajib diisi.' }, { id: 'tanpa-label', message: 'Unggah surat.' }] },
+      attachTo: document.body,
+    });
+    expect(wrapper.findAll('li').map((li) => li.text())).toEqual(['Siswa 1, Nomor HP: Wajib diisi.', 'Nama lengkap: Wajib diisi.', 'Unggah surat.']);
+    wrapper.unmount();
+  });
 });

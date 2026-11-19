@@ -56,7 +56,23 @@ function onCancel(event) {
   else requestClose();
 }
 
+// Chrome tidak lagi menahan event cancel yang berturut-turut tanpa interaksi lain, jadi Escape kedua menutup dialog dan
+// isiannya hilang (audit 2026-11-19). Escape ditangani di keydown, sebelum menjadi permintaan menutup. Hanya untuk dialog
+// ini sendiri: Escape di dialog lain yang bertumpuk di dalamnya diurus dialog itu.
+function onKeydown(event) {
+  if (event.key !== 'Escape' || !props.dirty || event.target.closest?.('dialog') !== dialog.value) return;
+  event.preventDefault();
+  if (confirming.value) confirming.value = false;
+  else requestClose();
+}
+
 function onClose() {
+  // Tertutup oleh browser (mis. tombol Kembali Android) padahal isian belum boleh dibuang: buka lagi dan minta kepastian.
+  if (open.value && props.dirty && dialog.value) {
+    dialog.value.showModal();
+    requestClose();
+    return;
+  }
   open.value = false;
   if (returnFocusTo instanceof HTMLElement) returnFocusTo.focus();
   returnFocusTo = null;
@@ -83,6 +99,7 @@ const sizeClasses = {
     class="epkl-dialog m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-hidden rounded-lg bg-permukaan p-0 text-teks shadow-xl open:flex open:flex-col lg:left-[var(--lebar-sidebar,0px)] lg:w-[calc(100vw-var(--lebar-sidebar,0px)-3rem)]"
     :class="sizeClasses[size]"
     @cancel="onCancel"
+    @keydown="onKeydown"
     @close="onClose"
   >
     <div class="flex shrink-0 items-start justify-between gap-4 border-b border-garis px-4 py-3 md:px-6">

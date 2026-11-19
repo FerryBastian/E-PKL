@@ -22,7 +22,7 @@ describe('settings', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.value).toBe(21);
     const log = await prisma.auditLog.findFirst({ where: { entity: 'settings' } });
-    expect(log).toMatchObject({ action: 'update', oldValue: 30, newValue: 21, userId: user.id });
+    expect(log).toMatchObject({ action: 'update', oldValue: { reminder_days_before_end: 30 }, newValue: { reminder_days_before_end: 21 }, userId: user.id });
 
     const audit = await api().get('/api/v1/audit-logs?entity=settings').set('Authorization', `Bearer ${token}`);
     expect(audit.body.meta.total).toBe(1);

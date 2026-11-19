@@ -1,11 +1,10 @@
-import { z } from '../../config/zod.js';
+import { formDate, formId, z } from '../../config/zod.js';
 import { PELANGGARAN_KATEGORI } from '../../config/letter-templates.js';
-import { isDateString } from '../../utils/dates.js';
 import { listQuery } from '../../utils/pagination.js';
 
-const id = z.coerce.number().int().positive();
-const date = z.string().refine(isDateString, { message: 'Tanggal tidak valid.' });
-const phone = z.string().trim().min(8).max(20).regex(/^[0-9+\-\s]+$/, { message: 'Nomor HP hanya berisi angka.' });
+const id = formId();
+const date = formDate();
+const phone = z.string().trim().min(1, { error: 'Wajib diisi.', abort: true }).min(8).max(20).regex(/^[0-9+\-\s]+$/, { message: 'Nomor HP hanya berisi angka.' });
 const optionalPhone = z.union([z.literal(''), phone]).optional();
 const status = z.enum(['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai', 'mengundurkan_diri', 'dikembalikan']);
 export const documentType = z.enum(['kartu_pelajar', 'kk', 'ktp', 'bpjs_tk', 'surat_pernyataan']);
@@ -26,7 +25,8 @@ const listFilters = {
   area: z.string().trim().min(1).max(100).optional(),
   schoolId: id.optional(),
   majorId: id.optional(),
-  dokumen: z.enum(['menunggu']).optional(),
+  // `belum_unggah` (2026-11-19): Menunggu Data yang belum mengunggah salah satu dokumen wajib, sama dengan angka Monitoring.
+  dokumen: z.enum(['menunggu', 'belum_unggah', 'ditolak']).optional(),
   pembekalan: z.enum(['belum']).optional(),
   selesaiDalam: z.coerce.number().int().min(1).max(90).optional(),
   tanggalMasuk: date.optional(),
@@ -62,7 +62,7 @@ export const extensionListQuery = listQuery(['createdAt', 'updatedAt'], '-create
   status: z.enum(['diajukan', 'disetujui_divisi', 'disetujui', 'ditolak']).optional(),
   participantId: id.optional(),
 });
-export const extensionBody = z.object({ participantId: id, alasan: z.string().trim().min(1).max(1000), tanggalSelesaiBaru: date });
+export const extensionBody = z.object({ participantId: formId('Pilih peserta.'), alasan: z.string().trim().min(1).max(1000), tanggalSelesaiBaru: date });
 export const rejectBody = z.object({ alasan: z.string().trim().min(1).max(1000) });
 export const dbisActivationBody = z.object({ status: z.enum(['aktif', 'belum']) });
 

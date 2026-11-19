@@ -1,3 +1,4 @@
+import { sentOrHeld } from '../../utils/delivery.js';
 import { Router } from 'express';
 import { authenticate, authorize } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
@@ -22,7 +23,7 @@ router.delete('/:id', validate(byId), asyncHandler(async (req, res) => {
 }));
 router.post('/:id/invite', validate({ ...byId, body: schema.inviteBody }), asyncHandler(async (req, res) => {
   const session = await service.invite(req.params.id, req.body.participantIds, req.user);
-  success(res, session, `${req.body.participantIds.length} peserta diundang. Undangan dikirim ke email peserta.`);
+  success(res, session, `${req.body.participantIds.length} peserta diundang. ${sentOrHeld('Undangan dikirim ke email peserta.', 'Undangannya ditahan karena pengiriman email sedang dimatikan.')}`);
 }));
 router.patch('/:id/attendance', validate({ ...byId, body: schema.attendanceBody }), asyncHandler(async (req, res) => success(res, await service.recordAttendance(req.params.id, req.body.items, req.user), 'Kehadiran dicatat.')));
 export default router;

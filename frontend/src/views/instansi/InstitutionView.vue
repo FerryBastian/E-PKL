@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../../lib/use-error-reset';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { decideInstitutionAccount, getInstitution, listInstitutionAccounts, saveInstitution, searchInstitutions } from '../../api/my';
@@ -146,6 +147,7 @@ function startChange() {
 
 const ids = { type: 'i-jenis', group: 'i-jenis', name: 'i-nama', npsn: 'i-npsn', address: 'i-alamat', city: 'i-kota', province: 'i-provinsi', kampusId: 'i-nama' };
 const errors = ref({});
+useErrorReset(errors, () => form);
 const formError = ref('');
 const saving = ref(false);
 // Ringkasan galat menyebut isiannya, karena pesan seperti "Wajib diisi." sama untuk beberapa isian.

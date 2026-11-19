@@ -20,7 +20,7 @@ async function copy() {
 
 <template>
   <span class="inline-flex items-center gap-1">
-    <span class="font-mono text-sm tabular-nums">{{ value }}</span>
+    <span class="whitespace-nowrap font-mono text-sm tabular-nums">{{ value }}</span>
     <button
       type="button"
       class="inline-flex size-8 items-center justify-center rounded-md text-teks-lembut hover:bg-permukaan-2 max-lg:size-11"

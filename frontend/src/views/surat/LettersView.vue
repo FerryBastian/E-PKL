@@ -29,7 +29,8 @@ const statusOptions = [{ value: 'draft', label: 'Perlu disetujui' }, { value: 'd
 const sentTo = (letter, status) => letter.deliveries.filter((d) => (status === 'pending' ? !['sent', 'failed', 'ditahan'].includes(d.status) : d.status === status)).map((d) => d.recipient);
 function chipOf(letter) {
   if (letter.status === 'draft') return { label: 'Perlu disetujui', tone: 'warn' };
-  if (letter.status !== 'terkirim') return { label: 'Belum dikirim', tone: 'warn' };
+  // Surat yang emailnya ditahan tetap Disetujui (2026-11-19) supaya bisa dikirim lagi setelah pengiriman dinyalakan.
+  if (letter.status !== 'terkirim') return sentTo(letter, 'ditahan').length ? { label: 'Ditahan', tone: 'warn' } : { label: 'Belum dikirim', tone: 'warn' };
   if (sentTo(letter, 'failed').length) return { label: 'Gagal terkirim', tone: 'bahaya' };
   if (sentTo(letter, 'ditahan').length) return { label: 'Ditahan', tone: 'warn' };
   if (sentTo(letter, 'pending').length) return { label: 'Sedang dikirim', tone: 'info' };
@@ -38,6 +39,8 @@ function chipOf(letter) {
 // Penerima (2026-11-18, menggantikan "N dari M email terkirim"): sebelum dikirim, email yang akan dituju; sesudahnya,
 // hasil pengiriman per email. Tanpa email tujuan, HRD diarahkan melengkapi email kontak sekolah.
 function recipientLine(letter) {
+  const heldBefore = letter.status !== 'terkirim' ? sentTo(letter, 'ditahan') : [];
+  if (heldBefore.length) return { text: `Ditahan, belum dikirim ke ${heldBefore.join(', ')}. Kirim lagi setelah pengiriman email dinyalakan.`, tone: 'warn' };
   if (letter.status !== 'terkirim') {
     return letter.penerima?.length ? { text: `Akan dikirim ke ${letter.penerima.join(', ')}`, tone: '' } : { text: 'Belum ada email tujuan.', tone: 'warn', missing: true };
   }
@@ -123,8 +126,8 @@ async function act(key, fn, message) {
   downloadError.value = '';
   busy.value = key;
   try {
-    await fn();
-    toast.success(message);
+    const result = await fn();
+    toast.success(message ?? result?.message);
     await load();
   } catch (error) {
     downloadError.value = error.message;
@@ -361,7 +364,7 @@ const files = useFilePreviewStore();
                   :loading="busy === `s${letter.id}`"
                   loading-text="Mengirim…"
                   :aria-label="`Kirim surat ${letter.nomor}`"
-                  @click="act(`s${letter.id}`, () => sendLetter(letter.id), 'Surat dikirim ke penerima.')"
+                  @click="act(`s${letter.id}`, () => sendLetter(letter.id))"
                 >
                   Kirim
                 </BaseButton>

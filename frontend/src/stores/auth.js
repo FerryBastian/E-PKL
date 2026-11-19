@@ -30,7 +30,10 @@ export const useAuthStore = defineStore('auth', () => {
       refreshPromise = (async () => {
         for (let attempt = 1; attempt <= attempts; attempt += 1) {
           try {
-            applySession(await authApi.refresh());
+            // null = belum ada sesi (204, pengunjung belum pernah masuk).
+            const session = await authApi.refresh();
+            if (!session) break;
+            applySession(session);
             return true;
           } catch (error) {
             if (error.status !== 401 || attempt === attempts) break;

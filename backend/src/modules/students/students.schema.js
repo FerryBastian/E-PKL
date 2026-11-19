@@ -1,9 +1,8 @@
-import { z } from '../../config/zod.js';
-import { isDateString } from '../../utils/dates.js';
+import { formDate, formId, formNumber, z } from '../../config/zod.js';
 import { institutionBody } from '../institutions/institutions.schema.js';
 
-const id = z.coerce.number().int().positive();
-const date = z.string().refine(isDateString, { message: 'Tanggal tidak valid.' });
+const id = formId();
+const date = formDate();
 const optionalId = id.nullable().optional();
 const optionalText = (max) => z.string().trim().max(max).transform((value) => value || null).nullable().optional();
 
@@ -13,14 +12,14 @@ export const idParams = z.object({ id });
 // identitas instansi. Keduanya berperan `mahasiswa`; kategorinya disimpan di profil.
 export const accountTypeBody = z.object({ jenis: z.enum(['mahasiswa', 'siswa']) });
 
-const phone = (label) => z.string().trim().min(8, { message: `Tulis ${label} minimal 8 angka.` }).max(20)
+const phone = (label) => z.string().trim().min(1, { error: 'Wajib diisi.', abort: true }).min(8, { message: `Tulis ${label} minimal 8 angka.` }).max(20)
   .regex(/^[0-9+\-\s()]+$/, { message: `${label[0].toUpperCase()}${label.slice(1)} hanya berisi angka.` });
 const common = {
   nama: z.string().trim().min(2, { message: 'Tulis nama lengkap.' }).max(120),
   majorId: id,
-  phone: z.string().trim().min(8).max(20).regex(/^[0-9+\-\s]+$/, { message: 'Nomor HP hanya berisi angka.' }),
+  phone: z.string().trim().min(1, { error: 'Wajib diisi.', abort: true }).min(8).max(20).regex(/^[0-9+\-\s]+$/, { message: 'Nomor HP hanya berisi angka.' }),
   // Nomor telepon instansi yang bisa dihubungi terkait PKL (2026-11-17), untuk siswa dan mahasiswa.
-  teleponInstansi: phone('nomor telepon instansi'),
+  teleponInstansi: phone('nomor telepon'),
 };
 
 // Profil pelamar mandiri. Instansi memakai isian identitas instansi (hasil pencarian atau manual).
@@ -34,7 +33,7 @@ const mahasiswaProfile = z.object({
   nim: z.string().trim().regex(/^[0-9A-Za-z./-]{4,30}$/, { message: 'NIM berisi 4 sampai 30 huruf atau angka.' }),
   kampus: institutionBody.extend({ type: z.enum(['universitas', 'politeknik', 'lainnya'], { error: 'Pilih jenis kampus.' }) }),
   jenjang: z.enum(['d3', 'd4', 's1', 's2'], { error: 'Pilih jenjang.' }),
-  semester: z.coerce.number().int().min(1, { message: 'Semester 1 sampai 14.' }).max(14, { message: 'Semester 1 sampai 14.' }),
+  semester: formNumber((n) => n.int().min(1, { message: 'Semester 1 sampai 14.' }).max(14, { message: 'Semester 1 sampai 14.' }), 'Isi semester.'),
   ipk: z.preprocess((value) => (value === '' || value === undefined ? null : value),
     z.coerce.number().min(0, { message: 'IPK 0 sampai 4.' }).max(4, { message: 'IPK 0 sampai 4.' }).nullable()),
   cvFileId: optionalId,
@@ -62,7 +61,7 @@ export const profileBody = z.preprocess(
 // 2026-11-11) dan dicek di service; siswa SMK/SMA cukup memilih kuota (periode mengikuti kuota).
 export const applyBody = z.object({
   requestId: id,
-  suratPengantarFileId: z.coerce.number().int().positive().optional(),
+  suratPengantarFileId: formId('Unggah surat pengantar dari kampus.').optional(),
   jenisMagang: z.enum(['wajib_kurikulum', 'mbkm', 'mandiri'], { error: 'Pilih jenis magang.' }).optional(),
   periodeMulai: date.optional(),
   periodeSelesai: date.optional(),

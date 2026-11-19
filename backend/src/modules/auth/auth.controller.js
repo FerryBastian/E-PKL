@@ -30,7 +30,13 @@ export const login = async (req, res) => {
     : await employees.loginWithDbis(identifier, password, meta(req));
   sendSession(res, session, 'Berhasil masuk.');
 };
-export const refresh = async (req, res) => sendSession(res, await service.refresh(req.cookies?.[REFRESH_COOKIE], meta(req)));
+// Tanpa cookie sama sekali berarti pengunjung belum pernah masuk: jawaban 204 (tidak ada sesi), bukan 401, supaya halaman
+// publik tidak mencatat error di konsol browser setiap dibuka (audit 2026-11-19). Cookie yang tidak sah tetap 401.
+export const refresh = async (req, res) => {
+  const rawToken = req.cookies?.[REFRESH_COOKIE];
+  if (!rawToken) return res.status(204).send();
+  return sendSession(res, await service.refresh(rawToken, meta(req)));
+};
 
 export const logout = async (req, res) => {
   await service.logout(req.cookies?.[REFRESH_COOKIE]);

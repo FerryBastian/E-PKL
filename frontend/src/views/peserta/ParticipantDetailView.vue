@@ -302,9 +302,10 @@ async function letterAction(key, fn, message) {
   actionError.value = '';
   busy.value = key;
   try {
-    await fn();
+    const result = await fn();
     await loadLetters();
-    toast.success(message);
+    // Tanpa pesan tetap, pesan dari server dipakai (mis. surat yang emailnya ditahan saat pengiriman dimatikan).
+    toast.success(message ?? result?.message);
   } catch (error) {
     actionError.value = error.message;
   } finally {
@@ -314,7 +315,7 @@ async function letterAction(key, fn, message) {
 const makeCertificate = () => letterAction('keterangan', () => generateLetter({ type: 'keterangan_pkl', participantId: id.value }), 'Surat keterangan dibuat sebagai draft. Setujui lalu kirim.');
 const approveOne = (letter) => letterAction(`approve-${letter.id}`, () => approveLetter(letter.id), 'Surat disetujui.');
 const reprintOne = (letter) => letterAction(`reprint-${letter.id}`, () => reprintLetter(letter.id), 'Surat dicetak ulang dari data terbaru.');
-const sendOne = (letter) => letterAction(`send-${letter.id}`, () => sendLetter(letter.id), 'Surat dikirim ke peserta dan sekolah.');
+const sendOne = (letter) => letterAction(`send-${letter.id}`, () => sendLetter(letter.id));
 
 const extDialog = ref(false);
 

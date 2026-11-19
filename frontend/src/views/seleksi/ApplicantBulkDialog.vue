@@ -89,8 +89,8 @@ async function submit() {
           :key="a.id"
           class="py-1"
         >
-          {{ a.nama }}
-          <span class="text-teks-lembut">, {{ a.application.school.name }}</span>
+          <!-- Satu baris supaya tidak ada spasi sebelum koma (audit 2026-11-19). -->
+          {{ a.nama }}<span class="text-teks-lembut">, {{ a.application.school.name }}</span>
         </li>
       </ul>
       <InlineAlert

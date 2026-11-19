@@ -14,6 +14,20 @@ watch(() => props.errors, async (errors, previous = []) => {
   box.value?.focus();
 });
 
+// Pesan umum seperti "Wajib diisi." diberi nama isiannya dari label field tujuan (audit 2026-11-19), supaya ringkasan
+// terbaca tanpa harus melompat ke field satu per satu. Pesan yang sudah menyebut labelnya dibiarkan.
+function labelOf(id) {
+  const field = document.getElementById(id);
+  const text = field?.labels?.[0]?.textContent ?? field?.getAttribute('aria-label') ?? '';
+  return text.replace(/\(opsional\)|\*/gi, '').replace(/\s+/g, ' ').trim();
+}
+function text(error) {
+  const label = labelOf(error.id);
+  if (!label || error.message.toLowerCase().includes(label.toLowerCase())) return error.message;
+  const prefixed = error.message.match(/^([^:]{1,40}): (.+)$/);
+  return prefixed ? `${prefixed[1]}, ${label}: ${prefixed[2]}` : `${label}: ${error.message}`;
+}
+
 function jump(id) {
   const target = document.getElementById(id);
   target?.focus();
@@ -41,7 +55,7 @@ function jump(id) {
           :href="`#${error.id}`"
           class="underline underline-offset-2"
           @click.prevent="jump(error.id)"
-        >{{ error.message }}</a>
+        >{{ text(error) }}</a>
       </li>
     </ul>
   </div>

@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../../lib/use-error-reset';
 import { computed, reactive, ref, watch } from 'vue';
 import { createOrientation, updateOrientation } from '../../api/orientations';
 import BaseButton from '../../components/BaseButton.vue';
@@ -19,6 +20,7 @@ const fromSession = (s) => ({ tanggal: s.tanggal, waktu: s.waktu, lokasi: s.loka
 const form = reactive(blank());
 const initial = ref(blank());
 const errors = ref({});
+useErrorReset(errors, () => form);
 const formError = ref('');
 const saving = ref(false);
 const editing = computed(() => Boolean(props.session));

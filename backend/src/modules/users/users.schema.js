@@ -1,4 +1,4 @@
-import { z } from '../../config/zod.js';
+import { formId, z } from '../../config/zod.js';
 import { listQuery } from '../../utils/pagination.js';
 import { toWhatsappNumber } from '../../utils/phone.js';
 
@@ -6,7 +6,7 @@ const role = z.enum(['admin', 'hrd', 'divisi']);
 // Akun pemohon dibuat lewat login Google atau otomatis dari pendaftaran (instruksi bagian 4), jadi hanya bisa difilter,
 // tidak dibuat dari sini.
 const listRole = z.enum([...role.options, 'pemohon', 'mahasiswa']);
-const optionalId = z.coerce.number().int().positive().nullable().optional();
+const optionalId = formId().nullable().optional();
 // Nomor HP dipakai untuk pemberitahuan WhatsApp. Isian kosong berarti akun tanpa nomor.
 const phone = z.string().trim().max(30).nullable().optional()
   .transform((value) => (value === '' ? null : value))

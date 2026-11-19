@@ -28,7 +28,12 @@ onMounted(async () => {
     // Identitas di kepala halaman mengikuti perusahaan pemilik pengajuan (docs/multi-perusahaan.md); temanya tetap bawaan.
     company.use(page.value.data.company?.kode ?? null);
   } catch (error) {
-    page.value = { state: 'error', data: null, message: error.status === 404 ? error.message : 'Status tidak dapat dimuat. Periksa koneksi lalu muat ulang halaman.' };
+    // 400: tautan terpotong atau salah salin (formatnya tidak sah), bukan masalah koneksi (audit 2026-11-19).
+    const message = {
+      404: error.message,
+      400: 'Tautan ini tidak lengkap. Buka lagi tautan dari email Anda, atau salin seluruh alamatnya sampai akhir.',
+    }[error.status] ?? 'Status tidak dapat dimuat. Periksa koneksi lalu muat ulang halaman.';
+    page.value = { state: 'error', data: null, message };
   }
 });
 

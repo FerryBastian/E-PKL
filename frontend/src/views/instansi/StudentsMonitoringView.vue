@@ -56,15 +56,18 @@ function previousMonth(value) {
   const [y, m] = value.split('-').map(Number);
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
 }
+// Bulan sesudah PKL siswa terakhir berakhir tidak ditawarkan (audit 2026-11-19): unduhannya pasti kosong.
 const periodOptions = computed(() => {
-  const current = list.value.meta?.periodeBerjalan;
-  if (!current) return [];
+  const berjalan = list.value.meta?.periodeBerjalan;
+  if (!berjalan) return [];
+  const terakhir = list.value.meta?.periodeTerakhir;
+  const current = terakhir && terakhir < berjalan ? terakhir : berjalan;
   const first = list.value.meta?.periodePertama ?? current;
   const months = [current];
   while (months.at(-1) > first && months.length < 36) months.push(previousMonth(months.at(-1)));
   return [
     { value: 'semua', label: `Semua periode (${months.length} bulan)`, range: months.length > 1 ? `${formatMonth(months.at(-1))} sampai ${formatMonth(current)}` : formatMonth(current) },
-    ...months.map((value, i) => ({ value, label: i === 0 ? `${formatMonth(value)} (berjalan)` : formatMonth(value) })),
+    ...months.map((value) => ({ value, label: value === berjalan ? `${formatMonth(value)} (berjalan)` : formatMonth(value) })),
   ];
 });
 const recapDialog = ref(false);
@@ -162,7 +165,7 @@ async function downloadRecap() {
               <div class="flex items-start justify-between gap-3">
                 <div class="flex min-w-0 flex-col gap-0.5">
                   <span class="text-lg font-semibold text-tautan">{{ s.nama }}</span>
-                  <span class="font-mono text-sm text-teks-lembut">{{ s.kodePeserta }}</span>
+                  <span class="font-mono text-sm text-teks-lembut whitespace-nowrap">{{ s.kodePeserta }}</span>
                 </div>
                 <StatusChip
                   :value="s.status"

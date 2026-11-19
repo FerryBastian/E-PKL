@@ -5,7 +5,8 @@ defineProps({
   invalid: { type: Boolean, default: false },
   describedBy: { type: String, default: undefined },
 });
-const model = defineModel({ type: String, default: '' });
+// Number juga diterima: isian angka (jumlah peserta, semester) diisi dari data API berupa angka (audit 2026-11-19).
+const model = defineModel({ type: [String, Number], default: '' });
 </script>
 
 <template>

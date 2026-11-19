@@ -143,7 +143,7 @@ export async function validate(id, actor) {
     const status = current.tanggalBerakhir < today() ? 'kedaluwarsa' : 'aktif';
     const mou = await repository.update(id, { status, validatedBy: actor.id, validatedAt: new Date() }, tx);
     await audit.log(tx, { entity: 'mou', entityId: id, action: 'validate', oldValue: auditFields(current), newValue: auditFields(mou), userId: actor.id });
-    await notifyUploader(tx, mou, 'mou-divalidasi', `MOU ${mou.school.name} divalidasi HRD`, `MOU nomor ${mou.nomor} berlaku ${masaBerlaku(mou)}.`);
+    await notifyUploader(tx, mou, 'mou-divalidasi', `MOU ${mou.school.name} divalidasi`, `MOU nomor ${mou.nomor} berlaku ${masaBerlaku(mou)}.`);
     return mou;
   });
 }
@@ -155,7 +155,7 @@ export async function reject(id, alasan, actor) {
     if (current.status !== 'draft') throw new AppError('Hanya MOU berstatus Draft yang bisa ditolak.', 409, 'INVALID_STATE');
     const mou = await repository.update(id, { status: 'ditolak', reviewNote: alasan, validatedBy: actor.id, validatedAt: new Date() }, tx);
     await audit.log(tx, { entity: 'mou', entityId: id, action: 'reject', oldValue: auditFields(current), newValue: auditFields(mou), reason: alasan, userId: actor.id });
-    await notifyUploader(tx, mou, 'mou-ditolak', `MOU ${mou.school.name} ditolak HRD`, `Alasan: ${alasan}. Unggah ulang MOU yang sudah diperbaiki di Identitas instansi.`);
+    await notifyUploader(tx, mou, 'mou-ditolak', `MOU ${mou.school.name} ditolak`, `Alasan: ${alasan}. Unggah ulang MOU yang sudah diperbaiki di Identitas instansi.`);
     return mou;
   });
 }
@@ -180,7 +180,7 @@ export async function expiring(days) {
 // Monitoring HRD.
 const JOINED = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'];
 export async function schoolsWithoutMou(date = today()) {
-  const groups = await prisma.participant.groupBy({ by: ['schoolId'], where: { status: { in: JOINED } }, _count: { _all: true } });
+  const groups = await prisma.participant.groupBy({ by: ['schoolId'], where: { deletedAt: null, status: { in: JOINED } }, _count: { _all: true } });
   const active = await repository.findActiveSchoolIds(groups.map((g) => g.schoolId), date);
   const peserta = new Map(groups.filter((g) => !active.has(g.schoolId)).map((g) => [g.schoolId, g._count._all]));
   if (!peserta.size) return [];

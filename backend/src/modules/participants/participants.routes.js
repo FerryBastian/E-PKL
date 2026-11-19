@@ -41,7 +41,8 @@ participantFormRouter.post(
   '/:token',
   applyLimiter,
   namedFiles(schema.documentType.options),
-  validate({ params: schema.tokenParams, body: schema.dataFormBody }),
+  // Galat isian digabung dengan pemeriksaan rekening dan dokumen di service, supaya siswa melihat semuanya sekaligus.
+  validate({ params: schema.tokenParams, body: schema.dataFormBody, deferBody: true }),
   asyncHandler(controller.submitForm),
 );
 

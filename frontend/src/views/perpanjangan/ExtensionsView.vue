@@ -149,7 +149,7 @@ async function saveReject() {
             <div class="flex flex-wrap items-center gap-3">
               <StatusChip :value="ext.status" />
               <span class="font-medium text-teks">{{ ext.participant.nama }}</span>
-              <span class="font-mono text-sm text-teks-lembut">{{ ext.participant.kodePeserta }}</span>
+              <span class="font-mono text-sm text-teks-lembut whitespace-nowrap">{{ ext.participant.kodePeserta }}</span>
             </div>
             <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[9rem_1fr]">
               <dt class="text-teks-lembut">

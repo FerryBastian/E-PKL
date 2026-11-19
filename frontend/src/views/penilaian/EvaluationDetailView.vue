@@ -104,12 +104,29 @@ const closeDetail = inject(CLOSE_DETAIL, null);
 const errors = ref({});
 const actionError = ref('');
 const busy = ref('');
+// Galat nilai memakai urutan aspek yang dikirim ("aspek.3.nilai"); galat itu hilang begitu nilainya diisi lagi.
+const flatKeys = computed(() => groups.value.flatMap((g) => g.names.map((nama) => fieldKey(g.key, nama))));
+watch(() => ({ ...form.nilai }), (now, before) => {
+  const changed = Object.entries(errors.value).filter(([key]) => {
+    const match = key.match(/^aspek\.(\d+)\.nilai$/);
+    const field = match && flatKeys.value[Number(match[1])];
+    return field && now[field] !== before?.[field];
+  });
+  if (changed.length) errors.value = Object.fromEntries(Object.entries(errors.value).filter(([key]) => !changed.some(([k]) => k === key)));
+});
 async function submit() {
   errors.value = {};
   actionError.value = '';
+  const aspek = groups.value.flatMap((g) => g.names.map((nama) => ({ nama, kelompok: g.key, nilai: form.nilai[fieldKey(g.key, nama)] })));
+  // Nilai kosong tidak boleh terkirim (audit 2026-11-19: dulu tersimpan sebagai 0 dan sertifikatnya bisa terbit).
+  const empty = aspek.map((a, i) => (String(a.nilai ?? '').trim() === '' ? i : -1)).filter((i) => i >= 0);
+  if (empty.length) {
+    errors.value = Object.fromEntries(empty.map((i) => [`aspek.${i}.nilai`, 'Isi nilai 0 sampai 100.']));
+    actionError.value = `Isi semua nilai sebelum dikirim ke HRD. ${empty.length} nilai masih kosong.`;
+    return;
+  }
   busy.value = 'submit';
   try {
-    const aspek = groups.value.flatMap((g) => g.names.map((nama) => ({ nama, kelompok: g.key, nilai: form.nilai[fieldKey(g.key, nama)] })));
     await submitEvaluation(p.value.id, { aspek, catatan: form.catatan });
     toast.success('Nilai disimpan dan dikirim ke HRD untuk diverifikasi.');
     // Pengisian selesai: tutup modal dan kembali ke daftar (daftar memuat ulang statusnya).

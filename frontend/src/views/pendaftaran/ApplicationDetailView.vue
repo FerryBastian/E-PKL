@@ -95,7 +95,7 @@ const files = useFilePreviewStore();
                   <span class="block font-medium text-teks">{{ s.nama }}</span>
                   <span class="block text-sm text-teks-lembut">{{ s.major.name }}</span>
                 </span>
-                <span class="font-mono text-sm text-teks-lembut">{{ s.noRegistrasiPeserta }}</span>
+                <span class="font-mono text-sm text-teks-lembut whitespace-nowrap">{{ s.noRegistrasiPeserta }}</span>
                 <StatusChip
                   :value="s.status"
                   class="self-start md:self-auto"

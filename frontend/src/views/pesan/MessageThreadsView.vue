@@ -1,4 +1,5 @@
 <script setup>
+import { useFillHeight } from '../../lib/use-fill-height';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Chat from '@carbon/icons/es/chat/20';
@@ -15,6 +16,10 @@ import { today } from '../../lib/today';
 import { useUrlList } from '../../lib/use-url-list';
 import { useAuthStore } from '../../stores/auth';
 import { chipItem } from '../../components/button-classes';
+
+// Tinggi panel mengikuti sisa layar di bawah judul dan pemberitahuan (audit 2026-11-19).
+const panel = ref(null);
+useFillHeight(panel);
 
 // Pesan instansi untuk HRD dengan tata letak aplikasi chat: satu baris per instansi di kiri dan percakapan terbuka di
 // kanan (rute anak di RouterView, bukan modal). Di bawah 1024px hanya satu panel yang tampil.
@@ -69,7 +74,10 @@ function when(value) {
 <template>
   <!-- Tinggi layar dikurangi bilah atas (56px) dan jarak atas-bawah main (48px): kedua panel menggulir isinya sendiri. -->
   <!-- Di HP selebar layar, dan menyusut mengikuti keyboard (dvh) serta bilah bawah. -->
-  <div class="grid h-[calc(100dvh-6.5rem)] min-h-[28rem] grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden rounded-lg border border-garis bg-permukaan max-md:-mx-4 max-md:-my-6 max-md:h-[calc(100dvh-3.5rem-var(--bilah-bawah))] max-md:min-h-0 max-md:rounded-none max-md:border-0 lg:grid-cols-[24rem_minmax(0,1fr)]">
+  <div
+    ref="panel"
+    class="grid h-[calc(100dvh-var(--isi-atas,5rem)-1.5rem)] min-h-[28rem] grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden rounded-lg border border-garis bg-permukaan max-md:-mx-4 max-md:-mb-6 max-md:h-[calc(100dvh-var(--isi-atas,3.5rem)-var(--bilah-bawah))] max-md:min-h-0 max-md:rounded-none max-md:border-0 lg:grid-cols-[24rem_minmax(0,1fr)]"
+  >
     <section
       aria-label="Daftar percakapan"
       class="flex min-h-0 min-w-0 flex-col lg:border-r lg:border-garis"

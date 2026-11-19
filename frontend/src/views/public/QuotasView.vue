@@ -49,7 +49,7 @@ const descriptions = ref([]);
 const applying = ref({ open: false, quota: null });
 const divisionDescription = (name) => descriptions.value.find((d) => d.name === name)?.deskripsi ?? null;
 onMounted(async () => {
-  listPublicCompanies().then((items) => { companies.value = items.map((c) => ({ kode: c.kode, namaSingkat: c.namaSingkat, count: c.lowonganDibuka })); }).catch(() => {});
+  listPublicCompanies(isStudent.value ? (auth.user?.kategoriPelamar === 'siswa' ? 'sekolah' : 'mahasiswa') : undefined).then((items) => { companies.value = items.map((c) => ({ kode: c.kode, namaSingkat: c.namaSingkat, count: c.lowonganDibuka })); }).catch(() => {});
   listPublicDivisions().then((items) => { descriptions.value = items; }).catch(() => {});
   try {
     const data = await quotaFilters();

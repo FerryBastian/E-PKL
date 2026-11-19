@@ -1,13 +1,14 @@
-import { z } from '../../config/zod.js';
+import { formId, z } from '../../config/zod.js';
 import { listQuery } from '../../utils/pagination.js';
 
-const id = z.coerce.number().int().positive();
-// Pilihan yang belum dipilih datang sebagai null/kosong lalu menjadi 0; pesannya harus menyebut apa yang perlu dipilih.
-const pick = (message) => z.coerce.number().int().positive({ error: message });
+const id = formId();
+// Pilihan yang belum dipilih: pesannya menyebut apa yang perlu dipilih.
+const pick = (message) => formId(message);
 const name = z.string().trim().min(1).max(120);
-const email = z.string().trim().toLowerCase().email().max(254);
-const phone = z.string().trim().min(8).max(20).regex(/^[0-9+\-\s]+$/, { message: 'Nomor HP hanya berisi angka.' });
-const nisnNim = z.string().trim().min(5).max(20).regex(/^[0-9A-Za-z.-]+$/, { message: 'NISN/NIM hanya berisi angka atau huruf.' });
+const email = z.string().trim().toLowerCase().min(1, { error: 'Wajib diisi.', abort: true }).email().max(254);
+// Isian kosong cukup "Wajib diisi."; aturan format baru dicek bila ada isinya.
+const phone = z.string().trim().min(1, { error: 'Wajib diisi.', abort: true }).min(8).max(20).regex(/^[0-9+\-\s]+$/, { message: 'Nomor HP hanya berisi angka.' });
+const nisnNim = z.string().trim().min(1, { error: 'Wajib diisi.', abort: true }).min(5).max(20).regex(/^[0-9A-Za-z.-]+$/, { message: 'NISN/NIM hanya berisi angka atau huruf.' });
 
 export const studentFields = { nama: name, majorId: pick('Pilih jurusan.'), nisnNim, email, phone };
 

@@ -74,6 +74,11 @@ describe('authenticate dan authorize', () => {
 });
 
 describe('POST /auth/refresh dan /auth/logout', () => {
+  it('tanpa cookie sesi menjawab 204 (belum masuk), bukan 401; cookie tidak sah tetap 401', async () => {
+    expect((await api().post('/api/v1/auth/refresh')).status).toBe(204);
+    expect((await api().post('/api/v1/auth/refresh').set('Cookie', 'epkl_refresh=tidak-sah')).status).toBe(401);
+  });
+
   it('merotasi refresh token: token lama tidak bisa dipakai lagi', async () => {
     const { cookie } = await loginAs('hrd');
     const first = await api().post('/api/v1/auth/refresh').set('Cookie', cookie);
@@ -106,9 +111,6 @@ describe('POST /auth/refresh dan /auth/logout', () => {
     expect((await api().post('/api/v1/auth/refresh').set('Cookie', cookie)).status).toBe(401);
   });
 
-  it('menolak refresh tanpa cookie', async () => {
-    expect((await api().post('/api/v1/auth/refresh')).status).toBe(401);
-  });
 });
 
 describe('lupa dan atur ulang kata sandi', () => {

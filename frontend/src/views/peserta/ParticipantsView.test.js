@@ -221,9 +221,11 @@ describe('dua menu dari Master Data', () => {
     const links = diri.find('nav[aria-label="Bagian data diri"]').findAllComponents({ name: 'RouterLink' });
     expect(links).toHaveLength(4);
     expect(links.map((l) => l.attributes('aria-current') ?? null)).toEqual([null, 'page', null, null]);
-    // Tab bawaan (Uang saku) tanpa query kategori; saringan ikut, halaman kembali ke 1.
-    expect(links[0].props('to')).toEqual({ query: { area: 'WORKSHOP BENER', kategori: undefined, halaman: undefined } });
-    expect(links[3].props('to')).toEqual({ query: { area: 'WORKSHOP BENER', kategori: 'dokumen', halaman: undefined } });
+    // Tab bawaan (Uang saku) tanpa query kategori; saringan ikut, halaman kembali ke 1. Tautan selalu ke halaman daftar,
+    // bukan relatif ke detail yang terbuka di modal (audit 2026-11-19: dulu penghitung modal selalu "1 dari 15").
+    const list = (query) => ({ name: 'peserta-data-diri', query: { area: 'WORKSHOP BENER', bagian: undefined, halaman: undefined, ...query } });
+    expect(links[0].props('to')).toEqual(list({ kategori: undefined }));
+    expect(links[3].props('to')).toEqual(list({ kategori: 'dokumen' }));
     // Tombol bagian menyebut bagiannya; Unduh semua data mengunduh semua kolom dalam satu sheet (2026-11-13).
     const buttons = diri.findAll('button');
     await buttons.find((b) => b.text() === 'Unduh BPJS').trigger('click');

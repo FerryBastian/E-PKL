@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../lib/use-error-reset';
 import { computed, onMounted, reactive, ref, useId } from 'vue';
 import View from '@carbon/icons/es/view/16';
 import { getMyMou, submitMyMou } from '../api/my';
@@ -45,6 +46,7 @@ const chipValue = (m) => (m.status === 'draft' ? 'menunggu_validasi' : m.status)
 
 const form = reactive({ fileId: null, nomor: '', tanggalMulai: '', tanggalBerakhir: '' });
 const errors = ref({});
+useErrorReset(errors, () => form);
 const formError = ref('');
 const saving = ref(false);
 async function submit() {
@@ -107,10 +109,19 @@ const files = useFilePreviewStore();
       v-else
       class="flex flex-col gap-5 px-5 py-5 md:px-8 md:py-6"
     >
+      <!-- MOU yang masih berlaku selalu tampil di atas (audit 2026-11-19): unggahan perpanjangan yang menunggu atau ditolak
+           tidak menghapus fakta bahwa instansi masih punya MOU aktif. -->
+      <InlineAlert
+        v-if="state.mouAktif && active"
+        tone="sukses"
+        title="MOU aktif"
+      >
+        Berlaku sampai {{ formatDate(active.tanggalBerakhir) }}.
+      </InlineAlert>
       <InlineAlert
         v-if="pending"
         tone="warn"
-        title="Menunggu pemeriksaan HRD"
+        :title="active ? 'MOU perpanjangan menunggu pemeriksaan HRD' : 'Menunggu pemeriksaan HRD'"
       >
         MOU nomor <span class="font-mono">{{ pending.nomor }}</span> ({{ formatDate(pending.tanggalMulai) }} sampai {{ formatDate(pending.tanggalBerakhir) }})
         sedang diperiksa. Hasilnya tampil di halaman ini setelah HRD memvalidasi atau menolaknya.
@@ -118,24 +129,17 @@ const files = useFilePreviewStore();
       <InlineAlert
         v-else-if="rejected"
         tone="bahaya"
-        title="MOU ditolak HRD"
+        :title="active ? 'MOU perpanjangan ditolak HRD' : 'MOU ditolak HRD'"
       >
         <p class="whitespace-pre-line">
           {{ rejected.reviewNote }}
         </p>
         <p class="mt-1">
-          Perbaiki dokumen atau isiannya, lalu unggah ulang di bawah.
+          {{ active ? 'Perbaiki dokumen atau isiannya, lalu unggah lagi lewat tombol Unggah MOU perpanjangan.' : 'Perbaiki dokumen atau isiannya, lalu unggah ulang di bawah.' }}
         </p>
       </InlineAlert>
       <InlineAlert
-        v-else-if="state.mouAktif && active"
-        tone="sukses"
-        title="MOU aktif"
-      >
-        Berlaku sampai {{ formatDate(active.tanggalBerakhir) }}.
-      </InlineAlert>
-      <InlineAlert
-        v-else-if="!state.items.length"
+        v-if="!state.items.length"
         tone="info"
         title="Belum ada MOU"
       >

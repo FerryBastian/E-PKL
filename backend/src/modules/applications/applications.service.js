@@ -55,7 +55,7 @@ export async function validateApplication({ requestId, schoolId, students, audie
   const seen = new Map();
   students.forEach((student, i) => {
     if (!allowedMajors.has(student.majorId)) {
-      details.push({ field: `students.${i}.majorId`, message: `Jurusan tidak dibuka pada program PKL ini. Pilih: ${quota.majors.map((m) => m.name).join(', ')}.` });
+      details.push({ field: `students.${i}.majorId`, message: `Jurusan ini tidak dibuka di program PKL ini. Jurusan yang dibuka: ${quota.majors.map((m) => m.name).join(', ')}.` });
     }
     if (seen.has(student.nisnNim)) {
       details.push({ field: `students.${i}.nisnNim`, message: `NISN/NIM sama dengan siswa baris ${seen.get(student.nisnNim) + 1}.` });

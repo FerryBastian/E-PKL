@@ -1,4 +1,5 @@
 <script setup>
+import { sentOrHeld } from '../../lib/delivery';
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import ErrorFilled from '@carbon/icons/es/error--filled/16';
@@ -83,7 +84,7 @@ async function saveSchedule() {
   Object.assign(sched, { errors: {}, error: '', saving: true });
   try {
     page.value.data = await scheduleNurturing(n.value.id, { tanggal: sched.tanggal, waktu: sched.waktu, lokasi: sched.lokasi, kontakHrd: sched.kontakHrd });
-    toast.success('Jadwal disimpan. Panggilan dikirim ke siswa.');
+    toast.success(sentOrHeld('Jadwal disimpan. Panggilan dikirim ke siswa.', 'Jadwal disimpan. Panggilan ke siswa ditahan karena pengiriman email dan WhatsApp sedang dimatikan.'));
     scheduleDialog.value = false;
   } catch (error) {
     if (error.details) sched.errors = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
@@ -181,7 +182,7 @@ async function confirmCancel() {
           {{ n.participant.nama }}
         </h2>
         <p class="text-base text-teks-lembut">
-          <span class="font-mono">{{ n.participant.kodePeserta }}</span> · {{ n.participant.school.name }} · {{ placement(n.participant) }}
+          <span class="font-mono whitespace-nowrap">{{ n.participant.kodePeserta }}</span> · {{ n.participant.school.name }} · {{ placement(n.participant) }}
         </p>
       </div>
       <StageTrail

@@ -220,6 +220,17 @@ export async function update(id, body, user) {
   }));
 }
 
+// Draft yang tidak jadi diajukan bisa dihapus (audit 2026-11-19: draft kosong dari "Ajukan ke HRD" yang gagal tertinggal
+// selamanya). Hanya status Draft; yang sudah pernah diajukan tetap tersimpan sebagai jejak, termasuk nomornya.
+export async function remove(id, user) {
+  await prisma.$transaction(async (tx) => {
+    const current = await getScoped(id, user, tx);
+    if (current.status !== 'draft' || current.nomor) throw new AppError('Hanya draft yang belum pernah diajukan yang bisa dihapus.', 409, 'INVALID_STATE');
+    await tx.placementRequest.delete({ where: { id } });
+    await audit.log(tx, { entity: 'placement_requests', entityId: id, action: 'delete', oldValue: auditFields(current), userId: user.id });
+  });
+}
+
 export async function submit(id, user) {
   const updated = await prisma.$transaction(async (tx) => {
     const current = await getScoped(id, user, tx);

@@ -65,6 +65,20 @@ describe('jurusan baru dari form kebutuhan', () => {
 });
 
 describe('alur pengajuan sampai kuota dibuka', () => {
+  it('draft yang tidak jadi diajukan bisa dihapus; yang sudah diajukan tidak (audit 2026-11-19)', async () => {
+    const ctx = await setup();
+    const draft = (await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send({ jumlah: 1, jenis: 'rutin', majorIds: [] })).body.data;
+    const removed = await api().delete(`/api/v1/requests/${draft.id}`).set(auth(ctx.divisi.token));
+    expect(removed.status).toBe(200);
+    expect(await prisma.placementRequest.findUnique({ where: { id: draft.id } })).toBeNull();
+    expect(await prisma.auditLog.findFirst({ where: { entity: 'placement_requests', entityId: draft.id, action: 'delete' } })).not.toBeNull();
+
+    const full = (await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx))).body.data;
+    await api().post(`/api/v1/requests/${full.id}/submit`).set(auth(ctx.divisi.token));
+    const blocked = await api().delete(`/api/v1/requests/${full.id}`).set(auth(ctx.divisi.token));
+    expect(blocked.status).toBe(409);
+  });
+
   it('Draft, Diajukan, Perlu Revisi, Diajukan, Disetujui, Dibuka, Terpenuhi', async () => {
     const ctx = await setup();
     const created = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send({ jumlah: 3, jenis: 'rutin', majorIds: [] });

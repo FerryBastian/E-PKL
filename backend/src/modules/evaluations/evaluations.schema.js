@@ -1,4 +1,4 @@
-import { z } from '../../config/zod.js';
+import { formNumber, z } from '../../config/zod.js';
 import { listQuery } from '../../utils/pagination.js';
 
 // Nama paling panjang 100 huruf (daftar klien 2026-11-16 punya butir 72 huruf, mis. di divisi Rubber).
@@ -21,7 +21,7 @@ export const submitBody = z.object({
   aspek: z.array(z.object({
     nama: z.string().trim().min(1).max(NAME_MAX),
     kelompok: z.enum(['kompetensi', 'kepribadian']).default('kompetensi'),
-    nilai: z.coerce.number().int().min(0, { error: 'Nilai 0 sampai 100.' }).max(100, { error: 'Nilai 0 sampai 100.' }),
+    nilai: formNumber((n) => n.int().min(0, { error: 'Nilai 0 sampai 100.' }).max(100, { error: 'Nilai 0 sampai 100.' }), 'Isi nilai 0 sampai 100.'),
   })).min(1).max(24),
   catatan: z.string().trim().max(1000).transform((v) => v || null).nullable().optional(),
 });
@@ -50,7 +50,7 @@ export const correctBody = z.object({
   aspek: z.array(z.object({
     nama: z.string().trim().min(2, { error: 'Nama kompetensi minimal 2 huruf.' }).max(NAME_MAX, { error: `Nama kompetensi paling panjang ${NAME_MAX} huruf.` }),
     kelompok: z.enum(['kompetensi', 'kepribadian']),
-    nilai: z.coerce.number().int().min(0, { error: 'Nilai 0 sampai 100.' }).max(100, { error: 'Nilai 0 sampai 100.' }),
+    nilai: formNumber((n) => n.int().min(0, { error: 'Nilai 0 sampai 100.' }).max(100, { error: 'Nilai 0 sampai 100.' }), 'Isi nilai 0 sampai 100.'),
   })).min(1).max(30),
   kompetensiKeahlian: z.string().trim().max(80).transform((v) => v || null).nullable().optional(),
 });

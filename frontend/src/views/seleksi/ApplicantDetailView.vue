@@ -1,4 +1,5 @@
 <script setup>
+import { sentOrHeld } from '../../lib/delivery';
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import View from '@carbon/icons/es/view/16';
@@ -65,7 +66,7 @@ async function saveSchedule() {
     page.value.data = await applicantsApi.scheduleInterview(id.value, {
       scheduledAt: `${sched.tanggal}T${sched.jam}:00+07:00`, zoomUrl: sched.zoomUrl, catatan: sched.catatan || undefined,
     });
-    toast.success('Jadwal interview disimpan dan undangan dikirim ke email calon peserta PKL.');
+    toast.success(sentOrHeld('Jadwal interview disimpan dan undangan dikirim ke email calon peserta PKL.', 'Jadwal interview disimpan. Undangannya ditahan karena pengiriman email sedang dimatikan.'));
     scheduleDialog.value = false;
   } catch (error) {
     if (error.details) sched.errors = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
@@ -147,7 +148,7 @@ async function saveReject() {
   rej.fieldError = '';
   try {
     page.value.data = await applicantsApi.rejectApplicant(id.value, rej.alasan);
-    toast.success('Calon peserta PKL ditolak dan diberi tahu lewat email.');
+    toast.success(sentOrHeld('Calon peserta PKL ditolak dan diberi tahu lewat email.', 'Calon peserta PKL ditolak. Pemberitahuannya ditahan karena pengiriman email sedang dimatikan.'));
     rejectDialog.value = false;
   } catch (error) {
     if (error.details) rej.fieldError = error.details[0].message;
@@ -157,7 +158,8 @@ async function saveReject() {
   }
 }
 
-const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: 'gagal' };
+// `ditahan` (2026-11-19): dulu tampil sebagai kode mentah saat pengiriman email dimatikan.
+const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: 'gagal', ditahan: 'ditahan, belum dikirim' };
 </script>
 
 <template>
@@ -556,7 +558,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
               </dt>
               <dd class="text-teks">
                 {{ sourceLabels[a.application.source] }}
-                <span class="block font-mono text-sm text-teks-lembut">{{ a.application.noRegistrasi }}</span>
+                <span class="block font-mono text-sm text-teks-lembut whitespace-nowrap">{{ a.application.noRegistrasi }}</span>
                 <span class="block text-sm tabular-nums text-teks-lembut">{{ formatDate(a.application.submittedAt) }}</span>
               </dd>
               <!-- Lamaran mahasiswa diajukan pelamarnya sendiri, jadi Pemohon hanya untuk pengajuan sekolah/kampus. -->
@@ -696,7 +698,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
         @submit.prevent="saveAccept"
       >
         <p class="text-base text-teks">
-          {{ a?.nama }} menjadi peserta PKL. Surat balasan dibuat otomatis dan dikirim ke email peserta dan pemohon.
+          {{ a?.nama }} menjadi peserta PKL. Surat balasan dibuat otomatis dan {{ sentOrHeld('dikirim ke email peserta dan pemohon.', 'emailnya ditahan karena pengiriman sedang dimatikan.') }}
           <span class="block text-sm tabular-nums text-teks-lembut">Kuota terisi {{ a?.kuota.terisi }} dari {{ a?.kuota.jumlah }} sebelum penerimaan ini.</span>
         </p>
         <InlineAlert

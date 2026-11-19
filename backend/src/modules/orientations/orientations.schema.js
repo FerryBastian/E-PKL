@@ -1,7 +1,7 @@
-import { z } from '../../config/zod.js';
+import { formId, z } from '../../config/zod.js';
 import { isDateString } from '../../utils/dates.js';
 
-const id = z.coerce.number().int().positive();
+const id = formId();
 export const idParams = z.object({ id });
 export const listQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),

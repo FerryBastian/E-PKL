@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../lib/use-error-reset';
 import { computed, reactive, ref, useId, watch } from 'vue';
 import { createApplication } from '../api/applications';
 import { getInstitution } from '../api/my';
@@ -47,6 +48,7 @@ const selected = computed(() => quotas.value.items.find((q) => q.id === form.req
 const majorOptions = computed(() => selected.value?.majors.map((m) => ({ value: m.id, label: m.name })) ?? []);
 
 const errors = ref({});
+useErrorReset(errors, () => form);
 const formError = ref('');
 const saving = ref(false);
 
@@ -181,6 +183,14 @@ async function submit() {
                 v-if="selected"
                 class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[9rem_1fr]"
               >
+                <!-- Pilihan program bisa terpotong di bagian jurusan, padahal hanya jurusan yang membedakan dua program bernama
+                     sama (audit 2026-11-19); jurusannya ditulis utuh di sini. -->
+                <dt class="text-teks-lembut">
+                  Jurusan
+                </dt>
+                <dd class="text-teks">
+                  {{ selected.majors.map((m) => m.name).join(', ') }}
+                </dd>
                 <dt class="text-teks-lembut">
                   Periode PKL
                 </dt>

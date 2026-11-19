@@ -2,16 +2,35 @@
 import Close from '@carbon/icons/es/close/16';
 import Chat from '@carbon/icons/es/chat/20';
 import CheckmarkFilled from '@carbon/icons/es/checkmark--filled/20';
+import { onMounted, ref, watch } from 'vue';
 import { useToastStore } from '../stores/toast';
 import AppIcon from './AppIcon';
 
 const toast = useToastStore();
+
+// Dialog modal berada di top layer browser, jadi z-index biasa selalu kalah dan toast dari aksi di dalam modal tertutup
+// (audit 2026-11-19). Wadah toast dijadikan popover supaya ikut top layer, dan dibuka ulang setiap ada toast baru supaya
+// naik di atas dialog yang dibuka sesudahnya. Dibuka ulang sebelum DOM diperbarui, jadi wilayah aria-live sudah tampil saat
+// isinya bertambah dan pembaca layar tetap mengumumkannya.
+const region = ref(null);
+const raise = () => {
+  const el = region.value;
+  if (!el || typeof el.showPopover !== 'function') return;
+  if (el.matches(':popover-open')) el.hidePopover();
+  el.showPopover();
+};
+onMounted(raise);
+watch(() => toast.items.length, (count, before) => {
+  if (count > before) raise();
+}, { flush: 'pre' });
 </script>
 
 <template>
   <div
+    ref="region"
+    popover="manual"
     aria-live="polite"
-    class="pointer-events-none fixed inset-x-4 bottom-[calc(1rem+var(--bilah-bawah))] z-50 flex flex-col items-center gap-2 md:inset-x-auto md:right-6 md:items-end"
+    class="pointer-events-none fixed inset-x-4 top-auto bottom-[calc(1rem+var(--bilah-bawah))] z-50 m-0 flex h-auto w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0 md:inset-x-auto md:right-6 md:items-end"
   >
     <div
       v-for="item in toast.items"

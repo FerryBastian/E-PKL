@@ -526,7 +526,7 @@ Semua pengiriman lewat tabel `notification_outbox`, bukan dikirim langsung di da
 - Baris email dan WhatsApp baru langsung berstatus `ditahan` (`last_error` menyebut alasannya); baris `pending` yang sudah ada ikut ditahan oleh worker tanpa menambah `attempts`. Channel `dbis` tidak ikut ditahan.
 - Pesan `ditahan` **tidak pernah dikirim otomatis**, juga setelah saklar dimatikan, supaya pesan yang menumpuk selama pengembangan tidak terkirim sekaligus. Yang perlu dikirim dipilih lewat Kirim ulang di Pesan keluar setelah pengiriman dinyalakan.
 - Kirim ulang, email uji coba, dan WhatsApp uji coba ditolak (409 `MESSAGING_PAUSED`).
-- Profil admin dan HRD membawa `pengirimanDimatikan`, dan aplikasi menampilkan pemberitahuan `warn` di atas setiap halaman. Status surat di halaman Surat menyebut email yang ditahan ("Ditahan, belum dikirim ke …").
+- Profil admin dan HRD membawa `pengirimanDimatikan`, dan aplikasi menampilkan pemberitahuan `warn` di atas setiap halaman. Status surat di halaman Surat menyebut email yang ditahan ("Ditahan, belum dikirim ke …"). Surat yang semua emailnya ditahan tetap berstatus Disetujui (tab Belum dikirim, label Ditahan), bukan Terkirim, supaya bisa dikirim lagi setelah pengiriman dinyalakan (2026-11-19).
 - Test selalu berjalan dengan saklar mati (`vitest.config.js`), kecuali test saklar sendiri.
 
 **WhatsApp** mendampingi email lewat `enqueue`, jadi pemanggil notifikasi tidak perlu tahu channel ini:

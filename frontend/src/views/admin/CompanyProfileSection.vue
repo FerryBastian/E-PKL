@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../../lib/use-error-reset';
 import { computed, onMounted, reactive, ref, useId } from 'vue';
 import { getActiveCompany, updateActiveCompany, updateNumberFormats } from '../../api/companies';
 import BaseButton from '../../components/BaseButton.vue';
@@ -89,6 +90,7 @@ async function saveNumbers() {
 const page = ref({ state: 'loading', company: null });
 const form = reactive({});
 const errors = ref({});
+useErrorReset(errors, () => form);
 const formError = ref('');
 const saving = ref(false);
 const fill = (company) => FIELDS.forEach(({ key }) => { form[key] = company[key] ?? ''; });

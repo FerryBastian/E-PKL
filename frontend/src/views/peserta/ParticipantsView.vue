@@ -54,7 +54,11 @@ const { filters, perPage, pageSizes, setPerPage, list, pageCount, offset, load, 
 const route = useRoute();
 const kategori = computed(() => kategoriOf(filters.value.kategori).key);
 // Tab sub-halaman Data Diri berupa tautan: saringan ikut, halaman kembali ke 1.
-const kategoriLink = (key) => ({ query: { ...route.query, kategori: key === DEFAULT_KATEGORI ? undefined : key, halaman: undefined } });
+// Selalu menuju halaman daftar (audit 2026-11-19): tautan relatif ikut menunjuk ke detail yang sedang terbuka di modal,
+// sehingga Sebelumnya/Berikutnya di modal menghitungnya sebagai baris pertama ("1 dari 15"). `bagian` milik modal detail.
+const kategoriLink = (key) => {
+  return { name: listRoute, query: { ...route.query, bagian: undefined, kategori: key === DEFAULT_KATEGORI ? undefined : key, halaman: undefined } };
+};
 const sort = computed(() => (SORTS.includes(filters.value.urut) ? filters.value.urut : 'tanggalMasuk'));
 const filterKeys = Object.keys(FILTER_PARAMS);
 const hasFilter = computed(() => filterKeys.some((key) => filters.value[key]));
@@ -150,7 +154,7 @@ const activeFilters = computed(() => [
   filters.value.majorId && { key: 'majorId', label: `Jurusan: ${labelIn(options.value.majors, filters.value.majorId, 'terpilih')}` },
   (filters.value.masukDari || filters.value.masukSampai) && { key: 'masuk', label: masukLabel.value },
   filters.value.asal && { key: 'asal', label: filters.value.asal === 'impor' ? 'Data impor sheet' : 'Data dari pengajuan' },
-  filters.value.dokumen && { key: 'dokumen', label: 'Dokumen menunggu verifikasi' },
+  filters.value.dokumen && { key: 'dokumen', label: { belum_unggah: 'Belum mengunggah dokumen wajib', ditolak: 'Dokumen ditolak, menunggu unggah ulang' }[filters.value.dokumen] ?? 'Dokumen menunggu verifikasi' },
 ].filter(Boolean));
 // Chip "masuk" mewakili dua isian rentang tanggal.
 const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSampai: '' } : { [key]: '' });
@@ -161,8 +165,8 @@ const removeFilter = (key) => apply(key === 'masuk' ? { masukDari: '', masukSamp
     <!-- Aksi halaman: dipindah PageIntro ke ujung kanan toolbar daftar. -->
     <PageIntro>
       <!-- Data Diri PKL: tombol bagian yang dibuka menyebut bagiannya, ditambah Unduh semua data (2026-11-13). Di HP keduanya
-           turun ke baris sendiri dan berbagi lebar. -->
-      <div class="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
+           turun ke baris sendiri dan berbagi lebar; bila tidak muat berdampingan, bertumpuk (audit 2026-11-19). -->
+      <div class="flex flex-wrap gap-2 max-md:w-full max-md:[&>*]:flex-1">
         <BaseButton
           variant="secondary"
           :loading="exporting === 'tab'"

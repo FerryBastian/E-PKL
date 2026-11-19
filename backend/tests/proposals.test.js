@@ -8,6 +8,19 @@ beforeEach(resetDb);
 const move = (token, id, body) => api().post(`/api/v1/mou-proposals/${id}/transition`).set(auth(token)).send(body);
 
 describe('proposal MOU', () => {
+  it('buat, ubah, dan pindah status tercatat juga di audit log (audit 2026-11-19)', async () => {
+    const { token, user } = await loginAs('hrd');
+    const school = await createSchool();
+    const file = await createFile('proposal_mou', user.id);
+    const { body } = await api().post('/api/v1/mou-proposals').set(auth(token)).send({ schoolId: school.id, judul: 'Uji', fileId: file.id });
+    await api().patch(`/api/v1/mou-proposals/${body.data.id}`).set(auth(token)).send({ judul: 'Uji baru' });
+    await move(token, body.data.id, { to: 'review_internal' });
+    const logs = await prisma.auditLog.findMany({ where: { entity: 'mou_proposals', entityId: body.data.id }, orderBy: { id: 'asc' } });
+    expect(logs.map((l) => l.action)).toEqual(['create', 'update', 'status']);
+    expect(logs[1]).toMatchObject({ oldValue: { judul: 'Uji' }, newValue: { judul: 'Uji baru' } });
+    expect(logs[2]).toMatchObject({ oldValue: { status: 'draft' }, newValue: { status: 'review_internal' } });
+  });
+
   it('menjalani seluruh alur sampai MOU final masuk sebagai draft', async () => {
     const { token, user } = await loginAs('hrd');
     const school = await createSchool();

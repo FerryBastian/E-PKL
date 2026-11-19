@@ -51,7 +51,8 @@ export async function update(key, value, user) {
     const before = await repository.findByKey(key, owner, tx);
     const row = await repository.upsert(key, owner, parsed.data, definition.description, user.id, tx);
     await audit.log(tx, {
-      entity: 'settings', entityId: row.id, action: 'update', oldValue: before?.value ?? definition.value, newValue: parsed.data, userId: user.id, companyId: owner,
+      // Dicatat per kunci ({ kunci: nilai }) supaya Audit log menampilkan nilai lama dan barunya (audit 2026-11-19).
+      entity: 'settings', entityId: row.id, action: 'update', oldValue: { [key]: before?.value ?? definition.value }, newValue: { [key]: parsed.data }, userId: user.id, companyId: owner,
     });
     return { key, value: row.value, description: definition.description, perPerusahaan: isPerCompany(key), updatedAt: row.updatedAt };
   });

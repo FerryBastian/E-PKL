@@ -2,6 +2,7 @@ import { assertSchoolEditable } from '../../utils/shared-data.js';
 import { AppError } from '../../utils/app-error.js';
 import { addDays, fromDateString, toDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
+import { currentCompanyId } from '../../utils/company-context.js';
 import * as settings from '../references/settings.service.js';
 import * as repository from './schools.repository.js';
 
@@ -46,6 +47,9 @@ export async function list(query) {
   const warnDays = await warningDays();
   const where = { deletedAt: null, ...mouFilter(query.mou, date, warnDays) };
   if (query.type) where.type = query.type;
+  if (query.peserta === 'berjalan') {
+    where.participants = { some: { deletedAt: null, status: { in: ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'] }, ...(currentCompanyId() ? { companyId: currentCompanyId() } : {}) } };
+  }
   if (query.search) where.name = { contains: query.search, mode: 'insensitive' };
   const [items, total] = await repository.findMany(where, toPrismaPage(query));
   return { items: items.map((school) => withSummary(school, date, warnDays)), meta: pageMeta(query, total) };

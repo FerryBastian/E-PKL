@@ -20,7 +20,12 @@ export async function list(query) {
     if (query.from) where.createdAt.gte = new Date(`${query.from}T00:00:00`);
     if (query.to) where.createdAt.lt = new Date(`${addDays(query.to, 1)}T00:00:00`);
   }
-  if (query.search) where.OR = [{ action: { contains: query.search, mode: 'insensitive' } }, { reason: { contains: query.search, mode: 'insensitive' } }];
+  if (query.search) {
+    where.OR = [
+      { action: { contains: query.search, mode: 'insensitive' } }, { reason: { contains: query.search, mode: 'insensitive' } },
+      ...(query.aksi?.length ? [{ action: { in: query.aksi } }] : []), ...(query.jenis?.length ? [{ entity: { in: query.jenis } }] : []),
+    ];
+  }
   const [items, total] = await repository.findMany(where, toPrismaPage(query));
   return { items, meta: pageMeta(query, total) };
 }

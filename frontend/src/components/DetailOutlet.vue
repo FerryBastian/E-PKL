@@ -75,9 +75,10 @@ const navButton = 'inline-flex size-11 items-center justify-center rounded-md te
       >
         <nav
           aria-label="Data lain di daftar"
-          class="flex items-center gap-1 border-r border-garis pr-2"
+          class="flex items-center gap-1 border-r border-garis pr-2 max-sm:gap-0 max-sm:pr-1"
         >
-          <span class="px-1 text-sm tabular-nums text-teks-lembut">
+          <!-- Di HP penghitung hanya untuk pembaca layar, supaya judul dialog tidak pecah menjadi beberapa baris (audit 2026-11-19). -->
+          <span class="px-1 text-sm tabular-nums text-teks-lembut max-sm:sr-only">
             {{ position + 1 }} dari {{ sequence.length }}<span class="sr-only"> di daftar</span>
           </span>
           <button

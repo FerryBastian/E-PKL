@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, inject, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import * as requestsApi from '../../api/requests';
 import BaseButton from '../../components/BaseButton.vue';
@@ -19,6 +19,7 @@ import { audienceLabels, requestSteps, requestTypeLabels } from '../../lib/statu
 import { useQueryDialog } from '../../lib/use-query-dialog';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
+import { CLOSE_DETAIL } from '../../lib/detail-modal';
 import RequestFormDialog from './RequestFormDialog.vue';
 
 const route = useRoute();
@@ -56,6 +57,26 @@ const place = computed(() => [request.value.division.name, request.value.worksho
 
 const actionError = ref('');
 const submitting = ref(false);
+
+// Hapus draft (audit 2026-11-19): draft yang tidak jadi diajukan tidak lagi tertinggal di daftar dan antrean.
+const closeDetail = inject(CLOSE_DETAIL, null);
+const deleteOpen = ref(false);
+const deleting = ref(false);
+const deleteError = ref('');
+async function confirmDelete() {
+  deleteError.value = '';
+  deleting.value = true;
+  try {
+    await requestsApi.deleteRequest(id.value);
+    deleteOpen.value = false;
+    toast.success('Draft pengajuan dihapus.');
+    if (closeDetail) closeDetail();
+  } catch (error) {
+    deleteError.value = error.message;
+  } finally {
+    deleting.value = false;
+  }
+}
 async function submit() {
   actionError.value = '';
   submitting.value = true;
@@ -256,6 +277,13 @@ async function confirmPublish() {
               @click="editOpen = true"
             >
               Ubah pengajuan
+            </BaseButton>
+            <BaseButton
+              v-if="request.status === 'draft' && !request.nomor"
+              variant="danger-soft"
+              @click="deleteOpen = true"
+            >
+              Hapus draft
             </BaseButton>
           </template>
           <template v-if="isStaff && request.status === 'diajukan'">
@@ -595,6 +623,38 @@ async function confirmPublish() {
           </BaseButton>
         </div>
       </form>
+    </BaseDialog>
+    <BaseDialog
+      v-model:open="deleteOpen"
+      title="Hapus draft pengajuan"
+    >
+      <div class="flex flex-col gap-4">
+        <p class="text-base text-teks">
+          Draft ini dihapus dari daftar kebutuhan dan tidak bisa dikembalikan.
+        </p>
+        <InlineAlert
+          v-if="deleteError"
+          tone="bahaya"
+        >
+          {{ deleteError }}
+        </InlineAlert>
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="deleteOpen = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            variant="danger"
+            :loading="deleting"
+            loading-text="Menghapus…"
+            @click="confirmDelete"
+          >
+            Hapus draft
+          </BaseButton>
+        </div>
+      </div>
     </BaseDialog>
     <RequestFormDialog
       v-if="isDivisi"

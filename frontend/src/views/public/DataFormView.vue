@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../../lib/use-error-reset';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import Checkmark from '@carbon/icons/es/checkmark/16';
@@ -39,7 +40,11 @@ onMounted(async () => {
     form.nisnNim = data.nisnNim ?? '';
     page.value = { state: 'ready', data, message: '' };
   } catch (error) {
-    page.value = { state: 'error', data: null, message: error.status ? error.message : 'Formulir tidak dapat dimuat. Periksa koneksi lalu muat ulang halaman.' };
+    // 400 berarti tautan terpotong (format token tidak sah), bukan isian yang salah (audit 2026-11-19).
+    const message = error.status === 400
+      ? 'Tautan ini tidak lengkap. Buka lagi tautan dari email Anda, atau salin seluruh alamatnya sampai akhir.'
+      : error.status ? error.message : 'Formulir tidak dapat dimuat. Periksa koneksi lalu muat ulang halaman.';
+    page.value = { state: 'error', data: null, message };
   }
 });
 
@@ -99,6 +104,7 @@ const ids = {
   namaOrangTua: 'd-ortu', pekerjaanOrangTua: 'd-pekerjaan', butuhUangSaku: 'd-uangsaku-ya', alasanUangSaku: 'd-alasan',
 };
 const errors = ref({});
+useErrorReset(errors, () => ({ ...form, dokumen: documents }));
 const formError = ref('');
 const saving = ref(false);
 const done = ref('');

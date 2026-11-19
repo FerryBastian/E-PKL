@@ -254,10 +254,12 @@
                     ]
                   },
                   "tanggalMasuk": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "tanggalSelesai": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   }
                 },
                 "required": [
@@ -999,6 +1001,7 @@
                   },
                   "contactEmail": {
                     "type": "string",
+                    "minLength": 1,
                     "maxLength": 254,
                     "format": "email",
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
@@ -1039,6 +1042,7 @@
                         },
                         "email": {
                           "type": "string",
+                          "minLength": 1,
                           "maxLength": 254,
                           "format": "email",
                           "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
@@ -1477,6 +1481,24 @@
             }
           },
           {
+            "name": "aksi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          },
+          {
+            "name": "jenis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          },
+          {
             "name": "entityId",
             "in": "query",
             "required": false,
@@ -1501,7 +1523,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           {
@@ -1509,7 +1532,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           }
         ],
@@ -1557,6 +1581,7 @@
                 "properties": {
                   "email": {
                     "type": "string",
+                    "minLength": 1,
                     "maxLength": 254,
                     "format": "email",
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
@@ -3792,7 +3817,8 @@
                     "maxLength": 1000
                   },
                   "tanggalSelesaiBaru": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   }
                 },
                 "required": [
@@ -5856,15 +5882,25 @@
                         ]
                       },
                       "tanggalMulai": {
-                        "type": [
-                          "string",
-                          "null"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
                         ]
                       },
                       "tanggalBerakhir": {
-                        "type": [
-                          "string",
-                          "null"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
                         ]
                       },
                       "fileId": {
@@ -5955,15 +5991,25 @@
                     ]
                   },
                   "tanggalMulai": {
-                    "type": [
-                      "string",
-                      "null"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "tanggalBerakhir": {
-                    "type": [
-                      "string",
-                      "null"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "fileId": {
@@ -6957,10 +7003,12 @@
                     ]
                   },
                   "periodeMulai": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "periodeSelesai": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "motivasi": {
                     "anyOf": [
@@ -7751,10 +7799,12 @@
                     "maxLength": 100
                   },
                   "tanggalMulai": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "tanggalBerakhir": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   }
                 },
                 "required": [
@@ -8511,7 +8561,8 @@
                     ]
                   },
                   "tanggalKejadian": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "kronologi": {
                     "type": "string",
@@ -8641,7 +8692,8 @@
                     ]
                   },
                   "tanggalKejadian": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "kronologi": {
                     "type": "string",
@@ -8859,7 +8911,8 @@
                 "type": "object",
                 "properties": {
                   "tanggal": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "waktu": {
                     "type": "string",
@@ -9576,7 +9629,9 @@
             "schema": {
               "type": "string",
               "enum": [
-                "menunggu"
+                "menunggu",
+                "belum_unggah",
+                "ditolak"
               ]
             }
           },
@@ -9606,7 +9661,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           {
@@ -9614,7 +9670,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           {
@@ -9622,7 +9679,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           {
@@ -9768,7 +9826,8 @@
                     "maxLength": 100
                   },
                   "tanggalLahir": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "alamat": {
                     "type": "string",
@@ -9796,10 +9855,12 @@
                     ]
                   },
                   "tanggalMasuk": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "tanggalSelesai": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "divisionId": {
                     "type": "integer",
@@ -10531,7 +10592,9 @@
             "schema": {
               "type": "string",
               "enum": [
-                "menunggu"
+                "menunggu",
+                "belum_unggah",
+                "ditolak"
               ]
             }
           },
@@ -10561,7 +10624,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           {
@@ -10569,7 +10633,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           {
@@ -10577,7 +10642,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           {
@@ -10737,7 +10803,9 @@
             "schema": {
               "type": "string",
               "enum": [
-                "menunggu"
+                "menunggu",
+                "belum_unggah",
+                "ditolak"
               ]
             }
           },
@@ -10767,7 +10835,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           {
@@ -10775,7 +10844,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           {
@@ -10783,7 +10853,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           {
@@ -11084,12 +11155,18 @@
                     "maxLength": 1000
                   },
                   "tanggalMulai": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "tanggalSelesai": {
-                    "type": [
-                      "string",
-                      "null"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   }
                 },
@@ -11362,10 +11439,27 @@
         ],
         "operationId": "getPublicCompanies",
         "description": "Publik, tanpa login.\n\nRate limit: 60 permintaan per menit per alamat IP.",
+        "parameters": [
+          {
+            "name": "sasaran",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sekolah",
+                "mahasiswa"
+              ]
+            }
+          }
+        ],
         "security": [],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
           },
           "429": {
             "$ref": "#/components/responses/TerlaluBanyak"
@@ -11505,7 +11599,8 @@
                     "maxLength": 100
                   },
                   "tanggalLahir": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "alamat": {
                     "type": "string",
@@ -11701,7 +11796,8 @@
                     "maxLength": 100
                   },
                   "tanggalLahir": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "alamat": {
                     "type": "string",
@@ -12161,15 +12257,25 @@
                     ]
                   },
                   "periodeMulai": {
-                    "type": [
-                      "string",
-                      "null"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "periodeSelesai": {
-                    "type": [
-                      "string",
-                      "null"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "alasan": {
@@ -12217,9 +12323,14 @@
                     ]
                   },
                   "batasPendaftaran": {
-                    "type": [
-                      "string",
-                      "null"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "majorIds": {
@@ -12382,15 +12493,25 @@
                     ]
                   },
                   "periodeMulai": {
-                    "type": [
-                      "string",
-                      "null"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "periodeSelesai": {
-                    "type": [
-                      "string",
-                      "null"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "alasan": {
@@ -12438,9 +12559,14 @@
                     ]
                   },
                   "batasPendaftaran": {
-                    "type": [
-                      "string",
-                      "null"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "majorIds": {
@@ -12489,6 +12615,52 @@
           }
         },
         "x-roles": [
+          "divisi"
+        ]
+      },
+      "delete": {
+        "tags": [
+          "requests"
+        ],
+        "operationId": "deleteRequests/Id",
+        "description": "Perlu login. Peran: admin, hrd, divisi.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sukses"
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidasiGagal"
+          },
+          "401": {
+            "$ref": "#/components/responses/BelumLogin"
+          },
+          "403": {
+            "$ref": "#/components/responses/TanpaAkses"
+          },
+          "default": {
+            "$ref": "#/components/responses/Galat"
+          }
+        },
+        "x-roles": [
+          "admin",
+          "hrd",
           "divisi"
         ]
       }
@@ -12587,7 +12759,8 @@
                 "type": "object",
                 "properties": {
                   "batasPendaftaran": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1
                   },
                   "persyaratan": {
                     "anyOf": [
@@ -12949,6 +13122,17 @@
                 "tidak_aktif"
               ]
             }
+          },
+          {
+            "name": "peserta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "berjalan"
+              ]
+            }
           }
         ],
         "security": [
@@ -13053,7 +13237,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "maxLength": 30
+                        "maxLength": 30,
+                        "pattern": "^[0-9+\\-\\s().]*$"
                       },
                       {
                         "type": "null"
@@ -13230,7 +13415,8 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "maxLength": 30
+                        "maxLength": 30,
+                        "pattern": "^[0-9+\\-\\s().]*$"
                       },
                       {
                         "type": "null"
@@ -13559,15 +13745,25 @@
                     ]
                   },
                   "tanggalMulai": {
-                    "type": [
-                      "string",
-                      "null"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "tanggalBerakhir": {
-                    "type": [
-                      "string",
-                      "null"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "fileId": {

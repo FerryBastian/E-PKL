@@ -246,7 +246,8 @@ export async function listApplications(user) {
   return Promise.all(rows.map(async (row) => {
     const { application: app } = row;
     return {
-      id: row.id, applicationId: app.id, noRegistrasi: app.noRegistrasi, noRegistrasiPeserta: row.noRegistrasiPeserta, submittedAt: app.submittedAt,
+      // Pendaftar mandiri memakai nomor per orang (REG-…-01), sama dengan HRD dan email undangan (audit 2026-11-19).
+      id: row.id, applicationId: app.id, noRegistrasi: row.noRegistrasiPeserta, noRegistrasiPengajuan: app.noRegistrasi, noRegistrasiPeserta: row.noRegistrasiPeserta, submittedAt: app.submittedAt,
       perusahaan: app.company.namaSingkat ?? app.company.nama, kampus: app.school.name, jurusan: row.major.name,
       penempatan: { division: app.request.division.name, workshop: app.request.workshop?.name ?? null },
       periodeKuota: { mulai: toDateString(app.request.periodeMulai), selesai: toDateString(app.request.periodeSelesai) },

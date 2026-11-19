@@ -1,3 +1,4 @@
+import { sentOrHeld } from '../../utils/delivery.js';
 import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
@@ -359,7 +360,7 @@ export async function accept(id, body, user) {
     if (mandiri) outbox.push(...await notifyInstitutionOfAcceptance(tx, { applicant, participant, letter, penempatan, periode, mouAktif, user }));
     else {
       await notifyInstitutionAccounts(tx, applicant, `${applicant.nama} diterima PKL`,
-        `Kode peserta ${participant.kodePeserta}, ${penempatan}, ${periode}. Surat balasan dikirim ke email kontak pengajuan ${applicant.application.noRegistrasi}.`);
+        `Kode peserta ${participant.kodePeserta}, ${penempatan}, ${periode}. Surat balasan ${sentOrHeld('dikirim ke email kontak pengajuan', 'menyusul lewat email kontak pengajuan')} ${applicant.application.noRegistrasi}.`);
     }
     await letters.recordDeliveries(tx, letter.id, outbox);
     await sendDataLink(tx, participant, user.id);

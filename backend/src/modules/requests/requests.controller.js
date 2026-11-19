@@ -12,6 +12,10 @@ export const groups = async (req, res) => {
 export const get = async (req, res) => success(res, await service.get(req.params.id, req.user));
 export const create = async (req, res) => success(res, await service.create(req.body, req.user), 'Draft pengajuan disimpan.', 201);
 export const update = async (req, res) => success(res, await service.update(req.params.id, req.body, req.user), 'Pengajuan disimpan.');
+export const remove = async (req, res) => {
+  await service.remove(req.params.id, req.user);
+  success(res, null, 'Draft pengajuan dihapus.');
+};
 export const submit = async (req, res) => success(res, await service.submit(req.params.id, req.user), 'Pengajuan dikirim ke HRD.');
 export const review = async (req, res) => {
   const messages = { disetujui: 'Pengajuan disetujui.', perlu_revisi: 'Pengajuan dikembalikan untuk direvisi.', ditolak: 'Pengajuan ditolak.' };

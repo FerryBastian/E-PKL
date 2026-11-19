@@ -15,7 +15,7 @@ import { buttonClasses, segmentedGroup, segmentedItem } from '../../components/b
 import { pendingLockText } from '../../lib/student-lock';
 import { formatDate, formatDateLong } from '../../lib/format';
 import { bankRule, documents, workHours } from '../../lib/ketentuan-pkl';
-import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
+import { closingSoon, dueLabel, majorMismatch, placeLabel } from '../../lib/public-quota';
 import { useAuthStore } from '../../stores/auth';
 import { useCompanyStore } from '../../stores/company';
 import { useToastStore } from '../../stores/toast';
@@ -39,13 +39,14 @@ const forSchools = computed(() => page.value.quota?.sasaran !== 'mahasiswa');
 const forMahasiswa = computed(() => page.value.quota?.sasaran !== 'sekolah');
 // Satu lamaran mahasiswa diproses dalam satu waktu (2026-11-11): selama ada, tombol Lamar diganti keterangan.
 const pending = computed(() => (isStudent.value ? auth.user?.lamaranAktif ?? null : null));
+const mismatch = computed(() => majorMismatch(page.value.quota, auth.user));
 const lockText = computed(() => {
-  if (!pending.value) return '';
+  if (!pending.value) return mismatch.value ?? '';
   return pending.value.requestId === page.value.quota?.id
     ? `Anda sudah melamar program PKL ini (${pending.value.noRegistrasi}). Pantau statusnya di Lamaran saya.`
     : pendingLockText(pending.value);
 });
-const canApply = computed(() => auth.hasRole('pemohon') || (isStudent.value && forStudents.value && !pending.value));
+const canApply = computed(() => auth.hasRole('pemohon') || (isStudent.value && forStudents.value && !pending.value && !mismatch.value));
 // Siswa membuka halaman ini di dalam layout aplikasi: judul halaman sudah ada di bilah atas dan tombol Kembali
 // sudah tersedia, jadi pembungkus dan tautan Semua lowongan versi publik tidak dipakai.
 const inApp = computed(() => route.meta.layout === 'app');
@@ -626,11 +627,12 @@ async function shareLink() {
               v-for="p in paths"
               :key="p.key"
               type="button"
-              :class="[segmentedItem(p.key === path.key, { dense: true }), 'min-w-0 flex-1']"
+              :class="[segmentedItem(p.key === path.key, { dense: true }), 'min-w-0 flex-auto max-sm:h-auto max-sm:min-h-11 max-sm:py-1 max-sm:leading-tight']"
               :aria-pressed="p.key === path.key ? 'true' : 'false'"
               @click="chosenPath = p.key"
             >
-              {{ p.label }}
+              <!-- Di HP sempit "Sekolah/kampus" boleh turun ke dua baris di dalam tombolnya, tidak keluar tombol (audit 2026-11-19). -->
+              <span class="min-w-0 break-words">{{ p.label }}</span>
             </button>
           </div>
           <ol class="grid">

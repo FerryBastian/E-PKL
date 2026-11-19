@@ -4,7 +4,7 @@ import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { decrypt, encrypt, maskTail } from '../../utils/crypto.js';
 import { getCutoffRange } from '../../utils/cutoff.js';
-import { addDays, formatDateLong, fromDateString, today } from '../../utils/dates.js';
+import { addDays, formatDateLong, fromDateString, isDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import { inUnit, unitWhere } from '../../utils/unit-scope.js';
@@ -107,6 +107,7 @@ function listWhere(query, user, range = null) {
   if (query.area) where.workshop = { name: { equals: query.area, mode: 'insensitive' } };
   if (query.majorId) where.majorId = query.majorId;
   if (query.dokumen === 'menunggu' && isStaff(user)) where.documents = { some: { status: 'diunggah' } };
+  if (query.dokumen === 'ditolak' && isStaff(user)) Object.assign(where, { status: 'menunggu_data', documents: { some: { status: 'ditolak' } } });
   if (query.selesaiDalam) {
     where.status = { in: ['siap_mulai', 'aktif'] };
     where.tanggalSelesai = { gte: fromDateString(today()), lte: fromDateString(addDays(today(), query.selesaiDalam)) };
@@ -157,9 +158,16 @@ export async function stages(query, user) {
   return Object.fromEntries(STAGES.map((stage, i) => [stage, counts[i]]));
 }
 
+// Saringan "belum mengunggah dokumen wajib" butuh daftar dokumen wajib dari pengaturan, jadi dipasang di luar listWhere.
+async function withDocumentGap(where, query, user) {
+  if (query.dokumen !== 'belum_unggah' || !isStaff(user)) return where;
+  const { wajib } = await settings.get('participant_documents');
+  return { ...where, status: 'menunggu_data', AND: [...(where.AND ?? []), { OR: wajib.length ? wajib.map((type) => ({ documents: { none: { type } } })) : [{ id: -1 }] }] };
+}
+
 export async function list(query, user) {
   const range = await periodRange(query.periode);
-  const where = listWhere(query, user, range);
+  const where = await withDocumentGap(listWhere(query, user, range), query, user);
   const [[items, total], counts] = await Promise.all([
     // Nama dan id sebagai pengurut kedua, supaya peserta bertanggal sama tidak berpindah antarhalaman.
     repository.findMany(where, { ...toPrismaPage(query), orderBy: [toPrismaPage(query).orderBy, { nama: 'asc' }, { id: 'asc' }] }),
@@ -173,7 +181,7 @@ export async function list(query, user) {
 // nilai lengkap hanya di detail peserta (Tampilkan) dan unduhan Excel.
 export async function listDataDiri(query, user) {
   const range = await periodRange(query.periode);
-  const where = listWhere(query, user, range);
+  const where = await withDocumentGap(listWhere(query, user, range), query, user);
   const [[items, total], counts] = await Promise.all([
     repository.findManyDataDiri(where, { ...toPrismaPage(query), orderBy: [toPrismaPage(query).orderBy, { nama: 'asc' }, { id: 'asc' }] }),
     statusCounts(prisma.participant, { deletedAt: null, ...where }),
@@ -204,6 +212,8 @@ async function describeFilters(query, range) {
   else if (query.masukSampai) parts.push(`masuk sampai ${formatDateLong(query.masukSampai)}`);
   if (query.asal) parts.push(query.asal === 'impor' ? 'data impor sheet' : 'data dari pengajuan');
   if (query.dokumen === 'menunggu') parts.push('dokumen menunggu verifikasi');
+  if (query.dokumen === 'belum_unggah') parts.push('belum mengunggah dokumen wajib');
+  if (query.dokumen === 'ditolak') parts.push('dokumen ditolak, menunggu unggah ulang');
   if (query.search) parts.push(`pencarian "${query.search}"`);
   return parts.join(', ');
 }
@@ -281,17 +291,20 @@ async function documentRules(participant) {
 }
 
 // Syarat Data Lengkap: semua dokumen wajib terverifikasi, identitas, kontak, dan rekening terisi.
+const PERSONAL_LABELS = { tempatLahir: 'tempat lahir', tanggalLahir: 'tanggal lahir', alamat: 'alamat', phone: 'nomor HP' };
+const DOCUMENT_GAP = { belum: 'belum diunggah', diunggah: 'belum diverifikasi', ditolak: 'ditolak, menunggu unggah ulang' };
 export async function missingForComplete(participant) {
   const { wajib } = await documentRules(participant);
+  // Setiap butir berupa kalimat utuh ("Kartu Keluarga belum diverifikasi"), karena digabung ke pesan "Data belum lengkap: …".
   const missing = [];
-  for (const field of ['tempatLahir', 'tanggalLahir', 'alamat', 'phone']) if (!participant[field]) missing.push(`data ${field}`);
-  if (participant.isMinor && !participant.phoneWali) missing.push('nomor HP wali');
-  if (!participant.bankName || !participant.noRekening || !participant.namaPemilikRekening || !participant.hubunganPemilik) missing.push('data rekening');
+  for (const [field, label] of Object.entries(PERSONAL_LABELS)) if (!participant[field]) missing.push(`${label} belum diisi`);
+  if (participant.isMinor && !participant.phoneWali) missing.push('nomor HP wali belum diisi');
+  if (!participant.bankName || !participant.noRekening || !participant.namaPemilikRekening || !participant.hubunganPemilik) missing.push('data rekening belum lengkap');
   for (const type of wajib) {
     const doc = participant.documents.find((d) => d.type === type);
     // Peserta impor yang sheet-nya mencatat surat pernyataan kertas sudah diserahkan tidak perlu unggah ulang.
     if (type === 'surat_pernyataan' && participant.suratPernyataan === true) continue;
-    if (doc?.status !== 'terverifikasi') missing.push(`${DOCUMENT_LABELS[type]} terverifikasi`);
+    if (doc?.status !== 'terverifikasi') missing.push(`${DOCUMENT_LABELS[type]} ${DOCUMENT_GAP[doc?.status] ?? DOCUMENT_GAP.belum}`);
   }
   return missing;
 }
@@ -440,21 +453,32 @@ export async function getForm(rawToken) {
 }
 
 // Kiriman form data diri. Dokumen wajib harus sudah ada (diunggah sekarang atau sebelumnya dan tidak ditolak).
-export async function submitForm(rawToken, body, uploads = {}) {
+// `bodyErrors`: galat isian dari skema (validate deferBody). Digabung dengan pemeriksaan di bawah, satu pesan per isian,
+// supaya semua kesalahan tampil dalam satu kali kirim; form ini dibatasi 10 kiriman per 15 menit.
+export async function submitForm(rawToken, body, uploads = {}, bodyErrors = []) {
   const { stored, participant } = await participantFromToken(rawToken);
-  const details = [];
+  const details = [...bodyErrors];
+  const flagged = new Set(details.map((d) => d.field));
+  const flag = (field, message) => {
+    if (flagged.has(field)) return;
+    flagged.add(field);
+    details.push({ field, message });
+  };
   const bank = String(body.bankName ?? '').trim();
   if (isEWallet(bank)) {
-    details.push({ field: 'bankName', message: 'Rekening e-wallet tidak diterima. Gunakan rekening bank atas nama sendiri atau orang tua.' });
+    flag('bankName', 'Rekening e-wallet tidak diterima. Gunakan rekening bank atas nama sendiri atau orang tua.');
   } else if (!banks.includes(bank)) {
-    details.push({ field: 'bankName', message: 'Pilih bank dari daftar.' });
+    flag('bankName', 'Pilih bank dari daftar.');
   }
-  if (!body.noRekening && !participant.noRekening) details.push({ field: 'noRekening', message: 'Isi nomor rekening.' });
-  const age = ageOn(body.tanggalLahir);
-  if (body.tanggalLahir >= today() || age > 60) details.push({ field: 'tanggalLahir', message: 'Periksa kembali tanggal lahir.' });
-  const isMinor = age < 18;
-  if (isMinor && !body.phoneWali) details.push({ field: 'phoneWali', message: 'Peserta di bawah 18 tahun wajib mencantumkan nomor HP orang tua atau wali.' });
-  if (isMinor && !body.persetujuanWali) details.push({ field: 'persetujuanWali', message: 'Peserta di bawah 18 tahun wajib menyatakan persetujuan orang tua atau wali.' });
+  if (!body.noRekening && !participant.noRekening) flag('noRekening', 'Isi nomor rekening.');
+  // Bila skema menolak isiannya, body masih berupa teks mentah: tanggal lahir hanya dihitung bila formatnya benar.
+  const validBirth = isDateString(body.tanggalLahir);
+  const age = validBirth ? ageOn(body.tanggalLahir) : null;
+  if (validBirth && (body.tanggalLahir >= today() || age > 60)) flag('tanggalLahir', 'Periksa kembali tanggal lahir.');
+  const isMinor = age !== null && age < 18;
+  const waliSetuju = body.persetujuanWali === true || body.persetujuanWali === 'true';
+  if (isMinor && !body.phoneWali) flag('phoneWali', 'Peserta di bawah 18 tahun wajib mencantumkan nomor HP orang tua atau wali.');
+  if (isMinor && !waliSetuju) flag('persetujuanWali', 'Peserta di bawah 18 tahun wajib menyatakan persetujuan orang tua atau wali.');
 
   const { wajib, opsional } = await documentRules(participant);
   const hasDocument = (type) => Boolean(uploads[type]) || participant.documents.some((d) => d.type === type && d.status !== 'ditolak');
@@ -463,7 +487,7 @@ export async function submitForm(rawToken, body, uploads = {}) {
     if (type === STATEMENT) continue;
     const existing = participant.documents.find((d) => d.type === type);
     if (!uploads[type] && (!existing || existing.status === 'ditolak')) {
-      details.push({ field: `dokumen.${type}`, message: existing ? `${DOCUMENT_LABELS[type]} ditolak HRD. Unggah ulang dokumen yang benar.` : `Unggah ${DOCUMENT_LABELS[type]}.` });
+      flag(`dokumen.${type}`, existing ? `${DOCUMENT_LABELS[type]} ditolak HRD. Unggah ulang dokumen yang benar.` : `Unggah ${DOCUMENT_LABELS[type]}.`);
     }
   }
   if (details.length) throw invalid(details);

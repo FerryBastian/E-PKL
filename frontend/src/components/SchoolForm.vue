@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../lib/use-error-reset';
 import { computed, reactive, ref, watch } from 'vue';
 import { schoolTypeLabels } from '../lib/status';
 import BaseButton from './BaseButton.vue';
@@ -32,6 +33,7 @@ watch(() => props.school, (school) => {
 const dirty = computed(() => JSON.stringify(form) !== snapshot.value);
 
 const errors = ref({});
+useErrorReset(errors, () => form);
 const formError = ref('');
 const saving = ref(false);
 

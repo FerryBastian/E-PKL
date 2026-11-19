@@ -114,7 +114,7 @@ async function confirmReject() {
           {{ c.participant.nama }}
         </h2>
         <p class="text-base text-teks-lembut">
-          <span class="font-mono">{{ c.participant.kodePeserta }}</span> · {{ c.participant.school.name }} · <span class="tabular-nums">PKL {{ formatPeriod(c.participant.tanggalMasuk, c.participant.tanggalSelesai) }}</span>
+          <span class="font-mono whitespace-nowrap">{{ c.participant.kodePeserta }}</span> · {{ c.participant.school.name }} · <span class="tabular-nums">PKL {{ formatPeriod(c.participant.tanggalMasuk, c.participant.tanggalSelesai) }}</span>
         </p>
       </div>
       <StageTrail

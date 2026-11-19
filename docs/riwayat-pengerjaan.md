@@ -30,6 +30,121 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-19: Perbaikan hasil pemeriksaan menyeluruh, nomor 19 sampai 28
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: lanjutkan temuan prioritas rendah nomor 19 sampai 28 dari laporan pemeriksaan menyeluruh.
+
+**Perubahan:**
+
+- No. 19, teks "dikirim" saat pengiriman dimatikan:
+  - `backend/src/utils/delivery.js` (`sentOrHeld`, baru), `frontend/src/lib/delivery.js` (baru).
+  - Pesan server di `users.controller.js`, `participants.controller.js`, `nurturings.routes.js`, `orientations.routes.js`, `applicants.controller.js`, dan notifikasi hasil seleksi di `applicants.service.js` menyebut pesannya ditahan selama `MESSAGING_PAUSED`.
+  - Toast dan keterangan di `UsersView.vue`, `NurturingDetailView.vue`, `ApplicantDetailView.vue`, `OrientationDetailView.vue` ikut menyesuaikan.
+  - `ParticipantDetailView.vue` memakai pesan server saat mengirim surat.
+- No. 20, angka Monitoring dan daftar tujuannya:
+  - `participants.schema.js` dan `participants.service.js`: saringan `dokumen=belum_unggah` dan `dokumen=ditolak`.
+  - `schools.schema.js` dan `schools.service.js`: saringan `peserta=berjalan`. `mou.service.js` menghitung tanpa peserta terhapus.
+  - `MonitoringView.vue`, `SchoolsView.vue`, `ParticipantsView.vue`: tautan dan chip saringan.
+- No. 21: `public.service.js`, `public.routes.js`, `api/public.js`, `QuotasView.vue`: jumlah lowongan per perusahaan memakai saringan sasaran yang sama dengan daftarnya.
+- No. 22: `schools.schema.js`: telepon kontak sekolah hanya angka dan tanda pemisah.
+- No. 23: `ApplicationStatusView.vue`, `DataFormView.vue`: tautan terpotong (400) mendapat pesan "Tautan ini tidak lengkap", bukan pesan koneksi.
+- No. 24: `users.repository.js`, `students.service.js`: pendaftar mandiri melihat nomor per orang (REG-…-01), sama dengan HRD dan email undangan.
+- No. 25: `inbox.service.js` merapikan titik ganda di isi notifikasi. `mou.service.js`: judul hasil pemeriksaan MOU tidak lagi menyebut "HRD".
+- No. 26: `components/button-classes.js`: tombol tonal berlatar padat `primer-lembut` dengan hover berbingkai (4,70:1 terang, 5,90:1 gelap; BMI 5,19 dan 6,42).
+- No. 27, teks terpotong:
+  - `QuotaDetailView.vue`: tab "Sekolah/kampus" boleh dua baris di HP.
+  - `ListToolbar.vue`: kotak cari 288/320px dengan titik-titik.
+  - `SchoolApplicationDialog.vue`: baris Jurusan di rincian program.
+  - `AttendanceRecapView.vue`: pilihan periode cukup nama bulan.
+  - `whitespace-nowrap` pada nomor registrasi dan kode peserta (17 tempat dan `DocNumber.vue`).
+  - `DetailOutlet.vue`: penghitung modal hanya untuk pembaca layar di HP.
+- No. 28, hal kecil:
+  - `ApplicantBulkDialog.vue`: spasi sebelum koma.
+  - `evaluations.service.js`: nama berkas sertifikat tanpa "PKL" ganda.
+  - `ApplicantDetailView.vue`: label status "ditahan".
+  - `AuditLogView.vue`: pesan rentang tanggal terbalik, tanpa tombol Coba lagi.
+  - `student-monitoring.service.js` dan `StudentsMonitoringView.vue`: periode unduhan rekap berhenti di periode terakhir yang punya siswa.
+  - `TextInput.vue`: menerima angka, sehingga peringatan Vue hilang.
+  - `auth.controller.js` dan `stores/auth.js`: refresh tanpa cookie menjawab 204, sehingga tidak ada lagi error 401 di konsol halaman publik.
+- Tes:
+  - `backend/tests/monitoring-filters.test.js` (baru) dan `auth.test.js` (tes lama "menolak refresh tanpa cookie" diganti tes 204/401).
+  - Frontend: `MonitoringView.test.js`, `QuotaDetailView.test.js`.
+- `docs/api.md`, `docs/DESIGN.md` (varian tombol text), `docs/openapi.json`.
+
+**Verifikasi:** `npx vitest run` backend: 513 lulus, 0 gagal; frontend: 586 lulus, 0 gagal. `npx eslint` backend dan frontend bersih, `npx vite build` berhasil. Dicoba di browser dengan database tes berisi data demo:
+- Halaman publik tanpa error di konsol.
+- Tab jalur pendaftaran muat di 360px tanpa geser samping.
+- Judul dialog detail di HP dua baris.
+- Tautan Monitoring membawa `peserta=berjalan`, `dokumen=belum_unggah`, dan `dokumen=ditolak`; daftar Sekolah menampilkan chip "Punya peserta berjalan".
+- Pilihan periode "November 2026" muat di HP.
+- Audit log dengan rentang terbalik menyebut penyebabnya.
+- Tombol tonal berwarna `#0072A3` di atas `#E0F4FC`.
+
+**Catatan:**
+- Gulir otomatis detail peserta saat dibuka dari Data Diri PKL tidak diubah, karena memang dirancang begitu (kode dan komentar 2026-11-13): HRD di halaman itu sedang melengkapi data diri.
+- Tes backend memakai database tes yang sama dengan pengujian browser, jadi data demo perlu diisi ulang setelah tes dijalankan.
+
+## 2026-11-19: Perbaikan hasil pemeriksaan menyeluruh, nomor 1 sampai 18
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna setelah pemeriksaan menyeluruh (semua menu, kontras mode terang dan gelap, dan klik semua tombol aksi oleh empat agen penguji): kerjakan temuan nomor 1 sampai 18 dari laporan.
+
+**Perubahan:**
+
+- `backend/src/config/zod.js`: helper `formNumber`, `formId`, dan `formDate`. Isian kosong berarti belum diisi, bukan angka 0 (no. 1, 16); pesan "Isi tanggal.", "Wajib diisi." untuk email kosong, "Nilai harus lebih dari 0." untuk batas eksklusif. Dipakai di skema applicants, applications, students, requests, placement-changes, participants, nurturings, schools, orientations, evaluations, users, references, letters, audit; nomor HP, NISN, dan email kosong cukup "Wajib diisi." (no. 16).
+- `backend/src/middleware/error-handler.js`: jejak kode tidak pernah dikirim di respons, apa pun `NODE_ENV` (no. 2).
+- `requests.service.js`, `requests.routes.js`, `requests.controller.js`: `DELETE /requests/:id` untuk draft yang belum pernah diajukan (no. 3). `applications.controller.js`: toast pengajuan instansi tidak lagi menyebut bukti penerimaan (no. 5). `applications.service.js`: pesan jurusan yang tidak dibuka menyebut jurusan yang dibuka (no. 12).
+- `placement-changes.service.js`: rolling tanpa workshop tujuan ke divisi yang tidak punya PIC tingkat divisi wajib memilih workshop (no. 6).
+- `letters.service.js`, `letters.routes.js`: surat yang semua emailnya ditahan tetap Disetujui, dengan pesan yang menjelaskan (no. 7).
+- `audit.schema.js`, `audit.service.js`: pencarian ikut kode hasil pencocokan label (`aksi`, `jenis`); `settings.service.js` mencatat `{ kunci: nilai }`; `mou-proposals.service.js` mencatat create, update, dan status di audit log (no. 11).
+- `middleware/validate.js` (`deferBody`), `participants.routes.js`, `participants.controller.js`, `participants.service.js`: form data diri mengirim galat isian, rekening, dan dokumen sekaligus (no. 15); kalimat syarat Data Lengkap jadi "… belum diunggah/belum diverifikasi/belum diisi" (no. 18).
+- `users.repository.js`: `/auth/me` mahasiswa membawa `jurusanId` (no. 12).
+- `prisma/seed.js`, `prisma/seed-demo.js`: akun instansi contoh dan demo langsung disetujui bergabung (no. 14).
+- `frontend/src/components/ToastRegion.vue`: wadah toast jadi popover di top layer, tampil di atas dialog (no. 4).
+- `frontend/src/views/kebutuhan/RequestFormDialog.vue`, `RequestDetailView.vue`, `api/requests.js`: syarat pengajuan dicek sebelum menyimpan; tombol dan dialog Hapus draft (no. 3).
+- `frontend/src/views/surat/LettersView.vue`, `api/letters.js`: label Ditahan dan pesan dari server untuk surat yang belum terkirim (no. 7).
+- `frontend/src/components/InstitutionMouSection.vue`: MOU aktif tetap tampil bersama status MOU perpanjangan (no. 8).
+- `frontend/src/lib/use-fill-height.js`, `views/pesan/InstitutionChatView.vue`, `MessageThreadsView.vue`: tinggi panel chat mengikuti sisa layar; kotak tulis terlihat di HP dan judul tidak tertimpa (no. 9).
+- `frontend/src/views/peserta/ParticipantsView.vue`: tab kategori selalu menuju halaman daftar (penghitung modal tidak lagi "1 dari 15"); tombol unduh bertumpuk di HP (no. 10).
+- `frontend/src/views/audit/AuditLogView.vue`: label 21 tindakan dan 10 jenis data, filter lengkap, label isian dengan nama asli kecil, nilai yang tidak berubah disembunyikan, pencarian lewat label (no. 11).
+- `frontend/src/lib/public-quota.js` (`majorMismatch`), `components/QuotaCard.vue`, `views/public/QuotaDetailView.vue`: program yang tidak membuka jurusan pendaftar mandiri menampilkan alasan, bukan tombol Lamar (no. 12).
+- `frontend/src/components/BaseDialog.vue`: Escape ditangani di keydown; dialog berisi yang ditutup paksa dibuka lagi (no. 13).
+- `frontend/src/lib/use-error-reset.js` dipasang di 16 formulir (InstitutionMouSection, SchoolForm, StudentApplicationDialog, SchoolApplicationDialog, OrientationFormDialog, ProposalsView, JobMappingsView, UsersView, CompanyProfileSection, RequestFormDialog, NurturingsView, InstitutionView, StudentProfileView, ResetPasswordView, DataFormView, PlacementChangesView): pesan galat hilang saat isian diubah (no. 17). `EvaluationDetailView.vue`: nilai kosong dicek sebelum dikirim dan galatnya hilang saat diisi (no. 1, 17). `StudentProfileView.vue`: semua isian wajib yang kosong dicek sekaligus (no. 15). `components/ErrorSummary.vue`: nama isian ditambahkan dari label field (no. 16).
+- Tes: `backend/tests/form-input.test.js` (baru), applications, letters-reprint, participants, proposals, requests, settings-audit, students, workshop-scope; `frontend/src/lib/use-error-reset.test.js` (baru), ErrorSummary, QuotaCard, public-quota, ParticipantsView.
+- `docs/api.md`, `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md` (bagian 9), `docs/openapi.json`.
+
+**Verifikasi:** `npx vitest run` backend: 509 lulus, 0 gagal; frontend: 586 lulus, 0 gagal. `npx eslint` backend dan frontend bersih, `npx vite build` berhasil. Dicoba di browser dengan database tes berisi data demo yang dibuat ulang (port 3011 dan 5174):
+- Data Diri: penghitung "5 dari 15" lalu "6 dari 15"; tanpa geser samping di 360px.
+- Toast "Pengajuan disetujui" tampil di atas dialog.
+- Kotak tulis chat terlihat di HP (HRD dan instansi) dan desktop tanpa menggulir halaman; judul "Chat HRD" utuh.
+- Audit log tanpa kode mentah; "Disetujui" menemukan 5 catatan.
+- Escape dua kali kembali ke pengisian dan isian tetap ada.
+- Ajukan ke HRD pada form kosong menampilkan empat syarat tanpa membuat draft, dan draft lama punya tombol Hapus draft.
+- Kartu MOU menampilkan "MOU aktif" bersama "MOU perpanjangan menunggu pemeriksaan HRD".
+- Kelima akun instansi demo berstatus disetujui.
+
+**Catatan:**
+- Selama dialog modal terbuka, toast terlihat tetapi tombolnya tidak bisa diklik, karena browser membuat semua yang di luar modal inert; toast tetap hilang sendiri.
+- Profil pendaftar mandiri tetap boleh disimpan tanpa CV dan KTM di server (sesuai rancangan); hanya browser yang mewajibkannya.
+- Nama field asli di Audit log tetap ditampilkan kecil di samping labelnya, supaya jejak audit tetap persis.
+
+## 2026-11-19: Pengiriman email dan WhatsApp dinyalakan lagi di server pengembangan
+
+**Ruang lingkup:** infra
+
+**Alasan:** permintaan pengguna: fitur pengiriman pesan lewat WhatsApp dan email dinyalakan lagi, mengakhiri jeda yang dimulai 2026-11-18.
+
+**Perubahan:**
+
+- `backend/.env` server pengembangan (yang juga melayani ngrok, tidak masuk git): `MESSAGING_PAUSED=true` diganti `false`, lalu backend dimulai ulang. Tidak ada perubahan kode.
+
+**Verifikasi:** proses backend baru berjalan; `/auth/me` akun contoh `hrd@epkl.test` dan `GET /notifications/outbox` membawa `pengirimanDimatikan: false`. Antrean `pending` kosong, 36 pesan berstatus Ditahan, 21 berstatus Gagal.
+
+**Catatan:** 36 pesan Ditahan (dibuat 2026-11-19 pukul 11.57–13.45 WIB) tetap tidak terkirim otomatis, sesuai rancangan saklar. Yang perlu dikirim dipilih lewat Kirim ulang di Pesan keluar. Pesan baru sejak backend dimulai ulang langsung masuk antrean dan dikirim.
+
 ## 2026-11-19: Email dan WhatsApp hanya untuk pesan yang penting dan mendesak
 
 **Ruang lingkup:** backend | frontend | docs

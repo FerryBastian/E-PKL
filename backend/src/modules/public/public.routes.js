@@ -32,7 +32,8 @@ router.use(asyncHandler(async (req, res, next) => {
   if (kode) enterCompany((await companies.byKode(kode)).id);
   next();
 }));
-router.get('/companies', asyncHandler(async (req, res) => success(res, await service.listCompanies())));
+const companiesQuery = z.object({ sasaran: z.enum(['sekolah', 'mahasiswa']).optional() });
+router.get('/companies', validate({ query: companiesQuery }), asyncHandler(async (req, res) => success(res, await service.listCompanies(req.validatedQuery))));
 router.get('/quotas', validate({ query: quotaQuery }), asyncHandler(async (req, res) => {
   const { items, meta } = await service.listQuotas(req.validatedQuery);
   successList(res, items, meta);

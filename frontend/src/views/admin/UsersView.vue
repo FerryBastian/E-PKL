@@ -1,4 +1,6 @@
 <script setup>
+import { sentOrHeld } from '../../lib/delivery';
+import { useErrorReset } from '../../lib/use-error-reset';
 import ArrowDown from '@carbon/icons/es/arrow--down/16';
 import ArrowUp from '@carbon/icons/es/arrow--up/16';
 import ArrowsVertical from '@carbon/icons/es/arrows--vertical/16';
@@ -73,6 +75,7 @@ watch(() => form.divisionId, () => {
   if (form.workshopId && !divisionWorkshops.value.some((w) => w.value === form.workshopId)) form.workshopId = null;
 });
 const errors = ref({});
+useErrorReset(errors, () => form);
 const formError = ref('');
 const saving = ref(false);
 const isSelf = computed(() => editing.value?.id === auth.user.id);
@@ -110,7 +113,7 @@ async function save() {
       toast.success(`Akun ${form.name} disimpan.`);
     } else {
       await createUser({ name: form.name, email: form.email, phone: form.phone, role: form.role, ...assignment });
-      toast.success(`Akun dibuat. Tautan untuk membuat kata sandi dikirim ke ${form.email}.`);
+      toast.success(sentOrHeld(`Akun dibuat. Tautan untuk membuat kata sandi dikirim ke ${form.email}.`, `Akun dibuat. Tautan untuk ${form.email} ditahan karena pengiriman email sedang dimatikan.`));
     }
     dialog.value = false;
     await load();
@@ -171,7 +174,7 @@ async function resend(user) {
   resending.value = user.id;
   try {
     await resendPasswordLink(user.id);
-    toast.success(`Tautan baru dikirim ke ${user.email}.`);
+    toast.success(sentOrHeld(`Tautan baru dikirim ke ${user.email}.`, `Tautan baru untuk ${user.email} ditahan karena pengiriman email sedang dimatikan.`));
   } catch (error) {
     actionError.value = error.message;
   } finally {

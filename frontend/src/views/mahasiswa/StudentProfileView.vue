@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../../lib/use-error-reset';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { listMajors } from '../../api/references';
@@ -118,6 +119,14 @@ const labels = computed(() => ({
   mahasiswaAktif: 'Pernyataan', siswaAktif: 'Pernyataan',
 }));
 const errors = ref({});
+// Kunci galat mengikuti isian server ("kampus.name"); nilainya dipetakan dari form supaya galat hilang saat isian diubah.
+const asSubmitted = () => ({
+  ...form,
+  kampus: { name: form.kampusName, type: form.kampusType, address: form.address, city: form.city, province: form.province },
+  mahasiswaAktif: form.aktif,
+  siswaAktif: form.aktif,
+});
+useErrorReset(errors, asSubmitted);
 const formError = ref('');
 const saving = ref(false);
 const summary = computed(() => Object.entries(errors.value).map(([field, message]) => ({ id: ids[field] ?? ids.nama, message: `${labels.value[field] ?? 'Isian'}: ${message}` })));
@@ -143,13 +152,28 @@ const redirectTarget = () => {
   return typeof target === 'string' && target.startsWith('/') && !target.startsWith('//') ? target : { name: 'lamaran-saya' };
 };
 
+const REQUIRED = {
+  common: ['nama', 'phone', 'nim', 'majorId', 'teleponInstansi', 'kampus.name', 'kampus.type', 'kampus.address', 'kampus.city', 'kampus.province'],
+  mahasiswa: ['jenjang', 'semester', 'cvFileId', 'ktmFileId'],
+  siswa: ['kelas', 'guruPembimbing'],
+};
+const FILE_MESSAGES = { cvFileId: 'Unggah CV.', ktmFileId: 'Unggah KTM.' };
+function emptyRequired() {
+  const values = asSubmitted();
+  const valueOf = (key) => key.split('.').reduce((v, k) => v?.[k], values);
+  const keys = [...REQUIRED.common, ...REQUIRED[siswa.value ? 'siswa' : 'mahasiswa']];
+  const missing = Object.fromEntries(keys.filter((key) => String(valueOf(key) ?? '').trim() === '').map((key) => [key, FILE_MESSAGES[key] ?? 'Wajib diisi.']));
+  const aktif = siswa.value ? 'siswaAktif' : 'mahasiswaAktif';
+  if (!form.aktif) missing[aktif] = `Centang pernyataan bahwa Anda masih ${siswa.value ? 'siswa' : 'mahasiswa'} aktif.`;
+  return missing;
+}
+
 async function submit() {
   errors.value = {};
   formError.value = '';
-  // CV dan KTM mahasiswa wajib sebelum melamar; dicek di sini supaya profil tidak tersimpan setengah jadi.
-  const missing = {};
-  if (!siswa.value && !form.cvFileId) missing.cvFileId = 'Unggah CV.';
-  if (!siswa.value && !form.ktmFileId) missing.ktmFileId = 'Unggah KTM.';
+  // Semua isian wajib yang kosong dicek sekaligus sebelum dikirim (audit 2026-11-19: dulu hanya CV dan KTM, lalu sisanya
+  // muncul setelah kiriman kedua). CV dan KTM wajib di sini saja; server membolehkan profil tersimpan tanpa keduanya.
+  const missing = emptyRequired();
   if (Object.keys(missing).length) {
     errors.value = missing;
     return;

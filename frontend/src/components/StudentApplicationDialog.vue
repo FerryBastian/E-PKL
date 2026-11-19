@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../lib/use-error-reset';
 import { computed, reactive, ref, useId, watch } from 'vue';
 import { applyAsStudent, getStudentProfile } from '../api/students';
 import BaseButton from './BaseButton.vue';
@@ -39,6 +40,7 @@ const form = reactive(blank());
 const snapshot = ref('');
 const dirty = computed(() => profile.value.state === 'ready' && JSON.stringify(form) !== snapshot.value);
 const errors = ref({});
+useErrorReset(errors, () => form);
 const formError = ref('');
 const saving = ref(false);
 

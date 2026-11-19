@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../../lib/use-error-reset';
 import { onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { createProposal, listProposals, listSchools } from '../../api/schools';
@@ -34,6 +35,7 @@ const schools = ref([]);
 const dialog = ref(false);
 const form = reactive({ schoolId: null, judul: '', fileId: null, catatan: '' });
 const errors = ref({});
+useErrorReset(errors, () => form);
 const formError = ref('');
 const saving = ref(false);
 

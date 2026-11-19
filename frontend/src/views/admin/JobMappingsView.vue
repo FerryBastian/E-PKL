@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../../lib/use-error-reset';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { authOptions } from '../../api/auth';
 import { createJobMapping, deleteJobMapping, listJobMappings, updateJobMapping } from '../../api/job-mappings';
@@ -64,6 +65,7 @@ const remove = (row) => act(`hapus-${row.id}`, () => deleteJobMapping(row.id));
 
 const form = reactive({ jabatan: '', role: 'divisi' });
 const errors = ref({});
+useErrorReset(errors, () => form);
 async function add() {
   errors.value = {};
   actionError.value = '';

@@ -301,9 +301,10 @@ describe('Perlu perhatian', () => {
     expect(by('Selesai dalam 30 hari').to).toEqual({ name: 'peserta', query: { status: 'aktif', urut: 'tanggalSelesai' } });
     expect(by('MOU berakhir dalam 90 hari').to).toEqual({ name: 'sekolah', query: { mou: 'akan_berakhir' } });
     expect(by('Instansi tanpa MOU aktif').text).toContain('22');
-    expect(by('Instansi tanpa MOU aktif').to).toEqual({ name: 'sekolah', query: { mou: 'tidak_aktif' } });
+    // Saringan tujuan sama dengan angkanya (audit 2026-11-19).
+    expect(by('Instansi tanpa MOU aktif').to).toEqual({ name: 'sekolah', query: { mou: 'tidak_aktif', peserta: 'berjalan' } });
     expect(by('Belum mengunggah dokumen wajib').text).toContain('3');
-    expect(by('Dokumen ditolak').to).toEqual({ name: 'peserta-data-diri', query: { status: 'menunggu_data' } });
+    expect(by('Dokumen ditolak').to).toEqual({ name: 'peserta-data-diri', query: { dokumen: 'ditolak' } });
     expect(by('Belum dinilai Divisi').to).toEqual({ name: 'penilaian', query: { status: 'belum_dinilai' } });
     expect(by('Sertifikat siap diunduh').text).toContain('3');
     expect(by('Gagal terkirim').text).toContain('32');

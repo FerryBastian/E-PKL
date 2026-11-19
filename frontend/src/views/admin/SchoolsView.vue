@@ -24,12 +24,14 @@ const mouOptions = [
 ];
 
 const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
-  ({ mou, search, page, limit, sort }) => listSchools({ mou, search, page, limit, sort }),
-  { params: { mou: 'mou', search: 'cari' }, sort: 'name' },
+  ({ mou, peserta, search, page, limit, sort }) => listSchools({ mou, peserta, search, page, limit, sort }),
+  { params: { mou: 'mou', peserta: 'peserta', search: 'cari' }, sort: 'name' },
 );
-const activeFilters = computed(() => (filters.value.mou
-  ? [{ key: 'mou', label: mouOptions.find((o) => o.value === filters.value.mou)?.label ?? filters.value.mou }]
-  : []));
+// `peserta=berjalan` (2026-11-19) dibuka dari Monitoring: hanya sekolah yang sedang punya peserta, sama dengan angkanya.
+const activeFilters = computed(() => [
+  filters.value.mou && { key: 'mou', label: mouOptions.find((o) => o.value === filters.value.mou)?.label ?? filters.value.mou },
+  filters.value.peserta === 'berjalan' && { key: 'peserta', label: 'Punya peserta berjalan' },
+].filter(Boolean));
 const { open: formOpen } = useQueryDialog('baru');
 
 function mouNote(mou) {
@@ -66,7 +68,7 @@ const emptyMessage = () => {
         :inline-keys="['mou']"
         @update:search="apply({ search: $event })"
         @remove="apply({ [$event]: '' })"
-        @clear="apply({ mou: '' })"
+        @clear="apply({ mou: '', peserta: '' })"
       >
         <template #inline>
           <BaseField

@@ -1,4 +1,4 @@
-import { z } from '../../config/zod.js';
+import { formId, z } from '../../config/zod.js';
 import { listQuery } from '../../utils/pagination.js';
 
 const name = z.string().trim().min(1).max(120);
@@ -19,7 +19,7 @@ const noChange = { message: 'Tidak ada perubahan yang dikirim.' };
 
 export const createNamed = z.object({ name });
 export const createDivision = z.object({ name, deskripsi });
-export const createWorkshop = z.object({ divisionId: z.coerce.number().int().positive(), name, kegiatan });
+export const createWorkshop = z.object({ divisionId: formId('Pilih divisi.'), name, kegiatan });
 export const updateNamed = z.object({ name: name.optional(), isActive: z.boolean().optional() }).refine(changed, noChange);
 export const updateDivision = z.object({ name: name.optional(), isActive: z.boolean().optional(), deskripsi }).refine(changed, noChange);
 export const updateWorkshop = z.object({ name: name.optional(), isActive: z.boolean().optional(), kegiatan }).refine(changed, noChange);

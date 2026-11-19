@@ -2,6 +2,7 @@ import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
+import * as audit from '../audit/audit.service.js';
 import * as mouService from './mou.service.js';
 import * as repository from './mou-proposals.repository.js';
 import * as schools from './schools.repository.js';
@@ -51,6 +52,8 @@ export async function create(body, actor) {
   const id = await prisma.$transaction(async (tx) => {
     const proposal = await repository.create({ ...body, status: 'draft', createdBy: actor.id }, tx);
     await repository.addLog({ proposalId: proposal.id, event: 'dibuat', toStatus: 'draft', catatan: body.catatan ?? null, actorId: actor.id }, tx);
+    // Riwayat proposal untuk HRD; audit log mencatat yang sama supaya semua perubahan data ada di satu tempat (2026-11-19).
+    await audit.log(tx, { entity: 'mou_proposals', entityId: proposal.id, action: 'create', newValue: { judul: proposal.judul, schoolId: proposal.schoolId, status: 'draft' }, userId: actor.id });
     return proposal.id;
   });
   return getOr404(id);
@@ -71,6 +74,10 @@ export async function update(id, body, actor) {
     await repository.addLog({
       proposalId: id, event: 'diubah', catatan: `Yang diubah: ${changed.map((key) => fieldNames[key]).join(', ')}.`, actorId: actor.id,
     }, tx);
+    await audit.log(tx, {
+      entity: 'mou_proposals', entityId: id, action: 'update',
+      oldValue: Object.fromEntries(changed.map((key) => [key, current[key] ?? null])), newValue: Object.fromEntries(changed.map((key) => [key, body[key] ?? null])), userId: actor.id,
+    });
   });
   return getOr404(id);
 }
@@ -104,6 +111,9 @@ export async function transition(id, body, actor) {
     await repository.addLog({
       proposalId: id, event: 'status', fromStatus: current.status, toStatus: to, catatan: body.catatan ?? null, actorId: actor.id,
     }, tx);
+    await audit.log(tx, {
+      entity: 'mou_proposals', entityId: id, action: 'status', oldValue: { status: current.status }, newValue: { status: to }, reason: body.catatan ?? null, userId: actor.id,
+    });
   });
   return getOr404(id);
 }

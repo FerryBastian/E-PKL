@@ -183,7 +183,7 @@ function go(next) {
                 >
                   {{ p.nama }}
                 </RouterLink>
-                <span class="block font-mono text-xs text-teks-lembut">{{ p.kodePeserta }}</span>
+                <span class="block font-mono text-xs text-teks-lembut whitespace-nowrap">{{ p.kodePeserta }}</span>
               </td>
               <td class="px-3 py-2 text-teks">
                 {{ p.school.name }}

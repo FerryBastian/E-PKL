@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { env } from '../src/config/env.js';
 import { prisma } from '../src/config/prisma.js';
 import { addDays, today } from '../src/utils/dates.js';
 import { api, auth, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
@@ -45,6 +46,27 @@ async function base() {
 }
 
 describe('cetak ulang draft surat', () => {
+  it('surat yang emailnya ditahan tetap Disetujui supaya bisa dikirim lagi (audit 2026-11-19)', async () => {
+    const ctx = await base();
+    await prisma.school.update({ where: { id: ctx.school.id }, data: { contactEmail: 'kontak@smk.test' } });
+    const gen = await api().post('/api/v1/letters/generate').set(auth(ctx.hrd.token)).send({ type: 'permohonan', schoolId: ctx.school.id, requestId: ctx.quota.id });
+    const id = gen.body.data.id;
+    await api().post(`/api/v1/letters/${id}/approve`).set(auth(ctx.hrd.token));
+    env.messagingPaused = true;
+    try {
+      const held = await api().post(`/api/v1/letters/${id}/send`).set(auth(ctx.hrd.token));
+      expect(held.status).toBe(200);
+      expect(held.body.data.status).toBe('disetujui');
+      expect(held.body.message).toMatch(/belum dikirim karena pengiriman email sedang dimatikan/);
+      expect(await prisma.letterDelivery.count({ where: { letterId: id } })).toBe(1);
+    } finally {
+      env.messagingPaused = false;
+    }
+    const sent = await api().post(`/api/v1/letters/${id}/send`).set(auth(ctx.hrd.token));
+    expect(sent.body.data.status).toBe('terkirim');
+    expect(sent.body.message).toBe('Surat dikirim ke penerima.');
+  });
+
   it('surat pengembalian dicetak ulang dari data terbaru dengan nomor dan tanggal yang sama; PDF lama dihapus', async () => {
     const ctx = await base();
     await api().post(`/api/v1/participants/${ctx.participant.id}/end`).set(auth(ctx.hrd.token))

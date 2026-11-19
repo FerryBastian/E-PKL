@@ -137,6 +137,12 @@ export async function create(body, user) {
       const ws = await tx.workshop.findFirst({ where: { id: toWorkshopId, isActive: true, divisionId: toDivisionId ?? -1 } });
       if (!ws) details.push({ field: 'toWorkshopId', message: 'Pilih workshop aktif di divisi tujuan.' });
     }
+    // Rolling tanpa workshop tujuan hanya bisa disetujui PIC tingkat divisi. Bila divisi itu hanya punya PIC workshop,
+    // usulannya akan macet tanpa penyetuju (audit 2026-11-19), jadi workshop tujuan wajib dipilih.
+    if (body.jenis === 'rolling' && division && !toWorkshopId) {
+      const divisionPic = await tx.user.count({ where: unitPicsWhere(toDivisionId, null) });
+      if (!divisionPic) details.push({ field: 'toWorkshopId', message: `Pilih workshop tujuan. ${division.name} belum punya PIC tingkat divisi, jadi usulan perlu ditujukan ke PIC workshop.` });
+    }
     // Tujuan harus berbeda dari penempatan peserta sekarang (divisi atau workshop), untuk rolling maupun perbantuan.
     if (toDivisionId === p.divisionId && toWorkshopId === (p.workshopId ?? null)) {
       details.push({ field: 'toWorkshopId', message: 'Pilih divisi atau workshop tujuan yang berbeda dari penempatan sekarang.' });

@@ -7,7 +7,7 @@ const profileInclude = {
   school: { select: { id: true, name: true } },
   company: { select: { id: true, kode: true, nama: true, namaSingkat: true, tema: true } },
   // Akun mahasiswa: profil sudah diisi atau belum (dipakai guard frontend), tanpa data pribadinya.
-  studentProfile: { select: { id: true, kategori: true } },
+  studentProfile: { select: { id: true, kategori: true, majorId: true } },
 };
 const listSelect = {
   id: true, name: true, email: true, phone: true, role: true, isActive: true, emailVerifiedAt: true, approvedAt: true, lastLoginAt: true, createdAt: true,
@@ -33,6 +33,7 @@ export const findPendingApplication = (userId, db = prisma) => runWithCompany(nu
   orderBy: { id: 'desc' },
   select: {
     id: true,
+    noRegistrasiPeserta: true,
     application: {
       select: {
         noRegistrasi: true, requestId: true, company: { select: { nama: true, namaSingkat: true } },
@@ -44,7 +45,8 @@ export const findPendingApplication = (userId, db = prisma) => runWithCompany(nu
 export const toPendingApplication = (row) => row && ({
   id: row.id,
   requestId: row.application.requestId,
-  noRegistrasi: row.application.noRegistrasi,
+  // Nomor per orang (REG-…-01), sama dengan yang dilihat HRD dan yang tertulis di email undangan (audit 2026-11-19).
+  noRegistrasi: row.noRegistrasiPeserta,
   perusahaan: row.application.company.namaSingkat ?? row.application.company.nama,
   penempatan: [row.application.request.division.name, row.application.request.workshop?.name].filter(Boolean).join(', '),
 });
@@ -92,7 +94,8 @@ export const toProfile = (user) => ({
   school: user.school ?? null,
   company: user.company ?? null,
   // `kategoriPelamar`: mahasiswa atau siswa SMK/SMA (2026-11-17), null selama profil belum diisi.
-  ...(user.role === 'mahasiswa' ? { studentProfile: Boolean(user.studentProfile), kategoriPelamar: user.studentProfile?.kategori ?? null } : {}),
+  // `jurusanId` (2026-11-19): program PKL yang tidak membuka jurusannya ditandai sebelum dialog lamar dibuka.
+  ...(user.role === 'mahasiswa' ? { studentProfile: Boolean(user.studentProfile), kategoriPelamar: user.studentProfile?.kategori ?? null, jurusanId: user.studentProfile?.majorId ?? null } : {}),
   // Akun instansi yang menunggu persetujuan bergabung (2026-11-13): menu data bersama instansi disembunyikan.
   ...(user.role === 'pemohon' ? { institutionPending: Boolean(user.schoolId && !user.schoolVerifiedAt) } : {}),
 });

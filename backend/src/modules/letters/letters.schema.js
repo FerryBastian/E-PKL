@@ -1,4 +1,4 @@
-import { z } from '../../config/zod.js';
+import { formId, z } from '../../config/zod.js';
 import { letterTypes } from '../../config/letter-templates.js';
 import { listQuery } from '../../utils/pagination.js';
 
@@ -6,7 +6,7 @@ export const idParams = z.object({ id: z.coerce.number().int().positive() });
 export const listLettersQuery = listQuery(['createdAt', 'tanggal', 'nomor', 'antrean'], '-createdAt').extend({
   type: z.enum(letterTypes).optional(),
   status: z.enum(['draft', 'diperiksa', 'disetujui', 'terkirim']).optional(),
-  participantId: z.coerce.number().int().positive().optional(),
+  participantId: formId('Pilih peserta.').optional(),
 });
 export const generateBody = z.discriminatedUnion('type', [
   // Beberapa kuota sekaligus (2026-11-16); `requestId` satu kuota tetap diterima untuk pemanggil lama.

@@ -434,7 +434,7 @@ describe('data diri peserta dari kampus', () => {
     };
     expect(await missingForComplete({ ...base, school: { type: 'universitas' } })).toEqual([]);
     expect(await missingForComplete({ ...base, school: { type: 'politeknik' } })).toEqual([]);
-    expect(await missingForComplete({ ...base, school: { type: 'smk' } })).toEqual(['Surat pernyataan bermaterai terverifikasi']);
+    expect(await missingForComplete({ ...base, school: { type: 'smk' } })).toEqual(['Surat pernyataan bermaterai belum diunggah']);
   });
 });
 

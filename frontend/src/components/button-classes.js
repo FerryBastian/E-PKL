@@ -11,7 +11,10 @@ const variants = {
   primary: 'bg-primer px-5 text-di-primer shadow-sm hover:bg-primer-hover disabled:hover:bg-primer',
   secondary: 'border border-tautan/50 bg-permukaan px-5 text-tautan hover:border-tautan hover:bg-primer-lembut disabled:hover:border-tautan/50 disabled:hover:bg-permukaan',
   danger: 'bg-bahaya px-5 text-di-bahaya shadow-sm hover:bg-bahaya/90 disabled:hover:bg-bahaya',
-  text: 'bg-tautan/10 px-4 text-tautan hover:bg-tautan/20 disabled:hover:bg-tautan/10',
+  // Latar padat `primer-lembut` (audit 2026-11-19): latar transparan tautan/10 turun ke 4,26:1 di atas latar abu `dasar`
+  // dan hover tautan/20 ke sekitar 4,1:1. Kini 4,70:1 terang dan 5,90:1 gelap (BMI 5,19 dan 6,42) di atas latar apa pun;
+  // hover memakai bingkai supaya kontras tidak turun.
+  text: 'bg-primer-lembut px-4 text-tautan hover:ring-1 hover:ring-inset hover:ring-tautan disabled:hover:ring-0',
   'danger-soft': 'bg-bahaya/10 px-4 text-bahaya hover:bg-bahaya/20 disabled:hover:bg-bahaya/10',
 };
 export const buttonVariants = Object.keys(variants);

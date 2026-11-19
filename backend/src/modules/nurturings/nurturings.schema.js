@@ -1,9 +1,8 @@
-import { z } from '../../config/zod.js';
-import { isDateString } from '../../utils/dates.js';
+import { formDate, formId, z } from '../../config/zod.js';
 import { listQuery } from '../../utils/pagination.js';
 
-const id = z.coerce.number().int().positive();
-const date = z.string().refine(isDateString, { message: 'Tanggal tidak valid.' });
+const id = formId();
+const date = formDate();
 export const idParams = z.object({ id });
 export const listNurturingQuery = listQuery(['createdAt', 'tanggal'], '-createdAt').extend({
   status: z.enum(['dilaporkan', 'dijadwalkan', 'selesai', 'dibatalkan']).optional(),
@@ -11,7 +10,7 @@ export const listNurturingQuery = listQuery(['createdAt', 'tanggal'], '-createdA
 });
 export const candidatesQuery = z.object({ search: z.string().trim().max(100).optional() });
 export const createBody = z.object({
-  participantId: id,
+  participantId: formId('Pilih peserta.'),
   kategori: z.enum(['absensi', 'kedisiplinan', 'sikap_etika', 'k3', 'lainnya'], { error: 'Pilih kategori pelanggaran.' }),
   tanggalKejadian: date,
   kronologi: z.string().trim().min(10, { error: 'Tulis kronologi minimal 10 karakter.' }).max(2000),

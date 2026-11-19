@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../../lib/use-error-reset';
 import { computed, reactive, ref, useId } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { listNurturings, nurturingCandidates, reportNurturing } from '../../api/nurturings';
@@ -65,6 +66,7 @@ const form = reactive(blank());
 const search = ref('');
 const candidates = ref({ state: 'loading', items: [] });
 const errors = ref({});
+useErrorReset(errors, () => form);
 const formError = ref('');
 const saving = ref(false);
 async function loadCandidates() {
@@ -267,7 +269,7 @@ async function submit() {
                   >
                     {{ n.participant.nama }}
                   </RouterLink>
-                  <span class="block text-teks-lembut"><span class="font-mono">{{ n.participant.kodePeserta }}</span>, {{ placement(n.participant) }}</span>
+                  <span class="block text-teks-lembut"><span class="font-mono whitespace-nowrap">{{ n.participant.kodePeserta }}</span>, {{ placement(n.participant) }}</span>
                 </td>
                 <td class="px-3 py-2 text-teks">
                   {{ nurturingCategoryLabels[n.kategori] }}

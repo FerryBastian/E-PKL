@@ -1,9 +1,8 @@
-import { z } from '../../config/zod.js';
-import { isDateString } from '../../utils/dates.js';
+import { formDate, formId, z } from '../../config/zod.js';
 import { listQuery } from '../../utils/pagination.js';
 
-const id = z.coerce.number().int().positive();
-const date = z.string().refine(isDateString, { message: 'Tanggal tidak valid.' });
+const id = formId();
+const date = formDate();
 
 export const idParams = z.object({ id });
 const listFilters = {

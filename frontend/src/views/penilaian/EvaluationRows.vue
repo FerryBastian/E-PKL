@@ -163,7 +163,7 @@ const place = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(',
             >
               {{ p.nama }}
             </RouterLink>
-            <span class="block font-mono text-teks-lembut">{{ p.kodePeserta }}</span>
+            <span class="block font-mono text-teks-lembut whitespace-nowrap">{{ p.kodePeserta }}</span>
           </td>
           <td class="px-3 py-2 text-teks">
             {{ p.school.name }}

@@ -59,8 +59,12 @@ export async function generate(tx, {
   }, tx);
 }
 
+// Surat yang semua emailnya ditahan (MESSAGING_PAUSED) tetap Disetujui, bukan Terkirim (audit 2026-11-19): ia tampil di
+// tab Belum dikirim dan bisa dikirim lagi setelah pengiriman dinyalakan. Riwayat pengirimannya tetap tercatat.
 export async function recordDeliveries(tx, letterId, outboxRows) {
-  for (const row of outboxRows.filter(Boolean)) await repository.addDelivery({ letterId, channel: 'email', recipient: row.recipient, outboxId: row.id }, tx);
+  const rows = outboxRows.filter(Boolean);
+  for (const row of rows) await repository.addDelivery({ letterId, channel: 'email', recipient: row.recipient, outboxId: row.id }, tx);
+  if (rows.length && rows.every((row) => row.status === 'ditahan')) return;
   await repository.setStatus(letterId, 'terkirim', tx);
 }
 

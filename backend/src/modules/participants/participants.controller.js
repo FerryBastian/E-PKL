@@ -1,3 +1,4 @@
+import { sentOrHeld } from '../../utils/delivery.js';
 import { success, successList } from '../../utils/api-response.js';
 import { formatDateLong, today } from '../../utils/dates.js';
 import * as extensions from './extensions.service.js';
@@ -57,12 +58,12 @@ export const markDataComplete = async (req, res) => success(res, await service.m
 export const requestDataLink = async (req, res) => {
   const sent = await service.requestDataLink(req.params.id, req.user);
   const to = [sent.whatsapp && 'WhatsApp', sent.email && 'email'].filter(Boolean).join(' dan ');
-  success(res, sent, to ? `Tautan data diri dikirim ke ${to} peserta.` : 'Peserta belum punya email atau nomor HP. Salin tautannya lalu teruskan sendiri.');
+  success(res, sent, to ? sentOrHeld(`Tautan data diri dikirim ke ${to} peserta.`, 'Tautan data diri dibuat, tetapi ditahan karena pengiriman email dan WhatsApp sedang dimatikan. Salin tautannya bila perlu diteruskan sendiri.') : 'Peserta belum punya email atau nomor HP. Salin tautannya lalu teruskan sendiri.');
 };
 export const getForm = async (req, res) => success(res, await service.getForm(req.params.token));
 export const submitForm = async (req, res) => {
   const uploads = Object.fromEntries(Object.entries(req.files ?? {}).map(([type, list]) => [type, list[0]]));
-  const result = await service.submitForm(req.params.token, req.body, uploads);
+  const result = await service.submitForm(req.params.token, req.body, uploads, req.bodyErrors ?? []);
   success(res, result, result.menungguSuratPernyataan
     ? 'Data diri tersimpan. Unggah scan surat pernyataan yang sudah ditandatangani lewat tautan ini supaya data Anda bisa diverifikasi HRD.'
     : 'Data diri terkirim. HRD akan memverifikasi data dan dokumen Anda.');

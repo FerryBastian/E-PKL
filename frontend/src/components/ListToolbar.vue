@@ -67,7 +67,9 @@ const badge = 'inline-flex size-5 items-center justify-center rounded-full bg-pr
     >
       <!-- Lebar terbatas supaya cari, filter utama, Filter, jumlah, dan aksi muat satu baris di 1366px; di HP satu baris
            penuh, tombol di baris berikutnya. -->
-      <div class="relative min-w-0 basis-full md:w-60 md:basis-auto xl:w-64 2xl:w-80">
+      <!-- Lebar cukup untuk keterangan pencarian terpanjang ("Cari nama, kode peserta, atau NISN"); sisanya berakhir titik-titik
+           (audit 2026-11-19). -->
+      <div class="relative min-w-0 basis-full md:w-72 md:basis-auto 2xl:w-80">
         <label
           for="cari-daftar"
           class="sr-only"
@@ -81,7 +83,7 @@ const badge = 'inline-flex size-5 items-center justify-center rounded-full bg-pr
           v-model="text"
           type="search"
           :placeholder="searchLabel"
-          class="h-11 w-full rounded-full border border-garis-kuat bg-permukaan pl-10 pr-4 text-base text-teks transition-colors duration-150"
+          class="h-11 w-full text-ellipsis rounded-full border border-garis-kuat bg-permukaan pl-10 pr-4 text-base text-teks transition-colors duration-150"
           @input="onInput"
         >
       </div>

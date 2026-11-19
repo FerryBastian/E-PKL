@@ -101,7 +101,7 @@ function statusCounts(students) {
                 aria-hidden="true"
               >{{ offset + i + 1 }}</span>
               <span>
-                <span class="block font-mono text-sm text-tautan">{{ app.noRegistrasi }}</span>
+                <span class="block font-mono text-sm text-tautan whitespace-nowrap">{{ app.noRegistrasi }}</span>
                 <span
                   v-if="app.source === 'siswa'"
                   class="block text-sm text-teks-lembut"

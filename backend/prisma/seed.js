@@ -44,7 +44,11 @@ async function seedUser({ email, name, role, password, divisionId = null, worksh
     return existing;
   }
   return prisma.user.create({
-    data: { email, name, role, divisionId, workshopId, schoolId, companyId, canSwitchRole, passwordHash: await argon2.hash(password), emailVerifiedAt: new Date(), approvedAt: new Date() },
+    // Akun instansi contoh sudah disetujui bergabung ke instansinya; tanpa ini menu instansi tertutup (audit 2026-11-19).
+    data: {
+      email, name, role, divisionId, workshopId, schoolId, companyId, canSwitchRole, passwordHash: await argon2.hash(password), emailVerifiedAt: new Date(), approvedAt: new Date(),
+      ...(role === 'pemohon' && schoolId ? { schoolVerifiedAt: new Date() } : {}),
+    },
   });
 }
 

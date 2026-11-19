@@ -106,7 +106,6 @@ const unitRows = computed(() => (showAllUnits.value ? allUnitRows.value : allUni
 // mendesak (Pesan keluar gagal) di atas Absensi, Kelengkapan, dan Penilaian; kartu ganjil terakhir melebar penuh. Angka nol redup; pesan gagal merah hanya bila ada.
 const attention = computed(() => {
   const d = s.value;
-  const waiting = pesertaTo('menunggu_data');
   const n = d.penilaian;
   const evaluation = (label, value, status) => ({ label, value, to: { name: 'penilaian', query: { status } } });
   return [
@@ -137,9 +136,10 @@ const attention = computed(() => {
     {
       title: 'Kelengkapan',
       rows: [
-        { label: 'Instansi tanpa MOU aktif yang punya peserta', value: d.tanpaMou.total, to: { name: 'sekolah', query: { mou: 'tidak_aktif' } } },
-        { label: 'Belum mengunggah dokumen wajib', value: d.dokumen.belumUnggah, to: waiting },
-        { label: 'Dokumen ditolak, menunggu unggah ulang', value: d.dokumen.ditolak, to: waiting },
+        // Tautan memakai saringan yang sama dengan angkanya (audit 2026-11-19: dulu daftar tujuannya lebih luas).
+        { label: 'Instansi tanpa MOU aktif yang punya peserta', value: d.tanpaMou.total, to: { name: 'sekolah', query: { mou: 'tidak_aktif', peserta: 'berjalan' } } },
+        { label: 'Belum mengunggah dokumen wajib', value: d.dokumen.belumUnggah, to: { name: 'peserta-data-diri', query: { dokumen: 'belum_unggah' } } },
+        { label: 'Dokumen ditolak, menunggu unggah ulang', value: d.dokumen.ditolak, to: { name: 'peserta-data-diri', query: { dokumen: 'ditolak' } } },
       ],
     },
     {

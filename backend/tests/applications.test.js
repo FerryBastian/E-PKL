@@ -110,7 +110,7 @@ describe('pendaftaran jalur sekolah oleh pemohon', () => {
       .send(schoolBody(ctx, fileId, [student(ctx, { majorId: ctx.akuntansi.id }), student(ctx, { email: 'lain@uji.test' })]));
     expect(wrongMajor.status).toBe(400);
     expect(wrongMajor.body.error.details).toEqual([
-      { field: 'students.0.majorId', message: 'Jurusan tidak dibuka pada program PKL ini. Pilih: Teknik Mesin.' },
+      { field: 'students.0.majorId', message: 'Jurusan ini tidak dibuka di program PKL ini. Jurusan yang dibuka: Teknik Mesin.' },
       { field: 'students.1.nisnNim', message: 'NISN/NIM sama dengan siswa baris 1.' },
     ]);
 

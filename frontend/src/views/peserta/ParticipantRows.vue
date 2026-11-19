@@ -46,7 +46,7 @@ const clip = 'block truncate';
           aria-hidden="true"
         >{{ offset + i + 1 }}</span>
         <span class="font-medium text-tautan">{{ p.nama }}</span>
-        <span class="font-mono text-sm text-teks-lembut">{{ p.kodePeserta }}</span>
+        <span class="font-mono text-sm text-teks-lembut whitespace-nowrap">{{ p.kodePeserta }}</span>
         <span class="text-sm text-teks">{{ p.school.name }}</span>
         <span class="text-sm tabular-nums text-teks-lembut">{{ formatDate(p.tanggalMasuk) }} sampai {{ formatDate(p.tanggalSelesai) }}</span>
         <span class="text-sm text-teks-lembut">{{ [p.workshop?.name, p.division.name].filter(Boolean).join(', ') }}</span>
@@ -192,7 +192,7 @@ const clip = 'block truncate';
               {{ p.nama }}
             </RouterLink>
             <span class="flex items-center gap-2 whitespace-nowrap text-xs">
-              <span class="font-mono text-teks-lembut">{{ p.kodePeserta }}</span>
+              <span class="font-mono text-teks-lembut whitespace-nowrap">{{ p.kodePeserta }}</span>
               <span
                 v-if="waiting(p)"
                 class="truncate font-medium text-warn"

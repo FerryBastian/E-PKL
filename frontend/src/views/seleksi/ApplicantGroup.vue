@@ -342,7 +342,7 @@ function done({ data, message }) {
                 >
                   {{ a.nama }}
                 </RouterLink>
-                <span class="block font-mono text-xs text-teks-lembut">{{ a.noRegistrasiPeserta }}</span>
+                <span class="block font-mono text-xs text-teks-lembut whitespace-nowrap">{{ a.noRegistrasiPeserta }}</span>
               </td>
               <td class="px-3 py-2 text-teks">
                 {{ bySchool ? a.major.name : a.application.school.name }}

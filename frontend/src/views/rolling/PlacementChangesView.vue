@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../../lib/use-error-reset';
 import { computed, onMounted, reactive, ref, useId, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { createPlacementChange, listPlacementChanges, placementCandidates } from '../../api/placement-changes';
@@ -57,6 +58,7 @@ const form = reactive({ jenis: 'rolling', participantId: null, toDivisionId: nul
 const divisions = ref([]);
 const candidates = ref([]);
 const errors = ref({});
+useErrorReset(errors, () => form);
 const formError = ref('');
 const saving = ref(false);
 onMounted(async () => {
@@ -302,7 +304,7 @@ async function submit() {
                   >
                     {{ c.participant.nama }}
                   </RouterLink>
-                  <span class="block font-mono text-teks-lembut">{{ c.participant.kodePeserta }}</span>
+                  <span class="block font-mono text-teks-lembut whitespace-nowrap">{{ c.participant.kodePeserta }}</span>
                 </td>
                 <td class="px-3 py-2 text-teks">
                   {{ JENIS[c.jenis] }}

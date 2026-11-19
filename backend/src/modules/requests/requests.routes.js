@@ -17,6 +17,7 @@ router.get('/groups', staff, validate({ query: schema.groupsRequestsQuery }), as
 router.post('/', divisi, validate({ body: schema.createRequestBody }), asyncHandler(controller.create));
 router.get('/:id', validate(byId), asyncHandler(controller.get));
 router.patch('/:id', divisi, validate({ ...byId, body: schema.updateRequestBody }), asyncHandler(controller.update));
+router.delete('/:id', validate(byId), asyncHandler(controller.remove));
 router.post('/:id/submit', divisi, validate(byId), asyncHandler(controller.submit));
 router.post('/:id/review', staff, validate({ ...byId, body: schema.reviewBody }), asyncHandler(controller.review));
 router.post('/:id/publish', staff, validate({ ...byId, body: schema.publishBody }), asyncHandler(controller.publish));

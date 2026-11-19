@@ -1,6 +1,5 @@
 import { Prisma } from '@prisma/client';
 import multer from 'multer';
-import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { AppError } from '../utils/app-error.js';
 
@@ -25,6 +24,7 @@ export const errorHandler = (error, req, res, _next) => {
   }
   const body = { success: false, message: normalized.message, error: { code: normalized.code, requestId: req.id } };
   if (normalized.details) body.error.details = normalized.details;
-  if (env.nodeEnv === 'development') body.error.stack = error.stack;
+  // Jejak kode tidak pernah dikirim ke browser (audit 2026-11-19): server pengembangan juga dibuka lewat ngrok. Error
+  // tak terduga sudah tercatat lengkap di log di atas, bisa dicari lewat requestId.
   res.status(normalized.status).json(body);
 };

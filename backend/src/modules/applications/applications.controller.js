@@ -8,7 +8,8 @@ export const list = async (req, res) => {
 export const get = async (req, res) => success(res, await service.get(req.params.id, req.user));
 export const createBySchool = async (req, res) => {
   const application = await service.createBySchool(req.body, req.user);
-  success(res, application, `Pengajuan ${application.noRegistrasi} terkirim. Bukti penerimaan dikirim ke ${application.contactEmail}.`, 201);
+  // Tanpa email bukti (sejak 2026-11-18); nomor registrasinya tampil di sini dan di Pengajuan PKL.
+  success(res, application, `Pengajuan ${application.noRegistrasi} terkirim. Pantau status setiap siswa di Pengajuan PKL.`, 201);
 };
 export const statusByToken = async (req, res) => success(res, await service.statusByToken(req.params.token));
 export const certificateByToken = async (req, res) => {

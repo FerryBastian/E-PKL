@@ -211,7 +211,11 @@ describe('rolling dan perbantuan antarworkshop', () => {
     const b = await ctx.participant(ctx.produksi.id, ctx.wsB.id);
     const body = (p) => ({ participantId: p.id, jenis: 'rolling', toDivisionId: ctx.maintenance.id, alasan: 'Butuh pengalaman perawatan.', tanggalMulai: T });
     expect((await create(body(b), ctx.picA)).status).toBe(400);
-    expect((await create(body(a), ctx.picA)).status).toBe(201);
+    // Maintenance hanya punya PIC workshop: tanpa workshop tujuan usulan tidak punya penyetuju (audit 2026-11-19).
+    const noWorkshop = await create(body(a), ctx.picA);
+    expect(noWorkshop.status).toBe(400);
+    expect(noWorkshop.body.error.details).toEqual([{ field: 'toWorkshopId', message: expect.stringContaining('Pilih workshop tujuan. Maintenance belum punya PIC tingkat divisi') }]);
+    expect((await create({ ...body(a), toWorkshopId: ctx.wsM.id }, ctx.picA)).status).toBe(201);
   });
 
   it('perbantuan antarworkshop dalam satu divisi: tujuan otomatis workshop pengusul, asal yang menyetujui', async () => {

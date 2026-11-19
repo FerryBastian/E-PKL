@@ -1,6 +1,6 @@
 import { z } from '../../config/zod.js';
 
-const email = z.string().trim().toLowerCase().email().max(254);
+const email = z.string().trim().toLowerCase().min(1, { error: 'Wajib diisi.', abort: true }).email().max(254);
 const newPassword = z.string().min(8).max(128);
 
 // Email akun E-PKL, atau username karyawan DBIS (tanpa "@", sejak 2026-11-13).

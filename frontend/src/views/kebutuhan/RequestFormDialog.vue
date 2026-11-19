@@ -1,4 +1,5 @@
 <script setup>
+import { useErrorReset } from '../../lib/use-error-reset';
 import { computed, reactive, ref, useId, watch } from 'vue';
 import { createRequest, getRequest, submitRequest, updateRequest } from '../../api/requests';
 import { listMajors, listWorkshops } from '../../api/references';
@@ -56,6 +57,7 @@ const snapshot = ref('');
 const dirty = computed(() => page.value.state === 'ready' && JSON.stringify(form) !== snapshot.value);
 
 const errors = ref({});
+useErrorReset(errors, () => ({ ...form, majorIds: form.majors }));
 const formError = ref('');
 const saving = ref(null);
 
@@ -122,6 +124,20 @@ const payload = () => ({
 async function save(andSubmit) {
   errors.value = {};
   formError.value = '';
+  // Syarat pengajuan dicek sebelum menyimpan apa pun (audit 2026-11-19): form kosong yang langsung diajukan dulu tersimpan
+  // sebagai draft kosong. Sama dengan pemeriksaan server saat mengajukan; draft biasa tetap boleh belum lengkap.
+  if (andSubmit) {
+    const missing = {
+      ...(form.periodeMulai ? {} : { periodeMulai: 'Isi tanggal mulai.' }),
+      ...(form.periodeSelesai ? {} : { periodeSelesai: 'Isi tanggal selesai.' }),
+      ...(String(form.alasan ?? '').trim() ? {} : { alasan: 'Tulis alasan kebutuhan.' }),
+      ...(form.majors.length ? {} : { majorIds: 'Pilih minimal satu jurusan.' }),
+    };
+    if (Object.keys(missing).length) {
+      errors.value = missing;
+      return;
+    }
+  }
   saving.value = andSubmit ? 'submit' : 'draft';
   let persisted = false;
   try {

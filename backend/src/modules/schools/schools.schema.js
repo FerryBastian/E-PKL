@@ -1,11 +1,10 @@
-import { z } from '../../config/zod.js';
-import { isDateString } from '../../utils/dates.js';
+import { formDate, formId, z } from '../../config/zod.js';
 import { listQuery } from '../../utils/pagination.js';
 
-const id = z.coerce.number().int().positive();
+const id = formId();
 const text = (max) => z.string().trim().max(max);
 const optionalText = (max) => text(max).transform((value) => value || null).nullable().optional();
-const date = z.string().refine(isDateString, { message: 'Tanggal tidak valid.' });
+const date = formDate();
 const schoolType = z.enum(['smk', 'sma', 'universitas', 'politeknik', 'lainnya']);
 
 export const idParams = z.object({ id });
@@ -13,6 +12,8 @@ export const idParams = z.object({ id });
 export const listSchoolsQuery = listQuery(['name', 'createdAt'], 'name').extend({
   type: schoolType.optional(),
   mou: z.enum(['aktif', 'akan_berakhir', 'tidak_aktif']).optional(),
+  // `berjalan` (2026-11-19): punya peserta Menunggu Data sampai Aktif di perusahaan aktif, sama dengan angka Monitoring.
+  peserta: z.enum(['berjalan']).optional(),
 });
 const schoolFields = {
   name: text(200).min(1),
@@ -20,7 +21,8 @@ const schoolFields = {
   address: optionalText(500),
   contactName: optionalText(120),
   contactEmail: z.union([z.literal(''), z.string().trim().toLowerCase().email().max(254)]).transform((value) => value || null).nullable().optional(),
-  contactPhone: optionalText(30),
+  // Nomor telepon kontak: angka dan tanda pemisah saja (audit 2026-11-19: dulu huruf pun tersimpan).
+  contactPhone: text(30).regex(/^[0-9+\-\s().]*$/, { message: 'Nomor telepon hanya berisi angka.' }).transform((value) => value || null).nullable().optional(),
 };
 export const createSchoolBody = z.object(schoolFields);
 export const updateSchoolBody = z.object(schoolFields).partial()
@@ -39,7 +41,7 @@ export const rejectMouBody = z.object({ alasan: z.string().trim().min(5, { error
 export const pendingMouQuery = z.object({ page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(100).default(20) });
 // Unggahan instansi: file, nomor, dan masa berlaku wajib, supaya HRD tinggal mencocokkan dengan dokumennya.
 export const institutionMouBody = z.object({
-  fileId: id,
+  fileId: formId('Pilih file MOU.'),
   nomor: z.string().trim().min(1, { error: 'Isi nomor MOU.' }).max(100),
   tanggalMulai: date,
   tanggalBerakhir: date,
