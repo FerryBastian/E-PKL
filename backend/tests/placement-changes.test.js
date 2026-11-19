@@ -50,7 +50,8 @@ describe('rolling dan perbantuan (workflow bagian 1)', () => {
     const created = await api().post('/api/v1/placement-changes').set(auth(ctx.picProduksi.token)).send(body);
     expect(created.status).toBe(201);
     expect(created.body.data).toMatchObject({ status: 'diajukan', divisiTertujuId: ctx.maintenance.id });
-    expect(await prisma.notificationOutbox.count({ where: { recipient: 'maintenance@uji.test' } })).toBe(1);
+    // Divisi tujuan melihat usulan di antreannya; tidak ada pesan (sejak 2026-11-18).
+    expect(await prisma.notificationOutbox.count()).toBe(0);
     expect((await api().post('/api/v1/placement-changes').set(auth(ctx.picProduksi.token)).send(body)).status).toBe(409);
 
     const id = created.body.data.id;

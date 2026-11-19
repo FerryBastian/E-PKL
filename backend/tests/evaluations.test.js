@@ -77,7 +77,8 @@ describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
 
     const back = await api().post(`${url}/return`).set(auth(ctx.hrd.token)).send({ alasan: 'Nilai K3 belum sesuai catatan pembimbing.' });
     expect(back.body.data).toMatchObject({ statusPenilaian: 'perlu_perbaikan', evaluation: { reviewNote: 'Nilai K3 belum sesuai catatan pembimbing.' } });
-    expect(await prisma.notificationOutbox.count({ where: { subject: { contains: 'perlu diperbaiki' }, recipient: 'pic@uji.test' } })).toBe(1);
+    // Alasan pengembalian hanya tampil di halaman penilaian; tidak ada pesan ke PIC (sejak 2026-11-18).
+    expect(await prisma.notificationOutbox.count({ where: { subject: { contains: 'perlu diperbaiki' } } })).toBe(0);
     expect((await api().post(`${url}/verify`).set(auth(ctx.hrd.token))).status).toBe(409);
 
     await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 75], [70, 70, 70, 70, 70]));

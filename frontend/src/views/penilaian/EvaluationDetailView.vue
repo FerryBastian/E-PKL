@@ -550,7 +550,7 @@ const openPreview = () => files.open({
         <BaseField
           v-slot="field"
           label="Yang perlu diperbaiki"
-          hint="Dikirim ke PIC divisi lewat email dan tampil di halaman penilaian."
+          hint="Tampil untuk PIC divisi di halaman penilaian."
           :error="returning.error"
         >
           <TextArea

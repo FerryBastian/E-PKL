@@ -89,7 +89,7 @@ async function confirmReview() {
   if (review.keputusan === 'disetujui') body.jumlah = Number(review.jumlah);
   try {
     page.value.request = await requestsApi.reviewRequest(id.value, body);
-    toast.success({ disetujui: 'Pengajuan disetujui. Buka program PKL agar tampil di portal.', perlu_revisi: 'Catatan revisi dikirim ke PIC Divisi.', ditolak: 'Pengajuan ditolak dan PIC Divisi diberi tahu.' }[review.keputusan]);
+    toast.success({ disetujui: 'Pengajuan disetujui. Buka program PKL agar tampil di portal.', perlu_revisi: 'Catatan revisi tersimpan dan tampil untuk PIC Divisi.', ditolak: 'Pengajuan ditolak.' }[review.keputusan]);
     reviewDialog.value = false;
   } catch (error) {
     if (error.details) review.errors = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
@@ -113,7 +113,7 @@ async function confirmClose() {
   closing.errors = {};
   try {
     page.value.request = await requestsApi.closeRequest(id.value, { alasan: closing.alasan });
-    toast.success('Pendaftaran ditutup dan PIC Divisi diberi tahu.');
+    toast.success('Pendaftaran ditutup.');
     closeDialog.value = false;
   } catch (error) {
     if (error.details) closing.errors = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
@@ -418,7 +418,7 @@ async function confirmPublish() {
             Setelah disetujui, buka program PKL agar tampil di portal dan bisa didaftari sekolah.
           </template>
           <template v-else>
-            PIC Divisi menerima email berisi catatan ini.
+            Catatan ini tampil untuk PIC Divisi di halaman kebutuhan ini.
           </template>
         </p>
         <InlineAlert
@@ -552,7 +552,7 @@ async function confirmPublish() {
         @submit.prevent="confirmClose"
       >
         <p class="text-base text-teks">
-          Program PKL tidak lagi tampil di portal dan statusnya menjadi Terpenuhi. Sudah diterima {{ request?.terisi }} dari {{ request?.jumlah }} peserta. PIC Divisi menerima email berisi alasan ini.
+          Program PKL tidak lagi tampil di portal dan statusnya menjadi Terpenuhi. Sudah diterima {{ request?.terisi }} dari {{ request?.jumlah }} peserta. Alasan ini tampil untuk PIC Divisi di halaman kebutuhan ini.
         </p>
         <InlineAlert
           v-if="request?.pelamarMenunggu"

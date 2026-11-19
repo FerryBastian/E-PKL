@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/config/prisma.js';
 import { runWithCompany } from '../src/utils/company-context.js';
 import { addDays, today } from '../src/utils/dates.js';
+import { sendMouExpiryReminders } from '../src/modules/schools/mou-reminders.js';
 import { api, auth, companyId, createFile, createMou, createSchool, createUser, loginAs, resetDb } from './helpers.js';
 
 // Pemisahan data DTECH dan BMI (docs/multi-perusahaan.md, tahap 1).
@@ -9,6 +10,14 @@ const T = today();
 const d = (s) => new Date(`${s}T00:00:00Z`);
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 beforeEach(resetDb);
+
+// Pengingat MOU hampir habis dijalankan job per perusahaan; dipakai untuk memeriksa penerima pesan ke HRD.
+async function mouEnding(ctx) {
+  await runWithCompany(ctx.id, async () => {
+    await createMou(ctx.school.id, { tanggalMulai: addDays(T, -300), tanggalBerakhir: addDays(T, 20) });
+    await sendMouExpiryReminders();
+  });
+}
 
 // Satu perusahaan lengkap: divisi, PIC, HRD, lowongan dibuka, dan satu peserta Aktif.
 async function company(kode, prefix) {
@@ -100,9 +109,8 @@ describe('pemisahan data per perusahaan', () => {
   it('notifikasi ke HRD hanya untuk HRD perusahaan yang bersangkutan', async () => {
     await company('dtech', 'DT');
     const bmi = await company('bmi', 'BM');
-    await api().post('/api/v1/nurturings').set(auth(bmi.divisi.token))
-      .send({ participantId: bmi.participant.id, kategori: 'absensi', tanggalKejadian: T, kronologi: 'Tidak hadir tiga hari tanpa izin.' });
-    const recipients = (await prisma.notificationOutbox.findMany({ where: { subject: { contains: 'Laporan nurturing' }, channel: 'email' } })).map((r) => r.recipient);
+    await mouEnding(bmi);
+    const recipients = (await prisma.notificationOutbox.findMany({ where: { subject: { contains: 'MOU instansi akan berakhir' }, channel: 'email' } })).map((r) => r.recipient);
     expect(recipients).toContain('hrd-bmi@uji.test');
     expect(recipients).not.toContain('hrd-dtech@uji.test');
   });
@@ -156,6 +164,7 @@ describe('pesan keluar dan audit log per perusahaan', () => {
     const bmi = await company('bmi', 'BM');
     await api().post('/api/v1/nurturings').set(auth(dtech.divisi.token))
       .send({ participantId: dtech.participant.id, kategori: 'absensi', tanggalKejadian: T, kronologi: 'Tidak hadir tiga hari tanpa izin.' });
+    await mouEnding(dtech);
     // Lupa kata sandi tidak terjadi di dalam perusahaan mana pun.
     await api().post('/api/v1/auth/forgot-password').send({ email: 'hrd-bmi@uji.test' });
 

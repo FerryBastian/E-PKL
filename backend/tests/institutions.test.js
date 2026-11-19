@@ -195,7 +195,8 @@ describe('persetujuan akun instansi', () => {
     });
   };
   const get = (token, path) => api().get(`/api/v1${path}`).set(auth(token));
-  const sent = (recipient, template) => prisma.notificationOutbox.count({ where: { recipient, channel: 'email', payload: { path: ['template'], equals: template } } });
+  // Sejak 2026-11-18 persetujuan akun instansi tidak mengirim pesan apa pun; permintaannya hanya terlihat di aplikasi.
+  const noMessages = async () => expect(await prisma.notificationOutbox.count()).toBe(0);
 
   it('akun pertama instansi baru langsung aktif; akun berikutnya menunggu persetujuan dan hanya melihat kirimannya sendiri', async () => {
     const first = await loginAs('pemohon');
@@ -203,7 +204,6 @@ describe('persetujuan akun instansi', () => {
     const school = await prisma.school.findFirst({ where: { name: manual.name } });
     const second = await loginAs('pemohon');
     expect((await save(second.token, manual)).body.data).toMatchObject({ menunggu: true, penyetuju: 'instansi' });
-    expect(await sent(first.user.email, 'akun-instansi-minta-gabung')).toBe(1);
     expect((await get(second.token, '/auth/me')).body.data.institutionPending).toBe(true);
 
     const application = await quotaFor(school);
@@ -222,7 +222,7 @@ describe('persetujuan akun instansi', () => {
     expect(approved.status).toBe(200);
     expect((await get(second.token, '/applications')).body.data).toHaveLength(1);
     expect((await get(second.token, '/my/students')).status).toBe(200);
-    expect(await sent(second.user.email, 'akun-instansi-disetujui')).toBe(1);
+    await noMessages();
     expect((await api().post(`/api/v1/my/institution/accounts/${second.user.id}/approve`).set(auth(first.token))).status).toBe(404);
   });
 
@@ -239,7 +239,7 @@ describe('persetujuan akun instansi', () => {
     expect((await prisma.user.findUnique({ where: { id: stranger.user.id } })).schoolId).toBeNull();
     expect((await get(stranger.token, '/applications')).body.data).toHaveLength(1);
     expect((await get(stranger.token, '/my/institution')).body.data).toMatchObject({ school: null, locked: false });
-    expect(await sent(stranger.user.email, 'akun-instansi-ditolak')).toBe(1);
+    await noMessages();
   });
 
   it('instansi yang sudah punya data tanpa akun disetujui: akun pertama menunggu HRD, dan HRD yang memutuskan', async () => {
@@ -248,11 +248,9 @@ describe('persetujuan akun instansi', () => {
     await createMou(imported.id, { tanggalMulai: addDays(today(), -10), tanggalBerakhir: addDays(today(), 300) });
     const claimant = await loginAs('pemohon');
     expect((await save(claimant.token, { ...manual, name: 'smk impor sheet' })).body.data).toMatchObject({ menunggu: true, penyetuju: 'hrd' });
-    // Baru mendaftar belum memberi tahu HRD; permintaannya sudah terlihat di detail instansi.
-    expect(await sent(hrd.user.email, 'akun-instansi-perlu-persetujuan')).toBe(0);
     expect((await get(claimant.token, '/my/mou')).status).toBe(403);
 
-    // Pengajuan pertama dari akun itu memberi tahu HRD, sekali saja.
+    // Pengajuan dari akun yang menunggu tidak mengirim pesan ke HRD; permintaannya terlihat di detail instansi.
     const major = await prisma.major.create({ data: { name: 'Teknik Mesin' } });
     const quota = await prisma.placementRequest.create({
       data: {
@@ -271,12 +269,8 @@ describe('persetujuan akun instansi', () => {
     };
     const first = await submit('0011111111');
     expect(first.status).toBe(201);
-    const notice = await prisma.notificationOutbox.findFirst({ where: { recipient: hrd.user.email, payload: { path: ['template'], equals: 'akun-instansi-perlu-persetujuan' } } });
-    expect(notice.subject).toBe('Akun baru dari SMK Impor Sheet menunggu persetujuan HRD');
-    expect(notice.body).toContain(`mengirim pengajuan PKL ${first.body.data.noRegistrasi} atas nama SMK Impor Sheet`);
-    expect(notice.body).toContain(`/sekolah/${imported.id}`);
     expect((await submit('0022222222')).status).toBe(201);
-    expect(await sent(hrd.user.email, 'akun-instansi-perlu-persetujuan')).toBe(1);
+    expect(await prisma.notificationOutbox.count({ where: { recipient: hrd.user.email } })).toBe(0);
 
     const accounts = await get(hrd.token, `/schools/${imported.id}/accounts`);
     expect(accounts.body.data).toEqual([expect.objectContaining({ email: claimant.user.email, menunggu: true })]);

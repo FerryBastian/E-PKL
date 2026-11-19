@@ -10,7 +10,6 @@ import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
 import { certificateForStudent } from '../evaluations/evaluations.service.js';
 import * as files from '../files/files.service.js';
-import { askHrdApproval } from '../institutions/institutions.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as participants from '../participants/participants.repository.js';
 import * as contacts from '../references/hrd-contact.js';
@@ -113,24 +112,25 @@ export async function createInTransaction({ quota, school, source, kategori = 'm
       links.set(student.id, `${env.appBaseUrl}/status/${token}`);
     }
 
+    // Bukti lamaran hanya untuk pendaftar mandiri; instansi tidak lagi menerima bukti pengajuan (permintaan pengguna
+    // 2026-11-18), nomor registrasinya tampil di aplikasi setelah mengirim.
     const penempatan = [quota.division.name, quota.workshop?.name].filter(Boolean).join(', ');
-    const periode = `${formatDate(quota.periodeMulai)} sampai ${formatDate(quota.periodeSelesai)}`;
-    const daftar = application.students.map((s) => `- ${s.nama} (${s.noRegistrasiPeserta})`).join('\n');
-    const pantau = mandiri
-      ? `Pantau statusnya di menu Lamaran saya setelah masuk ke DIIP:\n${env.appBaseUrl}/lamaran-saya`
-      : `Pantau status setiap siswa di menu Pengajuan PKL setelah masuk ke DIIP:\n${env.appBaseUrl}/pendaftaran/${application.id}\n\nSetiap siswa juga menerima tautan cek status di emailnya masing-masing.`;
-    await notifications.enqueue(tx, {
-      recipient: contact.email,
-      template: mandiri ? 'bukti-lamaran' : 'bukti-pendaftaran',
-      // Instansi disapa dengan nama instansinya, mahasiswa dengan nama di profilnya (permintaan pengguna 2026-11-17).
-      data: {
-        name: mandiri ? contact.name : school.name, noRegistrasi, sekolah: school.name, penempatan, periode, daftar, pantau,
-        // Siswa SMK/SMA yang mendaftar sendiri (2026-11-17): istilah PKL dan sekolah, bukan magang dan kampus.
-        lamaran: kategori === 'siswa' ? 'Pendaftaran PKL' : 'Lamaran magang', labelInstansi: kategori === 'siswa' ? 'Sekolah' : 'Kampus',
-      },
-      relatedType: 'application',
-      relatedId: application.id,
-    });
+    if (mandiri) {
+      await notifications.enqueue(tx, {
+        recipient: contact.email,
+        template: 'bukti-lamaran',
+        // Mahasiswa disapa dengan nama di profilnya (permintaan pengguna 2026-11-17).
+        data: {
+          name: contact.name, noRegistrasi, sekolah: school.name, penempatan,
+          periode: `${formatDate(quota.periodeMulai)} sampai ${formatDate(quota.periodeSelesai)}`,
+          pantau: `Pantau statusnya di menu Lamaran saya setelah masuk ke DIIP:\n${env.appBaseUrl}/lamaran-saya`,
+          // Siswa SMK/SMA yang mendaftar sendiri (2026-11-17): istilah PKL dan sekolah, bukan magang dan kampus.
+          lamaran: kategori === 'siswa' ? 'Pendaftaran PKL' : 'Lamaran magang', labelInstansi: kategori === 'siswa' ? 'Sekolah' : 'Kampus',
+        },
+        relatedType: 'application',
+        relatedId: application.id,
+      });
+    }
     for (const student of mandiri ? [] : application.students) {
       await notifications.enqueue(tx, {
         recipient: student.email,
@@ -162,11 +162,8 @@ export async function createBySchool(body, user) {
   const surat = await files.findActive(body.suratFileId);
   if (!surat || surat.uploadedBy !== user.id) throw invalid([{ field: 'suratFileId', message: 'Unggah surat pengajuan dari sekolah.' }]);
   const { quota, school } = await validateApplication({ requestId: body.requestId, schoolId, students: body.students });
-  // Akun yang belum disetujui dan instansinya tanpa akun yang bisa menyetujui: HRD diberi tahu bersama pengajuan ini.
-  const afterCreate = user.pendingSchoolId ? (tx, application) => askHrdApproval(tx, { school, user, noRegistrasi: application.noRegistrasi }) : undefined;
   const id = await createInTransaction({
     quota, school, source: 'sekolah', user, contact: { name: body.contactName, email: body.contactEmail, phone: body.contactPhone }, students: body.students, suratFileId: surat.id,
-    afterCreate,
   });
   return { ...await repository.findById(id), mouAktif: await hasActiveMou(school.id) };
 }

@@ -96,30 +96,14 @@ describe('interview', () => {
     expect((await api().patch(`/api/v1/interviews/${current}`).set(auth(ctx.hrd.token)).send({ status: 'tidak_hadir' })).status).toBe(409);
   });
 
-  it('instansi yang mendaftar sendiri tanpa MOU aktif disampaikan ke HRD saat interview pertama, sekali saja', async () => {
-    const ctx = await setup({ applicants: 3 });
-    const [a, b, c] = ctx.students.map((s) => s.id);
+  it('interview dari instansi tanpa MOU aktif tidak mengirim pesan ke HRD (sejak 2026-11-18)', async () => {
+    const ctx = await setup({ applicants: 2 });
+    const [a, b] = ctx.students.map((s) => s.id);
     await prisma.school.update({ where: { id: ctx.school.id }, data: { selfRegistered: true, contactName: 'Bu Guru', contactEmail: 'guru@smk.test' } });
-    const notices = () => prisma.notificationOutbox.findMany({ where: { relatedType: 'school', relatedId: ctx.school.id, channel: 'email' } });
-
-    // MOU masih aktif: tidak ada yang perlu diurus HRD.
-    await schedule(ctx, a);
-    expect(await notices()).toHaveLength(0);
-
     await prisma.mou.updateMany({ where: { schoolId: ctx.school.id }, data: { status: 'kedaluwarsa' } });
+    await schedule(ctx, a);
     await schedule(ctx, b);
-    const [notice] = await notices();
-    expect(notice.recipient).toBe(ctx.hrd.user.email);
-    expect(notice.subject).toBe('Interview calon peserta PKL dari instansi tanpa MOU: SMK Bermou');
-    expect(notice.body).toContain('Siswa 2 dari SMK Bermou dijadwalkan interview untuk Produksi, WS Perakitan pada');
-    expect(notice.body).toContain('mendaftar sendiri di DIIP lewat akun Bu Guru.');
-    expect(notice.body).not.toContain('guru@smk.test');
-    expect(notice.body).toContain(`/sekolah/${ctx.school.id}`);
-
-    // Jadwal ulang dan pelamar berikutnya dari instansi yang sama tidak mengirim lagi.
-    await schedule(ctx, b, { zoomUrl: 'https://zoom.us/j/999' });
-    await schedule(ctx, c);
-    expect(await notices()).toHaveLength(1);
+    expect(await prisma.notificationOutbox.count({ where: { recipient: ctx.hrd.user.email } })).toBe(0);
   });
 });
 

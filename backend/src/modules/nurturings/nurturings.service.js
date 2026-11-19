@@ -1,4 +1,3 @@
-import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { fromDateString, toDateString, today } from '../../utils/dates.js';
@@ -9,7 +8,6 @@ import * as audit from '../audit/audit.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as participants from '../participants/participants.service.js';
 import * as participantRepository from '../participants/participants.repository.js';
-import * as users from '../users/users.repository.js';
 
 // Nurturing (keputusan pengguna 2026-11-09, review klien butir 6). Alur: Divisi atau HRD melaporkan pelanggaran peserta
 // Aktif (dilaporkan), HRD memanggil siswa lewat email dan WhatsApp (dijadwalkan), lalu mencatat hasil: pembinaan, SP 1-3,
@@ -18,11 +16,8 @@ import * as users from '../users/users.repository.js';
 const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
 const notFound = () => new AppError('Nurturing tidak ditemukan.', 404, 'NOT_FOUND');
 const isStaff = (user) => user.role === 'admin' || user.role === 'hrd';
-// Huruf kecil untuk di tengah kalimat ("terkait kedisiplinan"); TITLE untuk baris "Kategori:" seperti label di aplikasi.
+// Huruf kecil untuk di tengah kalimat ("terkait kedisiplinan").
 export const CATEGORY_LABELS = { absensi: 'absensi', kedisiplinan: 'kedisiplinan', sikap_etika: 'sikap dan etika', k3: 'keselamatan kerja (K3)', lainnya: 'pelanggaran lain' };
-const CATEGORY_TITLES = { absensi: 'Absensi', kedisiplinan: 'Kedisiplinan', sikap_etika: 'Sikap dan etika', k3: 'Keselamatan kerja (K3)', lainnya: 'Lainnya' };
-const ROLE_TITLES = { admin: 'Admin', hrd: 'HRD' };
-// Pelapor ditulis dengan namanya (2026-11-11): sebelumnya semua pelapor selain Divisi tertulis "HRD", termasuk admin.
 const longDate = (value) => new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   .format(new Date(`${value}T00:00:00Z`));
 
@@ -80,25 +75,13 @@ export async function candidates({ search }, user) {
 export async function create(body, user) {
   if (body.tanggalKejadian > today()) throw invalid([{ field: 'tanggalKejadian', message: 'Tanggal kejadian tidak boleh setelah hari ini.' }]);
   const id = await prisma.$transaction(async (tx) => {
-    const p = await tx.participant.findFirst({ where: { id: body.participantId, deletedAt: null }, include: { division: true, workshop: true, school: true } });
+    const p = await tx.participant.findFirst({ where: { id: body.participantId, deletedAt: null } });
     if (!p || p.status !== 'aktif') throw invalid([{ field: 'participantId', message: 'Pilih peserta yang sedang PKL (status Aktif).' }]);
     if (!isStaff(user) && !inUnit(user, p.divisionId, p.workshopId)) throw invalid([{ field: 'participantId', message: 'Laporkan peserta di penempatan Anda.' }]);
     const row = await tx.nurturing.create({
       data: { participantId: p.id, kategori: body.kategori, tanggalKejadian: fromDateString(body.tanggalKejadian), kronologi: body.kronologi, reportedBy: user.id },
     });
     await audit.log(tx, { entity: 'nurturings', entityId: row.id, action: 'create', newValue: { participantId: p.id, kategori: body.kategori }, userId: user.id });
-    for (const hrd of await users.findActiveByRole('hrd', tx)) {
-      if (hrd.id === user.id) continue;
-      await notifications.enqueue(tx, {
-        recipient: hrd.email, template: 'laporan-nurturing',
-        data: {
-          name: hrd.name, pelapor: `${user.name} (${user.role === 'divisi' ? `Divisi ${p.division.name}` : ROLE_TITLES[user.role] ?? 'HRD'})`,
-          nama: p.nama, kodePeserta: p.kodePeserta, sekolah: p.school?.name ?? '-', penempatan: [p.division.name, p.workshop?.name].filter(Boolean).join(', '),
-          kategori: CATEGORY_TITLES[body.kategori], tanggalKejadian: longDate(body.tanggalKejadian), kronologi: body.kronologi, url: `${env.appBaseUrl}/nurturing/${row.id}`,
-        },
-        relatedType: 'nurturing', relatedId: row.id, createdBy: user.id,
-      });
-    }
     return row.id;
   });
   return get(id, user);

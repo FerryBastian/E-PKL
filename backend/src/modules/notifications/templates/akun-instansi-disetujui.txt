@@ -1,6 +1,0 @@
-Subjek: Akun Anda sudah bergabung dengan {{instansi}}
-
-Halo {{name}},
-
-Permintaan Anda untuk bergabung dengan {{instansi}} di DIIP sudah disetujui. Sekarang Anda bisa melihat semua pengajuan, Monitoring siswa, MOU, dan chat HRD instansi ini:
-{{url}}

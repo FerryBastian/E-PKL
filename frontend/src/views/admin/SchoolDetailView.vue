@@ -111,7 +111,7 @@ async function validate(mou) {
   }
 }
 
-// MOU unggahan instansi yang tidak sesuai ditolak dengan alasan; instansi menerima alasannya lewat email dan akunnya.
+// MOU unggahan instansi yang tidak sesuai ditolak dengan alasan; instansi melihat alasannya di akunnya (tanpa email sejak 2026-11-18).
 const rejectDialog = ref(false);
 const rejecting = reactive({ mou: null, alasan: '', saving: false, error: '' });
 function openReject(mou) {
@@ -123,7 +123,7 @@ async function confirmReject() {
   rejecting.error = '';
   try {
     await schoolsApi.rejectMou(rejecting.mou.id, rejecting.alasan.trim());
-    toast.success('MOU ditolak. Instansi diberi tahu alasannya.');
+    toast.success('MOU ditolak. Alasannya tampil di akun instansi.');
     rejectDialog.value = false;
     await load();
   } catch (error) {
@@ -568,7 +568,7 @@ async function confirmDelete() {
         @submit.prevent="confirmReject"
       >
         <p class="text-base text-teks">
-          MOU <span class="font-mono">{{ rejecting.mou?.nomor || 'tanpa nomor' }}</span> dikembalikan ke instansi. Alasan Anda dikirim lewat email dan tampil di akun instansi, lalu instansi bisa mengunggah ulang.
+          MOU <span class="font-mono">{{ rejecting.mou?.nomor || 'tanpa nomor' }}</span> dikembalikan ke instansi. Alasan Anda tampil di akun instansi, lalu instansi bisa mengunggah ulang.
         </p>
         <BaseField
           v-slot="field"

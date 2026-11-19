@@ -53,7 +53,7 @@ async function submit() {
   saving.value = true;
   try {
     await submitMyMou({ ...form, nomor: form.nomor.trim() }, props.company.kode);
-    toast.success('MOU dikirim ke HRD. Anda menerima email setelah HRD memeriksanya.');
+    toast.success('MOU dikirim ke HRD. Hasil pemeriksaannya tampil di halaman ini.');
     Object.assign(form, { fileId: null, nomor: '', tanggalMulai: '', tanggalBerakhir: '' });
     formOpen.value = false;
     await load();
@@ -113,7 +113,7 @@ const files = useFilePreviewStore();
         title="Menunggu pemeriksaan HRD"
       >
         MOU nomor <span class="font-mono">{{ pending.nomor }}</span> ({{ formatDate(pending.tanggalMulai) }} sampai {{ formatDate(pending.tanggalBerakhir) }})
-        sedang diperiksa. Anda menerima email setelah HRD memvalidasi atau menolaknya.
+        sedang diperiksa. Hasilnya tampil di halaman ini setelah HRD memvalidasi atau menolaknya.
       </InlineAlert>
       <InlineAlert
         v-else-if="rejected"

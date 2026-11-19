@@ -204,7 +204,7 @@ function showDivisionQuotas(division) {
 // Dari dokumen workflow PKL: urutan tahap, waktu kerja, dan dokumen peserta.
 const steps = [
   { who: 'Sekolah, kampus, atau mahasiswa', title: 'Ajukan pendaftaran', text: 'Sekolah atau kampus mendaftarkan siswa dengan surat pengajuan resmi. Mahasiswa juga bisa mendaftar sendiri dengan surat pengantar kampus.' },
-  { who: 'Sistem', title: 'Nomor registrasi', text: 'Bukti pendaftaran dikirim ke email, berisi cara memantau statusnya.' },
+  { who: 'Sistem', title: 'Nomor registrasi', text: 'Nomor registrasi tampil begitu pendaftaran terkirim. Siswa menerima tautan cek status di emailnya, dan mahasiswa memantau dari akunnya.' },
   { who: 'HRD dan pendaftar', title: 'Interview', text: 'Undangan berisi tanggal, jam, dan tautan Zoom.' },
   { who: 'HRD', title: 'Surat balasan', text: 'Siswa yang diterima mendapat surat balasan berisi penempatan dan periode.' },
   { who: 'Siswa', title: 'Lengkapi data diri', text: 'Isi identitas, rekening, dan unggah dokumen lewat tautan di email.' },

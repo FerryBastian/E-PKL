@@ -11,7 +11,6 @@ import * as notifications from '../notifications/notifications.service.js';
 import * as participants from '../participants/participants.repository.js';
 import { sendDataLink } from '../participants/participants.service.js';
 import * as references from '../references/references.repository.js';
-import * as users from '../users/users.repository.js';
 import { markFulfilled } from '../requests/requests.service.js';
 import { hasActiveMou } from '../schools/mou.service.js';
 import * as repository from './applicants.repository.js';
@@ -202,7 +201,6 @@ async function scheduleOne(id, { scheduledAt, zoomUrl, catatan }, user, { onlyNe
       applicationStudentId: id, scheduledAt: new Date(scheduledAt), zoomUrl, interviewerId: user.id, catatan: catatan || null, createdBy: user.id,
     }, tx);
     const request = applicant.application.request;
-    await notifyNewInstitution(applicant, scheduledAt, user, tx);
     await notifications.enqueue(tx, {
       recipient: applicant.email,
       template: 'undangan-interview',
@@ -222,38 +220,6 @@ async function scheduleOne(id, { scheduledAt, zoomUrl, catatan }, user, { onlyNe
       createdBy: user.id,
     });
   });
-}
-
-// Instansi yang tercatat dari pendaftaran (akun instansi mengisi identitas, atau kampus dari profil mahasiswa) baru
-// diberitahukan ke HRD saat pelamar pertamanya dijadwalkan interview, bukan saat mendaftar (permintaan pengguna
-// 2026-11-17: pesan saat baru mendaftar belum bisa ditindaklanjuti). Hanya bila instansi itu belum punya MOU aktif, dan
-// sekali per instansi per perusahaan: outbox disaring perusahaan aktif, jadi HRD perusahaan lain tetap diberi tahu saat
-// interview pertama di perusahaannya.
-async function notifyNewInstitution(applicant, scheduledAt, user, tx) {
-  const school = await tx.school.findUnique({
-    where: { id: applicant.application.school.id }, select: { id: true, name: true, selfRegistered: true, contactName: true, contactEmail: true },
-  });
-  if (!school.selfRegistered || await hasActiveMou(school.id, undefined, tx)) return;
-  const sent = await tx.notificationOutbox.findFirst({
-    where: { relatedType: 'school', relatedId: school.id, payload: { path: ['template'], equals: 'instansi-baru' } }, select: { id: true },
-  });
-  if (sent) return;
-  const asal = school.contactEmail
-    ? `Instansi ini mendaftar sendiri di DIIP lewat akun ${school.contactName}.`
-    : 'Instansi ini tercatat dari profil mahasiswa yang melamar sendiri, jadi belum ada kontak dari pihak instansinya.';
-  for (const hrd of await users.findActiveByRole('hrd', tx)) {
-    await notifications.enqueue(tx, {
-      recipient: hrd.email,
-      template: 'instansi-baru',
-      data: {
-        name: hrd.name, instansi: school.name, pelamar: applicant.nama, penempatan: placementText(applicant.application.request),
-        tanggal: longDate(scheduledAt), jam: time(scheduledAt), asal, url: `${env.appBaseUrl}/sekolah/${school.id}`,
-      },
-      relatedType: 'school',
-      relatedId: school.id,
-      createdBy: user.id,
-    });
-  }
 }
 
 export async function recordAttendance(interviewId, { status, catatan }, user) {

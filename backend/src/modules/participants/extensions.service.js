@@ -1,12 +1,10 @@
-import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { addDays, fromDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
-import { inUnit, unitPicsWhere, unitWhere } from '../../utils/unit-scope.js';
+import { inUnit, unitWhere } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
 import * as letters from '../letters/letters.service.js';
-import * as notifications from '../notifications/notifications.service.js';
 import * as extensions from './extensions.repository.js';
 import * as repository from './participants.repository.js';
 
@@ -31,9 +29,6 @@ export async function list(query, user) {
   return { items, meta: pageMeta(query, total) };
 }
 
-const longDate = (value) => new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
-  .format(new Date(`${value}T00:00:00Z`));
-
 export async function create({ participantId, alasan, tanggalSelesaiBaru }, user) {
   const participant = await repository.findById(participantId);
   if (!participant || (user.role === 'divisi' && !inUnit(user, participant.divisionId, participant.workshopId))) throw new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND');
@@ -51,24 +46,6 @@ export async function create({ participantId, alasan, tanggalSelesaiBaru }, user
       ...(byDivisi ? { divisiApprovedBy: user.id, divisiApprovedAt: new Date() } : {}),
     }, tx);
     await audit.log(tx, { entity: 'extension_requests', entityId: row.id, action: 'create', newValue: { participantId, tanggalSelesaiBaru }, reason: alasan, userId: user.id });
-    // Divisi yang diberi tahu: PIC kuota peserta; bila tidak ada (peserta hasil impor, atau PIC sudah nonaktif), akun
-    // Divisi aktif yang mengurus penempatan peserta (PIC workshop itu dan PIC tingkat divisi).
-    if (!byDivisi) {
-      const pic = (await getScoped(row.id, user, tx)).participant.request?.pic;
-      const recipients = pic?.isActive ? [pic] : await tx.user.findMany({
-        where: unitPicsWhere(participant.divisionId, participant.workshopId), select: { name: true, email: true },
-      });
-      for (const r of recipients) {
-        await notifications.enqueue(tx, {
-          recipient: r.email, template: 'perpanjangan-menunggu',
-          data: {
-            name: r.name, nama: participant.nama, kodePeserta: participant.kodePeserta, alasan, url: `${env.appBaseUrl}/perpanjangan`,
-            selesaiLama: longDate(participant.tanggalSelesai), selesaiBaru: longDate(tanggalSelesaiBaru),
-          },
-          relatedType: 'extension_request', relatedId: row.id, createdBy: user.id,
-        });
-      }
-    }
     return row.id;
   });
   return getScoped(id, user);

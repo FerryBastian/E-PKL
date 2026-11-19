@@ -69,7 +69,7 @@ async function confirmReject() {
   rejecting.error = '';
   try {
     await rejectPlacementChange(c.value.id, rejecting.alasan.trim());
-    toast.success('Usulan ditolak. Pengusul diberi tahu alasannya.');
+    toast.success('Usulan ditolak.');
     rejectDialog.value = false;
     await load();
   } catch (error) {
@@ -252,7 +252,7 @@ async function confirmReject() {
         <BaseField
           v-slot="field"
           label="Alasan penolakan"
-          hint="Dikirim ke pengusul lewat email."
+          hint="Tampil untuk pengusul di halaman usulan ini."
           :error="rejecting.error"
         >
           <TextArea

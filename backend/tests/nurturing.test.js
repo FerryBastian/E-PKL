@@ -46,7 +46,7 @@ const act = (ctx, id, action, body = {}) => api().post(`/api/v1/nurturings/${id}
 const outbox = (recipient, subject) => prisma.notificationOutbox.findMany({ where: { recipient, subject: { contains: subject }, channel: 'email' } });
 
 describe('nurturing (review klien butir 6)', () => {
-  it('Divisi melaporkan pelanggaran peserta Aktif di divisinya, dan HRD diberi tahu', async () => {
+  it('Divisi melaporkan pelanggaran peserta Aktif di divisinya, tanpa pesan ke HRD', async () => {
     const ctx = await setup();
     const p = await ctx.participant({ nama: 'Andi' });
     const lain = await ctx.participant({ divisionId: ctx.other.id });
@@ -59,18 +59,8 @@ describe('nurturing (review klien butir 6)', () => {
     const res = await report(ctx, ctx.divisi.token, { ...laporan, participantId: p.id });
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ status: 'dilaporkan', kategori: 'absensi', participant: { nama: 'Andi' }, reporter: { role: 'divisi' } });
-    const [mail] = await outbox('hrd@uji.test', 'Laporan nurturing');
-    // Pelapor disebut dengan nama dan divisinya; kategori berhuruf besar seperti di aplikasi; sekolah dan penempatan ikut.
-    expect(mail.body).toContain(`${ctx.divisi.user.name} (Divisi Produksi) melaporkan pelanggaran peserta PKL berikut.`);
-    expect(mail.body).toContain(`Peserta: Andi (${p.kodePeserta})\nSekolah/kampus: SMK Nurturing\nPenempatan: Produksi\nKategori: Absensi`);
-    expect(mail.body).toContain(`/nurturing/${res.body.data.id}`);
-
-    // Laporan dari admin tertulis atas nama admin itu, bukan "HRD".
-    const admin = await loginAs('admin');
-    await report(ctx, admin.token, { ...laporan, participantId: p.id });
-    const fromAdmin = await outbox('hrd@uji.test', 'Laporan nurturing');
-    expect(fromAdmin.some((m) => m.body.includes(`${admin.user.name} (Admin) melaporkan`))).toBe(true);
-    expect(fromAdmin.some((m) => m.body.includes('\nHRD melaporkan'))).toBe(false);
+    // HRD melihat laporan di daftar Nurturing; tidak ada pesan (sejak 2026-11-18).
+    expect(await prisma.notificationOutbox.count()).toBe(0);
   });
 
   it('HRD memanggil siswa, mencatat hasil, dan hanya HRD yang bisa menindaklanjuti', async () => {

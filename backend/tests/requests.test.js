@@ -86,9 +86,8 @@ describe('alur pengajuan sampai kuota dibuka', () => {
     expect(noNote.status).toBe(400);
     const revisi = await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'perlu_revisi', catatan: 'Tambahkan jurusan elektro.' });
     expect(revisi.body.data).toMatchObject({ status: 'perlu_revisi', reviewNote: 'Tambahkan jurusan elektro.' });
-    const mail = await prisma.notificationOutbox.findFirst({ orderBy: { id: 'desc' } });
-    expect(mail).toMatchObject({ recipient: ctx.divisi.user.email, subject: `Pengajuan REQ-${T.slice(0, 4)}-0001: Perlu Revisi` });
-    expect(mail.body).toContain('Tambahkan jurusan elektro.');
+    // Catatan revisi tampil di detail kebutuhan; tidak ada pesan ke PIC (sejak 2026-11-18).
+    expect(await prisma.notificationOutbox.count()).toBe(0);
 
     await api().patch(`/api/v1/requests/${id}`).set(auth(ctx.divisi.token)).send({ majorIds: [ctx.major.id, ctx.major2.id] });
     const resubmitted = await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));
@@ -139,7 +138,7 @@ describe('alur pengajuan sampai kuota dibuka', () => {
   });
 
   // Alur umum tahap 3 (2026-11-11): HRD menutup pendaftaran sebelum kuota penuh.
-  it('HRD menutup pendaftaran: Terpenuhi, tercatat, PIC diberi tahu, hilang dari portal', async () => {
+  it('HRD menutup pendaftaran: Terpenuhi, tercatat, tanpa pesan ke PIC, hilang dari portal', async () => {
     const ctx = await setup();
     const { body } = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx));
     const id = body.data.id;
@@ -175,9 +174,7 @@ describe('alur pengajuan sampai kuota dibuka', () => {
     expect(closed.body.data.closedAt).toBeTruthy();
     const log = await prisma.auditLog.findFirst({ where: { entity: 'placement_requests', entityId: id, action: 'close' } });
     expect(log).toMatchObject({ reason: 'Divisi sudah mendapat peserta dari jalur lain.', userId: ctx.hrd.user.id });
-    const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: ctx.divisi.user.email }, orderBy: { id: 'desc' } });
-    expect(mail.subject).toContain('Terpenuhi');
-    expect(mail.body).toContain('Pendaftaran ditutup HRD dengan 0 dari 3 peserta diterima.');
+    expect(await prisma.notificationOutbox.count({ where: { recipient: ctx.divisi.user.email } })).toBe(0);
     expect((await api().get(`/api/v1/public/quotas/${id}`)).status).toBe(404);
     expect((await close(ctx.hrd.token, 'Tutup lagi.')).status).toBe(409);
   });

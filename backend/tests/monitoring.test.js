@@ -181,10 +181,8 @@ describe('perpanjangan', () => {
     const created = await create({ alasan: 'Proyek belum selesai.', tanggalSelesaiBaru: addDays(T, 50) });
     expect(created.body.data.status).toBe('diajukan');
     expect((await create({ alasan: 'lagi', tanggalSelesaiBaru: addDays(T, 60) })).status).toBe(409);
-    const extMail = await prisma.notificationOutbox.findFirst({ where: { recipient: 'pic@uji.test' } });
-    expect(extMail.subject).toMatch(/^Perpanjangan PKL menunggu persetujuan/);
-    // Tanggal selesai lama dan yang diusulkan ikut disebut supaya Divisi bisa memutuskan dari pesannya.
-    expect(extMail.body).toMatch(/Selesai semula: \w+, \d+ \w+ \d{4}\nDiusulkan selesai: \w+, \d+ \w+ \d{4}\nAlasan: Proyek belum selesai\./);
+    // Divisi melihat pengajuan ini di menu Perpanjangan; tidak ada pesan ke PIC (sejak 2026-11-18).
+    expect(await prisma.notificationOutbox.count({ where: { recipient: 'pic@uji.test' } })).toBe(0);
 
     const id = created.body.data.id;
     const approve = (token) => api().post(`/api/v1/extension-requests/${id}/approve`).set(auth(token));

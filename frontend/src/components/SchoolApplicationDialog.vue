@@ -260,7 +260,7 @@ async function submit() {
               v-slot="field"
               class="md:col-span-2"
               label="Email pemohon"
-              hint="Bukti penerimaan pengajuan dikirim ke email ini."
+              hint="Surat balasan dan hasil seleksi dikirim ke email ini."
               :error="errors.contactEmail"
             >
               <TextInput

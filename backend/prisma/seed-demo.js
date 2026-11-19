@@ -135,7 +135,7 @@ async function setupSchools(hrd, password) {
     cendana: await account('kerjasama@polmancendana.test', 'Lina Marlina', 'pemohon', password, { schoolId: s.cendana.id }),
     nusantara: await account('pkl@smkteknus.test', 'Rudi Hermawan', 'pemohon', password, { schoolId: s.nusantara.id }),
   };
-  // Instansi baru yang mendaftar sendiri lewat form identitas, belum punya MOU (HRD menerima email instansi-baru).
+  // Instansi baru yang mendaftar sendiri lewat form identitas, belum punya MOU.
   const bhakti = await account('bkk@smkbhaktipersada.test', 'Wulan Sari', 'pemohon', password);
   if (!bhakti.schoolId) {
     await institutions.setMine(bhakti, {

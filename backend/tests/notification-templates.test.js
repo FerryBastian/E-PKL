@@ -11,9 +11,7 @@ const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/modu
 const names = readdirSync(dir).filter((f) => f.endsWith('.txt')).map((f) => f.replace(/\.txt$/, ''));
 const company = { nama: 'PT DTech Inovasi Indonesia', namaSingkat: 'DTECH' };
 const INTERNAL = [
-  'instansi-baru', 'akun-instansi-perlu-persetujuan', 'laporan-nurturing', 'mou-akan-berakhir', 'mou-diunggah', 'nilai-perlu-perbaikan', 'pengingat-kebutuhan',
-  'pengingat-penilaian', 'perpanjangan-menunggu', 'rolling-perbantuan', 'status-kebutuhan', 'akun-baru', 'atur-ulang-kata-sandi',
-  'uji-coba', 'uji-coba-whatsapp',
+  'mou-akan-berakhir', 'pengingat-kebutuhan', 'pengingat-penilaian', 'akun-baru', 'atur-ulang-kata-sandi', 'uji-coba', 'uji-coba-whatsapp',
 ];
 // Setiap isian diberi teks contoh "<nama isian>"; isian opsional dicoba juga dalam keadaan kosong.
 const OPTIONAL = ['catatanMou', 'catatan', 'perubahan', 'keterangan', 'dokumenOpsional', 'untuk', 'tentang', 'kurang', 'guru'];
@@ -23,8 +21,9 @@ const sample = (empty) => new Proxy({}, {
 const rendered = (name, empty = false) => render(name, sample(empty), { company });
 
 describe('semua template pesan', () => {
-  it('ada lebih dari 30 template dan semuanya bisa dirender', () => {
-    expect(names.length).toBeGreaterThan(30);
+  // 14 template dihapus 2026-11-18 bersama pesannya (instruksi bagian 9, Pesan yang dihapus).
+  it('ada lebih dari 20 template dan semuanya bisa dirender', () => {
+    expect(names.length).toBeGreaterThan(20);
     for (const name of names) expect(() => rendered(name)).not.toThrow();
   });
 
@@ -46,22 +45,21 @@ describe('semua template pesan', () => {
       if (INTERNAL.includes(name)) expect(text, name).not.toContain('Salam,');
       else expect(text.endsWith('Salam,\nHRD PT DTech Inovasi Indonesia'), name).toBe(true);
     }
-    // Tanpa konteks perusahaan (mis. akun instansi menyetujui rekannya) tidak ada HRD yang mengirim, jadi tidak ada penutup
-    // HRD; DIIP nama program, bukan perusahaan. Kepala email tetap memakai nama aplikasi.
-    const shared = render('akun-instansi-disetujui', sample(false));
+    // Tanpa konteks perusahaan (mis. lupa kata sandi) tidak ada HRD yang mengirim, jadi tidak ada penutup HRD; DIIP nama
+    // program, bukan perusahaan. Kepala email tetap memakai nama aplikasi.
+    const shared = render('atur-ulang-kata-sandi', sample(false));
     expect(shared.text).not.toContain('Salam,');
     expect(shared.text).not.toContain('HRD DIIP');
     expect(shared.html).toContain('>DIIP</p>');
   });
 
-  it('tidak ada aturan MOU lama, kata ganda, atau "diterima" yang bisa terbaca lolos seleksi pada bukti pendaftaran', () => {
+  it('tidak ada aturan MOU lama, kata ganda, atau "diterima" yang bisa terbaca lolos seleksi pada bukti lamaran', () => {
     for (const name of names) {
       const { subject, text } = rendered(name);
       const all = `${subject}\n${text}`;
       expect(all, name).not.toMatch(/setelah MOU aktif|tanpa MOU aktif tidak bisa|bisa langsung diterima|MOU sekolah/i);
       expect(all, name).not.toMatch(/\b(\w+) \1\b/i);
     }
-    expect(rendered('bukti-pendaftaran').subject).not.toMatch(/diterima/);
     expect(rendered('bukti-lamaran').subject).not.toMatch(/diterima/);
   });
 

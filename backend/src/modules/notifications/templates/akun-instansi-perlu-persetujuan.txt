@@ -1,8 +1,0 @@
-Subjek: Akun baru dari {{instansi}} menunggu persetujuan HRD
-
-Halo {{name}},
-
-{{pemohon}} mengirim pengajuan PKL {{noRegistrasi}} atas nama {{instansi}}, tetapi akunnya belum disetujui sebagai akun instansi tersebut. {{instansi}} belum punya akun lain yang bisa menyetujuinya, jadi HRD yang memutuskan.
-
-Pengajuannya tetap masuk seleksi seperti biasa. Persetujuan hanya menentukan apakah akun ini boleh melihat semua pengajuan, Monitoring siswa, MOU, dan chat HRD milik {{instansi}}. Pastikan akun ini benar milik perwakilan instansi, misalnya dengan menghubungi kontak instansinya, lalu setujui atau tolak di detail instansi:
-{{url}}

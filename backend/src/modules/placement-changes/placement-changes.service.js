@@ -1,13 +1,10 @@
-import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { fromDateString, toDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
-import { inUnit, unitPicsWhere, unitWhere } from '../../utils/unit-scope.js';
-import { currentCompanyId } from '../../utils/company-context.js';
+import { inUnit, unitWhere } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
-import * as notifications from '../notifications/notifications.service.js';
 
 // Rolling dan perbantuan peserta (workflow bagian 1 dan C).
 // - Rolling: divisi asal (atau HRD) mengusulkan perpindahan permanen ke divisi/WS lain; divisi tujuan menyetujui, lalu HRD.
@@ -17,8 +14,6 @@ import * as notifications from '../notifications/notifications.service.js';
 const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
 const notFound = () => new AppError('Usulan tidak ditemukan.', 404, 'NOT_FOUND');
 const isStaff = (user) => user.role === 'admin' || user.role === 'hrd';
-const JENIS = { rolling: 'Rolling', perbantuan: 'Perbantuan' };
-const longDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
 const shortDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
 const placeName = (division, workshop) => [division?.name, workshop?.name].filter(Boolean).join(', ');
 
@@ -98,27 +93,6 @@ export async function candidates({ jenis, search }, user) {
   return rows.map((r) => ({ ...r, tanggalMasuk: toDateString(r.tanggalMasuk), tanggalSelesai: toDateString(r.tanggalSelesai) }));
 }
 
-// PIC yang diberi tahu untuk sebuah penempatan: PIC workshop itu dan PIC tingkat divisi.
-const pics = (divisionId, workshopId, db) => db.user.findMany({ where: unitPicsWhere(divisionId, workshopId), select: { name: true, email: true } });
-const hrds = (db) => db.user.findMany({ where: { role: 'hrd', isActive: true, ...(currentCompanyId() ? { companyId: currentCompanyId() } : {}) }, select: { name: true, email: true } });
-async function notify(tx, change, recipients, keterangan) {
-  const tujuan = [change.toDivision.name, change.toWorkshop?.name].filter(Boolean).join(', ');
-  const periode = change.tanggalSelesai ? `${longDate(change.tanggalMulai)} sampai ${longDate(change.tanggalSelesai)}` : `mulai ${longDate(change.tanggalMulai)}`;
-  const sent = new Set();
-  for (const r of recipients) {
-    if (!r?.email || sent.has(r.email)) continue;
-    sent.add(r.email);
-    await notifications.enqueue(tx, {
-      recipient: r.email, template: 'rolling-perbantuan',
-      data: {
-        name: r.name, jenis: JENIS[change.jenis], peserta: change.participant.nama, kode: change.participant.kodePeserta,
-        asal: change.fromDivision.name, tujuan, periode, keterangan, url: `${env.appBaseUrl}/rolling/${change.id}`,
-      },
-      relatedType: 'placement_change', relatedId: change.id,
-    });
-  }
-}
-
 export async function create(body, user) {
   const date = today();
   return prisma.$transaction(async (tx) => {
@@ -173,7 +147,6 @@ export async function create(body, user) {
     });
     const change = toChange(created);
     await audit.log(tx, { entity: 'placement_changes', entityId: change.id, action: 'create', newValue: { jenis: change.jenis, participantId: p.id, toDivisionId, tanggalMulai: change.tanggalMulai }, userId: user.id });
-    await notify(tx, change, await pics(change.divisiTertujuId, change.workshopTertujuId, tx), `Diajukan oleh ${user.name}. Penempatan Anda diminta menyetujui usulan ini.`);
     return change;
   });
 }
@@ -191,17 +164,12 @@ export async function approve(id, user) {
       if (!isStaff(user) && !inUnit(user, change.divisiTertujuId, change.workshopTertujuId)) throw new AppError('Persetujuan langkah ini oleh divisi atau workshop tertuju.', 403, 'FORBIDDEN');
       await tx.placementChange.update({ where: { id }, data: { status: 'disetujui_divisi', divisionApprovedBy: user.id, divisionApprovedAt: new Date() } });
       await audit.log(tx, { entity: 'placement_changes', entityId: id, action: 'approve', oldValue: { status: 'diajukan' }, newValue: { status: 'disetujui_divisi' }, userId: user.id });
-      await notify(tx, change, await hrds(tx), `Disetujui divisi tertuju oleh ${user.name}. Menunggu persetujuan HRD.`);
     } else if (change.status === 'disetujui_divisi') {
       if (!isStaff(user)) throw new AppError('Persetujuan akhir oleh HRD.', 403, 'FORBIDDEN');
       await tx.placementChange.update({ where: { id }, data: { status: 'disetujui', hrdApprovedBy: user.id, hrdApprovedAt: new Date() } });
       await audit.log(tx, { entity: 'placement_changes', entityId: id, action: 'approve', oldValue: { status: 'disetujui_divisi' }, newValue: { status: 'disetujui' }, userId: user.id });
       if (change.jenis === 'rolling' && change.tanggalMulai <= today()) await applyRolling(tx, id);
       if (change.jenis === 'perbantuan') await notePerbantuan(tx, change);
-      const keterangan = change.jenis === 'rolling'
-        ? `Disetujui HRD. Penempatan peserta berubah mulai ${longDate(change.tanggalMulai)}.`
-        : 'Disetujui HRD. Peserta membantu divisi tujuan pada periode di atas; penempatan utamanya tidak berubah.';
-      await notify(tx, change, [change.requester, ...await pics(change.fromDivisionId, change.fromWorkshopId, tx), ...await pics(change.toDivisionId, change.toWorkshopId, tx)], keterangan);
     } else {
       throw new AppError('Usulan ini sudah selesai diproses.', 409, 'INVALID_STATE');
     }
@@ -219,7 +187,6 @@ export async function reject(id, alasan, user) {
     }
     await tx.placementChange.update({ where: { id }, data: { status: 'ditolak', rejectReason: alasan } });
     await audit.log(tx, { entity: 'placement_changes', entityId: id, action: 'reject', oldValue: { status: change.status }, newValue: { status: 'ditolak' }, reason: alasan, userId: user.id });
-    await notify(tx, change, [change.requester], `Ditolak oleh ${user.name}. Alasan: ${alasan}`);
     return toChange(await tx.placementChange.findUnique({ where: { id }, include }));
   });
 }

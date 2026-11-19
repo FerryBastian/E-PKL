@@ -41,7 +41,7 @@ const schoolBody = (ctx, suratFileId, students) => ({
 });
 
 describe('pendaftaran jalur sekolah oleh pemohon', () => {
-  it('banyak siswa, nomor registrasi, bukti ke pemohon, tautan status ke setiap siswa', async () => {
+  it('banyak siswa, nomor registrasi, tanpa bukti ke pemohon, tautan status ke setiap siswa', async () => {
     const ctx = await setup();
     const fileId = await uploadSurat(ctx.pemohon.token);
     const res = await api().post('/api/v1/applications').set(auth(ctx.pemohon.token))
@@ -52,15 +52,8 @@ describe('pendaftaran jalur sekolah oleh pemohon', () => {
       [`REG-${YEAR}-0001-01`, 'pengajuan_masuk'], [`REG-${YEAR}-0001-02`, 'pengajuan_masuk'],
     ]);
 
-    const receipt = await prisma.notificationOutbox.findFirst({ where: { recipient: 'guru@smk.test' } });
-    // "Tercatat", bukan "diterima", supaya tidak terbaca sebagai lolos seleksi; perusahaan disebut di subjek, isi, dan penutup.
-    expect(receipt.subject).toBe(`Pengajuan PKL DTECH REG-${YEAR}-0001 tercatat`);
-    expect(receipt.body).toContain('Pengajuan PKL Anda ke PT DTech Inovasi Indonesia sudah kami terima');
-    // Instansi disapa dengan nama instansinya, bukan nama kontak di formulir.
-    expect(receipt.body.startsWith('Halo SMK Bermou,')).toBe(true);
-    expect(receipt.body.endsWith('Salam,\nHRD PT DTech Inovasi Indonesia')).toBe(true);
-    expect(receipt.payload.html).toContain('>PT DTech Inovasi Indonesia</p>');
-    expect(receipt.body).toContain(`Siti (REG-${YEAR}-0001-02)`);
+    // Instansi tidak lagi menerima bukti pengajuan (sejak 2026-11-18); nomor registrasinya ada di respons dan di akunnya.
+    expect(await prisma.notificationOutbox.count({ where: { recipient: 'guru@smk.test' } })).toBe(0);
     const links = await prisma.notificationOutbox.findMany({ where: { recipient: { in: ['budi@uji.test', 'siti@uji.test'] }, relatedType: 'application_student' } });
     expect(links).toHaveLength(2);
     expect(links.every((l) => l.payload.sensitive && /\/status\/[\w-]+/.test(l.body))).toBe(true);

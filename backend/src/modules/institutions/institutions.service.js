@@ -1,12 +1,9 @@
-import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { runWithCompany } from '../../utils/company-context.js';
 import { requireInstitution } from '../../utils/institution.js';
 import * as audit from '../audit/audit.service.js';
-import * as notifications from '../notifications/notifications.service.js';
 import { hasActiveMou } from '../schools/mou.service.js';
-import * as users from '../users/users.repository.js';
 import * as lookup from './lookup.js';
 
 // Identitas instansi akun pemohon (instruksi bagian 4): setiap akun pemohon harus menautkan diri ke satu sekolah atau
@@ -50,37 +47,8 @@ async function present(user) {
   };
 }
 
-// Rekan di instansi yang sama diberi tahu saat akun baru menautkan diri, karena merekalah yang menyetujui. Bila instansi
-// belum punya akun yang disetujui, HRD yang memutuskan, tetapi HRD baru diberi tahu saat akun itu mengirim pengajuan
-// pertamanya (askHrdApproval), bukan saat baru mendaftar (permintaan pengguna 2026-11-17). Sampai saat itu permintaannya
-// tetap terlihat di detail instansi.
-async function notifyApprovers(tx, school, user, peers) {
-  for (const peer of peers) {
-    await notifications.enqueue(tx, {
-      recipient: peer.email, template: 'akun-instansi-minta-gabung',
-      data: { pemohon: user.name, instansi: school.name, name: school.name, url: `${env.appBaseUrl}/identitas-instansi` },
-      relatedType: 'school', relatedId: school.id,
-    });
-  }
-}
-
-// Dipanggil di transaksi pengajuan (dengan perusahaan pengajuan aktif) dari akun yang belum disetujui. Hanya bila instansi
-// belum punya akun yang disetujui, dan sekali per akun per perusahaan: pengajuan berikutnya tidak mengirim lagi.
-export async function askHrdApproval(tx, { school, user, noRegistrasi }) {
-  if ((await verifiedPeers(school.id, user.id, tx)).length) return;
-  const sent = await tx.notificationOutbox.findFirst({
-    where: { relatedType: 'user', relatedId: user.id, payload: { path: ['template'], equals: 'akun-instansi-perlu-persetujuan' } }, select: { id: true },
-  });
-  if (sent) return;
-  for (const hrd of await users.findActiveByRole('hrd', tx)) {
-    await notifications.enqueue(tx, {
-      recipient: hrd.email, template: 'akun-instansi-perlu-persetujuan',
-      data: { name: hrd.name, pemohon: user.name, instansi: school.name, noRegistrasi, url: `${env.appBaseUrl}/sekolah/${school.id}` },
-      relatedType: 'user', relatedId: user.id,
-    });
-  }
-}
-
+// Permintaan bergabung tidak dikirim lewat pesan (permintaan pengguna 2026-11-18): rekan instansi melihatnya di halaman
+// Identitas instansi, dan HRD di detail instansi.
 export const getMine = (user) => present(user);
 
 // Instansi yang sudah ada dipakai ulang: dicocokkan lewat NPSN atau id kampus, lalu nama (tanpa beda huruf besar kecil).
@@ -97,8 +65,7 @@ async function findExisting(body, tx) {
 }
 
 // Instansi dari isian identitas (hasil pencarian atau manual): dipakai ulang bila sudah ada, dibuat bila belum. HRD tidak
-// diberi tahu di sini; pesan instansi baru dikirim saat pelamar pertamanya dijadwalkan interview (applicants.service,
-// sejak 2026-11-17). Dipakai identitas instansi dan profil mahasiswa (kampusnya). Kampus yang dibuat dari profil
+// dikirimi pesan soal instansi baru (dihapus 2026-11-18); instansinya tampil di daftar Sekolah dan MOU. Dipakai identitas instansi dan profil mahasiswa (kampusnya). Kampus yang dibuat dari profil
 // mahasiswa tidak memakai mahasiswa itu sebagai kontak instansi (`asContact: false`), supaya surat dan pesan untuk
 // kampus tidak terkirim ke mahasiswa.
 export async function resolveSchool(body, user, tx, { asContact = true } = {}) {
@@ -138,7 +105,6 @@ export async function setMine(user, body) {
     await audit.log(tx, {
       entity: 'users', entityId: user.id, action: 'update', oldValue: { schoolId: current.school?.id ?? null }, newValue: { schoolId: school.id, menungguPersetujuan: !verified }, userId: user.id,
     });
-    if (!verified) await notifyApprovers(tx, school, user, peers);
   });
   return present(user);
 }
@@ -160,15 +126,10 @@ export async function decideJoin(schoolId, targetId, approve, actor) {
   await prisma.$transaction(async (tx) => {
     const target = await tx.user.findFirst({ where: { id: targetId, role: 'pemohon', schoolId, schoolVerifiedAt: null } });
     if (!target) throw new AppError('Permintaan bergabung ini tidak ditemukan atau sudah diputuskan.', 404, 'NOT_FOUND');
-    const school = await tx.school.findUnique({ where: { id: schoolId }, select: { name: true } });
     await tx.user.update({
       where: { id: targetId }, data: approve ? { schoolVerifiedAt: new Date(), schoolVerifiedBy: actor.id } : { schoolId: null, schoolVerifiedBy: null },
     });
     await audit.log(tx, { entity: 'users', entityId: targetId, action: approve ? 'setujui_gabung_instansi' : 'tolak_gabung_instansi', newValue: { schoolId }, userId: actor.id });
-    await notifications.enqueue(tx, {
-      recipient: target.email, template: approve ? 'akun-instansi-disetujui' : 'akun-instansi-ditolak',
-      data: { name: target.name, instansi: school.name, url: `${env.appBaseUrl}/identitas-instansi` }, relatedType: 'school', relatedId: schoolId,
-    });
   });
   return listAccounts(schoolId);
 }

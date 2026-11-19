@@ -191,7 +191,7 @@ Aturan:
 - **Siswa SMK/SMA mendaftar sendiri** (permintaan pengguna 2026-11-17; migration `pendaftar_mandiri_siswa`). Memakai jalur mahasiswa di bawah: peran `mahasiswa`, dibedakan oleh `student_profiles.kategori = 'siswa'`. Di halaman Pilih jenis akun ada tiga pilihan: Sekolah atau kampus, Siswa SMK/SMA, Mahasiswa. Profil siswa sengaja ringkas: nama, NISN, sekolah (dicari atau manual, jenis SMK/SMA/sederajat), jurusan, kelas X sampai XIII, nama guru pembimbing, HP siswa, telepon sekolah, dan pernyataan masih siswa aktif; tanpa CV, KTM, atau surat pengantar. Dokumen diminta setelah diterima lewat form data diri seperti siswa lain. Siswa mendaftar ke kuota bersasaran `sekolah` atau `semua` (sasaran `sekolah` kini berarti siswa SMK/SMA, didaftarkan sekolah atau mendaftar sendiri); periodenya mengikuti kuota. Sekolah **tidak** dikabari saat siswa mendaftar, hanya saat diterima: pesan `pendaftar-mandiri-diterima` beserta surat balasan ke telepon sekolah lewat WhatsApp (bila nomor HP) dan ke email kontak sekolah bila tercatat; setelah diterima, pendaftarannya juga tampil di akun sekolah seperti lamaran mahasiswa yang diterima. Istilah untuk siswa tetap PKL (bukan magang). Mahasiswa juga wajib mengisi telepon kampus sejak tanggal yang sama. HRD melihat keduanya di Pendaftaran mandiri.
 - **Jalur mahasiswa melamar sendiri** (keputusan klien 2026-11-11; migration `jalur_mahasiswa`), menggantikan sebagian keputusan 2026-11-02 di bawah. Peran `mahasiswa`; akun Google baru dibuat sebagai `pemohon` lalu memilih jenis akun di halaman Pilih jenis akun (`POST /my/mahasiswa/akun`, hanya selama akun belum menautkan instansi dan belum mengirim pengajuan). Profil di `student_profiles`; kampus dicocokkan atau dibuat seperti identitas instansi, tetapi mahasiswa tidak dijadikan kontak kampus. Lamaran dicatat sebagai pengajuan kampusnya (`applications.source = 'siswa'`, satu siswa, surat pengantar kampus sebagai surat pengajuan) dengan salinan isi profil dan isian lamaran di `student_application_details`. Seleksi, penerimaan (tanpa syarat MOU sejak 2026-11-11, lihat 7.2), data diri, pembekalan, penilaian, dan sertifikat sama dengan jalur instansi. Lamaran mandiri yang masih diseleksi atau ditolak tidak tampil di akun kampus; **diubah 2026-11-11 (permintaan pengguna):** setelah diterima, lamaran itu tampil di Pengajuan PKL semua akun kampusnya dengan tanda Melamar sendiri, beserta surat pengantar kampus, tanpa CV, KTM, transkrip, atau motivasi. Setelah PKL berjalan, mahasiswanya tampil di Monitoring siswa seperti siswa instansi. Menghubungi kampus yang belum ber-MOU dilakukan HRD.
 - **Hanya instansi yang mendaftar** (keputusan klien 2026-11-02; migration `instansi_pemohon`). Jalur siswa mandiri dihapus, siswa tidak lagi dibuatkan akun, dan akun yang dulu dibuat otomatis untuk siswa dinonaktifkan. Kolom `application_students.user_id` dihapus. Siswa hanya memakai halaman publik: tautan cek status dan form data diri lewat email.
-- **Identitas instansi**: akun pemohon tanpa `users.school_id` diarahkan ke halaman Identitas instansi. Instansi dicari lewat backend (`/my/institution/search`): API Indonesia (sekolah dan kampus, `APIINDONESIA_API_KEY`), atau API komunitas api-sekolah-indonesia untuk sekolah bila key kosong; isian manual selalu tersedia. Instansi dicocokkan lewat NPSN, id kampus, lalu nama; bila belum ada dibuat baru (`schools.self_registered = true`). HRD tidak diberi tahu saat instansi atau mahasiswa baru mendaftar; email dan WhatsApp `instansi-baru` dikirim saat pelamar pertama dari instansi itu dijadwalkan interview, hanya bila instansinya belum punya MOU aktif, sekali per instansi per perusahaan (permintaan pengguna 2026-11-17: pesan saat baru mendaftar belum bisa ditindaklanjuti). Aturan yang sama berlaku untuk akun instansi yang menunggu persetujuan HRD: email `akun-instansi-perlu-persetujuan` dikirim saat akun itu mengirim pengajuan pertama, bukan saat menautkan instansi. Beberapa akun boleh menautkan ke instansi yang sama. Instansi terkunci setelah akun mengirim pengajuan.
+- **Identitas instansi**: akun pemohon tanpa `users.school_id` diarahkan ke halaman Identitas instansi. Instansi dicari lewat backend (`/my/institution/search`): API Indonesia (sekolah dan kampus, `APIINDONESIA_API_KEY`), atau API komunitas api-sekolah-indonesia untuk sekolah bila key kosong; isian manual selalu tersedia. Instansi dicocokkan lewat NPSN, id kampus, lalu nama; bila belum ada dibuat baru (`schools.self_registered = true`). HRD tidak dikirimi pesan tentang instansi baru maupun akun instansi yang menunggu persetujuan; keduanya tampil di Sekolah dan MOU (pesan `instansi-baru` dan `akun-instansi-perlu-persetujuan` dihapus atas permintaan pengguna 2026-11-18). Permintaan bergabung juga tidak dikirim ke rekan satu instansi, dan hasil persetujuannya tidak dikirim ke pemohon; semuanya terlihat di halaman Identitas instansi. Beberapa akun boleh menautkan ke instansi yang sama. Instansi terkunci setelah akun mengirim pengajuan.
 - Kata sandi **tidak pernah** ditampilkan di layar atau dikirim lewat email. Akun yang dibuat admin menerima tautan "Buat kata sandi" sekali pakai (`reset_password`); membuat kata sandi sekaligus memverifikasi email dan langsung membuka sesi. Tautan yang kedaluwarsa diganti lewat "Lupa kata sandi?".
 - Akun pemohon tidak bisa dibuat atau diubah perannya oleh admin; admin hanya bisa melihat, memfilter, dan menonaktifkannya. Admin hanya membuat akun staf (`admin`, `hrd`, `divisi`).
 - Login internal (admin, hrd, divisi) memakai akun sendiri dulu **[ASUMSI]**. Lapisan auth dibuat terpisah supaya bisa diganti SSO DBIS nanti.
@@ -228,11 +228,12 @@ Gunakan `id` (`Int @default(autoincrement())`), `created_at`, `updated_at`, dan 
 Status `aktif` dianggap valid hanya jika hari ini berada di antara `tanggal_mulai` dan `tanggal_berakhir`. Cek berdasarkan tanggal, bukan hanya kolom status.
 
 **MOU diunggah instansi (keputusan pengguna 2026-11-02, mengubah langkah "HRD → Upload MOU" di dokumen workflow bagian 12).** Alurnya: instansi unggah → HRD periksa → validasi atau tolak.
-- Unggah: akun instansi mengunggah MOU yang sudah ditandatangani beserta nomor dan masa berlakunya (semuanya wajib) dari halaman Identitas instansi. MOU tersimpan sebagai `draft` dengan `from_institution = true`, dan semua HRD aktif menerima email `mou-diunggah`.
+- Unggah: akun instansi mengunggah MOU yang sudah ditandatangani beserta nomor dan masa berlakunya (semuanya wajib) dari halaman Identitas instansi. MOU tersimpan sebagai `draft` dengan `from_institution = true`, dan tampil di detail instansi untuk diperiksa HRD (email `mou-diunggah` dihapus 2026-11-18).
 - Batas: hanya satu unggahan instansi yang boleh menunggu dalam satu waktu.
 - Pemeriksaan HRD: mencocokkan dokumen dengan isian, boleh membetulkan data draft, lalu:
-  - **memvalidasi**: aturan lama berlaku, dan pengunggah menerima email `mou-divalidasi`;
-  - **menolak** dengan alasan wajib: status `ditolak`, alasan di `review_note`, dan pengunggah menerima email `mou-ditolak`.
+  - **memvalidasi**: aturan lama berlaku;
+  - **menolak** dengan alasan wajib: status `ditolak`, alasan di `review_note`.
+  - Hasilnya tampil di halaman Identitas instansi; email `mou-divalidasi` dan `mou-ditolak` dihapus 2026-11-18.
 - Setelah ditolak, instansi bisa mengunggah ulang sebagai MOU baru; MOU yang ditolak tetap tercatat sebagai riwayat.
 - HRD tetap bisa mengunggah MOU sendiri seperti sebelumnya, misalnya MOU final dari Proposal MOU.
 - File MOU boleh diunduh semua akun instansi pemiliknya.
@@ -321,7 +322,7 @@ Tabel A di dokumen workflow memakai "Menunggu Review". Itu disamakan dengan **Di
 | `perlu_revisi` | `diajukan` | divisi | - |
 | `disetujui` | `dibuka` | hrd | Batas pendaftaran diisi |
 | `dibuka` | `terpenuhi` | sistem | Jumlah peserta diterima sama dengan `jumlah` |
-| `dibuka` | `terpenuhi` | hrd | Tutup pendaftaran sebelum penuh (2026-11-11, alur umum tahap 3). Alasan wajib, disimpan di `closed_by`, `closed_at`, `close_reason`; PIC Divisi diberi tahu |
+| `dibuka` | `terpenuhi` | hrd | Tutup pendaftaran sebelum penuh (2026-11-11, alur umum tahap 3). Alasan wajib, disimpan di `closed_by`, `closed_at`, `close_reason`; alasannya tampil di detail kebutuhan (tanpa pesan sejak 2026-11-18) |
 
 "Periode ditutup" (batas pendaftaran lewat) dihitung dari tanggal, bukan status baru. Pendaftaran ditolak jika status bukan `dibuka` atau batas sudah lewat.
 
@@ -383,7 +384,7 @@ Status yang dilihat pemohon: jika belum `diterima`, tampilkan status pengajuan. 
 - Email wajib valid. Email akun instansi terverifikasi lewat Google atau tautan kata sandi. Untuk siswa, email dianggap terverifikasi ketika tautan data diri dibuka dan form dikirim (`email_verified_at`) **[ASUMSI]**.
 - Satu siswa (kombinasi NISN/NIM + email) tidak boleh punya dua pengajuan aktif pada kuota yang sama.
 - Siswa yang PKL-nya diakhiri `dikembalikan` karena pelanggaran atau dikeluarkan tidak bisa didaftarkan atau melamar lagi, di perusahaan mana pun; instansinya tetap boleh mendaftarkan siswa lain dan akun mahasiswanya tetap aktif untuk melihat riwayat (permintaan pengguna 2026-11-13). Dikembalikan karena ditarik instansi tidak mengunci. Siswa dikenali dari akun mahasiswanya, NISN/NIM di instansi yang sama, atau email (tanpa membedakan huruf besar); jenisnya dibaca dari audit log status. Pengajuan instansi ditolak per baris siswa (400, field `students.N.nisnNim`), lamaran mahasiswa ditolak 409 `PARTICIPATION_RETURNED`, dan pengajuan yang masuk sebelum siswanya dikembalikan tidak bisa diterima HRD (409 `PARTICIPATION_RETURNED`). Peserta impor tanpa NISN/NIM dan email tidak bisa dikenali.
-- Setelah pengajuan dibuat: buat nomor registrasi dan kirim bukti penerimaan ke email.
+- Setelah pengajuan dibuat: buat nomor registrasi. Bukti penerimaan ke email hanya untuk pendaftar mandiri; pengajuan instansi tidak lagi menerimanya (permintaan pengguna 2026-11-18).
 
 ### 7.4 Rekening
 
@@ -452,7 +453,7 @@ Kirim ke PIC Divisi lewat email dan DBIS (via outbox), digabung per PIC dalam sa
 
 Keputusan pengguna 2026-11-09 (review klien butir 6 dan 12), menggantikan keputusan 2026-11-02 bahwa laporan pelanggaran lewat DBIS.
 
-1. **Laporan.** Divisi melaporkan pelanggaran peserta Aktif di divisinya; HRD juga boleh mencatat sendiri. Isi: kategori (absensi, kedisiplinan, sikap dan etika, K3, lainnya), tanggal kejadian (tidak setelah hari ini), dan kronologi. Status `dilaporkan`; HRD diberi tahu lewat email.
+1. **Laporan.** Divisi melaporkan pelanggaran peserta Aktif di divisinya; HRD juga boleh mencatat sendiri. Isi: kategori (absensi, kedisiplinan, sikap dan etika, K3, lainnya), tanggal kejadian (tidak setelah hari ini), dan kronologi. Status `dilaporkan`; laporan tampil di daftar Nurturing HRD (email ke HRD dihapus 2026-11-18).
 2. **Panggilan.** HRD menjadwalkan tanggal, jam, tempat, dan kontak HRD. Status `dijadwalkan`; siswa menerima panggilan lewat email dan WhatsApp. Mengubah jadwal mengirim panggilan baru.
 3. **Hasil.** Setelah nurturing, HRD mencatat hasil (Pembinaan, SP 1, SP 2, SP 3, atau Dikembalikan) dan catatan untuk instansi. Status `selesai`. Surat peringatan tetap diajukan di DBIS; E-PKL hanya mencatat tingkatnya. Hasil Dikembalikan langsung mengakhiri PKL (permintaan pengguna 2026-11-12, menggantikan langkah Akhiri PKL terpisah): status peserta menjadi `dikembalikan` dan draft surat `pengembalian_pelanggaran` dibuat. Kalimat suratnya menyebut kategori laporan ("mengenai pelanggaran kedisiplinan yang dilakukan oleh siswa"; kategori Lainnya tanpa kata tambahan), dan catatan HRD menjadi alasan di audit log. Tabel surat tetap NAMA dan DIVISI seperti template klien, jadi tidak ada isian pelanggaran tambahan (keputusan pengguna 2026-11-12). Peserta yang sudah berhenti lebih dulu tidak diubah. Hasil Dikembalikan yang tercatat sebelum perubahan ini dan pesertanya masih berjalan diakhiri saat server menyala, dengan cara yang sama. Akhiri PKL manual dengan jenis Dikembalikan karena pelanggaran atau Dikeluarkan juga meminta **Jenis pelanggaran** (kategori yang sama); surat pemberhentian hanya mencetak paragraf catatan absensi bila jenisnya Absensi.
 4. **Batal.** HRD bisa membatalkan laporan yang belum selesai dengan alasan; bila sudah dijadwalkan, siswa diberi tahu.
@@ -526,7 +527,6 @@ Semua pengiriman lewat tabel `notification_outbox`, bukan dikirim langsung di da
 - Pesan `ditahan` **tidak pernah dikirim otomatis**, juga setelah saklar dimatikan, supaya pesan yang menumpuk selama pengembangan tidak terkirim sekaligus. Yang perlu dikirim dipilih lewat Kirim ulang di Pesan keluar setelah pengiriman dinyalakan.
 - Kirim ulang, email uji coba, dan WhatsApp uji coba ditolak (409 `MESSAGING_PAUSED`).
 - Profil admin dan HRD membawa `pengirimanDimatikan`, dan aplikasi menampilkan pemberitahuan `warn` di atas setiap halaman. Status surat di halaman Surat menyebut email yang ditahan ("Ditahan, belum dikirim ke …").
-- Pemeriksaan "sudah pernah diberi tahu" (mis. email instansi baru sekali per instansi) menghitung pesan yang ditahan sebagai sudah tercatat.
 - Test selalu berjalan dengan saklar mati (`vitest.config.js`), kecuali test saklar sendiri.
 
 **WhatsApp** mendampingi email lewat `enqueue`, jadi pemanggil notifikasi tidak perlu tahu channel ini:
@@ -541,33 +541,45 @@ Semua pengiriman lewat tabel `notification_outbox`, bukan dikirim langsung di da
 Template email disimpan sebagai file/tabel template terpisah, bukan string di dalam kode.
 
 Aturan isi pesan (pemeriksaan menyeluruh 2026-11-11, dijaga `tests/notification-templates.test.js`):
-- Pesan menyebut perusahaan pengirimnya (DTECH atau BMI), diambil dari konteks perusahaan aktif. Kepala email memakai nama perusahaan; pesan ke siswa, mahasiswa, dan instansi ditutup "Salam, HRD <nama perusahaan>". Pesan untuk staf (HRD, Divisi, admin) dan pesan akun tidak memakai penutup itu. HRD selalu milik satu perusahaan, jadi pesan tanpa perusahaan aktif (mis. akun instansi menyetujui atau menolak rekan satu instansinya, atau permintaan bergabung ke akun instansi) tidak diberi penutup HRD dan tidak pernah ditandatangani "HRD DIIP"; kepala emailnya memakai nama aplikasi, DIIP.
-- Sapaan memakai nama yang dipakai untuk mendaftar (permintaan pengguna 2026-11-17): pesan ke instansi (bukti pengajuan, surat balasan, hasil seleksi instansi, surat, hasil pemeriksaan MOU, permintaan bergabung ke rekan) menyapa nama instansinya, bukan nama kontak di formulir atau nama akun; siswa dan mahasiswa disapa dengan nama di pengajuan atau profilnya; staf dengan nama akunnya. Akun yang disetujui atau ditolak bergabung tetap disapa nama akunnya, karena pesannya tentang orang itu.
+- Pesan menyebut perusahaan pengirimnya (DTECH atau BMI), diambil dari konteks perusahaan aktif. Kepala email memakai nama perusahaan; pesan ke siswa, mahasiswa, dan instansi ditutup "Salam, HRD <nama perusahaan>". Pesan untuk staf (HRD, Divisi, admin) dan pesan akun tidak memakai penutup itu. HRD selalu milik satu perusahaan, jadi pesan tanpa perusahaan aktif (mis. lupa kata sandi) tidak diberi penutup HRD dan tidak pernah ditandatangani "HRD DIIP"; kepala emailnya memakai nama aplikasi, DIIP.
+- Sapaan memakai nama yang dipakai untuk mendaftar (permintaan pengguna 2026-11-17): pesan ke instansi (surat balasan, hasil seleksi instansi, surat) menyapa nama instansinya, bukan nama kontak di formulir atau nama akun; siswa dan mahasiswa disapa dengan nama di pengajuan atau profilnya; staf dengan nama akunnya.
 - Isi pesan tidak mencantumkan alamat email siapa pun. Orang lain disebut dengan namanya (mis. "Bu Guru dari SMK X mengunggah MOU"); email lengkapnya ada di aplikasi.
 - Isian opsional yang kosong tidak meninggalkan baris kosong; WhatsApp memakai teks yang sama tanpa ajakan membalas email.
 - Bukti pengajuan berbunyi "tercatat" atau "terkirim", bukan "diterima", supaya tidak terbaca lolos seleksi.
 - Hasil seleksi ditolak dikirim terpisah: siswa yang didaftarkan instansi diarahkan ke sekolah atau kampusnya, mahasiswa yang melamar sendiri ke Cari lowongan, dan instansi pengaju mendapat pesannya sendiri dengan nama siswa. Lamaran mahasiswa menyebut "magang", lainnya "PKL".
-- Surat menyebut jenis suratnya sekali ("surat balasan PKL") dan nama pesertanya bila surat itu tentang satu peserta. Tautan data diri menyebut dokumen wajib dan opsional sesuai pengaturan dokumen peserta dan jenis instansinya. Permintaan perpanjangan ke Divisi menyebut tanggal selesai semula dan yang diusulkan.
+- Surat menyebut jenis suratnya sekali ("surat balasan PKL") dan nama pesertanya bila surat itu tentang satu peserta. Tautan data diri menyebut dokumen wajib dan opsional sesuai pengaturan dokumen peserta dan jenis instansinya.
 
 Peristiwa yang wajib mengirim notifikasi:
 
 | Peristiwa | Penerima | Channel |
 |---|---|---|
-| Bukti penerimaan pengajuan | Pemohon | Email |
-| Instansi baru mendaftar lewat form identitas | HRD | Email |
+| Bukti lamaran pendaftar mandiri | Siswa atau mahasiswa | Email |
 | Undangan interview (tanggal, link Zoom) | Siswa | Email |
 | Diterima / ditolak + surat balasan | Pemohon dan siswa | Email |
 | Tautan form data diri | Siswa | Email |
 | Undangan pembekalan | Siswa | Email |
 | Perubahan jadwal dan pembatalan pembekalan | Siswa yang sudah diundang | Email |
-| Laporan nurturing baru | HRD | Email |
 | Panggilan nurturing (juga saat jadwal diubah) dan pembatalannya | Siswa | Email |
-| Status kuota (revisi/disetujui/ditolak) | PIC Divisi | Email dan DBIS |
 | Pengingat kebutuhan rutin H-30 | PIC Divisi | Email dan DBIS |
 | MOU hampir habis | HRD | Email |
-| MOU diunggah instansi | HRD | Email |
-| MOU divalidasi atau ditolak (dengan alasan) | Akun instansi yang mengunggah | Email |
-| Persetujuan perpanjangan | Divisi dan HRD | Email dan DBIS |
+| Surat perpanjangan setelah disetujui | Peserta dan instansi | Email |
+
+**Pesan yang dihapus (permintaan pengguna 2026-11-18, mengubah tabel di atas dan sebagian alur di dokumen workflow).** Pesan berikut tidak lagi dikirim lewat email, WhatsApp, maupun DBIS. Informasinya tetap terlihat di aplikasi, jadi penerima perlu membuka halaman terkait:
+
+| Pesan yang dihapus | Penerima semula | Tempat melihatnya di aplikasi |
+|---|---|---|
+| Status kebutuhan PKL: disetujui, perlu revisi, ditolak, dibuka, ditutup (`status-kebutuhan`) | PIC Divisi | Detail kebutuhan |
+| Bukti pengajuan dari instansi (`bukti-pendaftaran`); bukti lamaran pendaftar mandiri tetap dikirim | Kontak instansi | Pengajuan PKL di akun instansi |
+| Permintaan bergabung ke akun instansi (`akun-instansi-minta-gabung`) | Rekan akun instansi | Identitas instansi |
+| Akun instansi menunggu persetujuan HRD (`akun-instansi-perlu-persetujuan`) | HRD | Detail instansi |
+| Hasil persetujuan akun instansi (`akun-instansi-disetujui`, `akun-instansi-ditolak`) | Akun yang meminta | Identitas instansi |
+| Interview pertama dari instansi tanpa MOU (`instansi-baru`) | HRD | Sekolah dan MOU |
+| Laporan nurturing baru (`laporan-nurturing`) | HRD | Nurturing |
+| Rolling dan perbantuan: diajukan, disetujui divisi, disetujui HRD, ditolak (`rolling-perbantuan`) | PIC divisi, HRD, pengusul | Rolling dan perbantuan |
+| Perpanjangan menunggu persetujuan Divisi (`perpanjangan-menunggu`) | PIC Divisi | Perpanjangan |
+| Nilai dikembalikan untuk diperbaiki (`nilai-perlu-perbaikan`) | PIC Divisi | Penilaian |
+| MOU diunggah instansi (`mou-diunggah`) | HRD | Detail instansi |
+| Hasil pemeriksaan MOU (`mou-divalidasi`, `mou-ditolak`) | Akun instansi pengunggah | Identitas instansi |
 
 ---
 
@@ -604,7 +616,7 @@ Kerjakan berurutan. Setiap fase dianggap selesai jika kriteria "Selesai bila" te
 
 ### Fase 2: Kebutuhan Divisi, Review HRD, dan Kuota
 
-**Backend:** endpoint `placement_requests` dengan state machine 6.1, nomor pengajuan, review HRD (setuju/revisi/tolak), publikasi (`dibuka`), auto `terpenuhi`. Scoping: Divisi hanya melihat miliknya. Endpoint publik daftar kuota (hanya field aman). Notifikasi status ke PIC.
+**Backend:** endpoint `placement_requests` dengan state machine 6.1, nomor pengajuan, review HRD (setuju/revisi/tolak), publikasi (`dibuka`), auto `terpenuhi`. Scoping: Divisi hanya melihat miliknya. Endpoint publik daftar kuota (hanya field aman). Notifikasi status ke PIC (dihapus 2026-11-18; status dan catatan HRD tampil di detail kebutuhan).
 
 **Frontend:** formulir kebutuhan (Divisi), daftar dan detail pengajuan, layar review HRD, halaman publikasi, portal publik daftar kuota.
 
@@ -612,7 +624,7 @@ Kerjakan berurutan. Setiap fase dianggap selesai jika kriteria "Selesai bila" te
 
 ### Fase 3: Pendaftaran PKL
 
-**Backend:** registrasi dan verifikasi akun sekolah. `POST /applications` untuk sekolah (banyak siswa dalam satu pengajuan) dan siswa mandiri. Validasi 7.2 dan 7.3, nomor registrasi, bukti penerimaan via email. Endpoint cek status lewat token/akun.
+**Backend:** registrasi dan verifikasi akun sekolah. `POST /applications` untuk sekolah (banyak siswa dalam satu pengajuan) dan siswa mandiri. Validasi 7.2 dan 7.3, nomor registrasi, bukti penerimaan via email (sejak 2026-11-18 hanya untuk pendaftar mandiri). Endpoint cek status lewat token/akun.
 
 **Frontend:** portal pendaftaran sekolah (pilih kuota, tabel input siswa, unggah surat), jalur siswa mandiri, halaman cek status, daftar pengajuan milik sekolah.
 

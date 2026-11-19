@@ -263,20 +263,13 @@ export async function submit(participantId, body, user) {
   }).then(() => get(participantId, user));
 }
 
-// HRD mengembalikan nilai ke Divisi dengan alasan; semua PIC divisi peserta diberi tahu.
+// HRD mengembalikan nilai ke Divisi dengan alasan; alasannya tampil di halaman penilaian, tanpa pesan (sejak 2026-11-18).
 export async function returnForFix(participantId, alasan, user) {
   const item = await getScoped(participantId, user);
   if (item.statusPenilaian !== 'menunggu_verifikasi') throw new AppError('Hanya nilai yang menunggu verifikasi yang bisa dikembalikan.', 409, 'INVALID_STATE');
   await prisma.$transaction(async (tx) => {
     await tx.participantEvaluation.update({ where: { participantId }, data: { status: 'perlu_perbaikan', reviewNote: alasan } });
     await audit.log(tx, { entity: 'participants', entityId: participantId, action: 'penilaian_dikembalikan', reason: alasan, userId: user.id });
-    for (const pic of await pics(item.divisionId, item.workshop?.id ?? null, tx)) {
-      await notifications.enqueue(tx, {
-        recipient: pic.email, template: 'nilai-perlu-perbaikan',
-        data: { name: pic.name, peserta: item.nama, kode: item.kodePeserta, alasan, url: `${env.appBaseUrl}/penilaian/${participantId}` },
-        relatedType: 'participant', relatedId: participantId,
-      });
-    }
   });
   return get(participantId, user);
 }

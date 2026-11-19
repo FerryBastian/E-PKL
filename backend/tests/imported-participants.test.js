@@ -88,14 +88,13 @@ describe('peserta hasil impor spreadsheet', () => {
     expect((await prisma.participant.findUnique({ where: { id: p.id } })).tanggalSelesai.toISOString().slice(0, 10)).toBe(addDays(T, 40));
   });
 
-  it('HRD mengajukan perpanjangan: Divisi diberi tahu walau tanpa kuota; sekolah tanpa email menahan surat, bukan persetujuan', async () => {
+  it('HRD mengajukan perpanjangan untuk peserta tanpa kuota, tanpa pesan ke Divisi; sekolah tanpa email menahan surat, bukan persetujuan', async () => {
     const ctx = await setup();
     const p = await ctx.imported({ kodePeserta: 'PKL-2099-0006', tanggalMasuk: d(addDays(T, -30)), tanggalSelesai: d(addDays(T, 10)), status: 'aktif' });
     const created = await api().post('/api/v1/extension-requests').set(auth(ctx.hrd.token)).send({ participantId: p.id, alasan: 'Sekolah meminta tambahan waktu.', tanggalSelesaiBaru: addDays(T, 40) });
     expect(created.status).toBe(201);
     // Peserta impor tidak punya PIC kuota: akun Divisi di divisinya yang diberi tahu.
-    const mail = await prisma.notificationOutbox.findFirst({ where: { recipient: ctx.divisi.user.email, subject: { startsWith: 'Perpanjangan PKL menunggu persetujuan' } } });
-    expect(mail).toBeTruthy();
+    expect(await prisma.notificationOutbox.count({ where: { subject: { startsWith: 'Perpanjangan PKL menunggu persetujuan' } } })).toBe(0);
 
     const id = created.body.data.id;
     expect((await api().post(`/api/v1/extension-requests/${id}/approve`).set(auth(ctx.divisi.token))).status).toBe(200);

@@ -282,8 +282,8 @@ async function submit() {
         title="Menunggu persetujuan"
       >
         {{ page.penyetuju === 'hrd'
-          ? `${page.school.name} sudah punya data di DIIP, jadi HRD memeriksa dulu bahwa akun ini milik perwakilan instansi. HRD diberi tahu saat Anda mengirim pengajuan pertama.`
-          : `Akun Anda menunggu persetujuan rekan yang sudah memakai akun ${page.school.name}. Mereka sudah diberi tahu lewat email.` }}
+          ? `${page.school.name} sudah punya data di DIIP, jadi HRD memeriksa dulu bahwa akun ini milik perwakilan instansi.`
+          : `Akun Anda menunggu persetujuan rekan yang sudah memakai akun ${page.school.name}. Minta mereka menyetujuinya di halaman Identitas instansi.` }}
         Sambil menunggu, Anda bisa mendaftarkan siswa dan melihat pengajuan kiriman Anda sendiri. Pengajuan rekan, Monitoring siswa, MOU, dan Chat HRD terbuka setelah disetujui.
       </InlineAlert>
       <!-- Status, unggah, dan riwayat MOU instansi per perusahaan, lalu akun instansi; tampil setelah instansi tersimpan

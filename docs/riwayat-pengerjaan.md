@@ -30,6 +30,33 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-18: Empat belas jenis pesan otomatis dihapus
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: setelah melihat daftar semua pesan otomatis per alur, pengguna memilih pesan yang tidak perlu dikirim (nomor 3, 4, 5, 6, 9, 10, 11, 13, 26, 29–33, 35, 37, 38 dari daftar itu). Pengguna memilih menghapusnya dari kode, termasuk notifikasi DBIS, dan tetap menghapus pesan yang sebelumnya tercatat wajib di instruksi bagian 9 (status kebutuhan ke PIC, bukti pengajuan, instansi baru, laporan nurturing, perpanjangan ke Divisi, MOU diunggah, hasil pemeriksaan MOU). Informasinya tetap terlihat di aplikasi.
+
+**Perubahan:**
+
+- `backend/src/modules/requests/requests.service.js`: review, buka, dan tutup kebutuhan tidak lagi mengirim `status-kebutuhan` (email, WhatsApp, DBIS) ke PIC divisi.
+- `backend/src/modules/applications/applications.service.js`: pengajuan instansi tidak lagi mengirim `bukti-pendaftaran`; `bukti-lamaran` pendaftar mandiri dan tautan cek status siswa tetap. Pemanggilan `askHrdApproval` dihapus.
+- `backend/src/modules/institutions/institutions.service.js`: pesan `akun-instansi-minta-gabung`, `akun-instansi-perlu-persetujuan`, `akun-instansi-disetujui`, dan `akun-instansi-ditolak` dihapus beserta fungsi `notifyApprovers` dan `askHrdApproval`.
+- `backend/src/modules/applications/applicants.service.js`: pesan `instansi-baru` ke HRD saat interview pertama dihapus (`notifyNewInstitution`).
+- `backend/src/modules/nurturings/nurturings.service.js`: pesan `laporan-nurturing` ke HRD dihapus.
+- `backend/src/modules/placement-changes/placement-changes.service.js`: semua pesan `rolling-perbantuan` (diajukan, disetujui divisi, disetujui HRD, ditolak) dihapus.
+- `backend/src/modules/participants/extensions.service.js`: pesan `perpanjangan-menunggu` ke Divisi dihapus; surat perpanjangan setelah disetujui tetap dikirim.
+- `backend/src/modules/evaluations/evaluations.service.js`: pesan `nilai-perlu-perbaikan` ke PIC divisi dihapus.
+- `backend/src/modules/schools/mou.service.js`: pesan `mou-diunggah` ke HRD serta `mou-divalidasi` dan `mou-ditolak` ke instansi dihapus.
+- `backend/src/modules/notifications/templates/`: 14 berkas templat di atas dihapus; `notifications.templates.js` daftar templat staf disesuaikan; komentar `prisma/seed-demo.js` disesuaikan.
+- `frontend/src/components/InstitutionMouSection.vue`, `SchoolApplicationDialog.vue`, `views/admin/SchoolDetailView.vue`, `views/kebutuhan/RequestDetailView.vue`, `views/instansi/InstitutionView.vue`, `views/penilaian/EvaluationDetailView.vue`, `views/rolling/PlacementChangeDetailView.vue`, `views/public/PublicHomeView.vue`: teks yang menjanjikan email atau "diberi tahu" diganti dengan tempat informasinya tampil di aplikasi.
+- `backend/tests/` (applications, companies, evaluations, imported-participants, institutions, monitoring, mou-institution, notification-templates, nurturing, orientations, placement-changes, requests, selection, workshop-scope): tes kini memastikan pesan yang dihapus tidak dibuat; tes pemisahan pesan per perusahaan memakai pengingat MOU hampir habis.
+- `docs/instruksi-alur-pengeerjaan.md`: tabel pesan wajib bagian 9 diperbarui dan ditambah tabel "Pesan yang dihapus" beserta tempat melihatnya di aplikasi; bagian Identitas instansi, MOU unggahan instansi, state machine kebutuhan, nurturing, dan aturan isi pesan disesuaikan.
+- `docs/api.md`, `docs/keamanan.md`: keterangan endpoint yang dulu mengirim pesan disesuaikan.
+
+**Verifikasi:** `npx vitest run` backend: 489 lulus, 0 gagal; frontend: 572 lulus, 0 gagal. `npx eslint` backend dan frontend bersih. `npm run docs:openapi` tidak mengubah `docs/openapi.json`.
+
+**Catatan:** Pesan yang dihapus tidak punya pengganti di aplikasi berupa antrean khusus: HRD perlu membuka detail instansi untuk melihat akun instansi yang menunggu persetujuan, dan rekan instansi perlu membuka Identitas instansi untuk permintaan bergabung. Dokumen `Workflow_Digitalisasi_PKL.docx` masih menyebut alasan revisi/tolak kebutuhan "dikirim kepada pengaju" dan bukti penerimaan pengajuan ke email; keputusan pengguna 2026-11-18 menggantikan bagian itu. Pesan yang masih ada: lihat tabel pesan wajib di instruksi bagian 9.
+
 ## 2026-11-18: Saklar sementara pengiriman email dan WhatsApp (MESSAGING_PAUSED), dinyalakan di server pengembangan
 
 **Ruang lingkup:** backend | frontend | docs | infra

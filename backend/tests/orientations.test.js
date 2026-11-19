@@ -166,7 +166,7 @@ describe('kehadiran dan DBIS mode mock', () => {
     expect(log).toMatchObject({ status: 'sukses', request: { action: 'sendNotification', email: 'pic@uji.test' } });
   });
 
-  it('status kebutuhan ke PIC dikirim lewat email dan DBIS', async () => {
+  it('status kebutuhan tidak dikirim ke PIC lewat saluran mana pun, termasuk DBIS (sejak 2026-11-18)', async () => {
     const division = await prisma.division.create({ data: { name: 'Produksi' } });
     const major = await prisma.major.create({ data: { name: 'Teknik Mesin' } });
     const divisi = await loginAs('divisi', { divisionId: division.id });
@@ -177,7 +177,7 @@ describe('kehadiran dan DBIS mode mock', () => {
     await api().post(`/api/v1/requests/${body.data.id}/submit`).set(auth(divisi.token));
     await api().post(`/api/v1/requests/${body.data.id}/review`).set(auth(hrd.token)).send({ keputusan: 'disetujui' });
     const rows = await prisma.notificationOutbox.findMany({ where: { recipient: divisi.user.email } });
-    expect(rows.map((r) => r.channel).sort()).toEqual(['dbis', 'email']);
+    expect(rows).toEqual([]);
   });
 });
 

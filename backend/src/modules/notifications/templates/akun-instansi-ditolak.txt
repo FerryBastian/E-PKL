@@ -1,8 +1,0 @@
-Subjek: Permintaan bergabung dengan {{instansi}} ditolak
-
-Halo {{name}},
-
-Permintaan Anda untuk bergabung dengan {{instansi}} di DIIP ditolak, jadi akun Anda tidak lagi tertaut ke instansi tersebut. Pengajuan yang sudah Anda kirim tetap bisa Anda lihat.
-
-Bila Anda memang perwakilan {{instansi}}, hubungi rekan di instansi Anda atau HRD, lalu pilih instansi lagi di halaman Identitas instansi:
-{{url}}

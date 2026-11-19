@@ -22,15 +22,13 @@ const body = (fileId, extra = {}) => ({ fileId, nomor: 'MOU/SMK/2026/07', tangga
 const outbox = (subject) => prisma.notificationOutbox.findMany({ where: { subject: { contains: subject } }, orderBy: { id: 'asc' } });
 
 describe('MOU diunggah instansi lalu diperiksa HRD', () => {
-  it('unggahan instansi menunggu validasi, HRD diberi tahu, dan tidak bisa diunggah dobel', async () => {
+  it('unggahan instansi menunggu validasi tanpa pesan ke HRD, dan tidak bisa diunggah dobel', async () => {
     const ctx = await setup();
     const res = await api().post('/api/v1/my/mou').set(auth(ctx.pemohon.token)).send(body(await upload(ctx.pemohon.token)));
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ status: 'draft', fromInstitution: true, schoolId: ctx.school.id, nomor: 'MOU/SMK/2026/07' });
-    const [mail] = await outbox('menunggu validasi');
-    expect(mail).toMatchObject({ recipient: ctx.hrd.user.email });
-    expect(mail.body).toContain('Bu Guru dari SMK Pengunggah mengunggah MOU di DIIP');
-    expect(mail.body).not.toContain('@');
+    // HRD melihatnya di antrean MOU menunggu validasi; tidak ada pesan (sejak 2026-11-18).
+    expect(await outbox('menunggu validasi')).toEqual([]);
 
     const again = await api().post('/api/v1/my/mou').set(auth(ctx.rekan.token)).send(body(await upload(ctx.rekan.token)));
     expect(again.status).toBe(409);
@@ -57,7 +55,7 @@ describe('MOU diunggah instansi lalu diperiksa HRD', () => {
     expect(await prisma.mou.count()).toBe(0);
   });
 
-  it('ditolak dengan alasan, instansi diberi tahu, lalu unggah ulang dan divalidasi', async () => {
+  it('ditolak dengan alasan yang tampil di akun instansi, lalu unggah ulang dan divalidasi', async () => {
     const ctx = await setup();
     const first = (await api().post('/api/v1/my/mou').set(auth(ctx.pemohon.token)).send(body(await upload(ctx.pemohon.token)))).body.data;
 
@@ -65,9 +63,8 @@ describe('MOU diunggah instansi lalu diperiksa HRD', () => {
     const rejected = await api().post(`/api/v1/mou/${first.id}/reject`).set(auth(ctx.hrd.token)).send({ alasan: 'Tanda tangan direktur belum ada.' });
     expect(rejected.status).toBe(200);
     expect(rejected.body.data).toMatchObject({ status: 'ditolak', reviewNote: 'Tanda tangan direktur belum ada.' });
-    const [mail] = await outbox('perlu diunggah ulang');
-    expect(mail.recipient).toBe('guru@smkuji.test');
-    expect(mail.body).toContain('Tanda tangan direktur belum ada.');
+    expect(await outbox('perlu diunggah ulang')).toEqual([]);
+    expect((await api().get('/api/v1/my/mou').set(auth(ctx.pemohon.token))).body.data.items[0]).toMatchObject({ status: 'ditolak', reviewNote: 'Tanda tangan direktur belum ada.' });
     expect((await api().post(`/api/v1/mou/${first.id}/validate`).set(auth(ctx.hrd.token))).status).toBe(409);
     const log = await prisma.auditLog.findFirst({ where: { entity: 'mou', action: 'reject' } });
     expect(log.reason).toBe('Tanda tangan direktur belum ada.');
@@ -75,7 +72,7 @@ describe('MOU diunggah instansi lalu diperiksa HRD', () => {
     const second = (await api().post('/api/v1/my/mou').set(auth(ctx.rekan.token)).send(body(await upload(ctx.rekan.token)))).body.data;
     const valid = await api().post(`/api/v1/mou/${second.id}/validate`).set(auth(ctx.hrd.token));
     expect(valid.body.data.status).toBe('aktif');
-    expect((await outbox('sudah divalidasi'))[0].recipient).toBe('rekan@smkuji.test');
+    expect(await outbox('sudah divalidasi')).toEqual([]);
     expect((await api().get('/api/v1/my/mou').set(auth(ctx.pemohon.token))).body.data).toMatchObject({ mouAktif: true, menunggu: false });
 
     // File MOU bisa diunduh semua akun instansinya, tidak oleh instansi lain.

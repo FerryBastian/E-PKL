@@ -1,4 +1,3 @@
-import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { today } from '../../utils/dates.js';
@@ -7,8 +6,6 @@ import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import { inUnit, unitWhere } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
-import { status as dbisStatus } from '../dbis/dbis.service.js';
-import * as notifications from '../notifications/notifications.service.js';
 import * as references from '../references/references.repository.js';
 import * as repository from './requests.repository.js';
 
@@ -118,31 +115,6 @@ async function resolveMajorNames(tx, names, user) {
 const mergeIds = (...lists) => [...new Set(lists.flat())];
 
 const auditFields = (r) => ({ status: r.status, jumlah: r.jumlah, batasPendaftaran: r.batasPendaftaran, reviewNote: r.reviewNote, closeReason: r.closeReason });
-
-// Email selalu; DBIS bila mode adapter mendukung notifikasi (instruksi bagian 9).
-async function notifyPic(tx, request, keterangan) {
-  for (const channel of ['email', ...(dbisStatus().supportsNotifications ? ['dbis'] : [])]) {
-    await enqueuePic(tx, request, keterangan, channel);
-  }
-}
-
-function enqueuePic(tx, request, keterangan, channel) {
-  return notifications.enqueue(tx, {
-    channel,
-    recipient: request.pic.email,
-    template: 'status-kebutuhan',
-    data: {
-      name: request.pic.name,
-      nomor: request.nomor,
-      divisi: request.division.name,
-      status: LABELS[request.status],
-      keterangan,
-      url: `${env.appBaseUrl}/kebutuhan/${request.id}`,
-    },
-    relatedType: 'placement_request',
-    relatedId: request.id,
-  });
-}
 
 function listWhere(query, user) {
   const where = { ...scope(user) };
@@ -270,12 +242,6 @@ export async function submit(id, user) {
   return withComputed(updated);
 }
 
-const reviewText = {
-  perlu_revisi: (r) => `Catatan HRD: ${r.reviewNote}\n\nPerbaiki pengajuan sesuai catatan, lalu ajukan kembali.`,
-  disetujui: (r) => `Jumlah yang disahkan: ${r.jumlah} peserta. HRD akan membuka program PKL untuk pendaftaran.${r.reviewNote ? `\n\nCatatan HRD: ${r.reviewNote}` : ''}`,
-  ditolak: (r) => `Alasan: ${r.reviewNote}`,
-};
-
 // Review HRD: setujui (boleh menurunkan jumlah menjadi jumlah yang disahkan, tidak melebihi usulan Divisi), minta revisi,
 // atau tolak.
 export async function review(id, { keputusan, catatan, jumlah }, user) {
@@ -296,7 +262,6 @@ export async function review(id, { keputusan, catatan, jumlah }, user) {
     await audit.log(tx, {
       entity: 'placement_requests', entityId: id, action: 'review', oldValue: auditFields(current), newValue: auditFields(after), reason: catatan || null, userId: user.id,
     });
-    await notifyPic(tx, after, reviewText[keputusan](after));
     return after;
   });
   return withComputed(updated);
@@ -313,8 +278,6 @@ export async function publish(id, { batasPendaftaran, persyaratan }, user) {
     if (!count) throw new AppError('Status pengajuan baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
     const after = await repository.findById(id, tx);
     await audit.log(tx, { entity: 'placement_requests', entityId: id, action: 'publish', oldValue: auditFields(current), newValue: auditFields(after), userId: user.id });
-    const batas = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${batasPendaftaran}T00:00:00Z`));
-    await notifyPic(tx, after, `Program PKL dengan kuota ${after.jumlah} peserta sudah tampil di portal dan menerima pendaftaran sampai ${batas}.`);
     return after;
   });
   return withComputed(updated);
@@ -332,8 +295,6 @@ export async function close(id, { alasan }, user) {
     if (!count) throw new AppError('Status pengajuan baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
     const after = await repository.findById(id, tx);
     await audit.log(tx, { entity: 'placement_requests', entityId: id, action: 'close', oldValue: auditFields(current), newValue: auditFields(after), reason: alasan, userId: user.id });
-    const terisi = await tx.participant.count({ where: { requestId: id } });
-    await notifyPic(tx, after, `Pendaftaran ditutup HRD dengan ${terisi} dari ${after.jumlah} peserta diterima.\n\nAlasan: ${alasan}`);
   });
   return get(id, user);
 }
