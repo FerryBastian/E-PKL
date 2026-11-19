@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/config/prisma.js';
 import { addDays, today } from '../src/utils/dates.js';
-import { api, auth, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+import { api, auth, createFile, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 const d = (s) => new Date(`${s}T00:00:00Z`);
@@ -46,7 +46,7 @@ const act = (ctx, id, action, body = {}) => api().post(`/api/v1/nurturings/${id}
 const outbox = (recipient, subject) => prisma.notificationOutbox.findMany({ where: { recipient, subject: { contains: subject }, channel: 'email' } });
 
 describe('nurturing (review klien butir 6)', () => {
-  it('Divisi melaporkan pelanggaran peserta Aktif di divisinya, tanpa pesan ke HRD', async () => {
+  it('Divisi melaporkan pelanggaran peserta Aktif di divisinya; HRD diberi tahu di aplikasi, tanpa email', async () => {
     const ctx = await setup();
     const p = await ctx.participant({ nama: 'Andi' });
     const lain = await ctx.participant({ divisionId: ctx.other.id });
@@ -59,8 +59,11 @@ describe('nurturing (review klien butir 6)', () => {
     const res = await report(ctx, ctx.divisi.token, { ...laporan, participantId: p.id });
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ status: 'dilaporkan', kategori: 'absensi', participant: { nama: 'Andi' }, reporter: { role: 'divisi' } });
-    // HRD melihat laporan di daftar Nurturing; tidak ada pesan (sejak 2026-11-18).
+    // HRD diberi tahu lewat notifikasi aplikasi (2026-11-19); pelapor tidak, dan tidak ada email.
     expect(await prisma.notificationOutbox.count()).toBe(0);
+    const [note] = await inboxOf(ctx.hrd.user.id, 'laporan-nurturing');
+    expect(note).toMatchObject({ judul: 'Laporan nurturing: Andi', tautan: `/nurturing/${res.body.data.id}` });
+    expect(await inboxOf(ctx.divisi.user.id)).toEqual([]);
   });
 
   it('HRD memanggil siswa, mencatat hasil, dan hanya HRD yang bisa menindaklanjuti', async () => {

@@ -6,6 +6,8 @@ import { AppError } from '../../utils/app-error.js';
 import { addDays, daysBetween, today } from '../../utils/dates.js';
 import { pageMeta } from '../../utils/pagination.js';
 import * as audit from '../audit/audit.service.js';
+import * as inbox from '../notifications/inbox.service.js';
+import * as users from '../users/users.repository.js';
 import * as repository from './mou.repository.js';
 import * as schools from './schools.repository.js';
 
@@ -18,6 +20,14 @@ const auditFields = (mou) => ({
 // Aktif berarti status `aktif` DAN hari ini di dalam masa berlaku; status saja tidak cukup (instruksi 5.2).
 export async function hasActiveMou(schoolId, date = today(), db = prisma) {
   return (await repository.countActiveOn(schoolId, date, db)) > 0;
+}
+
+// Unggahan dan hasil pemeriksaan MOU diberitahukan lewat notifikasi aplikasi (2026-11-19, sebelumnya email): unggahan ke
+// HRD, hasilnya ke akun instansi pengunggah.
+const masaBerlaku = (mou) => `${inbox.tanggal(mou.tanggalMulai)} sampai ${inbox.tanggal(mou.tanggalBerakhir)}`;
+function notifyUploader(tx, mou, jenis, judul, isi) {
+  if (!mou.fromInstitution || !mou.creator) return null;
+  return inbox.notify(tx, { recipients: [mou.creator], jenis, judul, isi, tautan: '/identitas-instansi', relatedType: 'mou', relatedId: mou.id });
 }
 
 async function getOr404(id, db) {
@@ -65,6 +75,11 @@ export async function submitByInstitution(user, body) {
     }
     const mou = await repository.create({ ...body, schoolId: user.schoolId, status: 'draft', fromInstitution: true, createdBy: user.id }, tx);
     await audit.log(tx, { entity: 'mou', entityId: mou.id, action: 'create', newValue: { ...auditFields(mou), fromInstitution: true }, userId: user.id });
+    await inbox.notify(tx, {
+      recipients: await users.findActiveByRole('hrd', tx), jenis: 'mou-diunggah', judul: `${mou.school.name} mengunggah MOU`,
+      isi: `${user.name} mengunggah MOU nomor ${mou.nomor}, berlaku ${masaBerlaku(mou)}. Periksa lalu validasi atau tolak.`,
+      tautan: `/sekolah/${mou.schoolId}`, relatedType: 'mou', relatedId: mou.id,
+    });
     return mou;
   }));
 }
@@ -128,6 +143,7 @@ export async function validate(id, actor) {
     const status = current.tanggalBerakhir < today() ? 'kedaluwarsa' : 'aktif';
     const mou = await repository.update(id, { status, validatedBy: actor.id, validatedAt: new Date() }, tx);
     await audit.log(tx, { entity: 'mou', entityId: id, action: 'validate', oldValue: auditFields(current), newValue: auditFields(mou), userId: actor.id });
+    await notifyUploader(tx, mou, 'mou-divalidasi', `MOU ${mou.school.name} divalidasi HRD`, `MOU nomor ${mou.nomor} berlaku ${masaBerlaku(mou)}.`);
     return mou;
   });
 }
@@ -139,6 +155,7 @@ export async function reject(id, alasan, actor) {
     if (current.status !== 'draft') throw new AppError('Hanya MOU berstatus Draft yang bisa ditolak.', 409, 'INVALID_STATE');
     const mou = await repository.update(id, { status: 'ditolak', reviewNote: alasan, validatedBy: actor.id, validatedAt: new Date() }, tx);
     await audit.log(tx, { entity: 'mou', entityId: id, action: 'reject', oldValue: auditFields(current), newValue: auditFields(mou), reason: alasan, userId: actor.id });
+    await notifyUploader(tx, mou, 'mou-ditolak', `MOU ${mou.school.name} ditolak HRD`, `Alasan: ${alasan}. Unggah ulang MOU yang sudah diperbaiki di Identitas instansi.`);
     return mou;
   });
 }

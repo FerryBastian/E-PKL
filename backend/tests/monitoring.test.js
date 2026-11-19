@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/config/prisma.js';
 import { sendRoutineReminders, updateDailyStatuses } from '../src/modules/participants/participant-jobs.js';
 import { addDays, today } from '../src/utils/dates.js';
-import { api, auth, companyId, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+import { api, auth, companyId, createFile, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 const d = (s) => new Date(`${s}T00:00:00Z`);
@@ -130,18 +130,19 @@ describe('pengingat kebutuhan rutin H-14', () => {
     await ctx.participant({ masuk: addDays(T, -60), selesai: addDays(T, 5), nama: 'Belum siap', status: 'data_lengkap' });
 
     expect(await sendRoutineReminders(T)).toEqual({ reminded: 2 });
+    // PIC diingatkan lewat notifikasi aplikasi (2026-11-19); DBIS tetap, email tidak lagi.
     const rows = await prisma.notificationOutbox.findMany({ where: { recipient: 'pic@uji.test' } });
-    expect(rows.map((r) => r.channel).sort()).toEqual(['dbis', 'email']);
-    const email = rows.find((r) => r.channel === 'email');
-    expect(email.subject).toBe('2 peserta PKL di Produksi segera selesai');
-    expect(email.body).toContain('Rutin 5 hari');
-    expect(email.body).toContain('Rutin 30 hari');
-    expect(email.body).not.toMatch(/Rutin 31 hari|Tambahan|Belum siap/);
-    expect(email.body).toContain('/kebutuhan/baru');
+    expect(rows.map((r) => r.channel)).toEqual(['dbis']);
+    const notes = await prisma.inboxNotification.findMany({ where: { userId: ctx.pic.id, jenis: 'pengingat-kebutuhan' } });
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({ judul: '2 peserta di Produksi segera selesai', tautan: '/kebutuhan/baru' });
+    expect(notes[0].isi).toContain('Rutin 5 hari');
+    expect(notes[0].isi).toContain('Rutin 30 hari');
+    expect(notes[0].isi).not.toMatch(/Rutin 31 hari|Tambahan|Belum siap/);
 
     expect(await sendRoutineReminders(T)).toEqual({ reminded: 0 });
     expect(await sendRoutineReminders(addDays(T, 1))).toEqual({ reminded: 1 });
-    expect(await prisma.notificationOutbox.count({ where: { recipient: 'pic@uji.test', channel: 'email' } })).toBe(2);
+    expect(await prisma.inboxNotification.count({ where: { userId: ctx.pic.id, jenis: 'pengingat-kebutuhan' } })).toBe(2);
   });
 
   it('PIC nonaktif dilewati tanpa mengklaim pengingat', async () => {
@@ -181,8 +182,9 @@ describe('perpanjangan', () => {
     const created = await create({ alasan: 'Proyek belum selesai.', tanggalSelesaiBaru: addDays(T, 50) });
     expect(created.body.data.status).toBe('diajukan');
     expect((await create({ alasan: 'lagi', tanggalSelesaiBaru: addDays(T, 60) })).status).toBe(409);
-    // Divisi melihat pengajuan ini di menu Perpanjangan; tidak ada pesan ke PIC (sejak 2026-11-18).
+    // PIC diberi tahu lewat notifikasi aplikasi (2026-11-19), bukan email.
     expect(await prisma.notificationOutbox.count({ where: { recipient: 'pic@uji.test' } })).toBe(0);
+    expect((await inboxOf(ctx.pic.id, 'perpanjangan-menunggu')).map((n) => n.tautan)).toEqual(['/perpanjangan']);
 
     const id = created.body.data.id;
     const approve = (token) => api().post(`/api/v1/extension-requests/${id}/approve`).set(auth(token));

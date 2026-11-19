@@ -2,8 +2,9 @@ import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { addDays, fromDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
-import { inUnit, unitWhere } from '../../utils/unit-scope.js';
+import { inUnit, unitPicsWhere, unitWhere } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
+import * as inbox from '../notifications/inbox.service.js';
 import * as letters from '../letters/letters.service.js';
 import * as extensions from './extensions.repository.js';
 import * as repository from './participants.repository.js';
@@ -29,6 +30,19 @@ export async function list(query, user) {
   return { items, meta: pageMeta(query, total) };
 }
 
+// Pengajuan HRD menunggu persetujuan Divisi, yang diberi tahu lewat notifikasi aplikasi (2026-11-19). Penerimanya PIC
+// kuota peserta; bila tidak ada (peserta hasil impor, atau PIC sudah nonaktif), PIC workshop dan PIC tingkat divisi peserta.
+async function notifyDivisi(tx, participant, extensionId, { alasan, tanggalSelesaiBaru }) {
+  const kuota = await tx.participant.findUnique({ where: { id: participant.id }, select: { request: { select: { pic: { select: { id: true, isActive: true } } } } } });
+  const pic = kuota?.request?.pic;
+  const recipients = pic?.isActive ? [pic] : await tx.user.findMany({ where: unitPicsWhere(participant.divisionId, participant.workshopId), select: { id: true } });
+  await inbox.notify(tx, {
+    recipients, jenis: 'perpanjangan-menunggu', judul: `Perpanjangan ${participant.nama} menunggu persetujuan`,
+    isi: `Selesai PKL diusulkan mundur dari ${inbox.tanggal(participant.tanggalSelesai)} ke ${inbox.tanggal(tanggalSelesaiBaru)}. Alasan: ${alasan}`,
+    tautan: '/perpanjangan', relatedType: 'extension_request', relatedId: extensionId,
+  });
+}
+
 export async function create({ participantId, alasan, tanggalSelesaiBaru }, user) {
   const participant = await repository.findById(participantId);
   if (!participant || (user.role === 'divisi' && !inUnit(user, participant.divisionId, participant.workshopId))) throw new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND');
@@ -46,6 +60,7 @@ export async function create({ participantId, alasan, tanggalSelesaiBaru }, user
       ...(byDivisi ? { divisiApprovedBy: user.id, divisiApprovedAt: new Date() } : {}),
     }, tx);
     await audit.log(tx, { entity: 'extension_requests', entityId: row.id, action: 'create', newValue: { participantId, tanggalSelesaiBaru }, reason: alasan, userId: user.id });
+    if (!byDivisi) await notifyDivisi(tx, participant, row.id, { alasan, tanggalSelesaiBaru });
     return row.id;
   });
   return getScoped(id, user);

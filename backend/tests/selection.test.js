@@ -5,7 +5,7 @@ import { prisma } from '../src/config/prisma.js';
 import { processOutbox } from '../src/modules/notifications/notifications.service.js';
 import { resolveStoredPath } from '../src/modules/files/files.service.js';
 import { addDays, today } from '../src/utils/dates.js';
-import { api, auth, createFile, createMou, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+import { api, auth, createFile, createMou, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 const YEAR = T.slice(0, 4);
@@ -96,7 +96,7 @@ describe('interview', () => {
     expect((await api().patch(`/api/v1/interviews/${current}`).set(auth(ctx.hrd.token)).send({ status: 'tidak_hadir' })).status).toBe(409);
   });
 
-  it('interview dari instansi tanpa MOU aktif tidak mengirim pesan ke HRD (sejak 2026-11-18)', async () => {
+  it('interview pertama dari instansi tanpa MOU aktif diberitahukan sekali ke HRD lewat notifikasi aplikasi, tanpa email', async () => {
     const ctx = await setup({ applicants: 2 });
     const [a, b] = ctx.students.map((s) => s.id);
     await prisma.school.update({ where: { id: ctx.school.id }, data: { selfRegistered: true, contactName: 'Bu Guru', contactEmail: 'guru@smk.test' } });
@@ -104,6 +104,10 @@ describe('interview', () => {
     await schedule(ctx, a);
     await schedule(ctx, b);
     expect(await prisma.notificationOutbox.count({ where: { recipient: ctx.hrd.user.email } })).toBe(0);
+    const notes = await inboxOf(ctx.hrd.user.id, 'instansi-baru');
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({ judul: `Instansi baru tanpa MOU: ${ctx.school.name}`, tautan: `/sekolah/${ctx.school.id}` });
+    expect(notes[0].isi).toContain('lewat akun Bu Guru');
   });
 });
 

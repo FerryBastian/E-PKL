@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue';
-import { chatMenus, menuGroupsFor } from '../lib/navigation';
+import { useMenuBadges } from '../lib/menu-badges';
+import { menuGroupsFor } from '../lib/navigation';
 import { useAuthStore } from '../stores/auth';
-import { useChatInboxStore } from '../stores/chat-inbox';
 import { useCompanyStore } from '../stores/company';
 import { useSidebarStore } from '../stores/sidebar';
 import BrandLogo from './BrandLogo.vue';
@@ -14,10 +14,9 @@ const props = defineProps({ collapsible: { type: Boolean, default: false } });
 defineEmits(['navigate']);
 const auth = useAuthStore();
 const company = useCompanyStore();
-const inbox = useChatInboxStore();
 const sidebar = useSidebarStore();
+const { badgeOf } = useMenuBadges();
 const groups = computed(() => menuGroupsFor(auth.user?.role, auth.user));
-const unreadOf = (item) => (chatMenus.includes(item.to.name) ? inbox.count : 0);
 const small = computed(() => props.collapsible && sidebar.collapsed);
 const logoAttrs = computed(() => {
   if (!props.collapsible) return {};
@@ -67,7 +66,7 @@ const logoAttrs = computed(() => {
           >
             <SidebarLink
               :item="item"
-              :unread="unreadOf(item)"
+              :badge="badgeOf(item)"
               @click="$emit('navigate')"
             />
           </li>

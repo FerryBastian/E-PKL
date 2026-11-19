@@ -7,12 +7,14 @@ import { toWhatsappNumber } from '../../utils/phone.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import * as audit from '../audit/audit.service.js';
 import * as letters from '../letters/letters.service.js';
+import * as inbox from '../notifications/inbox.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as participants from '../participants/participants.repository.js';
 import { sendDataLink } from '../participants/participants.service.js';
 import * as references from '../references/references.repository.js';
 import { markFulfilled } from '../requests/requests.service.js';
 import { hasActiveMou } from '../schools/mou.service.js';
+import * as users from '../users/users.repository.js';
 import * as repository from './applicants.repository.js';
 
 // State machine instruksi 6.2: status asal → status tujuan yang sah.
@@ -219,6 +221,26 @@ async function scheduleOne(id, { scheduledAt, zoomUrl, catatan }, user, { onlyNe
       relatedId: interview.id,
       createdBy: user.id,
     });
+    await notifyNewInstitution(applicant, scheduledAt, tx);
+  });
+}
+
+// Instansi yang tercatat dari pendaftaran (akun instansi mengisi identitas, atau kampus dari profil mahasiswa) baru
+// diberitahukan ke HRD saat calon pesertanya pertama kali dijadwalkan interview, bukan saat mendaftar (2026-11-17). Hanya
+// bila instansi itu belum punya MOU aktif, dan sekali per instansi per perusahaan. Lewat notifikasi aplikasi sejak 2026-11-19.
+// HRD yang menjadwalkan ikut diberi tahu: yang diingatkan adalah MOU yang belum ada, bukan jadwalnya.
+async function notifyNewInstitution(applicant, scheduledAt, tx) {
+  const school = await tx.school.findUnique({ where: { id: applicant.application.school.id }, select: { id: true, name: true, selfRegistered: true, contactName: true, contactEmail: true } });
+  if (!school.selfRegistered || await hasActiveMou(school.id, undefined, tx)) return;
+  if (await inbox.alreadyNotified(tx, { jenis: 'instansi-baru', relatedType: 'school', relatedId: school.id })) return;
+  const asal = school.contactEmail
+    ? `Instansi ini mendaftar sendiri lewat akun ${school.contactName}.`
+    : 'Instansi ini tercatat dari profil mahasiswa yang melamar sendiri, jadi belum ada kontak dari pihak instansinya.';
+  await inbox.notify(tx, {
+    recipients: await users.findActiveByRole('hrd', tx), jenis: 'instansi-baru',
+    judul: `Instansi baru tanpa MOU: ${school.name}`,
+    isi: `${applicant.nama} dijadwalkan interview ${longDate(scheduledAt)} pukul ${time(scheduledAt)}. ${asal}`,
+    tautan: `/sekolah/${school.id}`, relatedType: 'school', relatedId: school.id,
   });
 }
 

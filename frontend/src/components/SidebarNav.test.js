@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../stores/auth';
 import { useSidebarStore } from '../stores/sidebar';
+import { useTaskCountsStore } from '../stores/task-counts';
 import SidebarNav from './SidebarNav.vue';
 
 vi.mock('vue-router', () => ({ useRoute: () => ({ name: 'beranda', meta: {} }) }));
@@ -38,5 +39,17 @@ describe('SidebarNav', () => {
     useSidebarStore().collapsed = true;
     expect(wrapper.find('button[aria-label="Perkecil menu"]').exists()).toBe(false);
     expect(wrapper.find('[data-rail]').exists()).toBe(false);
+  });
+
+  it('menu dengan tugas tertunda menampilkan angkanya, dan pembaca layar mendengar artinya', async () => {
+    setActivePinia(createPinia());
+    useAuthStore().user = { id: 1, role: 'divisi' };
+    useTaskCountsStore().counts = { kebutuhan: 2, penilaian: 120 };
+    const RouterLink = { props: ['to'], template: '<a :data-to="to.name"><slot /></a>' };
+    const wrapper = mount(SidebarNav, { global: { stubs: { RouterLink, BrandLogo: true } } });
+    const link = (name) => wrapper.find(`a[data-to="${name}"]`);
+    expect(link('kebutuhan').text()).toContain('2 tugas menunggu');
+    expect(link('penilaian').text()).toContain('99+');
+    expect(link('perpanjangan').text()).toBe('Perpanjangan');
   });
 });

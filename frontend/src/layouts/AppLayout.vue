@@ -7,6 +7,7 @@ import AppIcon from '../components/AppIcon';
 import BackButton from '../components/BackButton.vue';
 import ChatAlert from '../components/ChatAlert.vue';
 import MobileTabBar from '../components/MobileTabBar.vue';
+import NotificationBell from '../components/NotificationBell.vue';
 import CompanySwitcher from '../components/CompanySwitcher.vue';
 import InlineAlert from '../components/InlineAlert.vue';
 import RoleSwitcher from '../components/RoleSwitcher.vue';
@@ -14,17 +15,29 @@ import SidebarNav from '../components/SidebarNav.vue';
 import ThemeToggle from '../components/ThemeToggle.vue';
 import UserMenu from '../components/UserMenu.vue';
 import { arrivedFromPage, backOverride, showsBack } from '../lib/back-navigation';
-import { chatMenus, hasMoreMenu, isMenuActive, menuLink, tabsFor } from '../lib/navigation';
+import { badgeText, useMenuBadges } from '../lib/menu-badges';
+import { hasMoreMenu, isMenuActive, menuFor, menuLink, tabsFor } from '../lib/navigation';
 import { useChatNotifications } from '../lib/use-chat-notifications';
+import { usePolling } from '../lib/use-polling';
 import { useAuthStore } from '../stores/auth';
-import { useChatInboxStore } from '../stores/chat-inbox';
 import { useSidebarStore } from '../stores/sidebar';
+import { useTaskCountsStore } from '../stores/task-counts';
 
 const route = useRoute();
 const auth = useAuthStore();
-const inbox = useChatInboxStore();
 const sidebar = useSidebarStore();
+const taskCounts = useTaskCountsStore();
+const { badgeOf, sumOf } = useMenuBadges();
 useChatNotifications();
+// Penanda tugas tertunda di menu (2026-11-19): dimuat ulang seperti lonceng, dan dikosongkan saat akun berganti supaya
+// angka akun sebelumnya tidak tertinggal.
+usePolling(taskCounts.refresh);
+watch(() => auth.user?.id, () => {
+  taskCounts.reset();
+  taskCounts.refresh();
+});
+// Tombol Menu (768–1023px) membuka laci berisi semua menu, jadi angkanya gabungan semua penanda.
+const allBadges = computed(() => sumOf(menuFor(auth.user?.role, auth.user)));
 // `titleFor` menggantikan judul untuk peran tertentu (mis. lowongan untuk mahasiswa bukan bagian Pengajuan PKL instansi).
 const title = computed(() => route.meta.titleFor?.[auth.user?.role] || route.meta.title || 'DIIP');
 const showBack = computed(() => Boolean(backOverride.value) || showsBack(route, auth.user?.role, arrivedFromPage.value));
@@ -45,17 +58,22 @@ watch(() => route.fullPath, closeDrawer);
 // Bilah bawah HP. Halaman di luar empat tujuannya menandai Menu, karena dari situlah halaman itu dibuka.
 const tabs = computed(() => {
   const role = auth.user?.role;
-  const items = tabsFor(role, auth.user).map((tab) => ({
+  const tabMenus = tabsFor(role, auth.user);
+  const items = tabMenus.map((tab) => ({
     key: tab.to.name,
     label: tab.label,
     icon: tab.icon,
     to: menuLink(tab),
     active: isMenuActive(tab, route),
-    badge: chatMenus.includes(tab.to.name) ? inbox.count : 0,
-    badgeLabel: 'chat belum dibaca',
+    badge: badgeOf(tab).count,
+    badgeLabel: badgeOf(tab).label,
   }));
   if (!hasMoreMenu(role, auth.user)) return items;
-  return [...items, { key: 'menu', label: 'Menu', icon: Menu, active: !items.some((item) => item.active), onPress: openDrawer }];
+  // Tab Menu menghitung menu yang tidak punya tab sendiri, supaya tugas di dalam laci tetap terlihat dari bilah bawah.
+  const hidden = sumOf(menuFor(role, auth.user).filter((item) => !tabMenus.some((tab) => tab.to.name === item.to.name)));
+  return [...items, {
+    key: 'menu', label: 'Menu', icon: Menu, active: !items.some((item) => item.active), onPress: openDrawer, badge: hidden.count, badgeLabel: hidden.label,
+  }];
 });
 </script>
 
@@ -104,10 +122,10 @@ const tabs = computed(() => {
           <AppIcon :icon="Menu" />
           <span :class="{ 'max-sm:sr-only': crowded }">Menu</span>
           <span
-            v-if="inbox.count"
+            v-if="allBadges.count"
             class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primer px-1 text-xs font-bold tabular-nums text-di-primer"
           >
-            {{ inbox.count > 99 ? '99+' : inbox.count }}<span class="sr-only"> chat belum dibaca</span>
+            {{ badgeText(allBadges.count) }}<span class="sr-only">{{ ` ${allBadges.label}` }}</span>
           </span>
         </button>
         <BackButton
@@ -117,6 +135,11 @@ const tabs = computed(() => {
         />
         <!-- Bilah atas hanya berisi kontrol yang berfungsi (permintaan klien 2026-11-10); judul halaman ada di kepala isi. -->
         <div class="flex-1" />
+        <!-- Pendaftar mandiri tidak menerima notifikasi aplikasi; kabar lamarannya lewat email. -->
+        <NotificationBell
+          v-if="auth.user?.role !== 'mahasiswa'"
+          :key="auth.user?.id"
+        />
         <ChatAlert />
         <CompanySwitcher />
         <RoleSwitcher

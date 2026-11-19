@@ -3,7 +3,7 @@ import { prisma } from '../src/config/prisma.js';
 import { TRANSITIONS, assertTransition, markFulfilled } from '../src/modules/requests/requests.service.js';
 import { addDays, today } from '../src/utils/dates.js';
 import { nextDocumentNumber } from '../src/utils/document-number.js';
-import { api, auth, companyId, createFile, createSchool, loginAs, resetDb } from './helpers.js';
+import { api, auth, companyId, createFile, createSchool, inboxOf, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 beforeEach(resetDb);
@@ -86,8 +86,11 @@ describe('alur pengajuan sampai kuota dibuka', () => {
     expect(noNote.status).toBe(400);
     const revisi = await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'perlu_revisi', catatan: 'Tambahkan jurusan elektro.' });
     expect(revisi.body.data).toMatchObject({ status: 'perlu_revisi', reviewNote: 'Tambahkan jurusan elektro.' });
-    // Catatan revisi tampil di detail kebutuhan; tidak ada pesan ke PIC (sejak 2026-11-18).
+    // PIC diberi tahu lewat notifikasi aplikasi (2026-11-19), tanpa email.
     expect(await prisma.notificationOutbox.count()).toBe(0);
+    const [revisiNote] = await inboxOf(ctx.divisi.user.id, 'status-kebutuhan');
+    expect(revisiNote).toMatchObject({ judul: `Kebutuhan PKL REQ-${T.slice(0, 4)}-0001 perlu direvisi`, isi: 'Catatan HRD: Tambahkan jurusan elektro.', tautan: `/kebutuhan/${id}` });
+    expect(await inboxOf(ctx.hrd.user.id)).toEqual([]);
 
     await api().patch(`/api/v1/requests/${id}`).set(auth(ctx.divisi.token)).send({ majorIds: [ctx.major.id, ctx.major2.id] });
     const resubmitted = await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));
@@ -138,7 +141,7 @@ describe('alur pengajuan sampai kuota dibuka', () => {
   });
 
   // Alur umum tahap 3 (2026-11-11): HRD menutup pendaftaran sebelum kuota penuh.
-  it('HRD menutup pendaftaran: Terpenuhi, tercatat, tanpa pesan ke PIC, hilang dari portal', async () => {
+  it('HRD menutup pendaftaran: Terpenuhi, tercatat, PIC diberi tahu di aplikasi, hilang dari portal', async () => {
     const ctx = await setup();
     const { body } = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx));
     const id = body.data.id;

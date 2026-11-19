@@ -176,9 +176,11 @@ describe('rolling dan perbantuan antarworkshop', () => {
     expect(res.status).toBe(201);
     const id = res.body.data.id;
 
-    // Tanpa pesan (sejak 2026-11-18). Yang melihat usulan di antreannya: PIC workshop tujuan dan PIC tingkat divisi, bukan
-    // PIC workshop pengusul atau divisi lain.
+    // Tanpa email; notifikasi aplikasi (2026-11-19) dan antrean sama-sama untuk PIC workshop tujuan dan PIC tingkat divisi,
+    // bukan PIC workshop pengusul atau divisi lain.
     expect(await prisma.notificationOutbox.count()).toBe(0);
+    const notified = (await prisma.inboxNotification.findMany({ where: { jenis: 'rolling-perbantuan' } })).map((n) => n.userId).sort();
+    expect(notified).toEqual([ctx.picB.user.id, ctx.picDivisi.user.id].sort());
     expect([await waiting(ctx.picB), await waiting(ctx.picDivisi), await waiting(ctx.picA), await waiting(ctx.picM)]).toEqual([1, 1, 0, 0]);
     expect((await get('/api/v1/placement-changes', ctx.picM)).body.meta.total).toBe(0);
     expect((await approve(id, ctx.picA)).status).toBe(403);

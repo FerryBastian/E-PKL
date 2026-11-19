@@ -560,11 +560,23 @@ Peristiwa yang wajib mengirim notifikasi:
 | Undangan pembekalan | Siswa | Email |
 | Perubahan jadwal dan pembatalan pembekalan | Siswa yang sudah diundang | Email |
 | Panggilan nurturing (juga saat jadwal diubah) dan pembatalannya | Siswa | Email |
-| Pengingat kebutuhan rutin H-30 | PIC Divisi | Email dan DBIS |
-| MOU hampir habis | HRD | Email |
+| Pengingat kebutuhan rutin H-30 | PIC Divisi | Notifikasi aplikasi dan DBIS |
+| Pengingat penilaian akhir | PIC Divisi | Notifikasi aplikasi dan DBIS |
+| MOU hampir habis | HRD | Notifikasi aplikasi |
 | Surat perpanjangan setelah disetujui | Peserta dan instansi | Email |
 
-**Pesan yang dihapus (permintaan pengguna 2026-11-18, mengubah tabel di atas dan sebagian alur di dokumen workflow).** Pesan berikut tidak lagi dikirim lewat email, WhatsApp, maupun DBIS. Informasinya tetap terlihat di aplikasi, jadi penerima perlu membuka halaman terkait:
+**Notifikasi aplikasi (lonceng di bilah atas, permintaan pengguna 2026-11-19).** Pemberitahuan antarpihak yang penerimanya masuk ke aplikasi (HRD, Divisi, admin, dan akun instansi) tidak lagi lewat email atau WhatsApp, tetapi lewat notifikasi di dalam aplikasi. Email dan WhatsApp tetap untuk siswa, mahasiswa, kontak instansi yang menerima surat, dan pesan akun (akun baru, lupa kata sandi).
+
+- Tabel `inbox_notifications`: satu baris per penerima berisi `jenis`, `judul`, `isi`, `tautan` (alamat halaman di aplikasi), dan `read_at`. Ditulis di transaksi bisnis yang sama lewat `inbox.notify` (`modules/notifications/inbox.service.js`).
+- Pelaku peristiwa tidak diberi tahu tentang tindakannya sendiri (mis. HRD yang mereview, pelapor nurturing). Pengecualian: instansi baru tanpa MOU juga sampai ke HRD yang menjadwalkan interview, karena yang diingatkan adalah MOU-nya.
+- `companyId` diisi dari perusahaan aktif. Tabel ini tidak disaring perusahaan secara otomatis karena akun instansi menerima notifikasi dari kedua perusahaan; panel menulis nama perusahaannya untuk akun instansi dan admin.
+- Peristiwa sekali-saja (instansi baru per perusahaan, akun instansi menunggu HRD) dicek lewat `inbox.alreadyNotified`.
+- Endpoint: `GET /my/notifications` (30 terbaru, `?sebelum=<id>` untuk halaman berikutnya), `GET /my/notifications/unread`, `POST /my/notifications/:id/read`, `POST /my/notifications/read-all`. Semua peran; hanya notifikasi milik akun itu sendiri.
+- Browser memeriksa jumlah belum dibaca tiap 60 detik, saat tab kembali dibuka, dan saat pindah halaman. Ini polling, bukan SSE seperti chat: Divisi tidak punya stream, dan stream kedua per tab cepat menghabiskan batas enam koneksi browser bila banyak tab terbuka.
+- Pengingat H-30 dan pengingat penilaian tetap dikirim ke DBIS bila adapternya mendukung notifikasi; email ke PIC tidak lagi. Templat `mou-akan-berakhir` dihapus.
+- Bukti pengajuan instansi tidak dijadikan notifikasi: penerimanya adalah orang yang baru saja menekan Kirim, dan nomor registrasinya sudah tampil di layar.
+
+**Pesan yang dihapus (permintaan pengguna 2026-11-18, mengubah tabel di atas dan sebagian alur di dokumen workflow).** Pesan berikut tidak lagi dikirim lewat email, WhatsApp, maupun DBIS. Sejak 2026-11-19 semuanya kecuali bukti pengajuan instansi kembali sampai ke penerimanya sebagai notifikasi aplikasi dengan `jenis` yang sama; tautannya membuka halaman di kolom terakhir:
 
 | Pesan yang dihapus | Penerima semula | Tempat melihatnya di aplikasi |
 |---|---|---|

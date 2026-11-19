@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { useAuthStore } from '../stores/auth';
 import { useChatInboxStore } from '../stores/chat-inbox';
+import { useTaskCountsStore } from '../stores/task-counts';
 import SidebarRail from './SidebarRail.vue';
 
 const route = reactive({ name: 'beranda', meta: {} });
@@ -110,5 +111,16 @@ describe('SidebarRail', () => {
     expect(group(wrapper, 'Mitra sekolah').text()).toContain('3');
     expect(group(wrapper, 'Mitra sekolah').attributes('aria-label')).toBe('Mitra sekolah, 3 chat belum dibaca');
     expect(group(wrapper, 'Rekrutmen').text()).toBe('');
+  });
+
+  it('tugas tertunda dijumlah per grup bersama chat, dan menu langsung mendapat angkanya sendiri', async () => {
+    const wrapper = open('hrd');
+    useChatInboxStore().count = 2;
+    useTaskCountsStore().counts = { kebutuhan: 3, seleksi: 1, sekolah: 1, beranda: 0 };
+    await wrapper.vm.$nextTick();
+    expect(group(wrapper, 'Rekrutmen').text()).toBe('4');
+    expect(group(wrapper, 'Rekrutmen').attributes('aria-label')).toBe('Rekrutmen, 4 tugas menunggu');
+    expect(group(wrapper, 'Mitra sekolah').attributes('aria-label')).toBe('Mitra sekolah, 2 chat belum dibaca, 1 tugas menunggu');
+    expect(group(wrapper, 'Peserta').text()).toBe('');
   });
 });

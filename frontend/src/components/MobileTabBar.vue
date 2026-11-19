@@ -40,7 +40,7 @@ const itemClass = 'group flex h-14 w-full flex-col items-center justify-center g
             <span
               v-if="item.badge"
               class="absolute -right-0.5 -top-1 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-nav-sorot px-1 text-[0.6875rem] font-bold tabular-nums text-nav"
-            >{{ item.badge > 99 ? '99+' : item.badge }}<span class="sr-only"> {{ item.badgeLabel }}</span></span>
+            >{{ item.badge > 99 ? '99+' : item.badge }}<span class="sr-only">{{ ` ${item.badgeLabel}` }}</span></span>
           </span>
           <span class="max-w-full truncate leading-4">{{ item.label }}</span>
         </component>

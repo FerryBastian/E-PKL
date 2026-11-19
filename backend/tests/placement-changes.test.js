@@ -3,7 +3,7 @@ import { prisma } from '../src/config/prisma.js';
 import { CATCH_UP, catchUpDailyJobs } from '../src/jobs/index.js';
 import { appendNote, applyDueRollings } from '../src/modules/placement-changes/placement-changes.service.js';
 import { addDays, today } from '../src/utils/dates.js';
-import { api, auth, createFile, createSchool, loginAs, resetDb } from './helpers.js';
+import { api, auth, createFile, createSchool, inboxOf, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 const d = (s) => new Date(`${s}T00:00:00Z`);
@@ -50,8 +50,10 @@ describe('rolling dan perbantuan (workflow bagian 1)', () => {
     const created = await api().post('/api/v1/placement-changes').set(auth(ctx.picProduksi.token)).send(body);
     expect(created.status).toBe(201);
     expect(created.body.data).toMatchObject({ status: 'diajukan', divisiTertujuId: ctx.maintenance.id });
-    // Divisi tujuan melihat usulan di antreannya; tidak ada pesan (sejak 2026-11-18).
+    // Divisi tujuan diberi tahu lewat notifikasi aplikasi (2026-11-19), tanpa email; pengusul tidak.
     expect(await prisma.notificationOutbox.count()).toBe(0);
+    expect((await inboxOf(ctx.picMaintenance.user.id, 'rolling-perbantuan')).map((n) => n.judul)).toEqual([`Rolling ${p.nama} menunggu persetujuan Anda`]);
+    expect(await inboxOf(ctx.picProduksi.user.id)).toEqual([]);
     expect((await api().post('/api/v1/placement-changes').set(auth(ctx.picProduksi.token)).send(body)).status).toBe(409);
 
     const id = created.body.data.id;
@@ -65,6 +67,8 @@ describe('rolling dan perbantuan (workflow bagian 1)', () => {
     expect((await api().post(`/api/v1/placement-changes/${id}/approve`).set(auth(ctx.picMaintenance.token))).status).toBe(403);
     const step2 = await api().post(`/api/v1/placement-changes/${id}/approve`).set(auth(ctx.hrd.token));
     expect(step2.body.data.status).toBe('disetujui');
+    expect((await inboxOf(ctx.hrd.user.id, 'rolling-perbantuan')).map((n) => n.judul)).toEqual([`Rolling ${p.nama} menunggu persetujuan HRD`]);
+    expect((await inboxOf(ctx.picProduksi.user.id, 'rolling-perbantuan')).map((n) => n.judul)).toEqual([`Rolling ${p.nama} disetujui HRD`]);
     expect(step2.body.data.appliedAt).not.toBeNull();
     expect(await prisma.participant.findUnique({ where: { id: p.id } })).toMatchObject({ divisionId: ctx.maintenance.id, workshopId: ctx.wsMekanik.id });
     const log = await prisma.auditLog.findFirst({ where: { entity: 'participants', entityId: p.id, action: 'update_penempatan' } });

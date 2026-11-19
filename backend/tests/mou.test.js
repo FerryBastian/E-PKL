@@ -139,18 +139,20 @@ describe('masa berlaku MOU', () => {
     await createMou(far.id, { tanggalMulai: addDays(T, -300), tanggalBerakhir: addDays(T, 120) });
 
     expect(await sendMouExpiryReminders(T)).toEqual({ reminded: 1 });
-    const sent = await prisma.notificationOutbox.findMany({ orderBy: { recipient: 'asc' } });
-    expect(sent.map((r) => r.recipient)).toEqual(['hrd.a@uji.test', 'hrd.b@uji.test']);
-    expect(sent[0].subject).toBe('1 MOU instansi akan berakhir');
-    expect(sent[0].body).toContain('SMK Pengingat');
-    expect(sent[0].body).toContain('85 hari lagi');
+    // Lewat notifikasi aplikasi sejak 2026-11-19, bukan email.
+    expect(await prisma.notificationOutbox.count()).toBe(0);
+    const sent = await prisma.inboxNotification.findMany({ include: { user: { select: { email: true } } } });
+    expect(sent.map((r) => r.user.email).sort()).toEqual(['hrd.a@uji.test', 'hrd.b@uji.test']);
+    expect(sent[0]).toMatchObject({ jenis: 'mou-akan-berakhir', judul: '1 MOU segera berakhir', tautan: '/sekolah?mou=akan_berakhir' });
+    expect(sent[0].isi).toContain('SMK Pengingat');
+    expect(sent[0].isi).toContain('85 hari lagi');
 
     // Hari berikutnya masih di ambang H-90 yang sama: tidak dikirim lagi.
     expect(await sendMouExpiryReminders(addDays(T, 1))).toEqual({ reminded: 0 });
     // Masuk ambang H-60: dikirim lagi sekali.
     expect(await sendMouExpiryReminders(addDays(T, 26))).toEqual({ reminded: 1 });
     expect(await sendMouExpiryReminders(addDays(T, 27))).toEqual({ reminded: 0 });
-    expect(await prisma.notificationOutbox.count()).toBe(4);
+    expect(await prisma.inboxNotification.count()).toBe(4);
   });
 
   it('jika job sempat mati, hanya ambang terdekat yang dikirim', async () => {

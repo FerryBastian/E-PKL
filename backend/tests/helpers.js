@@ -58,6 +58,9 @@ export async function loginAs(role, data) {
 
 export const auth = (token) => ({ Authorization: `Bearer ${token}` });
 
+// Notifikasi aplikasi (lonceng) milik satu akun, terbaru di atas.
+export const inboxOf = (userId, jenis) => prisma.inboxNotification.findMany({ where: { userId, ...(jenis ? { jenis } : {}) }, orderBy: { id: 'desc' } });
+
 // `uploadedBy`: akun pengunggah. Berkas MOU dan proposal hanya bisa ditautkan oleh pengunggahnya sendiri.
 export const createFile = (category = 'mou', uploadedBy = null) => prisma.file.create({
   data: { originalName: 'mou.pdf', storedPath: '2026/01/uji.pdf', mime: 'application/pdf', size: 10, sha256: 'x'.repeat(64), category, uploadedBy },

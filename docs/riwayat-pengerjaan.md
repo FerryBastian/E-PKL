@@ -30,6 +30,50 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-19: Penanda tugas tertunda di sidebar dan bilah bawah
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: selain lonceng, menu di sidebar perlu penanda supaya pengguna tahu di mana tugas berikutnya. Pengguna memilih angka tugas tertunda (sama dengan antrean Beranda, hilang setelah tugas diselesaikan), bukan jumlah notifikasi belum dibaca.
+
+**Perubahan:**
+
+- `backend/src/modules/dashboard/tasks.service.js`, `dashboard.routes.js`: `GET /dashboard/tasks` menghitung tugas per menu per peran dengan memanggil fungsi daftar dan schema query yang sama dengan antrean Beranda, jadi pembatasan perusahaan dan unit Divisi ikut berlaku.
+- `frontend/src/stores/task-counts.js`, `api/dashboard.js`: angka tugas per menu.
+- `frontend/src/lib/menu-badges.js`: penanda menu bersama (chat untuk menu chat, tugas untuk menu lain) dan penjumlahan untuk grup dan tombol Menu.
+- `frontend/src/lib/use-polling.js`: pemeriksaan tiap menit, saat tab dibuka lagi, dan saat pindah halaman; dipakai juga oleh `NotificationBell.vue`.
+- `SidebarLink.vue`, `SidebarNav.vue`, `SidebarRail.vue`, `layouts/AppLayout.vue`, `MobileTabBar.vue`: angka tugas di menu, ikon grup sidebar kecil, tab bilah bawah, tab Menu (menu tanpa tab), dan tombol Menu 768–1023px. Teks pembaca layar menyebut "tugas menunggu" atau "chat belum dibaca".
+- `backend/tests/tasks.test.js` (baru), `frontend/src/components/SidebarNav.test.js`, `SidebarRail.test.js`.
+- `docs/api.md`, `docs/DESIGN.md` (Penanda tugas di menu), `docs/openapi.json`.
+
+**Verifikasi:** `npx vitest run` backend: 495 lulus, 0 gagal; frontend: 582 lulus, 0 gagal. `npx eslint` backend dan frontend bersih. Dicoba di browser dengan database tes (port 3011 dan 5174): HRD melihat 1 di Kebutuhan PKL, sama dengan "Ada 1 hal" di Beranda; setelah program PKL dibuka dan pindah halaman, angkanya hilang. Divisi dengan satu draft melihat 1 di tab Kebutuhan bilah bawah HP 360px tanpa geser samping, dan di ikon grup Rekrutmen sidebar kecil beserta panelnya di mode gelap.
+
+**Catatan:** Angka memakai `statusCounts` dan `meta.total` dari fungsi daftar masing-masing, jadi bila filter antrean Beranda berubah, `tasks.service.js` perlu ikut disesuaikan. Endpoint menjalankan sekitar sepuluh hitungan untuk HRD setiap menit per tab yang terbuka.
+
+## 2026-11-19: Lonceng notifikasi di aplikasi untuk staf dan akun instansi
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna: pesan yang dihapus kemarin banyak yang lintas internal (Divisi dan HRD), dan pemberitahuan seperti itu tidak perlu lewat email atau WhatsApp. Pengguna meminta fitur notifikasi di aplikasi dengan contoh tampilan lonceng dan panel, dan setuju akun instansi ikut memakainya. Pengingat terjadwal ke staf (H-30 kebutuhan, penilaian, MOU hampir habis) ikut dipindah dari email ke lonceng.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `prisma/migrations/20261119090000_notifikasi_aplikasi/`: tabel `inbox_notifications` (penerima, jenis, judul, isi, tautan, tanda baca, perusahaan asal).
+- `backend/src/modules/notifications/inbox.service.js`, `inbox.routes.js`, `src/routes.js`: `notify` (dipanggil di transaksi bisnis, melewati pelaku dan penerima ganda), `alreadyNotified`, dan endpoint `/my/notifications` (daftar 30 per halaman, jumlah belum dibaca, tandai satu, tandai semua).
+- `requests.service.js`: status kebutuhan (disetujui, perlu revisi, ditolak, dibuka, ditutup) ke PIC.
+- `institutions.service.js`, `applications.service.js`: permintaan bergabung ke rekan instansi, hasil persetujuan ke akun yang meminta, akun menunggu persetujuan ke HRD sekali saat pengajuan pertama.
+- `applicants.service.js`: instansi baru tanpa MOU ke HRD saat interview pertama, sekali per instansi per perusahaan.
+- `nurturings.service.js`, `placement-changes.service.js`, `extensions.service.js`, `evaluations.service.js`, `schools/mou.service.js`: laporan nurturing, setiap langkah rolling dan perbantuan, perpanjangan menunggu Divisi, nilai dikembalikan, MOU diunggah, dan hasil pemeriksaan MOU.
+- `participant-jobs.js`, `evaluations.service.js`, `schools/mou-reminders.js`: pengingat H-30, pengingat penilaian, dan MOU hampir habis lewat lonceng; DBIS tetap untuk dua yang pertama. Templat `mou-akan-berakhir.txt` dihapus dan daftar templat staf di `notifications.templates.js` disesuaikan.
+- `frontend/src/components/NotificationBell.vue`, `layouts/AppLayout.vue`, `api/notifications.js`, `lib/format.js` (`formatAgo`): lonceng di bilah atas dengan panel, angka belum dibaca, keadaan memuat/gagal/kosong, dan pemeriksaan jumlah tiap menit.
+- `backend/tests/inbox.test.js` (baru), `helpers.js` (`inboxOf`), dan tes alur yang kemarin memastikan pesan tidak dikirim (applications tidak berubah; companies, evaluations, imported-participants, institutions, monitoring, mou, mou-institution, nurturing, orientations, placement-changes, requests, selection, workshop-scope): kini memastikan notifikasi aplikasi sampai ke penerima yang benar dan tetap tanpa email. Tes pemisahan outbox per perusahaan memakai panggilan nurturing ke peserta.
+- `frontend/src/components/NotificationBell.test.js` (baru), `lib/format.test.js`.
+- `docs/instruksi-alur-pengeerjaan.md` bagian 9, `docs/DESIGN.md` (bilah atas, Lonceng notifikasi), `docs/api.md`, `docs/openapi.json`.
+
+**Verifikasi:** `npx vitest run` backend: 492 lulus, 0 gagal; frontend: 580 lulus, 0 gagal. `npx eslint` backend dan frontend bersih. `npx vite build` berhasil. Dicoba di browser dengan backend dan frontend terpisah memakai database tes (port 3011 dan 5174): Divisi menerima "perlu direvisi" dan "disetujui" dari alur API sungguhan, HRD yang mereview tidak; menekan notifikasi membuka detail kebutuhan dan angkanya turun; Enter membuka panel, Escape menutup dan mengembalikan fokus; Tandai semua dibaca mengosongkan angka; akun instansi melihat penanda DTECH dan BMI; admin melihat keadaan kosong; HP 360px mode gelap tanpa geser samping.
+
+**Catatan:** Migration perlu diterapkan di server (`npm run prisma:siapkan` berjalan otomatis saat `npm run dev` dan `npm start`). Notifikasi lama tidak dihapus otomatis; bila tabelnya membesar, perlu job pembersih untuk notifikasi yang sudah dibaca. Bukti pengajuan instansi sengaja tidak dijadikan notifikasi karena penerimanya orang yang baru menekan Kirim. Pendaftar mandiri tidak mendapat lonceng; kabar lamarannya tetap lewat email.
+
 ## 2026-11-18: Empat belas jenis pesan otomatis dihapus
 
 **Ruang lingkup:** backend | frontend | docs

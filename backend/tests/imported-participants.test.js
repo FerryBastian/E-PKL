@@ -3,7 +3,7 @@ import { env } from '../src/config/env.js';
 import { prisma } from '../src/config/prisma.js';
 import { addDays, today } from '../src/utils/dates.js';
 import { encrypt } from '../src/utils/crypto.js';
-import { api, auth, createSchool, loginAs, resetDb } from './helpers.js';
+import { api, auth, createSchool, inboxOf, loginAs, resetDb } from './helpers.js';
 
 // Peserta hasil impor spreadsheet PKL (scripts/impor-sheet-pkl.js) tidak punya pengajuan, kuota, jurusan,
 // NISN, maupun email. Alur sesudah masuk tetap harus jalan tanpa galat dan tanpa mengirim ke alamat kosong.
@@ -88,13 +88,14 @@ describe('peserta hasil impor spreadsheet', () => {
     expect((await prisma.participant.findUnique({ where: { id: p.id } })).tanggalSelesai.toISOString().slice(0, 10)).toBe(addDays(T, 40));
   });
 
-  it('HRD mengajukan perpanjangan untuk peserta tanpa kuota, tanpa pesan ke Divisi; sekolah tanpa email menahan surat, bukan persetujuan', async () => {
+  it('HRD mengajukan perpanjangan untuk peserta tanpa kuota, Divisi diberi tahu di aplikasi; sekolah tanpa email menahan surat, bukan persetujuan', async () => {
     const ctx = await setup();
     const p = await ctx.imported({ kodePeserta: 'PKL-2099-0006', tanggalMasuk: d(addDays(T, -30)), tanggalSelesai: d(addDays(T, 10)), status: 'aktif' });
     const created = await api().post('/api/v1/extension-requests').set(auth(ctx.hrd.token)).send({ participantId: p.id, alasan: 'Sekolah meminta tambahan waktu.', tanggalSelesaiBaru: addDays(T, 40) });
     expect(created.status).toBe(201);
     // Peserta impor tidak punya PIC kuota: akun Divisi di divisinya yang diberi tahu.
     expect(await prisma.notificationOutbox.count({ where: { subject: { startsWith: 'Perpanjangan PKL menunggu persetujuan' } } })).toBe(0);
+    expect(await inboxOf(ctx.divisi.user.id, 'perpanjangan-menunggu')).toHaveLength(1);
 
     const id = created.body.data.id;
     expect((await api().post(`/api/v1/extension-requests/${id}/approve`).set(auth(ctx.divisi.token))).status).toBe(200);

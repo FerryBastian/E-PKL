@@ -26,6 +26,7 @@ import companiesRoutes from './modules/companies/companies.routes.js';
 import studentMonitoringRoutes from './modules/student-monitoring/student-monitoring.routes.js';
 import { institutionMessagesRouter, staffMessagesRouter } from './modules/messages/messages.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
+import inboxRoutes from './modules/notifications/inbox.routes.js';
 import studentsRoutes from './modules/students/students.routes.js';
 
 const router = Router();
@@ -66,6 +67,7 @@ export const mounts = [
   // Harus sebelum '/my' supaya tidak tertangkap router identitas instansi.
   ['/my/students', studentMonitoringRoutes],
   ['/my/messages', institutionMessagesRouter],
+  ['/my/notifications', inboxRoutes],
   ['/my/mahasiswa', studentsRoutes],
   ['/my', institutionsRoutes],
 ];

@@ -2,12 +2,14 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { isMenuActive, menuLink } from '../lib/navigation';
+import { badgeText } from '../lib/menu-badges';
 import AppIcon from './AppIcon';
 
-// Satu baris menu, dipakai sidebar lebar dan panel grup di sidebar kecil.
+// Satu baris menu, dipakai sidebar lebar dan panel grup di sidebar kecil. `badge` ({ count, label }) dari useMenuBadges:
+// chat belum dibaca atau tugas tertunda.
 const props = defineProps({
   item: { type: Object, required: true },
-  unread: { type: Number, default: 0 },
+  badge: { type: Object, default: null },
 });
 const route = useRoute();
 const active = computed(() => isMenuActive(props.item, route));
@@ -26,10 +28,10 @@ const active = computed(() => isMenuActive(props.item, route));
     />
     {{ item.label }}
     <span
-      v-if="unread"
+      v-if="badge?.count"
       class="ml-auto inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-nav-sorot px-1.5 text-xs font-bold tabular-nums text-nav"
     >
-      {{ unread > 99 ? '99+' : unread }}<span class="sr-only"> chat belum dibaca</span>
+      {{ badgeText(badge.count) }}<span class="sr-only">{{ ` ${badge.label}` }}</span>
     </span>
   </RouterLink>
 </template>

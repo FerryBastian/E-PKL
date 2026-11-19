@@ -5,7 +5,9 @@ import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import { inUnit, unitWhere } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
+import * as inbox from '../notifications/inbox.service.js';
 import * as notifications from '../notifications/notifications.service.js';
+import * as users from '../users/users.repository.js';
 import * as participants from '../participants/participants.service.js';
 import * as participantRepository from '../participants/participants.repository.js';
 
@@ -75,13 +77,21 @@ export async function candidates({ search }, user) {
 export async function create(body, user) {
   if (body.tanggalKejadian > today()) throw invalid([{ field: 'tanggalKejadian', message: 'Tanggal kejadian tidak boleh setelah hari ini.' }]);
   const id = await prisma.$transaction(async (tx) => {
-    const p = await tx.participant.findFirst({ where: { id: body.participantId, deletedAt: null } });
+    const p = await tx.participant.findFirst({ where: { id: body.participantId, deletedAt: null }, include: { division: { select: { name: true } } } });
     if (!p || p.status !== 'aktif') throw invalid([{ field: 'participantId', message: 'Pilih peserta yang sedang PKL (status Aktif).' }]);
     if (!isStaff(user) && !inUnit(user, p.divisionId, p.workshopId)) throw invalid([{ field: 'participantId', message: 'Laporkan peserta di penempatan Anda.' }]);
     const row = await tx.nurturing.create({
       data: { participantId: p.id, kategori: body.kategori, tanggalKejadian: fromDateString(body.tanggalKejadian), kronologi: body.kronologi, reportedBy: user.id },
     });
     await audit.log(tx, { entity: 'nurturings', entityId: row.id, action: 'create', newValue: { participantId: p.id, kategori: body.kategori }, userId: user.id });
+    // Laporan baru diberitahukan ke HRD lewat notifikasi aplikasi (2026-11-19), kecuali ke pelapornya sendiri.
+    const pelapor = user.role === 'divisi' ? `${user.name} (Divisi ${p.division.name})` : user.name;
+    await inbox.notify(tx, {
+      recipients: await users.findActiveByRole('hrd', tx), exceptUserId: user.id, jenis: 'laporan-nurturing',
+      judul: `Laporan nurturing: ${p.nama}`,
+      isi: `${pelapor} melaporkan ${CATEGORY_LABELS[body.kategori]} pada ${inbox.tanggal(body.tanggalKejadian)}. Jadwalkan panggilan dari halaman Nurturing.`,
+      tautan: `/nurturing/${row.id}`, relatedType: 'nurturing', relatedId: row.id,
+    });
     return row.id;
   });
   return get(id, user);

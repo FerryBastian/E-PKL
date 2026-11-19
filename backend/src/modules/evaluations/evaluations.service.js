@@ -12,6 +12,7 @@ import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
 import { status as dbisStatus } from '../dbis/dbis.service.js';
 import * as files from '../files/files.service.js';
+import * as inbox from '../notifications/inbox.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as reminders from '../notifications/reminders.repository.js';
 import * as settings from '../references/settings.service.js';
@@ -228,8 +229,8 @@ export async function get(participantId, user) {
 }
 
 // PIC yang diberi tahu tentang peserta: PIC workshop peserta itu dan PIC tingkat divisi, bukan PIC workshop lain.
-const pics = (divisionId, workshopId, db) => db.user.findMany({ where: unitPicsWhere(divisionId, workshopId), select: { id: true, name: true, email: true } });
 const channels = () => ['email', ...(dbisStatus().supportsNotifications ? ['dbis'] : [])];
+const pics = (divisionId, workshopId, db) => db.user.findMany({ where: unitPicsWhere(divisionId, workshopId), select: { id: true, name: true, email: true } });
 
 // Divisi mengisi atau memperbaiki nilai; aspek harus persis daftar yang berlaku untuk peserta (workshop, divisi, atau umum). Setelah sertifikat terbit, nilai terkunci.
 export async function submit(participantId, body, user) {
@@ -263,13 +264,18 @@ export async function submit(participantId, body, user) {
   }).then(() => get(participantId, user));
 }
 
-// HRD mengembalikan nilai ke Divisi dengan alasan; alasannya tampil di halaman penilaian, tanpa pesan (sejak 2026-11-18).
+// HRD mengembalikan nilai ke Divisi dengan alasan; PIC penempatan peserta diberi tahu lewat notifikasi aplikasi (2026-11-19).
 export async function returnForFix(participantId, alasan, user) {
   const item = await getScoped(participantId, user);
   if (item.statusPenilaian !== 'menunggu_verifikasi') throw new AppError('Hanya nilai yang menunggu verifikasi yang bisa dikembalikan.', 409, 'INVALID_STATE');
   await prisma.$transaction(async (tx) => {
     await tx.participantEvaluation.update({ where: { participantId }, data: { status: 'perlu_perbaikan', reviewNote: alasan } });
     await audit.log(tx, { entity: 'participants', entityId: participantId, action: 'penilaian_dikembalikan', reason: alasan, userId: user.id });
+    await inbox.notify(tx, {
+      recipients: await pics(item.divisionId, item.workshop?.id ?? null, tx), jenis: 'nilai-perlu-perbaikan',
+      judul: `Nilai ${item.nama} dikembalikan HRD`, isi: `Perbaiki nilai lalu kirim lagi. Alasan: ${alasan}`,
+      tautan: `/penilaian/${participantId}`, relatedType: 'participant', relatedId: participantId,
+    });
   });
   return get(participantId, user);
 }
@@ -446,10 +452,17 @@ export async function sendEvaluationReminders(date = today()) {
       for (const item of items) if (await reminders.claim(item.type, item.id, item.when, tx)) due.push(item);
       if (!due.length) return;
       const daftar = due.map((p) => `- ${p.nama} (${p.kodePeserta}), selesai ${longDate(p.end)}`).join('\n');
-      for (const pic of await pics(divisionId, workshopId, tx)) {
-        for (const channel of channels()) {
+      const recipients = await pics(divisionId, workshopId, tx);
+      // Staf diingatkan lewat notifikasi aplikasi (2026-11-19), bukan email; DBIS tetap bila adapternya mendukung.
+      await inbox.notify(tx, {
+        recipients, jenis: 'pengingat-penilaian', judul: `${due.length} peserta perlu dinilai`,
+        isi: `${inbox.nameList(due.map((p) => p.nama))} di ${due[0].division.name}. Beri nilai akhir supaya sertifikatnya bisa diterbitkan.`,
+        tautan: '/penilaian?status=belum_dinilai', relatedType: 'evaluation_reminder',
+      });
+      if (dbisStatus().supportsNotifications) {
+        for (const pic of recipients) {
           await notifications.enqueue(tx, {
-            channel, recipient: pic.email, template: 'pengingat-penilaian',
+            channel: 'dbis', recipient: pic.email, template: 'pengingat-penilaian',
             data: { name: pic.name, jumlah: due.length, divisi: due[0].division.name, daftar, url: `${env.appBaseUrl}/penilaian?status=belum_dinilai` },
             relatedType: 'evaluation_reminder',
           });

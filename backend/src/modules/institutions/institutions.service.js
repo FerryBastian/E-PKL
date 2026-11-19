@@ -3,6 +3,8 @@ import { AppError } from '../../utils/app-error.js';
 import { runWithCompany } from '../../utils/company-context.js';
 import { requireInstitution } from '../../utils/institution.js';
 import * as audit from '../audit/audit.service.js';
+import * as inbox from '../notifications/inbox.service.js';
+import * as users from '../users/users.repository.js';
 import { hasActiveMou } from '../schools/mou.service.js';
 import * as lookup from './lookup.js';
 
@@ -47,8 +49,30 @@ async function present(user) {
   };
 }
 
-// Permintaan bergabung tidak dikirim lewat pesan (permintaan pengguna 2026-11-18): rekan instansi melihatnya di halaman
-// Identitas instansi, dan HRD di detail instansi.
+// Permintaan bergabung diberitahukan lewat notifikasi aplikasi, bukan email (2026-11-19). Rekan di instansi yang sama
+// diberi tahu saat akun baru menautkan diri, karena merekalah yang menyetujui. Bila instansi belum punya akun yang
+// disetujui, HRD yang memutuskan dan baru diberi tahu saat akun itu mengirim pengajuan pertamanya (askHrdApproval).
+function notifyApprovers(tx, school, user, peers) {
+  return inbox.notify(tx, {
+    recipients: peers, jenis: 'akun-instansi-minta-gabung', judul: `${user.name} minta bergabung ke ${school.name}`,
+    isi: 'Setujui bila akun ini memang rekan di instansi Anda. Selama belum disetujui, akun itu hanya melihat pengajuan kirimannya sendiri.',
+    tautan: '/identitas-instansi', relatedType: 'user', relatedId: user.id,
+  });
+}
+
+// Dipanggil di transaksi pengajuan (dengan perusahaan pengajuan aktif) dari akun yang belum disetujui. Hanya bila instansi
+// belum punya akun yang disetujui, dan sekali per akun per perusahaan.
+export async function askHrdApproval(tx, { school, user, noRegistrasi }) {
+  if ((await verifiedPeers(school.id, user.id, tx)).length) return;
+  if (await inbox.alreadyNotified(tx, { jenis: 'akun-instansi-perlu-persetujuan', relatedType: 'user', relatedId: user.id })) return;
+  await inbox.notify(tx, {
+    recipients: await users.findActiveByRole('hrd', tx), jenis: 'akun-instansi-perlu-persetujuan',
+    judul: `Akun ${user.name} menunggu persetujuan`,
+    isi: `${school.name} belum punya akun yang disetujui, jadi HRD yang memutuskan. Akun ini sudah mengirim pengajuan ${noRegistrasi}.`,
+    tautan: `/sekolah/${school.id}`, relatedType: 'user', relatedId: user.id,
+  });
+}
+
 export const getMine = (user) => present(user);
 
 // Instansi yang sudah ada dipakai ulang: dicocokkan lewat NPSN atau id kampus, lalu nama (tanpa beda huruf besar kecil).
@@ -102,6 +126,7 @@ export async function setMine(user, body) {
     const peers = await verifiedPeers(school.id, user.id, tx);
     const verified = !peers.length && !await hasData(school.id, tx);
     await tx.user.update({ where: { id: user.id }, data: { schoolId: school.id, schoolVerifiedAt: verified ? new Date() : null, schoolVerifiedBy: null } });
+    if (!verified) await notifyApprovers(tx, school, user, peers);
     await audit.log(tx, {
       entity: 'users', entityId: user.id, action: 'update', oldValue: { schoolId: current.school?.id ?? null }, newValue: { schoolId: school.id, menungguPersetujuan: !verified }, userId: user.id,
     });
@@ -130,6 +155,15 @@ export async function decideJoin(schoolId, targetId, approve, actor) {
       where: { id: targetId }, data: approve ? { schoolVerifiedAt: new Date(), schoolVerifiedBy: actor.id } : { schoolId: null, schoolVerifiedBy: null },
     });
     await audit.log(tx, { entity: 'users', entityId: targetId, action: approve ? 'setujui_gabung_instansi' : 'tolak_gabung_instansi', newValue: { schoolId }, userId: actor.id });
+    const school = await tx.school.findUnique({ where: { id: schoolId }, select: { name: true } });
+    await inbox.notify(tx, {
+      recipients: [targetId], jenis: approve ? 'akun-instansi-disetujui' : 'akun-instansi-ditolak',
+      judul: `Permintaan bergabung ke ${school.name} ${approve ? 'disetujui' : 'ditolak'}`,
+      isi: approve
+        ? 'Akun Anda sekarang bisa melihat semua pengajuan, siswa, dan MOU instansi ini.'
+        : 'Akun Anda tidak lagi tertaut ke instansi itu. Pilih instansi lagi di Identitas instansi bila perlu.',
+      tautan: '/identitas-instansi', relatedType: 'school', relatedId: schoolId,
+    });
   });
   return listAccounts(schoolId);
 }

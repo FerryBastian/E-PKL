@@ -24,6 +24,15 @@ export const formatDateLong = (value) => format(value, { weekday: 'long', day: '
 export const formatTime = (value) => (value ? `${format(value, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} WIB` : '');
 // 26 Jan 2026, 08.00 WIB
 export const formatDateTime = (value) => (value ? `${formatDate(value)}, ${formatTime(value)}` : '');
+// Waktu notifikasi: "Baru saja", "5 menit lalu", "3 jam lalu"; lewat sehari memakai tanggal dan jam.
+export function formatAgo(value, now = new Date()) {
+  if (!value) return '';
+  const minutes = Math.floor((now - new Date(value)) / 60000);
+  if (minutes < 1) return 'Baru saja';
+  if (minutes < 60) return `${minutes} menit lalu`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} jam lalu`;
+  return formatDateTime(value);
+}
 // 08.00, tanpa WIB (jam di gelembung pesan)
 export const formatClock = (value) => format(value, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 // Tanggal kalender waktu itu di zona perusahaan (YYYY-MM-DD), untuk mengelompokkan per hari dan dibandingkan dengan today().

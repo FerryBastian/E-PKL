@@ -45,7 +45,7 @@ export function toWhatsappText(subject, text) {
 // Pesan untuk staf perusahaan sendiri (HRD, Divisi, admin) dan pesan akun. Pesan lain dikirim ke siswa, mahasiswa, atau
 // instansi, dan ditutup dengan nama HRD perusahaannya supaya penerima tahu pengirimnya (DTECH atau BMI).
 const INTERNAL = new Set([
-  'mou-akan-berakhir', 'pengingat-kebutuhan', 'pengingat-penilaian', 'akun-baru', 'atur-ulang-kata-sandi', 'uji-coba', 'uji-coba-whatsapp',
+  'pengingat-kebutuhan', 'pengingat-penilaian', 'akun-baru', 'atur-ulang-kata-sandi', 'uji-coba', 'uji-coba-whatsapp',
 ]);
 
 // Format file template: baris pertama "Subjek: ...", baris kosong, lalu isi teks. HTML dibentuk dari teks yang sama.

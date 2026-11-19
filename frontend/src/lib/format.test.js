@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCutoffPeriod, formatDate, formatDateLong, formatDateTime, formatMonth, formatNumber, formatTime, maskAccount } from './format';
+import { formatAgo, formatCutoffPeriod, formatDate, formatDateLong, formatDateTime, formatMonth, formatNumber, formatTime, maskAccount } from './format';
 
 describe('format', () => {
   it('tanggal kalender tidak bergeser zona', () => {
@@ -34,5 +34,16 @@ describe('formatMonth', () => {
   });
   it('nilai kosong tetap kosong', () => {
     expect(formatMonth('')).toBe('');
+  });
+});
+
+describe('formatAgo', () => {
+  const now = new Date('2026-11-19T03:00:00Z');
+  it('menit dan jam untuk hari yang sama, tanggal dan jam setelah sehari', () => {
+    expect(formatAgo('2026-11-19T02:59:40Z', now)).toBe('Baru saja');
+    expect(formatAgo('2026-11-19T02:55:00Z', now)).toBe('5 menit lalu');
+    expect(formatAgo('2026-11-19T00:00:00Z', now)).toBe('3 jam lalu');
+    expect(formatAgo('2026-11-17T03:00:00Z', now)).toBe('17 Nov 2026, 10.00 WIB');
+    expect(formatAgo(null, now)).toBe('');
   });
 });

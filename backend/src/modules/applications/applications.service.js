@@ -7,6 +7,7 @@ import { nextDocumentNumber } from '../../utils/document-number.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
 import * as audit from '../audit/audit.service.js';
+import { askHrdApproval } from '../institutions/institutions.service.js';
 import * as authRepository from '../auth/auth.repository.js';
 import { certificateForStudent } from '../evaluations/evaluations.service.js';
 import * as files from '../files/files.service.js';
@@ -162,8 +163,11 @@ export async function createBySchool(body, user) {
   const surat = await files.findActive(body.suratFileId);
   if (!surat || surat.uploadedBy !== user.id) throw invalid([{ field: 'suratFileId', message: 'Unggah surat pengajuan dari sekolah.' }]);
   const { quota, school } = await validateApplication({ requestId: body.requestId, schoolId, students: body.students });
+  // Akun yang belum disetujui dan instansinya tanpa akun yang bisa menyetujui: HRD diberi tahu bersama pengajuan ini.
+  const afterCreate = user.pendingSchoolId ? (tx, application) => askHrdApproval(tx, { school, user, noRegistrasi: application.noRegistrasi }) : undefined;
   const id = await createInTransaction({
     quota, school, source: 'sekolah', user, contact: { name: body.contactName, email: body.contactEmail, phone: body.contactPhone }, students: body.students, suratFileId: surat.id,
+    afterCreate,
   });
   return { ...await repository.findById(id), mouAktif: await hasActiveMou(school.id) };
 }

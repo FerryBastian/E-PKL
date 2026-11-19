@@ -110,9 +110,13 @@ describe('pemisahan data per perusahaan', () => {
     await company('dtech', 'DT');
     const bmi = await company('bmi', 'BM');
     await mouEnding(bmi);
-    const recipients = (await prisma.notificationOutbox.findMany({ where: { subject: { contains: 'MOU instansi akan berakhir' }, channel: 'email' } })).map((r) => r.recipient);
+    // Pengingat ke staf lewat notifikasi aplikasi sejak 2026-11-19, bukan email.
+    const rows = await prisma.inboxNotification.findMany({ where: { jenis: 'mou-akan-berakhir' }, select: { companyId: true, user: { select: { email: true } } } });
+    const recipients = rows.map((r) => r.user.email);
     expect(recipients).toContain('hrd-bmi@uji.test');
     expect(recipients).not.toContain('hrd-dtech@uji.test');
+    expect(rows.every((r) => r.companyId === bmi.id)).toBe(true);
+    expect(await prisma.notificationOutbox.count({ where: { channel: 'email', recipient: 'hrd-bmi@uji.test' } })).toBe(0);
   });
 
   it('nomor surat diurutkan per perusahaan', async () => {
@@ -162,24 +166,26 @@ describe('pesan keluar dan audit log per perusahaan', () => {
   it('HRD hanya melihat email dan audit perusahaannya; superadmin juga melihat catatan tanpa perusahaan', async () => {
     const dtech = await company('dtech', 'DT');
     const bmi = await company('bmi', 'BM');
-    await api().post('/api/v1/nurturings').set(auth(dtech.divisi.token))
+    const report = await api().post('/api/v1/nurturings').set(auth(dtech.divisi.token))
       .send({ participantId: dtech.participant.id, kategori: 'absensi', tanggalKejadian: T, kronologi: 'Tidak hadir tiga hari tanpa izin.' });
-    await mouEnding(dtech);
+    // Panggilan nurturing ke peserta adalah email milik perusahaan (pesan ke staf sudah lewat notifikasi aplikasi).
+    await api().post(`/api/v1/nurturings/${report.body.data.id}/schedule`).set(auth(dtech.hrd.token))
+      .send({ tanggal: addDays(T, 1), waktu: '09:00', lokasi: 'Ruang HRD', kontakHrd: 'Bu Rina' });
     // Lupa kata sandi tidak terjadi di dalam perusahaan mana pun.
     await api().post('/api/v1/auth/forgot-password').send({ email: 'hrd-bmi@uji.test' });
 
     const outbox = async (headers) => (await api().get('/api/v1/notifications/outbox?limit=100').set(headers)).body.data.map((r) => r.recipient);
     const forBmi = await outbox(auth(bmi.hrd.token));
-    expect(forBmi).not.toContain('hrd-dtech@uji.test');
+    expect(forBmi).not.toContain('p-dtech@uji.test');
     expect(forBmi).not.toContain('hrd-bmi@uji.test');
-    expect(await outbox(auth(dtech.hrd.token))).toContain('hrd-dtech@uji.test');
+    expect(await outbox(auth(dtech.hrd.token))).toContain('p-dtech@uji.test');
     const admin = await loginAs('admin');
     const forAdminBmi = await outbox({ ...auth(admin.token), 'X-Company': 'bmi' });
     expect(forAdminBmi).toContain('hrd-bmi@uji.test');
-    expect(forAdminBmi).not.toContain('hrd-dtech@uji.test');
+    expect(forAdminBmi).not.toContain('p-dtech@uji.test');
 
     const audits = async (token) => (await api().get('/api/v1/audit-logs?entity=nurturings').set(auth(token))).body.meta.total;
-    expect(await audits(dtech.hrd.token)).toBe(1);
+    expect(await audits(dtech.hrd.token)).toBe(2);
     expect(await audits(bmi.hrd.token)).toBe(0);
   });
 });

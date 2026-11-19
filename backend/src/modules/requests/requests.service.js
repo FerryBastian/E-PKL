@@ -6,6 +6,7 @@ import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { statusCounts } from '../../utils/status-counts.js';
 import { inUnit, unitWhere } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
+import * as inbox from '../notifications/inbox.service.js';
 import * as references from '../references/references.repository.js';
 import * as repository from './requests.repository.js';
 
@@ -242,6 +243,20 @@ export async function submit(id, user) {
   return withComputed(updated);
 }
 
+// Perubahan status oleh HRD diberitahukan ke PIC pengaju lewat notifikasi aplikasi (sejak 2026-11-19, sebelumnya email).
+function notifyPic(tx, request, judul, isi, user) {
+  return inbox.notify(tx, {
+    recipients: [request.pic], exceptUserId: user.id, jenis: 'status-kebutuhan', judul, isi,
+    tautan: `/kebutuhan/${request.id}`, relatedType: 'placement_request', relatedId: request.id,
+  });
+}
+
+const reviewNotice = {
+  disetujui: (r) => [`Kebutuhan PKL ${r.nomor} disetujui`, `HRD mengesahkan ${r.jumlah} peserta dan akan membuka program PKL.${r.reviewNote ? ` Catatan HRD: ${r.reviewNote}` : ''}`],
+  perlu_revisi: (r) => [`Kebutuhan PKL ${r.nomor} perlu direvisi`, `Catatan HRD: ${r.reviewNote}`],
+  ditolak: (r) => [`Kebutuhan PKL ${r.nomor} ditolak`, `Alasan: ${r.reviewNote}`],
+};
+
 // Review HRD: setujui (boleh menurunkan jumlah menjadi jumlah yang disahkan, tidak melebihi usulan Divisi), minta revisi,
 // atau tolak.
 export async function review(id, { keputusan, catatan, jumlah }, user) {
@@ -262,6 +277,7 @@ export async function review(id, { keputusan, catatan, jumlah }, user) {
     await audit.log(tx, {
       entity: 'placement_requests', entityId: id, action: 'review', oldValue: auditFields(current), newValue: auditFields(after), reason: catatan || null, userId: user.id,
     });
+    await notifyPic(tx, after, ...reviewNotice[keputusan](after), user);
     return after;
   });
   return withComputed(updated);
@@ -278,6 +294,7 @@ export async function publish(id, { batasPendaftaran, persyaratan }, user) {
     if (!count) throw new AppError('Status pengajuan baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
     const after = await repository.findById(id, tx);
     await audit.log(tx, { entity: 'placement_requests', entityId: id, action: 'publish', oldValue: auditFields(current), newValue: auditFields(after), userId: user.id });
+    await notifyPic(tx, after, `Program PKL ${after.nomor} dibuka`, `Kuota ${after.jumlah} peserta tampil di portal dan menerima pendaftaran sampai ${inbox.tanggal(batasPendaftaran)}.`, user);
     return after;
   });
   return withComputed(updated);
@@ -295,6 +312,8 @@ export async function close(id, { alasan }, user) {
     if (!count) throw new AppError('Status pengajuan baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
     const after = await repository.findById(id, tx);
     await audit.log(tx, { entity: 'placement_requests', entityId: id, action: 'close', oldValue: auditFields(current), newValue: auditFields(after), reason: alasan, userId: user.id });
+    const terisi = await tx.participant.count({ where: { requestId: id } });
+    await notifyPic(tx, after, `Pendaftaran ${after.nomor} ditutup`, `HRD menutup pendaftaran dengan ${terisi} dari ${after.jumlah} peserta diterima. Alasan: ${alasan}`, user);
   });
   return get(id, user);
 }

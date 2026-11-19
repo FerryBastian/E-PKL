@@ -3,7 +3,7 @@ import { prisma } from '../src/config/prisma.js';
 import { sendEvaluationReminders } from '../src/modules/evaluations/evaluations.service.js';
 import { addDays, today } from '../src/utils/dates.js';
 import { hashToken } from '../src/utils/tokens.js';
-import { api, auth, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+import { api, auth, createFile, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 const d = (s) => new Date(`${s}T00:00:00Z`);
@@ -77,8 +77,10 @@ describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
 
     const back = await api().post(`${url}/return`).set(auth(ctx.hrd.token)).send({ alasan: 'Nilai K3 belum sesuai catatan pembimbing.' });
     expect(back.body.data).toMatchObject({ statusPenilaian: 'perlu_perbaikan', evaluation: { reviewNote: 'Nilai K3 belum sesuai catatan pembimbing.' } });
-    // Alasan pengembalian hanya tampil di halaman penilaian; tidak ada pesan ke PIC (sejak 2026-11-18).
+    // PIC diberi tahu lewat notifikasi aplikasi (2026-11-19), bukan email.
     expect(await prisma.notificationOutbox.count({ where: { subject: { contains: 'perlu diperbaiki' } } })).toBe(0);
+    const [note] = await inboxOf(ctx.divisi.user.id, 'nilai-perlu-perbaikan');
+    expect(note).toMatchObject({ isi: expect.stringContaining('Nilai K3 belum sesuai'), tautan: url.replace('/api/v1/evaluations', '/penilaian') });
     expect((await api().post(`${url}/verify`).set(auth(ctx.hrd.token))).status).toBe(409);
 
     await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 75], [70, 70, 70, 70, 70]));
@@ -158,11 +160,14 @@ describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
     await ctx.participant({ nama: 'Lewat', masuk: addDays(T, -200), selesai: addDays(T, -2), status: 'selesai' });
     expect(await sendEvaluationReminders()).toEqual({ reminded: 2 });
     expect(await sendEvaluationReminders()).toEqual({ reminded: 0 });
-    // Satu pesan per PIC per kanal, berisi kedua peserta. Satu penempatan hanya punya satu PIC aktif (2026-11-14), jadi di sini satu.
-    const mails = await prisma.notificationOutbox.findMany({ where: { subject: { contains: '2 peserta PKL di divisi Produksi' }, channel: 'email' } });
-    expect(mails.map((m) => m.recipient)).toEqual(['pic@uji.test']);
-    expect(mails[0].body).toContain('Segera');
-    expect(mails[0].body).toContain('Lewat');
+    // Satu notifikasi aplikasi per PIC berisi kedua peserta (2026-11-19, bukan email). Satu penempatan hanya punya satu PIC
+    // aktif (2026-11-14), jadi di sini satu.
+    const notes = await prisma.inboxNotification.findMany({ where: { jenis: 'pengingat-penilaian' }, include: { user: { select: { email: true } } } });
+    expect(notes.map((n) => n.user.email)).toEqual(['pic@uji.test']);
+    expect(notes[0]).toMatchObject({ judul: '2 peserta perlu dinilai', tautan: '/penilaian?status=belum_dinilai' });
+    expect(notes[0].isi).toContain('Segera');
+    expect(notes[0].isi).toContain('Lewat');
+    expect(await prisma.notificationOutbox.count({ where: { channel: 'email', recipient: 'pic@uji.test' } })).toBe(0);
   });
 
   it('per divisi untuk HRD: divisi dengan nilai menunggu verifikasi di atas, yang terlambat dinilai dihitung', async () => {

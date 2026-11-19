@@ -3,7 +3,7 @@ import { env } from '../src/config/env.js';
 import { prisma } from '../src/config/prisma.js';
 import { clearLookupCache } from '../src/modules/institutions/lookup.js';
 import { addDays, today } from '../src/utils/dates.js';
-import { api, auth, createFile, createMou, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+import { api, auth, createFile, createMou, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
 
 const original = { ...env.institutionLookup };
 beforeEach(async () => {
@@ -195,7 +195,8 @@ describe('persetujuan akun instansi', () => {
     });
   };
   const get = (token, path) => api().get(`/api/v1${path}`).set(auth(token));
-  // Sejak 2026-11-18 persetujuan akun instansi tidak mengirim pesan apa pun; permintaannya hanya terlihat di aplikasi.
+  // Sejak 2026-11-18 persetujuan akun instansi tidak mengirim email atau WhatsApp; sejak 2026-11-19 diberitahukan lewat
+  // notifikasi aplikasi.
   const noMessages = async () => expect(await prisma.notificationOutbox.count()).toBe(0);
 
   it('akun pertama instansi baru langsung aktif; akun berikutnya menunggu persetujuan dan hanya melihat kirimannya sendiri', async () => {
@@ -204,6 +205,8 @@ describe('persetujuan akun instansi', () => {
     const school = await prisma.school.findFirst({ where: { name: manual.name } });
     const second = await loginAs('pemohon');
     expect((await save(second.token, manual)).body.data).toMatchObject({ menunggu: true, penyetuju: 'instansi' });
+    const [ask] = await inboxOf(first.user.id, 'akun-instansi-minta-gabung');
+    expect(ask).toMatchObject({ judul: `${second.user.name} minta bergabung ke ${manual.name}`, tautan: '/identitas-instansi' });
     expect((await get(second.token, '/auth/me')).body.data.institutionPending).toBe(true);
 
     const application = await quotaFor(school);
@@ -222,6 +225,7 @@ describe('persetujuan akun instansi', () => {
     expect(approved.status).toBe(200);
     expect((await get(second.token, '/applications')).body.data).toHaveLength(1);
     expect((await get(second.token, '/my/students')).status).toBe(200);
+    expect((await inboxOf(second.user.id, 'akun-instansi-disetujui')).map((n) => n.judul)).toEqual([`Permintaan bergabung ke ${manual.name} disetujui`]);
     await noMessages();
     expect((await api().post(`/api/v1/my/institution/accounts/${second.user.id}/approve`).set(auth(first.token))).status).toBe(404);
   });
@@ -239,6 +243,7 @@ describe('persetujuan akun instansi', () => {
     expect((await prisma.user.findUnique({ where: { id: stranger.user.id } })).schoolId).toBeNull();
     expect((await get(stranger.token, '/applications')).body.data).toHaveLength(1);
     expect((await get(stranger.token, '/my/institution')).body.data).toMatchObject({ school: null, locked: false });
+    expect(await inboxOf(stranger.user.id, 'akun-instansi-ditolak')).toHaveLength(1);
     await noMessages();
   });
 
@@ -250,7 +255,7 @@ describe('persetujuan akun instansi', () => {
     expect((await save(claimant.token, { ...manual, name: 'smk impor sheet' })).body.data).toMatchObject({ menunggu: true, penyetuju: 'hrd' });
     expect((await get(claimant.token, '/my/mou')).status).toBe(403);
 
-    // Pengajuan dari akun yang menunggu tidak mengirim pesan ke HRD; permintaannya terlihat di detail instansi.
+    // Pengajuan dari akun yang menunggu memberi tahu HRD sekali lewat notifikasi aplikasi, tanpa email.
     const major = await prisma.major.create({ data: { name: 'Teknik Mesin' } });
     const quota = await prisma.placementRequest.create({
       data: {
@@ -271,6 +276,9 @@ describe('persetujuan akun instansi', () => {
     expect(first.status).toBe(201);
     expect((await submit('0022222222')).status).toBe(201);
     expect(await prisma.notificationOutbox.count({ where: { recipient: hrd.user.email } })).toBe(0);
+    const asks = await inboxOf(hrd.user.id, 'akun-instansi-perlu-persetujuan');
+    expect(asks).toHaveLength(1);
+    expect(asks[0]).toMatchObject({ tautan: `/schools/${imported.id}`.replace('/schools', '/sekolah'), isi: expect.stringContaining(first.body.data.noRegistrasi) });
 
     const accounts = await get(hrd.token, `/schools/${imported.id}/accounts`);
     expect(accounts.body.data).toEqual([expect.objectContaining({ email: claimant.user.email, menunggu: true })]);

@@ -361,6 +361,7 @@ model Company {
   orientationSessions OrientationSession[]
   worktimeValidations WorktimeValidation[]
   notifications       NotificationOutbox[]
+  inboxNotifications  InboxNotification[]
   auditLogs           AuditLog[]
   dbisSyncLogs        DbisSyncLog[]
   settings            Setting[]
@@ -431,6 +432,7 @@ model User {
   proposalLogs                     MouProposalLog[]        @relation("MouProposalLogActor")
   handledThreads                   MessageThread[]         @relation("MessageThreadHandler")
   messages                         Message[]
+  inboxNotifications               InboxNotification[]
 
   // Perusahaan akun HRD dan Divisi; kosong untuk superadmin dan akun instansi (docs/multi-perusahaan.md).
   companyId Int?     @map("company_id")
@@ -691,6 +693,36 @@ model NotificationOutbox {
   @@index([status, nextAttemptAt])
   @@index([companyId])
   @@map("notification_outbox")
+}
+
+// Notifikasi di dalam aplikasi (lonceng di bilah atas, permintaan pengguna 2026-11-19). Pemberitahuan antarpihak di
+// aplikasi tidak lagi lewat email atau WhatsApp: barisnya dibuat di transaksi bisnis yang sama dan dibaca penerimanya saat
+// masuk. Satu baris per penerima, jadi tanda baca milik masing-masing akun.
+model InboxNotification {
+  id          Int       @id @default(autoincrement())
+  userId      Int       @map("user_id")
+  // Kunci jenis peristiwa (mis. status-kebutuhan), untuk penyaringan dan supaya peristiwa sekali-saja tidak berulang.
+  jenis       String
+  judul       String
+  isi         String
+  // Alamat halaman di aplikasi (mis. /kebutuhan/12), dibuka saat notifikasi ditekan.
+  tautan      String
+  relatedType String?   @map("related_type")
+  relatedId   Int?      @map("related_id")
+  readAt      DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Perusahaan asal peristiwa; kosong untuk peristiwa akun instansi. Tidak disaring otomatis karena penerimanya bisa akun
+  // instansi yang berhubungan dengan kedua perusahaan.
+  companyId Int?     @map("company_id")
+  company   Company? @relation(fields: [companyId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([relatedType, relatedId, jenis])
+  @@map("inbox_notifications")
 }
 
 model Mou {

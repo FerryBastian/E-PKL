@@ -1,9 +1,9 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { chatMenus, isMenuActive, menuGroupsFor, menuLink } from '../lib/navigation';
+import { badgeText, useMenuBadges } from '../lib/menu-badges';
+import { isMenuActive, menuGroupsFor, menuLink } from '../lib/navigation';
 import { useAuthStore } from '../stores/auth';
-import { useChatInboxStore } from '../stores/chat-inbox';
 import AppIcon from './AppIcon';
 import SidebarLink from './SidebarLink.vue';
 
@@ -11,13 +11,11 @@ import SidebarLink from './SidebarLink.vue';
 // Isi grup ada di panel yang muncul saat ikon disentuh kursor atau ditekan. Yang ditekan tetap terbuka sampai ditutup; pengguna
 // keyboard langsung masuk ke tautan pertama di panel.
 const auth = useAuthStore();
-const inbox = useChatInboxStore();
 const route = useRoute();
 const groups = computed(() => menuGroupsFor(auth.user?.role, auth.user));
-const unreadOf = (item) => (chatMenus.includes(item.to.name) ? inbox.count : 0);
-const groupUnread = (group) => group.items.reduce((sum, item) => sum + unreadOf(item), 0);
+const { badgeOf, sumOf } = useMenuBadges();
+const withBadge = (label, b) => (b.count ? `${label}, ${b.label}` : label);
 const groupActive = (group) => group.items.some((item) => isMenuActive(item, route));
-const badge = (count) => (count > 99 ? '99+' : count);
 
 const HOVER_OPEN_MS = 80;
 const HOVER_CLOSE_MS = 200;
@@ -127,7 +125,7 @@ const dot = 'absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justi
           v-if="group.label"
           type="button"
           :class="[tile, tileState(groupActive(group), openLabel === group.label)]"
-          :aria-label="groupUnread(group) ? `${group.label}, ${groupUnread(group)} chat belum dibaca` : group.label"
+          :aria-label="withBadge(group.label, sumOf(group.items))"
           :aria-expanded="openLabel === group.label ? 'true' : 'false'"
           :aria-controls="openLabel === group.label ? panelId : undefined"
           :data-active="groupActive(group) ? 'true' : undefined"
@@ -137,9 +135,9 @@ const dot = 'absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justi
         >
           <AppIcon :icon="group.icon" />
           <span
-            v-if="groupUnread(group)"
+            v-if="sumOf(group.items).count"
             :class="dot"
-          >{{ badge(groupUnread(group)) }}</span>
+          >{{ badgeText(sumOf(group.items).count) }}</span>
         </button>
         <template v-else>
           <RouterLink
@@ -147,15 +145,15 @@ const dot = 'absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justi
             :key="item.label"
             :to="menuLink(item)"
             :class="[tile, tileState(isMenuActive(item, route))]"
-            :aria-label="unreadOf(item) ? `${item.label}, ${unreadOf(item)} chat belum dibaca` : item.label"
+            :aria-label="withBadge(item.label, badgeOf(item))"
             :aria-current="isMenuActive(item, route) ? 'page' : undefined"
             :title="item.label"
           >
             <AppIcon :icon="item.icon" />
             <span
-              v-if="unreadOf(item)"
+              v-if="badgeOf(item).count"
               :class="dot"
-            >{{ badge(unreadOf(item)) }}</span>
+            >{{ badgeText(badgeOf(item).count) }}</span>
           </RouterLink>
         </template>
       </template>
@@ -186,7 +184,7 @@ const dot = 'absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justi
         >
           <SidebarLink
             :item="item"
-            :unread="unreadOf(item)"
+            :badge="badgeOf(item)"
           />
         </li>
       </ul>

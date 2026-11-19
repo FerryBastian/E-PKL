@@ -4,7 +4,7 @@ import { prisma } from '../src/config/prisma.js';
 import { enqueue, processOutbox } from '../src/modules/notifications/notifications.service.js';
 import { parseCsv, toCsv } from '../src/utils/csv.js';
 import { addDays, today } from '../src/utils/dates.js';
-import { api, auth, createFile, createSchool, createUser, loginAs, resetDb } from './helpers.js';
+import { api, auth, createFile, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 const d = (s) => new Date(`${s}T00:00:00Z`);
@@ -166,7 +166,7 @@ describe('kehadiran dan DBIS mode mock', () => {
     expect(log).toMatchObject({ status: 'sukses', request: { action: 'sendNotification', email: 'pic@uji.test' } });
   });
 
-  it('status kebutuhan tidak dikirim ke PIC lewat saluran mana pun, termasuk DBIS (sejak 2026-11-18)', async () => {
+  it('status kebutuhan sampai ke PIC hanya lewat notifikasi aplikasi, tanpa email dan DBIS', async () => {
     const division = await prisma.division.create({ data: { name: 'Produksi' } });
     const major = await prisma.major.create({ data: { name: 'Teknik Mesin' } });
     const divisi = await loginAs('divisi', { divisionId: division.id });
@@ -178,6 +178,7 @@ describe('kehadiran dan DBIS mode mock', () => {
     await api().post(`/api/v1/requests/${body.data.id}/review`).set(auth(hrd.token)).send({ keputusan: 'disetujui' });
     const rows = await prisma.notificationOutbox.findMany({ where: { recipient: divisi.user.email } });
     expect(rows).toEqual([]);
+    expect((await inboxOf(divisi.user.id, 'status-kebutuhan')).map((n) => n.judul)).toEqual([expect.stringMatching(/^Kebutuhan PKL REQ-\d{4}-\d{4} disetujui$/)]);
   });
 });
 
