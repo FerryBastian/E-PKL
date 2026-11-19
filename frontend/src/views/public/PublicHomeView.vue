@@ -29,7 +29,8 @@ import { documents, workHours } from '../../lib/ketentuan-pkl';
 // perusahaannya. Nama lengkap dan alamat perusahaan hanya ada di detail program PKL.
 const company = useCompanyStore();
 const companyNames = computed(() => {
-  const names = company.companies.items.map((c) => c.namaSingkat);
+  // Spasi pertama tidak boleh dipatah, supaya "PT" tidak tertinggal sendirian di ujung baris judul.
+  const names = company.companies.items.map((c) => (c.nama ?? c.namaSingkat).replace(' ', '\u00a0'));
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} dan ${names.at(-1)}` : (names[0] ?? '');
 });
 const quotas = ref({ state: 'loading', items: [] });
@@ -94,13 +95,13 @@ const filters = ref({ company: '', division: '', major: '', search: '' });
 const divisionKey = (q) => `${q.company?.kode ?? ''}:${q.division.name}`;
 // Pilihan perusahaan: semua perusahaan aktif, termasuk yang belum punya program PKL, dengan jumlah program PKL-nya di beranda ini.
 const companyChoices = computed(() => company.companies.items.map((c) => ({
-  kode: c.kode, namaSingkat: c.namaSingkat, count: quotas.value.items.filter((q) => q.company?.kode === c.kode).length,
+  kode: c.kode, nama: c.nama ?? c.namaSingkat, count: quotas.value.items.filter((q) => q.company?.kode === c.kode).length,
 })));
 const divisionOptions = computed(() => [
   { value: '', label: 'Semua divisi' },
   ...[...new Map(quotas.value.items
     .filter((q) => !filters.value.company || q.company?.kode === filters.value.company)
-    .map((q) => [divisionKey(q), filters.value.company || !q.company ? q.division.name : `${q.division.name} (${q.company.namaSingkat})`])).entries()]
+    .map((q) => [divisionKey(q), filters.value.company || !q.company ? q.division.name : `${q.division.name} (${q.company.nama ?? q.company.namaSingkat})`])).entries()]
     .sort((a, b) => a[1].localeCompare(b[1], 'id')).map(([value, label]) => ({ value, label })),
 ]);
 const majorOptions = computed(() => [
@@ -366,7 +367,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
               class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-2 px-6 py-3 transition-colors duration-150 hover:bg-nav/60 focus-visible:-outline-offset-2"
             >
               <span class="min-w-0">
-                <span class="block truncate text-xs font-semibold text-nav-lembut">{{ q.company?.namaSingkat }}<template v-if="q.workshop?.name"> · {{ q.workshop.name }}</template></span>
+                <span class="block text-xs font-semibold text-nav-lembut">{{ q.company?.nama ?? q.company?.namaSingkat }}<template v-if="q.workshop?.name"> · {{ q.workshop.name }}</template></span>
                 <span class="mt-1 block font-display text-lg font-semibold leading-snug text-white">{{ q.division.name }}</span>
               </span>
               <span
@@ -541,12 +542,11 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
       <div
         v-if="quotas.state === 'ready' && quotas.items.length"
         v-reveal="3"
-        class="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center"
+        class="mt-4 flex flex-col gap-3"
       >
         <CompanyFilter
           v-if="companyChoices.length > 1"
           v-model="filters.company"
-          class="shrink-0"
           :companies="companyChoices"
           :total="quotas.items.length"
         />
@@ -817,6 +817,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           >
             <CompanyTag
               :company="d.company"
+              lengkap
               class="justify-self-start"
             />
             <span
@@ -842,7 +843,10 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
             <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <h3 class="flex flex-wrap items-center gap-2 text-xl font-semibold lg:text-2xl">
                 {{ activeDivision.name }}
-                <CompanyTag :company="activeDivision.company" />
+                <CompanyTag
+                  :company="activeDivision.company"
+                  lengkap
+                />
               </h3>
               <span class="text-sm tabular-nums text-teks-lembut">{{ activeDivision.workshops.length }} workshop</span>
             </div>

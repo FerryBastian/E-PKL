@@ -43,9 +43,9 @@ const detailRoute = computed(() => (isInstitution.value
     <div class="flex flex-1 flex-col gap-3 p-5">
       <div class="flex items-start justify-between gap-4">
         <div class="min-w-0">
-          <p class="truncate text-xs font-semibold text-teks-samar">
+          <p class="text-xs font-semibold text-teks-samar">
             <template v-if="quota.company">
-              {{ quota.company.namaSingkat }} ·
+              {{ quota.company.nama ?? quota.company.namaSingkat }} ·
             </template>{{ quota.workshop?.name ?? 'Workshop ditentukan saat penempatan' }}
           </p>
           <h3

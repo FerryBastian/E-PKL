@@ -75,14 +75,16 @@ export async function getQuota(id) {
 export const hrdContacts = () => contacts.hrdContacts();
 
 // Pilihan filter portal: hanya divisi dan jurusan yang sedang punya kuota dibuka. Nama divisi bisa sama di dua perusahaan,
-// jadi divisi membawa nama singkat perusahaannya.
+// jadi divisi membawa nama lengkap perusahaannya (2026-11-19: portal publik tidak memakai nama singkat) dan kodenya untuk
+// menyaring per perusahaan.
 export async function quotaFilters() {
   const rows = await requests.findFilterRows(openWhere());
   const byId = await companiesById();
   const divisions = new Map();
   const majors = new Map();
   for (const row of rows) {
-    divisions.set(row.division.id, { ...row.division, company: byId.get(row.companyId)?.namaSingkat ?? null });
+    const company = byId.get(row.companyId);
+    divisions.set(row.division.id, { ...row.division, company: company?.nama ?? null, companyKode: company?.kode ?? null });
     for (const { major } of row.majors) majors.set(major.id, major);
   }
   const byName = (a, b) => a.name.localeCompare(b.name, 'id');

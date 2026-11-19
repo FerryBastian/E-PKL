@@ -384,7 +384,7 @@ describe('portal publik kuota', () => {
     expect((await api().get('/api/v1/public/quotas?search=elektro')).body.meta.total).toBe(1);
     const filters = await api().get('/api/v1/public/quotas/filters');
     expect(filters.body.data).toEqual({
-      divisions: [{ id: ctx.division.id, name: 'Produksi', company: 'DTECH' }],
+      divisions: [{ id: ctx.division.id, name: 'Produksi', company: 'PT DTech Inovasi Indonesia', companyKode: 'dtech' }],
       majors: [{ id: ctx.major2.id, name: 'Teknik Elektro' }, { id: ctx.major.id, name: 'Teknik Mesin' }],
     });
   });

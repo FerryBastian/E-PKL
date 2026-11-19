@@ -53,7 +53,7 @@ describe('isi lowongan', () => {
     expect([...section('judul-fasilitas').querySelectorAll('li')].map((li) => li.textContent.trim())).toEqual([
       'Sertifikat PKL kompetensi Perakitan Elektronika setelah dinilai pembimbing', 'Makan siang', 'BPJS Ketenagakerjaan',
     ]);
-    expect(wrapper.find('#judul-lokasi').text()).toBe('Tentang BMI');
+    expect(wrapper.find('#judul-lokasi').text()).toBe('Tentang PT Bakti Maju Inovasi');
     expect(wrapper.text()).toContain('Produsen komponen sepeda motor.');
     expect(card(wrapper).find('a[href="mailto:hrd@bmi.test"]').exists()).toBe(true);
     expect(card(wrapper).text()).toContain('tidak dipungut biaya');

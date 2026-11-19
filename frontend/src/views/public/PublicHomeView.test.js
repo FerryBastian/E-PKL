@@ -37,10 +37,10 @@ describe('beranda publik', () => {
     expect(ids).toEqual(['jalur', 'lowongan', 'divisi', 'alur', 'ketentuan', 'tanya']);
   });
 
-  it('satu beranda untuk semua perusahaan: judul menyebut keduanya, nama PT dan alamat hanya di detail lowongan', async () => {
+  // Sejak 2026-11-19 (permintaan klien) halaman publik menyebut nama lengkap perusahaan, bukan singkatan.
+  it('satu beranda untuk semua perusahaan: judul menyebut nama lengkap keduanya, alamat hanya di detail lowongan', async () => {
     const wrapper = await render();
-    expect(wrapper.find('#judul-hero').text()).toBe('Praktik Kerja Lapangan di DTECH dan BMI');
-    expect(wrapper.text()).not.toContain('PT Bakti Maju Inovasi');
+    expect(wrapper.find('#judul-hero').text().replace(/\u00a0/g, ' ')).toBe('Praktik Kerja Lapangan di PT DTech Inovasi Indonesia dan PT Bakti Maju Inovasi');
     expect(wrapper.text()).not.toContain('Jl. Hasanudin');
   });
 
@@ -141,9 +141,9 @@ describe('lowongan di HP', () => {
     const wrapper = await render();
     expect(wrapper.findAll('[aria-labelledby="judul-tenggat"] li').map((li) => li.find('a > span > span').text())).toEqual(['DTECH', 'BMI', 'DTECH']);
     const choices = wrapper.findAll('#lowongan [role="group"] button');
-    expect(choices.map((c) => c.text())).toEqual(['Semua 6 program PKL', 'DTECH 3 program PKL', 'BMI 3 program PKL']);
+    expect(choices.map((c) => c.text())).toEqual(['Semua 6 program PKL', 'PT DTech Inovasi Indonesia 3 program PKL', 'PT Bakti Maju Inovasi 3 program PKL']);
     await choices[2].trigger('click');
-    expect(wrapper.find('#lowongan [role="group"] [aria-pressed="true"]').text()).toBe('BMI 3 program PKL');
+    expect(wrapper.find('#lowongan [role="group"] [aria-pressed="true"]').text()).toBe('PT Bakti Maju Inovasi 3 program PKL');
     expect(wrapper.find('#lowongan [aria-live]').text()).toBe('3 dari 6 program PKL cocok dengan filter.');
   });
 });

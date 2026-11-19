@@ -2,13 +2,13 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import CompanyFilter from './CompanyFilter.vue';
 
-const companies = [{ kode: 'dtech', namaSingkat: 'DTECH', count: 5 }, { kode: 'bmi', namaSingkat: 'BMI', count: 0 }];
+const companies = [{ kode: 'dtech', nama: 'PT DTech Inovasi Indonesia', count: 5 }, { kode: 'bmi', nama: 'PT Bakti Maju Inovasi', count: 0 }];
 
 describe('pilihan perusahaan di atas daftar lowongan', () => {
   it('menandai pilihan aktif, dan semua tombol perusahaan bergaya sama tanpa warna perusahaan', () => {
     const wrapper = mount(CompanyFilter, { props: { companies, total: 5, modelValue: 'bmi' } });
     const buttons = wrapper.findAll('button');
-    expect(buttons.map((b) => b.text())).toEqual(['Semua 5 program PKL', 'DTECH 5 program PKL', 'BMI 0 program PKL']);
+    expect(buttons.map((b) => b.text())).toEqual(['Semua 5 program PKL', 'PT DTech Inovasi Indonesia 5 program PKL', 'PT Bakti Maju Inovasi 0 program PKL']);
     expect(buttons.map((b) => b.attributes('aria-pressed'))).toEqual(['false', 'false', 'true']);
     expect(wrapper.findAll('[data-perusahaan]')).toHaveLength(0);
     expect(wrapper.find('[role="group"]').attributes('aria-labelledby')).toBe(wrapper.find('p').attributes('id'));

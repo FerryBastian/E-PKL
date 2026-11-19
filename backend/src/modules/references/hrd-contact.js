@@ -33,5 +33,5 @@ export async function contactSentence(companyId, ajakan = '') {
   }
   const all = await hrdContacts();
   if (!all.length) return `Hubungi HRD perusahaan tempat Anda mendaftar${ajakan}.`;
-  return `Hubungi HRD perusahaan tempat Anda mendaftar${ajakan}: ${all.map((c) => `${c.namaSingkat} di ${reach(c)}`).join('; ')}.`;
+  return `Hubungi HRD perusahaan tempat Anda mendaftar${ajakan}: ${all.map((c) => `${c.nama} di ${reach(c)}`).join('; ')}.`;
 }

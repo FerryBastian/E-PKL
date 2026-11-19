@@ -28,6 +28,30 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-11-19: Halaman publik memakai nama lengkap perusahaan
+
+**Ruang lingkup:** backend, frontend, docs
+
+**Alasan:** permintaan klien: identitas perusahaan di halaman publik ditulis dengan nama panjang dari Identitas perusahaan (mis. "PT DTech Inovasi Indonesia"), bukan singkatan DTECH dan BMI.
+
+**Perubahan:**
+
+- `backend/src/modules/public/public.service.js`: pilihan divisi di `GET /public/quotas/filters` membawa nama lengkap perusahaan (`company`) dan kodenya (`companyKode`), bukan nama singkat.
+- `frontend/src/components/CompanyTag.vue`: prop `lengkap` untuk menampilkan nama lengkap; tanpa prop tetap nama singkat (lonceng notifikasi, ganti peran).
+- `frontend/src/components/CompanyFilter.vue`: tombol memakai nama lengkap dan menjadi tombol bulat terpisah yang boleh turun baris (nama lengkap tidak muat dalam satu segmen di HP); di HP padding sisi 12px.
+- `frontend/src/components/QuotaCard.vue`, `frontend/src/components/QuotaList.vue`: baris perusahaan di kartu dan daftar HP memakai nama lengkap; baris kartu tidak lagi dipotong.
+- `frontend/src/views/public/PublicHomeView.vue`: judul hero, panel Segera ditutup, pilihan perusahaan, pilihan divisi, dan tab divisi memakai nama lengkap; spasi pertama nama tidak dipatah supaya "PT" tidak tertinggal di ujung baris; pilihan perusahaan di baris sendiri di atas Divisi, Jurusan, dan pencarian.
+- `frontend/src/views/public/QuotasView.vue`: judul "Program PKL PT …", pilihan perusahaan, dan pilihan divisi memakai nama lengkap; penyaringan divisi per perusahaan memakai kode, bukan nama.
+- `frontend/src/views/public/QuotaDetailView.vue`: label perusahaan di hero dan judul "Tentang PT …" memakai nama lengkap.
+- `frontend/src/layouts/SiteLayout.vue`: kaki halaman Hubungi HRD menulis nama lengkap perusahaan, termasuk di label tautan untuk pembaca layar.
+- `backend/src/modules/references/hrd-contact.js`: kalimat "Hubungi HRD perusahaan tempat Anda mendaftar: …" (pesan tautan kedaluwarsa di halaman status dan data diri tanpa login) menulis nama lengkap tiap perusahaan.
+- Tes: `backend/tests/requests.test.js`, `frontend/src/components/CompanyFilter.test.js`, `frontend/src/views/public/PublicHomeView.test.js`, `frontend/src/views/public/QuotaDetailView.test.js` disesuaikan ke nama lengkap.
+- `docs/DESIGN.md`: portal gabungan, penyaring lowongan, dan kaki halaman diperbarui ke nama lengkap.
+
+**Verifikasi:** `npx vitest run` frontend: 586 lulus, 0 gagal. Backend `npx vitest run tests/applications.test.js tests/participants.test.js tests/requests.test.js`: 48 lulus. ESLint berkas yang diubah bersih. Dicek di browser (server uji 3011/5174): beranda 1256×590 (hero dan bagian Program PKL tetap muat satu layar), beranda dan `/lowongan` di HP 360px tanpa gulir mendatar, detail lowongan, dan `/lowongan?perusahaan=dtech` (judul dan pilihan divisi).
+
+**Catatan:** nama singkat tetap dipakai di dalam aplikasi (pemilih perusahaan superadmin, tab chat HRD, format nomor surat, lonceng). Dialog pendaftaran instansi (`SchoolApplicationDialog`) masih memakai nama singkat karena hanya tampil setelah masuk.
+
 # Entri
 
 ## 2026-11-19: Perbaikan hasil pemeriksaan menyeluruh, nomor 19 sampai 28

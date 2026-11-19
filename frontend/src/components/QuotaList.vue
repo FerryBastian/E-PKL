@@ -26,6 +26,7 @@ defineProps({ items: { type: Array, required: true } });
             <span class="min-w-0">
               <CompanyTag
                 :company="quota.company"
+                lengkap
                 class="mb-1"
               />
               <span class="block font-semibold leading-snug text-teks">{{ quota.division.name }}</span>

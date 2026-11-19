@@ -41,7 +41,7 @@ const { filters, perPage, hasFilter, list, pageCount, load, apply, clear } = use
 // publik maupun di tab Lowongan akun instansi. Tautan "Lihat lowongan" di bagian Perusahaan beranda membuka halaman ini
 // dengan ?perusahaan=.
 const companies = ref([]);
-const chosenCompany = computed(() => companies.value.find((c) => c.kode === filters.value.perusahaan)?.namaSingkat ?? '');
+const chosenCompany = computed(() => companies.value.find((c) => c.kode === filters.value.perusahaan) ?? null);
 const companyTotal = computed(() => companies.value.reduce((sum, c) => sum + c.count, 0));
 
 const options = ref({ divisions: [], majors: [] });
@@ -49,13 +49,13 @@ const descriptions = ref([]);
 const applying = ref({ open: false, quota: null });
 const divisionDescription = (name) => descriptions.value.find((d) => d.name === name)?.deskripsi ?? null;
 onMounted(async () => {
-  listPublicCompanies(isStudent.value ? (auth.user?.kategoriPelamar === 'siswa' ? 'sekolah' : 'mahasiswa') : undefined).then((items) => { companies.value = items.map((c) => ({ kode: c.kode, namaSingkat: c.namaSingkat, count: c.lowonganDibuka })); }).catch(() => {});
+  listPublicCompanies(isStudent.value ? (auth.user?.kategoriPelamar === 'siswa' ? 'sekolah' : 'mahasiswa') : undefined).then((items) => { companies.value = items.map((c) => ({ kode: c.kode, nama: c.nama ?? c.namaSingkat, count: c.lowonganDibuka })); }).catch(() => {});
   listPublicDivisions().then((items) => { descriptions.value = items; }).catch(() => {});
   try {
     const data = await quotaFilters();
     options.value = {
       // Nama divisi bisa sama di dua perusahaan, jadi perusahaannya ikut disebut.
-      divisions: data.divisions.map((d) => ({ value: String(d.id), name: d.name, company: d.company })),
+      divisions: data.divisions.map((d) => ({ value: String(d.id), name: d.name, company: d.company, companyKode: d.companyKode })),
       majors: data.majors.map((m) => ({ value: String(m.id), label: m.name })),
     };
   } catch {
@@ -65,7 +65,7 @@ onMounted(async () => {
 // Pilihan divisi mengikuti perusahaan terpilih; tanpa pilihan perusahaan, nama divisi yang bisa sama di dua perusahaan
 // disertai nama perusahaannya.
 const divisionOptions = computed(() => options.value.divisions
-  .filter((d) => !chosenCompany.value || d.company === chosenCompany.value)
+  .filter((d) => !chosenCompany.value || d.companyKode === chosenCompany.value.kode)
   .map((d) => ({ value: d.value, label: chosenCompany.value || !d.company ? d.name : `${d.name} (${d.company})` })));
 const labelIn = (items, value, fallback) => items.find((o) => o.value === value)?.label ?? fallback;
 const activeFilters = computed(() => [
@@ -94,7 +94,7 @@ const activeFilters = computed(() => [
         Beranda
       </RouterLink>
       <h1 class="text-3xl font-bold leading-tight max-md:text-2xl lg:text-5xl">
-        Program PKL {{ chosenCompany }}
+        Program PKL {{ chosenCompany?.nama }}
       </h1>
       <p
         v-if="!auth.isAuthenticated"

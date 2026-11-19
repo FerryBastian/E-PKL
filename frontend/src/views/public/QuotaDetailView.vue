@@ -239,6 +239,7 @@ async function shareLink() {
               <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <CompanyTag
                   :company="quota.company"
+                  lengkap
                   on-nav
                 />
                 <span class="text-sm text-nav-lembut">{{ audienceLine }}</span>
@@ -571,7 +572,7 @@ async function shareLink() {
               id="judul-lokasi"
               class="text-xl font-bold"
             >
-              Tentang {{ owner.namaSingkat ?? owner.nama }}
+              Tentang {{ owner.nama ?? owner.namaSingkat }}
             </h2>
             <p
               v-if="owner.tentang"

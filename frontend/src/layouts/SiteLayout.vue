@@ -338,17 +338,14 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
               v-for="contact in contacts"
               :key="contact.kode"
             >
-              <h3
-                class="text-sm font-medium text-nav-lembut"
-                :title="contact.nama"
-              >
-                {{ contact.namaSingkat }}
+              <h3 class="text-sm font-medium text-nav-lembut">
+                {{ contact.nama ?? contact.namaSingkat }}
               </h3>
               <ul class="grid gap-1">
                 <li v-if="contact.email">
                   <a
                     :href="`mailto:${contact.email}`"
-                    :aria-label="`Email HRD ${contact.namaSingkat}: ${contact.email}`"
+                    :aria-label="`Email HRD ${contact.nama ?? contact.namaSingkat}: ${contact.email}`"
                     class="inline-flex min-h-11 items-center gap-2.5 break-all underline-offset-2 hover:underline md:min-h-8"
                   >
                     <AppIcon
@@ -360,7 +357,7 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
                 <li v-if="contact.phone">
                   <a
                     :href="`tel:${telOf(contact.phone)}`"
-                    :aria-label="`Telepon HRD ${contact.namaSingkat}: ${contact.phone}`"
+                    :aria-label="`Telepon HRD ${contact.nama ?? contact.namaSingkat}: ${contact.phone}`"
                     class="inline-flex min-h-11 items-center gap-2.5 tabular-nums underline-offset-2 hover:underline md:min-h-8"
                   >
                     <AppIcon
