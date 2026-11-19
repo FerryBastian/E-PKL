@@ -357,11 +357,29 @@ export async function accept(id, body, user) {
       }));
     }
     if (mandiri) outbox.push(...await notifyInstitutionOfAcceptance(tx, { applicant, participant, letter, penempatan, periode, mouAktif, user }));
+    else {
+      await notifyInstitutionAccounts(tx, applicant, `${applicant.nama} diterima PKL`,
+        `Kode peserta ${participant.kodePeserta}, ${penempatan}, ${periode}. Surat balasan dikirim ke email kontak pengajuan ${applicant.application.noRegistrasi}.`);
+    }
     await letters.recordDeliveries(tx, letter.id, outbox);
     await sendDataLink(tx, participant, user.id);
     return { participant, letter };
   });
   return { ...(await get(id)), accepted: result };
+}
+
+// Hasil seleksi siswa yang didaftarkan instansi juga masuk lonceng akun instansi itu (2026-11-19), di samping email ke
+// kontak pengajuan: email di formulir belum tentu milik akun yang dipakai masuk, jadi rekan lain ikut tahu. Pengirim
+// pengajuan ikut walau akunnya masih menunggu persetujuan bergabung, karena ia tetap melihat kirimannya sendiri.
+async function notifyInstitutionAccounts(tx, applicant, judul, isi) {
+  const application = await tx.application.findUnique({ where: { id: applicant.application.id }, select: { submittedByUserId: true } });
+  const accounts = await tx.user.findMany({
+    where: { role: 'pemohon', isActive: true, schoolId: applicant.application.school.id, schoolVerifiedAt: { not: null } }, select: { id: true },
+  });
+  await inbox.notify(tx, {
+    recipients: [...accounts, application?.submittedByUserId], jenis: 'hasil-seleksi-instansi', judul, isi,
+    tautan: `/pendaftaran/${applicant.application.id}`, relatedType: 'application_student', relatedId: applicant.id,
+  });
 }
 
 // Instansi pendaftar mandiri dikabari saat pelamar diterima (permintaan pengguna 2026-11-17: sekolah harus tahu
@@ -415,6 +433,7 @@ async function rejectOne(id, { alasan }, user) {
       relatedId: id,
       createdBy: user.id,
     });
+    if (!mandiri) await notifyInstitutionAccounts(tx, applicant, `${applicant.nama} tidak lolos seleksi`, `Pengajuan ${applicant.application.noRegistrasi}. Alasan: ${alasan}`);
     const contact = applicant.application.contactEmail;
     if (contact && contact !== applicant.email) {
       await notifications.enqueue(tx, {

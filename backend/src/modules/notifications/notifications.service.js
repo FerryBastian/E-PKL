@@ -23,8 +23,10 @@ const assertNotPaused = () => {
   if (env.messagingPaused) throw new AppError(`${PAUSED_NOTE} Pesan tidak dikirim.`, 409, 'MESSAGING_PAUSED');
 };
 
-// Email uji coba memeriksa SMTP untuk alamat sembarang, bukan pemberitahuan bagi pemilik alamat itu.
-const NOT_FOR_WHATSAPP = new Set(['uji-coba']);
+// Email uji coba memeriksa SMTP untuk alamat sembarang, bukan pemberitahuan bagi pemilik alamat itu. Tautan cek status,
+// sertifikat siap, dan surat dari halaman Surat cukup lewat email (permintaan pengguna 2026-11-19): perlu disimpan, tetapi
+// tidak mendesak, jadi WhatsApp disisakan untuk pesan yang menuntut tindakan atau kehadiran.
+const NOT_FOR_WHATSAPP = new Set(['uji-coba', 'tautan-status', 'sertifikat-siap', 'surat-umum']);
 
 // WhatsApp mendampingi email, bukan menggantikannya: penerima tanpa nomor tetap mendapat emailnya. Setiap lampiran menjadi
 // baris sendiri, supaya kegagalan mengirim file tidak membuat teksnya terkirim dua kali saat dicoba ulang.

@@ -21,7 +21,7 @@ const sample = (empty) => new Proxy({}, {
 const rendered = (name, empty = false) => render(name, sample(empty), { company });
 
 describe('semua template pesan', () => {
-  // 14 template dihapus 2026-11-18 bersama pesannya (instruksi bagian 9, Pesan yang dihapus).
+  // 14 template dihapus 2026-11-18, lalu mou-akan-berakhir, bukti-lamaran, dan data-lengkap 2026-11-19 (instruksi bagian 9).
   it('ada lebih dari 20 template dan semuanya bisa dirender', () => {
     expect(names.length).toBeGreaterThan(20);
     for (const name of names) expect(() => rendered(name)).not.toThrow();
@@ -53,14 +53,13 @@ describe('semua template pesan', () => {
     expect(shared.html).toContain('>DIIP</p>');
   });
 
-  it('tidak ada aturan MOU lama, kata ganda, atau "diterima" yang bisa terbaca lolos seleksi pada bukti lamaran', () => {
+  it('tidak ada aturan MOU lama atau kata ganda', () => {
     for (const name of names) {
       const { subject, text } = rendered(name);
       const all = `${subject}\n${text}`;
       expect(all, name).not.toMatch(/setelah MOU aktif|tanpa MOU aktif tidak bisa|bisa langsung diterima|MOU sekolah/i);
       expect(all, name).not.toMatch(/\b(\w+) \1\b/i);
     }
-    expect(rendered('bukti-lamaran').subject).not.toMatch(/diterima/);
   });
 
   it('versi WhatsApp tidak mengajak membalas atau menyebut "email ini" sebagai pesannya', () => {

@@ -156,7 +156,7 @@ const extDialog = ref(false);
             >
               Penilaian akhir:
               <StatusChip :value="evaluation.statusPenilaian" />
-              <span v-if="!evaluation.bisaDinilai">Nilai bisa diisi menjelang tanggal selesai; pengingat dikirim ke email Anda.</span>
+              <span v-if="!evaluation.bisaDinilai">Nilai bisa diisi menjelang tanggal selesai; pengingatnya muncul di notifikasi (ikon lonceng).</span>
             </p>
           </section>
 

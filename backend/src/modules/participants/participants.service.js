@@ -306,11 +306,9 @@ export async function markDataComplete(id, user) {
     if (missing.length) throw new AppError(`Data belum lengkap: ${missing.join(', ')}.`, 409, 'DATA_INCOMPLETE');
     const { count } = await repository.updateStatusIf(id, 'menunggu_data', { status: 'data_lengkap' }, tx);
     if (!count) throw new AppError('Status peserta baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
+    // Tanpa pesan ke peserta (2026-11-19): tidak ada yang perlu ia lakukan, dan langkah berikutnya (undangan pembekalan)
+    // tetap dikirim.
     await audit.log(tx, { entity: 'participants', entityId: id, action: 'status', oldValue: { status: 'menunggu_data' }, newValue: { status: 'data_lengkap' }, userId: user.id });
-    await notifications.enqueue(tx, {
-      recipient: participant.email, template: 'data-lengkap', data: { name: participant.nama, kodePeserta: participant.kodePeserta },
-      relatedType: 'participant', relatedId: id, createdBy: user.id,
-    });
   });
   return get(id, user);
 }

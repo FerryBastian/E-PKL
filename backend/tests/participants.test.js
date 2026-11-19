@@ -191,7 +191,8 @@ describe('Master Data dan verifikasi HRD', () => {
     }
     const done = await api().post(`/api/v1/participants/${id}/data-complete`).set(auth(ctx.hrd.token));
     expect(done.body.data.status).toBe('data_lengkap');
-    expect(await prisma.notificationOutbox.count({ where: { subject: { startsWith: 'Data peserta PKL' } } })).toBe(1);
+    // Tanpa pesan ke peserta (2026-11-19); langkah berikutnya, undangan pembekalan, tetap dikirim.
+    expect(await prisma.notificationOutbox.count({ where: { subject: { startsWith: 'Data peserta PKL' } } })).toBe(0);
     // Sejak 2026-11-13 data diri tetap bisa diminta setelah Data Lengkap (mode pembaruan); statusnya tidak berubah.
     const update = await api().post(`/api/v1/participants/${id}/data-link`).set(auth(ctx.hrd.token));
     expect(update.status).toBe(200);

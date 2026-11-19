@@ -22,8 +22,6 @@ import * as companies from '../companies/companies.service.js';
 import * as repository from './applications.repository.js';
 
 const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
-const formatDate = (value) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
-  .format(new Date(`${value}T00:00:00Z`));
 
 
 // Validasi instruksi 7.2 dan 7.3. Semua dicek sebelum nomor registrasi dibuat. MOU tidak lagi syarat mendaftar
@@ -81,8 +79,7 @@ export async function validateApplication({ requestId, schoolId, students, audie
 // Pengajuan menjadi milik perusahaan pemilik lowongannya (docs/multi-perusahaan.md). Akun instansi tidak punya perusahaan
 // aktif, jadi pengajuan dan notifikasinya dijalankan di dalam konteks perusahaan lowongan itu.
 // `afterCreate(tx, application)` menyimpan data tambahan di transaksi yang sama (mis. detail lamaran mahasiswa).
-// `kategori` (mahasiswa/siswa) hanya untuk pendaftar mandiri: menentukan istilah di bukti pendaftarannya.
-export async function createInTransaction({ quota, school, source, kategori = 'mahasiswa', user, contact, students, suratFileId, afterCreate }) {
+export async function createInTransaction({ quota, school, source, user, contact, students, suratFileId, afterCreate }) {
   const { companyId } = await prisma.placementRequest.findUniqueOrThrow({ where: { id: quota.id }, select: { companyId: true } });
   const ttlDays = await settings.get('status_link_ttl_days', prisma, { companyId });
   return runWithCompany(companyId, () => prisma.$transaction(async (tx) => {
@@ -113,25 +110,9 @@ export async function createInTransaction({ quota, school, source, kategori = 'm
       links.set(student.id, `${env.appBaseUrl}/status/${token}`);
     }
 
-    // Bukti lamaran hanya untuk pendaftar mandiri; instansi tidak lagi menerima bukti pengajuan (permintaan pengguna
-    // 2026-11-18), nomor registrasinya tampil di aplikasi setelah mengirim.
+    // Tidak ada bukti pengajuan maupun bukti lamaran (instansi sejak 2026-11-18, pendaftar mandiri sejak 2026-11-19): yang
+    // menerima adalah orang yang baru saja mengirim, dan nomor registrasinya tampil di layar serta di akunnya.
     const penempatan = [quota.division.name, quota.workshop?.name].filter(Boolean).join(', ');
-    if (mandiri) {
-      await notifications.enqueue(tx, {
-        recipient: contact.email,
-        template: 'bukti-lamaran',
-        // Mahasiswa disapa dengan nama di profilnya (permintaan pengguna 2026-11-17).
-        data: {
-          name: contact.name, noRegistrasi, sekolah: school.name, penempatan,
-          periode: `${formatDate(quota.periodeMulai)} sampai ${formatDate(quota.periodeSelesai)}`,
-          pantau: `Pantau statusnya di menu Lamaran saya setelah masuk ke DIIP:\n${env.appBaseUrl}/lamaran-saya`,
-          // Siswa SMK/SMA yang mendaftar sendiri (2026-11-17): istilah PKL dan sekolah, bukan magang dan kampus.
-          lamaran: kategori === 'siswa' ? 'Pendaftaran PKL' : 'Lamaran magang', labelInstansi: kategori === 'siswa' ? 'Sekolah' : 'Kampus',
-        },
-        relatedType: 'application',
-        relatedId: application.id,
-      });
-    }
     for (const student of mandiri ? [] : application.students) {
       await notifications.enqueue(tx, {
         recipient: student.email,

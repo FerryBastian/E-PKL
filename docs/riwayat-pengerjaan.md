@@ -30,6 +30,27 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 # Entri
 
+## 2026-11-19: Email dan WhatsApp hanya untuk pesan yang penting dan mendesak
+
+**Ruang lingkup:** backend | frontend | docs
+
+**Alasan:** permintaan pengguna setelah crosscheck daftar pesan email dan WhatsApp: WhatsApp dan email disisakan untuk pesan yang paling penting dan mendesak. Pengguna menyetujui usulan berikut: bukti lamaran pendaftar mandiri dan kabar data lengkap dihapus; tautan cek status, sertifikat siap, dan surat dari halaman Surat cukup lewat email; hasil seleksi siswa yang didaftarkan instansi juga masuk lonceng akun instansi.
+
+**Perubahan:**
+
+- `backend/src/modules/applications/applications.service.js`, `students/students.service.js`: email `bukti-lamaran` dihapus beserta isian `kategori` yang hanya dipakai pesan itu.
+- `backend/src/modules/participants/participants.service.js`: email `data-lengkap` dihapus.
+- `backend/src/modules/notifications/templates/bukti-lamaran.txt`, `data-lengkap.txt`: dihapus.
+- `backend/src/modules/notifications/notifications.service.js`: `tautan-status`, `sertifikat-siap`, dan `surat-umum` masuk `NOT_FOR_WHATSAPP`, jadi hanya lewat email.
+- `backend/src/modules/applications/applicants.service.js`: penerimaan dan penolakan siswa yang didaftarkan instansi membuat notifikasi aplikasi `hasil-seleksi-instansi` untuk semua akun instansi yang disetujui dan pengirim pengajuannya, di samping email ke kontak pengajuan.
+- `frontend/src/views/divisi/DivisionParticipantDetailView.vue`: teks "pengingat dikirim ke email Anda" diganti, karena pengingat penilaian sudah lewat lonceng.
+- `backend/tests/` (students, participants, notification-templates, whatsapp, selection): menyesuaikan pesan yang dihapus, memastikan tiga pesan hanya lewat email, dan memastikan lonceng hasil seleksi sampai ke akun instansi yang benar.
+- `docs/instruksi-alur-pengeerjaan.md` (bagian 9 dan alur lamaran mahasiswa), `docs/api.md`.
+
+**Verifikasi:** `npx vitest run` backend: 499 lulus, 0 gagal; frontend: 582 lulus, 0 gagal. `npx eslint` backend dan frontend bersih.
+
+**Catatan:** Pesan ke siswa dan peserta tidak bisa dipindah ke lonceng karena mereka tidak punya akun; yang tetap lewat email dan WhatsApp adalah pesan yang menuntut tindakan atau kehadiran (interview, hasil seleksi, data diri, pembekalan, siap mulai, nurturing, surat balasan, akun).
+
 ## 2026-11-19: Penanda tugas tertunda di sidebar dan bilah bawah
 
 **Ruang lingkup:** backend | frontend | docs

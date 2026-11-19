@@ -119,6 +119,18 @@ describe('WhatsApp mendampingi email', () => {
     expect(await rowsOf('whatsapp')).toHaveLength(0);
   });
 
+  // Pesan yang perlu disimpan tetapi tidak mendesak cukup lewat email (permintaan pengguna 2026-11-19).
+  it.each([
+    ['tautan-status', { name: 'Ani', noRegistrasiPeserta: 'REG-1-01', penempatan: 'Produksi', sekolah: 'SMK A', url: 'http://x' }],
+    ['sertifikat-siap', { name: 'Ani', nomor: '13.0001', url: 'http://x' }],
+    ['surat-umum', { name: 'SMK A', perihal: 'Perpanjangan masa PKL', jenis: 'surat perpanjangan', nomor: '1/X', untuk: '', tentang: '' }],
+  ])('%s hanya lewat email', async (template, data) => {
+    enable();
+    await enqueue(prisma, { recipient: 'pic@uji.test', template, data });
+    expect(await rowsOf('email')).toHaveLength(1);
+    expect(await rowsOf('whatsapp')).toHaveLength(0);
+  });
+
   it('notifikasi channel dbis tidak ikut dikirim ke WhatsApp', async () => {
     enable();
     await send({ channel: 'dbis' });

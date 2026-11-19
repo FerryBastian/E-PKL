@@ -197,7 +197,7 @@ export async function apply(user, body) {
     throw error;
   }
   const id = await createInTransaction({
-    ...validated, source: 'siswa', kategori: profile.kategori, user, contact: { name: profile.user.name, email: profile.user.email, phone: profile.phone },
+    ...validated, source: 'siswa', user, contact: { name: profile.user.name, email: profile.user.email, phone: profile.phone },
     students: [student], suratFileId: siswa ? null : body.suratPengantarFileId,
     afterCreate: async (tx, application) => {
       // Dua lamaran yang dikirim bersamaan sama-sama lolos pemeriksaan di atas. Kunci per akun menahan lamaran kedua

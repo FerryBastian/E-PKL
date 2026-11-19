@@ -106,7 +106,7 @@ describe('akun mahasiswa', () => {
 });
 
 describe('lamaran mahasiswa', () => {
-  it('melamar kuota mahasiswa: tercatat sebagai pengajuan kampus, email bukti, terlihat HRD lengkap dengan CV', async () => {
+  it('melamar kuota mahasiswa: tercatat sebagai pengajuan kampus tanpa email bukti, terlihat HRD lengkap dengan CV', async () => {
     const ctx = await setup();
     const forStudents = await ctx.quota('mahasiswa');
     const forSchools = await ctx.quota('sekolah');
@@ -127,9 +127,8 @@ describe('lamaran mahasiswa', () => {
     expect(application).toMatchObject({ source: 'siswa', submittedByUserId: mhs.user.id, contactEmail: mhs.user.email, suratPengajuanFileId: surat.id });
     expect(application.students[0]).toMatchObject({ nama: 'Rina Mahasiswa', nisnNim: '2201001', majorId: ctx.major.id });
     expect(application.students[0].studentDetail).toMatchObject({ cvFileId: mhs.cv.id, ktmFileId: mhs.ktm.id, semester: 6, motivasi: 'Ingin belajar proses produksi.' });
-    const mails = await prisma.notificationOutbox.findMany({ where: { recipient: mhs.user.email, channel: 'email' } });
-    expect(mails.map((m) => m.subject)).toEqual([`Lamaran magang DTECH ${application.noRegistrasi} terkirim`]);
-    expect(mails[0].body).toContain('/lamaran-saya');
+    // Tanpa bukti lamaran (2026-11-19): nomor registrasinya tampil di layar dan di Lamaran saya.
+    expect(await prisma.notificationOutbox.count({ where: { recipient: mhs.user.email } })).toBe(0);
 
     // Lamaran yang sama dikirim lagi tertahan aturan satu lamaran diproses dalam satu waktu.
     const again = await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(forStudents, surat));
@@ -484,9 +483,7 @@ describe('siswa SMK/SMA mendaftar sendiri', () => {
     const application = await prisma.application.findFirst({ include: { students: { include: { studentDetail: true } } } });
     expect(application).toMatchObject({ source: 'siswa', suratPengajuanFileId: null });
     expect(application.students[0].studentDetail).toMatchObject({ kategori: 'siswa', kelas: 11, guruPembimbing: 'Pak Harto', teleponInstansi: '0812-7777-8888', cvFileId: null });
-    const receipt = await prisma.notificationOutbox.findFirst({ where: { recipient: budi.user.email, channel: 'email' } });
-    expect(receipt.subject).toBe(`Pendaftaran PKL DTECH ${application.noRegistrasi} terkirim`);
-    expect(receipt.body).toContain('Sekolah: SMK Mandiri Uji');
+    expect(await prisma.notificationOutbox.count({ where: { recipient: budi.user.email } })).toBe(0);
 
     // HRD melihatnya di Pendaftaran mandiri beserta kelas dan telepon sekolah.
     const list = await api().get('/api/v1/application-students?source=siswa').set(auth(ctx.hrd.token));

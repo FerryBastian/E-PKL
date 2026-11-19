@@ -425,3 +425,26 @@ describe('aksi massal', () => {
     expect((await api().post('/api/v1/application-students/bulk/reject').set(auth(token)).send({ ids: [a], alasan: 'x' })).status).toBe(403);
   });
 });
+
+describe('hasil seleksi di lonceng akun instansi (2026-11-19)', () => {
+  it('diterima dan ditolak sampai ke akun instansi yang disetujui dan pengirim pengajuannya, bukan ke instansi lain', async () => {
+    const ctx = await setup();
+    const rekan = await createUser('pemohon', { schoolId: ctx.school.id });
+    const pengirim = await createUser('pemohon', { schoolId: ctx.school.id, schoolVerifiedAt: null });
+    const lain = await createUser('pemohon', { schoolId: (await createSchool()).id });
+    await prisma.application.update({ where: { id: ctx.application.id }, data: { submittedByUserId: pengirim.id } });
+    const [a, b] = ctx.students.map((s) => s.id);
+    await schedule(ctx, a);
+    await accept(ctx, a);
+    await api().post(`/api/v1/application-students/${b}/reject`).set(auth(ctx.hrd.token)).send({ alasan: 'Jurusan kurang sesuai.' });
+
+    const titles = async (user) => (await inboxOf(user.id, 'hasil-seleksi-instansi')).map((n) => n.judul).sort();
+    const expected = ['Siswa 1 diterima PKL', 'Siswa 2 tidak lolos seleksi'];
+    expect(await titles(rekan)).toEqual(expected);
+    expect(await titles(pengirim)).toEqual(expected);
+    expect(await titles(lain)).toEqual([]);
+    const [rejected] = await inboxOf(rekan.id, 'hasil-seleksi-instansi');
+    expect(rejected).toMatchObject({ isi: expect.stringContaining('Alasan: Jurusan kurang sesuai.'), tautan: `/pendaftaran/${ctx.application.id}` });
+  });
+});
+

@@ -379,7 +379,7 @@ Status yang dilihat pemohon: jika belum `diterima`, tampilkan status pengajuan. 
 
 - Kuota yang dipilih harus berstatus `dibuka`, belum lewat batas, dan belum `terpenuhi`.
 - Sasaran kuota (2026-11-11): instansi SMK/SMA hanya ke kuota `sekolah` atau `semua`; kampus (universitas, politeknik) dan mahasiswa yang melamar sendiri hanya ke kuota `mahasiswa` atau `semua` (409 `AUDIENCE_MISMATCH`). Instansi berjenis lainnya tidak dibatasi.
-- Lamaran mahasiswa: profil wajib ada dengan CV dan KTM (409 `PROFILE_INCOMPLETE`), surat pengantar unggahan sendiri, periode selesai tidak sebelum mulai dan tidak sebelum hari ini. Email bukti lamaran (`bukti-lamaran`) ke mahasiswa; tanpa tautan status terpisah karena dipantau dari akun.
+- Lamaran mahasiswa: profil wajib ada dengan CV dan KTM (409 `PROFILE_INCOMPLETE`), surat pengantar unggahan sendiri, periode selesai tidak sebelum mulai dan tidak sebelum hari ini. Tanpa email bukti lamaran (dihapus 2026-11-19): nomor registrasinya tampil setelah mengirim dan di Lamaran saya; tanpa tautan status terpisah karena dipantau dari akun.
 - Jurusan siswa harus termasuk dalam `placement_request_majors` kuota tersebut.
 - Email wajib valid. Email akun instansi terverifikasi lewat Google atau tautan kata sandi. Untuk siswa, email dianggap terverifikasi ketika tautan data diri dibuka dan form dikirim (`email_verified_at`) **[ASUMSI]**.
 - Satu siswa (kombinasi NISN/NIM + email) tidak boleh punya dua pengajuan aktif pada kuota yang sama.
@@ -532,6 +532,7 @@ Semua pengiriman lewat tabel `notification_outbox`, bukan dikirim langsung di da
 **WhatsApp** mendampingi email lewat `enqueue`, jadi pemanggil notifikasi tidak perlu tahu channel ini:
 
 - Setiap baris email membuat baris `whatsapp` dengan judul tebal dan isi yang sama. Penerima tanpa nomor tetap mendapat email, dan email uji coba serta notifikasi channel `dbis` tidak ikut.
+- Email saja, tanpa WhatsApp (permintaan pengguna 2026-11-19): tautan cek status (`tautan-status`), sertifikat siap (`sertifikat-siap`), dan surat dari halaman Surat termasuk surat perpanjangan (`surat-umum`). Isinya perlu disimpan tetapi tidak mendesak, jadi WhatsApp disisakan untuk pesan yang menuntut tindakan atau kehadiran (`NOT_FOR_WHATSAPP` di `notifications.service.js`).
 - Nomor dicari dari email penerima (`findWhatsappNumber`), berurutan: nomor di akun, nomor peserta, nomor siswa saat didaftarkan, nomor kontak di pengajuan terbaru, kontak instansi akun itu, lalu kontak sekolah. Nomor pengajuan didahulukan karena pengaju dari satu instansi bisa berganti orang, sedangkan kontak instansi diisi HRD. Hanya nomor HP Indonesia yang dipakai; nomor kantor dilewati.
 - Lampiran menjadi baris sendiri, jadi coba ulang tidak mengirim teksnya dua kali.
 - Isi bertautan token dihapus dari outbox setelah terkirim, sama seperti email.
@@ -553,9 +554,8 @@ Peristiwa yang wajib mengirim notifikasi:
 
 | Peristiwa | Penerima | Channel |
 |---|---|---|
-| Bukti lamaran pendaftar mandiri | Siswa atau mahasiswa | Email |
 | Undangan interview (tanggal, link Zoom) | Siswa | Email |
-| Diterima / ditolak + surat balasan | Pemohon dan siswa | Email |
+| Diterima / ditolak + surat balasan | Pemohon dan siswa | Email; siswa yang didaftarkan instansi juga ke notifikasi aplikasi semua akun instansi itu (`hasil-seleksi-instansi`, 2026-11-19) |
 | Tautan form data diri | Siswa | Email |
 | Undangan pembekalan | Siswa | Email |
 | Perubahan jadwal dan pembatalan pembekalan | Siswa yang sudah diundang | Email |
@@ -563,7 +563,7 @@ Peristiwa yang wajib mengirim notifikasi:
 | Pengingat kebutuhan rutin H-30 | PIC Divisi | Notifikasi aplikasi dan DBIS |
 | Pengingat penilaian akhir | PIC Divisi | Notifikasi aplikasi dan DBIS |
 | MOU hampir habis | HRD | Notifikasi aplikasi |
-| Surat perpanjangan setelah disetujui | Peserta dan instansi | Email |
+| Surat perpanjangan setelah disetujui | Peserta dan instansi | Email saja |
 
 **Notifikasi aplikasi (lonceng di bilah atas, permintaan pengguna 2026-11-19).** Pemberitahuan antarpihak yang penerimanya masuk ke aplikasi (HRD, Divisi, admin, dan akun instansi) tidak lagi lewat email atau WhatsApp, tetapi lewat notifikasi di dalam aplikasi. Email dan WhatsApp tetap untuk siswa, mahasiswa, kontak instansi yang menerima surat, dan pesan akun (akun baru, lupa kata sandi).
 
@@ -575,13 +575,14 @@ Peristiwa yang wajib mengirim notifikasi:
 - Browser memeriksa jumlah belum dibaca tiap 60 detik, saat tab kembali dibuka, dan saat pindah halaman. Ini polling, bukan SSE seperti chat: Divisi tidak punya stream, dan stream kedua per tab cepat menghabiskan batas enam koneksi browser bila banyak tab terbuka.
 - Pengingat H-30 dan pengingat penilaian tetap dikirim ke DBIS bila adapternya mendukung notifikasi; email ke PIC tidak lagi. Templat `mou-akan-berakhir` dihapus.
 - Bukti pengajuan instansi tidak dijadikan notifikasi: penerimanya adalah orang yang baru saja menekan Kirim, dan nomor registrasinya sudah tampil di layar.
+- Hasil seleksi siswa yang didaftarkan instansi (diterima atau tidak lolos) juga masuk notifikasi semua akun instansi yang disetujui dan pengirim pengajuannya (`hasil-seleksi-instansi`), di samping email ke kontak pengajuan, karena email di formulir belum tentu milik akun yang dipakai masuk.
 
 **Pesan yang dihapus (permintaan pengguna 2026-11-18, mengubah tabel di atas dan sebagian alur di dokumen workflow).** Pesan berikut tidak lagi dikirim lewat email, WhatsApp, maupun DBIS. Sejak 2026-11-19 semuanya kecuali bukti pengajuan instansi kembali sampai ke penerimanya sebagai notifikasi aplikasi dengan `jenis` yang sama; tautannya membuka halaman di kolom terakhir:
 
 | Pesan yang dihapus | Penerima semula | Tempat melihatnya di aplikasi |
 |---|---|---|
 | Status kebutuhan PKL: disetujui, perlu revisi, ditolak, dibuka, ditutup (`status-kebutuhan`) | PIC Divisi | Detail kebutuhan |
-| Bukti pengajuan dari instansi (`bukti-pendaftaran`); bukti lamaran pendaftar mandiri tetap dikirim | Kontak instansi | Pengajuan PKL di akun instansi |
+| Bukti pengajuan dari instansi (`bukti-pendaftaran`) | Kontak instansi | Pengajuan PKL di akun instansi |
 | Permintaan bergabung ke akun instansi (`akun-instansi-minta-gabung`) | Rekan akun instansi | Identitas instansi |
 | Akun instansi menunggu persetujuan HRD (`akun-instansi-perlu-persetujuan`) | HRD | Detail instansi |
 | Hasil persetujuan akun instansi (`akun-instansi-disetujui`, `akun-instansi-ditolak`) | Akun yang meminta | Identitas instansi |
@@ -592,6 +593,13 @@ Peristiwa yang wajib mengirim notifikasi:
 | Nilai dikembalikan untuk diperbaiki (`nilai-perlu-perbaikan`) | PIC Divisi | Penilaian |
 | MOU diunggah instansi (`mou-diunggah`) | HRD | Detail instansi |
 | Hasil pemeriksaan MOU (`mou-divalidasi`, `mou-ditolak`) | Akun instansi pengunggah | Identitas instansi |
+
+**Dihapus 2026-11-19 tanpa pengganti di lonceng** (permintaan pengguna, setelah crosscheck daftar pesan email dan WhatsApp):
+
+| Pesan yang dihapus | Penerima semula | Tempat melihatnya |
+|---|---|---|
+| Bukti lamaran pendaftar mandiri (`bukti-lamaran`) | Pendaftar mandiri | Layar setelah mengirim dan Lamaran saya |
+| Data peserta sudah lengkap (`data-lengkap`) | Peserta | Langkah berikutnya, undangan pembekalan, tetap dikirim |
 
 ---
 
