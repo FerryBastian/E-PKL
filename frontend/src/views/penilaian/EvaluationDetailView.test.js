@@ -219,3 +219,14 @@ describe('pratinjau sertifikat untuk HRD sebelum terbit', () => {
     expect(button(wrapper, 'Pratinjau sertifikat')).toBeUndefined();
   });
 });
+
+describe('peserta rolling dinilai divisi yang paling lama diikuti (2026-11-20)', () => {
+  it('menyebut penempatan sekarang bila berbeda dari divisi penilai', async () => {
+    const wrapper = await open('divisi', { ...base, workshop: null, penempatanSekarang: { division: { name: 'Maintenance' }, workshop: null } });
+    expect(wrapper.text()).toContain('Peserta ini dirolling dan sekarang di Maintenance. Nilai diisi Produksi karena paling lama diikuti peserta.');
+  });
+
+  it('tanpa rolling tidak ada kalimat tambahan', async () => {
+    expect((await open()).text()).not.toContain('dirolling');
+  });
+});

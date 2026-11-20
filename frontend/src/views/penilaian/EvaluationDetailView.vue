@@ -73,7 +73,11 @@ const sourceLabel = computed(() => {
 // Divisi bisa langsung mengubah kompetensi divisinya dari sini (permintaan pengguna 2026-11-10).
 const aspectDialog = ref(false);
 const ev = computed(() => p.value?.evaluation);
-const placement = computed(() => [p.value?.division.name, p.value?.workshop?.name].filter(Boolean).join(', '));
+const unitName = (u) => [u?.division?.name, u?.workshop?.name].filter(Boolean).join(', ');
+const placement = computed(() => unitName(p.value));
+// Peserta rolling dinilai divisi yang paling lama ia ikuti (2026-11-20); `penempatanSekarang` ada bila itu bukan
+// penempatannya sekarang.
+const nowAt = computed(() => (p.value?.penempatanSekarang ? unitName(p.value.penempatanSekarang) : ''));
 const canEdit = computed(() => isDivisi && p.value?.bisaDinilai && p.value.statusPenilaian !== 'siap_diunduh');
 const groups = computed(() => groupsOf(p.value));
 const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
@@ -215,6 +219,12 @@ const openPreview = () => files.open({
       </h2>
       <p class="text-base text-teks-lembut">
         {{ p.school.name }} · {{ placement }} · <span class="tabular-nums">{{ formatPeriod(p.tanggalMasuk, p.tanggalSelesai) }}</span>
+      </p>
+      <p
+        v-if="nowAt"
+        class="text-sm text-teks-lembut"
+      >
+        Peserta ini dirolling dan sekarang di {{ nowAt }}. Nilai diisi {{ placement }} karena paling lama diikuti peserta.
       </p>
     </section>
 

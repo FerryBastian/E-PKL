@@ -7,7 +7,7 @@ import { addDays, fromDateString, toDateString, today } from '../../utils/dates.
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { gradeOf, predicateOf } from '../../utils/predicate.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
-import { unitPicsWhere, unitWhere } from '../../utils/unit-scope.js';
+import { inUnit, unitPicsWhere, unitWhere } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
 import * as authRepository from '../auth/auth.repository.js';
 import { status as dbisStatus } from '../dbis/dbis.service.js';
@@ -18,6 +18,7 @@ import * as reminders from '../notifications/reminders.repository.js';
 import * as settings from '../references/settings.service.js';
 import * as companies from '../companies/companies.service.js';
 import { renderCertificatePdf } from './certificate.pdf.js';
+import { evaluatorFilter, rolledEvaluators, withEvaluator } from './evaluator.js';
 
 // Penilaian akhir dan sertifikat (workflow bagian 11): Divisi mengisi nilai, HRD memverifikasi atau meminta
 // perbaikan, lalu sertifikat terbit dan peserta diberi tahu. Peserta masuk daftar penilaian sejak H-n tanggal selesai
@@ -27,7 +28,7 @@ const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'V
 const notFound = () => new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND');
 
 const select = {
-  id: true, kodePeserta: true, nama: true, nisnNim: true, email: true, status: true, tanggalMasuk: true, tanggalSelesai: true, divisionId: true, applicationStudentId: true,
+  id: true, kodePeserta: true, nama: true, nisnNim: true, email: true, status: true, tanggalMasuk: true, tanggalSelesai: true, divisionId: true, workshopId: true, applicationStudentId: true,
   school: { select: { id: true, name: true } },
   division: { select: { id: true, name: true, aspekPenilaian: true, aspekKepribadian: true, kompetensiKeahlian: true } },
   workshop: { select: { id: true, name: true, aspekPenilaian: true, aspekKepribadian: true, kompetensiKeahlian: true } },
@@ -145,7 +146,6 @@ async function window(date = today()) {
 }
 // Peserta yang sudah boleh dinilai: Aktif dengan tanggal selesai dalam rentang pengingat, atau sudah Selesai.
 const eligibleWhere = (deadline) => ({ deletedAt: null, status: { in: ['aktif', 'selesai'] }, tanggalSelesai: { lte: fromDateString(deadline) } });
-const scope = (user) => (user.role === 'divisi' ? unitWhere(user) : {});
 // Divisi hanya menerima data kerja (instruksi bagian 12 butir 5): email dan NISN/NIM tetap dipakai di dalam, misalnya
 // untuk email sertifikat, tetapi tidak dikirim ke Divisi (audit keamanan 2026-11-13).
 const forViewer = (item, user) => {
@@ -157,12 +157,20 @@ const forViewer = (item, user) => {
 };
 const stateWhere = (state) => (state === 'belum_dinilai' ? { evaluation: { is: null } } : { evaluation: { is: { status: state } } });
 
+// Akun Divisi dan saringan divisi HRD mengikuti satuan penilai (evaluator.js): peserta yang pernah dirolling masuk ke
+// divisi yang paling lama ia ikuti, bukan ke penempatan terakhirnya.
 async function baseWhere(query, user) {
   const { deadline } = await window();
-  const base = { ...eligibleWhere(deadline), ...scope(user) };
-  if (query.divisionId && user.role !== 'divisi') base.divisionId = query.divisionId;
-  if (query.search) base.OR = [{ nama: { contains: query.search, mode: 'insensitive' } }, { kodePeserta: { contains: query.search, mode: 'insensitive' } }];
-  return base;
+  const base = eligibleWhere(deadline);
+  const and = [];
+  if (query.search) and.push({ OR: [{ nama: { contains: query.search, mode: 'insensitive' } }, { kodePeserta: { contains: query.search, mode: 'insensitive' } }] });
+  if (user.role === 'divisi' || query.divisionId) {
+    const rolled = await rolledEvaluators(base);
+    and.push(user.role === 'divisi'
+      ? evaluatorFilter(rolled, unitWhere(user), (unit) => inUnit(user, unit.divisionId, unit.workshopId))
+      : evaluatorFilter(rolled, { divisionId: query.divisionId }, (unit) => unit.divisionId === query.divisionId));
+  }
+  return and.length ? { ...base, AND: and } : base;
 }
 
 export async function list(query, user) {
@@ -176,7 +184,7 @@ export async function list(query, user) {
     ...states.map((state) => prisma.participant.count({ where: { ...base, ...stateWhere(state) } })),
   ]);
   const predicates = await settings.get('evaluation_predicates');
-  return { items: rows.map((row) => forViewer(toItem(row, predicates), user)), meta: { ...pageMeta(query, total), hariSebelumSelesai: days, statusCounts: Object.fromEntries(states.map((s, i) => [s, counts[i]])) } };
+  return { items: (await withEvaluator(rows)).map((row) => forViewer(toItem(row, predicates), user)), meta: { ...pageMeta(query, total), hariSebelumSelesai: days, statusCounts: Object.fromEntries(states.map((s, i) => [s, counts[i]])) } };
 }
 
 // Penilaian per divisi untuk HRD: kepala kelompok menunjukkan yang menunggu verifikasi HRD dan yang terlambat dinilai
@@ -184,15 +192,19 @@ export async function list(query, user) {
 // tertunggak di Divisi. Jumlah per status mengabaikan filter status supaya kepala selalu menunjukkan seluruh divisi.
 export async function groups(query, user) {
   const base = await baseWhere(query, user);
-  const rows = await prisma.participant.findMany({
-    where: base, select: { divisionId: true, tanggalSelesai: true, division: { select: { id: true, name: true } }, evaluation: { select: { status: true } } },
-  });
+  const rows = await withEvaluator(await prisma.participant.findMany({
+    where: base,
+    select: {
+      id: true, divisionId: true, workshopId: true, tanggalSelesai: true, division: { select: { id: true, name: true } }, workshop: { select: { id: true, name: true } },
+      evaluation: { select: { status: true } },
+    },
+  }));
   const now = today();
   const byDivision = new Map();
   const counts = {};
   for (const row of rows) {
     const state = row.evaluation?.status ?? 'belum_dinilai';
-    const group = byDivision.get(row.divisionId) ?? { division: row.division, total: 0, statusCounts: {}, terlambat: 0 };
+    const group = byDivision.get(row.divisionId) ?? { division: { id: row.division.id, name: row.division.name }, total: 0, statusCounts: {}, terlambat: 0 };
     group.statusCounts[state] = (group.statusCounts[state] ?? 0) + 1;
     counts[state] = (counts[state] ?? 0) + 1;
     if (!query.status || state === query.status) group.total += 1;
@@ -209,8 +221,9 @@ export async function groups(query, user) {
 }
 
 async function getScoped(participantId, user, db = prisma) {
-  const row = await db.participant.findFirst({ where: { id: participantId, deletedAt: null, ...scope(user) }, select });
-  if (!row) throw notFound();
+  const found = await db.participant.findFirst({ where: { id: participantId, deletedAt: null }, select });
+  const [row] = found ? await withEvaluator([found], db) : [];
+  if (!row || (user.role === 'divisi' && !inUnit(user, row.divisionId, row.workshopId))) throw notFound();
   return toItem(row, await settings.get('evaluation_predicates', db));
 }
 
@@ -429,14 +442,18 @@ export async function certificateForStudent(applicationStudentId) {
 // selesai bila nilainya masih belum ada atau masih perlu perbaikan. Dicegah ganda oleh reminder_logs.
 export async function sendEvaluationReminders(date = today()) {
   const { deadline, days } = await window(date);
-  const rows = await prisma.participant.findMany({
+  const rows = await withEvaluator(await prisma.participant.findMany({
     where: {
       deletedAt: null, status: { in: ['aktif', 'selesai'] }, tanggalSelesai: { lte: fromDateString(deadline), gte: fromDateString(addDays(date, -30)) },
       OR: [{ evaluation: { is: null } }, { evaluation: { is: { status: 'perlu_perbaikan' } } }],
     },
-    select: { id: true, nama: true, kodePeserta: true, divisionId: true, workshopId: true, tanggalSelesai: true, division: { select: { name: true } } },
-  });
-  // Pengingat dikelompokkan per penempatan (divisi dan workshop), karena PIC workshop hanya diingatkan soal workshopnya.
+    select: {
+      id: true, nama: true, kodePeserta: true, divisionId: true, workshopId: true, tanggalSelesai: true,
+      division: { select: { id: true, name: true } }, workshop: { select: { id: true, name: true } },
+    },
+  }));
+  // Pengingat dikelompokkan per satuan penilai (divisi dan workshop; peserta rolling ke divisi yang paling lama diikuti),
+  // karena PIC workshop hanya diingatkan soal workshopnya.
   const byUnit = new Map();
   for (const row of rows) {
     const end = toDateString(row.tanggalSelesai);

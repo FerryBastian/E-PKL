@@ -19,7 +19,11 @@ const allChecked = computed(() => selectableRows.value.length > 0 && selected.va
 function toggleAll(checked) {
   selected.value = checked ? selectableRows.value.map((p) => p.id) : [];
 }
-const place = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(', ');
+const unitName = (u) => [u.division.name, u.workshop?.name].filter(Boolean).join(', ');
+// Kolom ini menyebut divisi penilai. Peserta rolling dinilai divisi yang paling lama ia ikuti (2026-11-20); bila itu
+// bukan penempatannya sekarang, penempatan sekarang disebut di bawahnya.
+const place = (p) => unitName(p);
+const nowAt = (p) => (p.penempatanSekarang ? `Rolling, sekarang di ${unitName(p.penempatanSekarang)}` : '');
 </script>
 
 <template>
@@ -62,6 +66,10 @@ const place = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(',
         <span class="font-medium text-tautan">{{ p.nama }}</span>
         <span class="text-sm text-teks-lembut">{{ p.school.name }}</span>
         <span class="text-sm text-teks-lembut">{{ place(p) }}, selesai {{ formatDate(p.tanggalSelesai) }}</span>
+        <span
+          v-if="nowAt(p)"
+          class="text-sm text-teks-lembut"
+        >{{ nowAt(p) }}</span>
       </RouterLink>
     </li>
   </ul>
@@ -110,7 +118,7 @@ const place = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(',
             scope="col"
             class="px-3 py-2 font-medium"
           >
-            Penempatan
+            Divisi penilai
           </th>
           <th
             scope="col"
@@ -170,6 +178,10 @@ const place = (p) => [p.division.name, p.workshop?.name].filter(Boolean).join(',
           </td>
           <td class="px-3 py-2 text-teks">
             {{ place(p) }}
+            <span
+              v-if="nowAt(p)"
+              class="block text-teks-lembut"
+            >{{ nowAt(p) }}</span>
           </td>
           <td class="whitespace-nowrap px-3 py-2 tabular-nums text-teks">
             {{ formatDate(p.tanggalSelesai) }}

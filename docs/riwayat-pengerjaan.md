@@ -28,6 +28,27 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-11-20: Peserta rolling dinilai divisi yang paling lama diikuti
+
+**Ruang lingkup:** backend, frontend, docs
+
+**Alasan:** permintaan klien: nilai sertifikat peserta yang pernah dirolling diisi oleh divisi yang paling lama diikuti peserta, bukan oleh penempatan terakhirnya. Sebelumnya penilaian selalu mengikuti penempatan sekarang, jadi divisi tujuan rolling yang menilai.
+
+**Perubahan:**
+
+- `backend/src/modules/evaluations/evaluator.js` (baru): `longestUnit` menghitung hari per divisi dari rolling yang sudah diterapkan (penempatan sekarang dihitung sampai tanggal selesai). Divisi terlama menang, dan bila seri, divisi yang diikuti lebih akhir yang menang. Workshop penilai adalah workshop terlama di divisi itu. Perbantuan tidak dihitung. Ada juga `rolledEvaluators`, `evaluatorFilter` (filter Prisma menurut satuan penilai), dan `withEvaluator` (mengganti `division`/`workshop` baris dengan satuan penilai dan menambah `penempatanSekarang` bila berbeda).
+- `backend/src/modules/evaluations/evaluations.service.js`: daftar, kelompok per divisi, detail, isi nilai, kembalikan nilai, dan pengingat penilaian mengikuti satuan penilai. Akses akun Divisi dan saringan `divisionId` HRD juga mengikutinya. Kompetensi, unsur kepribadian, kompetensi keahlian, dan PIC yang diberi tahu ikut berpindah ke divisi penilai.
+- `backend/tests/evaluations.test.js`: tes `longestUnit` (terlama, seri, kembali ke divisi lama, pindah workshop) dan dua tes alur: peserta yang lebih lama di divisi asal dinilai divisi asal (daftar, detail, kompetensi, kelompok, pengingat, pemberitahuan), dan sebaliknya.
+- `frontend/src/views/penilaian/EvaluationRows.vue`: kolom Penempatan menjadi Divisi penilai, dengan baris "Rolling, sekarang di …" bila berbeda.
+- `frontend/src/views/penilaian/EvaluationDetailView.vue`, `EvaluationDetailView.test.js`: kalimat "Peserta ini dirolling dan sekarang di …. Nilai diisi … karena paling lama diikuti peserta." beserta tesnya.
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/api.md`, `docs/DESIGN.md`: aturan divisi penilai.
+
+**Verifikasi:** `npx vitest run` backend: 516 lulus, 0 gagal. `npx vitest run` frontend: 588 lulus, 0 gagal. ESLint `src` dan `tests` backend serta `src` frontend: bersih. Tampilan belum dicek di browser karena data demo tidak punya peserta rolling yang sudah masuk masa penilaian.
+
+**Catatan:** nilai yang sudah diisi sebelum perubahan ini tidak dipindahkan. Bila divisi tujuan rolling sudah menilai peserta yang ternyata lebih lama di divisi asal, nilainya tetap tersimpan, tetapi kini hanya divisi asal yang bisa melihat dan memperbaikinya. Rolling yang disetujui tetapi belum mulai tidak dihitung.
+
+---
+
 ## 2026-11-20: HRD bisa menolak dokumen yang sudah terverifikasi
 
 **Ruang lingkup:** frontend, backend (tes), docs

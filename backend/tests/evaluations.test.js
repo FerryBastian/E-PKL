@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/config/prisma.js';
 import { sendEvaluationReminders } from '../src/modules/evaluations/evaluations.service.js';
+import { longestUnit } from '../src/modules/evaluations/evaluator.js';
 import { addDays, today } from '../src/utils/dates.js';
 import { hashToken } from '../src/utils/tokens.js';
 import { api, auth, createFile, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
@@ -406,5 +407,90 @@ describe('sertifikat mengikuti template klien (review butir 18 dan 19)', () => {
 
     expect((await api().post(`${url}/verify`).set(auth(ctx.hrd.token))).body.data).toMatchObject({ statusPenilaian: 'siap_diunduh', evaluation: { nilaiAkhir: 90 } });
     expect((await correct({ aspek: [...kompetensi(baru), ...pribadi([90, 90, 90, 90, 90])] })).status).toBe(409);
+  });
+});
+
+// Peserta rolling dinilai divisi yang paling lama ia ikuti (permintaan klien 2026-11-20).
+describe('divisi penilai peserta rolling', () => {
+  const rolling = (id, from, to, mulai, extra = {}) => ({
+    id, fromDivisionId: from, fromWorkshopId: null, toDivisionId: to, toWorkshopId: null, tanggalMulai: d(mulai), ...extra,
+  });
+  const peserta = (divisionId, workshopId = null) => ({ tanggalMasuk: d('2026-01-01'), tanggalSelesai: d('2026-06-30'), divisionId, workshopId });
+
+  it('menghitung hari per divisi; seri dimenangkan divisi yang diikuti lebih akhir; workshop paling lama di divisi itu', () => {
+    expect(longestUnit(peserta(2, 7), [])).toEqual({ divisionId: 2, workshopId: 7 });
+    // 1 Jan sampai 31 Mei di divisi 1 (151 hari), Juni di divisi 2 (30 hari).
+    expect(longestUnit(peserta(2), [rolling(1, 1, 2, '2026-06-01')])).toEqual({ divisionId: 1, workshopId: null });
+    // Januari di divisi 1, Februari sampai Juni di divisi 2.
+    expect(longestUnit(peserta(2), [rolling(1, 1, 2, '2026-02-01')])).toEqual({ divisionId: 2, workshopId: null });
+    // Divisi 1 dua kali (Januari dan Juni, 61 hari) melawan divisi 2 (Februari sampai Mei, 120 hari).
+    expect(longestUnit(peserta(1), [rolling(1, 1, 2, '2026-02-01'), rolling(2, 2, 1, '2026-06-01')])).toEqual({ divisionId: 2, workshopId: null });
+    // Sama lama (1 Jan-31 Mar dan 1 Apr-29 Jun, masing-masing 90 hari): divisi yang diikuti lebih akhir menang.
+    const seri = { ...peserta(2), tanggalSelesai: d('2026-06-29') };
+    expect(longestUnit(seri, [rolling(1, 1, 2, '2026-04-01')])).toEqual({ divisionId: 2, workshopId: null });
+    // Sehari lebih pendek di divisi 2 (89 hari): divisi 1 menang.
+    expect(longestUnit({ ...seri, tanggalSelesai: d('2026-06-28') }, [rolling(1, 1, 2, '2026-04-01')])).toEqual({ divisionId: 1, workshopId: null });
+    // Pindah workshop di divisi yang sama: divisi 1 menang, workshop 5 (Januari sampai April) lebih lama dari workshop 6.
+    expect(longestUnit(peserta(2), [
+      rolling(1, 1, 1, '2026-05-01', { fromWorkshopId: 5, toWorkshopId: 6 }), rolling(2, 1, 2, '2026-06-01', { fromWorkshopId: 6 }),
+    ])).toEqual({ divisionId: 1, workshopId: 5 });
+  });
+
+  it('peserta yang lebih lama di divisi asal dinilai divisi asal: daftar, detail, kompetensi, kelompok, dan pengingat', async () => {
+    const ctx = await setup();
+    const picLain = await createUser('divisi', { divisionId: ctx.other.id, email: 'pic-lain@uji.test' });
+    const lain = await loginAs('divisi', { divisionId: ctx.other.id });
+    // Di Produksi sejak T-180, dirolling ke Maintenance mulai T-40, selesai T-1: 140 hari di Produksi, 40 di Maintenance.
+    const p = await ctx.participant({ nama: 'Rolling', masuk: addDays(T, -180), selesai: addDays(T, -1), status: 'selesai', divisionId: ctx.other.id });
+    await prisma.placementChange.create({
+      data: {
+        participantId: p.id, jenis: 'rolling', fromDivisionId: ctx.division.id, toDivisionId: ctx.other.id, alasan: 'Kebutuhan Maintenance.',
+        tanggalMulai: d(addDays(T, -40)), status: 'disetujui', requestedBy: ctx.hrd.user.id, appliedAt: new Date(),
+      },
+    });
+    await prisma.division.update({ where: { id: ctx.division.id }, data: { aspekPenilaian: ['Perakitan'] } });
+
+    const mine = await api().get('/api/v1/evaluations').set(auth(ctx.divisi.token));
+    expect(mine.body.data.map((x) => x.nama)).toEqual(['Rolling']);
+    expect(mine.body.data[0]).toMatchObject({ division: { name: 'Produksi' }, penempatanSekarang: { division: { name: 'Maintenance' } } });
+    expect((await api().get('/api/v1/evaluations').set(auth(lain.token))).body.data).toEqual([]);
+    expect((await api().get(`/api/v1/evaluations/${p.id}`).set(auth(lain.token))).status).toBe(404);
+
+    const detail = await api().get(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token));
+    expect(detail.body.data).toMatchObject({ aspekPenilaian: ['Perakitan'], sumberAspek: 'divisi', kompetensiKeahlian: 'Produksi' });
+    const saved = await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token))
+      .send({ aspek: [{ nama: 'Perakitan', kelompok: 'kompetensi', nilai: 85 }, ...pribadi([80, 80, 80, 80, 80])] });
+    expect(saved.status).toBe(200);
+    expect((await api().put(`/api/v1/evaluations/${p.id}`).set(auth(lain.token)).send(nilai([80, 80, 80, 80]))).status).toBe(404);
+
+    const byDivision = (id) => api().get(`/api/v1/evaluations?divisionId=${id}`).set(auth(ctx.hrd.token));
+    expect((await byDivision(ctx.division.id)).body.meta.total).toBe(1);
+    expect((await byDivision(ctx.other.id)).body.meta.total).toBe(0);
+    const groups = await api().get('/api/v1/evaluations/groups').set(auth(ctx.hrd.token));
+    expect(groups.body.data.map((g) => g.division)).toEqual([{ id: ctx.division.id, name: 'Produksi' }]);
+
+    await api().post(`/api/v1/evaluations/${p.id}/return`).set(auth(ctx.hrd.token)).send({ alasan: 'Periksa lagi.' });
+    expect(await inboxOf(picLain.id, 'nilai-perlu-perbaikan')).toHaveLength(0);
+    expect(await sendEvaluationReminders()).toEqual({ reminded: 1 });
+    expect(await inboxOf(picLain.id, 'pengingat-penilaian')).toHaveLength(0);
+    const notes = await prisma.inboxNotification.findMany({ where: { jenis: { in: ['pengingat-penilaian', 'nilai-perlu-perbaikan'] } }, include: { user: { select: { email: true } } } });
+    expect(notes.map((n) => n.user.email)).toEqual(['pic@uji.test', 'pic@uji.test']);
+    expect(notes.find((n) => n.jenis === 'pengingat-penilaian').isi).toContain('di Produksi');
+  });
+
+  it('peserta yang lebih lama di divisi tujuan dinilai divisi tujuan', async () => {
+    const ctx = await setup();
+    const lain = await loginAs('divisi', { divisionId: ctx.other.id });
+    const p = await ctx.participant({ nama: 'Pindah Awal', masuk: addDays(T, -180), selesai: addDays(T, -1), status: 'selesai', divisionId: ctx.other.id });
+    await prisma.placementChange.create({
+      data: {
+        participantId: p.id, jenis: 'rolling', fromDivisionId: ctx.division.id, toDivisionId: ctx.other.id, alasan: 'x',
+        tanggalMulai: d(addDays(T, -150)), status: 'disetujui', requestedBy: ctx.hrd.user.id, appliedAt: new Date(),
+      },
+    });
+    expect((await api().get('/api/v1/evaluations').set(auth(ctx.divisi.token))).body.data).toEqual([]);
+    const theirs = await api().get('/api/v1/evaluations').set(auth(lain.token));
+    expect(theirs.body.data.map((x) => x.nama)).toEqual(['Pindah Awal']);
+    expect(theirs.body.data[0].penempatanSekarang).toBeUndefined();
   });
 });
