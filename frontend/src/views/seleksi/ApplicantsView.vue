@@ -19,7 +19,7 @@ import TextInput from '../../components/TextInput.vue';
 import ViewToggle from '../../components/ViewToggle.vue';
 import { formatDate, formatDateTime, formatMonth } from '../../lib/format';
 import { openRow } from '../../lib/row-link';
-import { statusLabel } from '../../lib/status';
+import { majorLabel, statusLabel } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 import ApplicantGroup from './ApplicantGroup.vue';
 
@@ -258,7 +258,7 @@ const place = (a) => [a.application.request.division.name, a.application.request
                 <span class="text-sm tabular-nums text-teks-lembut">{{ formatDate(a.application.submittedAt) }}</span>
               </span>
               <span class="font-medium text-tautan">{{ a.nama }}</span>
-              <span class="text-sm text-teks-lembut">{{ a.application.school.name }}, {{ a.major.name }}</span>
+              <span class="text-sm text-teks-lembut">{{ a.application.school.name }}, {{ majorLabel(a) }}</span>
               <span class="text-sm text-teks-lembut">{{ place(a) }}</span>
               <span
                 v-if="nextInterview(a)"
@@ -342,7 +342,7 @@ const place = (a) => [a.application.request.division.name, a.application.request
                 </td>
                 <td class="px-3 py-2 text-teks">
                   {{ a.application.school.name }}
-                  <span class="block text-teks-lembut">{{ a.major.name }}</span>
+                  <span class="block text-teks-lembut">{{ majorLabel(a) }}</span>
                 </td>
                 <td class="px-3 py-2 text-teks">
                   {{ place(a) }}

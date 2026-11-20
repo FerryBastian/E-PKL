@@ -12,7 +12,7 @@ import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import { formatDate, formatDateTime, formatNumber, formatPeriod } from '../../lib/format';
 import { openRow } from '../../lib/row-link';
-import { statusLabel } from '../../lib/status';
+import { majorLabel, statusLabel } from '../../lib/status';
 import { useToastStore } from '../../stores/toast';
 import ApplicantBulkDialog from './ApplicantBulkDialog.vue';
 
@@ -240,7 +240,7 @@ function done({ data, message }) {
               <span class="text-sm tabular-nums text-teks-lembut">{{ formatDate(a.application.submittedAt) }}</span>
             </span>
             <span class="font-medium text-tautan">{{ a.nama }}</span>
-            <span class="text-sm text-teks-lembut">{{ bySchool ? `${a.major.name}, ${placeOf(a)}` : `${a.application.school.name}, ${a.major.name}` }}</span>
+            <span class="text-sm text-teks-lembut">{{ bySchool ? `${majorLabel(a)}, ${placeOf(a)}` : `${a.application.school.name}, ${majorLabel(a)}` }}</span>
             <span
               v-if="nextInterview(a)"
               class="text-sm tabular-nums text-teks"
@@ -345,8 +345,8 @@ function done({ data, message }) {
                 <span class="block font-mono text-xs text-teks-lembut whitespace-nowrap">{{ a.noRegistrasiPeserta }}</span>
               </td>
               <td class="px-3 py-2 text-teks">
-                {{ bySchool ? a.major.name : a.application.school.name }}
-                <span class="block text-teks-lembut">{{ bySchool ? `${placeOf(a)}, ${a.application.noRegistrasi}` : a.major.name }}</span>
+                {{ bySchool ? majorLabel(a) : a.application.school.name }}
+                <span class="block text-teks-lembut">{{ bySchool ? `${placeOf(a)}, ${a.application.noRegistrasi}` : majorLabel(a) }}</span>
               </td>
               <td class="whitespace-nowrap px-3 py-2 tabular-nums text-teks">
                 {{ nextInterview(a) ? formatDateTime(nextInterview(a)) : '' }}

@@ -380,7 +380,7 @@ Status yang dilihat pemohon: jika belum `diterima`, tampilkan status pengajuan. 
 - Kuota yang dipilih harus berstatus `dibuka`, belum lewat batas, dan belum `terpenuhi`.
 - Sasaran kuota (2026-11-11): instansi SMK/SMA hanya ke kuota `sekolah` atau `semua`; kampus (universitas, politeknik) dan mahasiswa yang melamar sendiri hanya ke kuota `mahasiswa` atau `semua` (409 `AUDIENCE_MISMATCH`). Instansi berjenis lainnya tidak dibatasi.
 - Lamaran mahasiswa: profil wajib ada dengan CV dan KTM (409 `PROFILE_INCOMPLETE`), surat pengantar unggahan sendiri, periode selesai tidak sebelum mulai dan tidak sebelum hari ini. Tanpa email bukti lamaran (dihapus 2026-11-19): nomor registrasinya tampil setelah mengirim dan di Lamaran saya; tanpa tautan status terpisah karena dipantau dari akun.
-- Jurusan siswa harus termasuk dalam `placement_request_majors` kuota tersebut.
+- ~~Jurusan siswa harus termasuk dalam `placement_request_majors` kuota tersebut.~~ **Diubah 2026-11-20 (permintaan klien):** semua jurusan boleh mendaftar ke semua program. `placement_request_majors` menjadi **jurusan utama** kuota: ditonjolkan di lowongan ("Jurusan utama"), di dialog pendaftaran sekolah (kelompok teratas pilihan jurusan), dan di seleksi HRD (pendaftar di luar jurusan utama ditandai "di luar jurusan utama"). Jurusannya tetap harus jurusan aktif dari daftar.
 - Email wajib valid. Email akun instansi terverifikasi lewat Google atau tautan kata sandi. Untuk siswa, email dianggap terverifikasi ketika tautan data diri dibuka dan form dikirim (`email_verified_at`) **[ASUMSI]**.
 - Satu siswa (kombinasi NISN/NIM + email) tidak boleh punya dua pengajuan aktif pada kuota yang sama.
 - Siswa yang PKL-nya diakhiri `dikembalikan` karena pelanggaran atau dikeluarkan tidak bisa didaftarkan atau melamar lagi, di perusahaan mana pun; instansinya tetap boleh mendaftarkan siswa lain dan akun mahasiswanya tetap aktif untuk melihat riwayat (permintaan pengguna 2026-11-13). Dikembalikan karena ditarik instansi tidak mengunci. Siswa dikenali dari akun mahasiswanya, NISN/NIM di instansi yang sama, atau email (tanpa membedakan huruf besar); jenisnya dibaca dari audit log status. Pengajuan instansi ditolak per baris siswa (400, field `students.N.nisnNim`), lamaran mahasiswa ditolak 409 `PARTICIPATION_RETURNED`, dan pengajuan yang masuk sebelum siswanya dikembalikan tidak bisa diterima HRD (409 `PARTICIPATION_RETURNED`). Peserta impor tanpa NISN/NIM dan email tidak bisa dikenali.
@@ -648,7 +648,7 @@ Kerjakan berurutan. Setiap fase dianggap selesai jika kriteria "Selesai bila" te
 
 **Frontend:** portal pendaftaran sekolah (pilih kuota, tabel input siswa, unggah surat), jalur siswa mandiri, halaman cek status, daftar pengajuan milik sekolah.
 
-**Selesai bila:** pendaftaran ditolak jika kuota tidak dibuka/penuh atau jurusan tidak sesuai (MOU diperiksa saat peserta diterima, bagian 7). Pengajuan valid menghasilkan nomor registrasi dan email bukti.
+**Selesai bila:** pendaftaran ditolak jika kuota tidak dibuka/penuh atau jurusan tidak sesuai (syarat jurusan dihapus 2026-11-20, lihat 7.2) (MOU diperiksa saat peserta diterima, bagian 7). Pengajuan valid menghasilkan nomor registrasi dan email bukti.
 
 ### Fase 4: Seleksi, Interview, dan Surat Balasan
 

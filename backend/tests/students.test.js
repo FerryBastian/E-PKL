@@ -382,7 +382,7 @@ describe('lamaran mahasiswa', () => {
     expect((await prisma.user.findUnique({ where: { id: mhs.user.id } })).name).toBe('Rina K. Sari');
   });
 
-  it('syarat melamar: profil lengkap, surat pengantar milik sendiri, periode masuk akal, jurusan termasuk kuota', async () => {
+  it('syarat melamar: profil lengkap, surat pengantar milik sendiri, periode masuk akal; jurusan di luar kuota tetap boleh', async () => {
     const ctx = await setup();
     const quota = await ctx.quota('semua');
     const otherMajor = await ctx.quota('mahasiswa', [ctx.other.id]);
@@ -399,10 +399,9 @@ describe('lamaran mahasiswa', () => {
     expect(badFile.body.error.details).toEqual([{ field: 'suratPengantarFileId', message: 'Unggah surat pengantar dari kampus.' }]);
     const backwards = await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(quota, surat, { periodeSelesai: addDays(T, 20) }));
     expect(backwards.body.error.details[0].field).toBe('periodeSelesai');
+    // Semua jurusan boleh melamar ke semua program (permintaan klien 2026-11-20).
     const major = await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(otherMajor, surat));
-    expect(major.status).toBe(400);
-    expect(major.body.error.details[0].field).toBe('majorId');
-    expect((await api().post('/api/v1/my/mahasiswa/lamaran').set(auth(mhs.token)).send(applyBody(quota, surat))).status).toBe(201);
+    expect(major.status).toBe(201);
   });
 
   it('sasaran kuota juga berlaku untuk instansi: SMK tidak bisa mendaftar ke kuota khusus mahasiswa', async () => {

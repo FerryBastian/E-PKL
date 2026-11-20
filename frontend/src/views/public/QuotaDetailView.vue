@@ -15,7 +15,7 @@ import { buttonClasses, segmentedGroup, segmentedItem } from '../../components/b
 import { pendingLockText } from '../../lib/student-lock';
 import { formatDate, formatDateLong } from '../../lib/format';
 import { bankRule, documents, workHours } from '../../lib/ketentuan-pkl';
-import { closingSoon, dueLabel, majorMismatch, placeLabel } from '../../lib/public-quota';
+import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
 import { useAuthStore } from '../../stores/auth';
 import { useCompanyStore } from '../../stores/company';
 import { useToastStore } from '../../stores/toast';
@@ -39,14 +39,13 @@ const forSchools = computed(() => page.value.quota?.sasaran !== 'mahasiswa');
 const forMahasiswa = computed(() => page.value.quota?.sasaran !== 'sekolah');
 // Satu lamaran mahasiswa diproses dalam satu waktu (2026-11-11): selama ada, tombol Lamar diganti keterangan.
 const pending = computed(() => (isStudent.value ? auth.user?.lamaranAktif ?? null : null));
-const mismatch = computed(() => majorMismatch(page.value.quota, auth.user));
 const lockText = computed(() => {
-  if (!pending.value) return mismatch.value ?? '';
+  if (!pending.value) return '';
   return pending.value.requestId === page.value.quota?.id
     ? `Anda sudah melamar program PKL ini (${pending.value.noRegistrasi}). Pantau statusnya di Lamaran saya.`
     : pendingLockText(pending.value);
 });
-const canApply = computed(() => auth.hasRole('pemohon') || (isStudent.value && forStudents.value && !pending.value && !mismatch.value));
+const canApply = computed(() => auth.hasRole('pemohon') || (isStudent.value && forStudents.value && !pending.value));
 // Siswa membuka halaman ini di dalam layout aplikasi: judul halaman sudah ada di bilah atas dan tombol Kembali
 // sudah tersedia, jadi pembungkus dan tautan Semua lowongan versi publik tidak dipakai.
 const inApp = computed(() => route.meta.layout === 'app');
@@ -255,9 +254,10 @@ async function shareLink() {
               <p class="mt-2 text-lg text-nav-lembut">
                 {{ quota.workshop?.name ?? 'Workshop ditentukan saat penempatan' }}
               </p>
+              <!-- Jurusan kuota menjadi jurusan utama yang ditonjolkan, bukan syarat (permintaan klien 2026-11-20). -->
               <ul
                 class="mt-4 flex flex-wrap gap-2"
-                aria-label="Jurusan yang dibuka"
+                aria-label="Jurusan utama"
               >
                 <li
                   v-for="m in quota.majors"
@@ -267,6 +267,9 @@ async function shareLink() {
                   {{ m.name }}
                 </li>
               </ul>
+              <p class="mt-2 text-sm text-nav-lembut">
+                Jurusan utama program ini. Jurusan lain tetap bisa mendaftar.
+              </p>
             </div>
             <div class="flex flex-wrap gap-3 max-md:hidden lg:justify-end">
               <button

@@ -47,13 +47,12 @@ describe('QuotaCard', () => {
     expect(actions(render({ ...quota, sasaran: 'mahasiswa' })).map((el) => el.text())).toEqual(['Lihat detail']);
   });
 
-  it('mahasiswa yang jurusannya tidak dibuka mendapat alasannya, bukan tombol Lamar (audit 2026-11-19)', () => {
+  // Semua jurusan boleh mendaftar ke semua program (permintaan klien 2026-11-20); jurusan kuota hanya jurusan utama.
+  it('mahasiswa di luar jurusan utama tetap mendapat tombol Lamar', () => {
     as('mahasiswa');
     auth.user = { role: 'mahasiswa', jurusanId: 9 };
     const wrapper = render();
-    expect(actions(wrapper).map((el) => el.text())).toEqual(['Lihat detail']);
-    expect(wrapper.text()).toContain('Jurusan Anda tidak dibuka di program ini. Jurusan yang dibuka: Teknik Mesin.');
-    auth.user = { role: 'mahasiswa', jurusanId: 1 };
-    expect(actions(render()).map((el) => el.text())).toEqual(['Lamar', 'Lihat detail']);
+    expect(actions(wrapper).map((el) => el.text())).toEqual(['Lamar', 'Lihat detail']);
+    expect(wrapper.text()).toContain('Jurusan utama');
   });
 });

@@ -19,7 +19,7 @@ import StatusTabs from '../../components/StatusTabs.vue';
 import TextInput from '../../components/TextInput.vue';
 import { formatDate, formatDateTime, formatMonth } from '../../lib/format';
 import { openRow } from '../../lib/row-link';
-import { gradeLabels, levelLabels, statusLabel } from '../../lib/status';
+import { gradeLabels, levelLabels, majorLabel, statusLabel } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
 import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
@@ -264,7 +264,7 @@ function refresh() {
               >
                 {{ a.nama }}
               </RouterLink>
-              <span class="text-sm text-teks-lembut">{{ a.application.school.name }}, {{ a.major.name }}</span>
+              <span class="text-sm text-teks-lembut">{{ a.application.school.name }}, {{ majorLabel(a) }}</span>
               <span
                 v-if="level(a)"
                 class="text-sm text-teks-lembut"
@@ -410,7 +410,7 @@ function refresh() {
                 </td>
                 <td class="px-3 py-2 text-teks">
                   {{ a.application.school.name }}
-                  <span class="block text-teks-lembut">{{ [a.major.name, level(a)].filter(Boolean).join(', ') }}</span>
+                  <span class="block text-teks-lembut">{{ [majorLabel(a), level(a)].filter(Boolean).join(', ') }}</span>
                 </td>
                 <td class="px-3 py-2 text-teks">
                   {{ place(a) }}

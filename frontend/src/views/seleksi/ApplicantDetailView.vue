@@ -19,7 +19,7 @@ import TextArea from '../../components/TextArea.vue';
 import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateLong, formatDateTime, formatPeriod, formatTime } from '../../lib/format';
-import { applicantSteps, gradeLabels, internshipTypeLabels, levelLabels, sourceLabels } from '../../lib/status';
+import { applicantSteps, gradeLabels, internshipTypeLabels, levelLabels, majorLabel, sourceLabels } from '../../lib/status';
 import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
 
@@ -204,7 +204,7 @@ const deliveryLabel = { pending: 'menunggu dikirim', sent: 'terkirim', failed: '
           {{ a.nama }}
         </h2>
         <p class="text-base text-teks-lembut">
-          {{ a.application.school.name }}, {{ a.major.name }}
+          {{ a.application.school.name }}, {{ majorLabel(a) }}
         </p>
       </header>
 

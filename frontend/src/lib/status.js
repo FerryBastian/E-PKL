@@ -152,3 +152,7 @@ export const levelLabels = { d3: 'D3', d4: 'D4', s1: 'S1', s2: 'S2' };
 // Kelas siswa SMK/SMA yang mendaftar sendiri (2026-11-17); SMK empat tahun punya kelas XIII.
 export const gradeLabels = { 10: 'X', 11: 'XI', 12: 'XII', 13: 'XIII' };
 export const internshipTypeLabels = { wajib_kurikulum: 'Magang wajib kurikulum', mbkm: 'MBKM', mandiri: 'Magang mandiri' };
+
+// Jurusan pendaftar untuk HRD (permintaan klien 2026-11-20): semua jurusan boleh mendaftar ke semua program, dan yang di
+// luar jurusan utama program ditandai supaya tetap terlihat saat menyeleksi.
+export const majorLabel = (a) => (a.jurusanUtama === false ? `${a.major.name} (di luar jurusan utama)` : a.major.name);

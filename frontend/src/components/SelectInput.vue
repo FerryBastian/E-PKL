@@ -24,12 +24,29 @@ const model = defineModel({ type: [String, Number, null], default: '' });
     >
       {{ placeholder }}
     </option>
-    <option
+    <!-- Opsi boleh berkelompok: `{ group, options }` menjadi optgroup (mis. jurusan utama program di atas jurusan lain). -->
+    <template
       v-for="option in options"
-      :key="option.value"
-      :value="option.value"
+      :key="option.group ?? option.value"
     >
-      {{ option.label }}
-    </option>
+      <optgroup
+        v-if="option.options"
+        :label="option.group"
+      >
+        <option
+          v-for="child in option.options"
+          :key="child.value"
+          :value="child.value"
+        >
+          {{ child.label }}
+        </option>
+      </optgroup>
+      <option
+        v-else
+        :value="option.value"
+      >
+        {{ option.label }}
+      </option>
+    </template>
   </select>
 </template>

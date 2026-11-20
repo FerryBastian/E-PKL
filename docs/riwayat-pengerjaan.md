@@ -28,6 +28,31 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-11-20: Semua jurusan bisa mendaftar, jurusan kuota menjadi jurusan utama
+
+**Ruang lingkup:** backend, frontend, docs
+
+**Alasan:** permintaan klien: semua jurusan bisa mendaftar ke semua program PKL, tetapi jurusan utama setiap program tetap ditonjolkan. Sebelumnya pendaftaran ditolak bila jurusan siswa tidak termasuk jurusan kuota, dan tombol Lamar disembunyikan untuk pendaftar mandiri yang jurusannya tidak cocok.
+
+**Perubahan:**
+
+- `backend/src/modules/applications/applications.service.js`: `validateApplication` tidak lagi mencocokkan jurusan dengan jurusan kuota; jurusan hanya harus aktif dan ada di daftar ("Pilih jurusan dari daftar."). Berlaku untuk pendaftaran sekolah dan lamaran mandiri.
+- `backend/src/modules/applications/applicants.repository.js`: baris pelamar membawa `jurusanUtama` (jurusan pelamar termasuk jurusan kuota atau tidak); daftar jurusan kuota tidak ikut dikirim.
+- `backend/tests/applications.test.js`, `backend/tests/students.test.js`: tes jurusan disesuaikan (jurusan nonaktif ditolak, jurusan di luar kuota diterima dan ditandai).
+- `frontend/src/components/SelectInput.vue`: opsi boleh berkelompok (`{ group, options }` menjadi `optgroup`).
+- `frontend/src/components/SchoolApplicationDialog.vue` (+ tes baru): pilihan jurusan siswa memuat semua jurusan aktif; setelah program dipilih, "Jurusan utama program ini" di atas lalu "Jurusan lain". Rincian program menyebut "Jurusan utama".
+- `frontend/src/components/QuotaCard.vue`, `frontend/src/views/public/QuotaDetailView.vue`, `frontend/src/lib/public-quota.js` (+ tes): `majorMismatch` dihapus, tombol Lamar tidak lagi disembunyikan karena jurusan, label menjadi "Jurusan utama", dan detail lowongan menambah kalimat "Jurusan utama program ini. Jurusan lain tetap bisa mendaftar."
+- `frontend/src/lib/status.js`, `frontend/src/views/seleksi/ApplicantsView.vue`, `ApplicantGroup.vue`, `IndividualApplicantsView.vue`, `ApplicantDetailView.vue`: `majorLabel` menulis "(di luar jurusan utama)" di samping jurusan pelamar yang tidak termasuk jurusan kuota.
+- `frontend/src/views/mahasiswa/StudentProfileView.vue`: petunjuk jurusan di profil disesuaikan.
+- `frontend/src/views/kebutuhan/RequestFormDialog.vue`: isian jurusan berlabel "Jurusan utama" dengan petunjuk bahwa jurusan lain tetap bisa mendaftar.
+- `docs/instruksi-alur-pengeerjaan.md`, `docs/api.md`, `docs/DESIGN.md`: aturan jurusan utama.
+
+**Verifikasi:** `npx vitest run` backend: 517 lulus, 0 gagal. `npx vitest run` frontend: 587 lulus, 0 gagal, ditambah 2 tes baru `SchoolApplicationDialog.test.js` yang lulus. ESLint backend dan frontend bersih. Dicek di browser (1440×900) sebagai akun sekolah contoh: detail lowongan menampilkan jurusan utama beserta kalimatnya, dan dialog Daftarkan siswa memuat kelompok "Jurusan utama program ini" (1 jurusan) dan "Jurusan lain" (13 jurusan).
+
+**Catatan:** saringan Jurusan di beranda publik dan daftar lowongan tetap menyaring menurut jurusan utama program. Kolom JURUSAN di surat permohonan mengikuti template klien dan tidak diubah.
+
+---
+
 ## 2026-11-20: Peserta rolling dinilai divisi yang paling lama diikuti
 
 **Ruang lingkup:** backend, frontend, docs

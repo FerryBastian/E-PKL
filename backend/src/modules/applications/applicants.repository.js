@@ -11,7 +11,7 @@ const listInclude = {
   application: {
     select: {
       id: true, noRegistrasi: true, source: true, submittedAt: true, contactName: true, contactEmail: true, contactPhone: true,
-      school: { select: { id: true, name: true } }, request: { select: requestSelect },
+      school: { select: { id: true, name: true } }, request: { select: { ...requestSelect, majors: { select: { majorId: true } } } },
     },
   },
   interviews: { orderBy: { scheduledAt: 'desc' }, take: 1, select: { id: true, scheduledAt: true, status: true } },
@@ -38,11 +38,14 @@ const detailInclude = {
   },
 };
 
+// `jurusanUtama` (2026-11-20): apakah jurusan pendaftar termasuk jurusan kuota. Semua jurusan boleh mendaftar, jadi ini
+// hanya penanda untuk HRD saat menyeleksi.
 const toApplicant = (row) => row && ({
   ...row,
+  jurusanUtama: row.application.request.majors.some((m) => m.majorId === row.majorId),
   application: {
     ...row.application,
-    request: { ...row.application.request, periodeMulai: toDateString(row.application.request.periodeMulai), periodeSelesai: toDateString(row.application.request.periodeSelesai) },
+    request: (({ majors: _majors, ...request }) => ({ ...request, periodeMulai: toDateString(request.periodeMulai), periodeSelesai: toDateString(request.periodeSelesai) }))(row.application.request),
   },
   participant: row.participant ? toParticipant(row.participant) : row.participant,
   ...(row.studentDetail ? {

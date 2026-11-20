@@ -391,8 +391,8 @@ async function save(andSubmit) {
           <BaseField
             id="f-jurusan"
             v-slot="field"
-            label="Jurusan yang dibutuhkan"
-            hint="Pilih dari daftar, atau ketik jurusan baru."
+            label="Jurusan utama"
+            hint="Ditonjolkan di lowongan; jurusan lain tetap bisa mendaftar. Pilih dari daftar, atau ketik jurusan baru."
             :error="errors.majorIds || errors.majorNames"
           >
             <MultiCombobox

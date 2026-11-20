@@ -4,6 +4,7 @@ import { computed, reactive, ref, useId, watch } from 'vue';
 import { createApplication } from '../api/applications';
 import { getInstitution } from '../api/my';
 import { listQuotas } from '../api/public';
+import { listMajors } from '../api/references';
 import BaseButton from './BaseButton.vue';
 import BaseDialog from './BaseDialog.vue';
 import BaseField from './BaseField.vue';
@@ -30,6 +31,7 @@ const formId = useId();
 const dialog = ref(null);
 
 const quotas = ref({ state: 'loading', items: [], school: null });
+const allMajors = ref([]);
 // Lowongan kedua perusahaan tampil bersama, jadi labelnya diawali nama perusahaan (docs/multi-perusahaan.md).
 const quotaLabel = (q) => `${q.company ? `${q.company.namaSingkat}: ` : ''}${q.division.name}${q.workshop ? `, ${q.workshop.name}` : ''} (${q.majors.map((m) => m.name).join(', ')})`;
 const quotaOptions = computed(() => quotas.value.items.map((q) => ({ value: q.id, label: quotaLabel(q) })));
@@ -45,7 +47,18 @@ const snapshot = ref('');
 const dirty = computed(() => quotas.value.state === 'ready' && JSON.stringify(form) !== snapshot.value);
 
 const selected = computed(() => quotas.value.items.find((q) => q.id === form.requestId) ?? null);
-const majorOptions = computed(() => selected.value?.majors.map((m) => ({ value: m.id, label: m.name })) ?? []);
+// Semua jurusan boleh didaftarkan ke semua program (permintaan klien 2026-11-20). Jurusan utama program tampil di
+// kelompok teratas, jurusan lain di bawahnya; sebelum program dipilih semua jurusan tampil tanpa kelompok.
+const toOption = (m) => ({ value: m.id, label: m.name });
+const majorOptions = computed(() => {
+  const main = selected.value?.majors ?? [];
+  if (!main.length) return allMajors.value.map(toOption);
+  const mainIds = new Set(main.map((m) => m.id));
+  return [
+    { group: 'Jurusan utama program ini', options: main.map(toOption) },
+    { group: 'Jurusan lain', options: allMajors.value.filter((m) => !mainIds.has(m.id)).map(toOption) },
+  ];
+});
 
 const errors = ref({});
 useErrorReset(errors, () => form);
@@ -58,7 +71,8 @@ async function load() {
   formError.value = '';
   quotas.value = { state: 'loading', items: [], school: null };
   try {
-    const [{ items }, { school }] = await Promise.all([listQuotas({ limit: 50 }), getInstitution()]);
+    const [{ items }, { school }, majors] = await Promise.all([listQuotas({ limit: 50 }), getInstitution(), listMajors({ sort: 'name' })]);
+    allMajors.value = majors.items;
     if (items.some((q) => q.id === props.presetQuota)) form.requestId = props.presetQuota;
     snapshot.value = JSON.stringify(form);
     quotas.value = { state: 'ready', items, school };
@@ -186,10 +200,10 @@ async function submit() {
                 <!-- Pilihan program bisa terpotong di bagian jurusan, padahal hanya jurusan yang membedakan dua program bernama
                      sama (audit 2026-11-19); jurusannya ditulis utuh di sini. -->
                 <dt class="text-teks-lembut">
-                  Jurusan
+                  Jurusan utama
                 </dt>
                 <dd class="text-teks">
-                  {{ selected.majors.map((m) => m.name).join(', ') }}
+                  {{ selected.majors.map((m) => m.name).join(', ') }}. Jurusan lain tetap bisa didaftarkan.
                 </dd>
                 <dt class="text-teks-lembut">
                   Periode PKL
@@ -310,7 +324,7 @@ async function submit() {
           v-if="!selected"
           class="text-base text-teks-lembut"
         >
-          Pilih program PKL dulu supaya pilihan jurusannya sesuai.
+          Pilih program PKL dulu supaya jurusan utamanya tampil paling atas di pilihan jurusan.
         </p>
         <fieldset
           v-for="(student, i) in form.students"

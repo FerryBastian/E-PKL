@@ -51,12 +51,14 @@ export async function validateApplication({ requestId, schoolId, students, audie
   }
 
   const details = [];
-  const allowedMajors = new Set(quota.majors.map((m) => m.id));
+  // Semua jurusan boleh mendaftar ke semua program (permintaan klien 2026-11-20); jurusan kuota menjadi jurusan utama
+  // yang ditonjolkan, bukan syarat. Jurusannya tetap harus jurusan aktif dari daftar.
+  const activeMajors = new Set((await prisma.major.findMany({
+    where: { id: { in: [...new Set(students.map((s) => s.majorId))] }, isActive: true }, select: { id: true },
+  })).map((m) => m.id));
   const seen = new Map();
   students.forEach((student, i) => {
-    if (!allowedMajors.has(student.majorId)) {
-      details.push({ field: `students.${i}.majorId`, message: `Jurusan ini tidak dibuka di program PKL ini. Jurusan yang dibuka: ${quota.majors.map((m) => m.name).join(', ')}.` });
-    }
+    if (!activeMajors.has(student.majorId)) details.push({ field: `students.${i}.majorId`, message: 'Pilih jurusan dari daftar.' });
     if (seen.has(student.nisnNim)) {
       details.push({ field: `students.${i}.nisnNim`, message: `NISN/NIM sama dengan siswa baris ${seen.get(student.nisnNim) + 1}.` });
     } else {

@@ -71,7 +71,8 @@ describe('detail lowongan', () => {
     const wrapper = await open();
     expect(wrapper.find('h1').text()).toBe('CDI');
     expect(wrapper.text()).toContain('Untuk siswa SMK/SMA dan mahasiswa');
-    expect(wrapper.find('[aria-label="Jurusan yang dibuka"]').text()).toContain('Teknik Elektro');
+    expect(wrapper.find('[aria-label="Jurusan utama"]').text()).toContain('Teknik Elektro');
+    expect(wrapper.text()).toContain('Jurusan utama program ini. Jurusan lain tetap bisa mendaftar.');
     expect(wrapper.find('dl').text()).toContain('2 dari 2');
     expect(wrapper.find('dl').text()).toContain('sekitar 6 bulan');
     expect(wrapper.find('#judul-lokasi').exists()).toBe(true);

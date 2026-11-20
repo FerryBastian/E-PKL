@@ -24,11 +24,3 @@ export function dueParts(date, today) {
   if (n === 1) return { value: 'Besok', label: 'ditutup' };
   return { value: n, label: 'hari lagi' };
 }
-
-// Pendaftar mandiri yang jurusannya tidak dibuka di program ini (audit 2026-11-19): tombol Lamar diganti alasannya,
-// supaya penolakan tidak baru muncul setelah surat diunggah dan semua isian diisi. Null bila boleh melamar.
-export function majorMismatch(quota, user) {
-  if (user?.role !== 'mahasiswa' || !user.jurusanId || !quota?.majors?.length) return null;
-  if (quota.majors.some((m) => m.id === user.jurusanId)) return null;
-  return `Jurusan Anda tidak dibuka di program ini. Jurusan yang dibuka: ${quota.majors.map((m) => m.name).join(', ')}.`;
-}

@@ -434,7 +434,7 @@ async function submit() {
             :id="ids.majorId"
             v-slot="field"
             :label="word.jurusan"
-            :hint="`Program PKL hanya bisa di${siswa ? 'daftar' : 'lamar'} bila ${word.jurusan.toLowerCase()} Anda termasuk jurusan yang dibuka.`"
+            :hint="`Semua ${word.jurusan.toLowerCase()} bisa ${siswa ? 'mendaftar' : 'melamar'} ke semua program PKL. Setiap program menyebut jurusan utamanya.`"
             :error="errors.majorId"
           >
             <SelectInput

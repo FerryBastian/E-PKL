@@ -103,14 +103,15 @@ describe('pendaftaran jalur sekolah oleh pemohon', () => {
     expect((await send()).status).toBe(201);
   });
 
-  it('ditolak jika jurusan tidak sesuai kuota, NISN ganda, atau sudah punya pengajuan aktif', async () => {
+  it('ditolak jika jurusan nonaktif, NISN ganda, atau sudah punya pengajuan aktif', async () => {
     const ctx = await setup();
     const fileId = await uploadSurat(ctx.pemohon.token);
+    const lama = await prisma.major.create({ data: { name: 'Jurusan Lama', isActive: false } });
     const wrongMajor = await api().post('/api/v1/applications').set(auth(ctx.pemohon.token))
-      .send(schoolBody(ctx, fileId, [student(ctx, { majorId: ctx.akuntansi.id }), student(ctx, { email: 'lain@uji.test' })]));
+      .send(schoolBody(ctx, fileId, [student(ctx, { majorId: lama.id }), student(ctx, { email: 'lain@uji.test' })]));
     expect(wrongMajor.status).toBe(400);
     expect(wrongMajor.body.error.details).toEqual([
-      { field: 'students.0.majorId', message: 'Jurusan ini tidak dibuka di program PKL ini. Jurusan yang dibuka: Teknik Mesin.' },
+      { field: 'students.0.majorId', message: 'Pilih jurusan dari daftar.' },
       { field: 'students.1.nisnNim', message: 'NISN/NIM sama dengan siswa baris 1.' },
     ]);
 
@@ -121,6 +122,21 @@ describe('pendaftaran jalur sekolah oleh pemohon', () => {
 
     await prisma.applicationStudent.updateMany({ data: { status: 'ditolak' } });
     expect((await api().post('/api/v1/applications').set(auth(ctx.pemohon.token)).send(schoolBody(ctx, fileId, [student(ctx)]))).status).toBe(201);
+  });
+
+  // Semua jurusan boleh mendaftar ke semua program (permintaan klien 2026-11-20); jurusan kuota hanya ditonjolkan.
+  it('jurusan di luar jurusan utama tetap diterima dan ditandai untuk HRD', async () => {
+    const ctx = await setup();
+    const fileId = await uploadSurat(ctx.pemohon.token);
+    const res = await api().post('/api/v1/applications').set(auth(ctx.pemohon.token))
+      .send(schoolBody(ctx, fileId, [student(ctx), student(ctx, { nama: 'Sari', majorId: ctx.akuntansi.id, nisnNim: '0098765432', email: 'sari@uji.test' })]));
+    expect(res.status).toBe(201);
+    const hrd = await loginAs('hrd');
+    const list = await api().get('/api/v1/application-students?sort=nama').set(auth(hrd.token));
+    expect(list.body.data.map((a) => [a.nama, a.major.name, a.jurusanUtama])).toEqual([['Budi', 'Teknik Mesin', true], ['Sari', 'Akuntansi', false]]);
+    expect(list.body.data[0].application.request.majors).toBeUndefined();
+    const detail = await api().get(`/api/v1/application-students/${list.body.data[1].id}`).set(auth(hrd.token));
+    expect(detail.body.data.jurusanUtama).toBe(false);
   });
 
   it('surat harus diunggah akun pemohon yang sama', async () => {

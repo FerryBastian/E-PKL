@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import ArrowRight from '@carbon/icons/es/arrow--right/16';
 import { formatDate, formatPeriod } from '../lib/format';
-import { closingSoon, dueParts, majorMismatch } from '../lib/public-quota';
+import { closingSoon, dueParts } from '../lib/public-quota';
 import { audienceLabels } from '../lib/status';
 import { useAuthStore } from '../stores/auth';
 import AppIcon from './AppIcon';
@@ -24,8 +24,8 @@ const auth = useAuthStore();
 const isInstitution = computed(() => auth.hasRole('pemohon', 'mahasiswa'));
 const isStudent = computed(() => auth.hasRole('mahasiswa'));
 // Mahasiswa yang lamarannya masih diproses tidak mendapat tombol Lamar (satu lamaran dalam satu waktu, 2026-11-11).
-const mismatch = computed(() => majorMismatch(props.quota, auth.user));
-const showApply = computed(() => isInstitution.value && !(isStudent.value && auth.user?.lamaranAktif) && !mismatch.value);
+// Semua jurusan boleh mendaftar ke semua program (permintaan klien 2026-11-20), jadi jurusan tidak menyembunyikan tombol.
+const showApply = computed(() => isInstitution.value && !(isStudent.value && auth.user?.lamaranAktif));
 const detailRoute = computed(() => (isInstitution.value
   ? { name: 'lowongan-siswa-detail', params: { id: props.quota.id } }
   : { name: 'lowongan-detail', params: { id: props.quota.id } }));
@@ -88,7 +88,7 @@ const detailRoute = computed(() => (isInstitution.value
            kartu tidak memanjang karena chip yang patah baris. -->
       <dl class="mt-auto grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 border-t border-garis pt-3 text-sm">
         <dt class="text-teks-lembut">
-          Jurusan
+          Jurusan utama
         </dt>
         <dd>{{ quota.majors.map((m) => m.name).join(', ') }}</dd>
         <template v-if="quota.sasaran && quota.sasaran !== 'semua'">
@@ -105,12 +105,6 @@ const detailRoute = computed(() => (isInstitution.value
         </dd>
       </dl>
     </div>
-    <p
-      v-if="mismatch && !auth.user?.lamaranAktif"
-      class="border-t border-garis px-5 py-3 text-sm text-teks-lembut"
-    >
-      {{ mismatch }}
-    </p>
     <div class="flex flex-wrap items-center gap-3 border-t border-garis px-5 py-1">
       <BaseButton
         v-if="showApply"
