@@ -101,10 +101,10 @@ function drawFront(doc, { company, nomor, tanggal, peserta, predikat, accent }) 
 
   doc.font('regular').fontSize(10.5).fillColor(TEXT).text(`${company.city}, ${tanggal}`, x, 480);
 
-  // Tanda tangan: cap di atas tanda tangan (review butir 18), garis, nama, dan jabatan.
+  // Tanda tangan, garis, nama, dan jabatan. Tanpa cap sejak 2026-11-20 (keputusan klien; sebelumnya review butir 18).
   const signX = 560;
-  image(doc, company.stamp, signX - 30, 400, { fit: [100, 100], align: 'center', valign: 'center' });
-  image(doc, company.signature, signX + 30, 416, { fit: [150, 70], align: 'center', valign: 'center' });
+  // Tanda tangan menyentuh garis seperti di template klien (2026-11-20).
+  image(doc, company.signature, signX + 20, 396, { fit: [180, 96], align: 'center', valign: 'bottom' });
   doc.moveTo(signX, 492).lineTo(signX + 200, 492).lineWidth(0.8).strokeColor(LINE).stroke();
   doc.font('bold').fontSize(11).fillColor(TEXT).text(company.signerName, signX, 497, { width: 240 });
   doc.font('regular').fontSize(10).fillColor(MUTED).text(company.signerTitle, signX, doc.y, { width: 240 });
@@ -124,37 +124,45 @@ function drawBack(doc, { company, peserta, kompetensi, kepribadian, penanggungJa
   doc.font('bold').fontSize(16).fillColor(TEXT).text('DAFTAR NILAI PRAKTIK KERJA INDUSTRI', left, 36, { width, align: 'center' });
   doc.text(company.name.toUpperCase(), left, doc.y, { width, align: 'center' });
 
-  // Identitas peserta: dua kolom seperti template.
+  // Identitas peserta: dua kolom seperti template; isian biasa, hanya NISN yang tebal (template klien 2026-11-20).
   const infoY = doc.y + 18;
-  const info = (label, value, x, y, labelWidth) => {
+  const info = (label, value, x, y, labelWidth, font = 'regular') => {
     doc.font('regular').fontSize(9.5).fillColor(TEXT).text(label, x, y, { width: labelWidth });
-    doc.font('semibold').text(`: ${value || '-'}`, x + labelWidth, y, { width: 300 });
+    doc.text(':', x + labelWidth, y);
+    doc.font(font).text(value || '-', x + labelWidth + 8, y, { width: 300 });
   };
-  info('NAMA', peserta.nama.toUpperCase(), left, infoY, 44);
-  info('NISN', peserta.nisnNim, left, infoY + 15, 44);
-  info('KOMPETENSI KEAHLIAN', (peserta.kompetensiKeahlian ?? '').toUpperCase(), left + 380, infoY, 120);
-  info('SEKOLAH', peserta.sekolah, left + 380, infoY + 15, 120);
+  info('NAMA', peserta.nama.toUpperCase(), left, infoY, 32);
+  info('NISN', peserta.nisnNim, left, infoY + 15, 32, 'bold');
+  info('KOMPETENSI KEAHLIAN', (peserta.kompetensiKeahlian ?? '').toUpperCase(), left + 400, infoY, 118);
+  info('SEKOLAH', peserta.sekolah, left + 400, infoY + 15, 118);
 
+  // Kedua tabel menyambung dalam satu bingkai tebal seperti template; garis tebal juga di bawah kepala tabel dan di atas
+  // baris RATA-RATA.
   const rows = kompetensi.rows.length + (kepribadian ? kepribadian.rows.length : 0);
   const rowH = rows > 18 ? 15 : 17;
-  let y = infoY + 42;
-  y = table(doc, { y, left, width, rowH, judul: 'KOMPETENSI/SUB KOMPETENSI', group: kompetensi, nilaiHeader: true });
-  if (kepribadian) y = table(doc, { y: y + 8, left, width, rowH, judul: 'UNSUR KEPRIBADIAN', group: kepribadian, nilaiHeader: false });
+  const top = infoY + 42;
+  let y = table(doc, { y: top, left, width, rowH, judul: 'KOMPETENSI/SUB KOMPETENSI', group: kompetensi, nilaiHeader: true });
+  if (kepribadian) y = table(doc, { y, left, width, rowH, judul: 'UNSUR KEPRIBADIAN', group: kepribadian, nilaiHeader: false });
+  doc.rect(left, top, width, y - top).lineWidth(THICK).strokeColor(LINE).stroke();
 
   const signX = W - left - 200;
   const signY = Math.min(y + 18, doc.page.height - 86);
-  doc.font('semibold').fontSize(9.5).fillColor(TEXT).text('PENANGGUNG JAWAB', signX, signY, { width: 200, align: 'center' });
+  doc.font('regular').fontSize(9.5).fillColor(TEXT).text('PENANGGUNG JAWAB', signX, signY, { width: 200, align: 'center' });
   doc.font('bold').fontSize(10).text((penanggungJawab ?? '').toUpperCase(), signX, signY + 46, { width: 200, align: 'center' });
 }
 
 // Tabel nilai: NO | nama | ANGKA | PREDIKAT, diakhiri baris RATA-RATA. Tabel kompetensi punya kepala dua baris (NILAI di
 // atas ANGKA dan PREDIKAT), tabel kepribadian satu baris, seperti template.
+const THIN = 0.6;
+const THICK = 1.5;
 function table(doc, { y, left, width, rowH, judul, group, nilaiHeader }) {
-  const cols = [34, width - 34 - 220, 110, 110];
+  const cols = [38, width - 38 - 244, 122, 122];
   const xs = cols.reduce((acc, w, i) => [...acc, acc[i] + w], [left]);
+  const rule = (lineY) => doc.moveTo(left, lineY).lineTo(left + width, lineY).lineWidth(THICK).strokeColor(LINE).stroke();
+  const top0 = y;
   const cell = (text, i, rowY, { font = 'regular', align = 'center', h = rowH, span = 1 } = {}) => {
     const w = cols.slice(i, i + span).reduce((a, b) => a + b, 0);
-    doc.rect(xs[i], rowY, w, h).lineWidth(0.7).strokeColor(LINE).stroke();
+    doc.rect(xs[i], rowY, w, h).lineWidth(THIN).strokeColor(LINE).stroke();
     doc.font(font).fontSize(9).fillColor(TEXT).text(String(text ?? ''), xs[i] + 6, rowY + (h - 9) / 2 - 1, { width: w - 12, align, lineBreak: false, ellipsis: true });
   };
   if (nilaiHeader) {
@@ -171,6 +179,7 @@ function table(doc, { y, left, width, rowH, judul, group, nilaiHeader }) {
     cell('PREDIKAT', 3, y, { font: 'semibold' });
     y += rowH;
   }
+  const headerEnd = y;
   group.rows.forEach((row, i) => {
     cell(i + 1, 0, y);
     cell(row.nama, 1, y, { align: 'left' });
@@ -179,7 +188,10 @@ function table(doc, { y, left, width, rowH, judul, group, nilaiHeader }) {
     y += rowH;
   });
   cell('RATA-RATA', 0, y, { font: 'semibold', align: 'right', span: 2 });
-  cell(group.rata, 2, y, { font: 'semibold' });
-  cell(group.huruf, 3, y, { font: 'semibold' });
+  cell(group.rata, 2, y);
+  cell(group.huruf, 3, y);
+  rule(top0);
+  rule(headerEnd);
+  rule(y);
   return y + rowH;
 }

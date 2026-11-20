@@ -18,6 +18,7 @@ import * as reminders from '../notifications/reminders.repository.js';
 import * as settings from '../references/settings.service.js';
 import * as companies from '../companies/companies.service.js';
 import { renderCertificatePdf } from './certificate.pdf.js';
+import { certificateSigner } from './certificate-signer.js';
 import { evaluatorFilter, rolledEvaluators, withEvaluator } from './evaluator.js';
 
 // Penilaian akhir dan sertifikat (workflow bagian 11): Divisi mengisi nilai, HRD memverifikasi atau meminta
@@ -310,9 +311,8 @@ async function certificateCompany(db) {
   const contact = await settings.get('hrd_contact', db);
   return {
     name: c.nama, address: c.alamat, city: c.kota, tema: c.tema, phone: c.telepon ?? contact?.phone ?? null, email: c.email ?? contact?.email ?? null,
-    signerName: c.penandaTanganSertifikat || c.penandaTangan, signerTitle: c.jabatanPenandaTanganSertifikat || c.jabatanPenandaTangan,
-    formCode: c.kodeFormulirSertifikat ?? null,
-    logo: await readImage(c.logoFileId), stamp: await readImage(c.capFileId), signature: await readImage(c.tandaTanganFileId),
+    formCode: c.kodeFormulirSertifikat ?? null, logo: await readImage(c.logoFileId),
+    ...await certificateSigner(),
   };
 }
 // Satu tabel daftar nilai: baris dengan predikat huruf, lalu rata-rata. Kelompok tanpa nilai (nilai lama tanpa unsur

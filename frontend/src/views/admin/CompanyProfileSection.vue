@@ -28,19 +28,16 @@ const FIELDS = [
   { key: 'email', label: 'Email', optional: true, type: 'email', hint: 'Di kop sertifikat. Kosong berarti memakai kontak HRD.' },
   { key: 'penandaTangan', label: 'Nama penanda tangan surat' },
   { key: 'jabatanPenandaTangan', label: 'Jabatan penanda tangan' },
-  // Sertifikat PKL (template klien): penanda tangan bisa berbeda dari surat; kosong berarti memakai penanda tangan surat.
-  { key: 'penandaTanganSertifikat', label: 'Nama penanda tangan sertifikat', optional: true, hint: 'Kosong berarti memakai penanda tangan surat.' },
-  { key: 'jabatanPenandaTanganSertifikat', label: 'Jabatan penanda tangan sertifikat', optional: true },
   { key: 'kodeFormulirSertifikat', label: 'Kode formulir sertifikat', optional: true, hint: 'Dicetak di pojok kanan bawah sertifikat, mis. HRD-FRM-SKM-37-2025.' },
   { key: 'kodeFormulirPernyataan', label: 'Kode formulir surat pernyataan', optional: true, hint: 'Dicetak di pojok kanan bawah surat pernyataan PKL, mis. HRD-FRM-SKM-45-2026.' },
   // Detail lowongan publik (2026-11-11): profil singkat dan fasilitas PKL perusahaan ini.
   { key: 'tentang', label: 'Tentang perusahaan', optional: true, multiline: true, hint: 'Dua sampai tiga kalimat tentang bidang usaha perusahaan. Tampil di setiap detail program PKL.' },
   { key: 'fasilitasPkl', label: 'Fasilitas peserta PKL', optional: true, multiline: true, hint: 'Satu fasilitas per baris, mis. Uang saku sesuai kehadiran, Makan siang, BPJS Ketenagakerjaan. Tampil di setiap detail program PKL; sertifikat sudah ditulis otomatis.' },
 ];
+// Penanda tangan sertifikat beserta tanda tangan dan capnya ditetapkan di kode sejak 2026-11-20 (permintaan klien), jadi
+// tidak lagi diisi atau diunggah di sini; lihat backend/src/modules/evaluations/certificate-signer.js.
 const IMAGES = [
   { jenis: 'logo', field: 'logoFileId', label: 'Logo', hint: 'Di kop sertifikat.' },
-  { jenis: 'cap', field: 'capFileId', label: 'Cap perusahaan', hint: 'Di atas tanda tangan. PNG berlatar transparan.' },
-  { jenis: 'tanda_tangan', field: 'tandaTanganFileId', label: 'Tanda tangan', hint: 'Penanda tangan sertifikat. PNG berlatar transparan.' },
   { jenis: 'kop', field: 'kopFileId', label: 'Kop surat', hint: 'Gambar selebar halaman di atas setiap surat. Kosong berarti kop teks nama dan alamat.' },
   { jenis: 'tanda_tangan_surat', field: 'tandaTanganSuratFileId', label: 'Tanda tangan surat', hint: 'Penanda tangan surat, di blok Hormat Kami.' },
   { jenis: 'cap_surat', field: 'capSuratFileId', label: 'Cap atau logo surat', hint: 'Di atas tanda tangan surat. PNG berlatar transparan.' },
@@ -290,6 +287,7 @@ async function save() {
       </h3>
       <p class="text-sm text-teks-lembut">
         Dipakai surat dan sertifikat PKL yang dibuat berikutnya. Unggah PNG atau JPG; cap dan tanda tangan sebaiknya berlatar transparan.
+        Penanda tangan sertifikat sudah ditetapkan untuk semua perusahaan: Fajar Budi Laksono, M.Eng, Direktur Operasional, beserta tanda tangannya.
       </p>
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <CompanyImageField

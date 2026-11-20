@@ -17,7 +17,7 @@ beforeEach(() => {
 describe('gambar sertifikat di Identitas', () => {
   it('tanpa gambar menampilkan keterangan; memilih file mengunggahnya lalu memberi tahu induk', async () => {
     uploadCompanyImage.mockResolvedValue({ capFileId: 9 });
-    const wrapper = mount(CompanyImageField, { props: { jenis: 'cap', label: 'Cap perusahaan', fileId: null } });
+    const wrapper = mount(CompanyImageField, { props: { jenis: 'logo', label: 'Logo', fileId: null } });
     expect(wrapper.text()).toContain('Belum diunggah');
     expect(wrapper.findAll('button').map((b) => b.text())).toEqual(['Unggah']);
     const file = new File(['png'], 'cap.png', { type: 'image/png' });
@@ -25,7 +25,7 @@ describe('gambar sertifikat di Identitas', () => {
     Object.defineProperty(input.element, 'files', { value: [file] });
     await input.trigger('change');
     await flushPromises();
-    expect(uploadCompanyImage).toHaveBeenCalledWith('cap', file);
+    expect(uploadCompanyImage).toHaveBeenCalledWith('logo', file);
     expect(wrapper.emitted('saved')).toEqual([[{ capFileId: 9 }]]);
   });
 

@@ -30,7 +30,7 @@ export const cardById = (id) => prisma.company.findUnique({ where: { id }, selec
 
 const profileSelect = {
   id: true, kode: true, nama: true, namaSingkat: true, alamat: true, kota: true, mapsUrl: true, telepon: true, email: true, tema: true, tentang: true, fasilitasPkl: true, penandaTangan: true, jabatanPenandaTangan: true,
-  penandaTanganSertifikat: true, jabatanPenandaTanganSertifikat: true, kodeFormulirSertifikat: true, kodeFormulirPernyataan: true, logoFileId: true, capFileId: true, tandaTanganFileId: true, kopFileId: true, tandaTanganSuratFileId: true, capSuratFileId: true, formatNomor: true,
+  kodeFormulirSertifikat: true, kodeFormulirPernyataan: true, logoFileId: true, kopFileId: true, tandaTanganSuratFileId: true, capSuratFileId: true, formatNomor: true,
 };
 function activeId() {
   const id = currentCompanyId();
@@ -78,13 +78,13 @@ export async function updateActive(body, user) {
   });
 }
 
-// Gambar identitas (template klien): logo kop sertifikat, cap, tanda tangan penanda tangan sertifikat, kop surat selebar
-// halaman, serta tanda tangan dan cap atau logo di blok tanda tangan surat. Hanya PNG atau JPG; PNG berlatar transparan
-// disarankan untuk cap dan tanda tangan.
+// Gambar identitas (template klien): logo kop sertifikat, kop surat selebar halaman, serta tanda tangan dan cap atau
+// logo di blok tanda tangan surat. Hanya PNG atau JPG; PNG berlatar transparan disarankan untuk cap dan tanda tangan.
+// Cap dan tanda tangan sertifikat tidak lagi diunggah di sini sejak 2026-11-20 (evaluations/certificate-signer.js).
 export const IMAGE_FIELDS = {
-  logo: 'logoFileId', cap: 'capFileId', tanda_tangan: 'tandaTanganFileId', kop: 'kopFileId', tanda_tangan_surat: 'tandaTanganSuratFileId', cap_surat: 'capSuratFileId',
+  logo: 'logoFileId', kop: 'kopFileId', tanda_tangan_surat: 'tandaTanganSuratFileId', cap_surat: 'capSuratFileId',
 };
-const IMAGE_LABELS = { logo: 'Logo', cap: 'Cap', tanda_tangan: 'Tanda tangan', kop: 'Kop surat', tanda_tangan_surat: 'Tanda tangan surat', cap_surat: 'Cap surat' };
+const IMAGE_LABELS = { logo: 'Logo', kop: 'Kop surat', tanda_tangan_surat: 'Tanda tangan surat', cap_surat: 'Cap surat' };
 const IMAGE_MIMES = ['image/png', 'image/jpeg'];
 
 export async function setImage(jenis, upload, user) {

@@ -102,8 +102,9 @@ async function linkedToActiveCompany(fileId) {
     prisma.studentApplicationDetail.count({
       where: { OR: [{ cvFileId: fileId }, { ktmFileId: fileId }, { transkripFileId: fileId }], applicationStudent: { application: { companyId: currentCompanyId() ?? -1 } } },
     }),
-    // Logo, cap, dan tanda tangan sertifikat perusahaan aktif (tabel companies tidak tersaring otomatis).
-    prisma.company.count({ where: { id: currentCompanyId() ?? -1, OR: [{ logoFileId: fileId }, { capFileId: fileId }, { tandaTanganFileId: fileId }] } }),
+    // Logo perusahaan aktif (tabel companies tidak tersaring otomatis). Cap dan tanda tangan sertifikat bukan unggahan
+    // lagi sejak 2026-11-20.
+    prisma.company.count({ where: { id: currentCompanyId() ?? -1, logoFileId: fileId } }),
   ];
   return (await Promise.all(checks)).some(Boolean);
 }

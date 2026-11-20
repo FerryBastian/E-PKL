@@ -2027,28 +2027,6 @@
                     "minLength": 1,
                     "maxLength": 120
                   },
-                  "penandaTanganSertifikat": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "jabatanPenandaTanganSertifikat": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 120
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "kodeFormulirSertifikat": {
                     "anyOf": [
                       {
@@ -2149,8 +2127,6 @@
               "type": "string",
               "enum": [
                 "logo",
-                "cap",
-                "tanda_tangan",
                 "kop",
                 "tanda_tangan_surat",
                 "cap_surat"
@@ -2216,8 +2192,6 @@
               "type": "string",
               "enum": [
                 "logo",
-                "cap",
-                "tanda_tangan",
                 "kop",
                 "tanda_tangan_surat",
                 "cap_surat"

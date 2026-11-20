@@ -23,8 +23,6 @@ const updateBody = z.object({
   penandaTangan: text(120, 'Isi nama penanda tangan surat.'),
   jabatanPenandaTangan: text(120, 'Isi jabatan penanda tangan.'),
   // Sertifikat PKL: kosong berarti memakai penanda tangan surat; kode formulir dicetak di pojok kanan bawah.
-  penandaTanganSertifikat: optionalText(120),
-  jabatanPenandaTanganSertifikat: optionalText(120),
   kodeFormulirSertifikat: optionalText(40),
   kodeFormulirPernyataan: optionalText(40),
   // Detail lowongan publik: profil singkat perusahaan dan fasilitas PKL (satu butir per baris).

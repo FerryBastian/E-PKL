@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/config/prisma.js';
 import { sendEvaluationReminders } from '../src/modules/evaluations/evaluations.service.js';
 import { longestUnit } from '../src/modules/evaluations/evaluator.js';
+import { ASSET_DIR, certificateSigner } from '../src/modules/evaluations/certificate-signer.js';
+import { access } from 'node:fs/promises';
+import path from 'node:path';
 import { addDays, today } from '../src/utils/dates.js';
 import { hashToken } from '../src/utils/tokens.js';
 import { api, auth, createFile, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
@@ -332,24 +335,25 @@ describe('sertifikat mengikuti template klien (review butir 18 dan 19)', () => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
   const pdfOf = (req) => req.buffer(true).parse((res, cb) => { const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks))); });
 
-  it('superadmin mengisi penanda tangan sertifikat dan mengunggah cap serta tanda tangan; HRD hanya membaca', async () => {
+  it('superadmin mengisi kode formulir dan mengunggah logo; HRD hanya membaca; penanda tangan sertifikat tidak bisa diisi', async () => {
     const admin = await loginAs('admin');
     const hrd = await loginAs('hrd');
     // Identitas dasar tidak diubah supaya test lain tetap melihat nama perusahaan bawaan.
     const { nama, namaSingkat, alamat, kota, penandaTangan, jabatanPenandaTangan } = (await api().get('/api/v1/companies/active').set(auth(admin.token))).body.data;
-    const body = { nama, namaSingkat, alamat, kota, penandaTangan, jabatanPenandaTangan, penandaTanganSertifikat: 'Penanda Sertifikat', jabatanPenandaTanganSertifikat: 'Direktur Operasional', kodeFormulirSertifikat: 'HRD-FRM-SKM-37-2025' };
-    expect((await api().patch('/api/v1/companies/active').set(auth(admin.token)).send(body)).body.data).toMatchObject({ penandaTanganSertifikat: 'Penanda Sertifikat', kodeFormulirSertifikat: 'HRD-FRM-SKM-37-2025' });
+    // Penanda tangan sertifikat ditetapkan di kode sejak 2026-11-20; isian lamanya diabaikan dan tidak dikembalikan.
+    const body = { nama, namaSingkat, alamat, kota, penandaTangan, jabatanPenandaTangan, penandaTanganSertifikat: 'Penanda Lain', kodeFormulirSertifikat: 'HRD-FRM-SKM-37-2025' };
+    const saved = (await api().patch('/api/v1/companies/active').set(auth(admin.token)).send(body)).body.data;
+    expect(saved).toMatchObject({ kodeFormulirSertifikat: 'HRD-FRM-SKM-37-2025' });
+    expect(saved.penandaTanganSertifikat).toBeUndefined();
 
-    const upload = (jenis, token, buffer = png, name = 'cap.png') => api().put(`/api/v1/companies/active/images/${jenis}`).set(auth(token)).attach('file', buffer, name);
-    expect((await upload('cap', hrd.token)).status).toBe(403);
-    expect((await upload('stempel', admin.token)).status).toBe(400);
-    const cap = await upload('cap', admin.token);
-    expect(cap.status).toBe(200);
-    expect(cap.body.data.capFileId).toEqual(expect.any(Number));
-    expect((await api().get(`/api/v1/files/${cap.body.data.capFileId}`).set(auth(hrd.token))).status).toBe(200);
-    expect((await upload('tanda_tangan', admin.token)).body.data.tandaTanganFileId).toEqual(expect.any(Number));
-    const removed = await api().delete('/api/v1/companies/active/images/cap').set(auth(admin.token));
-    expect(removed.body.data.capFileId).toBeNull();
+    const upload = (jenis, token, buffer = png, name = 'logo.png') => api().put(`/api/v1/companies/active/images/${jenis}`).set(auth(token)).attach('file', buffer, name);
+    expect((await upload('logo', hrd.token)).status).toBe(403);
+    // Cap dan tanda tangan sertifikat bukan unggahan lagi.
+    for (const jenis of ['stempel', 'cap', 'tanda_tangan']) expect((await upload(jenis, admin.token)).status).toBe(400);
+    const logo = await upload('logo', admin.token);
+    expect(logo.status).toBe(200);
+    expect((await api().get(`/api/v1/files/${logo.body.data.logoFileId}`).set(auth(hrd.token))).status).toBe(200);
+    expect((await api().delete('/api/v1/companies/active/images/logo').set(auth(admin.token))).body.data.logoFileId).toBeNull();
     // Kop surat gambar (review klien butir 9); dihapus lagi karena identitas perusahaan tidak di-reset antar-test.
     expect((await upload('kop', admin.token, png, 'kop.png')).body.data.kopFileId).toEqual(expect.any(Number));
     expect((await api().delete('/api/v1/companies/active/images/kop').set(auth(admin.token))).body.data.kopFileId).toBeNull();
@@ -357,8 +361,6 @@ describe('sertifikat mengikuti template klien (review butir 18 dan 19)', () => {
 
   it('sertifikat dua halaman: depan dan daftar nilai (kompetensi dan kepribadian)', async () => {
     const ctx = await setup();
-    const admin = await loginAs('admin');
-    await api().put('/api/v1/companies/active/images/cap').set(auth(admin.token)).attach('file', png, 'cap.png');
     await api().put(`/api/v1/evaluations/aspects/${ctx.division.id}`).set(auth(ctx.hrd.token)).send({ aspekPenilaian: [], kompetensiKeahlian: 'CNC Operator' });
     const p = await ctx.participant({ nama: 'Citra', masuk: addDays(T, -180), selesai: addDays(T, -1), status: 'selesai' });
     const detail = (await api().get(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token))).body.data;
@@ -492,5 +494,15 @@ describe('divisi penilai peserta rolling', () => {
     const theirs = await api().get('/api/v1/evaluations').set(auth(lain.token));
     expect(theirs.body.data.map((x) => x.nama)).toEqual(['Pindah Awal']);
     expect(theirs.body.data[0].penempatanSekarang).toBeUndefined();
+  });
+});
+
+describe('penanda tangan sertifikat ditetapkan di kode (2026-11-20)', () => {
+  it('nama dan jabatan tetap, tanda tangan dari assets/sertifikat, tanpa cap', async () => {
+    const signer = await certificateSigner();
+    expect(signer).toMatchObject({ signerName: 'Fajar Budi Laksono, M.Eng', signerTitle: 'Direktur Operasional' });
+    await access(path.join(ASSET_DIR, 'tanda-tangan.png'));
+    expect(Buffer.isBuffer(signer.signature)).toBe(true);
+    expect(signer.stamp).toBeUndefined();
   });
 });

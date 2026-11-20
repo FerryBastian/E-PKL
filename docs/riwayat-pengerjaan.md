@@ -28,6 +28,58 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-11-20: Halaman belakang sertifikat persis template klien
+
+**Ruang lingkup:** backend, docs
+
+**Alasan:** pengguna mengirim tangkapan layar halaman belakang sertifikat klien (daftar nilai) dan meminta hasil PDF dibuat persis sama. Kompetensi dan unsur kepribadian harus mengikuti divisi masing-masing sesuai data klien (`docs/Kompetensi_Sertifikat_PKL_per_Divisi.xlsx`).
+
+**Perubahan:**
+
+- `backend/src/modules/evaluations/certificate.pdf.js`:
+  - Tabel kompetensi dan tabel unsur kepribadian menyambung tanpa jarak, dalam satu bingkai tebal.
+  - Garis tebal di bawah kepala tabel dan di atas baris RATA-RATA; garis sel lain tipis.
+  - Isian identitas ditulis biasa, kecuali NISN yang tebal; titik dua diberi kolom sendiri.
+  - Angka dan predikat rata-rata ditulis biasa.
+  - Label PENANGGUNG JAWAB ditulis biasa, nama tetap tebal.
+  - Kolom ANGKA dan PREDIKAT dilebarkan menjadi 122 pt.
+- `docs/api.md`: tata letak halaman belakang.
+
+**Verifikasi:** `npx vitest run` backend: 518 lulus, 0 gagal. ESLint bersih. Sertifikat contoh dengan data yang sama seperti tangkapan layar (6 kompetensi, 5 unsur kepribadian) dicetak lalu diubah ke gambar (`pdftoppm`), dan susunannya cocok dengan template. Data kompetensi di database dev diperiksa: 52 penempatan memakai daftar dari file klien yang diimpor 2026-11-16, dan 5 divisi memakai unsur kepribadian sendiri (KEAKTIFAN, AWARENESS, KEPEDULIAN, KETELITIAN, KEJUJURAN). Nilai tersimpan milik Hendra Gunawan (OP CNC) dan Alfhas Praditya Arifin (PRODUKSI) sudah memakai daftar divisinya.
+
+**Catatan:**
+- Tidak ada perubahan data. Kompetensi dan unsur kepribadian per divisi sudah mengikuti file klien sejak 2026-11-16, dan sertifikat mencetak daftar yang tersimpan bersama nilai.
+- Nilai Fajar Nugroho (Integrator Electrical, Perlu Perbaikan) masih memakai daftar umum karena diisi sebelum impor. Saat Divisi memperbaikinya, form memakai daftar divisinya.
+- File klien tidak memuat kompetensi keahlian, sehingga sertifikat menulis nama divisi (mis. "OP CNC", bukan "CNC OPERATOR" seperti contoh). Isiannya bisa diatur di dialog Kompetensi penilaian (Judul di sertifikat).
+- Nama kompetensi tercetak seperti di file klien, yaitu huruf besar dan ringkas (mis. "MENYIAPKAN"). Contoh template memakai kalimat lebih panjang.
+- Divisi Marketing (BMI), MARKETING (DTECH), dan PRODUKSI BMI tingkat divisi belum punya daftar di file klien; ketiganya memakai daftar umum.
+
+---
+
+## 2026-11-20: Penanda tangan sertifikat ditetapkan di kode
+
+**Ruang lingkup:** backend, frontend, docs
+
+**Alasan:** permintaan klien: identitas penanda tangan di halaman depan sertifikat di-hardcode dan tidak lagi diisi dari menu pengaturan. Pengguna memilih nama dan jabatan yang sama untuk DTECH dan BMI (Fajar Budi Laksono, M.Eng, Direktur Operasional), dan gambar tanda tangan ikut ditetapkan; tanda tangan diambil dari tangkapan layar template sertifikat klien yang dikirim pengguna. Pengguna juga menegaskan sertifikat tidak memakai cap.
+
+**Perubahan:**
+
+- `backend/src/modules/evaluations/certificate-signer.js` (baru): nama dan jabatan penanda tangan tetap; gambar tanda tangan dibaca dari `backend/assets/sertifikat/tanda-tangan.png`.
+- `backend/assets/sertifikat/tanda-tangan.png` (baru): tanda tangan dipotong dari tangkapan layar template klien, garis lengkung biru dan latarnya dibuang (PNG transparan).
+- `backend/src/modules/evaluations/evaluations.service.js`: data sertifikat memakai `certificateSigner()`, bukan isian perusahaan.
+- `backend/src/modules/evaluations/certificate.pdf.js`: cap tidak lagi dicetak; tanda tangan diperbesar (maksimal 180×96 pt) dan menempel di garis, seperti template klien.
+- `backend/src/modules/companies/companies.service.js`, `companies.routes.js`: `penandaTanganSertifikat`, `jabatanPenandaTanganSertifikat`, serta gambar `cap` dan `tanda_tangan` tidak lagi diterima atau dikembalikan.
+- `backend/src/modules/files/files.service.js`: akses berkas perusahaan hanya untuk logo.
+- `backend/tests/evaluations.test.js`: tes identitas perusahaan disesuaikan dan tes `certificateSigner` ditambah.
+- `frontend/src/views/admin/CompanyProfileSection.vue` (+ `CompanyImageField.test.js`): isian nama dan jabatan penanda tangan sertifikat serta kotak Cap perusahaan dan Tanda tangan dihapus; keterangan bagian gambar menyebut penanda tangan yang ditetapkan.
+- `docs/openapi.json` (dibuat ulang), `docs/api.md`, `docs/DESIGN.md`.
+
+**Verifikasi:** `npx vitest run` backend: 518 lulus, 0 gagal. `npx vitest run` frontend: 591 lulus, 0 gagal. ESLint bersih. Sertifikat contoh dicetak dengan `renderCertificatePdf` lalu diubah ke gambar (`pdftoppm`, 80 dan 200 dpi): tanda tangan tampil di atas garis, di atas nama dan jabatan, tanpa cap. Halaman belakang dibandingkan dengan tangkapan layar template klien dan sudah sesuai susunannya.
+
+**Catatan:** tanda tangan berasal dari tangkapan layar sehingga sedikit lembut; ganti `tanda-tangan.png` dengan hasil pindai asli bila tersedia. Kolom database `penanda_tangan_sertifikat`, `jabatan_penanda_tangan_sertifikat`, `cap_file_id`, dan `tanda_tangan_file_id` di tabel perusahaan dibiarkan (tanpa migration) dan tidak dipakai lagi.
+
+---
+
 ## 2026-11-20: HRD merevisi pengajuan kebutuhan, Minta revisi dihapus
 
 **Ruang lingkup:** backend, frontend, docs
