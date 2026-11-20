@@ -31,12 +31,6 @@ participantsRouter.post('/:id/data-link', staff, validate(byId), asyncHandler(co
 export const participantFormRouter = Router();
 participantFormRouter.get('/:token', publicLimiter, validate({ params: schema.tokenParams }), asyncHandler(controller.getForm));
 participantFormRouter.post(
-  '/:token/surat-pernyataan',
-  publicLimiter,
-  validate({ params: schema.tokenParams, body: schema.statementPreviewBody }),
-  asyncHandler(controller.previewStatement),
-);
-participantFormRouter.post(
   '/:token',
   applyLimiter,
   namedFiles(schema.documentType.options),

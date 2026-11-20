@@ -13,8 +13,10 @@ import StatusChip from '../../components/StatusChip.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { formatDateLong, formatPeriod } from '../../lib/format';
 import { today as todayString } from '../../lib/today';
+import { useFilePreviewStore } from '../../stores/file-preview';
 import { useToastStore } from '../../stores/toast';
 import OrientationFormDialog from './OrientationFormDialog.vue';
+import StatementSignDialog from './StatementSignDialog.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -60,6 +62,18 @@ async function removeSession() {
 
 const actionError = ref('');
 const busy = ref('');
+
+// Surat pernyataan ditandatangani peserta yang hadir (permintaan klien 2026-11-20): tombol Tanda tangan membuka suratnya
+// dulu, tanda tangan dibubuhkan di bagian paling bawah. Surat yang sudah ada bisa dilihat atau ditandatangani ulang.
+const files = useFilePreviewStore();
+const statementOf = (a) => a.participant.documents?.find((d) => d.status === 'terverifikasi') ?? null;
+const signing = ref(null);
+const signDialog = ref(false);
+function openSign(attendee) {
+  signing.value = attendee;
+  signDialog.value = true;
+}
+const showStatement = (a) => files.openFile({ id: statementOf(a).fileId, originalName: `Surat pernyataan ${a.participant.nama}.pdf` });
 async function mark(participantId, kehadiran) {
   actionError.value = '';
   busy.value = `${participantId}-${kehadiran}`;
@@ -253,6 +267,15 @@ async function sendInvites() {
                   <dt>Status peserta</dt>
                   <dd><StatusChip :value="a.participant.status" /></dd>
                 </div>
+                <div
+                  v-if="a.kehadiran === 'hadir'"
+                  class="flex items-center gap-1.5"
+                >
+                  <dt>Surat pernyataan</dt>
+                  <dd class="text-teks">
+                    {{ statementOf(a) ? 'Sudah ditandatangani' : 'Belum' }}
+                  </dd>
+                </div>
               </dl>
             </div>
             <div class="flex flex-col gap-2 sm:flex-row">
@@ -278,17 +301,45 @@ async function sendInvites() {
                   Tidak hadir
                 </BaseButton>
               </template>
-              <BaseButton
-                v-else-if="a.kehadiran === 'hadir' && a.participant.dbisStatus !== 'aktif'"
-                variant="secondary"
-                compact
-                :loading="busy === `${a.participant.id}-dbis`"
-                loading-text="Menyimpan…"
-                :aria-label="`Tandai akun DBIS ${a.participant.nama} aktif`"
-                @click="activate(a.participant.id)"
-              >
-                Tandai DBIS aktif
-              </BaseButton>
+              <template v-else-if="a.kehadiran === 'hadir'">
+                <BaseButton
+                  v-if="!statementOf(a)"
+                  compact
+                  :aria-label="`Tanda tangan surat pernyataan ${a.participant.nama}`"
+                  @click="openSign(a)"
+                >
+                  Tanda tangan
+                </BaseButton>
+                <template v-else>
+                  <BaseButton
+                    variant="secondary"
+                    compact
+                    :aria-label="`Lihat surat pernyataan ${a.participant.nama}`"
+                    @click="showStatement(a)"
+                  >
+                    Lihat surat
+                  </BaseButton>
+                  <BaseButton
+                    variant="text"
+                    compact
+                    :aria-label="`Tanda tangan ulang surat pernyataan ${a.participant.nama}`"
+                    @click="openSign(a)"
+                  >
+                    Tanda tangan ulang
+                  </BaseButton>
+                </template>
+                <BaseButton
+                  v-if="a.participant.dbisStatus !== 'aktif'"
+                  variant="secondary"
+                  compact
+                  :loading="busy === `${a.participant.id}-dbis`"
+                  loading-text="Menyimpan…"
+                  :aria-label="`Tandai akun DBIS ${a.participant.nama} aktif`"
+                  @click="activate(a.participant.id)"
+                >
+                  Tandai DBIS aktif
+                </BaseButton>
+              </template>
             </div>
           </li>
         </ul>
@@ -425,5 +476,12 @@ async function sendInvites() {
         </div>
       </div>
     </BaseDialog>
+    <StatementSignDialog
+      v-if="session"
+      v-model:open="signDialog"
+      :session-id="session.id"
+      :attendee="signing"
+      @signed="(updated) => { page.session = updated; }"
+    />
   </div>
 </template>

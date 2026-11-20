@@ -35,7 +35,7 @@ export const TRANSITIONS = {
   dikembalikan: {},
 };
 export const DOCUMENT_LABELS = {
-  kartu_pelajar: 'Kartu pelajar atau KTM', kk: 'Kartu Keluarga', ktp: 'KTP', bpjs_tk: 'Kartu BPJS Ketenagakerjaan', surat_pernyataan: 'Surat pernyataan bermaterai',
+  kartu_pelajar: 'Kartu pelajar atau KTM', kk: 'Kartu Keluarga', ktp: 'KTP', bpjs_tk: 'Kartu BPJS Ketenagakerjaan', surat_pernyataan: 'Surat pernyataan',
 };
 const WORK_FIELDS = ['tanggalMasuk', 'tanggalSelesai', 'divisionId', 'workshopId'];
 const PERSONAL_FIELDS = ['tempatLahir', 'tanggalLahir', 'alamat', 'phone', 'phoneWali'];
@@ -289,14 +289,13 @@ export async function verifyDocument(id, type, { status, note }, user) {
   return get(id, user);
 }
 
-// Surat pernyataan bermaterai bersama orang tua dan guru pembimbing tidak wajib untuk mahasiswa (keputusan klien
-// 2026-11-11): isiannya tetap ada di form data diri, tetapi opsional bagi peserta dari universitas atau politeknik.
-const CAMPUS_TYPES = ['universitas', 'politeknik'];
+// Dokumen yang diunggah lewat form data diri. Sejak 2026-11-20 (permintaan klien) surat pernyataan tidak diunggah di
+// form dan bukan syarat Data Lengkap: peserta menandatanganinya di sistem saat pembekalan (signStatement). Isiannya
+// (orang tua, uang saku) tetap diisi di form.
 async function documentRules(participant) {
   // Form data diri publik berjalan tanpa perusahaan aktif; aturan dokumen mengikuti perusahaan pesertanya.
   const { wajib, opsional } = await settings.get('participant_documents', prisma, { companyId: participant.companyId });
-  if (!CAMPUS_TYPES.includes(participant.school?.type) || !wajib.includes(STATEMENT)) return { wajib, opsional };
-  return { wajib: wajib.filter((type) => type !== STATEMENT), opsional: [...opsional.filter((type) => type !== STATEMENT), STATEMENT] };
+  return { wajib: wajib.filter((type) => type !== STATEMENT), opsional: opsional.filter((type) => type !== STATEMENT) };
 }
 
 // Syarat Data Lengkap: semua dokumen wajib terverifikasi, identitas, kontak, dan rekening terisi.
@@ -311,8 +310,6 @@ export async function missingForComplete(participant) {
   if (!participant.bankName || !participant.noRekening || !participant.namaPemilikRekening || !participant.hubunganPemilik) missing.push('data rekening belum lengkap');
   for (const type of wajib) {
     const doc = participant.documents.find((d) => d.type === type);
-    // Peserta impor yang sheet-nya mencatat surat pernyataan kertas sudah diserahkan tidak perlu unggah ulang.
-    if (type === 'surat_pernyataan' && participant.suratPernyataan === true) continue;
     if (doc?.status !== 'terverifikasi') missing.push(`${DOCUMENT_LABELS[type]} ${DOCUMENT_GAP[doc?.status] ?? DOCUMENT_GAP.belum}`);
   }
   return missing;
@@ -350,7 +347,6 @@ function missingItems(participant, wajib) {
   const items = fields.filter(([key]) => !participant[key]).map(([, label]) => label);
   if (participant.isMinor && !participant.phoneWali) items.push('nomor HP orang tua atau wali');
   for (const type of wajib) {
-    if (type === STATEMENT && participant.suratPernyataan === true) continue;
     const doc = participant.documents?.find((d) => d.type === type);
     if (!doc || doc.status === 'ditolak') items.push(DOCUMENT_LABELS[type] ?? type);
   }
@@ -489,19 +485,13 @@ export async function submitForm(rawToken, body, uploads = {}, bodyErrors = []) 
   if (isMinor && !waliSetuju) flag('persetujuanWali', 'Peserta di bawah 18 tahun wajib menyatakan persetujuan orang tua atau wali.');
 
   const { wajib, opsional } = await documentRules(participant);
-  const hasDocument = (type) => Boolean(uploads[type]) || participant.documents.some((d) => d.type === type && d.status !== 'ditolak');
   for (const type of wajib) {
-    // Surat pernyataan boleh menyusul: penandatanganan bersama orang tua dan guru pembimbing bisa butuh beberapa hari.
-    if (type === STATEMENT) continue;
     const existing = participant.documents.find((d) => d.type === type);
     if (!uploads[type] && (!existing || existing.status === 'ditolak')) {
       flag(`dokumen.${type}`, existing ? `${DOCUMENT_LABELS[type]} ditolak HRD. Unggah ulang dokumen yang benar.` : `Unggah ${DOCUMENT_LABELS[type]}.`);
     }
   }
   if (details.length) throw invalid(details);
-
-  // Peserta impor yang sheet-nya mencatat surat pernyataan kertas sudah diserahkan tidak perlu mengunggahnya.
-  const statementPending = wajib.includes(STATEMENT) && participant.suratPernyataan !== true && !hasDocument(STATEMENT);
 
   // File disimpan setelah semua isian lolos validasi; tipe dan ukuran diperiksa oleh files.store.
   const savedFiles = {};
@@ -517,8 +507,7 @@ export async function submitForm(rawToken, body, uploads = {}, bodyErrors = []) 
   await prisma.$transaction(async (tx) => {
     const fresh = await authRepository.findSecureToken(stored.tokenHash, 'data_diri', tx);
     if (fresh.usedAt) throw new AppError('Tautan ini sudah dipakai. Minta tautan baru ke HRD bila perlu mengubah data.', 409, 'TOKEN_INVALID');
-    // Selama surat pernyataan wajib belum diunggah, tautan tetap berlaku supaya siswa bisa kembali mengunggahnya.
-    if (!statementPending) await authRepository.markSecureTokenUsed(stored.id, tx);
+    await authRepository.markSecureTokenUsed(stored.id, tx);
     const data = {
       tempatLahir: body.tempatLahir, tanggalLahir: body.tanggalLahir, alamat: body.alamat, phone: body.phone, phoneWali: body.phoneWali || null,
       bankName: bank, namaPemilikRekening: body.namaPemilikRekening, hubunganPemilik: body.hubunganPemilik, isMinor,
@@ -544,11 +533,11 @@ export async function submitForm(rawToken, body, uploads = {}, bodyErrors = []) 
       newValue: {
         ...Object.fromEntries(PERSONAL_FIELDS.map((f) => [f, data[f] ?? null])), bankName: bank, noRekening: body.noRekening ? maskTail(body.noRekening) : 'tidak diubah',
         nik: body.nik ? maskTail(body.nik) : 'tidak diubah', nisnNim: body.nisnNim || 'tidak diubah', pembaruan: participant.status !== 'menunggu_data',
-        persetujuanWali: isMinor, butuhUangSaku: data.butuhUangSaku, dokumen: Object.keys(savedFiles), menungguSuratPernyataan: statementPending,
+        persetujuanWali: isMinor, butuhUangSaku: data.butuhUangSaku, dokumen: Object.keys(savedFiles),
       },
     });
   });
-  return { kodePeserta: participant.kodePeserta, menungguSuratPernyataan: statementPending };
+  return { kodePeserta: participant.kodePeserta };
 }
 
 // Siap Mulai otomatis bila Data Lengkap, hadir pembekalan, dan DBIS aktif (asumsi instruksi Fase 6).
@@ -620,32 +609,69 @@ export async function endInTx(tx, participant, { status, jenis, kategori, alasan
 // Bisa diakhiri HRD (belum selesai, mundur, atau dikembalikan).
 export const canEnd = (status) => TRANSITIONS[status]?.dikembalikan === 'hrd';
 
-// Surat pernyataan PKL (review klien butir 7): PDF terisi data siswa untuk ditandatangani di atas materai bersama
-// orang tua/wali dan guru pembimbing, lalu scan-nya diunggah sebagai dokumen `surat_pernyataan`.
+// Surat pernyataan PKL (review klien butir 7): surat terisi data siswa. Sejak 2026-11-20 (permintaan klien) peserta
+// menandatanganinya di sistem saat pembekalan, dan hasilnya disimpan sebagai dokumen `surat_pernyataan` yang sudah
+// terverifikasi. HRD tetap bisa mengunduh surat kosong dan mengunggah scan surat kertas.
 const STATEMENT = 'surat_pernyataan';
 const yesNo = (value) => (value === true ? 'ya' : value === false ? 'tidak' : null);
 
-async function statementPdf(participant, isian) {
+async function statementCompany(participant) {
   const company = await prisma.company.findUnique({ where: { id: participant.companyId }, select: { nama: true, kota: true, kodeFormulirPernyataan: true } });
+  return { name: company?.nama ?? '', kota: company?.kota ?? '', formCode: company?.kodeFormulirPernyataan ?? null };
+}
+function statementPeserta(participant, isian = {}) {
   const butuh = isian.butuhUangSaku ?? yesNo(participant.butuhUangSaku);
-  return renderStatementPdf({
-    company: { name: company?.nama ?? '', kota: company?.kota ?? '', formCode: company?.kodeFormulirPernyataan ?? null },
-    peserta: {
-      nama: participant.nama, sekolah: participant.school.name,
-      tempatLahir: isian.tempatLahir ?? participant.tempatLahir,
-      tanggalLahir: (isian.tanggalLahir ?? participant.tanggalLahir) ? formatDateLong(isian.tanggalLahir ?? participant.tanggalLahir) : null,
-      alamat: isian.alamat ?? participant.alamat,
-      namaOrangTua: isian.namaOrangTua ?? participant.namaOrangTua, pekerjaanOrangTua: isian.pekerjaanOrangTua ?? participant.pekerjaanOrangTua,
-      butuhUangSaku: butuh === 'ya' ? true : butuh === 'tidak' ? false : null,
-      alasanUangSaku: isian.alasanUangSaku ?? participant.alasanUangSaku,
-    },
-  });
+  return {
+    nama: participant.nama, sekolah: participant.school.name,
+    tempatLahir: isian.tempatLahir ?? participant.tempatLahir,
+    tanggalLahir: (isian.tanggalLahir ?? participant.tanggalLahir) ? formatDateLong(isian.tanggalLahir ?? participant.tanggalLahir) : null,
+    alamat: isian.alamat ?? participant.alamat,
+    namaOrangTua: isian.namaOrangTua ?? participant.namaOrangTua, pekerjaanOrangTua: isian.pekerjaanOrangTua ?? participant.pekerjaanOrangTua,
+    butuhUangSaku: butuh === 'ya' ? true : butuh === 'tidak' ? false : null,
+    alasanUangSaku: isian.alasanUangSaku ?? participant.alasanUangSaku,
+  };
+}
+async function statementPdf(participant, isian) {
+  return renderStatementPdf({ company: await statementCompany(participant), peserta: statementPeserta(participant, isian) });
 }
 
-// Dari form data diri: memakai isian yang sedang diketik, jadi tautan tidak terpakai dan belum ada yang disimpan.
-export async function previewStatement(rawToken, body) {
-  const { participant } = await participantFromToken(rawToken);
-  return { kodePeserta: participant.kodePeserta, buffer: await statementPdf(participant, body) };
+// Keterangan untuk modal tanda tangan pembekalan; isi suratnya sendiri dibaca dari PDF (statementPreviewPdf).
+export async function statementContent(participantId, db = prisma) {
+  const participant = await repository.findById(participantId, db);
+  if (!participant) throw new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND');
+  const signed = participant.documents.find((d) => d.type === STATEMENT);
+  return {
+    nama: participant.nama, tanggal: formatDateLong(today()),
+    // Surat yang sudah ada (ditandatangani di pembekalan atau scan kertas dari HRD); tanda tangan baru menggantinya.
+    suratPernyataan: signed ? { status: signed.status, fileId: signed.fileId } : null,
+  };
+}
+
+// PDF surat yang dibaca peserta di modal tanda tangan pembekalan: bertanggal hari ini, belum bertanda tangan. Tampil
+// dengan penampil PDF yang sama seperti dokumen lain (permintaan pengguna 2026-11-20).
+export async function statementPreviewPdf(participantId) {
+  const participant = await repository.findById(participantId);
+  if (!participant) throw new AppError('Peserta tidak ditemukan.', 404, 'NOT_FOUND');
+  const buffer = await renderStatementPdf({ company: await statementCompany(participant), peserta: statementPeserta(participant), tanggal: formatDateLong(today()) });
+  return { kodePeserta: participant.kodePeserta, buffer };
+}
+
+// Peserta menandatangani surat di perangkat HRD saat pembekalan (2026-11-20). Surat PDF bertanggal hari ini dengan
+// tanda tangannya disimpan sebagai dokumen surat pernyataan yang langsung terverifikasi; tanda tangan ulang menggantinya.
+// Dipanggil di transaksi pemanggil (modul pembekalan) setelah kehadiran Hadir dipastikan.
+export async function signStatement(tx, participantId, signature, user) {
+  const participant = await repository.findById(participantId, tx);
+  const pdf = await renderStatementPdf({
+    company: await statementCompany(participant), peserta: statementPeserta(participant), tanggal: formatDateLong(today()), tandaTangan: signature,
+  });
+  const file = await files.storeGenerated({
+    buffer: pdf, originalName: `surat-pernyataan-ditandatangani-${participant.kodePeserta}.pdf`, mime: 'application/pdf', ext: 'pdf',
+    category: 'dokumen_peserta', uploadedBy: user.id,
+  }, tx);
+  const document = await repository.upsertDocument(participantId, STATEMENT, file.id, tx);
+  await repository.updateDocument(document.id, { status: 'terverifikasi', verifiedBy: user.id, verifiedAt: new Date(), note: null }, tx);
+  await audit.log(tx, { entity: 'participant_documents', entityId: document.id, action: 'tanda_tangan_pembekalan', newValue: { participantId, type: STATEMENT }, userId: user.id });
+  return file;
 }
 
 // Untuk HRD: dari data tersimpan, mis. untuk dicetakkan bagi peserta yang mengisi di kertas.

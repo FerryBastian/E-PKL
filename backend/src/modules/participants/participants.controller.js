@@ -63,9 +63,7 @@ export const getForm = async (req, res) => success(res, await service.getForm(re
 export const submitForm = async (req, res) => {
   const uploads = Object.fromEntries(Object.entries(req.files ?? {}).map(([type, list]) => [type, list[0]]));
   const result = await service.submitForm(req.params.token, req.body, uploads, req.bodyErrors ?? []);
-  success(res, result, result.menungguSuratPernyataan
-    ? 'Data diri tersimpan. Unggah scan surat pernyataan yang sudah ditandatangani lewat tautan ini supaya data Anda bisa diverifikasi HRD.'
-    : 'Data diri terkirim. HRD akan memverifikasi data dan dokumen Anda.');
+  success(res, result, 'Data diri terkirim. Surat pernyataan PKL ditandatangani saat pembekalan.');
 };
 
 // PDF surat pernyataan, inline supaya bisa langsung dilihat di penampil berkas; tidak disimpan di cache.
@@ -77,7 +75,6 @@ const sendPdf = (res, { kodePeserta, buffer }) => {
   });
   res.send(buffer);
 };
-export const previewStatement = async (req, res) => sendPdf(res, await service.previewStatement(req.params.token, req.body));
 export const statementForStaff = async (req, res) => sendPdf(res, await service.statementForStaff(req.params.id, req.user));
 export const uploadDocument = async (req, res) => success(res, await service.uploadDocument(req.params.id, req.params.type, req.file, req.user), 'Dokumen diunggah dan langsung terverifikasi.');
 export const setDbisActivation = async (req, res) => success(res, await service.setDbisActivation(req.params.id, req.body.status, req.user), 'Status akun DBIS disimpan.');

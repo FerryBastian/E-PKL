@@ -8,6 +8,8 @@ const attendeeInclude = {
     select: {
       id: true, kodePeserta: true, nama: true, email: true, status: true, dbisStatus: true, tanggalMasuk: true, tanggalSelesai: true,
       school: { select: { name: true } }, division: { select: { name: true } }, workshop: { select: { name: true } },
+      // Surat pernyataan peserta (2026-11-20): sudah ditandatangani di pembekalan atau diunggah HRD.
+      documents: { where: { type: 'surat_pernyataan' }, select: { status: true, fileId: true } },
     },
   },
 };

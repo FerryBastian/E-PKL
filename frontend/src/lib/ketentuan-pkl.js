@@ -14,7 +14,8 @@ export const periodRule = 'Periode PKL 4 sampai 6 bulan.';
 export const documents = [
   { name: 'Kartu pelajar atau KTM', required: true },
   { name: 'Kartu Keluarga', required: true },
-  { name: 'Surat pernyataan bermaterai', required: true, note: 'tidak wajib untuk mahasiswa' },
+  // Sejak 2026-11-20 ditandatangani peserta di sistem saat pembekalan, tidak diunggah.
+  { name: 'Surat pernyataan', required: true, note: 'ditandatangani saat pembekalan' },
   { name: 'KTP', required: false },
   { name: 'Kartu BPJS Ketenagakerjaan', required: false },
 ];

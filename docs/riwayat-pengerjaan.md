@@ -28,6 +28,50 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-11-20: Surat pernyataan ditandatangani peserta saat pembekalan
+
+**Ruang lingkup:** backend, frontend, docs
+
+**Alasan:** permintaan klien untuk alur data diri sampai PKL berjalan:
+- Form data diri tidak lagi punya tombol unduh surat pernyataan dan unggah scan. Data yang dikirim langsung terverifikasi seperti perubahan sebelumnya.
+- Saat pembekalan, setiap peserta di daftar punya tombol tanda tangan. Tombol itu membuka surat pernyataan untuk dibaca dulu, lalu di bagian paling bawah ada tombol untuk membubuhkan tanda tangan langsung di sistem.
+- Surat yang sudah ditandatangani masuk ke data diri peserta.
+- Tanda tangan orang tua dan sekolah dihapus dari surat.
+
+Keputusan pengguna: surat pernyataan bukan syarat Data Lengkap, materai dihapus, tombol hanya untuk peserta yang hadir, isian orang tua dan uang saku tetap di form, tanggal surat otomatis, dan surat bisa ditandatangani ulang.
+
+**Perubahan:**
+
+- `backend/src/modules/participants/statement.pdf.js`:
+  - Tempat tanda tangan orang tua/wali, guru pembimbing, dan tulisan "Materai 10.000" dihapus.
+  - Tanda tangan peserta (gambar) dan tanggal dicetak di kolom "Yang membuat pernyataan".
+- `backend/src/modules/participants/participants.service.js`:
+  - Surat pernyataan dikeluarkan dari dokumen form dan dari syarat Data Lengkap (`documentRules`, `missingForComplete`).
+  - Tautan data diri selalu sekali pakai.
+  - `statementContent` (keterangan untuk modal), `statementPreviewPdf` (PDF untuk dibaca), dan `signStatement` (PDF bertanda tangan disimpan sebagai dokumen `surat_pernyataan` terverifikasi dan dicatat di audit log) ditambahkan.
+  - `previewStatement` dihapus.
+  - Label dokumen menjadi "Surat pernyataan".
+- `backend/src/modules/participants/participants.routes.js`, `participants.controller.js`, `participants.schema.js`: `POST /public/participant-form/:token/surat-pernyataan` dihapus, dan pesan sukses form menjadi "Data diri terkirim. Surat pernyataan PKL ditandatangani saat pembekalan."
+- `backend/src/modules/orientations/`:
+  - `GET /orientations/:id/peserta/:participantId/surat-pernyataan` (keterangan), `GET …/surat-pernyataan.pdf` (PDF bertanggal yang belum bertanda tangan, untuk dibaca), dan `POST …/surat-pernyataan` (tanda tangan; hanya peserta hadir, PNG diperiksa dari isinya).
+  - Detail sesi membawa dokumen surat pernyataan setiap peserta.
+- `backend/prisma/seed-demo.js`: peserta demo tidak lagi mengunggah surat pernyataan lewat form.
+- `backend/tests/participants.test.js`, `students.test.js`, `orientations.test.js`, `openapi.test.js`: alur form baru, syarat Data Lengkap, dan tes tanda tangan di pembekalan (belum hadir 409, bukan PNG 400, tersimpan terverifikasi, tanda tangan ulang mengganti, peserta lain 404).
+- `frontend/src/views/public/DataFormView.vue`, `frontend/src/api/public.js`: tombol unduh surat dan unggah scan dihapus, dan bagian Surat pernyataan hanya berisi isian orang tua dan uang saku dengan penjelasan baru.
+- `frontend/src/views/pembekalan/StatementSignDialog.vue` (baru, + tes): surat ditampilkan sebagai PDF di penampil PDF browser, sama seperti Lihat surat. Koreksi pengguna: tiruan surat yang disusun dari kode terlihat jelek. Di bawah PDF ada kartu Tanda tangan peserta dengan kotak tanda tangan dan tombol **Bubuhkan tanda tangan**.
+- `frontend/src/views/pembekalan/OrientationDetailView.vue`, `frontend/src/api/orientations.js`: tombol **Tanda tangan**, **Lihat surat**, dan **Tanda tangan ulang** untuk peserta yang hadir, ditambah baris status surat pernyataan.
+- `frontend/src/lib/status.js`, `frontend/src/lib/ketentuan-pkl.js`: label "Surat pernyataan", dan Ketentuan publik menyebut "ditandatangani saat pembekalan".
+- `docs/openapi.json` (dibuat ulang), `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`.
+
+**Verifikasi:**
+- `npx vitest run` backend: 522 lulus setelah daftar endpoint publik di `openapi.test.js` disesuaikan. Frontend: 595 lulus. ESLint bersih.
+- Di browser sebagai superadmin pada sesi pembekalan 6 (peserta SAPI, hadir): baris status menampilkan "Surat pernyataan Belum" beserta tombol Tanda tangan. Setelah koreksi, modal (dibuka lewat Tanda tangan ulang karena pengguna sudah menandatangani SAPI) menampilkan PDF surat di penampil PDF, dan di bawahnya kotak tanda tangan serta tombol Bubuhkan tanda tangan. Tanda tangan sengaja tidak dikirim supaya data tidak berubah.
+- PDF surat bertanda tangan dicetak (`pdftoppm`): satu halaman, tanpa materai, orang tua, dan guru pembimbing.
+
+**Catatan:** surat pernyataan yang sudah diunggah sebelum perubahan ini tetap tersimpan. HRD masih bisa mengunduh surat kosong dan mengunggah scan surat kertas dari detail peserta.
+
+---
+
 ## 2026-11-20: Nama divisi dan workshop tidak ditulis huruf besar semua
 
 **Ruang lingkup:** backend, docs

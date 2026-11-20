@@ -5,8 +5,6 @@ import PDFDocument from 'pdfkit';
 // 23pt seperti template.
 const FONT = { regular: 'Helvetica', bold: 'Helvetica-Bold', italic: 'Helvetica-Oblique' };
 const TEXT = '#000000';
-// Warna tulisan "Materai 10.000" di template.
-const MATERAI = '#ACB9CA';
 const SIZE = 11;
 const GAP = 3;
 const MARGIN = 28.35;
@@ -23,6 +21,28 @@ const POINTS = [
   'Menaati dan menjaga etika, norma, serta tata krama yang berlaku selama melaksanakan Praktik Kerja Lapangan (PKL), baik di lingkungan perusahaan maupun di lingkungan tempat tinggal (kontrakan/kost).',
 ];
 
+const STATEMENT_TEXT = {
+  judul: 'SURAT PERNYATAAN',
+  pembuka: 'Yang bertanda tangan dibawah ini :',
+  kesadaran: 'Dengan sungguh-sungguh dan penuh kesadaran :',
+  menyatakan: 'MENYATAKAN',
+  pengantar: 'Bahwa selama mengikuti Praktik Kerja Lapangan :',
+  poin: POINTS,
+  sanksi: 'Apabila saya tidak menaati hal tersebut diatas dan dikeluarkan dari DU/DI selama Praktik Kerja Lapangan, maka saya sanggup menerima sanksi.',
+  penutup: 'Surat pernyataan ini saya buat dengan sebenarnya, dan diketahui oleh orang tua murid. Demikian surat pernyataan ini saya buat, agar dapat dipergunakan sebagaimana mestinya.',
+  uangSaku: 'Selama menjalankan PKLdengan periode yang tertera saya dapat memenuhi kebutuhan saya dan saya tidak memerlukan uang saku dari perusahaan',
+  penanda: 'Yang membuat pernyataan',
+};
+// Isian identitas di surat, urut seperti template.
+const statementFields = (peserta) => [
+  ['Nama', peserta.nama],
+  ['Tempat, tanggal lahir', [peserta.tempatLahir, peserta.tanggalLahir].filter(Boolean).join(', ')],
+  ['Asal Universitas/Sekolah', peserta.sekolah],
+  ['Nama Orang tua', peserta.namaOrangTua],
+  ['Pekerjaan', peserta.pekerjaanOrangTua],
+  ['Alamat', peserta.alamat],
+];
+
 const font = (doc, kind = 'regular') => doc.font(FONT[kind]).fontSize(SIZE).fillColor(TEXT);
 
 // Kotak pilihan uang saku; yang dipilih siswa diberi tanda silang supaya tetap terbaca setelah dicetak hitam-putih.
@@ -31,10 +51,11 @@ function checkbox(doc, x, y, checked) {
   if (checked) doc.moveTo(x + 2, y + 2).lineTo(x + 8, y + 8).moveTo(x + 8, y + 2).lineTo(x + 2, y + 8).lineWidth(1.2).stroke();
 }
 
-// Surat pernyataan A4 terisi data siswa: identitas, delapan butir pernyataan, pilihan uang saku, lalu tempat tanda
-// tangan orang tua/wali, siswa (di atas materai 10.000), dan guru pembimbing. Tanggal dibiarkan kosong untuk ditulis
-// saat ditandatangani.
-export function renderStatementPdf({ company, peserta }) {
+// Surat pernyataan A4 terisi data siswa: identitas, delapan butir pernyataan, pilihan uang saku, lalu tanda tangan
+// peserta. Sejak 2026-11-20 (permintaan klien) peserta menandatanganinya di sistem saat pembekalan, jadi tempat tanda
+// tangan orang tua/wali dan guru pembimbing serta tulisan materai dihapus. `tanggal` dan `tandaTangan` (PNG) diisi saat
+// ditandatangani; tanpa keduanya surat dicetak kosong untuk ditandatangani di kertas.
+export function renderStatementPdf({ company, peserta, tanggal = null, tandaTangan = null }) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margins: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN }, info: { Title: `Surat pernyataan PKL ${peserta.nama}`, Author: company.name } });
     const chunks = [];
@@ -48,27 +69,19 @@ export function renderStatementPdf({ company, peserta }) {
       doc.moveDown(0.6);
     };
 
-    font(doc, 'bold').fontSize(12).text('SURAT PERNYATAAN', left, doc.y, { width, align: 'center', underline: true });
+    font(doc, 'bold').fontSize(12).text(STATEMENT_TEXT.judul, left, doc.y, { width, align: 'center', underline: true });
     doc.moveDown(0.6);
-    para('Yang bertanda tangan dibawah ini :');
-    const fields = [
-      ['Nama', peserta.nama],
-      ['Tempat, tanggal lahir', [peserta.tempatLahir, peserta.tanggalLahir].filter(Boolean).join(', ')],
-      ['Asal Universitas/Sekolah', peserta.sekolah],
-      ['Nama Orang tua', peserta.namaOrangTua],
-      ['Pekerjaan', peserta.pekerjaanOrangTua],
-      ['Alamat', peserta.alamat],
-    ];
-    for (const [label, value] of fields) {
+    para(STATEMENT_TEXT.pembuka);
+    for (const [label, value] of statementFields(peserta)) {
       const y = doc.y;
       font(doc).text(label, left, y, { width: 160 });
       doc.text(`: ${value ?? ''}`, left + 160, y, { width: width - 160, lineGap: GAP });
       doc.moveDown(0.6);
     }
-    para('Dengan sungguh-sungguh dan penuh kesadaran :');
-    font(doc, 'bold').fontSize(12).text('MENYATAKAN', left, doc.y, { width, align: 'center', underline: true });
+    para(STATEMENT_TEXT.kesadaran);
+    font(doc, 'bold').fontSize(12).text(STATEMENT_TEXT.menyatakan, left, doc.y, { width, align: 'center', underline: true });
     doc.moveDown(0.6);
-    font(doc).text('Bahwa selama mengikuti Praktik Kerja Lapangan :', MARGIN + 18, doc.y, { width: width + INDENT - 18, lineGap: GAP });
+    font(doc).text(STATEMENT_TEXT.pengantar, MARGIN + 18, doc.y, { width: width + INDENT - 18, lineGap: GAP });
     doc.moveDown(0.6);
     // Butir bernomor: nomor 36pt dan isi 54pt dari tepi kiri, seperti template.
     POINTS.forEach((point, i) => {
@@ -77,8 +90,8 @@ export function renderStatementPdf({ company, peserta }) {
       doc.text(point, MARGIN + 54, y, { width: doc.page.width - MARGIN * 2 - 54, align: 'justify', lineGap: GAP });
     });
     doc.moveDown(0.6);
-    para('Apabila saya tidak menaati hal tersebut diatas dan dikeluarkan dari DU/DI selama Praktik Kerja Lapangan, maka saya sanggup menerima sanksi.');
-    para('Surat pernyataan ini saya buat dengan sebenarnya, dan diketahui oleh orang tua murid. Demikian surat pernyataan ini saya buat, agar dapat dipergunakan sebagaimana mestinya.');
+    para(STATEMENT_TEXT.sanksi);
+    para(STATEMENT_TEXT.penutup);
 
     // Tabel pilihan uang saku: kalimat pengantar, dua pilihan berdampingan, lalu alasan (lebar kolom 292 dan 243pt).
     // Tabel mulai di tepi margin (tidak menjorok), seperti template.
@@ -86,7 +99,7 @@ export function renderStatementPdf({ company, peserta }) {
     const tableLeft = MARGIN;
     const tableWidth = 534.75;
     let y = doc.y;
-    const intro = 'Selama menjalankan PKLdengan periode yang tertera saya dapat memenuhi kebutuhan saya dan saya tidak memerlukan uang saku dari perusahaan';
+    const intro = STATEMENT_TEXT.uangSaku;
     font(doc);
     const introH = Math.max(26.25, doc.heightOfString(intro, { width: tableWidth - pad * 2, lineGap: GAP }) + pad * 2);
     doc.rect(tableLeft, y, tableWidth, introH).lineWidth(0.8).strokeColor(TEXT).stroke();
@@ -116,23 +129,23 @@ export function renderStatementPdf({ company, peserta }) {
     doc.text(reason, tableLeft + pad, y + pad, { width: tableWidth - pad * 2, align: 'justify', lineGap: GAP });
     y += reasonH + 14;
 
-    // Tanda tangan: tanggal ditulis tangan saat penandatanganan. Batas bawah dilonggarkan supaya blok tanda tangan dan
-    // kode formulir tidak memicu halaman baru.
+    // Tanda tangan peserta di kanan, seperti kolom "Yang membuat pernyataan" di template. Tanggal kosong ditulis tangan.
+    // Batas bawah dilonggarkan supaya blok tanda tangan dan kode formulir tidak memicu halaman baru.
     doc.page.margins.bottom = 0;
     const col = width / 2;
-    font(doc).text(`${company.kota ?? ''}, …………………….`, left + col, y, { width: col, align: 'center' });
-    y += 22;
-    doc.text('Orang tua/Wali Murid', left, y, { width: col, align: 'center' });
-    doc.text('Yang membuat pernyataan', left + col, y, { width: col, align: 'center' });
-    font(doc, 'italic').fillColor(MATERAI).text('Materai 10.000', left + col, y + 26, { width: col, align: 'center' });
-    y += 58;
-    font(doc).text(`(  ${peserta.namaOrangTua || '                              '}  )`, left, y, { width: col, align: 'center' });
-    doc.text(`(  ${peserta.nama}  )`, left + col, y, { width: col, align: 'center' });
-    y += 22;
-    doc.text('Guru Pembimbing', left, y, { width, align: 'center' });
-    y += 54;
-    doc.text('(                                        )', left, y, { width, align: 'center' });
-    if (company.formCode) font(doc).fontSize(9).text(company.formCode, left, y + 2, { width, align: 'right', lineBreak: false });
+    font(doc).text(`${company.kota ?? ''}, ${tanggal ?? '…………………….'}`, left + col, y, { width: col, align: 'center' });
+    y += 18;
+    doc.text(STATEMENT_TEXT.penanda, left + col, y, { width: col, align: 'center' });
+    if (tandaTangan) {
+      try {
+        doc.image(tandaTangan, left + col + col / 2 - 75, y + 16, { fit: [150, 52], align: 'center', valign: 'center' });
+      } catch {
+        // Gambar rusak tidak menggagalkan surat; tempatnya dibiarkan kosong.
+      }
+    }
+    y += 74;
+    font(doc).text(`(  ${peserta.nama}  )`, left + col, y, { width: col, align: 'center' });
+    if (company.formCode) font(doc).fontSize(9).text(company.formCode, left, y + 30, { width, align: 'right', lineBreak: false });
     doc.end();
   });
 }

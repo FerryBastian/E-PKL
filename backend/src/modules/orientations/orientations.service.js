@@ -6,7 +6,7 @@ import * as audit from '../audit/audit.service.js';
 import * as dbis from '../dbis/dbis.service.js';
 import * as notifications from '../notifications/notifications.service.js';
 import * as participantsRepository from '../participants/participants.repository.js';
-import { promoteIfReady } from '../participants/participants.service.js';
+import { promoteIfReady, signStatement as signParticipantStatement, statementContent, statementPreviewPdf } from '../participants/participants.service.js';
 import * as repository from './orientations.repository.js';
 
 const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
@@ -164,5 +164,37 @@ export async function recordAttendance(sessionId, items, user) {
       await promoteIfReady(tx, participantId, user.id);
     });
   }
+  return get(sessionId);
+}
+
+// Surat pernyataan PKL ditandatangani peserta saat pembekalan (permintaan klien 2026-11-20): HRD membuka surat peserta
+// yang diundang, peserta membacanya sampai habis, lalu membubuhkan tanda tangan di bawahnya. Hanya untuk peserta yang
+// sudah dicatat hadir. Hasilnya masuk ke dokumen peserta di Data Diri PKL.
+async function attendeeOr404(sessionId, participantId, db = prisma) {
+  await getOr404(sessionId, db);
+  const attendee = await repository.findAttendee(sessionId, participantId, db);
+  if (!attendee) throw new AppError('Peserta ini tidak diundang ke sesi pembekalan ini.', 404, 'NOT_FOUND');
+  return attendee;
+}
+
+export async function statement(sessionId, participantId) {
+  const attendee = await attendeeOr404(sessionId, participantId);
+  return { ...await statementContent(participantId), kehadiran: attendee.kehadiran };
+}
+
+export async function statementPdf(sessionId, participantId) {
+  await attendeeOr404(sessionId, participantId);
+  return statementPreviewPdf(participantId);
+}
+
+const PNG = '89504e470d0a1a0a';
+export async function signStatement(sessionId, participantId, { tandaTangan }, user) {
+  const signature = Buffer.from(tandaTangan.split(',')[1], 'base64');
+  if (signature.subarray(0, 8).toString('hex') !== PNG) throw invalid([{ field: 'tandaTangan', message: 'Tanda tangan harus berupa gambar PNG.' }]);
+  await prisma.$transaction(async (tx) => {
+    const attendee = await attendeeOr404(sessionId, participantId, tx);
+    if (attendee.kehadiran !== 'hadir') throw new AppError('Catat peserta hadir dulu sebelum menandatangani surat pernyataan.', 409, 'INVALID_STATE');
+    await signParticipantStatement(tx, participantId, signature, user);
+  });
   return get(sessionId);
 }

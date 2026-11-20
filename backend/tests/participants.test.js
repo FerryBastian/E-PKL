@@ -50,7 +50,7 @@ const validFields = (extra = {}) => ({
   bankName: 'Bank Rakyat Indonesia (BRI)', noRekening: '123456789012', namaPemilikRekening: 'Siti Aminah', hubunganPemilik: 'orang_tua', persetujuanWali: 'true',
   namaOrangTua: 'Siti Aminah', pekerjaanOrangTua: 'Wiraswasta', butuhUangSaku: 'ya', alasanUangSaku: '', ...extra,
 });
-function submit(token, fields, docs = { kartu_pelajar: png, kk: png, surat_pernyataan: png }) {
+function submit(token, fields, docs = { kartu_pelajar: png, kk: png }) {
   let req = api().post(`/api/v1/public/participant-form/${token}`);
   for (const [k, v] of Object.entries(fields)) req = req.field(k, String(v));
   for (const [type, buffer] of Object.entries(docs)) req = req.attach(type, buffer, `${type}.png`);
@@ -74,11 +74,12 @@ describe('form data diri lewat tautan', () => {
     const mail = await prisma.notificationOutbox.findFirst({ where: { subject: { startsWith: 'Lengkapi data diri' } } });
     expect(mail.payload.sensitive).toBe(true);
     // Daftar dokumen di pesan mengikuti pengaturan dokumen peserta, bukan teks tetap.
-    expect(mail.body).toContain('Dokumen wajib: Kartu pelajar atau KTM, Kartu Keluarga, dan Surat pernyataan bermaterai.\nBila ada, unggah juga: KTP dan Kartu BPJS Ketenagakerjaan.');
+    // Surat pernyataan tidak diunggah lagi; ditandatangani saat pembekalan (2026-11-20).
+    expect(mail.body).toContain('Dokumen wajib: Kartu pelajar atau KTM dan Kartu Keluarga.\nBila ada, unggah juga: KTP dan Kartu BPJS Ketenagakerjaan.');
     const form = await api().get(`/api/v1/public/participant-form/${token}`);
     expect(form.status).toBe(200);
     expect(form.body.data).toMatchObject({ kodePeserta: 'PKL-2099-0001', nama: 'Rina', penempatan: 'Produksi, WS Perakitan' });
-    expect(form.body.data.documents.map((x) => [x.type, x.required])).toEqual([['kartu_pelajar', true], ['kk', true], ['surat_pernyataan', true], ['ktp', false], ['bpjs_tk', false]]);
+    expect(form.body.data.documents.map((x) => [x.type, x.required])).toEqual([['kartu_pelajar', true], ['kk', true], ['ktp', false], ['bpjs_tk', false]]);
     expect(form.body.data.banks).toContain('Bank Mandiri');
     expect(form.body.data.banks.some((b) => isEWallet(b))).toBe(false);
     expect(form.body.data.banks).toContain('Bank Danamon');
@@ -113,7 +114,7 @@ describe('form data diri lewat tautan', () => {
     expect(row.emailVerifiedAt).toBeInstanceOf(Date);
     expect(row.persetujuanWaliAt).toBeInstanceOf(Date);
     // Dokumen dari form langsung terverifikasi sejak 2026-11-20, tanpa persetujuan HRD.
-    expect(row.documents.map((x) => [x.type, x.status]).sort()).toEqual([['kartu_pelajar', 'terverifikasi'], ['kk', 'terverifikasi'], ['surat_pernyataan', 'terverifikasi']]);
+    expect(row.documents.map((x) => [x.type, x.status]).sort()).toEqual([['kartu_pelajar', 'terverifikasi'], ['kk', 'terverifikasi']]);
     expect(row).toMatchObject({ namaOrangTua: 'Siti Aminah', pekerjaanOrangTua: 'Wiraswasta', butuhUangSaku: true, alasanUangSaku: null });
     expect((await api().get(`/api/v1/public/participant-form/${token}`)).status).toBe(404);
     expect((await submit(token, validFields())).status).toBe(404);
@@ -228,7 +229,7 @@ describe('Master Data dan verifikasi HRD', () => {
     expect(noReupload.body.error.details).toEqual([{ field: 'dokumen.kk', message: 'Kartu Keluarga ditolak HRD. Unggah ulang dokumen yang benar.' }]);
     expect((await submit(token, validFields({ noRekening: '' }), { kk: png })).status).toBe(200);
     const docs = await prisma.participantDocument.findMany({ where: { participantId: id }, orderBy: { type: 'asc' } });
-    expect(docs.map((x) => x.status)).toEqual(['terverifikasi', 'terverifikasi', 'terverifikasi']);
+    expect(docs.map((x) => x.status)).toEqual(['terverifikasi', 'terverifikasi']);
     const kept = await api().get(`/api/v1/participants/${id}`).set(auth(ctx.hrd.token));
     expect(kept.body.data.noRekening).toBe('123456789012');
   });
@@ -310,40 +311,25 @@ describe('Peserta divisi per tahap', () => {
   });
 });
 
-// Surat pernyataan PKL (review klien butir 7): PDF terisi, tanda tangan di atas materai, scan diunggah.
+// Surat pernyataan PKL (review klien butir 7). Sejak 2026-11-20 ditandatangani di sistem saat pembekalan; HRD tetap bisa
+// mengunduh surat kosong dan mengunggah scan surat kertas.
 describe('surat pernyataan PKL', () => {
   const pdf = (res, cb) => { const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks))); };
 
-  it('data diri boleh dikirim lebih dulu; tautan tetap berlaku sampai scan surat pernyataan diunggah', async () => {
+  // Sejak 2026-11-20 surat pernyataan ditandatangani di sistem saat pembekalan; form hanya menyimpan isiannya.
+  it('form tidak meminta surat pernyataan: tautan langsung terpakai, isian tersimpan, dan Data Lengkap tidak menunggu surat', async () => {
     const ctx = await setup();
     const token = await newLink(ctx.participant);
-    const first = await submit(token, validFields({ butuhUangSaku: 'tidak', alasanUangSaku: 'Dibiayai orang tua.' }), { kartu_pelajar: png, kk: png });
-    expect(first.status).toBe(200);
-    expect(first.body.data.menungguSuratPernyataan).toBe(true);
-    expect(first.body.message).toMatch(/Unggah scan surat pernyataan/);
     const form = await api().get(`/api/v1/public/participant-form/${token}`);
-    expect(form.status).toBe(200);
-    expect(form.body.data.data).toMatchObject({ namaOrangTua: 'Siti Aminah', butuhUangSaku: 'tidak', alasanUangSaku: 'Dibiayai orang tua.' });
-    expect(form.body.data.documents.find((x) => x.type === 'surat_pernyataan')).toMatchObject({ required: true, status: null });
-
-    const second = await submit(token, validFields({ noRekening: '' }), { surat_pernyataan: png });
-    expect(second.body.data.menungguSuratPernyataan).toBe(false);
+    expect(form.body.data.documents.find((x) => x.type === 'surat_pernyataan')).toBeUndefined();
+    const sent = await submit(token, validFields({ butuhUangSaku: 'tidak', alasanUangSaku: 'Dibiayai orang tua.' }));
+    expect(sent.status).toBe(200);
+    expect(sent.body.message).toBe('Data diri terkirim. Surat pernyataan PKL ditandatangani saat pembekalan.');
     expect((await api().get(`/api/v1/public/participant-form/${token}`)).status).toBe(404);
-  });
-
-  it('pratinjau PDF dari isian form tidak memakai tautan; isian orang tua dan pilihan uang saku wajib', async () => {
-    const ctx = await setup();
-    const token = await newLink(ctx.participant);
-    const body = { tempatLahir: 'Bekasi', tanggalLahir: yearsAgo(16), alamat: 'Jl. Melati No. 5, Bekasi', namaOrangTua: 'Siti Aminah', pekerjaanOrangTua: 'Guru', butuhUangSaku: 'ya' };
-    const res = await api().post(`/api/v1/public/participant-form/${token}/surat-pernyataan`).send(body).buffer(true).parse(pdf);
-    expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toBe('application/pdf');
-    expect(res.headers['content-disposition']).toContain('Surat-pernyataan-PKL-2099-0001.pdf');
-    expect(res.body.subarray(0, 5).toString()).toBe('%PDF-');
-    const bad = await api().post(`/api/v1/public/participant-form/${token}/surat-pernyataan`).send({ ...body, namaOrangTua: '', butuhUangSaku: undefined });
-    expect(bad.status).toBe(400);
-    expect(bad.body.error.details.map((x) => x.field).sort()).toEqual(['butuhUangSaku', 'namaOrangTua']);
-    expect((await api().get(`/api/v1/public/participant-form/${token}`)).status).toBe(200);
+    const row = await prisma.participant.findUnique({ where: { id: ctx.participant.id } });
+    expect(row).toMatchObject({ status: 'data_lengkap', namaOrangTua: 'Siti Aminah', butuhUangSaku: false, alasanUangSaku: 'Dibiayai orang tua.' });
+    // Pratinjau PDF dari form publik sudah tidak ada.
+    expect((await api().post(`/api/v1/public/participant-form/${token}/surat-pernyataan`).send({})).status).toBe(404);
   });
 
   it('HRD mengunduh surat terisi dan mengunggah scan yang langsung terverifikasi; Divisi tidak boleh', async () => {
@@ -363,16 +349,5 @@ describe('surat pernyataan PKL', () => {
     expect((await api().post(`/api/v1/participants/${id}/documents/surat_pernyataan`).set(auth(divisi.token)).attach('file', png, 'scan.png')).status).toBe(403);
   });
 
-  it('peserta impor yang sheet-nya mencatat surat pernyataan sudah diserahkan tidak perlu unggah ulang', async () => {
-    const ctx = await setup();
-    const id = ctx.participant.id;
-    await submit(await newLink(ctx.participant), validFields(), { kartu_pelajar: png, kk: png });
-    const verify = (type) => api().post(`/api/v1/participants/${id}/documents/${type}/verify`).set(auth(ctx.hrd.token)).send({ status: 'terverifikasi' });
-    const blocked = await verify('kartu_pelajar');
-    expect(blocked.body.data.status).toBe('menunggu_data');
-    expect(blocked.body.data.kekuranganData).toContain('Surat pernyataan bermaterai belum diunggah');
-    await prisma.participant.update({ where: { id }, data: { suratPernyataan: true } });
-    expect((await verify('kk')).body.data.status).toBe('data_lengkap');
-  });
 });
 

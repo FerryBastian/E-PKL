@@ -245,13 +245,10 @@ async function formLink(participantId) {
   return token;
 }
 
-// Surat pernyataan bermaterai wajib sejak 2026-11-10, jadi selalu ikut diunggah dan diverifikasi bersama dokumen lain;
-// tanpa itu peserta demo tidak bisa ditandai Data Lengkap.
-const withStatement = (documents) => [...new Set([...documents, 'surat_pernyataan'])];
-
+// Surat pernyataan tidak diunggah lewat form sejak 2026-11-20: peserta menandatanganinya saat pembekalan.
 async function fillForm(participant, profile, documents = ['kartu_pelajar', 'kk']) {
   const uploads = {};
-  for (const type of withStatement(documents)) {
+  for (const type of documents) {
     uploads[type] = { buffer: await demoPdf(`Dokumen ${type}`, `Contoh dokumen ${type} milik ${participant.nama}.`), originalname: `${type}-${participant.kodePeserta}.pdf` };
   }
   await participants.submitForm(await formLink(participant.id), {
@@ -262,7 +259,7 @@ async function fillForm(participant, profile, documents = ['kartu_pelajar', 'kk'
 }
 
 async function completeData(participant, hrd, documents = ['kartu_pelajar', 'kk']) {
-  for (const type of withStatement(documents)) await participants.verifyDocument(participant.id, type, { status: 'terverifikasi' }, hrd);
+  for (const type of documents) await participants.verifyDocument(participant.id, type, { status: 'terverifikasi' }, hrd);
 }
 
 // Sesi dibuat bertanggal hari ini karena undangan hanya untuk sesi yang belum lewat, lalu digeser ke tanggalnya.

@@ -424,7 +424,8 @@ describe('lamaran mahasiswa', () => {
 });
 
 describe('data diri peserta dari kampus', () => {
-  it('surat pernyataan tidak wajib untuk peserta universitas atau politeknik, tetap wajib untuk SMK', async () => {
+  // Sejak 2026-11-20 surat pernyataan ditandatangani saat pembekalan, jadi bukan syarat Data Lengkap bagi siapa pun.
+  it('surat pernyataan bukan syarat Data Lengkap untuk peserta kampus maupun SMK', async () => {
     const base = {
       tempatLahir: 'Salatiga', tanggalLahir: '2004-01-01', alamat: 'Jl. Uji', phone: '0812', bankName: 'BRI', noRekening: 'x', namaPemilikRekening: 'R', hubunganPemilik: 'sendiri',
       isMinor: false, documents: [{ type: 'kartu_pelajar', status: 'terverifikasi' }, { type: 'kk', status: 'terverifikasi' }],
@@ -433,7 +434,7 @@ describe('data diri peserta dari kampus', () => {
     };
     expect(await missingForComplete({ ...base, school: { type: 'universitas' } })).toEqual([]);
     expect(await missingForComplete({ ...base, school: { type: 'politeknik' } })).toEqual([]);
-    expect(await missingForComplete({ ...base, school: { type: 'smk' } })).toEqual(['Surat pernyataan bermaterai belum diunggah']);
+    expect(await missingForComplete({ ...base, school: { type: 'smk' } })).toEqual([]);
   });
 });
 

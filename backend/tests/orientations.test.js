@@ -4,7 +4,7 @@ import { prisma } from '../src/config/prisma.js';
 import { enqueue, processOutbox } from '../src/modules/notifications/notifications.service.js';
 import { parseCsv, toCsv } from '../src/utils/csv.js';
 import { addDays, today } from '../src/utils/dates.js';
-import { api, auth, createFile, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
+import { TTD, api, auth, createFile, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 const d = (s) => new Date(`${s}T00:00:00Z`);
@@ -243,5 +243,55 @@ describe('CSV', () => {
       { email: 'a@b.test', status: 'aktif' }, { email: 'koma, "kutip"', status: 'x' },
     ]);
     expect(toCsv(['nama'], [{ nama: '=HYPERLINK("x")' }, { nama: 'Budi, S' }])).toBe('nama\r\n"\'=HYPERLINK(""x"")"\r\n"Budi, S"');
+  });
+});
+
+// Peserta menandatangani surat pernyataan di sistem saat pembekalan (permintaan klien 2026-11-20).
+describe('tanda tangan surat pernyataan di pembekalan', () => {
+  it('surat dibaca dulu, hanya peserta hadir yang bisa menandatangani, dan hasilnya masuk ke dokumen peserta', async () => {
+    const ctx = await setup();
+    const p = await makeParticipant(ctx);
+    await prisma.participant.update({ where: { id: p.id }, data: { namaOrangTua: 'Siti Aminah', pekerjaanOrangTua: 'Guru', butuhUangSaku: true } });
+    const session = (await createSession(ctx)).body.data;
+    await invite(ctx, session.id, [p.id]);
+    const url = `/api/v1/orientations/${session.id}/peserta/${p.id}/surat-pernyataan`;
+
+    const content = await api().get(url).set(auth(ctx.hrd.token));
+    expect(content.status).toBe(200);
+    expect(content.body.data).toEqual({ nama: p.nama, tanggal: expect.any(String), kehadiran: 'diundang', suratPernyataan: null });
+    // PDF surat yang dibaca di modal: bertanggal, belum bertanda tangan.
+    const pdf = await api().get(`${url}.pdf`).set(auth(ctx.hrd.token)).buffer(true)
+      .parse((res, cb) => { const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks))); });
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(pdf.body.subarray(0, 5).toString()).toBe('%PDF-');
+
+    // Belum hadir: belum bisa ditandatangani. Tanda tangan harus PNG.
+    const early = await api().post(url).set(auth(ctx.hrd.token)).send({ tandaTangan: TTD });
+    expect(early.status).toBe(409);
+    await attend(ctx, session.id, [{ participantId: p.id, kehadiran: 'hadir' }]);
+    expect((await api().post(url).set(auth(ctx.hrd.token)).send({})).status).toBe(400);
+    const notPng = await api().post(url).set(auth(ctx.hrd.token)).send({ tandaTangan: `data:image/png;base64,${Buffer.from('bukan gambar').toString('base64')}` });
+    expect(notPng.body.error.details[0]).toEqual({ field: 'tandaTangan', message: 'Tanda tangan harus berupa gambar PNG.' });
+
+    const signed = await api().post(url).set(auth(ctx.hrd.token)).send({ tandaTangan: TTD });
+    expect(signed.status).toBe(200);
+    expect(signed.body.data.attendees[0].participant.documents).toEqual([{ status: 'terverifikasi', fileId: expect.any(Number) }]);
+    const doc = await prisma.participantDocument.findFirst({ where: { participantId: p.id, type: 'surat_pernyataan' }, include: { file: true } });
+    expect(doc).toMatchObject({ status: 'terverifikasi', verifiedBy: ctx.hrd.user.id });
+    expect(doc.file).toMatchObject({ mime: 'application/pdf', category: 'dokumen_peserta' });
+    expect(await prisma.auditLog.count({ where: { action: 'tanda_tangan_pembekalan' } })).toBe(1);
+    const file = await api().get(`/api/v1/files/${doc.fileId}`).set(auth(ctx.hrd.token)).buffer(true);
+    expect(file.status).toBe(200);
+
+    // Tanda tangan ulang mengganti surat lama.
+    await api().post(url).set(auth(ctx.hrd.token)).send({ tandaTangan: TTD });
+    const again = await prisma.participantDocument.findFirst({ where: { participantId: p.id, type: 'surat_pernyataan' } });
+    expect(again.fileId).not.toBe(doc.fileId);
+
+    // Peserta yang tidak diundang ke sesi ini ditolak.
+    const other = await makeParticipant(ctx);
+    expect((await api().get(`/api/v1/orientations/${session.id}/peserta/${other.id}/surat-pernyataan`).set(auth(ctx.hrd.token))).status).toBe(404);
+    expect((await api().get(`/api/v1/orientations/${session.id}/peserta/${other.id}/surat-pernyataan.pdf`).set(auth(ctx.hrd.token))).status).toBe(404);
   });
 });

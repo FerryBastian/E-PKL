@@ -45,7 +45,6 @@ describe('dokumentasi OpenAPI', () => {
       'POST /auth/refresh',
       'POST /auth/reset-password',
       'POST /public/participant-form/{token}',
-      'POST /public/participant-form/{token}/surat-pernyataan',
     ]);
     // Semua endpoint publik dan token kena rate limit, kecuali health, refresh, dan logout.
     const unlimited = operations.filter(({ op }) => !op.security.length && !op.responses[429]).map(({ path }) => path.replace('/api/v1', ''));

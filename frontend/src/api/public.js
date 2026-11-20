@@ -1,5 +1,4 @@
 import { api, apiBlob, apiList, apiWithMessage, withQuery } from './client';
-import { saveBlob } from './files';
 
 // Endpoint publik tidak butuh login dan tidak memicu refresh sesi.
 const open = { skipRefresh: true };
@@ -35,8 +34,3 @@ export function submitDataForm(token, fields, documents) {
   return apiWithMessage(`/public/participant-form/${encodeURIComponent(token)}`, { method: 'POST', body: form, ...open });
 }
 
-// Surat pernyataan PKL terisi dari isian form yang sedang diketik (belum dikirim), untuk dicetak dan ditandatangani.
-export async function downloadStatementDraft(token, fields) {
-  const blob = await apiBlob(`/public/participant-form/${encodeURIComponent(token)}/surat-pernyataan`, { method: 'POST', body: fields, ...open });
-  saveBlob(blob, 'Surat-pernyataan-PKL.pdf');
-}

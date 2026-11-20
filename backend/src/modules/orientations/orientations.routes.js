@@ -25,5 +25,15 @@ router.post('/:id/invite', validate({ ...byId, body: schema.inviteBody }), async
   const session = await service.invite(req.params.id, req.body.participantIds, req.user);
   success(res, session, `${req.body.participantIds.length} peserta diundang. ${sentOrHeld('Undangan dikirim ke email peserta.', 'Undangannya ditahan karena pengiriman email sedang dimatikan.')}`);
 }));
+// Surat pernyataan peserta: dibaca di modal, lalu ditandatangani peserta yang hadir (2026-11-20).
+router.get('/:id/peserta/:participantId/surat-pernyataan', validate({ params: schema.attendeeParams }),
+  asyncHandler(async (req, res) => success(res, await service.statement(req.params.id, req.params.participantId))));
+router.get('/:id/peserta/:participantId/surat-pernyataan.pdf', validate({ params: schema.attendeeParams }), asyncHandler(async (req, res) => {
+  const { kodePeserta, buffer } = await service.statementPdf(req.params.id, req.params.participantId);
+  res.set({ 'Cache-Control': 'private, no-store', 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="Surat-pernyataan-${kodePeserta}.pdf"` });
+  res.send(buffer);
+}));
+router.post('/:id/peserta/:participantId/surat-pernyataan', validate({ params: schema.attendeeParams, body: schema.statementSignatureBody }),
+  asyncHandler(async (req, res) => success(res, await service.signStatement(req.params.id, req.params.participantId, req.body, req.user), 'Surat pernyataan ditandatangani.')));
 router.patch('/:id/attendance', validate({ ...byId, body: schema.attendanceBody }), asyncHandler(async (req, res) => success(res, await service.recordAttendance(req.params.id, req.body.items, req.user), 'Kehadiran dicatat.')));
 export default router;

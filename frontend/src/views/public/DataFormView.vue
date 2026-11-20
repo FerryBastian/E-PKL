@@ -3,7 +3,7 @@ import { useErrorReset } from '../../lib/use-error-reset';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import Checkmark from '@carbon/icons/es/checkmark/16';
-import { downloadStatementDraft, getDataForm, submitDataForm } from '../../api/public';
+import { getDataForm, submitDataForm } from '../../api/public';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
@@ -61,25 +61,9 @@ const savedAccount = computed(() => page.value.data?.data.noRekeningTersimpan);
 const savedNik = computed(() => page.value.data?.data.nikTersimpan);
 // Peserta yang PKL-nya sudah berjalan memperbarui datanya (2026-11-13): isian lama sudah terisi dan boleh dibetulkan.
 const updating = computed(() => page.value.data?.mode === 'pembaruan');
-// Surat pernyataan (review klien butir 7) punya bagiannya sendiri: isian, unduh PDF terisi, lalu unggah scan.
-const statementDoc = computed(() => page.value.data?.documents.find((d) => d.type === 'surat_pernyataan'));
+// Surat pernyataan (review klien butir 7): form hanya menyimpan isiannya. Sejak 2026-11-20 surat tidak diunduh dan
+// diunggah di sini, tetapi ditandatangani peserta di sistem saat pembekalan.
 const otherDocs = computed(() => page.value.data?.documents.filter((d) => d.type !== 'surat_pernyataan') ?? []);
-const STATEMENT_FIELDS = ['tempatLahir', 'tanggalLahir', 'alamat', 'namaOrangTua', 'pekerjaanOrangTua', 'butuhUangSaku', 'alasanUangSaku'];
-const statementBusy = ref(false);
-const statementError = ref('');
-async function downloadStatement() {
-  statementBusy.value = true;
-  statementError.value = '';
-  for (const field of STATEMENT_FIELDS) delete errors.value[field];
-  try {
-    await downloadStatementDraft(token, Object.fromEntries(STATEMENT_FIELDS.map((f) => [f, form[f] || undefined])));
-  } catch (error) {
-    if (error.details) errors.value = { ...errors.value, ...Object.fromEntries(error.details.map((d) => [d.field, d.message])) };
-    statementError.value = error.details ? 'Lengkapi isian yang ditandai supaya surat bisa dibuat.' : error.message;
-  } finally {
-    statementBusy.value = false;
-  }
-}
 
 // Penanda kemajuan di HP: memakai keadaan Jejak Tahap (selesai, sekarang, berikutnya) dan menempel saat formulir digulir.
 const progress = computed(() => {
@@ -108,7 +92,6 @@ useErrorReset(errors, () => ({ ...form, dokumen: documents }));
 const formError = ref('');
 const saving = ref(false);
 const done = ref('');
-const pending = ref(false);
 const summary = computed(() => Object.entries(errors.value).map(([field, message]) => {
   const doc = field.match(/^dokumen\.(\w+)$/);
   return { id: doc ? `d-dok-${doc[1]}` : ids[field] ?? 'd-tempat', message };
@@ -119,8 +102,7 @@ async function submit() {
   formError.value = '';
   saving.value = true;
   try {
-    const { data, message } = await submitDataForm(token, form, documents);
-    pending.value = Boolean(data?.menungguSuratPernyataan);
+    const { message } = await submitDataForm(token, form, documents);
     done.value = message;
     window.scrollTo({ top: 0 });
   } catch (error) {
@@ -145,13 +127,6 @@ async function submit() {
       title="Formulir tidak bisa dibuka"
     >
       {{ page.message }}
-    </InlineAlert>
-    <InlineAlert
-      v-else-if="done && pending"
-      tone="info"
-      title="Data diri tersimpan, surat pernyataan belum diunggah"
-    >
-      <p>{{ done }} Setelah surat ditandatangani, buka lagi tautan dari email Anda dan unggah scan atau fotonya di bagian Surat pernyataan.</p>
     </InlineAlert>
     <InlineAlert
       v-else-if="done"
@@ -476,7 +451,7 @@ async function submit() {
           Surat pernyataan
         </h2>
         <p class="max-w-prose text-base text-teks-lembut">
-          Surat pernyataan PKL ditandatangani Anda di atas materai Rp10.000, orang tua atau wali, dan guru pembimbing. Isi data di bawah, unduh suratnya, cetak dan tanda tangani, lalu unggah scan atau fotonya.
+          Isian ini dicetak di surat pernyataan PKL. Anda membaca dan menandatangani suratnya saat pembekalan, jadi tidak perlu mencetak atau mengunggah apa pun.
         </p>
         <BaseField
           :id="ids.namaOrangTua"
@@ -552,51 +527,6 @@ async function submit() {
             :described-by="field.describedBy"
           />
         </BaseField>
-        <InlineAlert
-          v-if="statementError"
-          tone="bahaya"
-        >
-          {{ statementError }}
-        </InlineAlert>
-        <BaseButton
-          variant="secondary"
-          class="self-start max-sm:w-full"
-          :loading="statementBusy"
-          loading-text="Membuat surat…"
-          @click="downloadStatement"
-        >
-          Unduh surat pernyataan (PDF)
-        </BaseButton>
-        <div
-          v-if="statementDoc"
-          class="flex flex-col gap-2 border-t border-garis pt-4"
-        >
-          <div
-            v-if="statementDoc.status"
-            class="flex flex-wrap items-center gap-2 text-sm text-teks-lembut"
-          >
-            <StatusChip :value="statementDoc.status" />
-            <span class="break-all">{{ statementDoc.fileName }}</span>
-          </div>
-          <InlineAlert
-            v-if="statementDoc.status === 'ditolak'"
-            tone="warn"
-          >
-            Catatan HRD: {{ statementDoc.note }}
-          </InlineAlert>
-          <LocalFileField
-            :id="`d-dok-${statementDoc.type}`"
-            v-model="documents[statementDoc.type]"
-            :label="`Scan surat pernyataan yang sudah ditandatangani${statementDoc.status && statementDoc.status !== 'ditolak' ? ', unggah lagi hanya jika ingin mengganti' : ''}`"
-            :error="errors[`dokumen.${statementDoc.type}`]"
-          />
-          <p
-            v-if="!statementDoc.status"
-            class="text-sm text-teks-lembut"
-          >
-            Belum ditandatangani? Kirim data diri dulu. Tautan ini tetap bisa dibuka untuk mengunggah scan-nya nanti.
-          </p>
-        </div>
       </section>
 
       <section

@@ -118,10 +118,3 @@ export const dataFormBody = z.object({
   ...statementFields,
 });
 
-// Isian surat pernyataan untuk pratinjau PDF dari form data diri (JSON), sebelum data dikirim.
-export const statementPreviewBody = z.object({
-  tempatLahir: z.string().trim().min(1, { message: 'Isi tempat lahir.' }).max(100),
-  tanggalLahir: date,
-  alamat: z.string().trim().min(5, { message: 'Tulis alamat lengkap.' }).max(500),
-  ...statementFields,
-});

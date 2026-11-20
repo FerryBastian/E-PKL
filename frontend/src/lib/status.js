@@ -142,7 +142,7 @@ export const applicantSteps = ['pengajuan_masuk', 'interview', 'diterima'].map((
 // Alur peserta (instruksi 6.3). Mengundurkan Diri dan Dikembalikan tampil sebagai cabang berhenti.
 export const participantSteps = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif', 'selesai'].map((key) => ({ key, label: statuses[key].label }));
 export const documentLabels = {
-  kartu_pelajar: 'Kartu pelajar atau KTM', kk: 'Kartu Keluarga', surat_pernyataan: 'Surat pernyataan bermaterai', ktp: 'KTP', bpjs_tk: 'Kartu BPJS Ketenagakerjaan',
+  kartu_pelajar: 'Kartu pelajar atau KTM', kk: 'Kartu Keluarga', surat_pernyataan: 'Surat pernyataan', ktp: 'KTP', bpjs_tk: 'Kartu BPJS Ketenagakerjaan',
 };
 export const ownerLabels = { sendiri: 'Rekening sendiri', orang_tua: 'Rekening orang tua' };
 

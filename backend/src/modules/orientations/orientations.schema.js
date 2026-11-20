@@ -24,3 +24,10 @@ export const inviteBody = z.object({ participantIds: z.array(id).min(1).max(100)
 export const attendanceBody = z.object({
   items: z.array(z.object({ participantId: id, kehadiran: z.enum(['hadir', 'tidak_hadir']) })).min(1).max(100),
 });
+// Surat pernyataan ditandatangani peserta yang hadir pembekalan (2026-11-20): PNG dari kotak tanda tangan (data URL).
+export const attendeeParams = z.object({ id, participantId: id });
+export const statementSignatureBody = z.object({
+  tandaTangan: z.string({ error: 'Bubuhkan tanda tangan dulu.' })
+    .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/, { error: 'Bubuhkan tanda tangan dulu.' })
+    .max(1_500_000, { error: 'Gambar tanda tangan terlalu besar.' }),
+});
