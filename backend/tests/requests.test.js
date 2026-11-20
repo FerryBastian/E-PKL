@@ -30,7 +30,7 @@ describe('state machine pengajuan (instruksi 6.1)', () => {
     const allowed = [];
     for (const [from, targets] of Object.entries(TRANSITIONS)) for (const [to, by] of Object.entries(targets)) allowed.push(`${from}>${to}:${by}`);
     expect(allowed.sort()).toEqual([
-      'diajukan>disetujui:hrd', 'diajukan>ditolak:hrd', 'diajukan>perlu_revisi:hrd', 'dibuka>terpenuhi:sistem,hrd',
+      'diajukan>disetujui:hrd', 'diajukan>ditolak:hrd', 'dibuka>terpenuhi:sistem,hrd',
       'disetujui>dibuka:hrd', 'draft>diajukan:divisi', 'perlu_revisi>diajukan:divisi',
     ]);
     expect(() => assertTransition('draft', 'disetujui', 'hrd')).toThrow(/Draft tidak bisa diubah ke Disetujui/);
@@ -38,6 +38,8 @@ describe('state machine pengajuan (instruksi 6.1)', () => {
     expect(() => assertTransition('ditolak', 'diajukan', 'divisi')).toThrow();
     expect(() => assertTransition('dibuka', 'terpenuhi', 'divisi')).toThrow();
     expect(() => assertTransition('dibuka', 'terpenuhi', 'hrd')).not.toThrow();
+    // Minta revisi dihapus 2026-11-20: HRD merevisi sendiri pengajuan yang Diajukan.
+    expect(() => assertTransition('diajukan', 'perlu_revisi', 'hrd')).toThrow();
   });
 });
 
@@ -79,7 +81,7 @@ describe('alur pengajuan sampai kuota dibuka', () => {
     expect(blocked.status).toBe(409);
   });
 
-  it('Draft, Diajukan, Perlu Revisi, Diajukan, Disetujui, Dibuka, Terpenuhi', async () => {
+  it('Draft, Diajukan, direvisi HRD, Disetujui, Dibuka, Terpenuhi', async () => {
     const ctx = await setup();
     const created = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send({ jumlah: 3, jenis: 'rutin', majorIds: [] });
     expect(created.status).toBe(201);
@@ -96,22 +98,29 @@ describe('alur pengajuan sampai kuota dibuka', () => {
 
     expect((await api().patch(`/api/v1/requests/${id}`).set(auth(ctx.divisi.token)).send({ jumlah: 9 })).status).toBe(409);
 
-    const noNote = await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'perlu_revisi' });
-    expect(noNote.status).toBe(400);
-    const revisi = await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'perlu_revisi', catatan: 'Tambahkan jurusan elektro.' });
-    expect(revisi.body.data).toMatchObject({ status: 'perlu_revisi', reviewNote: 'Tambahkan jurusan elektro.' });
-    // PIC diberi tahu lewat notifikasi aplikasi (2026-11-19), tanpa email.
+    // Minta revisi tidak ada lagi (2026-11-20); HRD merevisi isi pengajuan sendiri selama Diajukan.
+    expect((await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'perlu_revisi', catatan: 'x' })).status).toBe(400);
+    const revisi = await api().patch(`/api/v1/requests/${id}`).set(auth(ctx.hrd.token)).send({ majorIds: [ctx.major.id, ctx.major2.id], jumlah: 4 });
+    expect(revisi.status).toBe(200);
+    expect(revisi.body.data).toMatchObject({ status: 'diajukan', jumlah: 4 });
+    expect(revisi.body.data.majors.map((m) => m.id).sort()).toEqual([ctx.major.id, ctx.major2.id].sort());
+    // PIC diberi tahu lewat notifikasi aplikasi, tanpa email.
     expect(await prisma.notificationOutbox.count()).toBe(0);
     const [revisiNote] = await inboxOf(ctx.divisi.user.id, 'status-kebutuhan');
-    expect(revisiNote).toMatchObject({ judul: `Kebutuhan PKL REQ-${T.slice(0, 4)}-0001 perlu direvisi`, isi: 'Catatan HRD: Tambahkan jurusan elektro.', tautan: `/kebutuhan/${id}` });
+    expect(revisiNote).toMatchObject({ judul: `Kebutuhan PKL REQ-${T.slice(0, 4)}-0001 direvisi HRD`, tautan: `/kebutuhan/${id}` });
+    expect(revisiNote.isi).toMatch(/^HRD mengubah jumlah peserta dan jurusan utama\./);
     expect(await inboxOf(ctx.hrd.user.id)).toEqual([]);
-
-    await api().patch(`/api/v1/requests/${id}`).set(auth(ctx.divisi.token)).send({ majorIds: [ctx.major.id, ctx.major2.id] });
-    const resubmitted = await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));
-    expect(resubmitted.body.data.nomor).toBe(`REQ-${T.slice(0, 4)}-0001`);
+    const log = await prisma.auditLog.findFirst({ where: { entity: 'placement_requests', entityId: id, action: 'revisi_hrd' } });
+    expect(log).toMatchObject({ oldValue: { jumlah: 3 }, newValue: { jumlah: 4 } });
+    // Simpan tanpa perubahan tidak mencatat atau memberi tahu apa pun.
+    await api().patch(`/api/v1/requests/${id}`).set(auth(ctx.hrd.token)).send({ jumlah: 4 });
+    expect(await inboxOf(ctx.divisi.user.id, 'status-kebutuhan')).toHaveLength(1);
 
     const approved = await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'disetujui', jumlah: 2 });
     expect(approved.body.data).toMatchObject({ status: 'disetujui', jumlah: 2, reviewer: { id: ctx.hrd.user.id } });
+    const afterApproval = await api().patch(`/api/v1/requests/${id}`).set(auth(ctx.hrd.token)).send({ jumlah: 1 });
+    expect(afterApproval.status).toBe(409);
+    expect(afterApproval.body.message).toBe('HRD hanya bisa merevisi pengajuan yang berstatus Diajukan.');
 
     const late = await api().post(`/api/v1/requests/${id}/publish`).set(auth(ctx.hrd.token)).send({ batasPendaftaran: addDays(T, 40) });
     expect(late.status).toBe(400);
@@ -123,7 +132,7 @@ describe('alur pengajuan sampai kuota dibuka', () => {
     expect((await prisma.placementRequest.findUnique({ where: { id } })).status).toBe('terpenuhi');
 
     const actions = (await prisma.auditLog.findMany({ where: { entity: 'placement_requests', entityId: id }, orderBy: { id: 'asc' } })).map((l) => l.action);
-    expect(actions).toEqual(['create', 'submit', 'review', 'submit', 'review', 'publish', 'fulfilled']);
+    expect(actions).toEqual(['create', 'submit', 'revisi_hrd', 'review', 'publish', 'fulfilled']);
   });
 
   it('menolak transisi tidak sah dengan 409 dan alasan wajib saat ditolak', async () => {

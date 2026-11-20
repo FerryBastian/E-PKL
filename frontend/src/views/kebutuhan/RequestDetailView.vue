@@ -40,7 +40,7 @@ async function load() {
 watch(id, load, { immediate: true });
 const request = computed(() => page.value.request);
 const { open: editOpen } = useQueryDialog('ubah');
-if (!isDivisi) editOpen.value = false;
+if (!isDivisi && !isStaff) editOpen.value = false;
 
 // Perlu Revisi tampil sebagai tahap Diajukan dengan label sendiri; Ditolak menghentikan alur di tahap Diajukan. Kuota yang
 // ditutup HRD sebelum penuh tetap berstatus Terpenuhi, tahap terakhirnya diberi label Ditutup HRD.
@@ -90,10 +90,10 @@ async function submit() {
   }
 }
 
-// Dialog review HRD. Catatan wajib untuk revisi dan tolak (dicek juga di backend).
+// Dialog review HRD. Catatan wajib untuk tolak (dicek juga di backend). Minta revisi dihapus 2026-11-20: HRD merevisi
+// isi pengajuan sendiri lewat Ubah pengajuan.
 const reviewConfig = {
   disetujui: { title: 'Setujui pengajuan', button: 'Setujui pengajuan', variant: 'primary', noteLabel: 'Catatan untuk Divisi', noteOptional: true },
-  perlu_revisi: { title: 'Minta revisi', button: 'Kirim catatan revisi', variant: 'primary', noteLabel: 'Apa yang perlu diperbaiki' },
   ditolak: { title: 'Tolak pengajuan', button: 'Tolak pengajuan', variant: 'danger', noteLabel: 'Alasan penolakan' },
 };
 const reviewDialog = ref(false);
@@ -110,7 +110,7 @@ async function confirmReview() {
   if (review.keputusan === 'disetujui') body.jumlah = Number(review.jumlah);
   try {
     page.value.request = await requestsApi.reviewRequest(id.value, body);
-    toast.success({ disetujui: 'Pengajuan disetujui. Buka program PKL agar tampil di portal.', perlu_revisi: 'Catatan revisi tersimpan dan tampil untuk PIC Divisi.', ditolak: 'Pengajuan ditolak.' }[review.keputusan]);
+    toast.success({ disetujui: 'Pengajuan disetujui. Buka program PKL agar tampil di portal.', ditolak: 'Pengajuan ditolak.' }[review.keputusan]);
     reviewDialog.value = false;
   } catch (error) {
     if (error.details) review.errors = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
@@ -292,9 +292,9 @@ async function confirmPublish() {
             </BaseButton>
             <BaseButton
               variant="secondary"
-              @click="openReview('perlu_revisi')"
+              @click="editOpen = true"
             >
-              Minta revisi
+              Ubah pengajuan
             </BaseButton>
             <BaseButton
               variant="danger"
@@ -657,7 +657,7 @@ async function confirmPublish() {
       </div>
     </BaseDialog>
     <RequestFormDialog
-      v-if="isDivisi"
+      v-if="isDivisi || isStaff"
       v-model:open="editOpen"
       :request-id="id"
       @saved="load"

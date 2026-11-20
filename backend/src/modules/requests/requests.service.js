@@ -12,9 +12,11 @@ import * as repository from './requests.repository.js';
 
 // State machine instruksi 6.1. Nilai adalah pihak yang boleh menjalankan transisi. Dibuka → Terpenuhi oleh sistem saat
 // kuota penuh, atau oleh HRD yang menutup pendaftaran lebih awal (alur umum tahap 3, 2026-11-11).
+// Sejak 2026-11-20 (permintaan klien) HRD tidak lagi mengembalikan pengajuan ke Divisi (Diajukan → Perlu Revisi); HRD
+// langsung merevisi isinya selama Diajukan. Perlu Revisi → Diajukan tetap ada untuk pengajuan lama yang sudah dikembalikan.
 export const TRANSITIONS = {
   draft: { diajukan: 'divisi' },
-  diajukan: { perlu_revisi: 'hrd', disetujui: 'hrd', ditolak: 'hrd' },
+  diajukan: { disetujui: 'hrd', ditolak: 'hrd' },
   perlu_revisi: { diajukan: 'divisi' },
   disetujui: { dibuka: 'hrd' },
   dibuka: { terpenuhi: ['sistem', 'hrd'] },
@@ -25,6 +27,7 @@ export const LABELS = {
   draft: 'Draft', diajukan: 'Diajukan', perlu_revisi: 'Perlu Revisi', disetujui: 'Disetujui', ditolak: 'Ditolak', dibuka: 'Dibuka', terpenuhi: 'Terpenuhi',
 };
 const EDITABLE = ['draft', 'perlu_revisi'];
+const HRD_EDITABLE = ['diajukan'];
 
 const actorKind = (user) => (user.role === 'admin' || user.role === 'hrd' ? 'hrd' : user.role);
 const invalid = (details) => new AppError('Periksa kembali isian Anda.', 400, 'VALIDATION_ERROR', details);
@@ -203,20 +206,46 @@ export async function create(body, user) {
   return withComputed(request);
 }
 
+// Isi pengajuan yang bisa direvisi HRD, untuk audit log dan pemberitahuan ke PIC.
+const EDIT_LABELS = {
+  workshopId: 'workshop', jenis: 'jenis kebutuhan', sasaran: 'peserta yang dicari', jumlah: 'jumlah peserta', periodeMulai: 'tanggal mulai',
+  periodeSelesai: 'tanggal selesai', majors: 'jurusan utama', alasan: 'alasan', persyaratan: 'persyaratan', batasPendaftaran: 'usulan batas daftar',
+};
+const editFields = (r) => ({
+  ...Object.fromEntries(Object.keys(EDIT_LABELS).filter((k) => k !== 'majors').map((k) => [k, r[k] ?? null])),
+  majors: r.majors.map((m) => m.name),
+});
+
+// Divisi mengubah draft (dan pengajuan lama berstatus Perlu Revisi). HRD merevisi pengajuan yang berstatus Diajukan
+// (2026-11-20, menggantikan Minta revisi): perubahannya tercatat di audit log dan PIC pengaju diberi tahu.
 export async function update(id, body, user) {
   const current = await getScoped(id, user);
-  if (!EDITABLE.includes(current.status)) {
-    throw new AppError('Pengajuan hanya bisa diubah saat berstatus Draft atau Perlu Revisi.', 409, 'INVALID_STATE');
+  const byHrd = actorKind(user) === 'hrd';
+  if (byHrd ? !HRD_EDITABLE.includes(current.status) : !EDITABLE.includes(current.status)) {
+    throw new AppError(
+      byHrd ? 'HRD hanya bisa merevisi pengajuan yang berstatus Diajukan.' : 'Pengajuan hanya bisa diubah saat berstatus Draft atau Perlu Revisi.',
+      409, 'INVALID_STATE',
+    );
   }
   const { majorNames, ...data } = body;
-  if (data.workshopId !== undefined) data.workshopId = ownWorkshop(user, data.workshopId);
+  if (data.workshopId !== undefined && !byHrd) data.workshopId = ownWorkshop(user, data.workshopId);
   await checkReferences({ divisionId: current.divisionId, workshopId: data.workshopId, majorIds: data.majorIds });
   checkDates({ ...current, ...data });
   return withComputed(await prisma.$transaction(async (tx) => {
     if (majorNames?.length) {
       data.majorIds = mergeIds(data.majorIds ?? current.majors.map((m) => m.id), await resolveMajorNames(tx, majorNames, user));
     }
-    return repository.update(id, data, tx);
+    const after = await repository.update(id, data, tx);
+    if (byHrd) {
+      const [before, now] = [editFields(current), editFields(after)];
+      const changed = Object.keys(EDIT_LABELS).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(now[k]));
+      if (changed.length) {
+        const pick = (source) => Object.fromEntries(changed.map((k) => [k, source[k]]));
+        await audit.log(tx, { entity: 'placement_requests', entityId: id, action: 'revisi_hrd', oldValue: pick(before), newValue: pick(now), userId: user.id });
+        await notifyPic(tx, after, `Kebutuhan PKL ${after.nomor} direvisi HRD`, `HRD mengubah ${inbox.nameList(changed.map((k) => EDIT_LABELS[k]))}. Lihat isinya di detail kebutuhan.`, user);
+      }
+    }
+    return after;
   }));
 }
 
@@ -264,16 +293,13 @@ function notifyPic(tx, request, judul, isi, user) {
 
 const reviewNotice = {
   disetujui: (r) => [`Kebutuhan PKL ${r.nomor} disetujui`, `HRD mengesahkan ${r.jumlah} peserta dan akan membuka program PKL.${r.reviewNote ? ` Catatan HRD: ${r.reviewNote}` : ''}`],
-  perlu_revisi: (r) => [`Kebutuhan PKL ${r.nomor} perlu direvisi`, `Catatan HRD: ${r.reviewNote}`],
   ditolak: (r) => [`Kebutuhan PKL ${r.nomor} ditolak`, `Alasan: ${r.reviewNote}`],
 };
 
-// Review HRD: setujui (boleh menurunkan jumlah menjadi jumlah yang disahkan, tidak melebihi usulan Divisi), minta revisi,
-// atau tolak.
+// Review HRD: setujui (boleh menurunkan jumlah menjadi jumlah yang disahkan, tidak melebihi usulan Divisi) atau tolak.
+// Minta revisi dihapus 2026-11-20; HRD merevisi sendiri lewat update.
 export async function review(id, { keputusan, catatan, jumlah }, user) {
-  if ((keputusan === 'perlu_revisi' || keputusan === 'ditolak') && !catatan) {
-    throw invalid([{ field: 'catatan', message: keputusan === 'ditolak' ? 'Tulis alasan penolakan.' : 'Tulis catatan revisi untuk Divisi.' }]);
-  }
+  if (keputusan === 'ditolak' && !catatan) throw invalid([{ field: 'catatan', message: 'Tulis alasan penolakan.' }]);
   const updated = await prisma.$transaction(async (tx) => {
     const current = await getScoped(id, user, tx);
     assertTransition(current.status, keputusan, actorKind(user));

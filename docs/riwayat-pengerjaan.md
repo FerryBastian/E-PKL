@@ -28,6 +28,29 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-11-20: HRD merevisi pengajuan kebutuhan, Minta revisi dihapus
+
+**Ruang lingkup:** backend, frontend, docs
+
+**Alasan:** permintaan klien: HRD bisa ikut merevisi pengajuan kebutuhan PKL, sehingga fitur mengembalikan pengajuan ke Divisi (Minta revisi, status Perlu Revisi) dihilangkan.
+
+**Perubahan:**
+
+- `backend/src/modules/requests/requests.service.js`: transisi `diajukan → perlu_revisi` dihapus dari `TRANSITIONS`, dan `review` tidak lagi menerima keputusan itu. `update` kini juga untuk HRD dan admin, hanya pada pengajuan berstatus Diajukan (status lain 409): workshop bebas dipilih di divisi pengajuan, isian yang berubah tercatat di audit log (`revisi_hrd`), dan PIC pengaju mendapat notifikasi aplikasi "Kebutuhan PKL … direvisi HRD" yang menyebut isian yang diubah. Simpan tanpa perubahan tidak mencatat apa pun. `perlu_revisi → diajukan` tetap ada untuk pengajuan lama.
+- `backend/src/modules/requests/requests.routes.js`, `requests.schema.js`: `PATCH /requests/:id` terbuka untuk HRD dan admin; `keputusan` review hanya `disetujui` atau `ditolak`.
+- `backend/tests/requests.test.js`: tabel transisi dan alur utama disesuaikan (revisi HRD, audit log, notifikasi PIC, 409 setelah disetujui).
+- `frontend/src/views/kebutuhan/RequestDetailView.vue` (+ tes): tombol Minta revisi diganti **Ubah pengajuan** untuk HRD pada pengajuan Diajukan, dan dialog review tidak lagi punya pilihan revisi.
+- `frontend/src/views/kebutuhan/RequestFormDialog.vue`: mode revisi HRD dengan judul "Revisi pengajuan kebutuhan", divisi diambil dari pengajuan, workshop selalu bisa dipilih, serta tombol Batal dan Simpan revisi.
+- `frontend/src/views/audit/AuditLogView.vue`: label aksi `revisi_hrd` "Direvisi HRD".
+- `docs/openapi.json`: dibuat ulang (`npm run docs:openapi`).
+- `docs/instruksi-alur-pengeerjaan.md` (6.1), `docs/api.md`, `docs/DESIGN.md`: aturan baru dicatat.
+
+**Verifikasi:** `npx vitest run` backend: 517 lulus setelah `docs/openapi.json` dibuat ulang (sebelumnya hanya tes OpenAPI yang gagal). `npx vitest run` frontend: 591 lulus, 0 gagal. ESLint backend dan frontend bersih. Dicek di browser sebagai HRD BMI pada REQ-2026-0022 (Diajukan): tombol Setujui, Ubah pengajuan, dan Tolak tampil tanpa Minta revisi, dan form Revisi pengajuan kebutuhan terbuka dengan data pengajuan. Revisinya sengaja tidak disimpan supaya data demo dan notifikasi PIC tidak berubah.
+
+**Catatan:** status Perlu Revisi beserta tampilannya (filter, tugas Divisi di Beranda, alur tahap) tetap ada untuk pengajuan lama yang sudah dikembalikan sebelum perubahan ini.
+
+---
+
 ## 2026-11-20: Ketentuan shift per jenis kelamin dan periode PKL 4 sampai 6 bulan di halaman publik
 
 **Ruang lingkup:** frontend, docs

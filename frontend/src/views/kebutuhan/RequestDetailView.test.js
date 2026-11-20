@@ -90,3 +90,19 @@ describe('buka program PKL', () => {
     expect(dialog.text()).toContain('Program PKL dengan kuota 3 peserta tampil di portal publik sampai batas pendaftaran.');
   });
 });
+
+// HRD merevisi pengajuan sendiri (permintaan klien 2026-11-20); Minta revisi ke Divisi dihapus.
+describe('review pengajuan Diajukan', () => {
+  it('HRD mendapat Setujui, Ubah pengajuan, dan Tolak tanpa Minta revisi', async () => {
+    getRequest.mockResolvedValue(request({ status: 'diajukan', batasPendaftaran: null }));
+    const wrapper = await open('hrd');
+    expect(button(wrapper, 'Minta revisi')).toBeUndefined();
+    expect(['Setujui', 'Ubah pengajuan', 'Tolak'].every((t) => button(wrapper, t))).toBe(true);
+    expect(wrapper.findComponent({ name: 'RequestFormDialog' }).exists()).toBe(true);
+  });
+
+  it('Divisi tidak bisa mengubah pengajuan yang sudah Diajukan', async () => {
+    getRequest.mockResolvedValue(request({ status: 'diajukan', batasPendaftaran: null }));
+    expect(button(await open('divisi'), 'Ubah pengajuan')).toBeUndefined();
+  });
+});

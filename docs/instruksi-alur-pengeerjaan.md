@@ -316,10 +316,10 @@ Tabel A di dokumen workflow memakai "Menunggu Review". Itu disamakan dengan **Di
 | Dari | Ke | Oleh | Syarat |
 |---|---|---|---|
 | `draft` | `diajukan` | divisi | Semua field wajib terisi: tanggal mulai dan selesai, alasan, dan minimal satu jurusan (tugas selama PKL wajib 2026-11-11 sampai 2026-11-16, lalu dihapus dari form) |
-| `diajukan` | `perlu_revisi` | hrd | Catatan wajib |
+| ~~`diajukan`~~ | ~~`perlu_revisi`~~ | ~~hrd~~ | **Dihapus 2026-11-20 (permintaan klien):** HRD tidak lagi mengembalikan pengajuan ke Divisi. HRD merevisi sendiri isi pengajuan yang berstatus `diajukan` (status tetap, perubahan tercatat di audit log, PIC diberi tahu) |
 | `diajukan` | `disetujui` | hrd | Jumlah yang disahkan boleh lebih kecil dari usulan, tidak lebih besar (2026-11-11) |
 | `diajukan` | `ditolak` | hrd | Alasan wajib |
-| `perlu_revisi` | `diajukan` | divisi | - |
+| `perlu_revisi` | `diajukan` | divisi | Tetap ada untuk pengajuan lama yang sudah dikembalikan sebelum 2026-11-20 |
 | `disetujui` | `dibuka` | hrd | Batas pendaftaran diisi |
 | `dibuka` | `terpenuhi` | sistem | Jumlah peserta diterima sama dengan `jumlah` |
 | `dibuka` | `terpenuhi` | hrd | Tutup pendaftaran sebelum penuh (2026-11-11, alur umum tahap 3). Alasan wajib, disimpan di `closed_by`, `closed_at`, `close_reason`; alasannya tampil di detail kebutuhan (tanpa pesan sejak 2026-11-18) |

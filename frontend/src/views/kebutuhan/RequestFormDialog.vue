@@ -18,7 +18,8 @@ import { segmentedGroup, segmentedItem } from '../../components/button-classes';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 
-// Formulir ajukan/ubah kebutuhan Divisi. `saved` dipancarkan setiap kali pengajuan tersimpan, juga saat draft
+// Formulir ajukan/ubah kebutuhan Divisi. HRD memakai formulir yang sama untuk merevisi pengajuan berstatus Diajukan
+// (2026-11-20, menggantikan Minta revisi): divisinya dari pengajuan, workshop bebas dipilih, dan tombolnya Simpan revisi. `saved` dipancarkan setiap kali pengajuan tersimpan, juga saat draft
 // tersimpan tetapi pengajuan ke HRD ditolak karena belum lengkap, supaya halaman pemanggil memuat ulang datanya.
 // Divisi dan workshop terisi dari akun PIC (kelak dari data karyawan DBIS). Jurusan dipilih dari daftar atau diketik
 // baru; jurusan baru dikirim sebagai `majorNames` dan langsung masuk daftar jurusan di server.
@@ -28,6 +29,10 @@ const emit = defineEmits(['saved']);
 
 const auth = useAuthStore();
 const toast = useToastStore();
+const isStaff = auth.hasRole('admin', 'hrd');
+const editable = isStaff ? ['diajukan'] : ['draft', 'perlu_revisi'];
+// Divisi dan workshop yang ditulis di kepala bagian: milik akun PIC, atau milik pengajuan bila HRD merevisi.
+const unit = ref({ division: null, workshop: null });
 const formId = useId();
 const dialog = ref(null);
 
@@ -69,19 +74,23 @@ async function load() {
   Object.assign(form, blank());
   page.value = { state: 'loading', message: '' };
   try {
+    const request = currentId.value ? await getRequest(currentId.value) : null;
+    unit.value = isStaff ? { division: request?.division ?? null, workshop: null } : { division: auth.user.division, workshop: auth.user.workshop };
     const [ws, mj] = await Promise.all([
-      listWorkshops({ divisionId: auth.user.division?.id }),
+      listWorkshops({ divisionId: unit.value.division?.id }),
       listMajors(),
     ]);
     workshops.value = ws.items.map((w) => ({ value: w.id, label: w.name }));
     majors.value = mj.items.map((m) => ({ id: m.id, name: m.name }));
     // Akun yang terikat workshop hanya mengajukan untuk workshopnya (aturan akses 2026-11-14); server juga memaksanya.
     // Akun tanpa workshop memilih sendiri, termasuk Semua workshop.
-    if (!currentId.value && auth.user.workshop) form.workshopId = auth.user.workshop.id;
-    if (currentId.value) {
-      const request = await getRequest(currentId.value);
-      if (!['draft', 'perlu_revisi'].includes(request.status)) {
-        page.value = { state: 'locked', message: 'Pengajuan ini sudah diproses HRD dan tidak bisa diubah lagi.' };
+    if (!currentId.value && unit.value.workshop) form.workshopId = unit.value.workshop.id;
+    if (request) {
+      if (!editable.includes(request.status)) {
+        page.value = {
+          state: 'locked',
+          message: isStaff ? 'Hanya pengajuan berstatus Diajukan yang bisa direvisi HRD.' : 'Pengajuan ini sudah diproses HRD dan tidak bisa diubah lagi.',
+        };
         return;
       }
       reviewNote.value = request.status === 'perlu_revisi' ? request.reviewNote : '';
@@ -126,7 +135,7 @@ async function save(andSubmit) {
   formError.value = '';
   // Syarat pengajuan dicek sebelum menyimpan apa pun (audit 2026-11-19): form kosong yang langsung diajukan dulu tersimpan
   // sebagai draft kosong. Sama dengan pemeriksaan server saat mengajukan; draft biasa tetap boleh belum lengkap.
-  if (andSubmit) {
+  if (andSubmit || isStaff) {
     const missing = {
       ...(form.periodeMulai ? {} : { periodeMulai: 'Isi tanggal mulai.' }),
       ...(form.periodeSelesai ? {} : { periodeSelesai: 'Isi tanggal selesai.' }),
@@ -138,14 +147,16 @@ async function save(andSubmit) {
       return;
     }
   }
-  saving.value = andSubmit ? 'submit' : 'draft';
+  saving.value = andSubmit || isStaff ? 'submit' : 'draft';
   let persisted = false;
   try {
     if (currentId.value) await updateRequest(currentId.value, payload());
     else currentId.value = (await createRequest(payload())).id;
     persisted = true;
     snapshot.value = JSON.stringify(form);
-    if (andSubmit) {
+    if (isStaff) {
+      toast.success('Revisi pengajuan disimpan. PIC Divisi diberi tahu.');
+    } else if (andSubmit) {
       const submitted = await submitRequest(currentId.value);
       toast.success(`Pengajuan ${submitted.nomor} dikirim ke HRD.`);
     } else {
@@ -169,7 +180,7 @@ async function save(andSubmit) {
     v-model:open="open"
     size="lg"
     :dirty="dirty"
-    :title="requestId ? 'Ubah pengajuan kebutuhan' : 'Ajukan kebutuhan PKL'"
+    :title="isStaff ? 'Revisi pengajuan kebutuhan' : requestId ? 'Ubah pengajuan kebutuhan' : 'Ajukan kebutuhan PKL'"
   >
     <StateMessage
       v-if="page.state === 'loading'"
@@ -223,14 +234,14 @@ async function save(andSubmit) {
               Penempatan dan kebutuhan
             </h3>
             <p class="text-sm text-teks-lembut">
-              Divisi <span class="font-medium text-teks">{{ auth.user.division?.name }}</span>{{ auth.user.workshop ? ', workshop ' : '' }}<span
-                v-if="auth.user.workshop"
+              Divisi <span class="font-medium text-teks">{{ unit.division?.name }}</span>{{ unit.workshop ? ', workshop ' : '' }}<span
+                v-if="unit.workshop"
                 class="font-medium text-teks"
-              >{{ auth.user.workshop.name }}</span>, sesuai akun Anda.
+              >{{ unit.workshop.name }}</span>{{ isStaff ? '. Perubahan tercatat di riwayat dan PIC Divisi diberi tahu.' : ', sesuai akun Anda.' }}
             </p>
           </div>
           <BaseField
-            v-if="!auth.user.workshop"
+            v-if="!unit.workshop"
             id="f-workshop"
             v-slot="field"
             label="Workshop"
@@ -437,6 +448,7 @@ async function save(andSubmit) {
           Batal
         </BaseButton>
         <BaseButton
+          v-if="!isStaff"
           variant="secondary"
           :loading="saving === 'draft'"
           :disabled="Boolean(saving)"
@@ -448,11 +460,12 @@ async function save(andSubmit) {
         <BaseButton
           type="submit"
           :form="formId"
+          :class="isStaff ? 'max-md:col-span-2' : ''"
           :loading="saving === 'submit'"
           :disabled="Boolean(saving)"
-          loading-text="Mengajukan…"
+          :loading-text="isStaff ? 'Menyimpan…' : 'Mengajukan…'"
         >
-          Ajukan ke HRD
+          {{ isStaff ? 'Simpan revisi' : 'Ajukan ke HRD' }}
         </BaseButton>
       </div>
     </template>

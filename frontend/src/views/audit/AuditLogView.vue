@@ -55,7 +55,7 @@ const actionLabels = {
   // Tindakan yang dulu tampil sebagai kode mentah (audit 2026-11-19).
   delete: 'Dihapus', hapus: 'Dihapus', close: 'Pendaftaran ditutup', schedule: 'Dijadwalkan', complete: 'Hasil dicatat', cancel: 'Dibatalkan',
   dibuka_hrd: 'Dibuka HRD', penilaian: 'Nilai dikirim', penilaian_dikembalikan: 'Nilai dikembalikan', koreksi_penilaian: 'Nilai dikoreksi',
-  sertifikat_terbit: 'Sertifikat terbit', minta_data_diri: 'Data diri diminta', unggah_hrd: 'Dokumen diunggah HRD', perbantuan: 'Perbantuan dicatat',
+  sertifikat_terbit: 'Sertifikat terbit', minta_data_diri: 'Data diri diminta', unggah_hrd: 'Dokumen diunggah HRD', revisi_hrd: 'Direvisi HRD', perbantuan: 'Perbantuan dicatat',
   reprint: 'Dicetak ulang', export: 'Data diunduh', unduh_uang_saku: 'Data uang saku diunduh', format_nomor: 'Format nomor diubah',
   sinkron_dbis: 'Disinkronkan dari DBIS', setujui_gabung_instansi: 'Permintaan bergabung disetujui', tolak_gabung_instansi: 'Permintaan bergabung ditolak',
 };

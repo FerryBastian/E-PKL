@@ -12393,7 +12393,7 @@
           "requests"
         ],
         "operationId": "patchRequests/Id",
-        "description": "Perlu login. Peran: divisi.",
+        "description": "Perlu login. Peran: admin, hrd, divisi.",
         "parameters": [
           {
             "name": "id",
@@ -12568,6 +12568,8 @@
           }
         },
         "x-roles": [
+          "admin",
+          "hrd",
           "divisi"
         ]
       },
@@ -12792,7 +12794,6 @@
                     "type": "string",
                     "enum": [
                       "disetujui",
-                      "perlu_revisi",
                       "ditolak"
                     ]
                   },

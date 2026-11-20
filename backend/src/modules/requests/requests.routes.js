@@ -16,7 +16,8 @@ router.get('/', validate({ query: schema.listRequestsQuery }), asyncHandler(cont
 router.get('/groups', staff, validate({ query: schema.groupsRequestsQuery }), asyncHandler(controller.groups));
 router.post('/', divisi, validate({ body: schema.createRequestBody }), asyncHandler(controller.create));
 router.get('/:id', validate(byId), asyncHandler(controller.get));
-router.patch('/:id', divisi, validate({ ...byId, body: schema.updateRequestBody }), asyncHandler(controller.update));
+// Divisi mengubah draft; HRD merevisi pengajuan yang Diajukan (2026-11-20).
+router.patch('/:id', validate({ ...byId, body: schema.updateRequestBody }), asyncHandler(controller.update));
 router.delete('/:id', validate(byId), asyncHandler(controller.remove));
 router.post('/:id/submit', divisi, validate(byId), asyncHandler(controller.submit));
 router.post('/:id/review', staff, validate({ ...byId, body: schema.reviewBody }), asyncHandler(controller.review));

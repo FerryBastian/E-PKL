@@ -44,7 +44,7 @@ export const updateRequestBody = z.object(fields).partial()
   .refine((body) => Object.keys(body).length > 0, { message: 'Tidak ada perubahan yang dikirim.' });
 
 export const reviewBody = z.object({
-  keputusan: z.enum(['disetujui', 'perlu_revisi', 'ditolak']),
+  keputusan: z.enum(['disetujui', 'ditolak']),
   catatan: optionalText(2000),
   jumlah: formNumber((n) => n.int().min(1).max(500), 'Isi jumlah peserta.').optional(),
 });
