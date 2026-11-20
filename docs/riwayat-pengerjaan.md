@@ -28,6 +28,25 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-11-20: Ketentuan shift per jenis kelamin dan periode PKL 4 sampai 6 bulan di halaman publik
+
+**Ruang lingkup:** frontend, docs
+
+**Alasan:** permintaan klien: Ketentuan PKL di halaman publik menyebut peserta perempuan non-shift (masuk 08.00 sampai 16.00) dan peserta laki-laki ikut shift, dan periode PKL menjadi 4 sampai 6 bulan. Rumusan awal "perempuan wajib shift, laki-laki non-shift" dikonfirmasi ulang ke pengguna karena shift 16.00-00.00 melewati jam 23.00, yang dilarang untuk pekerja perempuan di bawah 18 tahun (UU Ketenagakerjaan Pasal 76); pengguna menegaskan perempuan non-shift dan laki-laki shift.
+
+**Perubahan:**
+
+- `frontend/src/lib/ketentuan-pkl.js`: `workHours` memisahkan jam non-shift (perempuan) dan jam shift (laki-laki); tambah `shiftRule` dan `periodRule`.
+- `frontend/src/views/public/PublicHomeView.vue`: kartu Ketentuan menjadi "Periode dan waktu kerja" dengan kalimat periode dan aturan shift, tabel berkolom Perempuan dan Laki-laki (jam shift bertumpuk, jam tidak terpotong, teks lain baru sebaris mulai 1280px). Tanya jawab "Berapa lama periode PKL?" dijawab 4 sampai 6 bulan, dan ada pertanyaan baru "Apakah peserta PKL bekerja shift?".
+- `frontend/src/views/public/QuotaDetailView.vue`: kartu Waktu kerja dan shift memuat aturan shift dan jam per jenis kelamin.
+- `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md` (butir A9): aturan baru dicatat.
+
+**Verifikasi:** `npx vitest run src/views/public src/lib` (frontend): 147 lulus, 0 gagal. ESLint `src` bersih. Dicek di browser: tabel Ketentuan muat tanpa digulir di 1440, 1280, 1024, 768, dan 390px; tampilan HP dan 1024px diperiksa lewat tangkapan layar; Tanya jawab dan kartu waktu kerja di detail lowongan memuat teks baru.
+
+**Catatan:** jam Sabtu untuk perempuan (08.00-14.00) diambil dari shift pagi Sabtu di workflow klien; pengguna hanya menyebut 08.00 sampai 16.00 untuk hari kerja. Aturan shift belum ditegakkan sistem (misalnya jadwal atau absensi), baru tertulis di halaman publik. Persyaratan contoh di data demo masih menyebut "bersedia mengikuti shift pagi atau siang".
+
+---
+
 ## 2026-11-20: Semua jurusan bisa mendaftar, jurusan kuota menjadi jurusan utama
 
 **Ruang lingkup:** backend, frontend, docs

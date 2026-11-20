@@ -21,7 +21,7 @@ import { formatDate, formatDateLong, formatNumber } from '../../lib/format';
 import { closingSoon, dueParts, placeLabel } from '../../lib/public-quota';
 import { vReveal } from '../../lib/reveal';
 import { useCompanyStore } from '../../stores/company';
-import { documents, workHours } from '../../lib/ketentuan-pkl';
+import { documents, periodRule, shiftRule, workHours } from '../../lib/ketentuan-pkl';
 
 // Beranda publik (DESIGN.md bagian 5): siapa yang mendaftar, program PKL yang dibuka, divisi dan kegiatannya, alur, dan
 // ketentuan PKL. Semua isi berasal dari API publik atau dokumen workflow; tidak ada angka atau kegiatan karangan.
@@ -224,7 +224,8 @@ const faqs = [
   { q: 'Bisakah saya mendaftar sendiri?', a: 'Mahasiswa aktif bisa: masuk dengan akun Google, isi profil dengan CV dan KTM, lalu lamar program PKL yang terbuka untuk mahasiswa dengan surat pengantar dari kampus. Siswa SMK/SMA biasanya didaftarkan sekolahnya; bila sekolah membebaskan Anda mencari tempat PKL sendiri, masuk dengan akun Google, pilih Siswa SMK/SMA, isi profil singkat (NISN, jurusan, kelas, guru pembimbing, dan nomor telepon sekolah), lalu daftar ke program PKL untuk SMK/SMA. Sekolah dikabari saat Anda diterima.' },
   { q: 'Bagaimana sekolah atau kampus mulai mendaftar?', a: 'Masuk dengan akun Google, lalu isi data sekolah atau kampus sekali. Akun langsung bisa dipakai tanpa menunggu persetujuan HRD, dan beberapa guru dari sekolah yang sama boleh memakai akunnya masing-masing.' },
   { q: 'Sekolah atau kampus saya belum punya MOU. Apakah tetap bisa mendaftar?', a: 'Bisa. MOU adalah perjanjian kerja sama antara sekolah atau kampus dan perusahaan. Pendaftaran tetap diterima dan siswa tetap bisa diterima. MOU dilengkapi setelah siswa bergabung; HRD menghubungi sekolah atau kampus untuk menyelesaikannya.' },
-  { q: 'Berapa lama periode PKL?', a: 'Berbeda per program PKL. Tanggal mulai dan selesai tertulis di setiap program PKL, dan periode pasti setiap peserta tertulis di surat balasan.' },
+  { q: 'Berapa lama periode PKL?', a: '4 sampai 6 bulan. Tanggal mulai dan selesai tertulis di setiap program PKL, dan periode pasti setiap peserta tertulis di surat balasan.' },
+  { q: 'Apakah peserta PKL bekerja shift?', a: 'Peserta laki-laki mengikuti shift yang ditetapkan workshop penempatannya: Senin sampai Jumat 08.00-16.00 atau 16.00-00.00, Sabtu 08.00-14.00 atau 14.00-20.00. Peserta perempuan bekerja non-shift: Senin sampai Jumat 08.00-16.00 dan Sabtu 08.00-14.00. Minggu libur.' },
   { q: 'Bagaimana cara melihat status pendaftaran?', a: 'Siswa yang didaftarkan sekolah menerima email berisi tautan cek status, dan sekolah atau kampus memantau semua siswanya di menu Pengajuan PKL. Siswa dan mahasiswa yang mendaftar sendiri memantau pendaftarannya di menu Lamaran saya.' },
   { q: 'Interview dilakukan di mana?', a: 'Lewat Zoom. Tanggal, jam, dan tautannya dikirim ke email siswa atau mahasiswa.' },
   { q: 'Bolehkah rekening memakai dompet digital?', a: 'Tidak. Gunakan rekening bank atas nama sendiri atau orang tua.' },
@@ -235,7 +236,7 @@ const wrap = 'mx-auto w-full max-w-7xl px-4 md:px-6 lg:px-8';
 // Mulai 1024px setiap bagian setinggi layar, jadi judul, teks, dan kartunya dibuat satu tingkat lebih besar
 // supaya isi yang sedikit tidak tenggelam di ruang kosong (DESIGN.md bagian 5). Di HP ukurannya tetap.
 const sectionHead = 'text-3xl font-bold leading-tight tracking-tight max-md:text-2xl lg:text-4xl';
-const workCell = 'px-3 py-2.5 tabular-nums max-md:col-span-2 max-md:grid max-md:grid-cols-subgrid max-md:p-0 max-md:before:text-teks-lembut max-md:before:content-[attr(data-label)] lg:whitespace-nowrap lg:px-4 lg:py-3';
+const workCell = 'px-3 py-2.5 tabular-nums max-md:col-span-2 max-md:grid max-md:grid-cols-subgrid max-md:p-0 max-md:before:text-teks-lembut max-md:before:content-[attr(data-label)] xl:whitespace-nowrap lg:px-4 lg:py-3';
 // Kepala bagian: judul lalu paragraf pembuka tepat di bawahnya, rata kiri (2026-11-15: posisi paragraf di kanan judul
 // terasa terpisah dari judulnya). Paragraf pembuka dibuat ringkas supaya tiap bagian tetap muat satu layar laptop.
 const sectionTop = 'grid gap-1.5';
@@ -1040,10 +1041,10 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
       >
         <div class="rounded-lg border border-garis bg-dasar p-5 md:p-6 lg:p-8">
           <h3 class="text-lg font-semibold lg:text-2xl">
-            Waktu kerja dan shift
+            Periode dan waktu kerja
           </h3>
           <p class="mt-1 text-base text-teks-lembut lg:mt-2 lg:text-lg">
-            Peserta mengikuti shift yang ditetapkan di workshop penempatannya.
+            {{ periodRule }} {{ shiftRule }}
           </p>
           <div class="mt-4 overflow-x-auto rounded-md border border-garis bg-permukaan lg:mt-6">
             <!-- Di HP tiga kolom terlalu sempit untuk jam shift, jadi tiap hari menjadi blok berlabel. -->
@@ -1052,21 +1053,27 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
                 <tr>
                   <th
                     scope="col"
-                    class="px-3 py-2.5 font-medium lg:whitespace-nowrap lg:px-4 lg:py-3"
+                    class="px-3 py-2.5 font-medium xl:whitespace-nowrap lg:px-4 lg:py-3"
                   >
                     Hari
                   </th>
                   <th
                     scope="col"
-                    class="px-3 py-2.5 font-medium lg:whitespace-nowrap lg:px-4 lg:py-3"
+                    class="px-3 py-2.5 font-medium xl:whitespace-nowrap lg:px-4 lg:py-3"
                   >
                     Jam kerja
                   </th>
                   <th
                     scope="col"
-                    class="px-3 py-2.5 font-medium lg:whitespace-nowrap lg:px-4 lg:py-3"
+                    class="px-3 py-2.5 font-medium xl:whitespace-nowrap lg:px-4 lg:py-3"
                   >
-                    Shift
+                    Perempuan
+                  </th>
+                  <th
+                    scope="col"
+                    class="px-3 py-2.5 font-medium xl:whitespace-nowrap lg:px-4 lg:py-3"
+                  >
+                    Laki-laki
                   </th>
                 </tr>
               </thead>
@@ -1074,9 +1081,9 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
                 <tr
                   v-for="row in workHours"
                   :key="row.day"
-                  class="max-md:grid max-md:grid-cols-[5rem_minmax(0,1fr)] max-md:gap-x-3 max-md:gap-y-1 max-md:px-3 max-md:py-3"
+                  class="max-md:grid max-md:grid-cols-[6rem_minmax(0,1fr)] max-md:gap-x-3 max-md:gap-y-1 max-md:px-3 max-md:py-3"
                 >
-                  <td class="px-3 py-2.5 max-md:col-span-2 max-md:p-0 max-md:font-semibold lg:whitespace-nowrap lg:px-4 lg:py-3">
+                  <td class="px-3 py-2.5 max-md:col-span-2 max-md:p-0 max-md:font-semibold xl:whitespace-nowrap lg:px-4 lg:py-3">
                     {{ row.day }}
                   </td>
                   <td
@@ -1086,10 +1093,25 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
                     {{ row.hours }}
                   </td>
                   <td
-                    data-label="Shift"
-                    :class="[workCell, row.shift === '-' ? 'max-md:hidden' : '']"
+                    data-label="Perempuan"
+                    :class="[workCell, row.nonShift ? '' : 'max-md:hidden']"
                   >
-                    {{ row.shift }}
+                    <span class="whitespace-nowrap">{{ row.nonShift ?? '-' }}</span>
+                  </td>
+                  <!-- Dua jam shift ditulis bertumpuk supaya empat kolom tetap muat tanpa digulir di laptop. -->
+                  <td
+                    data-label="Laki-laki"
+                    :class="[workCell, row.shift.length ? '' : 'max-md:hidden']"
+                  >
+                    <!-- Satu pembungkus, supaya di HP kedua jam tetap di kolom isi grid berlabel. -->
+                    <span>
+                      <span
+                        v-for="(s, i) in row.shift"
+                        :key="s"
+                        class="block whitespace-nowrap"
+                      >{{ i ? `atau ${s}` : s }}</span>
+                      <template v-if="!row.shift.length">-</template>
+                    </span>
                   </td>
                 </tr>
               </tbody>

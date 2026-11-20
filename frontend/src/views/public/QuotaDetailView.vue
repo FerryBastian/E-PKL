@@ -14,7 +14,7 @@ import StudentApplicationDialog from '../../components/StudentApplicationDialog.
 import { buttonClasses, segmentedGroup, segmentedItem } from '../../components/button-classes';
 import { pendingLockText } from '../../lib/student-lock';
 import { formatDate, formatDateLong } from '../../lib/format';
-import { bankRule, documents, workHours } from '../../lib/ketentuan-pkl';
+import { bankRule, documents, shiftRule, workHours } from '../../lib/ketentuan-pkl';
 import { closingSoon, dueLabel, placeLabel } from '../../lib/public-quota';
 import { useAuthStore } from '../../stores/auth';
 import { useCompanyStore } from '../../stores/company';
@@ -499,6 +499,9 @@ async function shareLink() {
                     class="shrink-0 text-teks-lembut transition-transform duration-150 group-open:rotate-180"
                   />
                 </summary>
+                <p class="mt-3 px-5 text-sm text-teks-lembut">
+                  {{ shiftRule }}
+                </p>
                 <dl class="mt-3 grid gap-3 px-5 pb-5 text-[0.9375rem]">
                   <div
                     v-for="row in workHours"
@@ -511,12 +514,14 @@ async function shareLink() {
                     <dd class="text-right tabular-nums">
                       {{ row.hours }}
                     </dd>
-                    <dd
-                      v-if="row.shift !== '-'"
-                      class="col-span-2 text-sm tabular-nums text-teks-lembut"
-                    >
-                      Shift {{ row.shift }}
-                    </dd>
+                    <template v-if="row.nonShift">
+                      <dd class="col-span-2 text-sm tabular-nums text-teks-lembut">
+                        Perempuan {{ row.nonShift }}
+                      </dd>
+                      <dd class="col-span-2 text-sm tabular-nums text-teks-lembut">
+                        Laki-laki {{ row.shift.join(' atau ') }}
+                      </dd>
+                    </template>
                   </div>
                 </dl>
               </details>

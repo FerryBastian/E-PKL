@@ -775,7 +775,7 @@ Peserta sering berusia di bawah 18 tahun dan datanya mencakup KK, KTP, dan reken
 | A6 | Sertifikat | Ditunda sampai alur nilai dari DBIS jelas | Client |
 | A7 | Uang saku | Rumus klien diterapkan (bagian 2), tanpa potongan e-meterai. Ke DBIS lewat Excel sampai API Tutup Buku tersedia | Selesai sebagian (API DBIS) |
 | A8 | Status lanjutan (mengundurkan diri, dikembalikan) | Enum disiapkan, diubah HRD dengan alasan, kuota tidak dibuka lagi otomatis | HRD |
-| A9 | Peserta di bawah 18 tahun pada shift 16.00-00.00 | Hanya menyimpan penanda `is_minor`, belum ada pembatasan | Legal / HRD |
+| A9 | Peserta di bawah 18 tahun pada shift 16.00-00.00 | Hanya menyimpan penanda `is_minor`, belum ada pembatasan. Sejak 2026-11-20 (permintaan klien) peserta perempuan non-shift (08.00-16.00, Sabtu 08.00-14.00) dan hanya peserta laki-laki yang ikut shift; aturan ini baru tertulis di halaman publik, belum ditegakkan sistem | Legal / HRD |
 | A10 | Masa simpan data pribadi | Parameter disiapkan, belum ada job penghapusan | Legal / HRD |
 | A11 | MOU kedaluwarsa saat peserta aktif | Peserta lanjut sampai selesai, HRD menerima peringatan H-90/60/30 | HRD |
 | A12 | Verifikasi email siswa | Dianggap terverifikasi saat tautan data diri dipakai, saat kata sandi akun dibuat lewat tautan email, atau saat masuk dengan Google | HRD |
