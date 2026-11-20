@@ -22,7 +22,8 @@ describe('login karyawan DBIS', () => {
     await api().patch(`/api/v1/job-mappings/${listed.body.data[0].id}`).set(auth(admin.token)).send({ role: 'divisi' });
     const ok = await masuk('Budi.Welding');
     expect(ok.status).toBe(200);
-    expect(ok.body.data.user).toMatchObject({ role: 'divisi', name: 'Budi Santoso', division: { id: welding.id }, workshop: { name: 'WORKSHOP BENER' }, company: { kode: 'dtech' } });
+    expect(ok.body.data.user).toMatchObject({ role: 'divisi', name: 'Budi Santoso', division: { id: welding.id }, workshop: { name: 'Workshop Bener' }, company: { kode: 'dtech' } });
+    // Workshop baru dari DBIS ditulis tidak huruf besar semua (2026-11-20).
     expect((await prisma.division.findUnique({ where: { id: welding.id } })).dbisId).toBe('DT-WELD');
     const user = await prisma.user.findUnique({ where: { dbisId: 'DT-1002' } });
     expect(user).toMatchObject({ jabatan: 'Supervisor Produksi', roleManual: false, email: 'budi.santoso@karyawan.test', dbisUsername: 'budi.welding', dbisDivisi: 'WELDING' });

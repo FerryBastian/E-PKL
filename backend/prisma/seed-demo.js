@@ -55,22 +55,22 @@ async function account(email, name, role, password, extra = {}) {
 // divisi rekaan Produksi, Maintenance, Quality Control, dan Logistik). Dibuat bila belum ada (database tanpa impor sheet),
 // tanpa deskripsi atau kegiatan karena isinya belum dari klien.
 export const UNITS = {
-  perakitan: ['ASSEMBLY PART', 'WORKSHOP BENER'],
-  pengecatan: ['ASSEMBLY PART', 'WORKSHOP NOBOREJO'],
-  mekanik: ['Integrator Electrical', 'WORKSHOP NOBOREJO'],
-  elektrik: ['Integrator Electrical', 'WORKSHOP NOBOREJO'],
-  inspeksi: ['OP CNC', 'WORKSHOP NOBOREJO'],
-  gudang: ['INVENTORY PF', 'WORKSHOP BENER'],
+  perakitan: ['Assembly', 'Workshop Bener'],
+  pengecatan: ['Assembly', 'Workshop Noborejo'],
+  mekanik: ['Integrator Electrical', 'Workshop Noborejo'],
+  elektrik: ['Integrator Electrical', 'Workshop Noborejo'],
+  inspeksi: ['Operator CNC', 'Workshop Noborejo'],
+  gudang: ['Inventory & Logistic', 'Workshop Bener'],
 };
 
 // Tugas dan kompetensi contoh per divisi untuk detail lowongan (wajib saat kebutuhan diajukan sejak 2026-11-11).
 // Isi contoh pengembangan, bukan uraian pekerjaan resmi perusahaan.
 export const JOBDESK = {
-  'ASSEMBLY PART': ['Membantu operator merakit komponen sesuai gambar kerja\nMemeriksa kelengkapan komponen sebelum dirakit\nMencatat hasil perakitan per shift', 'Membaca gambar kerja\nMemakai perkakas tangan dan alat ukur\nMenerapkan K3 di area perakitan'],
+  'Assembly': ['Membantu operator merakit komponen sesuai gambar kerja\nMemeriksa kelengkapan komponen sebelum dirakit\nMencatat hasil perakitan per shift', 'Membaca gambar kerja\nMemakai perkakas tangan dan alat ukur\nMenerapkan K3 di area perakitan'],
   'Integrator Electrical': ['Membantu teknisi memasang dan merapikan kabel panel\nMemeriksa sensor dan sambungan listrik\nMengisi lembar pemeriksaan harian', 'Membaca diagram kelistrikan\nMemakai multimeter\nMenerapkan K3 listrik'],
-  'OP CNC': ['Menyiapkan benda kerja dan alat potong\nMembantu operator menjalankan mesin CNC\nMengukur hasil potong dan mencatat hasilnya', 'Membaca gambar teknik\nMemakai jangka sorong dan mikrometer\nDasar pengoperasian mesin CNC'],
-  'INVENTORY PF': ['Mencatat barang masuk dan keluar\nMembantu stock opname bulanan\nMenata barang sesuai kode lokasi', 'Administrasi gudang\nMemakai aplikasi pencatatan stok\nMenyusun laporan stok sederhana'],
-  PRODUKSI: ['Membantu operator di lini produksi\nMemeriksa kualitas hasil produksi secara visual\nMenjaga kebersihan area kerja', 'Alur kerja lini produksi\nPemeriksaan kualitas dasar\nMenerapkan K3 dan 5R'],
+  'Operator CNC': ['Menyiapkan benda kerja dan alat potong\nMembantu operator menjalankan mesin CNC\nMengukur hasil potong dan mencatat hasilnya', 'Membaca gambar teknik\nMemakai jangka sorong dan mikrometer\nDasar pengoperasian mesin CNC'],
+  'Inventory & Logistic': ['Mencatat barang masuk dan keluar\nMembantu stock opname bulanan\nMenata barang sesuai kode lokasi', 'Administrasi gudang\nMemakai aplikasi pencatatan stok\nMenyusun laporan stok sederhana'],
+  'Operator CNC Muhasa': ['Membantu operator di lini produksi\nMemeriksa kualitas hasil produksi secara visual\nMenjaga kebersihan area kerja', 'Alur kerja lini produksi\nPemeriksaan kualitas dasar\nMenerapkan K3 dan 5R'],
   CDI: ['Membantu merakit modul CDI\nMenguji modul dengan alat uji\nMencatat hasil pengujian', 'Dasar elektronika daya\nMemakai alat uji modul\nMembaca skema rangkaian'],
   'AV Moto': ['Membantu pemeriksaan komponen sepeda motor\nMerakit komponen sesuai urutan kerja\nMencatat temuan pemeriksaan', 'Mengenal komponen sepeda motor\nMemakai perkakas bengkel\nMembaca urutan kerja perakitan'],
   Marketing: ['Mencatat pesanan dan stok etalase\nMembantu menyiapkan bahan promosi\nMembalas pertanyaan pelanggan bersama tim', 'Administrasi penjualan\nDasar pemasaran daring\nKomunikasi dengan pelanggan'],
@@ -343,11 +343,11 @@ async function run(password) {
   const { divisions: D, workshops: W, majors: M } = await references();
   // Satu penempatan (divisi dan workshop) hanya punya satu PIC (keputusan pengguna 2026-11-14): tiap akun di bawah memegang
   // satu workshop sejak dibuat, dan kebutuhan hanya diajukan oleh PIC workshop yang bersangkutan. `divisi@epkl.test`
-  // (seed.js) memegang ASSEMBLY PART, WORKSHOP BENER, jadi WORKSHOP NOBOREJO di divisi itu punya PIC sendiri.
+  // (seed.js) memegang Assembly, Workshop Bener, jadi Workshop Noborejo di divisi itu punya PIC sendiri.
   const maintenance = await account('maintenance@epkl.test', 'Bagus Wirawan', 'divisi', password, { divisionId: D['Integrator Electrical'].id, workshopId: W.mekanik.id });
-  const qc = await account('qc@epkl.test', 'Ratna Sari Dewi', 'divisi', password, { divisionId: D['OP CNC'].id, workshopId: W.inspeksi.id });
-  const logistik = await account('logistik@epkl.test', 'Yudi Hartono', 'divisi', password, { divisionId: D['INVENTORY PF'].id, workshopId: W.gudang.id });
-  const pengecatan = await account('pengecatan@epkl.test', 'Akun Divisi Pengecatan Contoh', 'divisi', password, { divisionId: D['ASSEMBLY PART'].id, workshopId: W.pengecatan.id });
+  const qc = await account('qc@epkl.test', 'Ratna Sari Dewi', 'divisi', password, { divisionId: D['Operator CNC'].id, workshopId: W.inspeksi.id });
+  const logistik = await account('logistik@epkl.test', 'Yudi Hartono', 'divisi', password, { divisionId: D['Inventory & Logistic'].id, workshopId: W.gudang.id });
+  const pengecatan = await account('pengecatan@epkl.test', 'Akun Divisi Pengecatan Contoh', 'divisi', password, { divisionId: D['Assembly'].id, workshopId: W.pengecatan.id });
   // Akun lama yang sudah ada tanpa workshop (database yang di-seed sebelum aturan ini) diisi workshopnya.
   const picWorkshops = { 'maintenance@epkl.test': 'mekanik', 'qc@epkl.test': 'inspeksi', 'logistik@epkl.test': 'gudang', 'pengecatan@epkl.test': 'pengecatan' };
   for (const [email, workshop] of Object.entries(picWorkshops)) {
@@ -399,7 +399,7 @@ async function run(password) {
   const sukamaju = { contactName: 'Endang Kurnia', contactEmail: 'hubin@smkn2sukamaju.test', contactPhone: '0812-2200-5566' };
   const cendana = { contactName: 'Lina Marlina', contactEmail: 'kerjasama@polmancendana.test', contactPhone: '0812-3300-7788' };
 
-  // Kuota OP CNC lama: dua peserta sudah selesai.
+  // Kuota Operator CNC lama: dua peserta sudah selesai.
   const oldQcStart = day(-220), oldQcEnd = day(-35);
   const applicantHendra = (await applyBySchool(schoolUsers.cendana, qQcOld, cendana, [student('Hendra Gunawan', M['Teknik Mesin'], '2203110045', 'hendra.gunawan@mhs.test', '0857-1234-0001')]))['Hendra Gunawan'];
   const applicantLaras = await applyAsStudent(qQcOld, s.nusantara.id, student('Laras Wulandari', M['Teknik Elektro'], '0061234567', 'laras.wulandari@siswa.test', '0857-1234-0002'));
@@ -417,7 +417,7 @@ async function run(password) {
   const intan = await accept(mApp['Intan Permatasari'].id, hrd, place('elektrik'), maintStart, day(40), -90);
   const galih = await accept(mApp['Galih Prakoso'].id, hrd, place('elektrik'), maintStart, day(20), -90);
 
-  // Kuota ASSEMBLY PART: dua aktif, satu mengundurkan diri, satu dikembalikan ke kampus.
+  // Kuota Assembly: dua aktif, satu mengundurkan diri, satu dikembalikan ke kampus.
   const prodStart = day(-40), prodEnd = day(140);
   const pApp = await applyBySchool(schoolUsers.contoh, qProd, contoh, [
     student('Raka Aditya Pratama', M['Teknik Mesin'], '0081122001', 'raka.pratama@siswa.test', '0857-3333-2001'),
@@ -430,7 +430,7 @@ async function run(password) {
   const dimas = await accept(pApp['Dimas Arya Saputra'].id, hrd, place('perakitan'), prodStart, prodEnd, -55);
   const salsabila = await accept(applicantSalsabila.id, hrd, place('perakitan'), prodStart, prodEnd, -55);
 
-  // Kuota INVENTORY PF: keduanya Data Lengkap; satu hadir pembekalan (Siap Mulai), satu tidak hadir.
+  // Kuota Inventory & Logistic: keduanya Data Lengkap; satu hadir pembekalan (Siap Mulai), satu tidak hadir.
   const lApp = await applyBySchool(schoolUsers.contoh, qLog, contoh, [
     student('Mega Oktaviani', M.Akuntansi, '0081122010', 'mega.oktaviani@siswa.test', '0857-4444-3001'),
     student('Andre Kurniawan', M['Teknik Logistik'], '0081122011', 'andre.kurniawan@siswa.test', '0857-4444-3002'),
@@ -486,7 +486,7 @@ async function run(password) {
   await fillForm(arif, profiles.arif, ['kartu_pelajar', 'kk', 'ktp']);
   await participants.verifyDocument(arif.id, 'kk', { status: 'ditolak', note: 'Foto KK buram, nomor KK tidak terbaca. Unggah ulang hasil pindai yang jelas.' }, hrd);
 
-  // Kuota OP CNC tambahan: pelamar mandiri, dua Data Lengkap menunggu pembekalan, satu ditolak tanpa interview.
+  // Kuota Operator CNC tambahan: pelamar mandiri, dua Data Lengkap menunggu pembekalan, satu ditolak tanpa interview.
   const qcApplicants = [
     await applyAsStudent(qQc, s.nusantara.id, student('Wahyu Hidayat', M['Teknik Otomasi Industri'], '0061234570', 'wahyu.hidayat@siswa.test', '0857-8888-7001')),
     await applyAsStudent(qQc, s.cendana.id, student('Nadia Zahra', M['Teknik Elektro'], '2203110120', 'nadia.zahra@mhs.test', '0857-8888-7002')),
@@ -564,12 +564,12 @@ async function run(password) {
 // bukan milik divisi-bmi@epkl.test mendapat akun PIC contoh sendiri.
 // [divisi, workshop, jumlah, jenis, jurusan, alasan, mulai, selesai, batas pendaftaran, alur] dalam hari dari hari ini.
 export const BMI_QUOTAS = [
-  ['PRODUKSI', 'WORKSHOP MUHASA', 3, 'rutin', ['Teknik Mesin', 'Teknik Otomasi Industri'], 'Pengganti peserta yang selesai bulan depan di lini perakitan.', 20, 200, 6, 'dibuka'],
-  ['PRODUKSI', 'WORKSHOP NOBOREJO', 2, 'tambahan', ['Teknik Mesin'], 'Tambahan tenaga bantu selama pesanan meningkat.', 30, 150, 14, 'dibuka'],
-  ['CDI', 'WORKSHOP PELITA', 2, 'rutin', ['Teknik Elektro', 'Teknik Otomasi Industri'], 'Perakitan dan pengujian modul CDI.', 25, 205, 10, 'dibuka'],
-  ['AV Moto', 'WORKSHOP NP', 2, 'rutin', ['Teknik dan Bisnis Sepeda Motor', 'Teknik Kendaraan Ringan'], 'Pemeriksaan dan perakitan komponen sepeda motor.', 35, 215, 21, 'dibuka'],
-  ['Marketing', 'WORKSHOP CANDEN', 2, 'rutin', ['Bisnis Daring dan Pemasaran', 'Akuntansi'], 'Pendamping tim penjualan untuk pencatatan pesanan dan stok etalase.', 30, 210, 18, 'dibuka'],
-  ['PRODUKSI', 'WORKSHOP BENER', 2, 'rutin', ['Teknik Mesin'], 'Pengganti peserta periode berjalan.', 45, 225, 30, 'diajukan'],
+  ['Operator CNC Muhasa', 'Workshop Muhasa', 3, 'rutin', ['Teknik Mesin', 'Teknik Otomasi Industri'], 'Pengganti peserta yang selesai bulan depan di lini perakitan.', 20, 200, 6, 'dibuka'],
+  ['Operator CNC Muhasa', 'Workshop Noborejo', 2, 'tambahan', ['Teknik Mesin'], 'Tambahan tenaga bantu selama pesanan meningkat.', 30, 150, 14, 'dibuka'],
+  ['CDI', 'Workshop Pelita', 2, 'rutin', ['Teknik Elektro', 'Teknik Otomasi Industri'], 'Perakitan dan pengujian modul CDI.', 25, 205, 10, 'dibuka'],
+  ['AV Moto', 'Workshop NP', 2, 'rutin', ['Teknik dan Bisnis Sepeda Motor', 'Teknik Kendaraan Ringan'], 'Pemeriksaan dan perakitan komponen sepeda motor.', 35, 215, 21, 'dibuka'],
+  ['Marketing Retur', 'Workshop Canden', 2, 'rutin', ['Bisnis Daring dan Pemasaran', 'Akuntansi'], 'Pendamping tim penjualan untuk pencatatan pesanan dan stok etalase.', 30, 210, 18, 'dibuka'],
+  ['Operator CNC Muhasa', 'Workshop Bener', 2, 'rutin', ['Teknik Mesin'], 'Pengganti peserta periode berjalan.', 45, 225, 30, 'diajukan'],
 ];
 
 async function runBmi(password) {
@@ -586,7 +586,7 @@ async function runBmi(password) {
   const workshop = (divisionId, name) => prisma.workshop.upsert({ where: { divisionId_name: { divisionId, name } }, update: {}, create: { divisionId, name } });
   const majorId = async (name) => (await prisma.major.upsert({ where: { name }, update: {}, create: { name } })).id;
   // Satu penempatan (divisi dan workshop) hanya punya satu PIC (keputusan pengguna 2026-11-14): tiap workshop di bawah punya
-  // akun PIC sendiri. `divisi-bmi@epkl.test` (seed.js) memegang PRODUKSI, WORKSHOP MUHASA; workshop PRODUKSI lain dan
+  // akun PIC sendiri. `divisi-bmi@epkl.test` (seed.js) memegang Operator CNC Muhasa, Workshop Muhasa; workshop Operator CNC Muhasa lain dan
   // divisi lain mendapat akun sendiri, dengan nama workshop di email dan nama akun bila divisinya punya beberapa workshop.
   const slugOf = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '');
   const picOf = async (d, w) => {

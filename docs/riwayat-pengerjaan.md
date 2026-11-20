@@ -28,6 +28,76 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-11-20: Nama divisi dan workshop tidak ditulis huruf besar semua
+
+**Ruang lingkup:** backend, docs
+
+**Alasan:** permintaan pengguna setelah daftar divisi dirapikan: ejaan nama perlu diperhatikan, jangan semua huruf besar.
+
+**Perubahan:**
+
+- `backend/prisma/migrations/20261120140000_nama_divisi_huruf_wajar/` (baru, data):
+  - Divisi dari daftar klien yang ditulis huruf besar semua menjadi Arsitek, Design, Instalasi Property, IT Support, dan Rubber. "Marketing mekanikcontent" menjadi Marketing Mekanikcontent. Perubahan ini tercatat di audit log.
+  - Nama divisi lain dan workshop yang seluruhnya huruf besar ditulis berhuruf awal kapital per kata, mis. Workshop Bener, Kantor Canden, Workshop NP. Kata sampai tiga huruf tetap kapital sebagai singkatan (CAM, CDI, GA, HRD, QC, R&D, NP), dan nama berhuruf campuran seperti CCMedia tidak diubah.
+- `backend/src/modules/references/division-names.js`: ejaan nama resmi disesuaikan. `properCase` baru dengan aturan yang sama dengan migration; nama divisi yang tidak dikenal juga melewatinya.
+- `backend/scripts/impor-sheet-pkl.js`, `backend/src/modules/employees/employees.service.js`: nama workshop baru dari sheet PKL dan dari DBIS melewati `properCase`.
+- `backend/prisma/seed.js`, `backend/prisma/seed-demo.js`, `backend/src/modules/dbis/dbis.mock-employees.js`: nama workshop dan divisi contoh memakai ejaan baru.
+- `backend/tests/division-names.test.js`, `backend/tests/employees.test.js`: ejaan baru dan tes `properCase`.
+
+**Verifikasi:**
+- Database dev dicadangkan dulu dengan `pg_dump`, dan migration diuji di salinan sebelum diterapkan di dev. Hasilnya: 47 divisi dan 8 nama workshop berejaan baru; yang tetap huruf besar hanya CAM, CDI, GA, HRD, QC, dan R&D.
+- Halaman PKL Berjalan dicek di browser sebagai superadmin: area workshop dan divisi tampil dengan ejaan baru (Kantor Canden, Workshop Noborejo, Design).
+- `npx vitest run` backend: 523 lulus. Frontend: 592 lulus. ESLint bersih.
+
+**Catatan:** nama di sertifikat yang memang dicetak huruf besar oleh template (nama peserta, kompetensi keahlian) tidak berubah. Kompetensi per divisi tetap ditulis seperti di file klien (sebagian besar huruf besar).
+
+---
+
+## 2026-11-20: Daftar divisi mengikuti file klien, nama divisi unik
+
+**Ruang lingkup:** backend, docs
+
+**Alasan:** permintaan pengguna: daftar divisi yang dipakai adalah daftar di file kompetensi klien (`docs/Kompetensi_Sertifikat_PKL_per_Divisi.xlsx`, 46 nama termasuk semua varian Marketing). Nama dalam kurung di data lama, mis. "ASSEMBLY (Imam)", adalah nama pengawas dan dibuang. Master data dirapikan ke nama di file, dan nama divisi dibuat unik.
+
+**Perubahan:**
+
+- `backend/prisma/migrations/20261120130000_divisi_dari_daftar_klien/` (baru, data):
+  - Fungsi `pg_temp.gabung_divisi` menggabungkan divisi dan workshop bernama sama, lalu memindahkan peserta, kebutuhan, akun, serta rolling/perbantuan. Kompetensi dan deskripsi diisi dari divisi asal bila tujuan kosong. Divisi asal dihapus, dan setiap penggabungan dan penggantian nama dicatat di audit log. PIC aktif yang bentrok penempatannya dinonaktifkan dan dicatat, supaya migration tidak gagal di server.
+  - Nama pengawas dalam kurung dipindah ke kolom PIC peserta yang PIC-nya kosong.
+  - Pemetaan ke nama file:
+    - Assembly ← ASSEMBLY PART, ASSEMBLY (Imam), ASSEMBLY TS (ILHAM)
+    - Cutting ← CUTTING, CUTTING - PROCUREMENT (RADEN)
+    - Inventory & Logistic ← INVENTORY PF, AU, WELDING (DTECH) dan INVENTORY (BMI)
+    - Operator CNC ← OP CNC; Laser ← Laser Cutting; Setting ← Setting Assembly; DESIGN ← Design
+    - Marketing mekanikcontent ← Marketing - Content dan MARKETING DTECH
+    - Marketing Retur ← MARKETING RETURN dan Marketing BMI
+    - Inj. Molding ← MOLDING
+    - Operator CNC Muhasa ← PRODUKSI BMI beserta ketiga workshopnya; kompetensi Workshop Muhasa dipindah ke tingkat divisi
+    - sisanya penyesuaian ejaan (PUNCH → Punch, dll.)
+  - Aturan umum untuk data server yang belum dikenal: nama berkurung lain dibuang kurungnya, dan nama yang hanya beda huruf besar kecil digabung.
+  - Indeks unik `divisions_nama_unik_per_perusahaan` pada `(company_id, lower(name))`.
+- `backend/src/modules/references/division-names.js` (baru): daftar nama resmi per perusahaan, nama lama, `canonicalDivisionName`, dan `supervisorOf`.
+- `backend/scripts/impor-sheet-pkl.js`: nama divisi dari sheet diubah ke nama resmi, dan nama pengawas dalam kurung menjadi PIC bila PIC kosong.
+- `backend/src/modules/employees/employees.service.js`: nama divisi dari DBIS diubah ke nama resmi sebelum dicocokkan.
+- `backend/scripts/impor-kompetensi.js`: `PEMETAAN` disesuaikan dengan nama baru.
+- `backend/prisma/seed.js`, `backend/prisma/seed-demo.js`, `backend/src/modules/dbis/dbis.mock-employees.js`: nama divisi contoh memakai nama resmi.
+- `backend/tests/division-names.test.js` (baru): daftar resmi, nama lama dan berkurung, serta indeks unik.
+- `docs/instruksi-alur-pengeerjaan.md`: aturan nama divisi.
+
+**Verifikasi:**
+- Database dev dicadangkan dulu dengan `pg_dump`.
+- Migration diuji di salinan database: peserta (164), kebutuhan (24), akun PIC (8, semua tetap aktif), dan rolling (8) sama sebelum dan sesudah. Divisi berkurang dari 54 ke 47 (40 DTECH dan 7 BMI, sama dengan file) dan workshop dari 38 ke 35. Audit log mencatat 7 penggabungan dan 20 penggantian nama, dan tidak ada nama berkurung tersisa.
+- Setelah itu migration diterapkan di dev. `prisma migrate diff`: tidak ada perbedaan. PIC peserta terisi Imam (2), Ilham (1), dan Raden (4).
+- `node scripts/impor-kompetensi.js` (mode laporan): 46 sheet ke 47 penempatan, divisi baru 0, dan semua divisi aktif punya daftar dari file.
+- `npx vitest run` backend: 522 lulus. Frontend: 592 lulus. ESLint bersih.
+
+**Catatan:**
+- Keputusan pengguna 2026-11-20 untuk divisi yang tidak ada di file: MARKETING DTECH ke Marketing mekanikcontent (pesertanya di Workshop Bener), Marketing BMI ke Marketing Retur, dan PRODUKSI BMI menjadi Operator CNC Muhasa.
+- Teks lama di kolom Keterangan peserta (mis. "Rolling dari INVENTORY PF") dan di audit log tidak diubah, karena itu catatan riwayat.
+- Di server, migration berjalan otomatis saat backend dinyalakan setelah `git pull`.
+
+---
+
 ## 2026-11-20: Divisi menandatangani saat mengirim nilai akhir
 
 **Ruang lingkup:** backend, frontend, docs

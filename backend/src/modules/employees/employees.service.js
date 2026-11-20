@@ -4,6 +4,7 @@ import { AppError } from '../../utils/app-error.js';
 import { runWithCompany } from '../../utils/company-context.js';
 import { unitName } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
+import { canonicalDivisionName, properCase } from '../references/division-names.js';
 import * as authRepository from '../auth/auth.repository.js';
 import { hashPassword, issueSession } from '../auth/auth.service.js';
 import { dbisAdapter } from '../dbis/dbis.adapter.js';
@@ -21,7 +22,11 @@ export const findMapping = (jabatan, db = prisma) => (jabatan
 
 // Divisi dan workshop E-PKL untuk karyawan: dicocokkan lewat id DBIS, lalu nama (sekali saja, id DBIS-nya lalu disimpan),
 // dan dibuat bila belum ada. Divisi dan workshop memang tidak dikelola di E-PKL (instruksi bagian 1).
-async function resolveAssignment(tx, companyId, { divisi, workshop }) {
+// Nama divisi dari DBIS diubah ke nama resmi dulu (daftar divisi klien 2026-11-20), supaya nama lama atau nama dengan
+// pengawas dalam kurung tidak membuat divisi baru.
+async function resolveAssignment(tx, companyId, companyKode, { divisi: raw, workshop: rawWorkshop }) {
+  const divisi = raw?.nama ? { ...raw, nama: canonicalDivisionName(raw.nama, companyKode) } : raw;
+  const workshop = rawWorkshop?.nama ? { ...rawWorkshop, nama: properCase(rawWorkshop.nama) } : rawWorkshop;
   if (!divisi?.nama) return { divisionId: null, workshopId: null };
   return runWithCompany(companyId, async () => {
     const byName = (name) => ({ name: { equals: name.trim(), mode: 'insensitive' } });
@@ -80,7 +85,7 @@ export async function loginWithDbis(username, password, meta) {
       dbisUsername: employee.username?.trim().toLowerCase() || null, dbisDivisi: employee.divisi?.nama?.trim() || null,
       companyId: role === 'admin' ? null : company.id, lastLoginAt: now,
       // Hanya PIC Divisi yang terikat divisi (sama dengan akun buatan menu Pengguna); HRD tidak membuat divisi "HRD".
-      ...(role === 'divisi' ? await resolveAssignment(tx, company.id, employee) : { divisionId: null, workshopId: null }),
+      ...(role === 'divisi' ? await resolveAssignment(tx, company.id, company.kode, employee) : { divisionId: null, workshopId: null }),
     };
     // Satu penempatan hanya punya satu PIC aktif (2026-11-14): karyawan lain di divisi dan workshop yang sama tidak bisa
     // masuk sebagai PIC sampai PIC lama dinonaktifkan atau dipindahkan.

@@ -21,6 +21,7 @@ import { runWithCompany } from '../src/utils/company-context.js';
 import { encrypt } from '../src/utils/crypto.js';
 import { addDays, today } from '../src/utils/dates.js';
 import { nextDocumentNumber } from '../src/utils/document-number.js';
+import { canonicalDivisionName, properCase, supervisorOf } from '../src/modules/references/division-names.js';
 
 const args = process.argv.slice(2);
 const arg = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
@@ -137,6 +138,12 @@ async function main() {
     }
   }
   for (const person of people.values()) {
+    // Nama divisi mengikuti daftar divisi klien (2026-11-20); nama pengawas dalam kurung menjadi PIC bila PIC kosong.
+    if (person.divisi) {
+      person.pic ??= supervisorOf(person.divisi);
+      person.divisi = canonicalDivisionName(person.divisi, person.perusahaan);
+    }
+    if (person.area) person.area = properCase(person.area);
     const diri = dataDiri.get(key(person.nama));
     person.diri = diri ? {
       nik: clean(diri.NIK) || null, namaKtp: clean(diri['NAMA (SESUAI KTP/KK)']) || null, tanggalLahir: toDate(diri['TANGGAL LAHIR']),

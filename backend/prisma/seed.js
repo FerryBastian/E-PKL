@@ -10,9 +10,9 @@ const isProduction = process.env.NODE_ENV === 'production';
 // 2026-11-11, menggantikan divisi rekaan); sekolah tetap contoh. Deskripsi dan kegiatan (tampil di beranda publik) belum
 // dari klien, jadi dikosongkan dan diisi HRD lewat aplikasi. Data produksi diisi HRD/admin atau impor sheet.
 const sampleDivisions = [
-  { name: 'ASSEMBLY PART', workshops: ['WORKSHOP BENER', 'WORKSHOP NOBOREJO'] },
-  { name: 'Integrator Electrical', workshops: ['WORKSHOP NOBOREJO'] },
-  { name: 'OP CNC', workshops: ['WORKSHOP NOBOREJO'] },
+  { name: 'Assembly', workshops: ['Workshop Bener', 'Workshop Noborejo'] },
+  { name: 'Integrator Electrical', workshops: ['Workshop Noborejo'] },
+  { name: 'Operator CNC', workshops: ['Workshop Noborejo'] },
 ];
 const sampleMajors = ['Teknik Mesin', 'Teknik Elektro', 'Teknik Kendaraan Ringan', 'Teknik Komputer dan Jaringan', 'Akuntansi'];
 
@@ -91,15 +91,15 @@ async function main() {
   }
   await seedUser({ email: 'hrd@epkl.test', name: 'Akun HRD Contoh', role: 'hrd', password: devPassword, companyId: dtech });
   await seedUser({ email: 'divisi@epkl.test', name: 'Akun Divisi Contoh', role: 'divisi', password: devPassword, divisionId: divisions[0].id, companyId: dtech });
-  await seedWorkshop('divisi@epkl.test', divisions[0].id, 'WORKSHOP BENER');
-  // Akun contoh BMI. Divisinya PRODUKSI, nama divisi di sheet PKL BMI (dipakai juga oleh data demo BMI); bila belum
+  await seedWorkshop('divisi@epkl.test', divisions[0].id, 'Workshop Bener');
+  // Akun contoh BMI. Divisinya Operator CNC Muhasa, nama di daftar divisi klien (dipakai juga oleh data demo BMI); bila belum
   // diimpor, dibuat tanpa deskripsi supaya beranda publik tidak memuat kegiatan karangan.
-  const bmiDivision = await prisma.division.upsert({ where: { companyId_name: { companyId: bmi, name: 'PRODUKSI' } }, update: {}, create: { companyId: bmi, name: 'PRODUKSI' } });
+  const bmiDivision = await prisma.division.upsert({ where: { companyId_name: { companyId: bmi, name: 'Operator CNC Muhasa' } }, update: {}, create: { companyId: bmi, name: 'Operator CNC Muhasa' } });
   await seedUser({ email: 'hrd-bmi@epkl.test', name: 'Akun HRD BMI Contoh', role: 'hrd', password: devPassword, companyId: bmi });
-  // Satu penempatan hanya punya satu PIC (2026-11-14): PRODUKSI punya beberapa workshop, dan akun ini memegang WORKSHOP
-  // MUHASA. Workshop PRODUKSI lain mendapat akun PIC sendiri dari data demo BMI (seed-demo.js).
+  // Satu penempatan hanya punya satu PIC (2026-11-14): Operator CNC Muhasa punya beberapa workshop, dan akun ini memegang WORKSHOP
+  // MUHASA. Workshop Operator CNC Muhasa lain mendapat akun PIC sendiri dari data demo BMI (seed-demo.js).
   const muhasa = await prisma.workshop.upsert({
-    where: { divisionId_name: { divisionId: bmiDivision.id, name: 'WORKSHOP MUHASA' } }, update: {}, create: { divisionId: bmiDivision.id, name: 'WORKSHOP MUHASA' },
+    where: { divisionId_name: { divisionId: bmiDivision.id, name: 'Workshop Muhasa' } }, update: {}, create: { divisionId: bmiDivision.id, name: 'Workshop Muhasa' },
   });
   await seedUser({ email: 'divisi-bmi@epkl.test', name: 'Akun Divisi BMI Contoh', role: 'divisi', password: devPassword, divisionId: bmiDivision.id, workshopId: muhasa.id, companyId: bmi });
   // Pemohon contoh: perwakilan instansi SMK Contoh (hanya instansi yang mendaftarkan PKL).

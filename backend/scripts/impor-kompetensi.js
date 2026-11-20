@@ -42,34 +42,17 @@ const PERSONALITY = new Set([
   'KEAKTIFAN', 'AWARENESS', 'KEPEDULIAN', 'KETELITIAN', 'KEJUJURAN',
 ]);
 
-// Nama sheet di file -> penempatan di E-PKL: [kode perusahaan, nama divisi, nama workshop (opsional)]. Satu sheet boleh
-// dipasang ke beberapa divisi yang di E-PKL tercatat terpisah (mis. tiga divisi Assembly dari sheet PKL klien).
+// Nama sheet di file -> penempatan di E-PKL: [kode perusahaan, nama divisi, nama workshop (opsional)]. Sejak 2026-11-20
+// nama divisi E-PKL sama dengan nama sheet (migration 20261120130000_divisi_dari_daftar_klien), jadi yang perlu
+// dipetakan hanya divisi BMI dan divisi yang ada di kedua perusahaan. Sheet lain dipasang ke divisi DTECH bernama sama.
 const PEMETAAN = {
-  'Proto Casting': [['dtech', 'PROTO CASTING']],
-  Punch: [['dtech', 'PUNCH']],
-  'Inventory & Logistic': [['dtech', 'INVENTORY PF'], ['dtech', 'INVENTORY AU'], ['dtech', 'INVENTORY WELDING'], ['bmi', 'INVENTORY']],
-  Laser: [['dtech', 'Laser Cutting']],
-  Painting: [['dtech', 'Painting']],
-  'IT SUPPORT': [['dtech', 'IT SUPPORT']],
-  Assembly: [['dtech', 'ASSEMBLY PART'], ['dtech', 'ASSEMBLY (Imam)'], ['dtech', 'ASSEMBLY TS (ILHAM)']],
-  Welding: [['dtech', 'WELDING']],
-  'Marketing Retur': [['bmi', 'MARKETING RETURN']],
-  'Integrator Electrical': [['dtech', 'Integrator Electrical']],
-  Anodize: [['dtech', 'ANODIZE']],
-  'Operator CNC': [['dtech', 'OP CNC']],
-  Machining: [['dtech', 'MACHINING']],
-  Bubut: [['dtech', 'BUBUT']],
-  Procurement: [['dtech', 'PROCUREMENT']],
-  Cutting: [['dtech', 'CUTTING'], ['dtech', 'CUTTING - PROCUREMENT (RADEN)']],
+  'Inventory & Logistic': [['dtech', 'Inventory & Logistic'], ['bmi', 'Inventory & Logistic']],
+  'Marketing Retur': [['bmi', 'Marketing Retur']],
   'AV Moto': [['bmi', 'AV Moto']],
-  Bending: [['dtech', 'BENDING']],
   Casting: [['bmi', 'Casting']],
   CDI: [['bmi', 'CDI']],
-  DESIGN: [['dtech', 'Design']],
-  'Operator CNC Muhasa': [['bmi', 'PRODUKSI', 'WORKSHOP MUHASA']],
-  'Inj. Molding': [['bmi', 'MOLDING']],
-  'Marketing mekanikcontent': [['dtech', 'Marketing - Content']],
-  Setting: [['dtech', 'Setting Assembly']],
+  'Inj. Molding': [['bmi', 'Inj. Molding']],
+  'Operator CNC Muhasa': [['bmi', 'Operator CNC Muhasa']],
 };
 
 // Perapian isi file (permintaan pengguna 2026-11-16: salah ketik di file klien diperbaiki di sini, file aslinya tidak

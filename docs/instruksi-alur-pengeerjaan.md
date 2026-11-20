@@ -210,7 +210,7 @@ Gunakan `id` (`Int @default(autoincrement())`), `created_at`, `updated_at`, dan 
 | Tabel | Kolom pokok |
 |---|---|
 | `users` | name, email (unik), password_hash, role, division_id?, workshop_id? (workshop tempat PIC Divisi bekerja, harus di divisinya; bila terisi, akun hanya melihat dan mengurus workshop itu), school_id?, is_active, email_verified_at |
-| `divisions` | name, is_active, aspek_penilaian (JSON daftar kompetensi khusus divisi, boleh kosong; diatur akun Divisi untuk divisinya sendiri atau HRD/admin, sejak 2026-11-10), kompetensi_keahlian (judul daftar nilai sertifikat, boleh kosong) |
+| `divisions` | name (sejak 2026-11-20 unik per perusahaan tanpa memandang huruf besar kecil, dan daftarnya mengikuti file kompetensi klien `docs/Kompetensi_Sertifikat_PKL_per_Divisi.xlsx`: 40 divisi DTECH dan 7 BMI, lihat `backend/src/modules/references/division-names.js`; nama pengawas dalam kurung seperti "ASSEMBLY (Imam)" tidak dipakai lagi dan pengawasnya dicatat di kolom PIC peserta), is_active, aspek_penilaian (JSON daftar kompetensi khusus divisi, boleh kosong; diatur akun Divisi untuk divisinya sendiri atau HRD/admin, sejak 2026-11-10), kompetensi_keahlian (judul daftar nilai sertifikat, boleh kosong) |
 | `workshops` | division_id, name, is_active, aspek_penilaian (JSON kompetensi khusus workshop, boleh kosong = ikut divisi), kompetensi_keahlian (boleh kosong = ikut divisi) |
 | `majors` | name |
 | `schools` | name, type (SMK/SMA/Universitas/dll), address, contact_name, contact_email, contact_phone |
