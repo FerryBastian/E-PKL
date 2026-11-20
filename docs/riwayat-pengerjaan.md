@@ -28,6 +28,66 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-11-20: HRD bisa menolak dokumen yang sudah terverifikasi
+
+**Ruang lingkup:** frontend, backend (tes), docs
+
+**Alasan:** setelah dokumen dari form langsung terverifikasi, tombol Tolak tidak pernah muncul untuk dokumen baru, sehingga HRD tidak bisa meminta unggah ulang dokumen yang tidak sesuai (mis. foto KK buram). Pengguna menyetujui penambahan tombol Tolak.
+
+**Perubahan:**
+
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: di kartu Dokumen, tombol Tolak tampil untuk setiap dokumen yang belum ditolak selama PKL berjalan (Menunggu Data sampai Aktif), termasuk yang sudah Terverifikasi. Verifikasi tetap hanya untuk dokumen berstatus diunggah.
+- `backend/tests/participants.test.js`: tes dokumen ditolak memeriksa bahwa dokumen terverifikasi bisa ditolak dan status Data Lengkap tidak mundur.
+- `docs/DESIGN.md`: aturan tombol Tolak dan Verifikasi di kartu Dokumen.
+
+**Verifikasi:** `npx vitest run tests/participants.test.js` (backend): 21 lulus, 0 gagal. ESLint bersih. Dicek di browser (1920×1080) pada detail peserta PKL-2026-0013: keterangan syarat yang kurang tampil, kartu Lengkapi data peserta hilang, Tolak tampil di dokumen Terverifikasi dan tidak tampil di dokumen Ditolak.
+
+**Catatan:** penolakan dokumen tidak memundurkan status peserta. Peserta Data Lengkap yang dokumennya ditolak tetap Data Lengkap; HRD mengirim tautan lewat Minta lengkapi data, dan form mewajibkan unggah ulang dokumen yang ditolak.
+
+---
+
+## 2026-11-20: Dokumen dari form data diri langsung terverifikasi
+
+**Ruang lingkup:** backend, docs
+
+**Alasan:** lanjutan entri di bawah. Pengguna meminta persetujuan dokumen oleh HRD ikut dihapus, supaya peserta langsung Data Lengkap begitu mengirim form data diri yang lengkap.
+
+**Perubahan:**
+
+- `backend/src/modules/participants/participants.service.js`: `submitForm` menandai setiap dokumen yang diunggah lewat form sebagai `terverifikasi` (`verifiedBy` kosong), lalu `completeIfReady` memindahkan peserta ke Data Lengkap pada transaksi yang sama. Alasan di audit log menjadi "Data diri dan dokumen wajib lengkap (otomatis)."
+- `backend/src/modules/notifications/templates/tautan-data-diri.txt`: kalimat penutup tidak lagi menyebut verifikasi ("Jika ada dokumen yang tidak sesuai, HRD akan mengirim tautan baru.").
+- `backend/tests/participants.test.js`: tiga tes disesuaikan (dokumen dari form berstatus terverifikasi, peserta langsung Data Lengkap setelah kiriman lengkap).
+- `docs/openapi.json`: dibuat ulang dengan `npm run docs:openapi`; operasi `POST /participants/:id/data-complete` yang dihapus di entri bawah ikut hilang.
+- `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`: disesuaikan.
+
+**Verifikasi:** `npx vitest run` (backend, seluruh suite): 513 lulus, 0 gagal. `npx vitest run src/views/peserta` (frontend): 23 lulus. ESLint bersih. Tampilan belum dicek di browser.
+
+**Catatan:** tombol Verifikasi dan Tolak di detail peserta hanya muncul untuk dokumen berstatus diunggah, jadi kini tinggal untuk dokumen lama. Dokumen dari form tidak bisa ditolak lewat UI. Peserta yang mengirim form tanpa surat pernyataan tetap Menunggu Data sampai surat diunggah lewat tautan yang sama. Entri di bawah melaporkan tes backend lulus tanpa menjalankan `tests/openapi.test.js`, yang sebenarnya gagal karena endpoint dihapus; sudah dibetulkan di entri ini.
+
+---
+
+## 2026-11-20: Data Lengkap otomatis, tombol Tandai data lengkap dihapus
+
+**Ruang lingkup:** backend, frontend, docs
+
+**Alasan:** permintaan pengguna (review klien): verifikasi data diri di modal detail peserta dihilangkan. Peserta otomatis berstatus Data Lengkap setelah mengisi data lewat tautan data diri dan dokumennya disetujui HRD.
+
+**Perubahan:**
+
+- `backend/src/modules/participants/participants.service.js`: `markDataComplete` diganti `completeIfReady(tx, participantId, userId)`, yang memindahkan Menunggu Data ke Data Lengkap bila `missingForComplete` kosong dan mencatatnya di audit log dengan alasan "(otomatis)". Dipanggil di transaksi `submitForm`, `verifyDocument` (status terverifikasi), `uploadDocument`, dan `update`. Transisi `menunggu_data -> data_lengkap` di `TRANSITIONS` kini milik `sistem`. `get` menambahkan `kekuranganData` untuk staf bila peserta masih Menunggu Data.
+- `backend/src/modules/participants/participants.routes.js`, `participants.controller.js`: endpoint `POST /participants/:id/data-complete` dihapus.
+- `backend/prisma/seed-demo.js`: `completeData` cukup memverifikasi dokumen; status pindah sendiri.
+- `backend/tests/participants.test.js`: dua tes disesuaikan (status pindah pada verifikasi dokumen terakhir, endpoint lama 404, `kekuranganData` berisi syarat yang kurang).
+- `frontend/src/api/participants.js`: `markDataComplete` dihapus.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: kartu "Lengkapi data peserta" beserta tombol Tandai data lengkap dihapus. Minta lengkapi data kini tampil di kartu Data diri dan rekening untuk Menunggu Data juga. `InlineAlert` info menyebut syarat yang masih kurang. Toast verifikasi menyebut perpindahan ke Data Lengkap. Teks peserta di bawah 18 tahun menyebut tombol Minta lengkapi data, bukan nama tombol lama.
+- `docs/api.md`, `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md`: disesuaikan dengan alur otomatis.
+
+**Verifikasi:** `npx vitest run tests/participants.test.js tests/students.test.js tests/orientations.test.js` (backend): 52 lulus, 0 gagal. `npx vitest run src/views/peserta` (frontend): 23 lulus, 0 gagal. ESLint backend dan frontend untuk file yang diubah: bersih. Tampilan modal belum dicek di browser.
+
+**Catatan:** peserta yang saat ini sudah memenuhi syarat tetapi masih Menunggu Data tidak pindah sendiri sampai ada salah satu pemicu di atas (mis. HRD memverifikasi ulang satu dokumen atau mengubah data diri).
+
+---
+
 ## 2026-11-19: Halaman publik memakai nama lengkap perusahaan
 
 **Ruang lingkup:** backend, frontend, docs

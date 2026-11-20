@@ -109,10 +109,11 @@ describe('form data diri lewat tautan', () => {
     const row = await prisma.participant.findUnique({ where: { id: ctx.participant.id }, include: { documents: true } });
     expect(row.noRekening.startsWith('v1:')).toBe(true);
     expect(row.noRekening).not.toContain('123456789012');
-    expect(row).toMatchObject({ isMinor: true, tempatLahir: 'Bekasi', bankName: 'Bank Rakyat Indonesia (BRI)', status: 'menunggu_data' });
+    expect(row).toMatchObject({ isMinor: true, tempatLahir: 'Bekasi', bankName: 'Bank Rakyat Indonesia (BRI)', status: 'data_lengkap' });
     expect(row.emailVerifiedAt).toBeInstanceOf(Date);
     expect(row.persetujuanWaliAt).toBeInstanceOf(Date);
-    expect(row.documents.map((x) => [x.type, x.status]).sort()).toEqual([['kartu_pelajar', 'diunggah'], ['kk', 'diunggah'], ['surat_pernyataan', 'diunggah']]);
+    // Dokumen dari form langsung terverifikasi sejak 2026-11-20, tanpa persetujuan HRD.
+    expect(row.documents.map((x) => [x.type, x.status]).sort()).toEqual([['kartu_pelajar', 'terverifikasi'], ['kk', 'terverifikasi'], ['surat_pernyataan', 'terverifikasi']]);
     expect(row).toMatchObject({ namaOrangTua: 'Siti Aminah', pekerjaanOrangTua: 'Wiraswasta', butuhUangSaku: true, alasanUangSaku: null });
     expect((await api().get(`/api/v1/public/participant-form/${token}`)).status).toBe(404);
     expect((await submit(token, validFields())).status).toBe(404);
@@ -188,19 +189,18 @@ describe('Master Data dan verifikasi HRD', () => {
     }
   });
 
-  it('Data Lengkap hanya setelah dokumen wajib terverifikasi', async () => {
+  it('Data Lengkap otomatis saat form data diri dikirim lengkap', async () => {
     const ctx = await setup();
     await filled(ctx);
     const id = ctx.participant.id;
-    const early = await api().post(`/api/v1/participants/${id}/data-complete`).set(auth(ctx.hrd.token));
-    expect(early.status).toBe(409);
-    expect(early.body.message).toMatch(/Kartu pelajar atau KTM belum diverifikasi/);
+    // Tombol Tandai data lengkap dan persetujuan dokumen oleh HRD dihapus 2026-11-20; endpoint lamanya tidak ada lagi.
+    expect((await api().post(`/api/v1/participants/${id}/data-complete`).set(auth(ctx.hrd.token))).status).toBe(404);
     expect((await api().post(`/api/v1/participants/${id}/documents/kk/verify`).set(auth(ctx.hrd.token)).send({ status: 'ditolak' })).status).toBe(400);
-    for (const type of ['kartu_pelajar', 'kk', 'surat_pernyataan']) {
-      expect((await api().post(`/api/v1/participants/${id}/documents/${type}/verify`).set(auth(ctx.hrd.token)).send({ status: 'terverifikasi' })).status).toBe(200);
-    }
-    const done = await api().post(`/api/v1/participants/${id}/data-complete`).set(auth(ctx.hrd.token));
+    const done = await api().get(`/api/v1/participants/${id}`).set(auth(ctx.hrd.token));
     expect(done.body.data.status).toBe('data_lengkap');
+    expect(done.body.data.documents.every((d) => d.status === 'terverifikasi')).toBe(true);
+    expect(done.body.data.kekuranganData).toBeUndefined();
+    expect(await prisma.auditLog.count({ where: { entity: 'participants', entityId: id, action: 'status', reason: { contains: 'otomatis' } } })).toBe(1);
     // Tanpa pesan ke peserta (2026-11-19); langkah berikutnya, undangan pembekalan, tetap dikirim.
     expect(await prisma.notificationOutbox.count({ where: { subject: { startsWith: 'Data peserta PKL' } } })).toBe(0);
     // Sejak 2026-11-13 data diri tetap bisa diminta setelah Data Lengkap (mode pembaruan); statusnya tidak berubah.
@@ -214,7 +214,10 @@ describe('Master Data dan verifikasi HRD', () => {
     const ctx = await setup();
     await filled(ctx);
     const id = ctx.participant.id;
-    await api().post(`/api/v1/participants/${id}/documents/kk/verify`).set(auth(ctx.hrd.token)).send({ status: 'ditolak', note: 'Foto KK buram.' });
+    // Dokumen dari form sudah terverifikasi; HRD tetap bisa menolaknya, dan status Data Lengkap tidak mundur.
+    const rejected = await api().post(`/api/v1/participants/${id}/documents/kk/verify`).set(auth(ctx.hrd.token)).send({ status: 'ditolak', note: 'Foto KK buram.' });
+    expect(rejected.body.data).toMatchObject({ status: 'data_lengkap' });
+    expect(rejected.body.data.documents.find((x) => x.type === 'kk')).toMatchObject({ status: 'ditolak', note: 'Foto KK buram.' });
     expect((await api().post(`/api/v1/participants/${id}/data-link`).set(auth(ctx.hrd.token))).status).toBe(200);
     const row = await prisma.notificationOutbox.findFirst({ where: { subject: { startsWith: 'Lengkapi data diri' } }, orderBy: { id: 'desc' } });
     const token = row.body.match(/\/data-diri\/([\w-]+)/)[1];
@@ -225,7 +228,7 @@ describe('Master Data dan verifikasi HRD', () => {
     expect(noReupload.body.error.details).toEqual([{ field: 'dokumen.kk', message: 'Kartu Keluarga ditolak HRD. Unggah ulang dokumen yang benar.' }]);
     expect((await submit(token, validFields({ noRekening: '' }), { kk: png })).status).toBe(200);
     const docs = await prisma.participantDocument.findMany({ where: { participantId: id }, orderBy: { type: 'asc' } });
-    expect(docs.map((x) => x.status)).toEqual(['diunggah', 'diunggah', 'diunggah']);
+    expect(docs.map((x) => x.status)).toEqual(['terverifikasi', 'terverifikasi', 'terverifikasi']);
     const kept = await api().get(`/api/v1/participants/${id}`).set(auth(ctx.hrd.token));
     expect(kept.body.data.noRekening).toBe('123456789012');
   });
@@ -364,11 +367,12 @@ describe('surat pernyataan PKL', () => {
     const ctx = await setup();
     const id = ctx.participant.id;
     await submit(await newLink(ctx.participant), validFields(), { kartu_pelajar: png, kk: png });
-    for (const type of ['kartu_pelajar', 'kk']) await api().post(`/api/v1/participants/${id}/documents/${type}/verify`).set(auth(ctx.hrd.token)).send({ status: 'terverifikasi' });
-    const blocked = await api().post(`/api/v1/participants/${id}/data-complete`).set(auth(ctx.hrd.token));
-    expect(blocked.body.message).toMatch(/Surat pernyataan bermaterai belum diunggah/);
+    const verify = (type) => api().post(`/api/v1/participants/${id}/documents/${type}/verify`).set(auth(ctx.hrd.token)).send({ status: 'terverifikasi' });
+    const blocked = await verify('kartu_pelajar');
+    expect(blocked.body.data.status).toBe('menunggu_data');
+    expect(blocked.body.data.kekuranganData).toContain('Surat pernyataan bermaterai belum diunggah');
     await prisma.participant.update({ where: { id }, data: { suratPernyataan: true } });
-    expect((await api().post(`/api/v1/participants/${id}/data-complete`).set(auth(ctx.hrd.token))).body.data.status).toBe('data_lengkap');
+    expect((await verify('kk')).body.data.status).toBe('data_lengkap');
   });
 });
 

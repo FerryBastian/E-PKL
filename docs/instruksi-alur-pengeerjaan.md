@@ -337,7 +337,7 @@ Tabel A di dokumen workflow memakai "Menunggu Review". Itu disamakan dengan **Di
 
 ### 6.3 Peserta (`participants.status`)
 
-`menunggu_data` -> `data_lengkap` (setelah HRD memverifikasi data dan dokumen) -> `siap_mulai` (pembekalan hadir dan DBIS aktif) -> `aktif` (otomatis pada `tanggal_masuk`) -> `selesai` (otomatis setelah `tanggal_selesai`). Job harian menjalankan dua perubahan otomatis tersebut.
+`menunggu_data` -> `data_lengkap` (setelah HRD memverifikasi data dan dokumen; sejak 2026-11-20 otomatis oleh sistem begitu data diri terisi dan semua dokumen wajib terverifikasi, tanpa tombol Tandai data lengkap; dokumen yang diunggah peserta lewat form data diri langsung terverifikasi tanpa persetujuan HRD, sehingga form yang dikirim lengkap langsung menjadikan peserta Data Lengkap) -> `siap_mulai` (pembekalan hadir dan DBIS aktif) -> `aktif` (otomatis pada `tanggal_masuk`) -> `selesai` (otomatis setelah `tanggal_selesai`). Job harian menjalankan dua perubahan otomatis tersebut.
 
 HRD mengakhiri PKL sebelum waktunya dengan status `mengundurkan_diri` (tanpa surat) atau `dikembalikan` beserta jenisnya: ditarik instansi (surat pengembalian), pelanggaran (surat pengembalian yang menyebut pelanggarannya), atau dikeluarkan (surat pemberhentian). Status peserta untuk ketiga jenis tetap `dikembalikan`.
 

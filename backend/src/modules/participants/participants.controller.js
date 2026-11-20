@@ -54,7 +54,6 @@ export const verifyDocument = async (req, res) => success(
   res, await service.verifyDocument(req.params.id, req.params.type, req.body, req.user),
   req.body.status === 'terverifikasi' ? 'Dokumen diverifikasi.' : 'Dokumen ditolak.',
 );
-export const markDataComplete = async (req, res) => success(res, await service.markDataComplete(req.params.id, req.user), 'Status peserta menjadi Data Lengkap.');
 export const requestDataLink = async (req, res) => {
   const sent = await service.requestDataLink(req.params.id, req.user);
   const to = [sent.whatsapp && 'WhatsApp', sent.email && 'email'].filter(Boolean).join(' dan ');

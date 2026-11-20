@@ -11,4 +11,4 @@ Dokumen wajib: {{dokumenWajib}}.
 
 Tautan ini berlaku {{ttlDays}} hari dan hanya bisa dipakai untuk satu kali pengiriman. Rekening harus rekening bank atas nama Anda sendiri atau orang tua; e-wallet tidak diterima.
 
-Jika ada dokumen yang ditolak saat diverifikasi, HRD akan mengirim tautan baru.
+Jika ada dokumen yang tidak sesuai, HRD akan mengirim tautan baru.

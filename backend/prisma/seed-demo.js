@@ -263,7 +263,6 @@ async function fillForm(participant, profile, documents = ['kartu_pelajar', 'kk'
 
 async function completeData(participant, hrd, documents = ['kartu_pelajar', 'kk']) {
   for (const type of withStatement(documents)) await participants.verifyDocument(participant.id, type, { status: 'terverifikasi' }, hrd);
-  await participants.markDataComplete(participant.id, hrd);
 }
 
 // Sesi dibuat bertanggal hari ini karena undangan hanya untuk sesi yang belum lewat, lalu digeser ke tanggalnya.

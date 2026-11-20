@@ -82,7 +82,7 @@ async function run(key, fn, success) {
   try {
     const result = await fn();
     if (result) await refresh(result);
-    toast.success(success);
+    toast.success(typeof success === 'function' ? success(result) : success);
   } catch (error) {
     actionError.value = error.message;
   } finally {
@@ -90,8 +90,15 @@ async function run(key, fn, success) {
   }
 }
 const files = useFilePreviewStore();
-const verify = (type) => run(`verify-${type}`, () => participantsApi.verifyDocument(id.value, type, { status: 'terverifikasi' }), `${documentLabels[type]} diverifikasi.`);
-const complete = () => run('complete', () => participantsApi.markDataComplete(id.value), 'Status peserta menjadi Data Lengkap.');
+// Verifikasi terakhir yang melengkapi syarat memindahkan peserta ke Data Lengkap otomatis (2026-11-20); toast menyebutnya.
+const verify = (type) => {
+  const before = p.value.status;
+  return run(`verify-${type}`, () => participantsApi.verifyDocument(id.value, type, { status: 'terverifikasi' }), (updated) => (
+    before === 'menunggu_data' && updated.status === 'data_lengkap'
+      ? `${documentLabels[type]} diverifikasi. Status peserta menjadi Data Lengkap.`
+      : `${documentLabels[type]} diverifikasi.`
+  ));
+};
 const toggleDbis = () => run('dbis', () => setDbisActivation(id.value, p.value.dbisStatus === 'aktif' ? 'belum' : 'aktif'), 'Status akun DBIS disimpan.');
 // Minta lengkapi data (2026-11-13): tautan form data diri dikirim ke WhatsApp dan/atau email peserta, dan HRD bisa
 // menyalinnya, terutama untuk peserta impor tanpa kontak. Hasilnya ditampilkan di dialog, bukan toast.
@@ -448,8 +455,15 @@ async function saveEnd() {
           Peserta berusia di bawah 18 tahun. Persetujuan orang tua atau wali dinyatakan di form data diri pada {{ formatDateTime(p.persetujuanWaliAt) }}.
         </template>
         <template v-else>
-          Peserta berusia di bawah 18 tahun dan belum menyatakan persetujuan orang tua atau wali. Gunakan Kirim tautan data diri baru agar peserta mengisinya.
+          Peserta berusia di bawah 18 tahun dan belum menyatakan persetujuan orang tua atau wali. Gunakan Minta lengkapi data agar peserta mengisinya.
         </template>
+      </InlineAlert>
+      <!-- Pengganti tombol Tandai data lengkap (2026-11-20): status pindah sendiri begitu daftar ini kosong. -->
+      <InlineAlert
+        v-if="p.status === 'menunggu_data' && p.kekuranganData?.length"
+        tone="info"
+      >
+        Peserta otomatis berstatus Data Lengkap setelah semua syarat terpenuhi. Yang masih kurang: {{ p.kekuranganData.join(', ') }}.
       </InlineAlert>
       <InlineAlert
         v-if="actionError"
@@ -463,33 +477,6 @@ async function saveEnd() {
            menggulir. Setiap kartu kiri adalah container sendiri supaya tata letak di dalamnya mengikuti lebar kartunya. -->
       <div class="@container grid items-start gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @7xl/detail:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
         <div class="contents xl:@container xl:flex xl:min-w-0 xl:flex-col xl:gap-6 @7xl/detail:block @7xl/detail:columns-2 @7xl/detail:gap-6 @7xl/detail:[&>section]:mb-6 @7xl/detail:[&>section]:break-inside-avoid">
-          <!-- Tindakan tahap Menunggu Data; alur tahapnya sendiri ada di kepala detail. -->
-          <section
-            v-if="p.status === 'menunggu_data'"
-            class="@container flex flex-col gap-3 rounded-lg border border-garis bg-permukaan p-4 md:p-6"
-          >
-            <h3 class="text-lg font-semibold">
-              Lengkapi data peserta
-            </h3>
-            <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-              <BaseButton
-                :loading="busy === 'complete'"
-                loading-text="Memeriksa…"
-                @click="complete"
-              >
-                Tandai data lengkap
-              </BaseButton>
-              <BaseButton
-                variant="secondary"
-                :loading="busy === 'link'"
-                loading-text="Mengirim…"
-                @click="requestLink"
-              >
-                Minta lengkapi data
-              </BaseButton>
-            </div>
-          </section>
-
           <section
             ref="dataSection"
             class="@container max-xl:order-2 scroll-mt-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6 @7xl/detail:p-5"
@@ -499,9 +486,8 @@ async function saveEnd() {
                 Data diri dan rekening
               </h3>
               <div class="flex flex-wrap gap-2">
-                <!-- Peserta Menunggu Data punya tombol yang sama di kartu Lengkapi data peserta. -->
                 <BaseButton
-                  v-if="ongoing && p.status !== 'menunggu_data'"
+                  v-if="ongoing"
                   variant="text"
                   compact
                   :loading="busy === 'link'"
@@ -735,8 +721,10 @@ async function saveEnd() {
                     class="text-sm text-teks-lembut"
                   >Catatan: {{ doc.note }}</span>
                 </div>
+                <!-- Dokumen dari form langsung terverifikasi (2026-11-20), jadi Tolak tetap ada untuknya selama PKL berjalan.
+                     Verifikasi tinggal untuk dokumen lama yang masih berstatus diunggah. -->
                 <div
-                  v-if="p.status === 'menunggu_data' && doc.status !== 'terverifikasi'"
+                  v-if="ongoing && doc.status !== 'ditolak'"
                   class="flex flex-col gap-2 sm:flex-row"
                 >
                   <BaseButton
@@ -750,7 +738,6 @@ async function saveEnd() {
                     Verifikasi
                   </BaseButton>
                   <BaseButton
-                    v-if="doc.status === 'diunggah'"
                     variant="danger-soft"
                     compact
                     @click="openReject(doc.type)"

@@ -24,8 +24,9 @@ import * as repository from './participants.repository.js';
 import { renderStatementPdf } from './statement.pdf.js';
 
 // State machine instruksi 6.3. Nilai adalah pihak yang menjalankan; status lanjutan (A8) disiapkan untuk HRD.
+// Data Lengkap dijalankan sistem sejak 2026-11-20 (tombol Tandai data lengkap dihapus), lihat completeIfReady.
 export const TRANSITIONS = {
-  menunggu_data: { data_lengkap: 'hrd', mengundurkan_diri: 'hrd', dikembalikan: 'hrd' },
+  menunggu_data: { data_lengkap: 'sistem', mengundurkan_diri: 'hrd', dikembalikan: 'hrd' },
   data_lengkap: { siap_mulai: 'sistem', mengundurkan_diri: 'hrd', dikembalikan: 'hrd' },
   siap_mulai: { aktif: 'sistem', mengundurkan_diri: 'hrd', dikembalikan: 'hrd' },
   aktif: { selesai: 'sistem', mengundurkan_diri: 'hrd', dikembalikan: 'hrd' },
@@ -229,7 +230,13 @@ export async function exportRows(query, user) {
   return { rows, filters, range };
 }
 
-export const get = async (id, user) => present(await getScoped(id, user), user);
+// Peserta Menunggu Data membawa `kekuranganData` untuk staf: syarat yang belum terpenuhi sebelum otomatis Data Lengkap.
+export async function get(id, user) {
+  const participant = await getScoped(id, user);
+  const shown = present(participant, user);
+  if (isStaff(user) && participant.status === 'menunggu_data') shown.kekuranganData = await missingForComplete(participant);
+  return shown;
+}
 
 // Perubahan oleh HRD. Tanggal PKL dan penempatan wajib disertai alasan dan tercatat di audit log (instruksi 3 butir 8).
 export async function update(id, body, user) {
@@ -264,6 +271,7 @@ export async function update(id, body, user) {
     await audit.log(tx, {
       entity: 'participants', entityId: id, action: touchesWork ? 'update_penempatan' : 'update', oldValue: pick(current, keys), newValue: pick(next, keys), reason: alasan || null, userId: user.id,
     });
+    await completeIfReady(tx, id, user.id);
   });
   return get(id, user);
 }
@@ -276,6 +284,7 @@ export async function verifyDocument(id, type, { status, note }, user) {
   await prisma.$transaction(async (tx) => {
     await repository.updateDocument(document.id, { status, note: note || null, verifiedBy: user.id, verifiedAt: new Date() }, tx);
     await audit.log(tx, { entity: 'participant_documents', entityId: document.id, action: status, newValue: { participantId: id, type }, reason: note || null, userId: user.id });
+    if (status === 'terverifikasi') await completeIfReady(tx, id, user.id);
   });
   return get(id, user);
 }
@@ -309,21 +318,20 @@ export async function missingForComplete(participant) {
   return missing;
 }
 
-export async function markDataComplete(id, user) {
-  await prisma.$transaction(async (tx) => {
-    const participant = await getScoped(id, user, tx);
-    if (TRANSITIONS[participant.status]?.data_lengkap !== 'hrd') {
-      throw new AppError('Hanya peserta berstatus Menunggu Data yang bisa ditandai Data Lengkap.', 409, 'INVALID_TRANSITION');
-    }
-    const missing = await missingForComplete(participant);
-    if (missing.length) throw new AppError(`Data belum lengkap: ${missing.join(', ')}.`, 409, 'DATA_INCOMPLETE');
-    const { count } = await repository.updateStatusIf(id, 'menunggu_data', { status: 'data_lengkap' }, tx);
-    if (!count) throw new AppError('Status peserta baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
-    // Tanpa pesan ke peserta (2026-11-19): tidak ada yang perlu ia lakukan, dan langkah berikutnya (undangan pembekalan)
-    // tetap dikirim.
-    await audit.log(tx, { entity: 'participants', entityId: id, action: 'status', oldValue: { status: 'menunggu_data' }, newValue: { status: 'data_lengkap' }, userId: user.id });
+// Menunggu Data -> Data Lengkap otomatis (2026-11-20, menggantikan tombol Tandai data lengkap): dijalankan setiap kali
+// data diri dikirim lewat tautan (dokumennya langsung terverifikasi), dokumen diverifikasi atau diunggah HRD, dan data diri
+// diubah HRD. Syaratnya tetap
+// missingForComplete. Tanpa pesan ke peserta (2026-11-19); undangan pembekalan tetap menjadi langkah berikutnya.
+export async function completeIfReady(tx, participantId, userId = null) {
+  const participant = await repository.findById(participantId, tx);
+  if (participant?.status !== 'menunggu_data' || (await missingForComplete(participant)).length) return false;
+  const { count } = await repository.updateStatusIf(participantId, 'menunggu_data', { status: 'data_lengkap' }, tx);
+  if (!count) return false;
+  await audit.log(tx, {
+    entity: 'participants', entityId: participantId, action: 'status', oldValue: { status: 'menunggu_data' }, newValue: { status: 'data_lengkap' },
+    reason: 'Data diri dan dokumen wajib lengkap (otomatis).', userId,
   });
-  return get(id, user);
+  return true;
 }
 
 // "A, B, dan C" untuk daftar dokumen di pesan.
@@ -523,7 +531,14 @@ export async function submitForm(rawToken, body, uploads = {}, bodyErrors = []) 
     if (body.nik) data.nik = encrypt(body.nik);
     if (body.nisnNim) data.nisnNim = body.nisnNim;
     await repository.update(participant.id, data, tx);
-    for (const [type, file] of Object.entries(savedFiles)) await repository.upsertDocument(participant.id, type, file.id, tx);
+    // Dokumen dari form data diri langsung terverifikasi (2026-11-20, permintaan pengguna): tanpa persetujuan HRD, sehingga
+    // peserta pindah ke Data Lengkap saat form dikirim. Tombol Verifikasi dan Tolak di detail peserta tinggal untuk dokumen
+    // lama yang masih berstatus diunggah.
+    for (const [type, file] of Object.entries(savedFiles)) {
+      const document = await repository.upsertDocument(participant.id, type, file.id, tx);
+      await repository.updateDocument(document.id, { status: 'terverifikasi', verifiedBy: null, verifiedAt: new Date(), note: null }, tx);
+    }
+    await completeIfReady(tx, participant.id);
     await audit.log(tx, {
       entity: 'participants', entityId: participant.id, action: 'data_diri',
       newValue: {
@@ -654,6 +669,7 @@ export async function uploadDocument(id, type, upload, user) {
     const document = await repository.upsertDocument(id, type, file.id, tx);
     await repository.updateDocument(document.id, { status: 'terverifikasi', verifiedBy: user.id, verifiedAt: new Date(), note: null }, tx);
     await audit.log(tx, { entity: 'participant_documents', entityId: document.id, action: 'unggah_hrd', newValue: { participantId: id, type }, userId: user.id });
+    await completeIfReady(tx, id, user.id);
   });
   return get(id, user);
 }

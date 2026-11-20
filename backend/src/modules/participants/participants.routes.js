@@ -23,7 +23,6 @@ participantsRouter.patch('/:id', staff, validate({ ...byId, body: schema.updateP
 participantsRouter.post('/:id/documents/:type/verify', staff, validate({ params: schema.documentParams, body: schema.verifyDocumentBody }), asyncHandler(controller.verifyDocument));
 participantsRouter.post('/:id/documents/:type', staff, singleFile(), validate({ params: schema.documentParams }), asyncHandler(controller.uploadDocument));
 participantsRouter.get('/:id/surat-pernyataan', staff, validate(byId), asyncHandler(controller.statementForStaff));
-participantsRouter.post('/:id/data-complete', staff, validate(byId), asyncHandler(controller.markDataComplete));
 participantsRouter.patch('/:id/dbis-activation', staff, validate({ ...byId, body: schema.dbisActivationBody }), asyncHandler(controller.setDbisActivation));
 participantsRouter.post('/:id/end', staff, validate({ ...byId, body: schema.endBody }), asyncHandler(controller.endParticipation));
 participantsRouter.post('/:id/data-link', staff, validate(byId), asyncHandler(controller.requestDataLink));
