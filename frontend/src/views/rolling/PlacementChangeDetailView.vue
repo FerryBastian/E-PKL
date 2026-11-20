@@ -108,8 +108,15 @@ async function confirmReject() {
       <div class="flex flex-col gap-1">
         <div class="flex flex-wrap items-center gap-3">
           <StatusChip :value="c.status" />
-          <span class="text-sm font-medium text-teks">{{ JENIS[c.jenis] }}</span>
+          <span class="text-sm font-medium text-teks">{{ JENIS[c.jenis] }}{{ c.koreksi ? ' koreksi' : '' }}</span>
         </div>
+        <!-- Rolling koreksi (2026-11-20): dicatat HRD setelah peserta ternyata sudah pindah, tanpa persetujuan berjenjang. -->
+        <p
+          v-if="c.koreksi"
+          class="text-sm text-teks-lembut"
+        >
+          Dicatat HRD setelah peserta ternyata sudah pindah. Tanggal mulai adalah tanggal pindah sebenarnya, dan penempatan langsung diubah tanpa persetujuan berjenjang.
+        </p>
         <h2 class="text-2xl font-semibold">
           {{ c.participant.nama }}
         </h2>

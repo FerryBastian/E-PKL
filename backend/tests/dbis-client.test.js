@@ -17,7 +17,7 @@ describe('klien absensi DBIS', () => {
     const stub = vi.fn(() => reply({
       data: {
         attendance: [
-          { tanggal: '2026-11-04', status: 'terlambat', jamMasuk: '08:20:00', jamPulang: '16:05', worktimeMenit: 420, lostTimeMenit: 20 },
+          { tanggal: '2026-11-04', status: 'terlambat', jamMasuk: '08:20:00', jamPulang: '16:05', worktimeMenit: 420, lostTimeMenit: 20, lokasi: { id: 77, nama: ' Workshop Bener ' } },
           { tanggal: '2026-11-02', status: 'hadir', jamMasuk: '07:50', jamPulang: '16:01' },
           { tanggal: '2026-10-30', status: 'hadir', jamMasuk: '07:50', jamPulang: '16:01' },
           { tanggal: '2026-11-03', status: 'sakit' },
@@ -33,9 +33,10 @@ describe('klien absensi DBIS', () => {
     expect(url.toString()).toBe('https://dbis.test/api/pkl/attendance?kodePeserta=PKL-2026-0001&from=2026-11-02&to=2026-11-07');
     expect(options.headers['X-API-Key']).toBe('kunci-uji');
     expect(activity.attendance).toEqual([
-      { tanggal: '2026-11-02', status: 'hadir', jamMasuk: '07:50', jamPulang: '16:01', worktimeMenit: 420, lostTimeMenit: 0 },
-      { tanggal: '2026-11-03', status: 'sakit', jamMasuk: null, jamPulang: null, worktimeMenit: 420, lostTimeMenit: 0 },
-      { tanggal: '2026-11-04', status: 'terlambat', jamMasuk: '08:20', jamPulang: '16:05', worktimeMenit: 420, lostTimeMenit: 20 },
+      // Lokasi absen opsional (2026-11-20): dirapikan menjadi { id teks, nama }, atau null bila tidak dikirim.
+      { tanggal: '2026-11-02', status: 'hadir', jamMasuk: '07:50', jamPulang: '16:01', worktimeMenit: 420, lostTimeMenit: 0, lokasi: null },
+      { tanggal: '2026-11-03', status: 'sakit', jamMasuk: null, jamPulang: null, worktimeMenit: 420, lostTimeMenit: 0, lokasi: null },
+      { tanggal: '2026-11-04', status: 'terlambat', jamMasuk: '08:20', jamPulang: '16:05', worktimeMenit: 420, lostTimeMenit: 20, lokasi: { id: '77', nama: 'Workshop Bener' } },
     ]);
     expect(activity.leaves).toEqual([{ id: '7', jenis: 'sakit', mulai: '2026-11-03', selesai: '2026-11-03', alasan: 'Demam', status: 'disetujui' }]);
     expect(activity.scores).toEqual({ evaluations: [] });

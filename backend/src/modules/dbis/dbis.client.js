@@ -56,9 +56,14 @@ function attendanceRow(row, index) {
   for (const key of ['worktimeMenit', 'lostTimeMenit']) {
     if (row[key] != null && !(Number.isInteger(row[key]) && row[key] >= 0)) throw bad(`${at}.${key} harus bilangan bulat menit, 0 atau lebih.`);
   }
+  // Lokasi absen opsional: { id?, nama }. [ASUMSI] bentuknya menunggu dokumentasi API DBIS.
+  if (row.lokasi != null && (typeof row.lokasi !== 'object' || typeof row.lokasi.nama !== 'string' || !row.lokasi.nama.trim())) {
+    throw bad(`${at}.lokasi harus { id, nama } atau null.`);
+  }
   return {
     tanggal: row.tanggal,
     status: row.status,
+    lokasi: row.lokasi ? { id: row.lokasi.id == null ? null : String(row.lokasi.id), nama: row.lokasi.nama.trim() } : null,
     jamMasuk: row.jamMasuk?.slice(0, 5) ?? null,
     jamPulang: row.jamPulang?.slice(0, 5) ?? null,
     worktimeMenit: row.worktimeMenit ?? scheduleOf(row.tanggal)?.worktimeMenit ?? 0,

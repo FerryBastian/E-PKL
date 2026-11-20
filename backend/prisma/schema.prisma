@@ -418,6 +418,7 @@ model User {
   scheduledNurturings              Nurturing[]             @relation("NurturingScheduler")
   completedNurturings              Nurturing[]             @relation("NurturingCompleter")
   requestedPlacementChanges        PlacementChange[]       @relation("PlacementChangeRequester")
+  resolvedPlacementAnomalies       PlacementAnomaly[]      @relation("PlacementAnomalyResolver")
   divisionApprovedPlacementChanges PlacementChange[]       @relation("PlacementChangeDivisionApprover")
   hrdApprovedPlacementChanges      PlacementChange[]       @relation("PlacementChangeHrdApprover")
   files                            File[]
@@ -1090,19 +1091,20 @@ model Participant {
   createdBy            Int?              @map("created_by")
   deletedAt            DateTime?         @map("deleted_at") @db.Timestamptz(6)
 
-  applicant        ApplicationStudent?    @relation(fields: [applicationStudentId], references: [id], onDelete: Restrict)
-  request          PlacementRequest?      @relation(fields: [requestId], references: [id], onDelete: Restrict)
-  school           School                 @relation(fields: [schoolId], references: [id])
-  major            Major?                 @relation(fields: [majorId], references: [id], onDelete: Restrict)
-  division         Division               @relation(fields: [divisionId], references: [id])
-  workshop         Workshop?              @relation(fields: [workshopId], references: [id])
-  letters          Letter[]
-  documents        ParticipantDocument[]
-  orientations     OrientationAttendee[]
-  extensions       ExtensionRequest[]
-  evaluation       ParticipantEvaluation?
-  placementChanges PlacementChange[]
-  nurturings       Nurturing[]
+  applicant          ApplicationStudent?    @relation(fields: [applicationStudentId], references: [id], onDelete: Restrict)
+  request            PlacementRequest?      @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  school             School                 @relation(fields: [schoolId], references: [id])
+  major              Major?                 @relation(fields: [majorId], references: [id], onDelete: Restrict)
+  division           Division               @relation(fields: [divisionId], references: [id])
+  workshop           Workshop?              @relation(fields: [workshopId], references: [id])
+  letters            Letter[]
+  documents          ParticipantDocument[]
+  orientations       OrientationAttendee[]
+  extensions         ExtensionRequest[]
+  evaluation         ParticipantEvaluation?
+  placementChanges   PlacementChange[]
+  placementAnomalies PlacementAnomaly[]
+  nurturings         Nurturing[]
 
   // Perusahaan pemilik data (docs/multi-perusahaan.md).
   companyId Int     @map("company_id")
@@ -1385,6 +1387,9 @@ model PlacementChange {
   rejectReason       String?               @map("reject_reason")
   // Saat penempatan peserta benar-benar diubah (rolling).
   appliedAt          DateTime?             @map("applied_at") @db.Timestamptz(6)
+  // Rolling koreksi (2026-11-20): dicatat HRD setelah peserta ternyata sudah pindah, dengan tanggal mulai yang boleh mundur.
+  // Langsung disetujui dan diterapkan tanpa persetujuan berjenjang.
+  koreksi            Boolean               @default(false)
   createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1397,9 +1402,49 @@ model PlacementChange {
   divisionApprover User?       @relation("PlacementChangeDivisionApprover", fields: [divisionApprovedBy], references: [id])
   hrdApprover      User?       @relation("PlacementChangeHrdApprover", fields: [hrdApprovedBy], references: [id])
 
+  anomalies PlacementAnomaly[]
+
   @@index([status])
   @@index([participantId])
   @@map("placement_changes")
+}
+
+enum PlacementAnomalyStatus {
+  terbuka
+  ditindaklanjuti
+  diabaikan
+  selesai
+}
+
+// Peserta yang absen di lokasi lain dari penempatannya beberapa hari kerja berturut-turut (permintaan klien 2026-11-20):
+// kemungkinan sudah dirolling tetapi belum dicatat. Dideteksi job harian dari lokasi absen DBIS. HRD menindaklanjutinya
+// dengan rolling koreksi atau mengabaikannya dengan alasan; temuan selesai sendiri bila peserta kembali absen di
+// penempatannya. Satu temuan terbuka per peserta (indeks parsial di migration).
+model PlacementAnomaly {
+  id                Int                    @id @default(autoincrement())
+  participantId     Int                    @map("participant_id")
+  // Penempatan peserta saat terdeteksi, mis. "Assembly, Workshop Bener" (salinan teks).
+  penempatan        String
+  lokasiNama        String                 @map("lokasi_nama")
+  lokasiDbisId      String?                @map("lokasi_dbis_id")
+  sejak             DateTime               @db.Date
+  terakhir          DateTime               @db.Date
+  hari              Int
+  status            PlacementAnomalyStatus @default(terbuka)
+  alasan            String?
+  placementChangeId Int?                   @map("placement_change_id")
+  resolvedBy        Int?                   @map("resolved_by")
+  resolvedAt        DateTime?              @map("resolved_at") @db.Timestamptz(6)
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  participant     Participant      @relation(fields: [participantId], references: [id])
+  placementChange PlacementChange? @relation(fields: [placementChangeId], references: [id], onDelete: SetNull)
+  resolver        User?            @relation("PlacementAnomalyResolver", fields: [resolvedBy], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([participantId])
+  @@map("placement_anomalies")
 }
 
 model Nurturing {

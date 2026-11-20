@@ -110,6 +110,8 @@ export async function candidates({ jenis, search }, user) {
 
 export async function create(body, user) {
   const date = today();
+  const koreksi = body.koreksi === true;
+  if (koreksi && (!isStaff(user) || body.jenis !== 'rolling')) throw invalid([{ field: 'koreksi', message: 'Rolling koreksi hanya bisa dicatat HRD.' }]);
   return prisma.$transaction(async (tx) => {
     const p = await tx.participant.findFirst({ where: { id: body.participantId, deletedAt: null }, include: { division: true } });
     if (!p || !ELIGIBLE.includes(p.status)) throw invalid([{ field: 'participantId', message: 'Pilih peserta yang berstatus Aktif atau Siap Mulai.' }]);
@@ -139,7 +141,7 @@ export async function create(body, user) {
     }
     // Rolling tanpa workshop tujuan hanya bisa disetujui PIC tingkat divisi. Bila divisi itu hanya punya PIC workshop,
     // usulannya akan macet tanpa penyetuju (audit 2026-11-19), jadi workshop tujuan wajib dipilih.
-    if (body.jenis === 'rolling' && division && !toWorkshopId) {
+    if (body.jenis === 'rolling' && !koreksi && division && !toWorkshopId) {
       const divisionPic = await tx.user.count({ where: unitPicsWhere(toDivisionId, null) });
       if (!divisionPic) details.push({ field: 'toWorkshopId', message: `Pilih workshop tujuan. ${division.name} belum punya PIC tingkat divisi, jadi usulan perlu ditujukan ke PIC workshop.` });
     }
@@ -149,8 +151,14 @@ export async function create(body, user) {
     }
     const masuk = toDateString(p.tanggalMasuk);
     const selesai = toDateString(p.tanggalSelesai);
-    if (body.tanggalMulai < date) details.push({ field: 'tanggalMulai', message: 'Tanggal mulai tidak boleh sebelum hari ini.' });
+    // Rolling koreksi mencatat perpindahan yang sudah terjadi, jadi tanggalnya justru tidak boleh di masa depan.
+    if (koreksi && body.tanggalMulai > date) details.push({ field: 'tanggalMulai', message: 'Rolling koreksi untuk perpindahan yang sudah terjadi: tanggal mulai paling lambat hari ini.' });
+    else if (!koreksi && body.tanggalMulai < date) details.push({ field: 'tanggalMulai', message: 'Tanggal mulai tidak boleh sebelum hari ini.' });
     else if (body.tanggalMulai < masuk || body.tanggalMulai > selesai) details.push({ field: 'tanggalMulai', message: 'Tanggal mulai harus di dalam periode PKL peserta.' });
+    // Riwayat penempatan harus urut: koreksi tidak boleh mendahului rolling yang sudah berlaku sesudah tanggal itu.
+    if (koreksi && !details.length && await tx.placementChange.count({
+      where: { participantId: p.id, jenis: 'rolling', appliedAt: { not: null }, tanggalMulai: { gte: fromDateString(body.tanggalMulai) } },
+    })) details.push({ field: 'tanggalMulai', message: 'Sudah ada rolling yang berlaku pada atau setelah tanggal ini. Pilih tanggal sesudahnya.' });
     if (body.jenis === 'perbantuan') {
       if (!body.tanggalSelesai) details.push({ field: 'tanggalSelesai', message: 'Isi tanggal akhir perbantuan.' });
       else if (body.tanggalSelesai < body.tanggalMulai || body.tanggalSelesai > selesai) details.push({ field: 'tanggalSelesai', message: 'Tanggal akhir harus setelah tanggal mulai dan tidak melewati akhir PKL.' });
@@ -159,14 +167,29 @@ export async function create(body, user) {
     if (await tx.placementChange.count({ where: { participantId: p.id, status: { in: ['diajukan', 'disetujui_divisi'] } } })) {
       throw new AppError('Peserta ini masih punya usulan rolling/perbantuan yang belum selesai diproses.', 409, 'INVALID_STATE');
     }
+    const now = new Date();
     const created = await tx.placementChange.create({
       data: {
         participantId: p.id, jenis: body.jenis, fromDivisionId: p.divisionId, fromWorkshopId: p.workshopId, toDivisionId, toWorkshopId,
         alasan: body.alasan, tanggalMulai: fromDateString(body.tanggalMulai), tanggalSelesai: body.jenis === 'perbantuan' ? fromDateString(body.tanggalSelesai) : null, requestedBy: user.id,
+        // Rolling koreksi langsung disetujui HRD di kedua langkah dan diterapkan saat itu juga.
+        ...(koreksi ? { koreksi: true, status: 'disetujui', divisionApprovedBy: user.id, divisionApprovedAt: now, hrdApprovedBy: user.id, hrdApprovedAt: now } : {}),
       },
       include,
     });
     const change = toChange(created);
+    if (koreksi) {
+      await applyRolling(tx, change.id);
+      await audit.log(tx, { entity: 'placement_changes', entityId: change.id, action: 'koreksi', newValue: { participantId: p.id, toDivisionId, toWorkshopId, tanggalMulai: change.tanggalMulai }, reason: body.alasan, userId: user.id });
+      // Temuan penempatan terbuka milik peserta ini selesai ditindaklanjuti dengan rolling koreksi.
+      await tx.placementAnomaly.updateMany({
+        where: { participantId: p.id, status: 'terbuka', ...(body.anomaliId ? { id: body.anomaliId } : {}) },
+        data: { status: 'ditindaklanjuti', placementChangeId: change.id, resolvedBy: user.id, resolvedAt: now },
+      });
+      const terkait = [...await pics(change.fromDivisionId, change.fromWorkshopId, tx), ...await pics(change.toDivisionId, change.toWorkshopId, tx)];
+      await notify(tx, change, terkait, `Rolling koreksi ${change.participant.nama} dicatat HRD`, `Penempatan peserta dikoreksi mulai ${shortDate(change.tanggalMulai)}. Alasan: ${body.alasan}`, user);
+      return toChange(await tx.placementChange.findUnique({ where: { id: change.id }, include }));
+    }
     await audit.log(tx, { entity: 'placement_changes', entityId: change.id, action: 'create', newValue: { jenis: change.jenis, participantId: p.id, toDivisionId, tanggalMulai: change.tanggalMulai }, userId: user.id });
     await notify(tx, change, await pics(change.divisiTertujuId, change.workshopTertujuId, tx), `${subject(change)} menunggu persetujuan Anda`, `Diajukan oleh ${user.name}.`, user);
     return change;
@@ -246,7 +269,7 @@ async function applyRolling(tx, id) {
   await tx.placementChange.update({ where: { id }, data: { appliedAt: new Date() } });
   await audit.log(tx, {
     entity: 'participants', entityId: change.participantId, action: 'update_penempatan', oldValue: before, newValue: after,
-    reason: `Rolling disetujui HRD (usulan #${id}): ${change.alasan}`,
+    reason: `${change.koreksi ? 'Rolling koreksi dicatat HRD' : 'Rolling disetujui HRD'} (usulan #${id}): ${change.alasan}`,
   });
   return true;
 }

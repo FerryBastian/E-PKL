@@ -18,6 +18,7 @@ const VIA = {
   nurturing: (id) => ({ participant: { companyId: id } }),
   extensionRequest: (id) => ({ participant: { companyId: id } }),
   placementChange: (id) => ({ participant: { companyId: id } }),
+  placementAnomaly: (id) => ({ participant: { companyId: id } }),
   orientationAttendee: (id) => ({ session: { companyId: id } }),
   letterDelivery: (id) => ({ letter: { companyId: id } }),
   message: (id) => ({ thread: { companyId: id } }),

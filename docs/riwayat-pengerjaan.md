@@ -28,6 +28,52 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-11-20: Rolling koreksi dan deteksi penempatan tidak sesuai absensi
+
+**Ruang lingkup:** backend, frontend, docs
+
+**Alasan:** anomali dari klien: peserta sudah dirolling di lapangan, tetapi atasan tidak mencatatnya di sistem, dan peserta sudah bekerja beberapa lama di tempat baru. Absensi lewat DBIS bisa menunjukkan peserta absen di wilayah lain. Keputusan pengguna: kerjakan rolling koreksi sekarang, dan siapkan deteksi dari lokasi absen DBIS sejauh yang tidak bergantung pada API DBIS asli. Ambang 3 hari kerja (bisa diubah); HRD menindaklanjuti dan PIC asal diberi tahu.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261120160000_anomali_penempatan/`:
+  - Kolom `placement_changes.koreksi`.
+  - Tabel `placement_anomalies` (enum status `terbuka`, `ditindaklanjuti`, `diabaikan`, `selesai`) dengan indeks parsial "satu temuan terbuka per peserta".
+- `backend/src/config/prisma.js`: `placementAnomaly` tersaring perusahaan lewat pesertanya.
+- `backend/src/config/settings-definitions.js`: pengaturan `anomali_lokasi_hari` (bawaan 3).
+- `backend/src/modules/placement-changes/placement-changes.service.js`, `placement-changes.schema.js`: rolling koreksi (`koreksi: true`, HRD saja).
+  - Tanggal mulai boleh mundur, paling lambat hari ini, dan tidak boleh mendahului rolling yang sudah berlaku.
+  - Langsung disetujui di kedua langkah dan diterapkan; audit `koreksi`.
+  - PIC asal dan tujuan diberi tahu, dan temuan terbuka peserta ditandai ditindaklanjuti (`anomaliId`).
+- `backend/src/modules/placement-changes/anomalies.service.js` (baru):
+  - `findStreak` menghitung deretan hari absen terbaru di lokasi lain; hari tanpa lokasi dilewati, dan perbantuan yang disetujui tidak dihitung.
+  - `detectPlacementAnomalies` (job harian) membuat atau memperbarui temuan, memberi tahu HRD dan PIC asal, tidak memunculkan lagi deretan yang sudah diabaikan, dan menyelesaikan temuan bila peserta kembali ke penempatannya.
+  - `list` dan `dismiss`.
+- `backend/src/modules/placement-changes/placement-changes.routes.js`, `backend/src/routes.js`: `GET /placement-anomalies` dan `POST /placement-anomalies/:id/abaikan`, serta pesan sukses rolling koreksi.
+- `backend/src/jobs/index.js`: job `anomali-penempatan` pukul 06.30 per perusahaan.
+- `backend/src/modules/dashboard/tasks.service.js`: badge Rolling dan perbantuan HRD ikut menghitung temuan terbuka.
+- `backend/src/modules/dbis/dbis.adapter.js`, `dbis.client.js`, `dbis.mock-activity.js`:
+  - Baris absensi DBIS boleh membawa `lokasi: { id, nama }`, divalidasi dan dirapikan klien.
+  - Mode mock mengisi lokasi = workshop penempatan, dan sekitar 3% peserta disimulasikan absen di workshop lain 6 hari terakhir.
+- `backend/tests/placement-anomalies.test.js` (baru), `backend/tests/dbis-client.test.js`: deretan hari, temuan dan notifikasi, rolling koreksi (HRD saja, tanggal masa depan dan di luar periode ditolak, tidak boleh mendahului rolling lain), abaikan, dan selesai sendiri.
+- `frontend/src/views/rolling/PlacementChangesView.vue` (+ tes baru): kartu **Penempatan tidak sesuai absensi** untuk HRD dengan **Catat rolling koreksi** (form terisi dari temuan) dan **Abaikan** (dialog alasan), centang **Rolling koreksi** di form, dan label "koreksi" di daftar.
+- `frontend/src/views/rolling/PlacementChangeDetailView.vue`: label dan keterangan rolling koreksi.
+- `frontend/src/api/placement-changes.js`, `frontend/src/views/admin/SettingsView.vue`: API temuan dan isian pengaturan "Absen di lokasi lain sebelum ditandai".
+- `docs/openapi.json` (dibuat ulang), `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`.
+
+**Verifikasi:**
+- `npx vitest run` backend: 525 lulus. Frontend: 598 lulus. ESLint bersih.
+- Migration diterapkan di dev; `prisma migrate diff` terhadap schema: tidak ada perbedaan.
+- Job deteksi dijalankan sekali di dev (mode DBIS mock): 99 peserta aktif diperiksa dan 4 temuan simulasi muncul (3 DTECH, 1 BMI).
+- Di browser sebagai superadmin: kartu temuan tampil di atas daftar usulan, dan Catat rolling koreksi membuka form dengan peserta, tanggal pindah, dan alasan terisi. Koreksi sengaja tidak disimpan.
+
+**Catatan:**
+- Bentuk `lokasi` dari DBIS masih asumsi dan menunggu dokumentasi API DBIS. Di mode manual tidak ada deteksi.
+- Lokasi absen hanya membedakan tempat fisik, jadi pindah divisi di workshop yang sama tetap dicatat manual lewat rolling koreksi.
+- Empat temuan simulasi di database dev berasal dari data mock, bukan kejadian nyata.
+
+---
+
 ## 2026-11-20: Surat pernyataan ditandatangani peserta saat pembekalan
 
 **Ruang lingkup:** backend, frontend, docs

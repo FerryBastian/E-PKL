@@ -8,6 +8,7 @@ import { sendRoutineReminders, updateDailyStatuses } from '../modules/participan
 import { sendMouExpiryReminders } from '../modules/schools/mou-reminders.js';
 import { sendEvaluationReminders } from '../modules/evaluations/evaluations.service.js';
 import { applyDueRollings } from '../modules/placement-changes/placement-changes.service.js';
+import { detectPlacementAnomalies } from '../modules/placement-changes/anomalies.service.js';
 import { endReturnedParticipants } from '../modules/nurturings/nurturings.service.js';
 import { expireOverdue } from '../modules/schools/mou.service.js';
 
@@ -59,5 +60,7 @@ export function startJobs() {
     schedule('routine-reminder', '5 7 * * *', perCompany(() => sendRoutineReminders())),
     schedule('evaluation-reminder', '10 7 * * *', perCompany(() => sendEvaluationReminders())),
     schedule('rolling-apply', '15 0 * * *', CATCH_UP['rolling-apply']),
+    // Setelah absensi hari sebelumnya lengkap di DBIS (2026-11-20).
+    schedule('anomali-penempatan', '30 6 * * *', perCompany(() => detectPlacementAnomalies())),
   ];
 }

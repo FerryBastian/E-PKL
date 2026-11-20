@@ -23,7 +23,7 @@ const auth = useAuthStore();
 // Bentuk editor dan label per kunci; kunci yang tidak dikenal tampil sebagai teks JSON.
 const GROUPS = [
   { title: 'Periode cut-off dan uang saku', keys: ['cutoff_start_day', 'cutoff_end_day', 'uang_saku_maksimal'] },
-  { title: 'Pengingat', keys: ['reminder_days_before_end', 'mou_reminder_days'] },
+  { title: 'Pengingat', keys: ['reminder_days_before_end', 'mou_reminder_days', 'anomali_lokasi_hari'] },
   { title: 'Penilaian dan sertifikat', keys: ['evaluation_aspects', 'evaluation_personality', 'evaluation_predicates'] },
   { title: 'Dokumen dan unggahan', keys: ['participant_documents', 'upload_max_size_mb', 'upload_max_image_size_mb', 'upload_allowed_mimes'] },
   { title: 'Kuota dan data', keys: ['monthly_cap', 'data_retention_days'] },
@@ -35,6 +35,7 @@ const META = {
   cutoff_end_day: { label: 'Tanggal akhir cut-off', kind: 'number', suffix: 'tanggal' },
   uang_saku_maksimal: { label: 'Uang saku maksimal', kind: 'number', suffix: 'rupiah per periode', hint: 'Uang saku peserta = total worktime ÷ worktime periode × nilai ini. Periode yang sudah divalidasi tetap memakai nilai saat divalidasi.' },
   reminder_days_before_end: { label: 'Pengingat sebelum PKL selesai', kind: 'number', suffix: 'hari' },
+  anomali_lokasi_hari: { label: 'Absen di lokasi lain sebelum ditandai', kind: 'number', suffix: 'hari kerja' },
   mou_reminder_days: { label: 'Pengingat MOU sebelum berakhir', kind: 'numberList', hint: 'Pisahkan dengan koma, mis. 90, 60, 30.' },
   evaluation_aspects: { label: 'Kompetensi umum', kind: 'lines', hint: 'Satu kompetensi per baris. Dipakai divisi yang belum punya kompetensi sendiri (diatur HRD di halaman Penilaian).' },
   evaluation_personality: { label: 'Unsur kepribadian', kind: 'lines', hint: 'Satu unsur per baris. Dinilai untuk semua peserta dan dicetak sebagai tabel kedua di daftar nilai sertifikat.' },

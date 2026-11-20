@@ -2,7 +2,7 @@
 import { useErrorReset } from '../../lib/use-error-reset';
 import { computed, onMounted, reactive, ref, useId, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { createPlacementChange, listPlacementChanges, placementCandidates } from '../../api/placement-changes';
+import { createPlacementChange, dismissPlacementAnomaly, listPlacementAnomalies, listPlacementChanges, placementCandidates } from '../../api/placement-changes';
 import { listDivisions } from '../../api/references';
 import BaseButton from '../../components/BaseButton.vue';
 import BaseDialog from '../../components/BaseDialog.vue';
@@ -52,9 +52,12 @@ const period = (c) => (c.tanggalSelesai ? `${formatDate(c.tanggalMulai)} sampai 
 // Menandai usulan yang menunggu tindakan akun ini.
 const needsMe = (c) => (c.status === 'diajukan' && (isStaff || isTertuju(auth.user, c))) || (c.status === 'disetujui_divisi' && isStaff);
 
-// Dialog pengajuan.
+// Dialog pengajuan. `koreksi` (HRD, 2026-11-20): rolling yang sudah terjadi di lapangan, bertanggal mundur dan langsung
+// berlaku; `anomaliId` menandai temuan penempatan yang ditindaklanjuti.
 const dialog = ref(false);
-const form = reactive({ jenis: 'rolling', participantId: null, toDivisionId: null, toWorkshopId: null, tanggalMulai: '', tanggalSelesai: '', alasan: '' });
+const blankForm = () => ({ jenis: 'rolling', participantId: null, toDivisionId: null, toWorkshopId: null, tanggalMulai: '', tanggalSelesai: '', alasan: '', koreksi: false, anomaliId: null });
+const form = reactive(blankForm());
+const isKoreksi = computed(() => isStaff && form.jenis === 'rolling' && form.koreksi);
 const divisions = ref([]);
 const candidates = ref([]);
 const errors = ref({});
@@ -77,8 +80,8 @@ async function loadCandidates() {
   }
 }
 // `prefillId` dari tombol "Usulkan rolling" di Peserta divisi (query `usul`): peserta langsung terpilih bila memenuhi syarat.
-async function openCreate(prefillId = null) {
-  Object.assign(form, { jenis: 'rolling', participantId: null, toDivisionId: null, toWorkshopId: null, tanggalMulai: '', tanggalSelesai: '', alasan: '' });
+async function openCreate(prefillId = null, prefill = {}) {
+  Object.assign(form, blankForm(), prefill);
   errors.value = {};
   formError.value = '';
   dialog.value = true;
@@ -91,6 +94,51 @@ if (route.query.usul) {
   openCreate(Number(usul));
 }
 watch(() => form.jenis, () => { if (dialog.value) loadCandidates(); });
+
+// Penempatan tidak sesuai absensi (2026-11-20): peserta yang absen di lokasi lain beberapa hari kerja berturut-turut
+// menurut DBIS, kemungkinan sudah dirolling tetapi belum dicatat. Hanya HRD; tampil di atas daftar bila ada.
+const anomalies = ref({ state: 'idle', items: [] });
+const anomalySection = ref(null);
+async function loadAnomalies() {
+  if (!isStaff) return;
+  try {
+    anomalies.value = { state: 'ready', items: (await listPlacementAnomalies({ limit: 50 })).items };
+  } catch {
+    anomalies.value = { state: 'error', items: [] };
+  }
+}
+onMounted(async () => {
+  await loadAnomalies();
+  // Tautan notifikasi membuka halaman ini dengan ?tab=anomali.
+  if (route.query.tab === 'anomali') anomalySection.value?.scrollIntoView?.({ block: 'start' });
+});
+const anomalyText = (a) => `Tercatat di ${a.penempatan}, tetapi absen di ${a.lokasiNama} sejak ${formatDate(a.sejak)} (${a.hari} hari kerja).`;
+function correct(a) {
+  openCreate(a.participant.id, {
+    koreksi: true, anomaliId: a.id, tanggalMulai: a.sejak,
+    alasan: `Absensi DBIS menunjukkan peserta bekerja di ${a.lokasiNama} sejak ${formatDate(a.sejak)}, belum dicatat sebagai rolling.`,
+  });
+}
+const dismissDialog = ref(false);
+const dismiss = reactive({ anomaly: null, alasan: '', saving: false, error: '' });
+function openDismiss(a) {
+  Object.assign(dismiss, { anomaly: a, alasan: '', saving: false, error: '' });
+  dismissDialog.value = true;
+}
+async function confirmDismiss() {
+  dismiss.saving = true;
+  dismiss.error = '';
+  try {
+    await dismissPlacementAnomaly(dismiss.anomaly.id, dismiss.alasan);
+    toast.success(`Temuan ${dismiss.anomaly.participant.nama} diabaikan.`);
+    dismissDialog.value = false;
+    await loadAnomalies();
+  } catch (error) {
+    dismiss.error = error.details?.[0]?.message ?? error.message;
+  } finally {
+    dismiss.saving = false;
+  }
+}
 watch(() => form.toDivisionId, () => { form.toWorkshopId = null; });
 // Isian Peserta bisa diketik (permintaan pengguna 2026-11-12): nama atau kode dicari per kata, penempatan sebagai keterangan.
 const candidateOptions = computed(() => candidates.value.map((c) => ({ value: c.id, label: `${c.nama} (${c.kodePeserta})`, hint: placeOf(c.division, c.workshop) })));
@@ -116,10 +164,11 @@ async function submit() {
     const created = await createPlacementChange({
       participantId: form.participantId, jenis: form.jenis, toDivisionId: fixedTarget.value ? undefined : form.toDivisionId,
       toWorkshopId: fixedWorkshop.value ? undefined : form.toWorkshopId, tanggalMulai: form.tanggalMulai, tanggalSelesai: form.jenis === 'perbantuan' ? form.tanggalSelesai : null, alasan: form.alasan,
+      ...(isKoreksi.value ? { koreksi: true, anomaliId: form.anomaliId ?? undefined } : {}),
     });
-    toast.success('Usulan dikirim ke divisi tertuju.');
+    toast.success(isKoreksi.value ? 'Rolling koreksi dicatat dan penempatan peserta sudah diubah.' : 'Usulan dikirim ke divisi tertuju.');
     dialog.value = false;
-    await load();
+    await Promise.all([load(), loadAnomalies()]);
     router.push({ name: 'rolling-detail', params: { id: created.id } });
   } catch (error) {
     if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));
@@ -137,6 +186,55 @@ async function submit() {
         Ajukan rolling atau perbantuan
       </BaseButton>
     </PageIntro>
+
+    <section
+      v-if="anomalies.items.length"
+      ref="anomalySection"
+      aria-labelledby="judul-anomali"
+      class="scroll-mt-4 rounded-lg border border-garis bg-permukaan"
+    >
+      <div class="flex flex-col gap-1 border-b border-garis px-4 py-3 md:px-6">
+        <h2
+          id="judul-anomali"
+          class="text-lg font-semibold"
+        >
+          Penempatan tidak sesuai absensi ({{ anomalies.items.length }})
+        </h2>
+        <p class="text-sm text-teks-lembut">
+          Peserta ini absen di lokasi lain dari penempatannya menurut DBIS. Bila memang sudah dipindah, catat rolling koreksi dengan tanggal pindah sebenarnya.
+        </p>
+      </div>
+      <ul class="divide-y divide-garis">
+        <li
+          v-for="a in anomalies.items"
+          :key="a.id"
+          class="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:justify-between md:px-6"
+        >
+          <div class="flex min-w-0 flex-col gap-0.5">
+            <span class="font-medium text-teks">{{ a.participant.nama }} <span class="font-mono text-sm font-normal text-teks-lembut whitespace-nowrap">{{ a.participant.kodePeserta }}</span></span>
+            <span class="text-sm text-teks-lembut">{{ anomalyText(a) }}</span>
+          </div>
+          <div class="flex shrink-0 flex-col gap-2 sm:flex-row">
+            <BaseButton
+              variant="secondary"
+              compact
+              :aria-label="`Catat rolling koreksi ${a.participant.nama}`"
+              @click="correct(a)"
+            >
+              Catat rolling koreksi
+            </BaseButton>
+            <BaseButton
+              variant="text"
+              compact
+              :aria-label="`Abaikan temuan ${a.participant.nama}`"
+              @click="openDismiss(a)"
+            >
+              Abaikan
+            </BaseButton>
+          </div>
+        </li>
+      </ul>
+    </section>
 
     <section
       aria-label="Usulan rolling dan perbantuan"
@@ -226,7 +324,7 @@ async function submit() {
               >{{ offset + i + 1 }}</span>
               <span class="flex flex-wrap items-center gap-2">
                 <StatusChip :value="c.status" />
-                <span class="text-sm font-medium text-teks">{{ JENIS[c.jenis] }}</span>
+                <span class="text-sm font-medium text-teks">{{ JENIS[c.jenis] }}{{ c.koreksi ? ' koreksi' : '' }}</span>
                 <span
                   v-if="needsMe(c)"
                   class="text-sm text-warn"
@@ -307,7 +405,7 @@ async function submit() {
                   <span class="block font-mono text-teks-lembut whitespace-nowrap">{{ c.participant.kodePeserta }}</span>
                 </td>
                 <td class="px-3 py-2 text-teks">
-                  {{ JENIS[c.jenis] }}
+                  {{ JENIS[c.jenis] }}{{ c.koreksi ? ' koreksi' : '' }}
                 </td>
                 <td class="px-3 py-2 text-teks">
                   {{ placeOf(c.fromDivision, c.fromWorkshop) }} → {{ placeOf(c.toDivision, c.toWorkshop) }}
@@ -335,7 +433,7 @@ async function submit() {
     <BaseDialog
       v-model:open="dialog"
       size="lg"
-      title="Ajukan rolling atau perbantuan"
+      :title="isKoreksi ? 'Catat rolling koreksi' : 'Ajukan rolling atau perbantuan'"
       :dirty="Boolean(form.participantId || form.alasan)"
     >
       <form
@@ -362,7 +460,7 @@ async function submit() {
               value="rolling"
               class="mt-1 size-4 accent-tautan"
             >
-            <span>Rolling <span class="block text-sm text-teks-lembut">{{ isStaff ? 'Pindah penempatan permanen.' : 'Pindahkan peserta divisi Anda ke divisi atau workshop lain.' }} Disetujui divisi tujuan lalu HRD.</span></span>
+            <span>Rolling <span class="block text-sm text-teks-lembut">{{ isStaff ? 'Pindah penempatan permanen.' : 'Pindahkan peserta divisi Anda ke divisi atau workshop lain.' }} {{ isKoreksi ? 'Rolling koreksi langsung berlaku.' : 'Disetujui divisi tujuan lalu HRD.' }}</span></span>
           </label>
           <label class="flex min-h-11 items-start gap-3 py-2 text-base text-teks">
             <input
@@ -374,6 +472,17 @@ async function submit() {
             <span>Perbantuan <span class="block text-sm text-teks-lembut">{{ isStaff ? 'Peserta dipinjam sementara oleh divisi lain.' : 'Minta bantuan peserta dari divisi lain untuk sementara.' }} Disetujui divisi asal peserta lalu HRD.</span></span>
           </label>
         </fieldset>
+        <label
+          v-if="isStaff && form.jenis === 'rolling'"
+          class="-mt-2 flex min-h-11 items-start gap-3 text-base text-teks"
+        >
+          <input
+            v-model="form.koreksi"
+            type="checkbox"
+            class="mt-1 size-4 accent-tautan"
+          >
+          <span>Rolling koreksi <span class="block text-sm text-teks-lembut">Peserta sudah pindah sebelum dicatat. Tanggal pindah boleh sudah lewat, dan penempatan langsung diubah tanpa persetujuan berjenjang.</span></span>
+        </label>
         <BaseField
           id="f-peserta"
           v-slot="field"
@@ -448,7 +557,7 @@ async function submit() {
           <BaseField
             id="f-mulai"
             v-slot="field"
-            :label="form.jenis === 'rolling' ? 'Tanggal efektif' : 'Mulai perbantuan'"
+            :label="isKoreksi ? 'Tanggal pindah sebenarnya' : form.jenis === 'rolling' ? 'Tanggal efektif' : 'Mulai perbantuan'"
             :error="errors.tanggalMulai"
           >
             <TextInput
@@ -503,12 +612,59 @@ async function submit() {
             type="submit"
             :form="formId"
             :loading="saving"
-            loading-text="Mengirim…"
+            :loading-text="isKoreksi ? 'Menyimpan…' : 'Mengirim…'"
           >
-            Kirim usulan
+            {{ isKoreksi ? 'Catat rolling koreksi' : 'Kirim usulan' }}
           </BaseButton>
         </div>
       </template>
+    </BaseDialog>
+
+    <BaseDialog
+      v-model:open="dismissDialog"
+      :title="dismiss.anomaly ? `Abaikan temuan ${dismiss.anomaly.participant.nama}` : 'Abaikan temuan'"
+    >
+      <form
+        class="flex flex-col gap-4"
+        novalidate
+        @submit.prevent="confirmDismiss"
+      >
+        <p
+          v-if="dismiss.anomaly"
+          class="text-base text-teks"
+        >
+          {{ anomalyText(dismiss.anomaly) }} Temuan ini tidak muncul lagi selama peserta masih absen di lokasi yang sama.
+        </p>
+        <BaseField
+          v-slot="field"
+          label="Alasan"
+          hint="Mis. pelatihan atau kunjungan sementara di lokasi itu."
+          :error="dismiss.error"
+        >
+          <TextArea
+            :id="field.id"
+            v-model="dismiss.alasan"
+            :rows="3"
+            :invalid="field.invalid"
+            :described-by="field.describedBy"
+          />
+        </BaseField>
+        <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end">
+          <BaseButton
+            variant="text"
+            @click="dismissDialog = false"
+          >
+            Batal
+          </BaseButton>
+          <BaseButton
+            type="submit"
+            :loading="dismiss.saving"
+            loading-text="Menyimpan…"
+          >
+            Abaikan temuan
+          </BaseButton>
+        </div>
+      </form>
     </BaseDialog>
 
     <DetailOutlet

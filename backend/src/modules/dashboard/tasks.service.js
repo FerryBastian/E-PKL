@@ -12,6 +12,7 @@ import * as extensions from '../participants/extensions.service.js';
 import * as participants from '../participants/participants.service.js';
 import * as participantSchema from '../participants/participants.schema.js';
 import * as changes from '../placement-changes/placement-changes.service.js';
+import * as anomalies from '../placement-changes/anomalies.service.js';
 import * as changeSchema from '../placement-changes/placement-changes.schema.js';
 import * as requests from '../requests/requests.service.js';
 import * as requestSchema from '../requests/requests.schema.js';
@@ -39,7 +40,11 @@ async function staff(user) {
     total(() => participants.list(one(participantSchema.listParticipantsQuery, { dokumen: 'menunggu' }), user)),
     total(() => participants.list(one(participantSchema.listParticipantsQuery, { pembekalan: 'belum' }), user)),
     total(() => evaluations.list(one(evaluationSchema.listQueryEvaluations, { status: 'menunggu_verifikasi' }), user)),
-    total(() => changes.list(one(changeSchema.listChangesQuery, { menunggu: 'true' }), user)),
+    // Usulan yang menunggu HRD ditambah temuan penempatan tidak sesuai absensi yang masih terbuka (2026-11-20).
+    Promise.all([
+      total(() => changes.list(one(changeSchema.listChangesQuery, { menunggu: 'true' }), user)),
+      total(() => anomalies.list(one(changeSchema.anomalyListQuery, {}))),
+    ]).then(([a, b]) => a + b),
     total(() => nurturings.list(one(nurturingSchema.listNurturingQuery, { status: 'dilaporkan' }), user)),
     total(() => mou.listPending(one(schoolSchema.pendingMouQuery, {}))),
     attendance.pendingValidations(user).then((r) => r.total),

@@ -48,10 +48,28 @@ function day(kode, date) {
   return { ...base, status: 'hadir', jamMasuk: clock(shift.mulai - 25 + Math.floor(rand() * 24)), jamPulang: clock(pulang), lostTimeMenit: 0 };
 }
 
+// Lokasi absen contoh (2026-11-20): workshop penempatan peserta. Sekitar 3% peserta disimulasikan absen di workshop lain
+// sejak 6 hari terakhir, seolah sudah dirolling tetapi belum dicatat, supaya deteksi anomali penempatan bisa dilihat di demo.
+const PRESENT = ['hadir', 'terlambat', 'pulang_awal'];
+const OTHER_PLACES = ['Workshop Bener', 'Workshop Noborejo', 'Kantor Canden'];
+function placeOf(participant, date, today) {
+  const workshop = participant.workshop;
+  if (!workshop?.name) return null;
+  const home = { id: workshop.dbisId ?? null, nama: workshop.name };
+  const rand = seeded(`${participant.kodePeserta}:pindah`);
+  if (rand() >= 0.03 || date < addDays(today, -6)) return home;
+  const other = OTHER_PLACES.filter((name) => name.toLowerCase() !== workshop.name.toLowerCase());
+  return { id: null, nama: other[Math.floor(rand() * other.length)] };
+}
+
 export function mockActivity(participant, { from, to, today }) {
   const kode = participant.kodePeserta;
   const attendance = [];
-  for (let date = from; date <= to; date = addDays(date, 1)) if (scheduleOf(date)) attendance.push(day(kode, date));
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    if (!scheduleOf(date)) continue;
+    const row = day(kode, date);
+    attendance.push({ ...row, lokasi: PRESENT.includes(row.status) && date <= today ? placeOf(participant, date, today) : null });
+  }
 
   const leaves = attendance.filter((d) => LEAVE_REASONS[d.status]).map((d) => ({
     id: `${kode}-${d.tanggal}`, jenis: d.status, mulai: d.tanggal, selesai: d.tanggal,

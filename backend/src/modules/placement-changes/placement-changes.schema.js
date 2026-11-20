@@ -19,5 +19,13 @@ export const createBody = z.object({
   alasan: z.string().trim().min(5, { error: 'Tulis alasan minimal 5 karakter.' }).max(1000),
   tanggalMulai: date,
   tanggalSelesai: date.nullable().optional(),
+  // Rolling koreksi oleh HRD (2026-11-20): peserta sudah pindah sebelum dicatat; tanggal mulai boleh mundur. `anomaliId`
+  // menandai temuan penempatan yang ditindaklanjuti dengan rolling ini.
+  koreksi: z.boolean().optional(),
+  anomaliId: id.optional(),
 });
 export const rejectBody = z.object({ alasan: z.string().trim().min(5, { error: 'Tulis alasan minimal 5 karakter.' }).max(1000) });
+export const anomalyListQuery = listQuery(['terakhir', 'sejak', 'createdAt'], '-terakhir').extend({
+  status: z.enum(['terbuka', 'ditindaklanjuti', 'diabaikan', 'selesai']).default('terbuka'),
+});
+export const dismissBody = z.object({ alasan: z.string().trim().min(5, { error: 'Tulis alasan minimal 5 karakter.' }).max(1000) });

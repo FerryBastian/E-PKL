@@ -20,7 +20,7 @@ import requestsRoutes from './modules/requests/requests.routes.js';
 import institutionsRoutes from './modules/institutions/institutions.routes.js';
 import evaluationsRoutes from './modules/evaluations/evaluations.routes.js';
 import attendanceRoutes from './modules/attendance/attendance.routes.js';
-import placementChangesRoutes from './modules/placement-changes/placement-changes.routes.js';
+import placementChangesRoutes, { anomaliesRouter } from './modules/placement-changes/placement-changes.routes.js';
 import nurturingsRoutes from './modules/nurturings/nurturings.routes.js';
 import companiesRoutes from './modules/companies/companies.routes.js';
 import studentMonitoringRoutes from './modules/student-monitoring/student-monitoring.routes.js';
@@ -61,6 +61,7 @@ export const mounts = [
   ['/evaluations', evaluationsRoutes],
   ['/attendance', attendanceRoutes],
   ['/placement-changes', placementChangesRoutes],
+  ['/placement-anomalies', anomaliesRouter],
   ['/nurturings', nurturingsRoutes],
   ['/companies', companiesRoutes],
   ['/institution-messages', staffMessagesRouter],

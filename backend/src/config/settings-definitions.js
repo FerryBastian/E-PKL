@@ -7,6 +7,12 @@ const documentType = z.enum(['kartu_pelajar', 'kk', 'ktp', 'bpjs_tk', 'surat_per
 export const settingDefinitions = {
   cutoff_start_day: { value: 26, description: 'Tanggal awal periode cut-off (bulan sebelumnya).', schema: day },
   cutoff_end_day: { value: 25, description: 'Tanggal akhir periode cut-off.', schema: day },
+  // Deteksi rolling yang belum dicatat (2026-11-20): peserta yang absen di lokasi lain sekian hari kerja berturut-turut.
+  anomali_lokasi_hari: {
+    value: 3,
+    description: 'Berapa hari kerja berturut-turut peserta absen di lokasi lain dari penempatannya (menurut lokasi absen DBIS) sebelum ditandai Penempatan tidak sesuai absensi.',
+    schema: z.number().int().min(1).max(30),
+  },
   reminder_days_before_end: {
     value: 30,
     description: 'Berapa hari sebelum tanggal selesai peserta PIC Divisi diingatkan membuat kebutuhan pengganti dan mengisi nilai. Penilaian juga dibuka sejak hari itu.',
