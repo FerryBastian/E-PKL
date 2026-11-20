@@ -617,7 +617,8 @@ model File {
   applications           Application[]
   letters                Letter[]
   documents              ParticipantDocument[]
-  certificates           ParticipantEvaluation[]
+  certificates           ParticipantEvaluation[]    @relation("EvaluationCertificate")
+  evaluationSignatures   ParticipantEvaluation[]    @relation("EvaluationSignature")
   messages               Message[]
   profileCvs             StudentProfile[]           @relation("ProfileCv")
   profileKtms            StudentProfile[]           @relation("ProfileKtm")
@@ -1319,6 +1320,9 @@ model ParticipantEvaluation {
   // Koreksi HRD terakhir sebelum sertifikat terbit (nama, nilai, atau kompetensi keahlian); dikosongkan saat Divisi menilai ulang.
   correctedBy        Int?             @map("corrected_by")
   correctedAt        DateTime?        @map("corrected_at") @db.Timestamptz(6)
+  // Tanda tangan penanggung jawab dari Divisi (PNG), dibuat saat mengirim nilai dan dicetak di daftar nilai sertifikat
+  // (permintaan klien 2026-11-20). Kosong untuk nilai yang dikirim sebelum fitur ini.
+  signatureFileId    Int?             @map("signature_file_id")
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1326,7 +1330,8 @@ model ParticipantEvaluation {
   evaluator       User        @relation("EvaluationEvaluator", fields: [evaluatedBy], references: [id])
   verifier        User?       @relation("EvaluationVerifier", fields: [verifiedBy], references: [id])
   corrector       User?       @relation("EvaluationCorrector", fields: [correctedBy], references: [id], onDelete: SetNull)
-  certificateFile File?       @relation(fields: [certificateFileId], references: [id])
+  certificateFile File?       @relation("EvaluationCertificate", fields: [certificateFileId], references: [id])
+  signatureFile   File?       @relation("EvaluationSignature", fields: [signatureFileId], references: [id])
 
   @@index([status])
   @@map("participant_evaluations")

@@ -6,7 +6,7 @@ import { errorHandler } from '../src/middleware/error-handler.js';
 import { submitBody } from '../src/modules/evaluations/evaluations.schema.js';
 import { createBody as createChangeBody } from '../src/modules/placement-changes/placement-changes.schema.js';
 import { toProfile } from '../src/modules/users/users.repository.js';
-import { api, auth, loginAs, resetDb } from './helpers.js';
+import { TTD, api, auth, loginAs, resetDb } from './helpers.js';
 
 // Isian formulir yang dikosongkan (audit 2026-11-19): dulu "" menjadi 0, jadi nilai kosong tersimpan sebagai 0 dan pilihan
 // kosong ditolak dengan "Nilai minimal 0.".
@@ -14,10 +14,10 @@ const messages = (result) => result.error.issues.map((i) => `${i.path.join('.')}
 
 describe('isian angka, pilihan, dan tanggal yang kosong', () => {
   it('nilai kosong ditolak, bukan disimpan sebagai 0; angka sah tetap diterima', () => {
-    const empty = submitBody.safeParse({ aspek: [{ nama: 'K3', nilai: '' }, { nama: 'Disiplin', nilai: null }] });
+    const empty = submitBody.safeParse({ aspek: [{ nama: 'K3', nilai: '' }, { nama: 'Disiplin', nilai: null }], tandaTangan: TTD });
     expect(messages(empty)).toEqual(['aspek.0.nilai: Isi nilai 0 sampai 100.', 'aspek.1.nilai: Isi nilai 0 sampai 100.']);
-    expect(submitBody.parse({ aspek: [{ nama: 'K3', nilai: '0' }, { nama: 'Disiplin', nilai: 85 }] }).aspek.map((a) => a.nilai)).toEqual([0, 85]);
-    expect(messages(submitBody.safeParse({ aspek: [{ nama: 'K3', nilai: '101' }] }))).toEqual(['aspek.0.nilai: Nilai 0 sampai 100.']);
+    expect(submitBody.parse({ aspek: [{ nama: 'K3', nilai: '0' }, { nama: 'Disiplin', nilai: 85 }], tandaTangan: TTD }).aspek.map((a) => a.nilai)).toEqual([0, 85]);
+    expect(messages(submitBody.safeParse({ aspek: [{ nama: 'K3', nilai: '101' }], tandaTangan: TTD }))).toEqual(['aspek.0.nilai: Nilai 0 sampai 100.']);
   });
 
   it('pilihan kosong menyebut apa yang perlu dipilih', () => {

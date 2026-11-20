@@ -28,6 +28,35 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-11-20: Divisi menandatangani saat mengirim nilai akhir
+
+**Ruang lingkup:** backend, frontend, docs
+
+**Alasan:** permintaan klien untuk nilai pada sertifikat: Divisi menandatangani ketika mengirim nilai PKL. Tanda tangan itu dicetak di daftar nilai sertifikat (halaman belakang), di atas nama penanggung jawab.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261120090000_tanda_tangan_nilai/`: kolom `signature_file_id` di `participant_evaluations` (boleh kosong untuk nilai lama, FK ke `files`, `ON DELETE SET NULL`). Relasi sertifikat dan tanda tangan ke `File` diberi nama.
+- `backend/src/modules/evaluations/evaluations.schema.js`: `tandaTangan` wajib di `PUT /evaluations/:participantId`, berupa data URL PNG (maksimal sekitar 1,5 MB teks).
+- `backend/src/modules/evaluations/evaluations.service.js`: tanda tangan disimpan lewat `files.store` (kategori `tanda_tangan_nilai`, jenis dipastikan PNG dari isinya) setelah nilai lolos validasi, lalu ditautkan ke nilai. Kiriman ulang menyimpan tanda tangan baru. `certificateInput` membawa gambarnya ke PDF.
+- `backend/src/modules/evaluations/certificate.pdf.js`: tanda tangan penanggung jawab dicetak di antara label PENANGGUNG JAWAB dan nama (maksimal 150×42 pt, rata bawah); jarak label ke nama menjadi 58 pt.
+- `backend/src/modules/files/files.service.js`: berkas tanda tangan nilai termasuk berkas milik perusahaan aktif, sehingga HRD bisa membukanya.
+- `backend/tests/helpers.js` (`TTD`), `evaluations.test.js`, `imported-participants.test.js`, `form-input.test.js`: kiriman nilai memuat tanda tangan, ditambah tes tanda tangan wajib, harus PNG, tersimpan, bisa dibuka HRD, dan diganti saat dikirim ulang.
+- `frontend/src/components/SignaturePad.vue` (baru): kotak tanda tangan berbasis kanvas (mouse, jari, pena) dengan tombol Ulangi dan Unggah gambar tanda tangan. Latar terang gambar unggahan dibuang, dan hasilnya PNG transparan yang dipotong ke goresan.
+- `frontend/src/views/penilaian/EvaluationDetailView.vue` (+ tes): isian wajib **Tanda tangan penanggung jawab** di form nilai, kosong ditolak sebelum dikirim, dan ringkasan nilai menampilkan tanda tangan tersimpan.
+- `docs/openapi.json` (dibuat ulang), `docs/api.md`, `docs/DESIGN.md`, `docs/instruksi-alur-pengeerjaan.md`.
+
+**Verifikasi:**
+- Backend `npx vitest run`: 518 dari 519 lulus pada jalan penuh. Satu-satunya yang gagal, `form-input.test.js` (body contoh belum memuat tanda tangan), dibetulkan lalu lulus bersama tes OpenAPI (11 lulus).
+- Frontend `npx vitest run`: 592 lulus. ESLint backend dan frontend bersih.
+- Migration diterapkan di database dev, dan `prisma migrate diff` terhadap schema: tidak ada perbedaan.
+- Di browser sebagai Divisi BMI pada form nilai Alfhas Praditya Arifin: goresan mouse tergambar dan kotak berstatus "Tanda tangan sudah dibuat", Ulangi mengosongkannya, dan di HP 390px bertema gelap kotaknya tetap putih tanpa luapan. Nilai sengaja tidak dikirim supaya data demo tidak berubah.
+- Halaman belakang sertifikat contoh dengan tanda tangan dicetak (`pdftoppm`): tanda tangan berada di antara label dan nama.
+
+**Catatan:** nilai yang dikirim sebelum fitur ini tidak punya tanda tangan; sertifikatnya tercetak tanpa gambar di atas nama. Divisi menandatangani ulang setiap kali mengirim nilai, karena tanda tangan tidak diingat antarpengiriman.
+
+---
+
 ## 2026-11-20: Halaman belakang sertifikat persis template klien
 
 **Ruang lingkup:** backend, docs

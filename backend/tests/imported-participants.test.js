@@ -3,7 +3,7 @@ import { env } from '../src/config/env.js';
 import { prisma } from '../src/config/prisma.js';
 import { addDays, today } from '../src/utils/dates.js';
 import { encrypt } from '../src/utils/crypto.js';
-import { api, auth, createSchool, inboxOf, loginAs, resetDb } from './helpers.js';
+import { TTD, api, auth, createSchool, inboxOf, loginAs, resetDb } from './helpers.js';
 
 // Peserta hasil impor spreadsheet PKL (scripts/impor-sheet-pkl.js) tidak punya pengajuan, kuota, jurusan,
 // NISN, maupun email. Alur sesudah masuk tetap harus jalan tanpa galat dan tanpa mengirim ke alamat kosong.
@@ -69,7 +69,7 @@ describe('peserta hasil impor spreadsheet', () => {
     const kompetensi = ['Keterampilan teknis', 'Ketelitian dan mutu kerja', 'Inisiatif', 'Keselamatan kerja (K3)'];
     const kepribadian = ['Disiplin', 'Tanggung Jawab', 'Komunikasi', 'Etos Kerja', 'Antusias Belajar'];
     const aspek = [...kompetensi.map((nama) => ({ nama, nilai: 85 })), ...kepribadian.map((nama) => ({ nama, kelompok: 'kepribadian', nilai: 85 }))];
-    const saved = await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token)).send({ aspek, catatan: 'Baik.' });
+    const saved = await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token)).send({ aspek, catatan: 'Baik.', tandaTangan: TTD });
     expect(saved.status).toBe(200);
     const verified = await api().post(`/api/v1/evaluations/${p.id}/verify`).set(auth(ctx.hrd.token));
     expect(verified.status).toBe(200);

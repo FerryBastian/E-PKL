@@ -1,7 +1,8 @@
 <script setup>
-import { computed, inject, reactive, ref, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import View from '@carbon/icons/es/view/16';
+import { apiBlob } from '../../api/client';
 import { getEvaluation, previewCertificate, returnEvaluation, submitEvaluation, verifyEvaluation } from '../../api/evaluations';
 import AppIcon from '../../components/AppIcon';
 import BaseButton from '../../components/BaseButton.vue';
@@ -9,6 +10,7 @@ import BaseDialog from '../../components/BaseDialog.vue';
 import BaseField from '../../components/BaseField.vue';
 import DocNumber from '../../components/DocNumber.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
+import SignaturePad from '../../components/SignaturePad.vue';
 import StateMessage from '../../components/StateMessage.vue';
 import StatusChip from '../../components/StatusChip.vue';
 import TextArea from '../../components/TextArea.vue';
@@ -39,7 +41,8 @@ const groupsOf = (data) => [
   { key: 'kepribadian', label: 'Unsur kepribadian', names: data?.aspekKepribadian ?? [] },
 ].filter((g) => g.names.length);
 const fieldKey = (kelompok, nama) => `${kelompok}:${nama}`;
-const form = reactive({ nilai: {}, catatan: '' });
+// `tandaTangan`: PNG dari kotak tanda tangan, wajib setiap kali nilai dikirim (permintaan klien 2026-11-20).
+const form = reactive({ nilai: {}, catatan: '', tandaTangan: null });
 // HRD mengoreksi nilai di tempat sebelum menerbitkan sertifikat (permintaan pengguna 2026-11-10).
 const correcting = ref(false);
 // `keepTyped`: setelah kompetensi diubah dari form ini, nilai yang sudah diketik untuk nama yang sama tetap terisi.
@@ -55,7 +58,10 @@ async function load({ keepTyped = false } = {}) {
       const key = fieldKey(g.key, nama);
       return [key, current.get(key) ?? ''];
     })));
-    if (!keepTyped) form.catatan = data.evaluation?.catatan ?? '';
+    if (!keepTyped) {
+      form.catatan = data.evaluation?.catatan ?? '';
+      form.tandaTangan = null;
+    }
   } catch (error) {
     page.value = { state: error.status === 404 ? 'missing' : 'error', data: null, message: error.message };
   }
@@ -124,14 +130,18 @@ async function submit() {
   const aspek = groups.value.flatMap((g) => g.names.map((nama) => ({ nama, kelompok: g.key, nilai: form.nilai[fieldKey(g.key, nama)] })));
   // Nilai kosong tidak boleh terkirim (audit 2026-11-19: dulu tersimpan sebagai 0 dan sertifikatnya bisa terbit).
   const empty = aspek.map((a, i) => (String(a.nilai ?? '').trim() === '' ? i : -1)).filter((i) => i >= 0);
-  if (empty.length) {
-    errors.value = Object.fromEntries(empty.map((i) => [`aspek.${i}.nilai`, 'Isi nilai 0 sampai 100.']));
-    actionError.value = `Isi semua nilai sebelum dikirim ke HRD. ${empty.length} nilai masih kosong.`;
+  const unsigned = !form.tandaTangan;
+  if (empty.length || unsigned) {
+    errors.value = {
+      ...Object.fromEntries(empty.map((i) => [`aspek.${i}.nilai`, 'Isi nilai 0 sampai 100.'])),
+      ...(unsigned ? { tandaTangan: 'Tanda tangani dulu sebelum mengirim nilai ke HRD.' } : {}),
+    };
+    actionError.value = empty.length ? `Isi semua nilai sebelum dikirim ke HRD. ${empty.length} nilai masih kosong.` : '';
     return;
   }
   busy.value = 'submit';
   try {
-    await submitEvaluation(p.value.id, { aspek, catatan: form.catatan });
+    await submitEvaluation(p.value.id, { aspek, catatan: form.catatan, tandaTangan: form.tandaTangan });
     toast.success('Nilai disimpan dan dikirim ke HRD untuk diverifikasi.');
     // Pengisian selesai: tutup modal dan kembali ke daftar (daftar memuat ulang statusnya).
     if (closeDetail) closeDetail();
@@ -144,6 +154,23 @@ async function submit() {
   }
 }
 const aspectError = (i) => errors.value[`aspek.${i}.nilai`];
+watch(() => form.tandaTangan, (value) => {
+  if (value && errors.value.tandaTangan) errors.value = Object.fromEntries(Object.entries(errors.value).filter(([key]) => key !== 'tandaTangan'));
+});
+
+// Tanda tangan yang tersimpan bersama nilai, untuk diperiksa HRD sebelum verifikasi. Nilai lama tidak punya tanda tangan.
+const savedSignature = ref('');
+watch(() => ev.value?.signatureFileId ?? null, async (fileId) => {
+  if (savedSignature.value) URL.revokeObjectURL(savedSignature.value);
+  savedSignature.value = '';
+  if (!fileId) return;
+  try {
+    savedSignature.value = URL.createObjectURL(await apiBlob(`/files/${fileId}`));
+  } catch {
+    savedSignature.value = '';
+  }
+}, { immediate: true });
+onBeforeUnmount(() => { if (savedSignature.value) URL.revokeObjectURL(savedSignature.value); });
 
 async function verify() {
   actionError.value = '';
@@ -341,19 +368,34 @@ const openPreview = () => files.open({
           </div>
           <!-- Mulai 1024px catatan di kiri, nilai akhir dan tombol kirim di kanan. -->
           <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:gap-8">
-            <BaseField
-              v-slot="field"
-              class="lg:flex-1"
-              label="Catatan untuk HRD"
-              optional
-            >
-              <TextArea
-                :id="field.id"
-                v-model="form.catatan"
-                :rows="3"
-                :described-by="field.describedBy"
-              />
-            </BaseField>
+            <div class="flex flex-col gap-4 lg:flex-1">
+              <BaseField
+                v-slot="field"
+                label="Catatan untuk HRD"
+                optional
+              >
+                <TextArea
+                  :id="field.id"
+                  v-model="form.catatan"
+                  :rows="3"
+                  :described-by="field.describedBy"
+                />
+              </BaseField>
+              <BaseField
+                id="tanda-tangan"
+                v-slot="field"
+                label="Tanda tangan penanggung jawab"
+                hint="Tercetak di daftar nilai sertifikat, di atas nama Anda. Tanda tangani lagi setiap kali nilai dikirim."
+                :error="errors.tandaTangan"
+              >
+                <SignaturePad
+                  :id="field.id"
+                  v-model="form.tandaTangan"
+                  :invalid="field.invalid"
+                  :described-by="field.describedBy"
+                />
+              </BaseField>
+            </div>
             <div class="flex flex-col gap-4 lg:w-[calc(50%-1rem)]">
               <div class="flex items-baseline justify-between gap-3 rounded-md bg-permukaan-2 px-4 py-3">
                 <span class="text-sm text-teks-lembut">Nilai akhir (rata-rata kedua kelompok)</span>
@@ -438,6 +480,18 @@ const openPreview = () => files.open({
           >
             <span class="text-teks-lembut">Catatan Divisi:</span> {{ ev.catatan }}
           </p>
+          <div
+            v-if="savedSignature"
+            class="flex flex-col gap-1.5"
+          >
+            <span class="text-sm text-teks-lembut">Tanda tangan penanggung jawab</span>
+            <!-- Latar putih seperti di sertifikat, supaya tinta gelap tetap terbaca di tema gelap. -->
+            <img
+              :src="savedSignature"
+              :alt="`Tanda tangan ${ev.evaluator?.name ?? 'penanggung jawab'}`"
+              class="h-16 w-auto max-w-60 self-start rounded-md border border-garis bg-white object-contain p-1.5"
+            >
+          </div>
         </div>
         <p
           v-else

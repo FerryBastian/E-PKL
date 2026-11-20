@@ -21,7 +21,7 @@ const ACCENTS = {
 // Gambar logo, cap, dan tanda tangan berupa Buffer; yang belum diunggah dibiarkan kosong.
 // `preview`: pratinjau HRD sebelum terbit. Nomor belum ada, dan kedua halaman diberi tanda air PRATINJAU supaya
 // berkasnya tidak bisa dipakai sebagai sertifikat.
-export function renderCertificatePdf({ company, nomor, tanggal, peserta, kompetensi, kepribadian, predikat, penanggungJawab, preview = false }) {
+export function renderCertificatePdf({ company, nomor, tanggal, peserta, kompetensi, kepribadian, predikat, penanggungJawab, tandaTanganPenanggungJawab = null, preview = false }) {
   return new Promise((resolve, reject) => {
     const title = `${preview ? 'Pratinjau sertifikat' : 'Sertifikat'} PKL ${peserta.nama}`;
     const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 0, info: { Title: title, Author: company.name } });
@@ -36,7 +36,7 @@ export function renderCertificatePdf({ company, nomor, tanggal, peserta, kompete
     drawFront(doc, { company, nomor: preview ? '(diberikan saat sertifikat terbit)' : nomor, tanggal, peserta, predikat, accent });
     if (preview) watermark(doc);
     doc.addPage({ size: 'A4', layout: 'landscape', margin: 0 });
-    drawBack(doc, { company, peserta, kompetensi, kepribadian, penanggungJawab });
+    drawBack(doc, { company, peserta, kompetensi, kepribadian, penanggungJawab, tandaTanganPenanggungJawab });
     if (preview) watermark(doc);
     doc.end();
   });
@@ -117,7 +117,7 @@ function drawFront(doc, { company, nomor, tanggal, peserta, predikat, accent }) 
   }
 }
 
-function drawBack(doc, { company, peserta, kompetensi, kepribadian, penanggungJawab }) {
+function drawBack(doc, { company, peserta, kompetensi, kepribadian, penanggungJawab, tandaTanganPenanggungJawab }) {
   const { width: W } = doc.page;
   const left = 48;
   const width = W - left * 2;
@@ -146,9 +146,11 @@ function drawBack(doc, { company, peserta, kompetensi, kepribadian, penanggungJa
   doc.rect(left, top, width, y - top).lineWidth(THICK).strokeColor(LINE).stroke();
 
   const signX = W - left - 200;
-  const signY = Math.min(y + 18, doc.page.height - 86);
+  const signY = Math.min(y + 18, doc.page.height - 98);
   doc.font('regular').fontSize(9.5).fillColor(TEXT).text('PENANGGUNG JAWAB', signX, signY, { width: 200, align: 'center' });
-  doc.font('bold').fontSize(10).text((penanggungJawab ?? '').toUpperCase(), signX, signY + 46, { width: 200, align: 'center' });
+  // Tanda tangan Divisi di ruang antara label dan nama (2026-11-20).
+  image(doc, tandaTanganPenanggungJawab, signX + 25, signY + 13, { fit: [150, 42], align: 'center', valign: 'bottom' });
+  doc.font('bold').fontSize(10).text((penanggungJawab ?? '').toUpperCase(), signX, signY + 58, { width: 200, align: 'center' });
 }
 
 // Tabel nilai: NO | nama | ANGKA | PREDIKAT, diakhiri baris RATA-RATA. Tabel kompetensi punya kepala dua baris (NILAI di

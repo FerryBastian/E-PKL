@@ -7,6 +7,7 @@ import { formatDate } from '../../lib/format';
 import { today } from '../../lib/today';
 import { useAuthStore } from '../../stores/auth';
 import { useFilePreviewStore } from '../../stores/file-preview';
+import SignaturePad from '../../components/SignaturePad.vue';
 import AspectSettingsDialog from './AspectSettingsDialog.vue';
 import EvaluationDetailView from './EvaluationDetailView.vue';
 
@@ -29,6 +30,12 @@ async function open(role = 'divisi', data = base, provide = {}) {
   await flushPromises();
   return wrapper;
 }
+// Tanda tangan wajib saat mengirim nilai (2026-11-20). Kanvas tidak tersedia di jsdom, jadi hasilnya dipancarkan langsung.
+const TTD = 'data:image/png;base64,iVBORw0KGgo=';
+const sign = async (wrapper) => {
+  wrapper.findComponent(SignaturePad).vm.$emit('update:modelValue', TTD);
+  await flushPromises();
+};
 const input = (wrapper, label) => wrapper.find(`#${wrapper.findAll('label').find((l) => l.text() === label).attributes('for')}`);
 
 beforeEach(() => {
@@ -49,6 +56,7 @@ describe('formulir nilai dua kelompok seperti daftar nilai sertifikat', () => {
     await input(wrapper, 'Komunikasi').setValue('70');
     // (85 + 70) / 2 = 77,5 dibulatkan 78.
     expect(wrapper.text()).toContain('Nilai akhir (rata-rata kedua kelompok)78');
+    await sign(wrapper);
     await wrapper.find('form').trigger('submit');
     await flushPromises();
     expect(submitEvaluation).toHaveBeenCalledWith(5, {
@@ -57,6 +65,7 @@ describe('formulir nilai dua kelompok seperti daftar nilai sertifikat', () => {
         { nama: 'Disiplin', kelompok: 'kepribadian', nilai: 70 }, { nama: 'Komunikasi', kelompok: 'kepribadian', nilai: 70 },
       ],
       catatan: '',
+      tandaTangan: TTD,
     });
   });
 
@@ -75,7 +84,20 @@ describe('formulir nilai dua kelompok seperti daftar nilai sertifikat', () => {
 describe('modal tertutup setelah nilai terkirim', () => {
   async function fillAll(wrapper) {
     for (const label of ['Mengoperasikan CNC Milling', 'Finishing', 'Disiplin', 'Komunikasi']) await input(wrapper, label).setValue('80');
+    await sign(wrapper);
   }
+
+  it('tanpa tanda tangan nilai tidak terkirim dan kotaknya ditandai', async () => {
+    const wrapper = await open();
+    for (const label of ['Mengoperasikan CNC Milling', 'Finishing', 'Disiplin', 'Komunikasi']) await input(wrapper, label).setValue('80');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(submitEvaluation).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('Tanda tangani dulu sebelum mengirim nilai ke HRD.');
+    expect(wrapper.findComponent(SignaturePad).props('invalid')).toBe(true);
+    await sign(wrapper);
+    expect(wrapper.text()).not.toContain('Tanda tangani dulu sebelum mengirim nilai ke HRD.');
+  });
 
   it('Divisi mengirim nilai: modal ditutup tanpa memuat ulang detail', async () => {
     const close = vi.fn();

@@ -3031,10 +3031,16 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "tandaTangan": {
+                    "type": "string",
+                    "maxLength": 1500000,
+                    "pattern": "^data:image\\/png;base64,[A-Za-z0-9+/]+=*$"
                   }
                 },
                 "required": [
-                  "aspek"
+                  "aspek",
+                  "tandaTangan"
                 ]
               }
             }

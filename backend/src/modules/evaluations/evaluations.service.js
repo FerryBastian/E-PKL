@@ -264,10 +264,20 @@ export async function submit(participantId, body, user) {
   }
   const aspek = expected.map((a) => ({ ...a, nilai: given.get(key(a)) }));
   const nilaiAkhir = finalScore(aspek);
+  // Tanda tangan disimpan sebagai berkas sebelum transaksi, seperti unggahan lain; jenisnya dipastikan PNG dari isinya.
+  let signature;
+  try {
+    signature = await files.store({
+      buffer: Buffer.from(body.tandaTangan.split(',')[1], 'base64'), originalName: `tanda-tangan-${item.kodePeserta}.png`, category: 'tanda_tangan_nilai', uploadedBy: user.id,
+    });
+  } catch (error) {
+    throw invalid([{ field: 'tandaTangan', message: error instanceof AppError ? error.message : 'Tanda tangan tidak bisa disimpan. Coba lagi.' }]);
+  }
+  if (signature.mime !== 'image/png') throw invalid([{ field: 'tandaTangan', message: 'Tanda tangan harus berupa gambar PNG.' }]);
   return prisma.$transaction(async (tx) => {
     const data = {
       aspek, nilaiAkhir, catatan: body.catatan ?? null, status: 'menunggu_verifikasi', evaluatedBy: user.id, evaluatedAt: new Date(), reviewNote: null,
-      kompetensiKeahlian: skillOf(item), correctedBy: null, correctedAt: null,
+      kompetensiKeahlian: skillOf(item), correctedBy: null, correctedAt: null, signatureFileId: signature.id,
     };
     const saved = await tx.participantEvaluation.upsert({ where: { participantId }, create: { participantId, ...data }, update: data });
     await audit.log(tx, {
@@ -378,6 +388,8 @@ async function certificateInput(item, db, { nomor, date }) {
     kompetensi: scoreTable(item.evaluation.aspek, 'kompetensi', predicates),
     kepribadian: scoreTable(item.evaluation.aspek, 'kepribadian', predicates),
     penanggungJawab: item.evaluation.evaluator?.name ?? null,
+    // Tanda tangan Divisi saat mengirim nilai (2026-11-20); nilai lama tanpa tanda tangan dicetak tanpa gambar.
+    tandaTanganPenanggungJawab: await readImage(item.evaluation.signatureFileId),
   };
 }
 

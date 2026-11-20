@@ -7,7 +7,7 @@ import { access } from 'node:fs/promises';
 import path from 'node:path';
 import { addDays, today } from '../src/utils/dates.js';
 import { hashToken } from '../src/utils/tokens.js';
-import { api, auth, createFile, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
+import { TTD, api, auth, createFile, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 const d = (s) => new Date(`${s}T00:00:00Z`);
@@ -48,7 +48,7 @@ const ASPEK = ['Keterampilan teknis', 'Ketelitian dan mutu kerja', 'Inisiatif', 
 const KEPRIBADIAN = ['Disiplin', 'Tanggung Jawab', 'Komunikasi', 'Etos Kerja', 'Antusias Belajar'];
 const pribadi = (values) => KEPRIBADIAN.map((nama, i) => ({ nama, kelompok: 'kepribadian', nilai: values[i] }));
 const nilai = (values, kepribadian = [80, 80, 80, 80, 80]) => ({
-  aspek: [...ASPEK.map((nama, i) => ({ nama, nilai: values[i] })), ...pribadi(kepribadian)], catatan: 'Rajin.',
+  aspek: [...ASPEK.map((nama, i) => ({ nama, nilai: values[i] })), ...pribadi(kepribadian)], catatan: 'Rajin.', tandaTangan: TTD,
 });
 
 describe('penilaian akhir dan sertifikat (workflow bagian 11)', () => {
@@ -255,7 +255,7 @@ describe('aspek penilaian per divisi dan workshop, predikat (review klien butir 
     // Nilai harus untuk aspek yang berlaku, bukan daftar umum.
     const url = `/api/v1/evaluations/${p.id}`;
     expect((await api().put(url).set(auth(ctx.divisi.token)).send(nilai([80, 90, 85, 75]))).status).toBe(400);
-    const scored = await api().put(url).set(auth(ctx.divisi.token)).send({ aspek: [...ws.map((nama, i) => ({ nama, nilai: [90, 84][i] })), ...pribadi([87, 87, 87, 87, 87])], catatan: 'Teliti.' });
+    const scored = await api().put(url).set(auth(ctx.divisi.token)).send({ aspek: [...ws.map((nama, i) => ({ nama, nilai: [90, 84][i] })), ...pribadi([87, 87, 87, 87, 87])], catatan: 'Teliti.', tandaTangan: TTD });
     expect(scored.body.data).toMatchObject({ evaluation: { nilaiAkhir: 87 }, predikat: 'Baik' });
 
     // Daftar kosong kembali memakai daftar di atasnya.
@@ -291,8 +291,8 @@ describe('aspek penilaian per divisi dan workshop, predikat (review klien butir 
     await save({ aspekPenilaian: [panjang], workshops: [{ id: workshop.id, aspekPenilaian: [], aspekKepribadian: ['Kerapian'] }] });
     expect(await detail()).toMatchObject({ aspekPenilaian: [panjang], aspekKepribadian: ['Kerapian'] });
     const url = `/api/v1/evaluations/${p.id}`;
-    expect((await api().put(url).set(auth(ctx.divisi.token)).send({ aspek: [{ nama: panjang, nilai: 80 }, ...pribadi([80, 80, 80, 80, 80])] })).status).toBe(400);
-    const scored = await api().put(url).set(auth(ctx.divisi.token)).send({ aspek: [{ nama: panjang, nilai: 90 }, { nama: 'Kerapian', kelompok: 'kepribadian', nilai: 70 }] });
+    expect((await api().put(url).set(auth(ctx.divisi.token)).send({ aspek: [{ nama: panjang, nilai: 80 }, ...pribadi([80, 80, 80, 80, 80])], tandaTangan: TTD })).status).toBe(400);
+    const scored = await api().put(url).set(auth(ctx.divisi.token)).send({ aspek: [{ nama: panjang, nilai: 90 }, { nama: 'Kerapian', kelompok: 'kepribadian', nilai: 70 }], tandaTangan: TTD });
     expect(scored.status).toBe(200);
     expect(scored.body.data.evaluation.nilaiAkhir).toBe(80);
 
@@ -366,7 +366,7 @@ describe('sertifikat mengikuti template klien (review butir 18 dan 19)', () => {
     const detail = (await api().get(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token))).body.data;
     expect(detail).toMatchObject({ kompetensiKeahlian: 'CNC Operator', aspekKepribadian: KEPRIBADIAN });
     // Unsur kepribadian wajib ikut dinilai.
-    const tanpaKepribadian = { aspek: ASPEK.map((nama) => ({ nama, nilai: 90 })) };
+    const tanpaKepribadian = { aspek: ASPEK.map((nama) => ({ nama, nilai: 90 })), tandaTangan: TTD };
     expect((await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token)).send(tanpaKepribadian)).status).toBe(400);
     await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token)).send(nilai([90, 90, 90, 88], [89, 89, 89, 89, 90]));
     const verified = await api().post(`/api/v1/evaluations/${p.id}/verify`).set(auth(ctx.hrd.token));
@@ -461,7 +461,7 @@ describe('divisi penilai peserta rolling', () => {
     const detail = await api().get(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token));
     expect(detail.body.data).toMatchObject({ aspekPenilaian: ['Perakitan'], sumberAspek: 'divisi', kompetensiKeahlian: 'Produksi' });
     const saved = await api().put(`/api/v1/evaluations/${p.id}`).set(auth(ctx.divisi.token))
-      .send({ aspek: [{ nama: 'Perakitan', kelompok: 'kompetensi', nilai: 85 }, ...pribadi([80, 80, 80, 80, 80])] });
+      .send({ aspek: [{ nama: 'Perakitan', kelompok: 'kompetensi', nilai: 85 }, ...pribadi([80, 80, 80, 80, 80])], tandaTangan: TTD });
     expect(saved.status).toBe(200);
     expect((await api().put(`/api/v1/evaluations/${p.id}`).set(auth(lain.token)).send(nilai([80, 80, 80, 80]))).status).toBe(404);
 
@@ -504,5 +504,36 @@ describe('penanda tangan sertifikat ditetapkan di kode (2026-11-20)', () => {
     await access(path.join(ASSET_DIR, 'tanda-tangan.png'));
     expect(Buffer.isBuffer(signer.signature)).toBe(true);
     expect(signer.stamp).toBeUndefined();
+  });
+});
+
+// Divisi menandatangani saat mengirim nilai (permintaan klien 2026-11-20); tanda tangan dicetak di daftar nilai sertifikat.
+describe('tanda tangan penanggung jawab saat mengirim nilai', () => {
+  it('wajib PNG, tersimpan bersama nilai, bisa dilihat HRD, dan diganti saat nilai dikirim ulang', async () => {
+    const ctx = await setup();
+    const p = await ctx.participant({ nama: 'Bima', masuk: addDays(T, -180), selesai: addDays(T, -1), status: 'selesai' });
+    const url = `/api/v1/evaluations/${p.id}`;
+    const send = (extra) => api().put(url).set(auth(ctx.divisi.token)).send({ ...nilai([80, 80, 80, 80]), ...extra });
+
+    const unsigned = await send({ tandaTangan: undefined });
+    expect(unsigned.status).toBe(400);
+    expect(unsigned.body.error.details).toContainEqual({ field: 'tandaTangan', message: 'Tanda tangani dulu sebelum mengirim nilai ke HRD.' });
+    const notPng = await send({ tandaTangan: `data:image/png;base64,${Buffer.from('%PDF-1.4 bukan gambar').toString('base64')}` });
+    expect(notPng.status).toBe(400);
+    expect(notPng.body.error.details[0].field).toBe('tandaTangan');
+    expect(await prisma.participantEvaluation.count()).toBe(0);
+
+    const first = await send();
+    expect(first.status).toBe(200);
+    const fileId = first.body.data.evaluation.signatureFileId;
+    expect(fileId).toEqual(expect.any(Number));
+    expect(await prisma.file.findUnique({ where: { id: fileId } })).toMatchObject({ category: 'tanda_tangan_nilai', mime: 'image/png', uploadedBy: ctx.divisi.user.id });
+    expect((await api().get(`/api/v1/files/${fileId}`).set(auth(ctx.hrd.token))).status).toBe(200);
+
+    await api().post(`${url}/return`).set(auth(ctx.hrd.token)).send({ alasan: 'Periksa lagi.' });
+    const again = await send();
+    expect(again.body.data.evaluation.signatureFileId).not.toBe(fileId);
+    const verified = await api().post(`${url}/verify`).set(auth(ctx.hrd.token));
+    expect(verified.body.data.statusPenilaian).toBe('siap_diunduh');
   });
 });

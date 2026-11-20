@@ -24,6 +24,11 @@ export const submitBody = z.object({
     nilai: formNumber((n) => n.int().min(0, { error: 'Nilai 0 sampai 100.' }).max(100, { error: 'Nilai 0 sampai 100.' }), 'Isi nilai 0 sampai 100.'),
   })).min(1).max(24),
   catatan: z.string().trim().max(1000).transform((v) => v || null).nullable().optional(),
+  // Tanda tangan penanggung jawab (permintaan klien 2026-11-20): PNG dari kotak tanda tangan di form, sebagai data URL.
+  // Jenis dan ukurannya diperiksa lagi dari isi berkas saat disimpan.
+  tandaTangan: z.string({ error: 'Tanda tangani dulu sebelum mengirim nilai ke HRD.' })
+    .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/, { error: 'Tanda tangani dulu sebelum mengirim nilai ke HRD.' })
+    .max(1_500_000, { error: 'Gambar tanda tangan terlalu besar.' }),
 });
 export const returnBody = z.object({ alasan: z.string().trim().min(5, { error: 'Tulis alasan minimal 5 karakter.' }).max(1000) });
 
