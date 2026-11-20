@@ -155,6 +155,49 @@ export async function createBySchool(body, user) {
   return { ...await repository.findById(id), mouAktif: await hasActiveMou(school.id) };
 }
 
+// HRD mendaftarkan satu pelamar di program yang sudah ditutup (persetujuan klien 2026-11-20). Program tetap tertutup dan
+// tidak tampil di portal; kuotanya ditambah satu khusus untuk pelamar ini (kursiTambahan), lalu pelamar menempuh tahapan
+// biasa: interview, diterima, data diri, dan pembekalan. Di aplikasi pelamar ini tampil sama seperti pelamar lain; hanya
+// audit log yang mencatat penambahan kuota dan siapa yang mendaftarkan. Kontak pengajuan memakai kontak sekolah atau
+// kampus bila tercatat (surat balasan sampai ke instansinya), atau pelamar sendiri.
+export const programClosed = (quota) => quota.status === 'terpenuhi' || (quota.status === 'dibuka' && Boolean(quota.batasPendaftaran) && quota.batasPendaftaran < today());
+export async function createByHrd(requestId, body, user) {
+  const quota = await requests.findById(requestId);
+  if (!quota || !['dibuka', 'terpenuhi'].includes(quota.status)) throw new AppError('Program PKL tidak ditemukan atau belum pernah dibuka.', 404, 'NOT_FOUND');
+  if (!programClosed(quota)) {
+    throw new AppError('Program ini masih menerima pendaftaran. Pelamar bisa didaftarkan lewat portal seperti biasa.', 409, 'QUOTA_OPEN');
+  }
+  const surat = await files.findActive(body.suratFileId);
+  if (!surat || surat.uploadedBy !== user.id) throw invalid([{ field: 'suratFileId', message: 'Unggah surat pengajuan dari sekolah atau kampus.' }]);
+  const school = await schools.findActiveById(body.schoolId);
+  if (!school) throw invalid([{ field: 'schoolId', message: 'Pilih sekolah atau kampus yang terdaftar.' }]);
+  const student = { nama: body.nama, majorId: body.majorId, nisnNim: body.nisnNim, email: body.email, phone: body.phone };
+  const details = [];
+  if (!await prisma.major.count({ where: { id: body.majorId, isActive: true } })) details.push({ field: 'majorId', message: 'Pilih jurusan dari daftar.' });
+  const [duplicate] = await repository.findActiveDuplicates(requestId, [student]);
+  if (duplicate) details.push({ field: 'nisnNim', message: `Pelamar ini sudah punya pengajuan aktif pada program PKL yang sama (${duplicate.noRegistrasiPeserta}).` });
+  const [returned] = await participants.findBlockingReturns({ schoolId: school.id, students: [student] });
+  if (returned) details.push({ field: 'nisnNim', message: `Pelamar ini pernah dikembalikan dari PKL (${returned.kodePeserta}) dan tidak bisa didaftarkan lagi.` });
+  if (details.length) throw invalid(details);
+
+  const contact = school.contactEmail
+    ? { name: school.contactName || school.name, email: school.contactEmail, phone: school.contactPhone || student.phone }
+    : { name: student.nama, email: student.email, phone: student.phone };
+  const afterCreate = async (tx, application) => {
+    await tx.$queryRaw`SELECT id FROM placement_requests WHERE id = ${requestId} FOR UPDATE`;
+    const before = await tx.placementRequest.findUnique({ where: { id: requestId }, select: { jumlah: true } });
+    await tx.placementRequest.update({ where: { id: requestId }, data: { jumlah: before.jumlah + 1 } });
+    await audit.log(tx, {
+      entity: 'placement_requests', entityId: requestId, action: 'tambah_kuota', oldValue: { jumlah: before.jumlah }, newValue: { jumlah: before.jumlah + 1 },
+      reason: `Kuota ditambah satu untuk pelamar yang didaftarkan HRD (${application.noRegistrasi}).`, userId: user.id,
+    });
+  };
+  const id = await createInTransaction({
+    quota, school, source: 'sekolah', user, contact, students: [{ ...student, kursiTambahan: true }], suratFileId: surat.id, afterCreate,
+  });
+  return repository.findById(id);
+}
+
 // Pemohon melihat semua pengajuan instansinya, termasuk yang dikirim akun lain dari instansi yang sama, dan lamaran
 // mandiri mahasiswanya yang sudah diterima (repository.visibleToInstitution); admin dan HRD melihat semua. Akun yang
 // menunggu persetujuan bergabung hanya melihat pengajuan kirimannya sendiri (2026-11-13).

@@ -20,6 +20,7 @@ import { useQueryDialog } from '../../lib/use-query-dialog';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
 import { CLOSE_DETAIL } from '../../lib/detail-modal';
+import AddApplicantDialog from './AddApplicantDialog.vue';
 import RequestFormDialog from './RequestFormDialog.vue';
 
 const route = useRoute();
@@ -119,6 +120,11 @@ async function confirmReview() {
     review.saving = false;
   }
 }
+
+// Tambah peserta (persetujuan klien 2026-11-20): HRD mendaftarkan pelamar di program yang sudah ditutup, yaitu Terpenuhi
+// atau Dibuka dengan batas pendaftaran lewat. Kuota bertambah satu dan program tetap tertutup.
+const programClosed = computed(() => request.value?.status === 'terpenuhi' || (request.value?.status === 'dibuka' && request.value?.pendaftaranDitutup));
+const addDialog = ref(false);
 
 // Tutup pendaftaran (alur umum tahap 3): HRD mengakhiri kuota Dibuka sebelum penuh. Dialog menyebut dampaknya, termasuk
 // pelamar yang belum diputuskan dan tidak bisa diterima lagi setelah ditutup.
@@ -261,7 +267,7 @@ async function confirmPublish() {
         />
 
         <div
-          v-if="(isDivisi && ['draft', 'perlu_revisi'].includes(request.status)) || (isStaff && ['diajukan', 'disetujui'].includes(request.status)) || request.status === 'dibuka'"
+          v-if="(isDivisi && ['draft', 'perlu_revisi'].includes(request.status)) || (isStaff && ['diajukan', 'disetujui'].includes(request.status)) || request.status === 'dibuka' || (isStaff && programClosed)"
           class="flex flex-col gap-2 border-t border-garis pt-4 sm:flex-row sm:flex-wrap"
         >
           <template v-if="isDivisi && ['draft', 'perlu_revisi'].includes(request.status)">
@@ -322,6 +328,13 @@ async function confirmPublish() {
             @click="openClose"
           >
             Tutup pendaftaran
+          </BaseButton>
+          <BaseButton
+            v-if="isStaff && programClosed"
+            variant="secondary"
+            @click="addDialog = true"
+          >
+            Tambah peserta
           </BaseButton>
         </div>
       </section>
@@ -656,6 +669,12 @@ async function confirmPublish() {
         </div>
       </div>
     </BaseDialog>
+    <AddApplicantDialog
+      v-if="isStaff && request"
+      v-model:open="addDialog"
+      :request="request"
+      @saved="load"
+    />
     <RequestFormDialog
       v-if="isDivisi || isStaff"
       v-model:open="editOpen"

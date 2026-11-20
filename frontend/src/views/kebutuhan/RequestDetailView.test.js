@@ -19,7 +19,7 @@ const request = (patch = {}) => ({
 const open = async (role) => {
   setActivePinia(createPinia());
   useAuthStore().user = { id: 1, name: 'Akun', role };
-  const wrapper = mount(RequestDetailView, { attachTo: document.body, global: { stubs: { RouterLink: { props: ['to'], template: '<a><slot /></a>' }, RequestFormDialog: true } } });
+  const wrapper = mount(RequestDetailView, { attachTo: document.body, global: { stubs: { RouterLink: { props: ['to'], template: '<a><slot /></a>' }, RequestFormDialog: true, AddApplicantDialog: true } } });
   await flushPromises();
   return wrapper;
 };
@@ -104,5 +104,18 @@ describe('review pengajuan Diajukan', () => {
   it('Divisi tidak bisa mengubah pengajuan yang sudah Diajukan', async () => {
     getRequest.mockResolvedValue(request({ status: 'diajukan', batasPendaftaran: null }));
     expect(button(await open('divisi'), 'Ubah pengajuan')).toBeUndefined();
+  });
+});
+
+// HRD mendaftarkan pelamar di program yang sudah ditutup (persetujuan klien 2026-11-20).
+describe('tambah peserta di program tertutup', () => {
+  it('hanya HRD, dan hanya untuk program Terpenuhi atau Dibuka yang batas daftarnya lewat', async () => {
+    getRequest.mockResolvedValue(request({ status: 'terpenuhi' }));
+    expect(button(await open('hrd'), 'Tambah peserta')).toBeDefined();
+    expect(button(await open('divisi'), 'Tambah peserta')).toBeUndefined();
+    getRequest.mockResolvedValue(request({ status: 'dibuka', pendaftaranDitutup: true }));
+    expect(button(await open('hrd'), 'Tambah peserta')).toBeDefined();
+    getRequest.mockResolvedValue(request({ status: 'dibuka', pendaftaranDitutup: false }));
+    expect(button(await open('hrd'), 'Tambah peserta')).toBeUndefined();
   });
 });

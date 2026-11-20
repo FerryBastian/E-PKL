@@ -24,3 +24,9 @@ export const schoolApplicationBody = z.object({
   students: z.array(z.object(studentFields)).min(1).max(50),
 });
 export const tokenParams = z.object({ token: z.string().min(20).max(200) });
+// Pelamar yang didaftarkan HRD langsung di program yang sudah ditutup (persetujuan klien 2026-11-20).
+export const hrdApplicantBody = z.object({
+  ...studentFields,
+  schoolId: pick('Pilih sekolah atau kampus.'),
+  suratFileId: pick('Unggah surat pengajuan dari sekolah atau kampus.'),
+});

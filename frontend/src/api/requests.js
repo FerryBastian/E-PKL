@@ -13,3 +13,5 @@ export const reviewRequest = (id, body) => api(`/requests/${id}/review`, { metho
 export const publishRequest = (id, body) => api(`/requests/${id}/publish`, { method: 'POST', body });
 // HRD menutup pendaftaran sebelum kuota penuh; alasan wajib dan dikirim ke PIC Divisi.
 export const closeRequest = (id, body) => api(`/requests/${id}/close`, { method: 'POST', body });
+// HRD mendaftarkan satu pelamar di program yang sudah ditutup; kuota ditambah satu (persetujuan klien 2026-11-20).
+export const addApplicantByHrd = (id, body) => api(`/requests/${id}/pelamar`, { method: 'POST', body });

@@ -280,9 +280,15 @@ export async function accept(id, body, user) {
     // MOU tetap wajib dilengkapi setelah bergabung: email penerimaan memintanya dan Monitoring mendaftar instansinya.
     const mouAktif = await hasActiveMou(applicant.application.school.id, undefined, tx);
     const request = await repository.lockRequest(applicant.application.request.id, tx);
-    if (request.status !== 'dibuka') throw new AppError('Program PKL ini sudah terpenuhi atau tidak dibuka.', 409, 'QUOTA_FULL');
+    // Pelamar yang didaftarkan HRD dengan kursi tambahan (2026-11-20) tetap bisa diterima di program yang sudah Terpenuhi;
+    // kursinya dicadangkan, jadi pelamar lain tidak bisa memakainya selama pelamar itu masih diproses.
+    const extraSeat = applicant.kursiTambahan === true;
+    if (request.status !== 'dibuka' && !(extraSeat && request.status === 'terpenuhi')) throw new AppError('Program PKL ini sudah terpenuhi atau tidak dibuka.', 409, 'QUOTA_FULL');
     const filled = await participants.countByRequest(request.id, tx);
-    if (filled >= request.jumlah) throw new AppError('Kuota sudah penuh.', 409, 'QUOTA_FULL');
+    const reserved = extraSeat ? 0 : await tx.applicationStudent.count({
+      where: { kursiTambahan: true, status: { in: ['pengajuan_masuk', 'interview'] }, application: { requestId: request.id } },
+    });
+    if (filled + reserved >= request.jumlah) throw new AppError('Kuota sudah penuh.', 409, 'QUOTA_FULL');
 
     const { count } = await repository.updateStatusIf(id, ['interview'], { status: 'diterima' }, tx);
     if (!count) throw new AppError('Status calon peserta PKL baru saja berubah. Muat ulang halaman.', 409, 'INVALID_TRANSITION');
@@ -310,7 +316,7 @@ export async function accept(id, body, user) {
       newValue: { kodePeserta: participant.kodePeserta, tanggalMasuk: body.tanggalMasuk, tanggalSelesai: body.tanggalSelesai, divisionId: body.divisionId, workshopId: body.workshopId ?? null },
       userId: user.id,
     });
-    if (filled + 1 === request.jumlah) await markFulfilled(tx, request.id);
+    if (request.status === 'dibuka' && filled + 1 === request.jumlah) await markFulfilled(tx, request.id);
 
     const workshop = body.workshopId ? await references.findWorkshopById(body.workshopId) : null;
     const penempatan = [division.name, workshop?.name].filter(Boolean).join(', ');
@@ -420,6 +426,17 @@ async function rejectOne(id, { alasan }, user) {
     await audit.log(tx, {
       entity: 'application_students', entityId: id, action: 'status', oldValue: { status: applicant.status }, newValue: { status: 'ditolak' }, reason: alasan, userId: user.id,
     });
+    // Kursi tambahan dari HRD (2026-11-20) dikembalikan bila pelamarnya tidak jadi diterima, supaya kuota tetap sesuai.
+    if (applicant.kursiTambahan) {
+      const requestId = applicant.application.request.id;
+      await tx.$queryRaw`SELECT id FROM placement_requests WHERE id = ${requestId} FOR UPDATE`;
+      const { jumlah } = await tx.placementRequest.findUnique({ where: { id: requestId }, select: { jumlah: true } });
+      await tx.placementRequest.update({ where: { id: requestId }, data: { jumlah: jumlah - 1 } });
+      await audit.log(tx, {
+        entity: 'placement_requests', entityId: requestId, action: 'kurangi_kuota', oldValue: { jumlah }, newValue: { jumlah: jumlah - 1 },
+        reason: `Kuota dikembalikan karena pelamar ${applicant.noRegistrasiPeserta} tidak diterima.`, userId: user.id,
+      });
+    }
     // Siswa atau mahasiswa dan instansi pengajunya menerima pesan masing-masing, berisi penolakan dan alasannya saja
     // (permintaan klien 2026-11-12: tanpa ajakan mendaftar ke lowongan lain).
     const mandiri = applicant.application.source === 'siswa';

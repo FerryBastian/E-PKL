@@ -28,6 +28,50 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-11-20: HRD menambah peserta di program yang sudah ditutup
+
+**Ruang lingkup:** backend, frontend, docs
+
+**Alasan:** kasus anomali dari klien: program PKL sudah ditutup, tetapi ada pelamar yang perlu dimasukkan. Usulan enam poin dikirim ke klien dan disetujui pada 2026-11-20:
+1. Program tetap tertutup.
+2. HRD menambah satu kursi dan mendaftarkan pelamar.
+3. Tahapan selanjutnya sama dengan peserta lain.
+4. Tidak ada penanda khusus.
+5. Syarat MOU dikecualikan.
+6. Riwayat tetap tercatat secara netral.
+
+**Perubahan:**
+
+- `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261120180000_kursi_tambahan/`: kolom `application_students.kursi_tambahan`. Kolom ini internal, hanya untuk aturan kuota, dan tidak ditampilkan.
+- `backend/src/modules/applications/applications.service.js`, `applications.schema.js`: `createByHrd` dan `hrdApplicantBody`.
+  - Hanya untuk program Terpenuhi, atau Dibuka dengan batas daftar lewat (selain itu `QUOTA_OPEN`).
+  - Surat diunggah HRD sendiri; sekolah dan jurusan harus aktif; duplikat dan siswa yang pernah dikembalikan ditolak.
+  - Pengajuan dibuat lewat `createInTransaction`, jadi pelamar menerima tautan cek status seperti biasa. Kontaknya kontak sekolah/kampus bila tercatat, atau pelamar sendiri.
+  - Kuota +1 dikunci `FOR UPDATE`, dan audit `tambah_kuota` dicatat dengan kalimat netral.
+- `backend/src/modules/applications/applicants.service.js`:
+  - Pelamar berkursi tambahan boleh diterima di program Terpenuhi.
+  - Pelamar lain tidak bisa memakai kursi yang masih dicadangkan.
+  - `markFulfilled` hanya untuk program yang masih Dibuka.
+  - Bila pelamar berkursi tambahan ditolak, kuota dikembalikan (audit `kurangi_kuota`).
+- `backend/src/modules/requests/requests.routes.js`: `POST /requests/:id/pelamar` (admin, hrd).
+- `backend/tests/hrd-applicants.test.js` (baru):
+  - Program Terpenuhi: kuota +1, program tetap tertutup dan tidak di portal, tautan status, audit, tampil sama seperti pelamar lain, dan bisa diterima sementara pelamar biasa tetap ditolak.
+  - Program Dibuka yang lewat batas: kursi dicadangkan.
+  - Penolakan: kuota dikembalikan.
+- `frontend/src/views/kebutuhan/AddApplicantDialog.vue` (baru, + tes): isian pelamar, pencarian sekolah/kampus di server, jurusan utama di kelompok teratas, dan surat pengajuan.
+- `frontend/src/views/kebutuhan/RequestDetailView.vue` (+ tes): tombol **Tambah peserta** untuk HRD di program yang sudah ditutup. `frontend/src/api/requests.js`: `addApplicantByHrd`.
+- `frontend/src/views/audit/AuditLogView.vue`: label aksi baru hari ini (kuota ditambah/dikembalikan, rolling koreksi, temuan penempatan, surat pernyataan pembekalan, divisi digabung/diganti nama) dan entitas "Penempatan tidak sesuai absensi".
+- `docs/openapi.json` (dibuat ulang), `docs/api.md`, `docs/instruksi-alur-pengeerjaan.md`, `docs/DESIGN.md`.
+
+**Verifikasi:**
+- `npx vitest run` backend: 528 lulus. Frontend: 600 lulus. ESLint bersih.
+- Migration diterapkan di dev; `prisma migrate diff`: tidak ada perbedaan.
+- Di browser sebagai superadmin pada REQ-2026-0005 (Terpenuhi): tombol Tambah peserta tampil; dialog menyebut kuota 4 menjadi 5 dan pencarian sekolah berjalan. Pelamar sengaja tidak didaftarkan.
+
+**Catatan:** poin 5 (syarat MOU dikecualikan) tidak memerlukan perubahan, karena sejak 2026-11-11 penerimaan peserta memang tidak lagi mensyaratkan MOU aktif.
+
+---
+
 ## 2026-11-20: Rolling koreksi dan deteksi penempatan tidak sesuai absensi
 
 **Ruang lingkup:** backend, frontend, docs

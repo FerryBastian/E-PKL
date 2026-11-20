@@ -37,6 +37,7 @@ const entities = {
   mou_proposals: { label: 'Proposal MOU', link: (e) => e.entityId && { name: 'proposal-mou-detail', params: { id: e.entityId } } },
   nurturings: { label: 'Nurturing', link: (e) => e.entityId && { name: 'nurturing-detail', params: { id: e.entityId } } },
   placement_changes: { label: 'Rolling dan perbantuan', link: (e) => e.entityId && { name: 'rolling-detail', params: { id: e.entityId } } },
+  placement_anomalies: { label: 'Penempatan tidak sesuai absensi', link: () => ({ name: 'rolling', query: { tab: 'anomali' } }) },
   message_threads: { label: 'Chat instansi', link: (e) => e.entityId && { name: 'pesan-instansi-detail', params: { id: e.entityId } } },
   messages: { label: 'Pesan chat' },
   worktime_validations: { label: 'Validasi rekap absensi' },
@@ -56,6 +57,9 @@ const actionLabels = {
   delete: 'Dihapus', hapus: 'Dihapus', close: 'Pendaftaran ditutup', schedule: 'Dijadwalkan', complete: 'Hasil dicatat', cancel: 'Dibatalkan',
   dibuka_hrd: 'Dibuka HRD', penilaian: 'Nilai dikirim', penilaian_dikembalikan: 'Nilai dikembalikan', koreksi_penilaian: 'Nilai dikoreksi',
   sertifikat_terbit: 'Sertifikat terbit', minta_data_diri: 'Data diri diminta', unggah_hrd: 'Dokumen diunggah HRD', revisi_hrd: 'Direvisi HRD', perbantuan: 'Perbantuan dicatat',
+  // 2026-11-20: kuota program, rolling koreksi, temuan penempatan, surat pernyataan di pembekalan, dan daftar divisi.
+  tambah_kuota: 'Kuota ditambah', kurangi_kuota: 'Kuota dikembalikan', koreksi: 'Rolling koreksi', abaikan: 'Temuan diabaikan', terdeteksi: 'Temuan terdeteksi',
+  tanda_tangan_pembekalan: 'Surat pernyataan ditandatangani', gabung_divisi: 'Divisi digabung', ganti_nama: 'Nama diganti',
   reprint: 'Dicetak ulang', export: 'Data diunduh', unduh_uang_saku: 'Data uang saku diunduh', format_nomor: 'Format nomor diubah',
   sinkron_dbis: 'Disinkronkan dari DBIS', setujui_gabung_instansi: 'Permintaan bergabung disetujui', tolak_gabung_instansi: 'Permintaan bergabung ditolak',
 };

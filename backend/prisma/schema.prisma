@@ -933,6 +933,10 @@ model ApplicationStudent {
   phone               String
   status              ApplicantStatus @default(pengajuan_masuk)
   rejectReason        String?         @map("reject_reason")
+  // Pelamar yang didaftarkan HRD di program yang sudah ditutup (persetujuan klien 2026-11-20): kuota program ditambah satu
+  // khusus untuk pelamar ini, jadi ia tetap bisa diterima walau program Terpenuhi, dan pelamar lain tidak memakai kursinya.
+  // Hanya dipakai aturan kuota; tidak ditampilkan di aplikasi.
+  kursiTambahan       Boolean         @default(false) @map("kursi_tambahan")
   createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 
