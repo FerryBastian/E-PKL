@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
   observer?.disconnect();
 });
 
-const navButton = 'inline-flex h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors duration-150';
+const navButton = 'tombol inline-flex h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors duration-150';
 const ghost = `${navButton} border border-nav-lembut text-nav-teks hover:bg-white/10`;
 const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
 </script>
@@ -182,7 +182,7 @@ const light = `${navButton} bg-primer text-di-primer hover:bg-primer-hover`;
             v-for="s in sections"
             :key="s.hash"
             :to="sectionLink(s.hash)"
-            class="relative inline-flex h-11 items-center rounded-md px-3 text-sm font-medium transition-colors duration-150 hover:bg-white/10"
+            class="tombol relative inline-flex h-11 items-center rounded-md px-3 text-sm font-medium transition-colors duration-150 hover:bg-white/10"
             :class="activeHash === s.hash ? 'text-white after:absolute after:inset-x-3 after:bottom-1 after:h-0.5 after:rounded-full after:bg-aksen-nav' : ''"
             :aria-current="activeHash === s.hash ? 'location' : undefined"
           >

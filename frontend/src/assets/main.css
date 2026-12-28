@@ -135,6 +135,30 @@
   }
 }
 
+/* Efek tekan semua tombol (permintaan pengguna 2026-12-28, DESIGN.md bagian 8): mengecil cepat saat ditekan, kembali
+   lebih pelan saat dilepas. Sengaja di luar @layer supaya daftar transisinya menang atas kelas transition-* Tailwind.
+   Properti `scale` terpisah dari `transform`, jadi posisi tombol yang memakai translate tidak berubah. */
+button, .tombol {
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, translate, scale, rotate;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+:is(button, .tombol):active:not(:disabled, [aria-disabled='true']) {
+  scale: 0.96;
+  transition-duration: 50ms;
+}
+/* Baris selebar daftar: mengecilkannya menggeser teks di kedua ujung, jadi cukup meredup. */
+button.w-full.text-left:active:not(:disabled) {
+  scale: none;
+  opacity: 0.75;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(button, .tombol):active:not(:disabled, [aria-disabled='true']) {
+    scale: none;
+    opacity: 0.75;
+  }
+}
+
 /* Beranda publik: di layar lebar guliran menempel ke awal section terdekat (kelas dipasang PublicHomeView). */
 @media (min-width: 1024px) {
   html.snap-sections {
@@ -335,12 +359,12 @@
     }
   }
 
-  /* Layar sentuh tidak punya hover, jadi tekanan jari ditandai dengan redupnya kontrol. */
+  /* Layar sentuh tidak punya hover, jadi tekanan jari pada tautan ditandai dengan meredup; tombol punya efek tekannya sendiri. */
   @media (width < 48rem) and (hover: none) {
     a, button, summary, label {
       -webkit-tap-highlight-color: transparent;
     }
-    :is(a, button, summary):active:not(:disabled) {
+    :is(a:not(.tombol), summary):active {
       opacity: 0.7;
     }
   }

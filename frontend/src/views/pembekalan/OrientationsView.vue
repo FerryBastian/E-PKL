@@ -200,7 +200,7 @@ async function onImport(event) {
           >
           <label
             for="impor-dbis"
-            class="inline-flex h-11 cursor-pointer items-center justify-center rounded-full border border-garis-kuat bg-permukaan px-4 text-sm font-medium text-tautan transition-colors duration-150 hover:bg-primer-lembut"
+            class="tombol inline-flex h-11 cursor-pointer items-center justify-center rounded-full border border-garis-kuat bg-permukaan px-4 text-sm font-medium text-tautan transition-colors duration-150 hover:bg-primer-lembut"
             :class="importing ? 'pointer-events-none opacity-60' : ''"
           >
             {{ importing ? 'Mengimpor…' : 'Impor status aktivasi (CSV)' }}

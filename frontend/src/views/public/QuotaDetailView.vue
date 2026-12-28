@@ -275,7 +275,7 @@ async function shareLink() {
               <button
                 v-if="canApply"
                 type="button"
-                class="inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover"
+                class="tombol inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover"
                 @click="applyOpen = true"
               >
                 {{ applyLabel }}
@@ -283,20 +283,20 @@ async function shareLink() {
               <RouterLink
                 v-else-if="lockText"
                 :to="{ name: 'lamaran-saya' }"
-                class="inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover"
+                class="tombol inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover"
               >
                 Lihat lamaran saya
               </RouterLink>
               <a
                 v-else
                 href="#cara-daftar"
-                class="inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover"
+                class="tombol inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover"
               >
                 Cara mendaftar
               </a>
               <button
                 type="button"
-                class="inline-flex h-12 items-center rounded-full border border-nav-lembut px-6 text-base font-semibold transition-colors duration-150 hover:bg-white/10"
+                class="tombol inline-flex h-12 items-center rounded-full border border-nav-lembut px-6 text-base font-semibold transition-colors duration-150 hover:bg-white/10"
                 @click="copyLink"
               >
                 Salin tautan

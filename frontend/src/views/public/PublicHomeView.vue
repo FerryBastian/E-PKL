@@ -319,7 +319,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
         >
           <RouterLink
             :to="{ name: 'beranda-publik', hash: '#lowongan' }"
-            class="inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover max-md:justify-center max-md:px-3"
+            class="tombol inline-flex h-12 items-center rounded-full bg-primer px-6 text-base font-semibold text-di-primer transition-colors duration-150 hover:bg-primer-hover max-md:justify-center max-md:px-3"
           >
             <!-- Di HP tombol berbagi baris dengan Cara mendaftar (175px), jadi labelnya dipendekkan supaya tetap satu baris. -->
             <span class="md:hidden">Lihat program PKL</span>
@@ -327,7 +327,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           </RouterLink>
           <RouterLink
             :to="{ name: 'beranda-publik', hash: '#alur' }"
-            class="inline-flex h-12 items-center rounded-full border border-nav-lembut px-6 text-base font-semibold transition-colors duration-150 hover:bg-white/10 max-md:justify-center max-md:px-3"
+            class="tombol inline-flex h-12 items-center rounded-full border border-nav-lembut px-6 text-base font-semibold transition-colors duration-150 hover:bg-white/10 max-md:justify-center max-md:px-3"
           >
             Cara mendaftar
           </RouterLink>
@@ -475,7 +475,7 @@ const sectionIntro = 'max-w-3xl text-base text-teks-lembut';
           <div class="mt-auto pt-1">
             <RouterLink
               :to="{ name: 'masuk' }"
-              class="inline-flex h-12 items-center whitespace-nowrap rounded-full bg-nav px-6 text-base font-semibold text-nav-teks transition-colors duration-150 hover:bg-nav-panel focus-visible:!outline-di-primer max-md:w-full max-md:justify-center max-md:px-3 max-md:text-sm"
+              class="tombol inline-flex h-12 items-center whitespace-nowrap rounded-full bg-nav px-6 text-base font-semibold text-nav-teks transition-colors duration-150 hover:bg-nav-panel focus-visible:!outline-di-primer max-md:w-full max-md:justify-center max-md:px-3 max-md:text-sm"
             >
               Masuk sebagai sekolah/kampus
             </RouterLink>

@@ -17,6 +17,7 @@ import UserMenu from '../components/UserMenu.vue';
 import { arrivedFromPage, backOverride, showsBack } from '../lib/back-navigation';
 import { badgeText, useMenuBadges } from '../lib/menu-badges';
 import { hasMoreMenu, isMenuActive, menuFor, menuLink, tabsFor } from '../lib/navigation';
+import { usePageEntrance } from '../lib/page-entrance';
 import { useChatNotifications } from '../lib/use-chat-notifications';
 import { usePolling } from '../lib/use-polling';
 import { useAuthStore } from '../stores/auth';
@@ -45,6 +46,10 @@ const showBack = computed(() => Boolean(backOverride.value) || showsBack(route, 
 const backOnNarrowOnly = computed(() => route.name === 'pesan-instansi-detail' && !arrivedFromPage.value);
 // Di layar sempit tombol Kembali dan pengalih peran menyisakan terlalu sedikit lebar untuk judul, jadi kata Menu mengalah.
 const crowded = computed(() => showBack.value || Boolean(auth.user?.roleSwitch));
+
+// Kunci memakai rute teratas: detail yang terbuka sebagai modal di atas daftarnya (DetailOutlet) bukan halaman baru.
+const main = ref(null);
+usePageEntrance(main, () => `${route.matched[0]?.path}|${auth.user?.id}`);
 
 // Laci memakai <dialog> supaya fokus terkunci, Escape menutup, dan fokus kembali ke tombol Menu.
 const drawer = ref(null);
@@ -149,7 +154,10 @@ const tabs = computed(() => {
         <ThemeToggle />
         <UserMenu />
       </header>
-      <main class="px-4 pt-5 pb-[calc(1.5rem+var(--bilah-bawah))] md:px-6 lg:px-8">
+      <main
+        ref="main"
+        class="px-4 pt-5 pb-[calc(1.5rem+var(--bilah-bawah))] md:px-6 lg:px-8"
+      >
         <!-- Saklar MESSAGING_PAUSED (2026-11-18): admin dan HRD perlu tahu bahwa kalimat "dikirim ke email" di aplikasi
              sedang tidak benar-benar terkirim. -->
         <InlineAlert

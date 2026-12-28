@@ -56,7 +56,7 @@ async function onChange(event) {
       >
       <label
         :for="id"
-        class="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-garis-kuat bg-permukaan px-4 text-sm font-medium text-tautan transition-colors duration-150 hover:bg-primer-lembut"
+        class="tombol inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-garis-kuat bg-permukaan px-4 text-sm font-medium text-tautan transition-colors duration-150 hover:bg-primer-lembut"
       >
         {{ file ? 'Ganti file' : 'Pilih file' }}
       </label>

@@ -35,7 +35,7 @@ Dial (sesuai antislop):
 | Area | ENERGY | RHYTHM | MOTION | Alasan |
 |---|:---:|:---:|:---:|---|
 | Aplikasi internal | 2 | 1 | 1 | Alat kerja harian. Kecepatan membaca dan konsistensi tetap utama; identitas datang dari sidebar hitam, menu aktif biru, dan judul Space Grotesk, bukan dari tabel. |
-| Beranda HRD, admin, dan Divisi | 2 | 2 | 1 | Keputusan pengguna 2026-11-14: semua antrean berbentuk sama membuat Beranda cepat membosankan (Divisi menyusul di hari yang sama dengan susunan yang sama). Variasi datang dari susunan halaman (satu sorotan di pita atas, Jejak Tahap, tiga kelompok antrean, satu kartu gagal berbingkai merah), bukan dari bentuk kartu: semua kartu antrean satu bentuk, sama lebar, dan sama tinggi sebaris (koreksi pengguna 2026-11-14: kartu berbeda ukuran dan susunan terasa berantakan). Batas tetap: tanpa animasi, gradien, atau angka karangan. Halaman lain di aplikasi internal tetap RHYTHM 1. |
+| Beranda HRD, admin, dan Divisi | 2 | 2 | 1 | Keputusan pengguna 2026-11-14: semua antrean berbentuk sama membuat Beranda cepat membosankan (Divisi menyusul di hari yang sama dengan susunan yang sama). Variasi datang dari susunan halaman (satu sorotan di pita atas, Jejak Tahap, tiga kelompok antrean, satu kartu gagal berbingkai merah), bukan dari bentuk kartu: semua kartu antrean satu bentuk, sama lebar, dan sama tinggi sebaris (koreksi pengguna 2026-11-14: kartu berbeda ukuran dan susunan terasa berantakan). Batas tetap: tanpa gradien atau angka karangan, dan tanpa animasi selain gerak masuk halaman (bagian 8, keputusan pengguna 2026-12-28). Halaman lain di aplikasi internal tetap RHYTHM 1. |
 | Portal publik dan tautan siswa | 3 | 2 | 2 | Wajah perusahaan bagi sekolah. Hero hitam, panel Segera ditutup, dan biru merek membawa energi; bagian beranda muncul bertahap saat digulir seperti website DTECH (bagian 8). Isinya tetap formulir yang lurus. |
 
 Design Read: *aplikasi administrasi PKL untuk HRD perusahaan dan sekolah mitra, gaya industri yang tegas dan rapi dengan identitas biru-hitam DTECH, dial ENERGY 2 / RHYTHM 1 / MOTION 1 (portal publik ENERGY 3 / RHYTHM 2 / MOTION 2).*
@@ -548,16 +548,20 @@ Setiap daftar dan halaman data punya empat keadaan. Masing-masing menyebut penye
 
 ## 8. Gerak
 
-MOTION 1 di aplikasi: hanya umpan balik dari tindakan pengguna. Beranda publik MOTION 2 (pengecualian terakhir di bawah).
+MOTION 1 di aplikasi: umpan balik dari tindakan pengguna, ditambah satu gerak masuk singkat saat halaman dibuka. Beranda publik MOTION 2 (pengecualian terakhir di bawah).
 
 | Unsur | Gerak |
 |---|---|
-| Hover, fokus, tekan | Perubahan warna 150ms. Di layar sentuh di bawah 768px tautan dan tombol meredup saat ditekan, karena tidak ada hover. |
+| Hover, fokus | Perubahan warna 150ms. |
+| Tekan tombol | Semua tombol di semua halaman, termasuk tautan berbentuk tombol (kelas `tombol`), mengecil ke 96% dalam 50ms dan kembali dalam 150ms saat dilepas. Tombol selebar baris daftar hanya meredup ke 75%, karena mengecilkannya menggeser teks di kedua ujung. Tautan biasa meredup saat ditekan di layar sentuh di bawah 768px. |
+| Membuka halaman aplikasi | Judul, lalu tiap blok isi, naik 10px sambil memudar masuk (keterangan di bawah). |
 | Dialog, dropdown | Muncul memudar 150ms. Dialog kecil di HP naik dari bawah 200ms. |
 | Laci sidebar | Bergeser 200ms |
 | Menyimpan | Teks tombol berubah, tanpa animasi berulang |
 
-Tidak ada animasi berulang, animasi saat menggulir, atau gerak dekoratif. Semua gerak dimatikan jika pengguna memilih `prefers-reduced-motion`.
+Tidak ada animasi berulang, animasi saat menggulir, atau gerak dekoratif. Semua gerak dimatikan jika pengguna memilih `prefers-reduced-motion`; tombol yang ditekan lalu meredup tanpa mengecil.
+
+**Gerak masuk halaman (keputusan pengguna, 2026-12-28):** berlaku untuk semua peran setelah masuk, menggantikan aturan lama "tanpa animasi saat halaman dibuka". `frontend/src/lib/page-entrance.js`, dipasang sekali di `AppLayout`, jadi halaman baru mendapatkannya tanpa kode tambahan. Setiap blok bergerak 250ms dengan jeda 40ms per urutan, dan urutan ke-7 dan seterusnya masuk bersamaan, sehingga satu gelombang selesai dalam 490ms. Baris tabel dan kartu yang datang dari server menyusul dengan cara yang sama. Tujuannya menuntun mata dari judul ke isi dan menandai bahwa halaman sudah berganti. Yang tidak bergerak: sidebar dan bilah atas, detail yang terbuka sebagai modal (punya geraknya sendiri), dan perubahan setelah pengguna menekan sesuatu, seperti hasil penyaringan.
 
 **Pengecualian (keputusan pengguna, 2026-11-04):** tiga titik sedang mengetik di chat bergerak berulang, hanya selama lawan bicara mengetik, karena gerak itulah yang menandakan keadaan langsung. Dengan `prefers-reduced-motion` titiknya diam.
 

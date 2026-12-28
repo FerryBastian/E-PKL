@@ -28,6 +28,28 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-12-28: Gerak masuk bertahap di halaman aplikasi dan efek tekan semua tombol
+
+**Ruang lingkup:** frontend, docs
+
+**Alasan:** permintaan pengguna: halaman aplikasi dibuka dengan gerak bertahap (stagger), dan animasi tombol saat ditekan diperbaiki di semua halaman. Sebelumnya tombol di layar lebar hanya berganti warna, tanpa tanda saat ditekan. Aturan lama DESIGN.md bagian 8 melarang animasi saat halaman dibuka. Pengguna memutuskan aturan itu diubah, dengan gerak halus, dan berlaku untuk semua peran setelah masuk.
+
+**Perubahan:**
+
+- `frontend/src/lib/page-entrance.js` (baru, + tes): judul dan blok isi masuk berurutan (250ms, jeda 40ms, paling lama 490ms per gelombang). Baris yang datang dari server ikut bertahap. Berhenti begitu pengguna menekan sesuatu, dan tidak jalan pada `prefers-reduced-motion`.
+- `frontend/src/layouts/AppLayout.vue`: memasang gerak masuk pada `<main>`, diputar saat pindah halaman atau akun berganti.
+- `frontend/src/assets/main.css`: tombol mengecil ke 96% saat ditekan; tombol selebar baris daftar meredup; dengan gerak dikurangi hanya meredup.
+- `frontend/src/components/button-classes.js`, `FileField.vue`, `LocalFileField.vue`, `frontend/src/layouts/SiteLayout.vue`, `frontend/src/views/pembekalan/OrientationsView.vue`, `frontend/src/views/public/PublicHomeView.vue`, `QuotaDetailView.vue`: penanda `tombol` untuk tautan dan label yang berbentuk tombol.
+- `docs/DESIGN.md`: bagian 2 dan 8 mengikuti keputusan ini.
+
+**Verifikasi:**
+- `npx vitest run` frontend: 605 lulus, 0 gagal (84 file, dijalankan dalam tiga bagian karena memori PC terbatas). ESLint bersih.
+- Di Chrome sebagai superadmin (data demo sementara): 22 menu sidebar dibuka satu per satu, semuanya tanpa geser ke samping dan tanpa error konsol. Sembilan tombol di halaman Kebutuhan, dua tautan beranda publik, dan tombol Masuk mengecil lalu pulih. HP 390px mode gelap dan gerak dikurangi juga diperiksa.
+
+**Catatan:** tautan baru yang berbentuk tombol tanpa `buttonClasses` perlu diberi kelas `tombol` supaya ikut mendapat efek tekan; `<button>` mendapatkannya otomatis.
+
+---
+
 ## 2026-11-20: HRD menambah peserta di program yang sudah ditutup
 
 **Ruang lingkup:** backend, frontend, docs

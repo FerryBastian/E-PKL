@@ -4,7 +4,8 @@
 // text (tonal: latar warna merek tipis, untuk aksi pendamping dan Batal), danger (solid bahaya, aksi akhir di dialog
 // konfirmasi), danger-soft (tonal bahaya, pembuka aksi berisiko seperti Tolak atau Akhiri PKL).
 // whitespace-nowrap: label tombol tidak boleh patah menjadi dua baris (mis. "Kirim ulang" di sel tabel).
-const base = 'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-colors duration-150 '
+// `tombol`: penanda efek tekan di main.css untuk tautan dan label; <button> mendapatkannya tanpa penanda.
+const base = 'tombol inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-colors duration-150 '
   + 'disabled:cursor-not-allowed disabled:opacity-60';
 
 const variants = {
@@ -30,7 +31,7 @@ export function buttonClasses(variant = 'primary', { compact = false, block = fa
 export const segmentedGroup = 'relative flex max-w-full gap-1 overflow-x-auto rounded-full border border-garis bg-permukaan-2 p-1';
 // `dense`: jarak tepi lebih kecil untuk kelompok di kolom sempit (mis. Asal data di panel filter).
 export const segmentedItem = (active, { dense = false } = {}) => [
-  'inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-colors duration-150',
+  'tombol inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-colors duration-150',
   dense ? 'px-3' : 'px-4',
   // Bingkai `tautan`: isi biru merek di atas abu hanya 2.2:1, bingkainya 4.61:1 sebagai penanda pilihan aktif (warna.md).
   active ? 'bg-primer text-di-primer shadow-sm ring-1 ring-inset ring-tautan' : 'text-teks-lembut hover:bg-permukaan hover:text-teks',
@@ -39,6 +40,6 @@ export const segmentedItem = (active, { dense = false } = {}) => [
 // merek tipis dengan bingkai `tautan`, lebih ringan dari segmented supaya tidak bersaing dengan tab di atasnya.
 export const chipGroup = 'flex gap-2 overflow-x-auto';
 export const chipItem = (active) => [
-  'inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-colors duration-150',
+  'tombol inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-colors duration-150',
   active ? 'border-tautan bg-primer-lembut font-semibold text-tautan' : 'border-garis-kuat/60 bg-permukaan font-medium text-teks hover:border-tautan hover:text-tautan',
 ].join(' ');
