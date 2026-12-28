@@ -28,6 +28,31 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-12-28: Pemasangan pertama di server, diip.dtech-engineering.com
+
+**Ruang lingkup:** infra, docs
+
+**Alasan:** permintaan pengguna: DIIP dipasang di server aaPanel dengan domain `diip.dtech-engineering.com`.
+
+**Perubahan:**
+
+- `deploy/pasang.sh` (baru): pemasangan pertama sebagai root. Membuat folder `/www/wwwroot/diip`, database dan pengguna `diip`, `.env` dengan rahasia baru, service, dan situs nginx. Berhenti bila DIIP sudah ada, jadi tidak bisa dipakai untuk pembaruan.
+- `deploy/diip.service` (baru): service systemd `diip`, port 3010, Node 24 dari aaPanel.
+- `deploy/nginx-diip.conf` (baru): menyajikan frontend dan meneruskan `/api/v1/`. Cache dan pengulangan permintaan bawaan aaPanel dimatikan untuk API.
+- `.gitattributes` (baru): berkas di `deploy/` tetap berakhiran baris LF supaya bisa dijalankan di Linux.
+- Di server: isi database lokal disalin tanpa sesi login, beserta 210 berkas unggahan. `DATA_ENCRYPTION_KEY` sama dengan lokal supaya data rekening terbaca. Yang diunggah adalah commit be36865 ditambah perubahan tampilan 75% yang belum di-commit.
+
+**Verifikasi:** `/api/v1/health` lewat domain menjawab status dan database `ok`. Halaman beranda, masuk, dan lowongan termuat di browser. Login dengan akun yang tidak ada ditolak, API tanpa sesi ditolak, dan `/.env` tidak membocorkan isi. E-Proc, Survei Konsumen, nginx, dan PostgreSQL tetap aktif. Login dengan akun asli belum dicoba.
+
+**Catatan:**
+- Pengaturan ada di `/www/wwwroot/diip/.env`. Setelah diubah, jalankan `systemctl restart diip` sebagai root.
+- Email dan WhatsApp ditahan (`MESSAGING_PAUSED=true`, SMTP belum diisi), login Google mati, dan DBIS masih `mock`.
+- 17 akun contoh `.test` ikut tersalin. Kata sandinya harus diganti atau akunnya dinonaktifkan.
+- Alamat `http://` belum dialihkan ke `https://`; nyalakan Always Use HTTPS di Cloudflare.
+- Skrip pembaruan versi dan cadangan database terjadwal belum ada.
+
+---
+
 ## 2026-12-28: Tampilan 75% untuk admin, HRD, dan Divisi di layar lebar
 
 **Ruang lingkup:** frontend, docs

@@ -1,0 +1,19 @@
+[Unit]
+Description=DIIP API (diip.dtech-engineering.com)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=diip
+Group=diip
+WorkingDirectory=/www/wwwroot/diip/current/backend
+Environment=NODE_ENV=production
+ExecStart=/www/server/nodejs/v24.21.0/bin/node src/server.js
+Restart=always
+RestartSec=3
+MemoryMax=600M
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

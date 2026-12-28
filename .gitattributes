@@ -1,0 +1,2 @@
+# Berkas pemasangan dijalankan di Linux, jadi akhir barisnya tidak boleh berubah menjadi CRLF.
+deploy/* text eol=lf
