@@ -290,6 +290,14 @@ button.w-full.text-left:active:not(:disabled) {
     color-scheme: light;
   }
 
+  /* Aplikasi internal tampil 75% di layar lebar (lib/display-scale.js). Yang diubah ukuran dasar rem, bukan `zoom`,
+     supaya tinggi 100dvh dan posisi hasil pengukuran JavaScript tetap benar. Ukuran baru harus memakai rem, bukan px. */
+  @media (width >= 64rem) {
+    :root[data-skala="ringkas"] {
+      font-size: 75%;
+    }
+  }
+
   body {
     @apply bg-dasar font-sans text-teks antialiased;
   }

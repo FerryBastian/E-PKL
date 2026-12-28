@@ -52,7 +52,7 @@ const labelClasses = {
       <span
         v-if="i < items.length - 1"
         aria-hidden="true"
-        class="absolute left-[11px] top-6 h-[calc(100%-1.5rem)] w-px bg-garis-kuat md:left-6 md:right-0 md:top-[11px] md:h-px md:w-auto"
+        class="absolute left-[0.6875rem] top-6 h-[calc(100%-1.5rem)] w-px bg-garis-kuat md:left-6 md:right-0 md:top-[0.6875rem] md:h-px md:w-auto"
       />
       <span
         class="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border-2"

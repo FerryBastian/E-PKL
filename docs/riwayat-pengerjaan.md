@@ -28,6 +28,28 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-12-28: Tampilan 75% untuk admin, HRD, dan Divisi di layar lebar
+
+**Ruang lingkup:** frontend, docs
+
+**Alasan:** permintaan pengguna: halaman admin tampil 75% secara bawaan. Ini bertentangan dengan batas teks 12px dan tombol 44px di DESIGN.md, jadi ditanyakan dulu. Keputusan pengguna: berlaku untuk admin, HRD, dan Divisi, hanya mulai lebar 1024px.
+
+**Perubahan:**
+
+- `frontend/src/lib/display-scale.js` (baru, + tes): memasang `data-skala="ringkas"` di `<html>` untuk ketiga peran itu di dalam aplikasi, dan melepasnya di halaman lain.
+- `frontend/src/App.vue`: memanggilnya saat halaman atau akun berganti.
+- `frontend/src/assets/main.css`: ukuran dasar huruf 75% mulai 1024px bila penanda itu ada.
+- `frontend/src/components/AppIcon.js`, `StageFlow.vue`, `StageTrail.vue`: ukuran ikon dan posisi garis Jejak Tahap dari px ke rem dengan nilai setara, supaya ikut mengecil.
+- `docs/DESIGN.md`: bagian 3 dan aturan tinggi tombol mencatat pengecualian ini.
+
+**Verifikasi:**
+- Frontend `npx vitest run --maxWorkers=4`: 615 lulus, 0 gagal (85 berkas); `npx eslint` pada berkas yang diubah: bersih. Percobaan pertama dengan dua proses vitest bersamaan gagal karena timeout, dan lulus semua setelah dijalankan satu proses.
+- Di browser (server dev, akun dan respons API tiruan): di 1366px ukuran dasar 12px untuk admin, HRD, dan Divisi; 16px untuk akun sekolah dan `/lowongan`. Di 800px dan 390px HRD tetap 16px. Sebelas halaman tanpa geser ke samping, dan dialog Ajukan kebutuhan utuh di tengah area isi. Isi Monitoring, Rekap absensi, dan ringkasan Beranda belum diperiksa dengan data asli.
+
+**Catatan:** titik ubah lebar layar mengikuti lebar asli, jadi susunan kolom tidak persis sama dengan zoom browser 75%. Pengguna yang sudah memakai zoom browser 75% perlu mengembalikannya ke 100%.
+
+---
+
 ## 2026-12-28: Gerak masuk bertahap di halaman aplikasi dan efek tekan semua tombol
 
 **Ruang lingkup:** frontend, docs

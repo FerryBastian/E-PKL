@@ -89,6 +89,12 @@ Memakai skala bawaan Tailwind, jadi tidak perlu ukuran khusus.
 
 Ukuran judul diturunkan dari skala lama (judul hero 60px dan judul bagian 48px, tebal 800) karena terlalu besar dibanding website DTECH (2026-11-15).
 
+**Skala 75% aplikasi internal** (keputusan pengguna 2026-12-28): untuk admin, HRD, dan Divisi, aplikasi setelah masuk tampil 75% mulai lebar 1024px, supaya lebih banyak data terlihat sekaligus.
+
+- Semua ukuran di dokumen ini adalah ukuran 100%. Pada skala ini teks 12px menjadi 9px, isi tabel 14px menjadi 10,5px, tombol 44px menjadi 33px, dan sidebar 256px menjadi 192px. Batas teks terkecil 12px dan tombol 44px sengaja tidak berlaku di sini.
+- HP dan tablet, akun sekolah dan mahasiswa, halaman publik, dan halaman akun tetap 100%.
+- Caranya mengecilkan ukuran dasar `rem` (`data-skala="ringkas"` di `<html>`, `lib/display-scale.js` dan `main.css`), jadi titik ubah lebar layar tidak bergeser. Ukuran baru ditulis dengan kelas Tailwind atau `rem`, bukan `px`, supaya ikut mengecil.
+
 Aturan:
 
 - Ketebalan: 400 isi, 500 label, 600 tombol dan judul kartu, 700 judul halaman dan judul besar. Tebal 800 tidak dipakai lagi.
@@ -468,7 +474,7 @@ Bayangan hanya untuk benda yang mengambang di atas halaman. Kapsul hanya untuk h
 | Bahaya | Kapsul, latar `bahaya`, teks `di-bahaya`. Selalu lewat dialog konfirmasi. | Tolak pengajuan, Tolak calon peserta PKL |
 | Teks | Tanpa garis, teks `tautan` | Batal, Lihat detail |
 
-- Tinggi tombol dan input **44px** di semua ukuran layar. Tombol aksi di baris tabel boleh 32px hanya di layar ≥1024px.
+- Tinggi tombol dan input **44px** di semua ukuran layar (33px pada skala 75% aplikasi internal, bagian 3). Tombol aksi di baris tabel boleh 32px hanya di layar ≥1024px.
 - Teks tombol berupa kata kerja dan objeknya. Hindari "OK", "Submit", atau "Proses".
 - Saat menyimpan, tombol menampilkan teks proses ("Menyimpan…") dan tidak bisa diklik dua kali.
 

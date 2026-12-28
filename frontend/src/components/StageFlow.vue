@@ -23,7 +23,7 @@ defineProps({
       <span
         v-if="i < steps.length - 1"
         aria-hidden="true"
-        class="absolute left-[11px] top-7 h-[calc(100%-1.75rem)] w-px bg-garis-kuat md:left-7 md:right-0 md:top-[11px] md:h-px md:w-auto"
+        class="absolute left-[0.6875rem] top-7 h-[calc(100%-1.75rem)] w-px bg-garis-kuat md:left-7 md:right-0 md:top-[0.6875rem] md:h-px md:w-auto"
       />
       <RouterLink
         :to="step.to"

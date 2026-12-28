@@ -10,12 +10,14 @@ import SiteLayout from './layouts/SiteLayout.vue';
 import { useAuthStore } from './stores/auth';
 import { useFilePreviewStore } from './stores/file-preview';
 import { applyCompanyTheme } from './lib/active-company';
+import { applyDisplayScale } from './lib/display-scale';
 
 const route = useRoute();
 const auth = useAuthStore();
 // Tema per perusahaan (docs/multi-perusahaan.md) hanya di aplikasi setelah masuk, mengikuti perusahaan aktif akun.
 // Halaman publik, termasuk tautan status dan data diri siswa, selalu memakai tema bawaan.
 watchEffect(() => applyCompanyTheme(route.meta.layout === 'app' ? auth.activeCompany : null));
+watchEffect(() => applyDisplayScale(route.meta.layout, auth.user?.role));
 const preview = useFilePreviewStore();
 watch(() => route.fullPath, preview.close);
 // Sebelum navigasi pertama selesai, meta.layout belum ada; jangan merender layout internal tanpa pengguna.
