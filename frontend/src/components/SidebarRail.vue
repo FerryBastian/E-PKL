@@ -115,7 +115,7 @@ const dot = 'absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justi
   >
     <nav
       aria-label="Menu utama"
-      class="flex flex-1 flex-col items-center gap-2 overflow-y-auto overflow-x-hidden py-2"
+      class="flex flex-1 flex-col items-center gap-2 overflow-y-auto overflow-x-hidden py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <template
         v-for="group in groups"

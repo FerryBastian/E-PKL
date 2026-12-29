@@ -46,7 +46,7 @@ const logoAttrs = computed(() => {
     <nav
       v-else
       aria-label="Menu utama"
-      class="flex-1 overflow-y-auto px-3 py-2"
+      class="flex-1 overflow-y-auto px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <div
         v-for="group in groups"
