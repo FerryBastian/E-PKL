@@ -5,14 +5,12 @@ import ArrowsVertical from '@carbon/icons/es/arrows--vertical/16';
 import { useRouter } from 'vue-router';
 import AppIcon from '../../components/AppIcon';
 import { formatDate } from '../../lib/format';
-import { statusLabel } from '../../lib/status';
 import { openRow } from '../../lib/row-link';
 
-// PKL Berjalan dengan kolom dan urutan tab "PKL Berjalan 2026 (new)" di sheet klien (koreksi klien 2026-11-11): No, Nama,
-// Asal sekolah, Mulai magang, Selesai magang, Area workshop, Divisi, Keterangan, Sertifikat, Jurusan, PIC. Tanpa kolom
-// Status karena sheet tidak memilikinya; status tetap bisa disaring lewat tab di atas tabel. Sertifikat = status penilaian
-// akhir. Kartu di HP, tabel mulai 768px dengan kolom nama tetap terlihat saat digulir ke samping.
-// Nama, Mulai, dan Selesai bisa diurutkan; `sort` memakai nama field API, minus untuk urutan turun.
+// PKL Berjalan hanya memuat info inti (permintaan pengguna 2026-12-29, menggantikan 11 kolom sheet klien): No, Nama,
+// Asal sekolah, Divisi (area workshop di bawahnya), Mulai, dan Selesai. Keterangan,
+// sertifikat, jurusan, dan PIC dibaca di laci detail; Excel tetap membawa semua kolom sheet. Kartu di HP, tabel mulai
+// 768px. Nama, Selesai, dan Mulai bisa diurutkan; `sort` memakai nama field API, minus untuk urutan turun.
 const props = defineProps({
   items: { type: Array, required: true },
   offset: { type: Number, default: 0 },
@@ -21,14 +19,14 @@ const props = defineProps({
 const emit = defineEmits(['sort']);
 const router = useRouter();
 
-const sertifikat = (p) => statusLabel(p.statusSertifikat ?? 'belum_dinilai');
 const waiting = (p) => p.documents.filter((x) => x.status === 'diunggah').length;
 const direction = (field) => (props.sort === field ? 'ascending' : props.sort === `-${field}` ? 'descending' : 'none');
 const toggle = (field) => emit('sort', props.sort === field ? `-${field}` : field);
 const icon = (field) => ({ ascending: ArrowUp, descending: ArrowDown, none: ArrowsVertical })[direction(field)];
-const headerClass = 'bg-permukaan-2 px-3 py-2 font-medium whitespace-nowrap';
-const cell = 'whitespace-nowrap border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2';
-const clip = 'block truncate';
+const sortHeaderClass = 'border-b border-garis border-b-garis-kuat bg-permukaan-2 p-0 font-medium whitespace-nowrap';
+const headerClass = 'border-b border-garis border-b-garis-kuat bg-permukaan-2 px-3 py-2 font-medium';
+const sortClass = 'inline-flex min-h-10 items-center gap-1.5 px-3 py-2 text-left font-medium hover:text-teks';
+const cell = 'border-b border-garis px-3 py-2 align-top group-hover:bg-permukaan-2';
 </script>
 
 <template>
@@ -48,14 +46,8 @@ const clip = 'block truncate';
         <span class="font-medium text-tautan">{{ p.nama }}</span>
         <span class="font-mono text-sm text-teks-lembut whitespace-nowrap">{{ p.kodePeserta }}</span>
         <span class="text-sm text-teks">{{ p.school.name }}</span>
+        <span class="text-sm text-teks-lembut">{{ [p.division.name, p.workshop?.name].filter(Boolean).join(', ') }}</span>
         <span class="text-sm tabular-nums text-teks-lembut">{{ formatDate(p.tanggalMasuk) }} sampai {{ formatDate(p.tanggalSelesai) }}</span>
-        <span class="text-sm text-teks-lembut">{{ [p.workshop?.name, p.division.name].filter(Boolean).join(', ') }}</span>
-        <span
-          v-if="p.keterangan"
-          class="text-sm text-teks"
-        >{{ p.keterangan }}</span>
-        <span class="text-sm text-teks-lembut">Sertifikat: {{ sertifikat(p) }}</span>
-        <span class="text-sm text-teks-lembut">{{ [p.major?.name, p.penanggungJawab && `PIC ${p.penanggungJawab}`].filter(Boolean).join(', ') }}</span>
         <span
           v-if="waiting(p)"
           class="text-sm font-medium text-warn"
@@ -63,24 +55,24 @@ const clip = 'block truncate';
       </RouterLink>
     </li>
   </ul>
-  <div class="relative hidden overflow-x-auto md:block">
-    <table class="w-full border-separate border-spacing-0 text-left text-sm">
+  <div class="relative hidden md:block">
+    <table class="w-full table-fixed border-separate border-spacing-0 text-left text-sm">
       <thead class="text-teks-lembut">
         <tr>
           <th
             scope="col"
-            :class="[headerClass, 'w-12 border-b border-garis text-right']"
+            :class="[headerClass, 'w-14 text-right']"
           >
             No
           </th>
           <th
             scope="col"
             :aria-sort="direction('nama')"
-            :class="[headerClass, 'border-b border-garis border-b-garis-kuat p-0 sticky left-0 z-10 border-r']"
+            :class="[sortHeaderClass, 'w-[24%] lg:w-[28%]']"
           >
             <button
               type="button"
-              class="inline-flex min-h-10 w-full items-center gap-1.5 px-3 py-2 text-left font-medium hover:text-teks"
+              :class="sortClass"
               @click="toggle('nama')"
             >
               Nama
@@ -93,21 +85,27 @@ const clip = 'block truncate';
           </th>
           <th
             scope="col"
-            :class="[headerClass, 'border-b border-garis border-b-garis-kuat']"
+            :class="headerClass"
           >
             Asal sekolah
           </th>
           <th
             scope="col"
+            :class="headerClass"
+          >
+            Divisi
+          </th>
+          <th
+            scope="col"
             :aria-sort="direction('tanggalMasuk')"
-            :class="[headerClass, 'border-b border-garis border-b-garis-kuat p-0']"
+            :class="[sortHeaderClass, 'w-32 lg:w-36']"
           >
             <button
               type="button"
-              class="inline-flex min-h-10 w-full items-center gap-1.5 px-3 py-2 text-left font-medium hover:text-teks"
+              :class="sortClass"
               @click="toggle('tanggalMasuk')"
             >
-              Mulai magang
+              Mulai
               <AppIcon
                 :icon="icon('tanggalMasuk')"
                 :class="direction('tanggalMasuk') === 'none' ? 'text-teks-samar' : 'text-tautan'"
@@ -118,14 +116,14 @@ const clip = 'block truncate';
           <th
             scope="col"
             :aria-sort="direction('tanggalSelesai')"
-            :class="[headerClass, 'border-b border-garis border-b-garis-kuat p-0']"
+            :class="[sortHeaderClass, 'w-32 lg:w-36']"
           >
             <button
               type="button"
-              class="inline-flex min-h-10 w-full items-center gap-1.5 px-3 py-2 text-left font-medium hover:text-teks"
+              :class="sortClass"
               @click="toggle('tanggalSelesai')"
             >
-              Selesai magang
+              Selesai
               <AppIcon
                 :icon="icon('tanggalSelesai')"
                 :class="direction('tanggalSelesai') === 'none' ? 'text-teks-samar' : 'text-tautan'"
@@ -133,46 +131,9 @@ const clip = 'block truncate';
               <span class="sr-only">, urutkan</span>
             </button>
           </th>
-          <th
-            scope="col"
-            :class="[headerClass, 'border-b border-garis border-b-garis-kuat']"
-          >
-            Area workshop
-          </th>
-          <th
-            scope="col"
-            :class="[headerClass, 'border-b border-garis border-b-garis-kuat']"
-          >
-            Divisi
-          </th>
-          <th
-            scope="col"
-            :class="[headerClass, 'border-b border-garis border-b-garis-kuat']"
-          >
-            Keterangan
-          </th>
-          <th
-            scope="col"
-            :class="[headerClass, 'border-b border-garis border-b-garis-kuat']"
-          >
-            Sertifikat
-          </th>
-          <th
-            scope="col"
-            :class="[headerClass, 'border-b border-garis border-b-garis-kuat']"
-          >
-            Jurusan
-          </th>
-          <th
-            scope="col"
-            :class="[headerClass, 'border-b border-garis border-b-garis-kuat']"
-          >
-            PIC
-          </th>
         </tr>
       </thead>
-      <!-- Satu baris per peserta: semua sel sebaris dan teks panjang dipotong dengan tooltip berisi teks lengkap, supaya
-           satu nama sekolah atau area yang panjang tidak menaikkan tinggi baris (panduan tabel data, 2026-11-10). -->
+      <!-- Mulai 1024px teks panjang dipotong dengan tooltip; di tablet kolomnya sempit, jadi teksnya dibiarkan turun baris. -->
       <tbody>
         <tr
           v-for="(p, i) in items"
@@ -183,7 +144,7 @@ const clip = 'block truncate';
           <td :class="[cell, 'text-right tabular-nums text-teks-lembut']">
             {{ offset + i + 1 }}
           </td>
-          <td class="sticky left-0 z-10 w-[15rem] max-w-[15rem] border-r border-b border-garis bg-permukaan px-3 py-2 group-hover:bg-permukaan-2">
+          <td :class="cell">
             <RouterLink
               :to="{ name: 'peserta-detail', params: { id: p.id } }"
               :title="p.nama"
@@ -191,8 +152,8 @@ const clip = 'block truncate';
             >
               {{ p.nama }}
             </RouterLink>
-            <span class="flex items-center gap-2 whitespace-nowrap text-xs">
-              <span class="font-mono text-teks-lembut whitespace-nowrap">{{ p.kodePeserta }}</span>
+            <span class="flex items-center gap-2 text-xs">
+              <span class="font-mono whitespace-nowrap text-teks-lembut">{{ p.kodePeserta }}</span>
               <span
                 v-if="waiting(p)"
                 class="truncate font-medium text-warn"
@@ -201,48 +162,25 @@ const clip = 'block truncate';
           </td>
           <td :class="cell">
             <span
-              :class="[clip, 'max-w-[14rem]']"
+              class="block text-teks lg:truncate"
               :title="p.school.name"
             >{{ p.school.name }}</span>
           </td>
-          <td :class="[cell, 'tabular-nums']">
-            {{ formatDate(p.tanggalMasuk) }}
-          </td>
-          <td :class="[cell, 'tabular-nums']">
-            {{ formatDate(p.tanggalSelesai) }}
-          </td>
           <td :class="cell">
             <span
-              :class="[clip, 'max-w-[11rem]']"
-              :title="p.workshop?.name"
-            >{{ p.workshop?.name ?? '–' }}</span>
-          </td>
-          <td :class="cell">
-            <span
-              :class="[clip, 'max-w-[12rem]']"
+              class="block text-teks lg:truncate"
               :title="p.division.name"
             >{{ p.division.name }}</span>
-          </td>
-          <td :class="cell">
             <span
-              :class="[clip, 'max-w-[16rem]']"
-              :title="p.keterangan ?? undefined"
-            >{{ p.keterangan ?? '–' }}</span>
+              class="block text-xs text-teks-lembut lg:truncate"
+              :title="p.workshop?.name"
+            >{{ p.workshop?.name ?? 'Semua workshop' }}</span>
           </td>
-          <td :class="cell">
-            <span :class="p.statusSertifikat ? undefined : 'text-teks-lembut'">{{ sertifikat(p) }}</span>
+          <td :class="[cell, 'whitespace-nowrap tabular-nums text-teks']">
+            {{ formatDate(p.tanggalMasuk) }}
           </td>
-          <td :class="cell">
-            <span
-              :class="[clip, 'max-w-[12rem]']"
-              :title="p.major?.name"
-            >{{ p.major?.name ?? '–' }}</span>
-          </td>
-          <td :class="cell">
-            <span
-              :class="[clip, 'max-w-[10rem]']"
-              :title="p.penanggungJawab ?? undefined"
-            >{{ p.penanggungJawab ?? '–' }}</span>
+          <td :class="[cell, 'whitespace-nowrap tabular-nums text-teks']">
+            {{ formatDate(p.tanggalSelesai) }}
           </td>
         </tr>
       </tbody>

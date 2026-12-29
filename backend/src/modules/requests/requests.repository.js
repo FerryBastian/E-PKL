@@ -39,10 +39,16 @@ export const findMany = async (where, page) => {
 // bisa mengurutkan menurut daftar sendiri, jadi id, status, dan waktu ubah semua yang cocok diurutkan di sini (hanya tiga
 // kolom kecil), lalu baris lengkap untuk satu halaman diambil. `reverse` membalik seluruh urutan.
 export const PRIORITY = ['dibuka', 'disetujui', 'diajukan', 'perlu_revisi', 'draft', 'terpenuhi', 'ditolak'];
-export const findManyByPriority = async (where, { page, limit }, reverse = false) => {
-  const rows = await prisma.placementRequest.findMany({ where, select: { id: true, status: true, updatedAt: true } });
-  const rank = new Map(PRIORITY.map((status, i) => [status, i]));
-  rows.sort((a, b) => rank.get(a.status) - rank.get(b.status) || b.updatedAt - a.updatedAt || b.id - a.id);
+// Tab halaman HRD (permintaan pengguna 2026-12-29) dan urutan isinya: yang menunggu keputusan lebih dulu, dan program
+// dibuka menurut batas pendaftaran paling awal, karena itulah yang paling lama tertunda.
+export const STAGES = { aksi: ['diajukan', 'disetujui'], dibuka: ['dibuka'], divisi: ['perlu_revisi', 'draft'], selesai: ['terpenuhi', 'ditolak'] };
+const STAGE_ORDER = Object.values(STAGES).flat();
+const deadline = (row) => (row.status === 'dibuka' ? row.batasPendaftaran?.getTime() ?? Infinity : 0);
+export const findManyByPriority = async (where, { page, limit }, { reverse = false, byStage = false } = {}) => {
+  const rows = await prisma.placementRequest.findMany({ where, select: { id: true, status: true, updatedAt: true, batasPendaftaran: true } });
+  const rank = new Map((byStage ? STAGE_ORDER : PRIORITY).map((status, i) => [status, i]));
+  const byDeadline = (a, b) => (byStage && deadline(a) !== deadline(b) ? (deadline(a) < deadline(b) ? -1 : 1) : 0);
+  rows.sort((a, b) => rank.get(a.status) - rank.get(b.status) || byDeadline(a, b) || b.updatedAt - a.updatedAt || b.id - a.id);
   if (reverse) rows.reverse();
   const ids = rows.slice((page - 1) * limit, page * limit).map((row) => row.id);
   const found = new Map((await prisma.placementRequest.findMany({ where: { id: { in: ids } }, include })).map((row) => [row.id, row]));
@@ -69,6 +75,21 @@ export const updateStatusIf = (id, fromStatus, data, db) => db.placementRequest.
   where: { id, status: fromStatus },
   data: toData(data),
 });
+
+// Peserta diterima dan pelamar yang belum diputuskan untuk beberapa pengajuan sekaligus: Map id pengajuan ke jumlahnya.
+export const PENDING_APPLICANT = ['pengajuan_masuk', 'interview'];
+export async function progressOf(ids) {
+  const [filled, applications] = await Promise.all([
+    prisma.participant.groupBy({ by: ['requestId'], where: { requestId: { in: ids } }, _count: { _all: true } }),
+    prisma.application.findMany({
+      where: { requestId: { in: ids }, students: { some: { status: { in: PENDING_APPLICANT } } } },
+      select: { requestId: true, _count: { select: { students: { where: { status: { in: PENDING_APPLICANT } } } } } },
+    }),
+  ]);
+  const pending = new Map();
+  for (const a of applications) pending.set(a.requestId, (pending.get(a.requestId) ?? 0) + a._count.students);
+  return { terisi: new Map(filled.map((row) => [row.requestId, row._count._all])), pelamarMenunggu: pending };
+}
 
 export const countActiveMajors = (ids, db = prisma) => db.major.count({ where: { id: { in: ids }, isActive: true } });
 export const findMajorByName = (name, db) => db.major.findFirst({ where: { name: { equals: name, mode: 'insensitive' } } });

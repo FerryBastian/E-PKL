@@ -47,6 +47,7 @@ const modeText = {
 };
 const dbisError = ref('');
 const importResult = ref(null);
+const importInput = ref(null);
 const importing = ref(false);
 const exporting = ref(false);
 async function exportCsv() {
@@ -54,6 +55,7 @@ async function exportCsv() {
   exporting.value = true;
   try {
     await downloadDbisExport();
+    toast.success('CSV peserta diunduh.');
   } catch (error) {
     dbisError.value = error.message;
   } finally {
@@ -192,19 +194,21 @@ async function onImport(event) {
             Unduh CSV peserta untuk DBIS
           </BaseButton>
           <input
-            id="impor-dbis"
+            ref="importInput"
             type="file"
             accept=".csv,text/csv"
-            class="sr-only"
+            class="hidden"
+            aria-label="File CSV status aktivasi"
             @change="onImport"
           >
-          <label
-            for="impor-dbis"
-            class="tombol inline-flex h-11 cursor-pointer items-center justify-center rounded-full border border-garis-kuat bg-permukaan px-4 text-sm font-medium text-tautan transition-colors duration-150 hover:bg-primer-lembut"
-            :class="importing ? 'pointer-events-none opacity-60' : ''"
+          <BaseButton
+            variant="secondary"
+            :loading="importing"
+            loading-text="Mengimpor…"
+            @click="importInput.click()"
           >
-            {{ importing ? 'Mengimpor…' : 'Impor status aktivasi (CSV)' }}
-          </label>
+            Impor status aktivasi (CSV)
+          </BaseButton>
           <p class="text-sm text-teks-samar sm:basis-full">
             File impor berisi kolom email dan status (aktif atau belum).
           </p>

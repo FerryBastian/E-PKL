@@ -15,12 +15,14 @@ const props = defineProps({
   // Jumlah baris per halaman untuk teks rentang "1–20 dari 72". Tanpa nilai ini hanya total yang tampil.
   perPage: { type: Number, default: 0 },
   pageSizes: { type: Array, default: () => [] },
+  // Tetap tampil walau isinya hanya satu halaman (tab Kebutuhan PKL, permintaan pengguna 2026-12-29).
+  always: { type: Boolean, default: false },
 });
 defineEmits(['go', 'size']);
 
 const selectId = useId();
 // Tetap tampil walau hanya satu halaman bila pilihan baris per halaman masih bisa mengubah isi daftar.
-const visible = computed(() => props.pageCount > 1 || (props.pageSizes.length > 0 && props.total > Math.min(...props.pageSizes)));
+const visible = computed(() => props.always || props.pageCount > 1 || (props.pageSizes.length > 0 && props.total > Math.min(...props.pageSizes)));
 const range = computed(() => {
   if (!props.perPage) return `Total ${formatNumber(props.total)} ${props.noun}`;
   const from = (props.page - 1) * props.perPage + 1;

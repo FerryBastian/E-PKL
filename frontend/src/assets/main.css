@@ -135,19 +135,21 @@
   }
 }
 
-/* Efek tekan semua tombol (permintaan pengguna 2026-12-28, DESIGN.md bagian 8): mengecil cepat saat ditekan, kembali
-   lebih pelan saat dilepas. Sengaja di luar @layer supaya daftar transisinya menang atas kelas transition-* Tailwind.
-   Properti `scale` terpisah dari `transform`, jadi posisi tombol yang memakai translate tidak berubah. */
+/* Squash and stretch semua tombol (permintaan pengguna 2026-12-29, menggantikan efek mengecil 2026-12-28, DESIGN.md
+   bagian 8): saat ditekan tombol memipih dan melebar; saat dilepas pegasnya melewati ukuran asal (meninggi) lalu diam.
+   Sengaja di luar @layer supaya daftar transisinya menang atas kelas transition-* Tailwind. Properti `scale` terpisah
+   dari `transform`, jadi posisi tombol yang memakai translate tidak berubah. */
 button, .tombol {
-  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, translate, scale, rotate;
-  transition-duration: 150ms;
-  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, translate, rotate, scale;
+  transition-duration: 150ms, 150ms, 150ms, 150ms, 150ms, 150ms, 150ms, 150ms, 150ms, 150ms, 150ms, 150ms, 360ms;
+  transition-timing-function: ease, ease, ease, ease, ease, ease, ease, ease, ease, ease, ease, ease, cubic-bezier(0.3, 2.4, 0.5, 1);
 }
 :is(button, .tombol):active:not(:disabled, [aria-disabled='true']) {
-  scale: 0.96;
-  transition-duration: 50ms;
+  scale: 1.06 0.9;
+  transition-duration: 70ms;
+  transition-timing-function: ease-out;
 }
-/* Baris selebar daftar: mengecilkannya menggeser teks di kedua ujung, jadi cukup meredup. */
+/* Baris selebar daftar: mengubah bentuknya menggeser teks di kedua ujung, jadi cukup meredup. */
 button.w-full.text-left:active:not(:disabled) {
   scale: none;
   opacity: 0.75;
@@ -157,6 +159,33 @@ button.w-full.text-left:active:not(:disabled) {
     scale: none;
     opacity: 0.75;
   }
+}
+
+/* Morph tombol yang sedang memproses (BaseButton): lebar dan marginnya diatur komponen, di sini hanya geraknya. */
+button.tombol-morph {
+  overflow: hidden;
+  transition-property: width, margin, padding, background-color, color, opacity, scale;
+  transition-duration: 240ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+button.tombol-bulat {
+  padding-inline: 0;
+}
+button[aria-busy='true'] {
+  opacity: 1;
+  cursor: progress;
+}
+.tombol-putar {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  animation: tombol-putar 0.7s linear infinite;
+}
+@keyframes tombol-putar {
+  to { rotate: 360deg; }
 }
 
 /* Beranda publik: di layar lebar guliran menempel ke awal section terdekat (kelas dipasang PublicHomeView). */

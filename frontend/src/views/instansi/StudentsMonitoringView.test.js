@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { downloadMyRecap, listMyStudents } from '../../api/my';
@@ -21,6 +22,7 @@ const button = (_wrapper, text) => {
 };
 
 beforeEach(() => {
+  setActivePinia(createPinia());
   vi.clearAllMocks();
   HTMLDialogElement.prototype.showModal = vi.fn(function show() { this.open = true; });
   HTMLDialogElement.prototype.close = vi.fn(function hide() { this.open = false; });

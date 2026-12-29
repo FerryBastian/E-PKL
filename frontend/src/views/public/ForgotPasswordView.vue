@@ -5,8 +5,10 @@ import BaseButton from '../../components/BaseButton.vue';
 import BaseField from '../../components/BaseField.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import TextInput from '../../components/TextInput.vue';
+import { useToastStore } from '../../stores/toast';
 
 const email = ref('');
+const toast = useToastStore();
 const emailError = ref('');
 const formError = ref('');
 const sentMessage = ref('');
@@ -19,6 +21,7 @@ async function submit() {
   try {
     const { message } = await forgotPassword(email.value);
     sentMessage.value = message;
+    toast.success('Permintaan atur ulang kata sandi terkirim.');
   } catch (error) {
     if (error.details) emailError.value = error.details.find((d) => d.field === 'email')?.message ?? error.message;
     else formError.value = error.message;

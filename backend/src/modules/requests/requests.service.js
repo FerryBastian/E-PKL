@@ -122,8 +122,10 @@ const auditFields = (r) => ({ status: r.status, jumlah: r.jumlah, batasPendaftar
 
 function listWhere(query, user) {
   const where = { ...scope(user) };
+  if (query.tahap) where.status = { in: repository.STAGES[query.tahap] };
   if (query.status) where.status = query.status;
   if (query.jenis) where.jenis = query.jenis;
+  if (query.area) where.workshop = { name: { equals: query.area, mode: 'insensitive' } };
   if (query.divisionId && user.role !== 'divisi') where.divisionId = query.divisionId;
   if (query.search) {
     where.OR = [
@@ -173,11 +175,29 @@ export async function groups(query, user) {
 
 export async function list(query, user) {
   const where = listWhere(query, user);
-  const byPriority = query.sort.replace(/^-/, '') === 'prioritas';
-  const page = byPriority ? repository.findManyByPriority(where, query, query.sort.startsWith('-')) : repository.findMany(where, toPrismaPage(query));
-  const [[items, total], counts] = await Promise.all([page, statusCounts(prisma.placementRequest, where)]);
+  const field = query.sort.replace(/^-/, '');
+  const page = ['prioritas', 'tahap'].includes(field)
+    ? repository.findManyByPriority(where, query, { reverse: query.sort.startsWith('-'), byStage: field === 'tahap' })
+    : repository.findMany(where, toPrismaPage(query));
+  const [[items, total], counts, stages] = await Promise.all([page, statusCounts(prisma.placementRequest, where), query.tahap ? stageCounts(query, user) : null]);
+  const progress = await repository.progressOf(items.map((r) => r.id));
   const date = today();
-  return { items: items.map((r) => withComputed(r, date)), meta: { ...pageMeta(query, total), statusCounts: counts } };
+  return {
+    items: items.map((r) => ({ ...withComputed(r, date), terisi: progress.terisi.get(r.id) ?? 0, pelamarMenunggu: progress.pelamarMenunggu.get(r.id) ?? 0 })),
+    meta: { ...pageMeta(query, total), statusCounts: counts, ...(stages && { tahap: stages }) },
+  };
+}
+
+// Angka tab: `jumlah` seluruh isi tab tanpa saringan (setiap tab punya saringannya sendiri), `cocok` yang memuat kata
+// pencarian, untuk menunjukkan hasil di tab lain. Tanpa pencarian `cocok` null.
+async function stageCounts(query, user) {
+  const [all, found] = await Promise.all([
+    statusCounts(prisma.placementRequest, listWhere({}, user)),
+    query.search ? statusCounts(prisma.placementRequest, listWhere({ search: query.search }, user)) : null,
+  ]);
+  const perStage = (counts) => counts && Object.fromEntries(Object.entries(repository.STAGES)
+    .map(([key, statuses]) => [key, statuses.reduce((sum, status) => sum + (counts[status] ?? 0), 0)]));
+  return { jumlah: perStage(all), cocok: perStage(found) };
 }
 
 // Detail membawa jumlah peserta diterima (`terisi`) dan pelamar yang belum diputuskan (`pelamarMenunggu`), supaya HRD
@@ -186,7 +206,7 @@ export async function get(id, user) {
   const request = await getScoped(id, user);
   const [terisi, pelamarMenunggu] = await Promise.all([
     prisma.participant.count({ where: { requestId: id } }),
-    prisma.applicationStudent.count({ where: { application: { requestId: id }, status: { in: ['pengajuan_masuk', 'interview'] } } }),
+    prisma.applicationStudent.count({ where: { application: { requestId: id }, status: { in: repository.PENDING_APPLICANT } } }),
   ]);
   return { ...withComputed(request), terisi, pelamarMenunggu };
 }

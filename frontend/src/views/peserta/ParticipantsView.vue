@@ -27,6 +27,7 @@ import { DEFAULT_KATEGORI, KATEGORI, kategoriOf } from './data-diri-kategori';
 import PageIntro from '../../components/PageIntro.vue';
 import ParticipantRows from './ParticipantRows.vue';
 import { segmentedGroup, segmentedItem } from '../../components/button-classes';
+import { useToastStore } from '../../stores/toast';
 
 // Dua menu dari halaman ini (permintaan klien 2026-11-10, mengikuti sheet klien): `berjalan` = PKL Berjalan dan
 // `data-diri` = Data Diri PKL. Keduanya memakai saringan, pencarian, dan urutan yang sama, tetapi isinya berbeda (koreksi
@@ -110,6 +111,7 @@ const asalOptions = [{ value: '', label: 'Semua' }, { value: 'pengajuan', label:
 // Unduh Excel (review klien butir 1) mengikuti status, filter, dan pencarian yang sedang dipakai; PKL Berjalan memakai
 // kolom tab PKL Berjalan sheet klien, Data Diri PKL kolom bagian yang dibuka.
 const auth = useAuthStore();
+const toast = useToastStore();
 // `exporting` berisi tombol yang sedang mengunduh: 'tab' (bagian yang dibuka) atau 'semua' (2026-11-13, semua kolom data
 // diri dalam satu sheet).
 const exporting = ref('');
@@ -125,6 +127,7 @@ async function exportExcel(which = 'tab') {
     const target = which === 'semua' ? 'semua' : kategori.value;
     if (dataDiri) await exportParticipants({ ...pick(filters.value), kategori: target }, `data-diri-pkl-${target}-${company}-${part}${today()}.xlsx`);
     else await exportParticipants({ ...pick(filters.value), ...lingkup }, `pkl-berjalan-${company}-${part}${today()}.xlsx`);
+    toast.success('Excel diunduh.');
   } catch (error) {
     exportError.value = error.message || 'Excel tidak dapat diunduh. Periksa koneksi lalu coba lagi.';
   } finally {

@@ -28,6 +28,80 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-12-29: Kebutuhan PKL per tahap dengan laci, morph dan toast di semua aksi
+
+**Ruang lingkup:** frontend, backend, docs
+
+**Alasan:** permintaan pengguna: halaman Kebutuhan PKL membingungkan dan kurang rapi. Mock usulan A disetujui, dengan tab, pencarian, saringan, dan pagination per tab, laci dari kanan tanpa scrollbar, serta tombol yang selalu morph saat memproses dan toast setiap berhasil.
+
+**Perubahan:**
+
+- `backend/src/modules/requests/requests.schema.js`, `requests.repository.js`, `requests.service.js`: query `tahap`, `area`, dan `sort=tahap`; `terisi` dan `pelamarMenunggu` per item; `meta.tahap`.
+- `frontend/src/views/kebutuhan/RequestsView.vue`: memilih daftar menurut peran. `RequestStageList.vue`, `RequestRows.vue`, `RequestDrawer.vue`, dan `request-stage.js` untuk HRD; `RequestDivisionList.vue` berisi daftar Divisi yang lama.
+- `frontend/src/views/kebutuhan/RequestDetailView.vue`: HRD melihat laci dengan tombol keputusan di kaki; tampilan Divisi tetap.
+- `RequestDivision.vue`, `RequestPanel.vue`, `RequestDescription.vue`, dan `listRequestGroups`: dihapus karena tidak dipakai lagi.
+- `frontend/src/components/BaseDialog.vue`, `DetailOutlet.vue`, `ToastRegion.vue`, `ListPager.vue`, `lib/detail-modal.js`, `router/index.js`: laci `drawer-sm`, garis kilat, scrollbar tersembunyi, kaki laci, toast di atas kaki laci, dan pagination yang selalu tampil.
+- Morph: `FileField.vue`, `NotificationBell.vue`, impor CSV di `OrientationsView.vue`, dan spinner di tombol kirim `MessageThreadView.vue`.
+- Toast: masuk, keluar, lupa kata sandi, data diri publik, jenis akun, proposal MOU, tautan data diri, unggah file, tandai notifikasi dibaca, dan semua unduhan Excel, CSV, rekap, serta sertifikat.
+- Test: `requests.test.js`, `RequestsView.test.js`, `RequestDetailView.test.js`, `StudentsMonitoringView.test.js`.
+- `docs/DESIGN.md`, `docs/api.md`: mengikuti perubahan di atas.
+
+**Verifikasi:** 618 test frontend dan 29 test backend `requests` lulus, lint dan build lulus. Dicek di browser sebagai HRD (1024px gelap, 1440px dan 375px terang): tab, tautan lama, laci masuk dan keluar, morph dan toast saat menyetujui (respons server ditiru, data tidak diubah), Escape, dan laci peserta. Tampilan akun Divisi hanya diuji lewat test.
+
+**Catatan:** `GET /requests/groups` masih ada di backend dan diuji, tetapi tidak lagi dipakai frontend.
+
+## 2026-12-29: Data Diri PKL terbaca penuh, data lengkap di laci
+
+**Ruang lingkup:** frontend, docs
+
+**Alasan:** permintaan pengguna: kolom Data Diri PKL terpotong saat pertama dibuka; data yang tidak muat dipindah ke laci yang menampilkan data diri lengkap.
+
+**Perubahan:**
+
+- `frontend/src/views/peserta/DataDiriRows.vue`: satu baris judul; No, Nama, Asal sekolah (divisi di bawahnya), lalu kolom kategori; tanpa elipsis dan gulir samping. Nama mengurutkan naik, turun, lalu kembali ke urutan bawaan. Pengurutan Mulai dan Selesai tidak lagi ada di menu ini.
+- `frontend/src/views/peserta/data-diri-kategori.js`: Email, Alamat, dan Nomor HP ortu keluar dari tabel. Excel tidak berubah.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: kartu Data diri dan rekening berisi semua isian dalam empat kelompok, termasuk yang kosong; menjadi kartu pertama bila dibuka dari Data Diri PKL.
+- `frontend/src/views/peserta/DataDiriRows.test.js`: mengikuti kolom baru dan pengurutan Nama.
+- `docs/DESIGN.md`: Data Diri PKL per kategori, sel tabel, dan laci.
+
+**Verifikasi:** 617 test frontend, lint, dan build lulus (14 file test sempat timeout saat dijalankan bersamaan dengan build, lulus saat diulang); dicek di browser pada 1024px, 768px (termasuk nama dan sekolah panjang), dan laci di 375px.
+
+## 2026-12-29: Kolom Mulai dan Selesai dipisah di PKL Berjalan
+
+**Ruang lingkup:** frontend, docs
+
+**Alasan:** koreksi pengguna: tanggal mulai dan selesai dalam satu kolom kurang enak dibaca.
+
+**Perubahan:**
+
+- `frontend/src/views/peserta/ParticipantRows.vue`: Mulai dan Selesai menjadi dua kolom dengan pengurutan masing-masing; judul kolom yang bisa diurutkan disejajarkan dengan isinya.
+- `frontend/src/views/peserta/ParticipantRows.test.js`: mengikuti enam kolom.
+- `docs/DESIGN.md`: daftar kolom PKL Berjalan.
+
+**Verifikasi:** `npx vitest run src/views/peserta` dan ESLint file terkait lulus.
+
+## 2026-12-29: PKL Berjalan ringkas, detail peserta di laci, squash and stretch, dan tombol morph
+
+**Ruang lingkup:** frontend, backend, docs
+
+**Alasan:** permintaan pengguna: tabel PKL Berjalan hanya info inti, detail di laci beranimasi, efek squash and stretch pada tombol, dan morph saat tombol memproses.
+
+**Perubahan:**
+
+- `frontend/src/views/peserta/ParticipantRows.vue`: 11 kolom menjadi 5 (No, Nama, Asal sekolah, Divisi dengan area, Selesai dengan tanggal mulai); kartu HP ikut ringkas.
+- `frontend/src/components/BaseDialog.vue`: ukuran `drawer` menggantikan `wide`; ditutup lewat tombol, Escape, atau klik latar; peristiwa `cancel` dari isian file tidak lagi dianggap permintaan menutup.
+- `frontend/src/components/DetailOutlet.vue`: animasi keluar laci, fokus kembali ke pemicu, dan penjaga agar penutupan hanya memundurkan riwayat sekali.
+- `frontend/src/router/index.js`: kedua rute detail peserta memakai `modalSize: 'drawer'`.
+- `frontend/src/views/peserta/ParticipantDetailView.vue`: susunan satu kolom, baris Sertifikat dan PIC, id dipertahankan selama laci bergeser keluar.
+- `frontend/src/components/BaseButton.vue` dan `frontend/src/assets/main.css`: squash and stretch semua tombol serta morph menjadi lingkaran saat `loading`.
+- `backend/src/modules/participants/participants.repository.js` dan `participants.service.js`: `GET` detail peserta untuk staf membawa `penanggungJawab` dan `statusSertifikat`.
+- `frontend/src/views/peserta/ParticipantRows.test.js`, `frontend/src/components/DetailOutlet.test.js`: test kolom baru dan penutupan ganda.
+- `docs/DESIGN.md`: keputusan baru (tabel ringkas, laci, gerak, dial MOTION 2).
+
+**Verifikasi:** frontend `npx vitest run` 616 lulus, `npm run lint` bersih, `npm run build` berhasil. Backend `participants.test.js` dan `participants-export.test.js`: 29 lulus, 1 gagal (teks email "Dokumen wajib" pada pengiriman tautan data diri, di luar perubahan ini). Di browser (akun HRD contoh): tabel, laci dan animasi keluarnya, Escape, klik latar, fokus kembali, morph tombol Simpan keterangan, lebar HP, dan laci dari Data Diri PKL.
+
+**Catatan:** permintaan klien 2026-11-10/11 (kolom sama dengan sheet) diganti di tampilan; Excel tidak berubah. `docs/api.md` belum mencatat dua field baru karena file itu sedang berisi perubahan lain yang belum di-commit. Tombol yang bukan `BaseButton` (Pilih file, Impor status aktivasi, Muat notifikasi lama) belum morph.
+
 ## 2026-12-28: Pemasangan pertama di server, diip.dtech-engineering.com
 
 **Ruang lingkup:** infra, docs

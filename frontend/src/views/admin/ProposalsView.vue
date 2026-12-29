@@ -21,9 +21,11 @@ import TextInput from '../../components/TextInput.vue';
 import { formatDate } from '../../lib/format';
 import { proposalSteps } from '../../lib/status';
 import { useUrlList } from '../../lib/use-url-list';
+import { useToastStore } from '../../stores/toast';
 
 const route = useRoute();
 const router = useRouter();
+const toast = useToastStore();
 const statusOptions = proposalSteps.map((s) => ({ value: s.key, label: s.label }));
 
 const { filters, perPage, pageSizes, setPerPage, hasFilter, list, pageCount, offset, load, apply, clear } = useUrlList(
@@ -68,6 +70,7 @@ async function save() {
   try {
     const proposal = await createProposal({ ...form, catatan: form.catatan || null });
     dialog.value = false;
+    toast.success('Proposal MOU dibuat.');
     router.push({ name: 'proposal-mou-detail', params: { id: proposal.id } });
   } catch (error) {
     if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));

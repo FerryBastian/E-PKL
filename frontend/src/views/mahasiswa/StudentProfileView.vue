@@ -139,6 +139,7 @@ async function cancelChoice() {
   try {
     await cancelStudentAccount();
     await auth.refreshSession();
+    toast.success('Pilihan jenis akun dibatalkan.');
     router.replace({ name: 'jenis-akun', query: typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : {} });
   } catch (error) {
     formError.value = error.message;

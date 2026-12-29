@@ -6,6 +6,7 @@ import { roleLabels } from '../lib/status';
 import { useAuthStore } from '../stores/auth';
 import AppIcon from './AppIcon';
 import BaseButton from './BaseButton.vue';
+import { useToastStore } from '../stores/toast';
 
 const auth = useAuthStore();
 // Akun berperan mahasiswa bisa milik siswa SMK/SMA yang mendaftar sendiri (2026-11-17).
@@ -15,6 +16,7 @@ const roleName = computed(() => {
   return { siswa: 'Siswa', mahasiswa: 'Mahasiswa' }[auth.user.kategoriPelamar] ?? 'Pendaftar mandiri';
 });
 const router = useRouter();
+const toast = useToastStore();
 const open = ref(false);
 const root = ref(null);
 const trigger = ref(null);
@@ -45,6 +47,7 @@ async function logout() {
   loggingOut.value = true;
   try {
     await auth.logout();
+    toast.success('Anda sudah keluar.');
   } finally {
     loggingOut.value = false;
     router.push({ name: 'masuk' });

@@ -626,9 +626,19 @@ function onRemovalClosed() {
             type="submit"
             class="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primer text-di-primer transition-colors duration-150 hover:bg-primer-hover disabled:cursor-not-allowed disabled:opacity-60 max-[359px]:ml-auto"
             :disabled="!canSend"
-            aria-label="Kirim"
+            :aria-busy="sending ? 'true' : undefined"
+            :aria-label="sending ? 'Mengirim pesan' : 'Kirim'"
           >
-            <AppIcon :icon="Send" />
+            <!-- Tombolnya sudah bulat, jadi morph hanya mengganti ikon dengan spinner. -->
+            <span
+              v-if="sending"
+              class="tombol-putar"
+              aria-hidden="true"
+            />
+            <AppIcon
+              v-else
+              :icon="Send"
+            />
           </button>
         </div>
       </form>

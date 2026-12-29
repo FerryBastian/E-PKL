@@ -17,6 +17,7 @@ import { formatDate, formatMonth, formatPeriod } from '../../lib/format';
 import { endingLine } from '../../lib/status';
 import { today } from '../../lib/today';
 import { useUrlList } from '../../lib/use-url-list';
+import { useToastStore } from '../../stores/toast';
 
 // Monitoring siswa untuk akun instansi (DESIGN.md bagian 5): siswa instansi ini yang sedang atau sudah PKL. Absensi,
 // izin, lost time, dan penilaian dibuka per siswa dan diambil langsung dari DBIS.
@@ -72,6 +73,7 @@ const periodOptions = computed(() => {
 });
 const recapDialog = ref(false);
 const recap = ref({ periode: '', saving: false, error: '' });
+const toast = useToastStore();
 function openRecap() {
   recap.value = { periode: 'semua', saving: false, error: '' };
   recapDialog.value = true;
@@ -81,6 +83,7 @@ async function downloadRecap() {
   try {
     await downloadMyRecap(recap.value.periode);
     recapDialog.value = false;
+    toast.success('Rekap absensi diunduh.');
   } catch (error) {
     recap.value = { ...recap.value, error: error.message };
   } finally {

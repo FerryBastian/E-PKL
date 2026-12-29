@@ -19,8 +19,9 @@ import { audienceLabels, requestSteps, requestTypeLabels } from '../../lib/statu
 import { useQueryDialog } from '../../lib/use-query-dialog';
 import { useAuthStore } from '../../stores/auth';
 import { useToastStore } from '../../stores/toast';
-import { CLOSE_DETAIL } from '../../lib/detail-modal';
+import { CLOSE_DETAIL, DRAWER_FOOTER } from '../../lib/detail-modal';
 import AddApplicantDialog from './AddApplicantDialog.vue';
+import RequestDrawer from './RequestDrawer.vue';
 import RequestFormDialog from './RequestFormDialog.vue';
 
 const route = useRoute();
@@ -126,6 +127,10 @@ async function confirmReview() {
 const programClosed = computed(() => request.value?.status === 'terpenuhi' || (request.value?.status === 'dibuka' && request.value?.pendaftaranDitutup));
 const addDialog = ref(false);
 
+// HRD melihat laci (2026-12-29): isi berkelompok di RequestDrawer, tombol keputusan di kaki laci supaya selalu terlihat.
+const drawerFooter = inject(DRAWER_FOOTER, null);
+const staffHasAction = computed(() => ['diajukan', 'disetujui', 'dibuka', 'terpenuhi'].includes(request.value?.status));
+
 // Tutup pendaftaran (alur umum tahap 3): HRD mengakhiri kuota Dibuka sebelum penuh. Dialog menyebut dampaknya, termasuk
 // pelamar yang belum diputuskan dan tidak bisa diterima lagi setelah ditutup.
 const closeDialog = ref(false);
@@ -205,6 +210,67 @@ async function confirmPublish() {
       </StateMessage>
     </section>
 
+    <template v-else-if="isStaff">
+      <RequestDrawer
+        :request="request"
+        :trail="trail"
+      />
+      <Teleport
+        :to="drawerFooter ?? 'body'"
+        :disabled="!drawerFooter"
+      >
+        <div
+          v-if="staffHasAction"
+          class="flex flex-wrap gap-2 border-t border-garis bg-permukaan px-4 py-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-md:*:flex-1 md:px-6"
+        >
+          <template v-if="request.status === 'diajukan'">
+            <BaseButton @click="openReview('disetujui')">
+              Setujui
+            </BaseButton>
+            <BaseButton
+              variant="secondary"
+              @click="editOpen = true"
+            >
+              Ubah pengajuan
+            </BaseButton>
+            <BaseButton
+              variant="danger-soft"
+              @click="openReview('ditolak')"
+            >
+              Tolak
+            </BaseButton>
+          </template>
+          <BaseButton
+            v-if="request.status === 'disetujui'"
+            @click="openPublish"
+          >
+            Buka program PKL
+          </BaseButton>
+          <BaseButton
+            v-if="programClosed"
+            variant="secondary"
+            @click="addDialog = true"
+          >
+            Tambah peserta
+          </BaseButton>
+          <RouterLink
+            v-if="request.status === 'dibuka' && !request.pendaftaranDitutup"
+            :to="{ name: 'lowongan-detail', params: { id: request.id } }"
+            :class="buttonClasses('secondary')"
+          >
+            Lihat di portal
+          </RouterLink>
+          <BaseButton
+            v-if="request.status === 'dibuka'"
+            variant="danger-soft"
+            @click="openClose"
+          >
+            Tutup pendaftaran
+          </BaseButton>
+        </div>
+      </Teleport>
+    </template>
+
     <template v-else>
       <header class="flex flex-col gap-2">
         <div class="flex flex-wrap items-center gap-3">
@@ -267,10 +333,10 @@ async function confirmPublish() {
         />
 
         <div
-          v-if="(isDivisi && ['draft', 'perlu_revisi'].includes(request.status)) || (isStaff && ['diajukan', 'disetujui'].includes(request.status)) || request.status === 'dibuka' || (isStaff && programClosed)"
+          v-if="['draft', 'perlu_revisi', 'dibuka'].includes(request.status)"
           class="flex flex-col gap-2 border-t border-garis pt-4 sm:flex-row sm:flex-wrap"
         >
-          <template v-if="isDivisi && ['draft', 'perlu_revisi'].includes(request.status)">
+          <template v-if="['draft', 'perlu_revisi'].includes(request.status)">
             <BaseButton
               :loading="submitting"
               loading-text="Mengajukan…"
@@ -292,29 +358,6 @@ async function confirmPublish() {
               Hapus draft
             </BaseButton>
           </template>
-          <template v-if="isStaff && request.status === 'diajukan'">
-            <BaseButton @click="openReview('disetujui')">
-              Setujui
-            </BaseButton>
-            <BaseButton
-              variant="secondary"
-              @click="editOpen = true"
-            >
-              Ubah pengajuan
-            </BaseButton>
-            <BaseButton
-              variant="danger"
-              @click="openReview('ditolak')"
-            >
-              Tolak
-            </BaseButton>
-          </template>
-          <BaseButton
-            v-if="isStaff && request.status === 'disetujui'"
-            @click="openPublish"
-          >
-            Buka program PKL
-          </BaseButton>
           <RouterLink
             v-if="request.status === 'dibuka' && !request.pendaftaranDitutup"
             :to="{ name: 'lowongan-detail', params: { id: request.id } }"
@@ -322,20 +365,6 @@ async function confirmPublish() {
           >
             Lihat di portal program PKL
           </RouterLink>
-          <BaseButton
-            v-if="isStaff && request.status === 'dibuka'"
-            variant="danger-soft"
-            @click="openClose"
-          >
-            Tutup pendaftaran
-          </BaseButton>
-          <BaseButton
-            v-if="isStaff && programClosed"
-            variant="secondary"
-            @click="addDialog = true"
-          >
-            Tambah peserta
-          </BaseButton>
         </div>
       </section>
 

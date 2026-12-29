@@ -9,10 +9,12 @@ import PasswordInput from '../../components/PasswordInput.vue';
 import TextInput from '../../components/TextInput.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { useAuthStore } from '../../stores/auth';
+import { useToastStore } from '../../stores/toast';
 
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
+const toast = useToastStore();
 
 const form = reactive({ email: '', password: '' });
 const fieldErrors = ref({});
@@ -63,6 +65,7 @@ async function submit() {
   submitting.value = true;
   try {
     await auth.login(form.email, form.password);
+    toast.success('Berhasil masuk.');
     router.replace(redirectTarget());
   } catch (error) {
     if (error.details) fieldErrors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));

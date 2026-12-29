@@ -1,9 +1,11 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
 import { closeRequest, getRequest } from '../../api/requests';
+import { DRAWER_FOOTER } from '../../lib/detail-modal';
 import { useAuthStore } from '../../stores/auth';
+import { useToastStore } from '../../stores/toast';
 import RequestDetailView from './RequestDetailView.vue';
 
 const route = reactive({ name: 'kebutuhan-detail', params: { id: '4' }, query: {} });
@@ -117,5 +119,37 @@ describe('tambah peserta di program tertutup', () => {
     expect(button(await open('hrd'), 'Tambah peserta')).toBeDefined();
     getRequest.mockResolvedValue(request({ status: 'dibuka', pendaftaranDitutup: false }));
     expect(button(await open('hrd'), 'Tambah peserta')).toBeUndefined();
+  });
+});
+
+// Laci detail untuk HRD (permintaan pengguna 2026-12-29).
+describe('laci HRD', () => {
+  it('tombol keputusan berada di kaki laci, dan berhasil selalu disertai toast', async () => {
+    getRequest.mockResolvedValue(request({ status: 'dibuka' }));
+    const footer = document.body.appendChild(document.createElement('div'));
+    setActivePinia(createPinia());
+    useAuthStore().user = { id: 1, name: 'Akun', role: 'hrd' };
+    const wrapper = mount(RequestDetailView, {
+      attachTo: document.body,
+      global: { provide: { [DRAWER_FOOTER]: ref(footer) }, stubs: { RouterLink: { props: ['to'], template: '<a><slot /></a>' }, RequestFormDialog: true, AddApplicantDialog: true } },
+    });
+    await flushPromises();
+    expect(footer.textContent).toContain('Tutup pendaftaran');
+    footer.querySelector('button').click();
+    await flushPromises();
+    closeRequest.mockResolvedValue(request({ status: 'terpenuhi' }));
+    await wrapper.find('dialog[open] form').trigger('submit');
+    await flushPromises();
+    expect(useToastStore().items.map((t) => t.message)).toEqual(['Pendaftaran ditutup.']);
+    wrapper.unmount();
+    footer.remove();
+  });
+
+  it('menyebut batas daftar yang lewat dan kuota kosong', async () => {
+    getRequest.mockResolvedValue(request({ pendaftaranDitutup: true, batasPendaftaran: '2020-01-01' }));
+    const wrapper = await open('hrd');
+    expect(wrapper.text()).toMatch(/sudah lewat \d+ hari/);
+    expect(wrapper.text()).toContain('Masih ada 2 kuota kosong.');
+    expect(wrapper.text()).toContain('1 dari 3 terisi');
   });
 });

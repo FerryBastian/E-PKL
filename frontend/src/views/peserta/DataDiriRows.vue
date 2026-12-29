@@ -5,15 +5,13 @@ import ArrowUp from '@carbon/icons/es/arrow--up/16';
 import ArrowsVertical from '@carbon/icons/es/arrows--vertical/16';
 import { useRouter } from 'vue-router';
 import AppIcon from '../../components/AppIcon';
-import { formatDate } from '../../lib/format';
 import { openRow } from '../../lib/row-link';
 import { kategoriOf } from './data-diri-kategori';
 
-// Satu tab Data Diri PKL (permintaan klien 2026-11-10): setiap kategori DIAWALI data diri dan tempat PKL seperti sheet
-// klien (No, Nama, Asal sekolah, Mulai, Selesai, Area workshop, Divisi), lalu kolom kategorinya. Dua baris judul seperti
-// sheet: kelompok "Identitas dan tempat PKL" dan nama kategori (judul kolomnya disorot warna merek tipis). Sel sebaris,
-// teks panjang dipotong dengan tooltip supaya tinggi baris tetap. NIK dan rekening sudah tersamar dari server; nilai lengkapnya
-// di detail peserta (Tampilkan) dan unduhan Excel. Kartu di HP, tabel mulai 768px dengan kolom nama tetap terlihat.
+// Satu tab Data Diri PKL (permintaan pengguna 2026-12-29, menggantikan tabel lebar dua baris judul): No, Nama, Asal
+// sekolah (divisi di bawahnya), lalu kolom kategorinya. Tidak ada teks yang dipotong: yang panjang turun baris, dan data
+// yang tidak muat (periode, area workshop, email, alamat, kontak wali) dibaca di laci detail. NIK dan rekening sudah
+// tersamar dari server; nilai lengkapnya di laci dan unduhan Excel. Kartu di HP, tabel mulai 768px.
 const props = defineProps({
   items: { type: Array, required: true },
   offset: { type: Number, default: 0 },
@@ -27,22 +25,12 @@ const detail = (p) => ({ name: 'peserta-data-diri-detail', params: { id: p.id },
 const group = computed(() => kategoriOf(props.kategori));
 
 const direction = (field) => (props.sort === field ? 'ascending' : props.sort === `-${field}` ? 'descending' : 'none');
-const toggle = (field) => emit('sort', props.sort === field ? `-${field}` : field);
+// Naik, turun, lalu kembali ke urutan bawaan (tanggal mulai), karena kolom tanggalnya tidak ada di tabel ini.
+const toggleNama = () => emit('sort', { nama: '-nama', '-nama': 'tanggalMasuk' }[props.sort] ?? 'nama');
 const icon = (field) => ({ ascending: ArrowUp, descending: ArrowDown, none: ArrowsVertical })[direction(field)];
 
-const base = [
-  { key: 'sekolah', label: 'Asal sekolah' },
-  { key: 'tanggalMasuk', label: 'Mulai', sortable: true },
-  { key: 'tanggalSelesai', label: 'Selesai', sortable: true },
-  { key: 'area', label: 'Area workshop' },
-  { key: 'divisi', label: 'Divisi' },
-];
-const headerClass = 'whitespace-nowrap border-b border-garis px-3 py-2 font-medium';
-// Sel kepala yang berbatasan dengan isi tabel memakai garis-kuat (2026-11-17), supaya kepala terbaca terpisah di mode gelap.
-const headerEdge = 'border-b-garis-kuat';
-const cell = 'whitespace-nowrap border-b border-garis px-3 py-2 text-teks group-hover:bg-permukaan-2';
-const clip = 'block truncate';
-const columnClass = (c, p) => [cell, c.num && 'tabular-nums', c.cls?.(p)];
+const headerClass = 'border-b border-garis border-b-garis-kuat bg-permukaan-2 font-medium align-bottom';
+const cell = 'border-b border-garis px-2 py-2 lg:px-3 align-top group-hover:bg-permukaan-2';
 </script>
 
 <template>
@@ -61,8 +49,7 @@ const columnClass = (c, p) => [cell, c.num && 'tabular-nums', c.cls?.(p)];
         >{{ offset + i + 1 }}</span>
         <span class="font-medium text-tautan">{{ p.nama }}</span>
         <span class="text-sm text-teks">{{ p.school.name }}</span>
-        <span class="text-sm tabular-nums text-teks-lembut">{{ formatDate(p.tanggalMasuk) }} sampai {{ formatDate(p.tanggalSelesai) }}</span>
-        <span class="text-sm text-teks-lembut">{{ [p.workshop?.name, p.division.name].filter(Boolean).join(', ') }}</span>
+        <span class="text-sm text-teks-lembut">{{ p.division.name }}</span>
         <dl class="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
           <template
             v-for="c in group.columns"
@@ -88,21 +75,19 @@ const columnClass = (c, p) => [cell, c.num && 'tabular-nums', c.cls?.(p)];
         <tr>
           <th
             scope="col"
-            rowspan="2"
-            :class="[headerClass, headerEdge, 'w-12 bg-permukaan-2 text-right align-bottom']"
+            :class="[headerClass, 'w-12 px-2 py-2.5 text-right lg:w-14 lg:px-3']"
           >
             No
           </th>
           <th
             scope="col"
-            rowspan="2"
             :aria-sort="direction('nama')"
-            :class="[headerClass, headerEdge, 'sticky left-0 z-10 border-r bg-permukaan-2 p-0 align-bottom']"
+            :class="headerClass"
           >
             <button
               type="button"
-              class="inline-flex min-h-10 w-full items-center gap-1.5 px-3 py-2 text-left font-medium hover:text-teks"
-              @click="toggle('nama')"
+              class="inline-flex min-h-10 items-center gap-1.5 px-2 py-2 text-left font-medium hover:text-teks lg:px-3"
+              @click="toggleNama"
             >
               Nama
               <AppIcon
@@ -113,59 +98,12 @@ const columnClass = (c, p) => [cell, c.num && 'tabular-nums', c.cls?.(p)];
             </button>
           </th>
           <th
-            scope="colgroup"
-            :colspan="base.length"
-            :class="[headerClass, 'bg-permukaan-2 font-semibold text-teks']"
-          >
-            Identitas dan tempat PKL
-          </th>
-          <th
-            scope="colgroup"
-            :colspan="group.columns.length"
-            :class="[headerClass, 'border-l bg-primer-lembut font-semibold text-tautan']"
-          >
-            {{ group.label }}
-          </th>
-        </tr>
-        <tr>
-          <template
-            v-for="c in base"
-            :key="c.key"
-          >
-            <th
-              v-if="c.sortable"
-              scope="col"
-              :aria-sort="direction(c.key)"
-              :class="[headerClass, headerEdge, 'bg-permukaan-2 p-0']"
-            >
-              <button
-                type="button"
-                class="inline-flex min-h-10 w-full items-center gap-1.5 px-3 py-2 text-left font-medium hover:text-teks"
-                @click="toggle(c.key)"
-              >
-                {{ c.label }}
-                <AppIcon
-                  :icon="icon(c.key)"
-                  :class="direction(c.key) === 'none' ? 'text-teks-samar' : 'text-tautan'"
-                />
-                <span class="sr-only">, urutkan</span>
-              </button>
-            </th>
-            <th
-              v-else
-              scope="col"
-              :class="[headerClass, headerEdge, 'bg-permukaan-2']"
-            >
-              {{ c.label }}
-            </th>
-          </template>
-          <th
-            v-for="(c, j) in group.columns"
-            :key="c.label"
+            v-for="label in ['Asal sekolah', ...group.columns.map((c) => c.label)]"
+            :key="label"
             scope="col"
-            :class="[headerClass, headerEdge, 'bg-primer-lembut text-tautan', j === 0 && 'border-l']"
+            :class="[headerClass, 'px-2 py-2.5 lg:px-3']"
           >
-            {{ c.label }}
+            {{ label }}
           </th>
         </tr>
       </thead>
@@ -179,49 +117,25 @@ const columnClass = (c, p) => [cell, c.num && 'tabular-nums', c.cls?.(p)];
           <td :class="[cell, 'text-right tabular-nums text-teks-lembut']">
             {{ offset + i + 1 }}
           </td>
-          <td class="sticky left-0 z-10 w-[15rem] max-w-[15rem] border-r border-b border-garis bg-permukaan px-3 py-2 group-hover:bg-permukaan-2">
+          <td :class="cell">
             <RouterLink
               :to="detail(p)"
-              :title="p.nama"
-              class="block truncate font-medium text-tautan underline-offset-2 hover:underline"
+              class="block font-medium text-tautan underline-offset-2 hover:underline"
             >
               {{ p.nama }}
             </RouterLink>
             <span class="block whitespace-nowrap font-mono text-xs text-teks-lembut">{{ p.kodePeserta }}</span>
           </td>
           <td :class="cell">
-            <span
-              :class="[clip, 'max-w-[14rem]']"
-              :title="p.school.name"
-            >{{ p.school.name }}</span>
-          </td>
-          <td :class="[cell, 'tabular-nums']">
-            {{ formatDate(p.tanggalMasuk) }}
-          </td>
-          <td :class="[cell, 'tabular-nums']">
-            {{ formatDate(p.tanggalSelesai) }}
-          </td>
-          <td :class="cell">
-            <span
-              :class="[clip, 'max-w-[11rem]']"
-              :title="p.workshop?.name"
-            >{{ p.workshop?.name ?? '–' }}</span>
-          </td>
-          <td :class="cell">
-            <span
-              :class="[clip, 'max-w-[12rem]']"
-              :title="p.division.name"
-            >{{ p.division.name }}</span>
+            <span class="block text-teks">{{ p.school.name }}</span>
+            <span class="block text-xs text-teks-lembut">{{ p.division.name }}</span>
           </td>
           <td
-            v-for="(c, j) in group.columns"
+            v-for="c in group.columns"
             :key="c.label"
-            :class="[columnClass(c, p), j === 0 && 'border-l']"
+            :class="[cell, c.num && 'whitespace-nowrap tabular-nums', c.cls?.(p) ?? 'text-teks']"
           >
-            <span
-              :class="[clip, c.wide ? 'max-w-[16rem]' : 'max-w-[12rem]']"
-              :title="c.value(p)"
-            >{{ c.value(p) }}</span>
+            {{ c.value(p) }}
           </td>
         </tr>
       </tbody>

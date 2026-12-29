@@ -18,9 +18,11 @@ import TextInput from '../../components/TextInput.vue';
 import { dataFormProgress } from '../../lib/data-form-progress';
 import { useCompanyStore } from '../../stores/company';
 import { formatPeriod } from '../../lib/format';
+import { useToastStore } from '../../stores/toast';
 
 const route = useRoute();
 const company = useCompanyStore();
+const toast = useToastStore();
 const token = String(route.params.token);
 const page = ref({ state: 'loading', data: null, message: '' });
 const form = reactive({
@@ -104,6 +106,7 @@ async function submit() {
   try {
     const { message } = await submitDataForm(token, form, documents);
     done.value = message;
+    toast.success('Data diri terkirim.');
     window.scrollTo({ top: 0 });
   } catch (error) {
     if (error.details) errors.value = Object.fromEntries(error.details.map((d) => [d.field, d.message]));

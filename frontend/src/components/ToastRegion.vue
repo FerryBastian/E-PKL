@@ -30,7 +30,7 @@ watch(() => toast.items.length, (count, before) => {
     ref="region"
     popover="manual"
     aria-live="polite"
-    class="pointer-events-none fixed inset-x-4 top-auto bottom-[calc(1rem+var(--bilah-bawah))] z-50 m-0 flex h-auto w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0 md:inset-x-auto md:right-6 md:items-end"
+    class="pointer-events-none fixed inset-x-4 top-auto bottom-[calc(1rem+max(var(--bilah-bawah),var(--kaki-laci,0px)))] z-50 m-0 flex h-auto w-auto flex-col items-center gap-2 overflow-visible border-0 bg-transparent p-0 md:inset-x-auto md:right-6 md:items-end"
   >
     <div
       v-for="item in toast.items"

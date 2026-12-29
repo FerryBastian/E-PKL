@@ -33,7 +33,8 @@ import ExtensionDialog from './ExtensionDialog.vue';
 
 const route = useRoute();
 const toast = useToastStore();
-const id = computed(() => Number(route.params.id));
+// Laci yang sedang bergeser keluar masih terpasang saat alamatnya sudah berganti, jadi id terakhir dipertahankan.
+const id = computed((previous) => (route.params.id ? Number(route.params.id) : previous));
 
 const page = ref({ state: 'loading', p: null, history: [] });
 const divisions = ref([]);
@@ -49,9 +50,43 @@ watch(id, load, { immediate: true });
 const p = computed(() => page.value.p);
 
 // HRD melengkapi data diri (kolom sheet DATA DIRI PKL). Dibuka dari halaman Data Diri PKL (query bagian=data-diri),
-// detail langsung menggulir ke bagian Data diri dan rekening dan fokus berada di tombol Ubah data diri.
+// kartu Data diri dan rekening menjadi kartu pertama (2026-12-29) dan fokus berada di tombol Ubah data diri.
+const dataFirst = route.query.bagian === 'data-diri';
+// Semua isian ditampilkan, juga yang kosong, supaya HRD melihat apa yang belum lengkap.
+const dataGroups = computed(() => {
+  const x = p.value;
+  return [
+    { title: 'Identitas', rows: [
+      { label: 'Nama sesuai KTP/KK', value: x.namaKtp },
+      { label: 'NIK', key: 'nik' },
+      { label: 'NISN/NIM', value: x.nisnNim, mono: true },
+      { label: 'Tempat lahir', value: x.tempatLahir },
+      { label: 'Tanggal lahir', value: x.tanggalLahir && formatDateLong(x.tanggalLahir) },
+      { label: 'Jurusan', value: x.major?.name },
+      { label: 'Alamat', value: x.alamat },
+    ] },
+    { title: 'Kontak', rows: [
+      { label: 'Nomor HP', value: x.phone },
+      { label: 'Email', value: x.email },
+      { label: 'Email terverifikasi', value: x.emailVerifiedAt && formatDateTime(x.emailVerifiedAt), empty: 'Belum' },
+      { label: 'Orang tua/wali', value: x.namaOrangTua, note: x.pekerjaanOrangTua },
+      { label: 'Nomor HP wali', value: x.phoneWali },
+    ] },
+    { title: 'Uang saku dan rekening', rows: [
+      { label: 'No rekening', value: x.noRekening, mono: true },
+      { label: 'Bank', value: x.bankName },
+      { label: 'Atas nama', value: x.namaPemilikRekening, note: ownerLabels[x.hubunganPemilik] },
+      { label: 'Uang saku', value: uangSakuLabel[x.butuhUangSaku], empty: 'Belum memilih di surat pernyataan', note: x.alasanUangSaku && `Alasan: ${x.alasanUangSaku}` },
+    ] },
+    { title: 'BPJS dan administrasi', rows: [
+      { label: 'Status BPJS', value: x.statusBpjs },
+      ...(typeof x.suratPernyataan === 'boolean' ? [{ label: 'Surat pernyataan di sheet', value: x.suratPernyataan ? 'Sudah diserahkan' : 'Belum diserahkan' }] : []),
+      { label: 'Akun DBIS', key: 'dbis' },
+      { label: 'Pengajuan', key: 'pengajuan', empty: 'Tidak ada, data impor' },
+    ] },
+  ];
+});
 const dataDialog = ref(false);
-const dataSection = ref(null);
 const dataButton = ref(null);
 async function onDataSaved(updated) {
   await refresh(updated);
@@ -60,7 +95,6 @@ async function onDataSaved(updated) {
 watch(() => page.value.state === 'ready' && route.query.bagian === 'data-diri', async (go) => {
   if (!go) return;
   await nextTick();
-  dataSection.value?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   dataButton.value?.$el?.focus?.({ preventScroll: true });
 }, { immediate: true });
 // NIK disamarkan sampai HRD memintanya, supaya tidak terbaca orang di sekitar layar.
@@ -101,7 +135,7 @@ const verify = (type) => {
 };
 const toggleDbis = () => run('dbis', () => setDbisActivation(id.value, p.value.dbisStatus === 'aktif' ? 'belum' : 'aktif'), 'Status akun DBIS disimpan.');
 // Minta lengkapi data (2026-11-13): tautan form data diri dikirim ke WhatsApp dan/atau email peserta, dan HRD bisa
-// menyalinnya, terutama untuk peserta impor tanpa kontak. Hasilnya ditampilkan di dialog, bukan toast.
+// menyalinnya, terutama untuk peserta impor tanpa kontak. Rinciannya ditampilkan di dialog.
 const linkResult = ref(null);
 const linkDialog = ref(false);
 async function requestLink() {
@@ -111,6 +145,7 @@ async function requestLink() {
     const { data, message } = await participantsApi.requestDataLink(id.value);
     linkResult.value = { ...data, message };
     linkDialog.value = true;
+    toast.success('Tautan data diri dibuat.');
     participantsApi.participantHistory(id.value).then((h) => { page.value.history = h.items; }).catch(() => {});
   } catch (error) {
     actionError.value = error.message;
@@ -382,8 +417,8 @@ async function saveEnd() {
 </script>
 
 <template>
-  <!-- @container/detail: susunan kartu mengikuti lebar modal (bukan lebar layar), karena modal berada di kanan sidebar. -->
-  <div class="@container/detail flex flex-col gap-4 lg:gap-6">
+  <!-- Isi laci satu kolom; tiap kartu mengatur susunan dalamnya menurut lebarnya sendiri (container query). -->
+  <div class="flex flex-col gap-4 lg:gap-6">
     <StateMessage
       v-if="page.state === 'loading'"
       kind="loading"
@@ -415,8 +450,7 @@ async function saveEnd() {
     </section>
 
     <template v-else>
-      <!-- Identitas di kiri dan alur tahap di kanan (mulai 1280px) supaya kartu data naik dan terlihat tanpa menggulir. -->
-      <header class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between xl:gap-8">
+      <header class="flex flex-col gap-4">
         <div class="flex min-w-0 flex-col gap-2">
           <div class="flex flex-wrap items-center gap-3">
             <StatusChip :value="p.status" />
@@ -436,7 +470,7 @@ async function saveEnd() {
             Diimpor dari spreadsheet PKL, {{ formatDate(p.importedAt) }}. Isian kosong dilengkapi lewat Ubah data diri, atau minta peserta melengkapinya lewat Minta lengkapi data.
           </p>
         </div>
-        <div class="rounded-lg border border-garis bg-permukaan px-4 py-3 xl:w-[34rem] xl:shrink-0">
+        <div class="rounded-lg border border-garis bg-permukaan px-4 py-3">
           <StageTrail
             :steps="participantSteps"
             :current="stopped ? 'menunggu_data' : p.status"
@@ -472,14 +506,12 @@ async function saveEnd() {
         {{ actionError }}
       </InlineAlert>
 
-      <!-- Bila isi modal minimal 80rem (1280px) kartu kiri mengalir ke dua kolom: alur tahap dan Data diri dan rekening di kolom pertama,
-           Dokumen, Surat, dan Nurturing di kolom kedua; Penempatan dan Riwayat tetap di kanan. Data utama terlihat tanpa
-           menggulir. Setiap kartu kiri adalah container sendiri supaya tata letak di dalamnya mengikuti lebar kartunya. -->
-      <div class="@container grid items-start gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @7xl/detail:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-        <div class="contents xl:@container xl:flex xl:min-w-0 xl:flex-col xl:gap-6 @7xl/detail:block @7xl/detail:columns-2 @7xl/detail:gap-6 @7xl/detail:[&>section]:mb-6 @7xl/detail:[&>section]:break-inside-avoid">
+      <!-- Urutan kartu: data diri, dokumen, surat, nurturing (order-2), didahului penempatan (order-1) dan diakhiri riwayat. -->
+      <div class="@container flex flex-col gap-4 lg:gap-6">
+        <div class="contents">
           <section
-            ref="dataSection"
-            class="@container max-xl:order-2 scroll-mt-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6 @7xl/detail:p-5"
+            class="@container rounded-lg border border-garis bg-permukaan p-4 md:p-6"
+            :class="dataFirst ? 'order-first' : 'order-2'"
           >
             <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h3 class="text-lg font-semibold">
@@ -506,156 +538,74 @@ async function saveEnd() {
                 </BaseButton>
               </div>
             </div>
-            <dl class="grid gap-x-5 gap-y-1.5 text-base @sm:grid-cols-[9rem_1fr]">
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                NISN/NIM
-              </dt>
-              <dd :class="p.nisnNim ? 'font-mono text-teks' : 'text-teks'">
-                {{ p.nisnNim || 'Belum diisi' }}
-              </dd>
-              <template v-if="p.namaKtp && p.namaKtp !== p.nama">
-                <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                  Nama sesuai KTP/KK
-                </dt>
-                <dd class="text-teks">
-                  {{ p.namaKtp }}
-                </dd>
-              </template>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                NIK
-              </dt>
-              <dd class="flex flex-wrap items-center gap-3 text-teks">
-                <template v-if="p.nik">
-                  <span class="font-mono">{{ showNik ? p.nik : maskNik(p.nik) }}</span>
-                  <BaseButton
-                    variant="text"
-                    compact
-                    @click="showNik = !showNik"
+            <div class="grid gap-x-8 gap-y-6 @2xl:grid-cols-2">
+              <div
+                v-for="g in dataGroups"
+                :key="g.title"
+              >
+                <h4 class="mb-2 border-b border-garis pb-2 text-sm font-semibold text-teks">
+                  {{ g.title }}
+                </h4>
+                <dl class="grid gap-x-4 gap-y-1.5 text-base @sm:grid-cols-[8.5rem_minmax(0,1fr)]">
+                  <template
+                    v-for="r in g.rows"
+                    :key="r.label"
                   >
-                    {{ showNik ? 'Sembunyikan' : 'Tampilkan' }}
-                  </BaseButton>
-                </template>
-                <template v-else>
-                  Belum diisi
-                </template>
-              </dd>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Tempat, tanggal lahir
-              </dt>
-              <dd class="text-teks">
-                {{ p.tempatLahir && p.tanggalLahir ? `${p.tempatLahir}, ${formatDateLong(p.tanggalLahir)}` : 'Belum diisi' }}
-              </dd>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Alamat
-              </dt>
-              <dd class="max-w-prose text-teks">
-                {{ p.alamat || 'Belum diisi' }}
-              </dd>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Email
-              </dt>
-              <dd class="wrap-anywhere text-teks">
-                {{ p.email || 'Belum diisi' }}
-              </dd>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                HP
-              </dt>
-              <dd class="tabular-nums text-teks">
-                <span class="whitespace-nowrap">{{ p.phone || 'Belum diisi' }}</span>
-              </dd>
-              <template v-if="p.phoneWali">
-                <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                  HP wali
-                </dt>
-                <dd class="tabular-nums text-teks">
-                  <span class="whitespace-nowrap">{{ p.phoneWali }}</span>
-                </dd>
-              </template>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Rekening
-              </dt>
-              <dd class="text-teks">
-                <template v-if="p.noRekening">
-                  {{ p.bankName }}, <span class="font-mono">{{ p.noRekening }}</span>
-                  <span class="block text-teks-lembut">a.n. {{ p.namaPemilikRekening }}<template v-if="p.hubunganPemilik"> ({{ ownerLabels[p.hubunganPemilik] }})</template></span>
-                </template>
-                <template v-else>
-                  Belum diisi
-                </template>
-              </dd>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Orang tua/wali
-              </dt>
-              <dd class="text-teks">
-                {{ p.namaOrangTua || 'Belum diisi' }}
-                <span
-                  v-if="p.pekerjaanOrangTua"
-                  class="block text-teks-lembut"
-                >{{ p.pekerjaanOrangTua }}</span>
-              </dd>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Uang saku
-              </dt>
-              <dd class="max-w-prose text-teks">
-                {{ p.butuhUangSaku === null || p.butuhUangSaku === undefined ? 'Belum memilih di surat pernyataan' : uangSakuLabel[p.butuhUangSaku] }}
-                <span
-                  v-if="p.alasanUangSaku"
-                  class="block text-teks-lembut"
-                >Alasan: {{ p.alasanUangSaku }}</span>
-              </dd>
-              <template v-if="p.statusBpjs || p.suratPernyataan !== null">
-                <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                  Status BPJS
-                </dt>
-                <dd class="text-teks">
-                  {{ p.statusBpjs || 'Belum diisi' }}
-                </dd>
-                <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                  Surat pernyataan di sheet
-                </dt>
-                <dd class="text-teks">
-                  {{ p.suratPernyataan === null ? 'Belum diisi' : p.suratPernyataan ? 'Sudah diserahkan' : 'Belum diserahkan' }}
-                </dd>
-              </template>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Akun DBIS
-              </dt>
-              <dd class="flex flex-wrap items-center gap-3 text-teks">
-                <StatusChip :value="p.dbisStatus" />
-                <BaseButton
-                  v-if="['data_lengkap', 'siap_mulai', 'aktif'].includes(p.status)"
-                  variant="text"
-                  compact
-                  :loading="busy === 'dbis'"
-                  loading-text="Menyimpan…"
-                  @click="toggleDbis"
-                >
-                  {{ p.dbisStatus === 'aktif' ? 'Tandai belum aktif' : 'Tandai aktif' }}
-                </BaseButton>
-              </dd>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Email terverifikasi
-              </dt>
-              <dd class="tabular-nums text-teks">
-                {{ p.emailVerifiedAt ? formatDateTime(p.emailVerifiedAt) : 'Belum' }}
-              </dd>
-              <dt class="text-sm text-teks-lembut sm:pt-0.5">
-                Pengajuan
-              </dt>
-              <dd>
-                <RouterLink
-                  v-if="p.applicant"
-                  :to="applicantRoute(p.applicant.id, p.applicant.application?.source)"
-                  class="inline-flex min-h-11 items-center font-mono text-sm text-tautan underline-offset-2 hover:underline md:min-h-0"
-                >
-                  {{ p.applicant.noRegistrasiPeserta }}
-                </RouterLink>
-                <span
-                  v-else
-                  class="text-teks"
-                >Tidak ada, data impor</span>
-              </dd>
-            </dl>
+                    <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                      {{ r.label }}
+                    </dt>
+                    <dd
+                      v-if="r.key === 'nik' && p.nik"
+                      class="flex flex-wrap items-center gap-x-3 gap-y-1 text-teks"
+                    >
+                      <span class="font-mono">{{ showNik ? p.nik : maskNik(p.nik) }}</span>
+                      <BaseButton
+                        variant="text"
+                        compact
+                        @click="showNik = !showNik"
+                      >
+                        {{ showNik ? 'Sembunyikan' : 'Tampilkan' }}
+                      </BaseButton>
+                    </dd>
+                    <dd
+                      v-else-if="r.key === 'dbis'"
+                      class="flex flex-wrap items-center gap-x-3 gap-y-1 text-teks"
+                    >
+                      <StatusChip :value="p.dbisStatus" />
+                      <BaseButton
+                        v-if="['data_lengkap', 'siap_mulai', 'aktif'].includes(p.status)"
+                        variant="text"
+                        compact
+                        :loading="busy === 'dbis'"
+                        loading-text="Menyimpan…"
+                        @click="toggleDbis"
+                      >
+                        {{ p.dbisStatus === 'aktif' ? 'Tandai belum aktif' : 'Tandai aktif' }}
+                      </BaseButton>
+                    </dd>
+                    <dd v-else-if="r.key === 'pengajuan' && p.applicant">
+                      <RouterLink
+                        :to="applicantRoute(p.applicant.id, p.applicant.application?.source)"
+                        class="inline-flex min-h-11 items-center font-mono text-sm text-tautan underline-offset-2 hover:underline md:min-h-0"
+                      >
+                        {{ p.applicant.noRegistrasiPeserta }}
+                      </RouterLink>
+                    </dd>
+                    <dd
+                      v-else
+                      class="wrap-anywhere"
+                      :class="r.value ? ['text-teks', r.mono && 'font-mono'] : 'text-teks-lembut'"
+                    >
+                      {{ r.value || r.empty || 'Belum diisi' }}
+                      <span
+                        v-if="r.note"
+                        class="block text-sm text-teks-lembut"
+                      >{{ r.note }}</span>
+                    </dd>
+                  </template>
+                </dl>
+              </div>
+            </div>
           </section>
 
           <section
@@ -751,7 +701,7 @@ async function saveEnd() {
 
           <section
             aria-labelledby="judul-surat"
-            class="@container max-xl:order-2 rounded-lg border border-garis bg-permukaan"
+            class="@container order-2 rounded-lg border border-garis bg-permukaan"
           >
             <div class="flex flex-col gap-3 border-b border-garis px-4 py-3 md:px-6 @3xl:flex-row @3xl:items-center @3xl:justify-between">
               <h3
@@ -861,7 +811,7 @@ async function saveEnd() {
 
           <section
             aria-labelledby="judul-nurturing"
-            class="@container max-xl:order-2 rounded-lg border border-garis bg-permukaan"
+            class="@container order-2 rounded-lg border border-garis bg-permukaan"
           >
             <div class="flex flex-col gap-3 border-b border-garis px-4 py-3 md:px-6 @3xl:flex-row @3xl:items-center @3xl:justify-between">
               <h3
@@ -913,8 +863,8 @@ async function saveEnd() {
             </ul>
           </section>
         </div>
-        <div class="contents xl:@container xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
-          <section class="max-xl:order-1 flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
+        <div class="contents">
+          <section class="order-1 flex flex-col gap-4 rounded-lg border border-garis bg-permukaan p-4 md:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <h3 class="text-lg font-semibold">
                 Penempatan dan periode
@@ -941,12 +891,18 @@ async function saveEnd() {
               <dd class="tabular-nums text-teks">
                 {{ formatPeriod(p.tanggalMasuk, p.tanggalSelesai) }}
               </dd>
-              <template v-if="p.pic">
+              <dt class="text-sm text-teks-lembut sm:pt-0.5">
+                Sertifikat
+              </dt>
+              <dd class="text-teks">
+                {{ statusLabel(p.statusSertifikat ?? 'belum_dinilai') }}
+              </dd>
+              <template v-if="p.penanggungJawab">
                 <dt class="text-sm text-teks-lembut sm:pt-0.5">
                   PIC
                 </dt>
                 <dd class="text-teks">
-                  {{ p.pic }}
+                  {{ p.penanggungJawab }}
                 </dd>
               </template>
             </dl>
@@ -1017,7 +973,7 @@ async function saveEnd() {
 
           <section
             aria-labelledby="judul-riwayat"
-            class="max-xl:order-3 rounded-lg border border-garis bg-permukaan"
+            class="order-3 rounded-lg border border-garis bg-permukaan"
           >
             <h3
               id="judul-riwayat"

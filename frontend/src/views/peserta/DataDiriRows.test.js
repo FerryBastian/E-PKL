@@ -14,38 +14,44 @@ const row = (extra = {}) => ({
   alamat: 'Jl. Merbabu 1', phoneWali: '081200000002', ...extra,
 });
 const mountRows = (props) => mount(DataDiriRows, { props, global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } });
-const headers = (wrapper) => wrapper.findAll('thead tr').map((tr) => tr.findAll('th').map((th) => th.text().replace(', urutkan', '').trim()));
+const headers = (wrapper) => wrapper.findAll('thead th').map((th) => th.text().replace(', urutkan', '').trim());
 const cells = (wrapper) => wrapper.find('tbody tr').findAll('td').map((td) => td.text());
-const BASE = ['Asal sekolah', 'Mulai', 'Selesai', 'Area workshop', 'Divisi'];
-const BASE_CELLS = ['SMK Penerbangan AAG Adisutjipto', '5 Jan 2026', '30 Des 2026', 'WORKSHOP NOBOREJO', 'Integrator Electrical'];
 
 describe('tab Data Diri PKL per kategori', () => {
-  it('setiap kategori diawali identitas dan tempat PKL, lalu hanya kolom sheet DATA DIRI PKL', () => {
-    for (const [kategori, label, columns] of [
-      ['uang-saku', 'Uang saku', ['No rekening', 'Bank', 'A.n']],
-      ['bpjs', 'BPJS', ['NIK', 'Nama (sesuai KTP/KK)', 'Tanggal lahir', 'Nomor HP', 'Email']],
-      ['sertifikat', 'Identitas sertifikat', ['NISN', 'Tanggal lahir']],
-      ['dokumen', 'Dokumen dan kontak', ['Kartu pelajar', 'Kartu keluarga (KK)', 'KTP', 'BPJS Ketenagakerjaan', 'Alamat', 'Nomor HP ortu']],
+  it('setiap kategori: No, Nama, Asal sekolah, lalu kolom kategori yang terbaca penuh', () => {
+    for (const [kategori, columns] of [
+      ['uang-saku', ['No rekening', 'Bank', 'A.n']],
+      ['bpjs', ['NIK', 'Nama (sesuai KTP/KK)', 'Tanggal lahir', 'Nomor HP']],
+      ['sertifikat', ['NISN', 'Tanggal lahir']],
+      ['dokumen', ['Kartu pelajar', 'Kartu keluarga (KK)', 'KTP', 'BPJS Ketenagakerjaan']],
     ]) {
       const wrapper = mountRows({ items: [row()], kategori });
-      expect(headers(wrapper)).toEqual([['No', 'Nama', 'Identitas dan tempat PKL', label], [...BASE, ...columns]]);
-      expect(cells(wrapper).slice(2, 7)).toEqual(BASE_CELLS);
-      expect(cells(wrapper)).toHaveLength(2 + BASE.length + columns.length);
+      expect(headers(wrapper)).toEqual(['No', 'Nama', 'Asal sekolah', ...columns]);
+      expect(cells(wrapper)).toHaveLength(3 + columns.length);
+      expect(cells(wrapper)[2]).toContain('SMK Penerbangan AAG Adisutjipto');
+      expect(cells(wrapper)[2]).toContain('Integrator Electrical');
+      expect(wrapper.find('tbody .truncate').exists()).toBe(false);
     }
   });
 
-  it('isi kategori: rekening dan NIK tersamar dari server, status dokumen, kosong bertanda strip; teks panjang bertooltip', () => {
-    expect(cells(mountRows({ items: [row()], kategori: 'uang-saku' })).slice(7)).toEqual(['•••• 4502', 'BRI', 'AKMALUL HULUQ']);
-    expect(cells(mountRows({ items: [row()], kategori: 'bpjs' })).slice(7)).toEqual(['•••• 0001', 'Akmalul Khuluq', '5 Jul 2009', '085280414174', 'akmal@uji.test']);
-    expect(cells(mountRows({ items: [row()], kategori: 'dokumen' })).slice(7)).toEqual(['Belum', 'Menunggu', 'Terverifikasi', 'Ditolak', 'Jl. Merbabu 1', '081200000002']);
-    expect(cells(mountRows({ items: [row({ nisnNim: null })], kategori: 'sertifikat' })).slice(7)).toEqual(['–', '5 Jul 2009']);
-    const wrapper = mountRows({ items: [row()], kategori: 'uang-saku' });
-    expect(wrapper.find('tbody [title="SMK Penerbangan AAG Adisutjipto"]').classes()).toContain('truncate');
+  it('isi kategori: rekening dan NIK tersamar dari server, status dokumen, kosong bertanda strip', () => {
+    expect(cells(mountRows({ items: [row()], kategori: 'uang-saku' })).slice(3)).toEqual(['•••• 4502', 'BRI', 'AKMALUL HULUQ']);
+    expect(cells(mountRows({ items: [row()], kategori: 'bpjs' })).slice(3)).toEqual(['•••• 0001', 'Akmalul Khuluq', '5 Jul 2009', '085280414174']);
+    expect(cells(mountRows({ items: [row()], kategori: 'dokumen' })).slice(3)).toEqual(['Belum', 'Menunggu', 'Terverifikasi', 'Ditolak']);
+    expect(cells(mountRows({ items: [row({ nisnNim: null })], kategori: 'sertifikat' })).slice(3)).toEqual(['–', '5 Jul 2009']);
+  });
+
+  it('Nama mengurutkan naik, turun, lalu kembali ke urutan bawaan', async () => {
+    for (const [sort, next] of [['tanggalMasuk', 'nama'], ['nama', '-nama'], ['-nama', 'tanggalMasuk']]) {
+      const wrapper = mountRows({ items: [row()], sort });
+      await wrapper.find('thead button').trigger('click');
+      expect(wrapper.emitted('sort')).toEqual([[next]]);
+    }
   });
 
   it('kategori tidak dikenal memakai Uang saku; kartu HP memuat kolom kategori', () => {
     const wrapper = mountRows({ items: [row()], kategori: 'lain' });
-    expect(headers(wrapper)[0][3]).toBe('Uang saku');
+    expect(headers(wrapper)[3]).toBe('No rekening');
     expect(wrapper.find('ul').text()).toContain('No rekening');
     expect(wrapper.find('ul').text()).toContain('•••• 4502');
   });

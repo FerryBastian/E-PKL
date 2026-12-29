@@ -1,5 +1,6 @@
 import { formDate, formId, formNumber, z } from '../../config/zod.js';
 import { listQuery } from '../../utils/pagination.js';
+import { STAGES } from './requests.repository.js';
 
 const id = formId();
 const date = formDate();
@@ -8,11 +9,15 @@ const status = z.enum(['draft', 'diajukan', 'perlu_revisi', 'disetujui', 'ditola
 
 export const idParams = z.object({ id });
 
-// `prioritas`: yang masih berjalan di atas, yang selesai atau ditolak di bawah (lihat PRIORITY di requests.repository.js).
-export const listRequestsQuery = listQuery(['createdAt', 'updatedAt', 'submittedAt', 'periodeMulai', 'status', 'prioritas'], '-updatedAt').extend({
+// `tahap`: urutan kerja HRD di tiap tab (lihat STAGE_ORDER). `prioritas`: yang masih berjalan di atas, yang selesai atau ditolak di bawah (lihat PRIORITY di requests.repository.js).
+export const listRequestsQuery = listQuery(['createdAt', 'updatedAt', 'submittedAt', 'periodeMulai', 'status', 'prioritas', 'tahap'], '-updatedAt').extend({
   status: status.optional(),
+  // Tab halaman HRD (2026-12-29): kelompok status menurut siapa yang harus bertindak. `status` mempersempitnya.
+  tahap: z.enum(Object.keys(STAGES)).optional(),
   jenis: z.enum(['rutin', 'tambahan']).optional(),
   divisionId: id.optional(),
+  // Nama workshop: satu area tercatat sebagai workshop terpisah di tiap divisi (sama dengan filter daftar peserta).
+  area: z.string().trim().min(1).max(100).optional(),
 });
 // Per divisi (HRD/admin): urutan divisi sudah tetap (lihat service.groups), jadi `sort` diabaikan.
 export const groupsRequestsQuery = listQuery(['prioritas'], 'prioritas').extend({

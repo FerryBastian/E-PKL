@@ -76,6 +76,15 @@ export const findForExport = async (where) => (await prisma.participant.findMany
   orderBy: [{ tanggalMasuk: 'asc' }, { nama: 'asc' }, { id: 'asc' }],
 })).map((row) => withSertifikat(withPenanggungJawab(toParticipant(row))));
 
+// PIC dan status sertifikat untuk detail peserta: kolom yang tidak lagi ada di tabel PKL Berjalan (2026-12-29).
+export const findRingkasanKerja = async (id) => {
+  const row = await prisma.participant.findUnique({
+    where: { id }, select: { pic: true, request: { select: { pic: { select: { name: true } } } }, evaluation: { select: { status: true } } },
+  });
+  const { penanggungJawab, statusSertifikat } = withSertifikat(withPenanggungJawab(row));
+  return { penanggungJawab, statusSertifikat };
+};
+
 export const findById = async (id, db = prisma) => toParticipant(await db.participant.findFirst({ where: { id, deletedAt: null }, include: detailInclude }));
 export const findMany = async (where, page) => {
   const [rows, total] = await prisma.$transaction([

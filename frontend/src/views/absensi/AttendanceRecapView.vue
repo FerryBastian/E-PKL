@@ -101,6 +101,7 @@ async function download() {
   downloadError.value = '';
   try {
     await downloadAllowance(recap.value.periode);
+    toast.success('Daftar uang saku diunduh.');
   } catch (error) {
     downloadError.value = error.message;
   } finally {

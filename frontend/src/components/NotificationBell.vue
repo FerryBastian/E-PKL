@@ -8,7 +8,9 @@ import { formatAgo, formatDateTime } from '../lib/format';
 import { usePolling } from '../lib/use-polling';
 import { useAuthStore } from '../stores/auth';
 import AppIcon from './AppIcon';
+import BaseButton from './BaseButton.vue';
 import CompanyTag from './CompanyTag.vue';
+import { useToastStore } from '../stores/toast';
 
 // Lonceng notifikasi di bilah atas (permintaan pengguna 2026-11-19): pemberitahuan antarpihak di aplikasi, pengganti email
 // dan WhatsApp untuk staf dan akun instansi. Jumlah belum dibaca diperiksa tiap menit, saat tab kembali dibuka, dan saat
@@ -16,6 +18,7 @@ import CompanyTag from './CompanyTag.vue';
 // kedua per tab cepat menghabiskan batas enam koneksi browser bila banyak tab terbuka.
 const auth = useAuthStore();
 const router = useRouter();
+const toast = useToastStore();
 const panelId = useId();
 const root = ref(null);
 const trigger = ref(null);
@@ -25,6 +28,7 @@ const items = ref([]);
 const hasMore = ref(false);
 const state = ref('idle');
 const loadingMore = ref(false);
+const readingAll = ref(false);
 const now = ref(new Date());
 
 // Akun instansi berhubungan dengan kedua perusahaan, dan admin bisa berpindah perusahaan, jadi asal notifikasinya ditulis.
@@ -88,13 +92,17 @@ async function select(item) {
 }
 
 async function readAll() {
-  const stamp = new Date().toISOString();
-  for (const item of items.value) item.readAt ??= stamp;
-  unread.value = 0;
+  readingAll.value = true;
   try {
-    unread.value = (await markAllInboxRead()).belumDibaca;
+    const { belumDibaca } = await markAllInboxRead();
+    const stamp = new Date().toISOString();
+    for (const item of items.value) item.readAt ??= stamp;
+    unread.value = belumDibaca;
+    toast.success('Semua notifikasi ditandai dibaca.');
   } catch {
     await load();
+  } finally {
+    readingAll.value = false;
   }
 }
 
@@ -151,14 +159,16 @@ onBeforeUnmount(() => {
         <h2 class="text-sm font-semibold text-teks">
           Notifikasi
         </h2>
-        <button
-          v-if="unread && state === 'ready'"
-          type="button"
-          class="h-11 rounded-md px-2 text-sm font-medium text-tautan hover:bg-permukaan-2"
+        <BaseButton
+          v-if="(unread || readingAll) && state === 'ready'"
+          variant="text"
+          compact
+          :loading="readingAll"
+          loading-text="Menyimpan…"
           @click="readAll"
         >
           Tandai semua dibaca
-        </button>
+        </BaseButton>
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -250,16 +260,17 @@ onBeforeUnmount(() => {
 
       <div
         v-if="state === 'ready' && hasMore"
-        class="border-t border-garis p-1"
+        class="border-t border-garis p-2"
       >
-        <button
-          type="button"
-          class="h-11 w-full rounded-md text-sm font-medium text-tautan hover:bg-permukaan-2 disabled:text-teks-samar"
-          :disabled="loadingMore"
+        <BaseButton
+          variant="text"
+          block
+          :loading="loadingMore"
+          loading-text="Memuat…"
           @click="loadMore"
         >
-          {{ loadingMore ? 'Memuat…' : 'Muat notifikasi lebih lama' }}
-        </button>
+          Muat notifikasi lebih lama
+        </BaseButton>
       </div>
     </div>
   </div>

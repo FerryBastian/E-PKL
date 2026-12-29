@@ -250,6 +250,39 @@ describe('hak akses dan scoping', () => {
     expect(draft.status).toBe(201);
   });
 
+  it('tahap untuk tab HRD: isi, urutan, angka tab, filter area, serta kuota terisi dan pelamar menunggu (2026-12-29)', async () => {
+    const ctx = await setup();
+    const company = await companyId();
+    const make = (nomor, status, extra = {}) => prisma.placementRequest.create({
+      data: { nomor, status, companyId: company, divisionId: ctx.division.id, workshopId: ctx.workshop.id, picUserId: ctx.divisi.user.id, jumlah: 2, jenis: 'rutin', ...extra },
+    });
+    await make('REQ-A', 'disetujui');
+    await make('REQ-B', 'diajukan', { divisionId: ctx.other.id, workshopId: ctx.otherWorkshop.id });
+    await make('REQ-C', 'dibuka', { batasPendaftaran: new Date(addDays(T, -1)) });
+    const late = await make('REQ-D', 'dibuka', { batasPendaftaran: new Date(addDays(T, -20)) });
+    await make('REQ-E', 'ditolak');
+    const school = await createSchool();
+    const application = await prisma.application.create({ data: { noRegistrasi: 'APP-1', companyId: company, requestId: late.id, schoolId: school.id, source: 'sekolah', contactName: 'Guru', contactEmail: 'guru@epkl.test', contactPhone: '0811' } });
+    for (const [i, status] of ['pengajuan_masuk', 'interview', 'ditolak'].entries()) {
+      await prisma.applicationStudent.create({ data: { applicationId: application.id, noRegistrasiPeserta: `P-${i}`, nama: `Siswa ${i}`, nisnNim: `00${i}`, email: `s${i}@epkl.test`, phone: '0812', majorId: ctx.major.id, status } });
+    }
+    const list = async (query) => (await api().get(`/api/v1/requests?sort=tahap&${query}`).set(auth(ctx.hrd.token))).body;
+    const nomor = (body) => body.data.map((r) => r.nomor);
+
+    const aksi = await list('tahap=aksi');
+    expect(nomor(aksi)).toEqual(['REQ-B', 'REQ-A']);
+    expect(aksi.meta.tahap).toEqual({ jumlah: { aksi: 2, dibuka: 2, divisi: 0, selesai: 1 }, cocok: null });
+    const dibuka = await list('tahap=dibuka');
+    expect(nomor(dibuka)).toEqual(['REQ-D', 'REQ-C']);
+    expect(dibuka.data.map((r) => [r.terisi, r.pelamarMenunggu])).toEqual([[0, 2], [0, 0]]);
+    expect(nomor(await list('tahap=aksi&status=disetujui'))).toEqual(['REQ-A']);
+    expect(nomor(await list('tahap=aksi&area=ws%20mekanik'))).toEqual(['REQ-B']);
+    // Angka tab tidak ikut saringan; `cocok` hanya mengikuti pencarian.
+    const cari = await list(`tahap=aksi&search=perakitan&divisionId=${ctx.other.id}`);
+    expect(cari.meta.total).toBe(0);
+    expect(cari.meta.tahap).toEqual({ jumlah: { aksi: 2, dibuka: 2, divisi: 0, selesai: 1 }, cocok: { aksi: 1, dibuka: 2, divisi: 0, selesai: 1 } });
+  });
+
   it('HRD tidak membuat pengajuan, Divisi tidak mereview, Sekolah tidak punya akses', async () => {
     const ctx = await setup();
     expect((await api().post('/api/v1/requests').set(auth(ctx.hrd.token)).send(complete(ctx))).status).toBe(403);

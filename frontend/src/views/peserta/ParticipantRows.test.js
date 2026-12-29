@@ -6,28 +6,32 @@ vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const row = (extra = {}) => ({
   id: 1, kodePeserta: 'PKL-2026-0034', nama: 'Ahmad Lukman Hakim', status: 'aktif', tanggalMasuk: '2026-10-31', tanggalSelesai: '2027-02-28',
-  school: { name: 'SMK N 1 Windusari' }, division: { name: 'PRODUKSI' }, workshop: { name: 'WORKSHOP NOBOREJO' }, major: { name: 'Teknik Mesin' }, keterangan: 'Perbantuan ke elektro BMI', statusSertifikat: 'siap_diunduh', penanggungJawab: 'YUSUF', documents: [], ...extra,
+  school: { name: 'SMK N 1 Windusari' }, division: { name: 'PRODUKSI' }, workshop: { name: 'WORKSHOP NOBOREJO' }, major: { name: 'Teknik Mesin' }, documents: [], ...extra,
 });
 const mountRows = (props) => mount(ParticipantRows, { props, global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } });
 
-describe('baris PKL Berjalan seperti sheet klien', () => {
-  it('kolom dan urutan sama dengan tab PKL Berjalan di sheet, tanpa kolom Status', () => {
-    const wrapper = mountRows({ items: [row(), row({ id: 2, penanggungJawab: null, workshop: null, keterangan: null, major: null, statusSertifikat: null })] });
-    const headers = wrapper.findAll('thead th').map((th) => th.text().replace(', urutkan', '').trim());
-    expect(headers).toEqual(['No', 'Nama', 'Asal sekolah', 'Mulai magang', 'Selesai magang', 'Area workshop', 'Divisi', 'Keterangan', 'Sertifikat', 'Jurusan', 'PIC']);
+describe('baris PKL Berjalan ringkas', () => {
+  it('hanya kolom inti; area di bawah divisi, Mulai dan Selesai kolom sendiri', () => {
+    const wrapper = mountRows({ items: [row(), row({ id: 2, workshop: null })] });
+    const headers = wrapper.findAll('thead th').map((th) => th.text().replaceAll(', urutkan', '').replace(/\s+/g, ' ').trim());
+    expect(headers).toEqual(['No', 'Nama', 'Asal sekolah', 'Divisi', 'Mulai', 'Selesai']);
     const cells = wrapper.findAll('tbody tr')[0].findAll('td').map((td) => td.text());
-    expect(cells.slice(2, 11)).toEqual(['SMK N 1 Windusari', '31 Okt 2026', '28 Feb 2027', 'WORKSHOP NOBOREJO', 'PRODUKSI', 'Perbantuan ke elektro BMI', 'Siap Diunduh', 'Teknik Mesin', 'YUSUF']);
-    const empty = wrapper.findAll('tbody tr')[1].findAll('td').map((td) => td.text());
-    expect([empty[5], empty[7], empty[8], empty[9], empty[10]]).toEqual(['–', '–', 'Belum Dinilai', '–', '–']);
+    expect(cells).toHaveLength(6);
+    expect(cells[2]).toBe('SMK N 1 Windusari');
+    expect(cells[3]).toContain('PRODUKSI');
+    expect(cells[3]).toContain('WORKSHOP NOBOREJO');
+    expect(cells.slice(4)).toEqual(['31 Okt 2026', '28 Feb 2027']);
+    expect(wrapper.findAll('tbody tr')[1].findAll('td')[3].text()).toContain('Semua workshop');
   });
 
   it('kepala kolom mengurutkan naik lalu turun, dan aria-sort menandai kolom aktif', async () => {
     const wrapper = mountRows({ items: [row()], sort: 'tanggalMasuk' });
-    const header = (label) => wrapper.findAll('thead th').find((th) => th.text().startsWith(label));
+    const header = (label) => wrapper.findAll('thead th').find((th) => th.text().includes(label));
+    const button = (label) => wrapper.findAll('thead button').find((b) => b.text().startsWith(label));
     expect(header('Mulai').attributes('aria-sort')).toBe('ascending');
     expect(header('Nama').attributes('aria-sort')).toBe('none');
-    await header('Mulai').find('button').trigger('click');
-    await header('Nama').find('button').trigger('click');
+    await button('Mulai').trigger('click');
+    await button('Nama').trigger('click');
     expect(wrapper.emitted('sort')).toEqual([['-tanggalMasuk'], ['nama']]);
   });
 

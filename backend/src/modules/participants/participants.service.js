@@ -234,6 +234,7 @@ export async function exportRows(query, user) {
 export async function get(id, user) {
   const participant = await getScoped(id, user);
   const shown = present(participant, user);
+  if (isStaff(user)) Object.assign(shown, await repository.findRingkasanKerja(participant.id));
   if (isStaff(user) && participant.status === 'menunggu_data') shown.kekuranganData = await missingForComplete(participant);
   return shown;
 }

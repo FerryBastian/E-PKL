@@ -6,6 +6,7 @@ import BaseButton from '../../components/BaseButton.vue';
 import InlineAlert from '../../components/InlineAlert.vue';
 import { buttonClasses } from '../../components/button-classes';
 import { useAuthStore } from '../../stores/auth';
+import { useToastStore } from '../../stores/toast';
 
 // Akun Google baru selalu dibuat sebagai akun instansi. Sebelum mengisi identitas instansi, pemiliknya memilih jalurnya
 // (2026-11-11): instansi mendaftarkan siswa atau mahasiswanya, sedangkan mahasiswa aktif boleh melamar sendiri. Sejak
@@ -13,6 +14,7 @@ import { useAuthStore } from '../../stores/auth';
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
+const toast = useToastStore();
 const redirect = computed(() => (typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : {}));
 const saving = ref('');
 const error = ref('');
@@ -25,6 +27,7 @@ async function chooseStudent(jenis) {
     // Peran tersimpan di token sesi, jadi sesi diperbarui supaya peran mahasiswa langsung berlaku. Kategori dibawa ke
     // form profil, yang menyimpannya bersama isian lainnya.
     await auth.refreshSession();
+    toast.success('Jenis akun disimpan. Lengkapi profil Anda.');
     router.replace({ name: 'profil-mahasiswa', query: { ...redirect.value, jenis } });
   } catch (err) {
     error.value = err.message;

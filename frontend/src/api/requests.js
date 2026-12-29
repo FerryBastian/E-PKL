@@ -2,7 +2,6 @@ import { api, apiList, withQuery } from './client';
 
 export const listRequests = (params) => apiList(withQuery('/requests', params));
 // Per divisi untuk HRD/admin: satu baris per divisi dengan jumlah kuota per status; kuotanya lewat listRequests + divisionId.
-export const listRequestGroups = (params) => apiList(withQuery('/requests/groups', params));
 export const getRequest =(id) => api(`/requests/${id}`);
 export const createRequest = (body) => api('/requests', { method: 'POST', body });
 export const updateRequest = (id, body) => api(`/requests/${id}`, { method: 'PATCH', body });

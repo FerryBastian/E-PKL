@@ -14,6 +14,7 @@ import { buttonClasses } from '../../components/button-classes';
 import { formatDate, formatDateTime, formatPeriod } from '../../lib/format';
 import { internshipTypeLabels, statusLabel } from '../../lib/status';
 import { useAuthStore } from '../../stores/auth';
+import { useToastStore } from '../../stores/toast';
 
 // Lamaran mahasiswa yang melamar sendiri (2026-11-11), terbaru dulu. Sebelum diterima statusnya status seleksi; setelah
 // diterima statusnya status peserta. Jadwal interview, alasan penolakan, catatan MOU kampus, dan sertifikat tampil di
@@ -22,6 +23,7 @@ const RUNNING = ['menunggu_data', 'data_lengkap', 'siap_mulai', 'aktif'];
 const isRunning = (item) => RUNNING.includes(item.peserta?.status);
 const isPending = (item) => ['pengajuan_masuk', 'interview'].includes(item.status);
 const auth = useAuthStore();
+const toast = useToastStore();
 const page = ref({ state: 'loading', items: [] });
 async function load() {
   page.value = { state: 'loading', items: [] };
@@ -81,6 +83,7 @@ async function download(item) {
   downloadError.value = '';
   try {
     await downloadMyCertificate(item.id, item.noRegistrasiPeserta);
+    toast.success('Sertifikat diunduh.');
   } catch (error) {
     downloadError.value = error.message || 'Sertifikat tidak dapat diunduh. Coba lagi.';
   } finally {

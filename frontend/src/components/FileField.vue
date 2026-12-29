@@ -6,6 +6,8 @@ import { uploadFile } from '../api/files';
 import { shrinkImage } from '../lib/chat-photo';
 import { formatSize, maxBytesFor, loadUploadRules, sizeError } from '../lib/upload-rules';
 import AppIcon from './AppIcon';
+import BaseButton from './BaseButton.vue';
+import { useToastStore } from '../stores/toast';
 
 // File langsung diunggah saat dipilih; formulir hanya menyimpan id file hasil unggahan.
 const props = defineProps({
@@ -18,6 +20,7 @@ const props = defineProps({
 const fileId = defineModel({ type: [Number, null], default: null });
 
 const id = useId();
+const toast = useToastStore();
 const input = ref(null);
 const rules = ref(null);
 const chosen = ref(props.current);
@@ -46,6 +49,7 @@ async function onChange(event) {
     const uploaded = await uploadFile(file, props.category);
     chosen.value = uploaded;
     fileId.value = uploaded.id;
+    toast.success(`${uploaded.originalName ?? file.name} diunggah.`);
   } catch (error) {
     localError.value = error.message;
   } finally {
@@ -67,22 +71,24 @@ async function onChange(event) {
     </span>
     <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
       <input
-        :id="id"
         ref="input"
         type="file"
-        class="sr-only"
+        class="hidden"
         :accept="rules?.accept"
         :aria-labelledby="`${id}-label`"
-        :aria-describedby="`${id}-info`"
         @change="onChange"
       >
-      <label
-        :for="id"
-        class="tombol inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-garis-kuat bg-permukaan px-4 text-sm font-medium text-tautan transition-colors duration-150 hover:bg-primer-lembut"
-        :class="uploading ? 'pointer-events-none opacity-60' : ''"
+      <BaseButton
+        :id="id"
+        variant="secondary"
+        :loading="uploading"
+        loading-text="Mengunggah…"
+        :aria-labelledby="`${id}-label ${id}`"
+        :aria-describedby="`${id}-info`"
+        @click="input.click()"
       >
-        {{ uploading ? 'Mengunggah…' : chosen ? 'Ganti file' : 'Pilih file' }}
-      </label>
+        {{ chosen ? 'Ganti file' : 'Pilih file' }}
+      </BaseButton>
       <span
         v-if="chosen"
         class="flex min-w-0 items-center gap-2 text-sm text-teks"
@@ -113,11 +119,3 @@ async function onChange(event) {
     </p>
   </div>
 </template>
-
-<style scoped>
-/* Input file asli disembunyikan; label tombol menampilkan fokus saat input mendapat fokus keyboard. */
-input:focus-visible + label {
-  outline: 2px solid var(--color-primer);
-  outline-offset: 2px;
-}
-</style>
