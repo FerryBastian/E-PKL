@@ -28,6 +28,21 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-12-29: Skrip pembaruan server
+
+**Ruang lingkup:** infra, docs
+
+**Alasan:** permintaan pengguna: rilis ke produksi. `deploy/pasang.sh` hanya untuk pemasangan pertama.
+
+**Perubahan:**
+
+- `deploy/perbarui.sh` (baru): mencadangkan database, memasang versi baru di samping yang lama, memeriksa kesehatan aplikasi, dan kembali ke versi lama bila gagal. Berhenti bila ada migration atau dependency baru. Konfigurasi nginx hanya diganti bila belum pernah diubah di server.
+- `deploy/uji-perbarui.sh` (baru): menguji skrip itu di folder sementara dengan perintah tiruan.
+
+**Verifikasi:** `bash deploy/uji-perbarui.sh` di Git Bash: 6 lulus. Belum dijalankan di Linux atau di server.
+
+**Catatan:** produksi belum diperbarui karena server menolak login SSH dari komputer pengembang.
+
 ## 2026-12-29: Kebutuhan PKL per tahap dengan laci, morph dan toast di semua aksi
 
 **Ruang lingkup:** frontend, backend, docs
