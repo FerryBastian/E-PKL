@@ -102,6 +102,52 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 **Catatan:** permintaan klien 2026-11-10/11 (kolom sama dengan sheet) diganti di tampilan; Excel tidak berubah. `docs/api.md` belum mencatat dua field baru karena file itu sedang berisi perubahan lain yang belum di-commit. Tombol yang bukan `BaseButton` (Pilih file, Impor status aktivasi, Muat notifikasi lama) belum morph.
 
+## 2026-12-29: Scrollbar sidebar disembunyikan
+
+**Ruang lingkup:** frontend, docs
+
+**Alasan:** permintaan pengguna: batang gulir di sisi kanan sidebar membuat tampilan terasa penuh.
+
+**Perubahan:**
+
+- `frontend/src/components/SidebarNav.vue`: scrollbar menu disembunyikan, gulir tetap berfungsi.
+- `frontend/src/components/SidebarRail.vue`: sama, untuk sidebar kecil.
+- `docs/DESIGN.md`: keputusan ini dicatat di bagian Tata letak.
+
+**Verifikasi:** `npx vitest run Sidebar`: 18 lulus, 0 gagal. Di dev server, elemen uji dengan class yang sama menghasilkan `scrollbar-width: none`, lebar ruang scrollbar 0, dan tetap bisa digulir. Tampilan sidebar setelah login belum dilihat langsung.
+
+## 2026-12-28: Perbaikan temuan keamanan: tanda tangan, revisi HRD, dan skrip pemasangan
+
+**Ruang lingkup:** backend, infra, docs
+
+**Alasan:** tinjauan keamanan setelah push menemukan tiga celah di backend dan tiga di berkas pemasangan. Pengguna meminta semuanya diperbaiki di repo tanpa mengubah server.
+
+**Perubahan:**
+
+- `backend/src/utils/signature-image.js` (baru): membuka PNG tanda tangan sampai pikselnya, menolak yang rusak atau terlalu besar, lalu menyusun ulang PNG bersih. Sebelumnya satu PNG rusak menghentikan seluruh proses backend karena PDFKit membukanya di callback zlib.
+- `backend/src/modules/orientations/orientations.service.js`, `backend/src/modules/evaluations/evaluations.service.js`: tanda tangan surat pernyataan dan nilai akhir diperiksa sebelum disimpan (400 di field `tandaTangan`). Tanda tangan nilai yang sudah tersimpan diperiksa lagi saat sertifikat dibuat; yang rusak dicetak kosong.
+- `backend/src/modules/participants/statement.pdf.js`: surat batal dibuat bila tanda tangan gagal digambar, supaya tidak ada surat terverifikasi tanpa tanda tangan.
+- `backend/src/modules/requests/requests.service.js`: revisi HRD wajib tetap lengkap dan tanggal mulainya belum lewat; pengajuan yang belum lengkap tidak bisa disetujui. Ubah, ajukan, dan putuskan mengunci baris pengajuan selama diperiksa dan disimpan.
+- `backend/src/modules/references/references.repository.js`: `findWorkshopById` bisa dipakai di dalam transaksi.
+- `deploy/pasang.sh`: berhenti sebelum memasang apa pun bila dump memuat akun `.test` yang aktif, dan selalu menghapus kunci enkripsi serta dump di akhir, juga saat gagal.
+- `deploy/nginx-diip.conf`: `http` dialihkan ke `https` berdasarkan header Cloudflare.
+- `deploy/uji-pasang.sh` (baru): menguji `pasang.sh` dengan perintah tiruan, tanpa memasang apa pun.
+- `backend/tests/`: `signature-image.test.js` (baru), serta tambahan di `requests`, `orientations`, `evaluations`, dan `helpers.js`.
+- `docs/api.md`: aturan baru keempat endpoint.
+
+**Verifikasi:**
+
+- Backend `npx vitest run` di Windows: 15 test gagal, dan ke-15 test itu juga gagal pada commit 7cea28a di komputer yang sama. Empat test lain sempat kehabisan waktu dan lulus saat diulang. Selebihnya lulus, termasuk semua test baru.
+- `npx eslint src tests`: bersih. `bash deploy/uji-pasang.sh`: 3 lulus.
+- Pemeriksaan akun contoh dicoba pada dump database lokal: 17 akun aktif ditemukan, sama dengan isi database.
+- `deploy/nginx-diip.conf` belum diuji dengan nginx karena tidak tersedia di komputer pengembang; `nginx -t` dijalankan `pasang.sh`.
+
+**Catatan:**
+
+- Server belum memakai perbaikan ini.
+- 15 test yang gagal di Windows: sebagian besar karena perusahaan aktif tidak terbaca di test, satu karena garis miring pada path berkas. `global-setup.js` juga tidak bisa menjalankan `npx` di Windows, jadi dipakai penyesuaian sementara di luar repo.
+- Gambar identitas perusahaan (logo, kop, tanda tangan surat, cap) yang diunggah superadmin belum diperiksa seperti ini dan bisa menimbulkan masalah yang sama.
+
 ## 2026-12-28: Pemasangan pertama di server, diip.dtech-engineering.com
 
 **Ruang lingkup:** infra, docs

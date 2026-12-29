@@ -63,15 +63,15 @@ const withComputed = (request, date = today()) => ({
   pendaftaranDitutup: request.status === 'dibuka' && Boolean(request.batasPendaftaran) && request.batasPendaftaran < date,
 });
 
-async function checkReferences({ divisionId, workshopId, majorIds }) {
+async function checkReferences({ divisionId, workshopId, majorIds }, db = prisma) {
   const details = [];
   if (workshopId) {
-    const workshop = await references.findWorkshopById(workshopId);
+    const workshop = await references.findWorkshopById(workshopId, db);
     if (!workshop || !workshop.isActive || workshop.divisionId !== divisionId) {
       details.push({ field: 'workshopId', message: 'Pilih workshop aktif di divisi Anda.' });
     }
   }
-  if (majorIds && (await repository.countActiveMajors(majorIds)) !== majorIds.length) {
+  if (majorIds && (await repository.countActiveMajors(majorIds, db)) !== majorIds.length) {
     details.push({ field: 'majorIds', message: 'Ada jurusan yang tidak ditemukan atau sudah nonaktif.' });
   }
   if (details.length) throw invalid(details);
@@ -94,6 +94,21 @@ function checkDates({ periodeMulai, periodeSelesai, batasPendaftaran }, { requir
   }
   if (details.length) throw invalid(details);
 }
+
+// Isian yang wajib ada sejak pengajuan dikirim ke HRD. Dipakai saat Divisi mengajukan, saat HRD merevisi, dan saat HRD
+// menyetujui, supaya program yang dibuka tidak pernah kosong isinya.
+function checkComplete({ periodeMulai, periodeSelesai, alasan, majors }, message) {
+  const missing = [];
+  if (!periodeMulai) missing.push({ field: 'periodeMulai', message: 'Isi tanggal mulai.' });
+  if (!periodeSelesai) missing.push({ field: 'periodeSelesai', message: 'Isi tanggal selesai.' });
+  if (!alasan) missing.push({ field: 'alasan', message: 'Tulis alasan kebutuhan.' });
+  // Tugas dan yang akan dipelajari tidak lagi diisi dan tidak wajib (permintaan pengguna 2026-11-17).
+  if (!majors.length) missing.push({ field: 'majorIds', message: 'Pilih minimal satu jurusan.' });
+  if (missing.length) throw new AppError(message, 400, 'REQUEST_INCOMPLETE', missing);
+}
+
+// Baris dikunci sampai transaksi selesai, jadi status dan isi yang diperiksa tidak berubah sebelum disimpan.
+const lockRequest = (tx, id) => tx.$queryRaw`SELECT id FROM placement_requests WHERE id = ${id} FOR UPDATE`;
 
 // Jurusan baru yang diketik PIC langsung masuk daftar jurusan (keputusan pengguna 2026-11-02); HRD tetap bisa mengganti
 // nama atau menonaktifkannya di Referensi. Nama yang sama tanpa memandang huruf besar/kecil memakai jurusan yang sudah
@@ -239,22 +254,26 @@ const editFields = (r) => ({
 // Divisi mengubah draft (dan pengajuan lama berstatus Perlu Revisi). HRD merevisi pengajuan yang berstatus Diajukan
 // (2026-11-20, menggantikan Minta revisi): perubahannya tercatat di audit log dan PIC pengaju diberi tahu.
 export async function update(id, body, user) {
-  const current = await getScoped(id, user);
   const byHrd = actorKind(user) === 'hrd';
-  if (byHrd ? !HRD_EDITABLE.includes(current.status) : !EDITABLE.includes(current.status)) {
-    throw new AppError(
-      byHrd ? 'HRD hanya bisa merevisi pengajuan yang berstatus Diajukan.' : 'Pengajuan hanya bisa diubah saat berstatus Draft atau Perlu Revisi.',
-      409, 'INVALID_STATE',
-    );
-  }
   const { majorNames, ...data } = body;
-  if (data.workshopId !== undefined && !byHrd) data.workshopId = ownWorkshop(user, data.workshopId);
-  await checkReferences({ divisionId: current.divisionId, workshopId: data.workshopId, majorIds: data.majorIds });
-  checkDates({ ...current, ...data });
   return withComputed(await prisma.$transaction(async (tx) => {
+    await lockRequest(tx, id);
+    const current = await getScoped(id, user, tx);
+    if (byHrd ? !HRD_EDITABLE.includes(current.status) : !EDITABLE.includes(current.status)) {
+      throw new AppError(
+        byHrd ? 'HRD hanya bisa merevisi pengajuan yang berstatus Diajukan.' : 'Pengajuan hanya bisa diubah saat berstatus Draft atau Perlu Revisi.',
+        409, 'INVALID_STATE',
+      );
+    }
+    if (data.workshopId !== undefined && !byHrd) data.workshopId = ownWorkshop(user, data.workshopId);
+    await checkReferences({ divisionId: current.divisionId, workshopId: data.workshopId, majorIds: data.majorIds }, tx);
     if (majorNames?.length) {
       data.majorIds = mergeIds(data.majorIds ?? current.majors.map((m) => m.id), await resolveMajorNames(tx, majorNames, user));
     }
+    // Revisi HRD tidak lewat submit lagi, jadi syarat pengajuan diperiksa di sini. Draft Divisi boleh belum lengkap.
+    const merged = { ...current, ...data };
+    if (byHrd) checkComplete({ ...merged, majors: data.majorIds ?? current.majors }, 'Isian ini wajib ada. Lengkapi sebelum revisi disimpan.');
+    checkDates(merged, { requireFuture: byHrd });
     const after = await repository.update(id, data, tx);
     if (byHrd) {
       const [before, now] = [editFields(current), editFields(after)];
@@ -282,15 +301,10 @@ export async function remove(id, user) {
 
 export async function submit(id, user) {
   const updated = await prisma.$transaction(async (tx) => {
+    await lockRequest(tx, id);
     const current = await getScoped(id, user, tx);
     assertTransition(current.status, 'diajukan', actorKind(user));
-    const missing = [];
-    if (!current.periodeMulai) missing.push({ field: 'periodeMulai', message: 'Isi tanggal mulai.' });
-    if (!current.periodeSelesai) missing.push({ field: 'periodeSelesai', message: 'Isi tanggal selesai.' });
-    if (!current.alasan) missing.push({ field: 'alasan', message: 'Tulis alasan kebutuhan.' });
-    // Tugas dan yang akan dipelajari tidak lagi diisi dan tidak wajib (permintaan pengguna 2026-11-17).
-    if (!current.majors.length) missing.push({ field: 'majorIds', message: 'Pilih minimal satu jurusan.' });
-    if (missing.length) throw new AppError('Pengajuan belum lengkap. Lengkapi isian berikut sebelum diajukan.', 400, 'REQUEST_INCOMPLETE', missing);
+    checkComplete(current, 'Pengajuan belum lengkap. Lengkapi isian berikut sebelum diajukan.');
     checkDates(current, { requireFuture: true });
 
     const nomor = current.nomor ?? await nextDocumentNumber(tx, 'REQ');
@@ -321,8 +335,10 @@ const reviewNotice = {
 export async function review(id, { keputusan, catatan, jumlah }, user) {
   if (keputusan === 'ditolak' && !catatan) throw invalid([{ field: 'catatan', message: 'Tulis alasan penolakan.' }]);
   const updated = await prisma.$transaction(async (tx) => {
+    await lockRequest(tx, id);
     const current = await getScoped(id, user, tx);
     assertTransition(current.status, keputusan, actorKind(user));
+    if (keputusan === 'disetujui') checkComplete(current, 'Pengajuan belum lengkap. Revisi isian berikut sebelum disetujui.');
     if (keputusan === 'disetujui' && jumlah > current.jumlah) {
       throw invalid([{ field: 'jumlah', message: `Jumlah yang disahkan paling banyak ${current.jumlah} peserta, sesuai usulan Divisi.` }]);
     }
@@ -362,7 +378,7 @@ export async function publish(id, { batasPendaftaran, persyaratan }, user) {
 // penerimaan supaya tidak bertabrakan dengan penerimaan peserta terakhir.
 export async function close(id, { alasan }, user) {
   await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM placement_requests WHERE id = ${id} FOR UPDATE`;
+    await lockRequest(tx, id);
     const current = await getScoped(id, user, tx);
     assertTransition(current.status, 'terpenuhi', actorKind(user));
     const { count } = await repository.updateStatusIf(id, 'dibuka', { status: 'terpenuhi', closedBy: user.id, closedAt: new Date(), closeReason: alasan }, tx);

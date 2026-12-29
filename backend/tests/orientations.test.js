@@ -4,7 +4,7 @@ import { prisma } from '../src/config/prisma.js';
 import { enqueue, processOutbox } from '../src/modules/notifications/notifications.service.js';
 import { parseCsv, toCsv } from '../src/utils/csv.js';
 import { addDays, today } from '../src/utils/dates.js';
-import { TTD, api, auth, createFile, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
+import { BROKEN_TTD, TTD, api, auth, createFile, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 const d = (s) => new Date(`${s}T00:00:00Z`);
@@ -272,7 +272,12 @@ describe('tanda tangan surat pernyataan di pembekalan', () => {
     await attend(ctx, session.id, [{ participantId: p.id, kehadiran: 'hadir' }]);
     expect((await api().post(url).set(auth(ctx.hrd.token)).send({})).status).toBe(400);
     const notPng = await api().post(url).set(auth(ctx.hrd.token)).send({ tandaTangan: `data:image/png;base64,${Buffer.from('bukan gambar').toString('base64')}` });
-    expect(notPng.body.error.details[0]).toEqual({ field: 'tandaTangan', message: 'Tanda tangan harus berupa gambar PNG.' });
+    expect(notPng.body.error.details[0]).toEqual({ field: 'tandaTangan', message: 'Gambar tanda tangan tidak bisa dibaca. Hapus lalu tanda tangani lagi.' });
+    // PNG dengan isi rusak dulu menghentikan proses backend (2026-12-28).
+    const broken = await api().post(url).set(auth(ctx.hrd.token)).send({ tandaTangan: BROKEN_TTD });
+    expect(broken.status).toBe(400);
+    expect(broken.body.error.details[0].field).toBe('tandaTangan');
+    expect(await prisma.participantDocument.count({ where: { participantId: p.id, type: 'surat_pernyataan' } })).toBe(0);
 
     const signed = await api().post(url).set(auth(ctx.hrd.token)).send({ tandaTangan: TTD });
     expect(signed.status).toBe(200);

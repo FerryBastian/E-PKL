@@ -135,6 +135,46 @@ describe('alur pengajuan sampai kuota dibuka', () => {
     expect(actions).toEqual(['create', 'submit', 'revisi_hrd', 'review', 'publish', 'fulfilled']);
   });
 
+  it('revisi HRD tidak boleh mengosongkan isian wajib atau memakai tanggal mulai yang sudah lewat (2026-12-28)', async () => {
+    const ctx = await setup();
+    const { id } = (await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx))).body.data;
+    await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));
+    const revise = (body) => api().patch(`/api/v1/requests/${id}`).set(auth(ctx.hrd.token)).send(body);
+
+    const empty = await revise({ majorIds: [], periodeMulai: null, periodeSelesai: null, alasan: '' });
+    expect(empty.status).toBe(400);
+    expect(empty.body.error.code).toBe('REQUEST_INCOMPLETE');
+    expect(empty.body.error.details.map((d) => d.field)).toEqual(['periodeMulai', 'periodeSelesai', 'alasan', 'majorIds']);
+    const past = await revise({ periodeMulai: addDays(T, -1) });
+    expect(past.status).toBe(400);
+    expect(past.body.error.details[0].field).toBe('periodeMulai');
+    expect(await prisma.placementRequestMajor.count({ where: { requestId: id } })).toBe(1);
+    // Jurusan yang diketik ikut dihitung sebagai jurusan yang dipilih.
+    expect((await revise({ majorIds: [], majorNames: ['Teknik Las'] })).status).toBe(200);
+
+    // Pengajuan yang terlanjur kosong sebelum pemeriksaan ini ada tidak bisa disetujui, tetapi tetap bisa ditolak.
+    await prisma.placementRequestMajor.deleteMany({ where: { requestId: id } });
+    const approve = await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'disetujui' });
+    expect(approve.status).toBe(400);
+    expect(approve.body.error.code).toBe('REQUEST_INCOMPLETE');
+    expect((await api().post(`/api/v1/requests/${id}/review`).set(auth(ctx.hrd.token)).send({ keputusan: 'ditolak', catatan: 'Tidak jadi.' })).status).toBe(200);
+  });
+
+  it('revisi yang tiba saat pengajuan sedang disetujui menunggu lalu ditolak (2026-12-28)', async () => {
+    const ctx = await setup();
+    const { id } = (await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx))).body.data;
+    await api().post(`/api/v1/requests/${id}/submit`).set(auth(ctx.divisi.token));
+    let pending;
+    await prisma.$transaction(async (tx) => {
+      await tx.placementRequest.update({ where: { id }, data: { status: 'disetujui' } });
+      pending = api().patch(`/api/v1/requests/${id}`).set(auth(ctx.hrd.token)).send({ jumlah: 9 }).then((res) => res);
+      // Beri waktu supaya revisi sampai ke pemeriksaan status selagi persetujuan belum disimpan.
+      await new Promise((resolve) => { setTimeout(resolve, 700); });
+    });
+    expect((await pending).status).toBe(409);
+    expect(await prisma.placementRequest.findUnique({ where: { id } })).toMatchObject({ status: 'disetujui', jumlah: 3 });
+  });
+
   it('menolak transisi tidak sah dengan 409 dan alasan wajib saat ditolak', async () => {
     const ctx = await setup();
     const { body } = await api().post('/api/v1/requests').set(auth(ctx.divisi.token)).send(complete(ctx));

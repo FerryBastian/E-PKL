@@ -19,7 +19,7 @@ export const findWorkshops = (where, page) => prisma.$transaction([
   prisma.workshop.findMany({ where, ...page, include: { division: { select: { id: true, name: true } } } }),
   prisma.workshop.count({ where }),
 ]);
-export const findWorkshopById = (id) => prisma.workshop.findUnique({ where: { id } });
+export const findWorkshopById = (id, db = prisma) => db.workshop.findUnique({ where: { id } });
 export const findWorkshopByName = (divisionId, name) => prisma.workshop.findFirst({
   where: { divisionId, name: { equals: name, mode: 'insensitive' } },
 });

@@ -2,6 +2,7 @@ import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/app-error.js';
 import { fromDateString, today } from '../../utils/dates.js';
 import { pageMeta } from '../../utils/pagination.js';
+import { cleanSignaturePng } from '../../utils/signature-image.js';
 import * as audit from '../audit/audit.service.js';
 import * as dbis from '../dbis/dbis.service.js';
 import * as notifications from '../notifications/notifications.service.js';
@@ -187,10 +188,9 @@ export async function statementPdf(sessionId, participantId) {
   return statementPreviewPdf(participantId);
 }
 
-const PNG = '89504e470d0a1a0a';
 export async function signStatement(sessionId, participantId, { tandaTangan }, user) {
-  const signature = Buffer.from(tandaTangan.split(',')[1], 'base64');
-  if (signature.subarray(0, 8).toString('hex') !== PNG) throw invalid([{ field: 'tandaTangan', message: 'Tanda tangan harus berupa gambar PNG.' }]);
+  const signature = cleanSignaturePng(Buffer.from(tandaTangan.split(',')[1], 'base64'));
+  if (!signature) throw invalid([{ field: 'tandaTangan', message: 'Gambar tanda tangan tidak bisa dibaca. Hapus lalu tanda tangani lagi.' }]);
   await prisma.$transaction(async (tx) => {
     const attendee = await attendeeOr404(sessionId, participantId, tx);
     if (attendee.kehadiran !== 'hadir') throw new AppError('Catat peserta hadir dulu sebelum menandatangani surat pernyataan.', 409, 'INVALID_STATE');

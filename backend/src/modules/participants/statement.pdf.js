@@ -137,11 +137,9 @@ export function renderStatementPdf({ company, peserta, tanggal = null, tandaTang
     y += 18;
     doc.text(STATEMENT_TEXT.penanda, left + col, y, { width: col, align: 'center' });
     if (tandaTangan) {
-      try {
-        doc.image(tandaTangan, left + col + col / 2 - 75, y + 16, { fit: [150, 52], align: 'center', valign: 'center' });
-      } catch {
-        // Gambar rusak tidak menggagalkan surat; tempatnya dibiarkan kosong.
-      }
+      // Gambar sudah dipastikan utuh oleh cleanSignaturePng. Bila tetap gagal, surat batal dibuat supaya tidak ada surat
+      // terverifikasi tanpa tanda tangan.
+      doc.image(tandaTangan, left + col + col / 2 - 75, y + 16, { fit: [150, 52], align: 'center', valign: 'center' });
     }
     y += 74;
     font(doc).text(`(  ${peserta.nama}  )`, left + col, y, { width: col, align: 'center' });

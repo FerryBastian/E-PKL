@@ -82,3 +82,5 @@ export async function createMou(schoolId, { status = 'aktif', tanggalMulai, tang
 
 // Tanda tangan contoh untuk mengirim nilai akhir (wajib sejak 2026-11-20): PNG 1x1 sebagai data URL.
 export const TTD = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+// PNG RGBA 10x10 dengan kepala yang sah tetapi isi yang bukan data zlib.
+export const BROKEN_TTD = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAD0lEQVRidWthbiBkYXRhIHpsaWL45DLuAAAAAElFTkSuQmCC';

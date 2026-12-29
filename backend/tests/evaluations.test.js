@@ -7,7 +7,7 @@ import { access } from 'node:fs/promises';
 import path from 'node:path';
 import { addDays, today } from '../src/utils/dates.js';
 import { hashToken } from '../src/utils/tokens.js';
-import { TTD, api, auth, createFile, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
+import { BROKEN_TTD, TTD, api, auth, createFile, createSchool, createUser, inboxOf, loginAs, resetDb } from './helpers.js';
 
 const T = today();
 const d = (s) => new Date(`${s}T00:00:00Z`);
@@ -521,6 +521,10 @@ describe('tanda tangan penanggung jawab saat mengirim nilai', () => {
     const notPng = await send({ tandaTangan: `data:image/png;base64,${Buffer.from('%PDF-1.4 bukan gambar').toString('base64')}` });
     expect(notPng.status).toBe(400);
     expect(notPng.body.error.details[0].field).toBe('tandaTangan');
+    const broken = await send({ tandaTangan: BROKEN_TTD });
+    expect(broken.status).toBe(400);
+    expect(broken.body.error.details[0].field).toBe('tandaTangan');
+    expect(await prisma.file.count({ where: { category: 'tanda_tangan_nilai' } })).toBe(0);
     expect(await prisma.participantEvaluation.count()).toBe(0);
 
     const first = await send();

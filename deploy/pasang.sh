@@ -6,6 +6,8 @@ trap 'echo "GAGAL di baris $LINENO. Aplikasi lain di server tidak diubah."' ERR
 [ "$(id -u)" = 0 ] || { echo "Jalankan dengan sudo."; exit 1; }
 
 SRC=$(cd "$(dirname "$0")" && pwd)
+# Kunci enkripsi dan dump dihapus di setiap akhir, juga saat gagal atau dihentikan. Untuk mencoba lagi, unggah ulang keduanya.
+trap 'rm -f "$SRC/kunci-enkripsi" "$SRC/db.dump"' EXIT
 ROOT=/www/wwwroot/diip
 DOMAIN=diip.dtech-engineering.com
 VHOSTS=/www/server/panel/vhost/nginx
@@ -22,6 +24,23 @@ if grep -rlF "$DOMAIN" "$VHOSTS"; then echo "Situs $DOMAIN sudah ada di aaPanel 
 [ -z "$(ss -ltnH 'sport = :3010')" ] || { echo "Port 3010 sudah dipakai. Dihentikan."; exit 1; }
 [ -z "$(pg psql -tAc "SELECT 1 FROM pg_database WHERE datname='diip' UNION SELECT 1 FROM pg_roles WHERE rolname='diip'")" ] \
   || { echo "Database atau pengguna database diip sudah ada. Dihentikan."; exit 1; }
+
+# Akun contoh memakai alamat .test dan kata sandinya diketahui banyak orang. Daftarnya dibaca langsung dari dump, sebelum
+# ada yang dipasang. Bila tabel users tidak terbaca, pemasangan juga berhenti.
+SAMPLE=$(pg_restore --data-only --table=users --file=- "$SRC/db.dump" | awk -F '\t' '
+  /^COPY [^ ]*users \(/ {
+    found = 1; rows = 1; list = $0; sub(/^[^(]*\(/, "", list); sub(/\).*/, "", list)
+    n = split(list, col, /, */); for (i = 1; i <= n; i++) { gsub(/"/, "", col[i]); at[col[i]] = i }
+    if (!at["email"] || !at["is_active"]) exit 3
+    next
+  }
+  rows && $0 == "\\." { rows = 0 }
+  rows && tolower($at["email"]) ~ /\.test$/ && $at["is_active"] == "t" { print "  " $at["email"] }
+  END { if (!found) exit 3 }')
+if [ -n "$SAMPLE" ]; then
+  echo "Akun contoh ini masih aktif:"; echo "$SAMPLE"
+  echo "Nonaktifkan di database asal, buat dump baru, lalu jalankan lagi. Dihentikan."; exit 1
+fi
 
 echo "== Berkas aplikasi"
 id diip >/dev/null 2>&1 || useradd --system --user-group --home-dir "$ROOT" --no-create-home --shell /usr/sbin/nologin diip
@@ -95,5 +114,4 @@ install -m 644 "$SRC/nginx-diip.conf" "$VHOST"
 if ! nginx -t; then rm -f "$VHOST"; echo "Konfigurasi nginx ditolak dan sudah dicabut."; exit 1; fi
 systemctl reload nginx
 
-rm -f "$SRC/kunci-enkripsi" "$SRC/db.dump"
 echo "SELESAI: https://$DOMAIN"

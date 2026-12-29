@@ -6,6 +6,7 @@ import { AppError } from '../../utils/app-error.js';
 import { addDays, fromDateString, toDateString, today } from '../../utils/dates.js';
 import { pageMeta, toPrismaPage } from '../../utils/pagination.js';
 import { gradeOf, predicateOf } from '../../utils/predicate.js';
+import { cleanSignaturePng } from '../../utils/signature-image.js';
 import { generateToken, hashToken } from '../../utils/tokens.js';
 import { inUnit, unitPicsWhere, unitWhere } from '../../utils/unit-scope.js';
 import * as audit from '../audit/audit.service.js';
@@ -264,16 +265,17 @@ export async function submit(participantId, body, user) {
   }
   const aspek = expected.map((a) => ({ ...a, nilai: given.get(key(a)) }));
   const nilaiAkhir = finalScore(aspek);
-  // Tanda tangan disimpan sebagai berkas sebelum transaksi, seperti unggahan lain; jenisnya dipastikan PNG dari isinya.
+  // Tanda tangan disimpan sebagai berkas sebelum transaksi, seperti unggahan lain, setelah isinya dipastikan PNG yang utuh.
+  const png = cleanSignaturePng(Buffer.from(body.tandaTangan.split(',')[1], 'base64'));
+  if (!png) throw invalid([{ field: 'tandaTangan', message: 'Gambar tanda tangan tidak bisa dibaca. Hapus lalu tanda tangani lagi.' }]);
   let signature;
   try {
     signature = await files.store({
-      buffer: Buffer.from(body.tandaTangan.split(',')[1], 'base64'), originalName: `tanda-tangan-${item.kodePeserta}.png`, category: 'tanda_tangan_nilai', uploadedBy: user.id,
+      buffer: png, originalName: `tanda-tangan-${item.kodePeserta}.png`, category: 'tanda_tangan_nilai', uploadedBy: user.id,
     });
   } catch (error) {
     throw invalid([{ field: 'tandaTangan', message: error instanceof AppError ? error.message : 'Tanda tangan tidak bisa disimpan. Coba lagi.' }]);
   }
-  if (signature.mime !== 'image/png') throw invalid([{ field: 'tandaTangan', message: 'Tanda tangan harus berupa gambar PNG.' }]);
   return prisma.$transaction(async (tx) => {
     const data = {
       aspek, nilaiAkhir, catatan: body.catatan ?? null, status: 'menunggu_verifikasi', evaluatedBy: user.id, evaluatedAt: new Date(), reviewNote: null,
@@ -389,7 +391,8 @@ async function certificateInput(item, db, { nomor, date }) {
     kepribadian: scoreTable(item.evaluation.aspek, 'kepribadian', predicates),
     penanggungJawab: item.evaluation.evaluator?.name ?? null,
     // Tanda tangan Divisi saat mengirim nilai (2026-11-20); nilai lama tanpa tanda tangan dicetak tanpa gambar.
-    tandaTanganPenanggungJawab: await readImage(item.evaluation.signatureFileId),
+    // Diperiksa lagi karena tanda tangan yang tersimpan sebelum 2026-12-28 belum diperiksa isinya.
+    tandaTanganPenanggungJawab: cleanSignaturePng(await readImage(item.evaluation.signatureFileId)),
   };
 }
 
