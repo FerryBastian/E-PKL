@@ -28,6 +28,21 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2026-12-29: Rilis b8cd306 ke produksi
+
+**Ruang lingkup:** infra, docs
+
+**Alasan:** permintaan pengguna: perubahan sampai commit b8cd306 dipasang di diip.dtech-engineering.com.
+
+**Perubahan:**
+
+- Di server: `deploy/perbarui.sh` dijalankan pengguna dengan sudo. Versi aktif `releases/20261229041307`, versi sebelumnya `releases/20261228091733`. Cadangan database dan konfigurasi nginx lama ada di `/www/wwwroot/diip/cadangan` (hanya bisa dibuka root).
+- Konfigurasi nginx baru aktif: `http` dialihkan ke `https`.
+
+**Verifikasi:** `/api/v1/health` lewat domain menjawab status dan database `ok`. Berkas backend dan frontend di server sama dengan paket. Beranda dan halaman masuk termuat di browser tanpa galat, API tanpa sesi ditolak (401), dan log service tanpa error sejak dinyalakan. E-Proc, Survei Konsumen, nginx, dan PostgreSQL tetap aktif. Halaman setelah masuk belum dicek di produksi.
+
+**Catatan:** untuk kembali ke versi sebelumnya, sebagai root: `ln -sfn /www/wwwroot/diip/releases/20261228091733 /www/wwwroot/diip/current && systemctl restart diip`.
+
 ## 2026-12-29: Skrip pembaruan server
 
 **Ruang lingkup:** infra, docs
