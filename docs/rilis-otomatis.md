@@ -15,6 +15,7 @@ Commit harus sudah ada di GitHub. Test, lint, dan build tetap dijalankan di komp
 ## Yang perlu diketahui
 
 - **Siapa pun yang bisa push ke `produksi` bisa merilis ke produksi.** Saat ini itu berarti semua kolaborator repo `FerryBastian/E-PKL`. Kode backend dari cabang itu berjalan di server sebagai pengguna `diip` dan bisa membaca database DIIP.
+- Server tidak memeriksa tanda tangan commit. Untuk mempersempit siapa yang bisa merilis, pemilik repo bisa membatasi push ke `produksi` lewat branch ruleset GitHub.
 - **Build frontend berjalan di server**, sebagai pengguna `diip-bangun` tanpa hak. `npm ci` mengunduh dependency dari registry npm.
 - **Rilis yang mengubah migration, `schema.prisma`, atau `backend/package.json` ditolak** dan dikerjakan manual.
 - Dependency backend yang hanya berubah di `package-lock.json` tidak ikut terpasang, karena `node_modules` disalin dari versi lama (sama seperti rilis manual).

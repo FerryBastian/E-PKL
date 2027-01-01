@@ -42,8 +42,10 @@ chown -R "$BANGUN:" "$B" || gagal "build"
 bangun() { (cd "$B" && timeout 15m runuser -u "$BANGUN" -- env -i HOME="$B" PATH="$NODE_BIN:$PATH" npm "$@") 9>&-; }
 bangun ci --workspace frontend --no-audit --no-fund && bangun run build --workspace frontend
 HASIL=$?
-# Proses yang tertinggal dari build bisa menukar berkas saat root menyalinnya.
+# Folder diambil alih dulu: proses build yang muncul lagi tidak boleh menukar berkas saat root menyalinnya.
+chown root: "$B" && chmod 700 "$B" || gagal "build"
 pkill -KILL -u "$BANGUN"
+chown -R root: "$B" || gagal "build"
 [ "$HASIL" = 0 ] || gagal "build"
 [ ! -L "$B/frontend" ] && [ ! -L "$B/frontend/dist" ] && [ -f "$B/frontend/dist/index.html" ] || gagal "build"
 

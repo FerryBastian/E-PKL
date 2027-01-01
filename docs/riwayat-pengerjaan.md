@@ -28,6 +28,20 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2027-01-01: Pengamanan folder build rilis otomatis
+
+**Ruang lingkup:** infra, docs
+
+**Alasan:** temuan tinjauan keamanan: folder build masih milik pengguna `diip-bangun` saat root menyalinnya, jadi proses yang muncul lagi bisa menukar berkas.
+
+**Perubahan:**
+
+- `deploy/autorilis.sh`: folder build diambil alih root setelah build, sebelum diperiksa dan disalin.
+- `deploy/uji-autorilis.sh`: uji urutan pengambilalihan.
+- `docs/rilis-otomatis.md`: server tidak memeriksa tanda tangan commit; saran branch ruleset.
+
+**Verifikasi:** test baru gagal dulu, lalu `uji-autorilis.sh` 12 lulus di Git Bash (hak berkas memakai `chown` tiruan, jadi belum diuji di Linux).
+
 ## 2027-01-01: Skrip rilis otomatis
 
 **Ruang lingkup:** infra, docs

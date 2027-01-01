@@ -8,8 +8,8 @@ mkdir -p "$TMP/bin"
 tiruan() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$TMP/bin/$1"; chmod +x "$TMP/bin/$1"; }
 tiruan id 'echo 0'
 tiruan flock 'exit 0'
-tiruan chown 'exit 0'
-tiruan pkill 'exit 0'
+tiruan chown "echo chown \"\$*\" >> $TMP/hak.log"
+tiruan pkill "echo pkill >> $TMP/hak.log"
 tiruan useradd 'exit 0'
 tiruan systemctl 'exit 0'
 tiruan runuser 'shift 3; exec "$@"'
@@ -60,6 +60,10 @@ if [ "$KODE" = 0 ] && status | grep -q "\"commit\":\"$REV\",\"keadaan\":\"BERHAS
   && [ "$(cat $P/nginx-diip.conf)" = "nginx baru" ]; then lulus "commit baru dirilis dengan paket lengkap"
 else gagal "commit baru (kode $KODE, status $(status))"; cat "$D"/log/*.log || true; fi
 [ -z "$(ls -d "$D"/bangun.* "$D"/paket.* 2>/dev/null)" ] && lulus "folder sementara dibersihkan" || gagal "folder sementara tertinggal"
+
+# Folder build diambil alih root, baru prosesnya dimatikan, sebelum isinya diperiksa dan disalin.
+URUT=$(sed -e 's#^chown -R diip-bangun:.*#beri#' -e 's#^chown -R root:.*#ambil-isi#' -e 's#^chown root:.*#ambil-folder#' "$TMP/hak.log" | tr '\n' ' ')
+[ "$URUT" = "beri ambil-folder pkill ambil-isi " ] && lulus "folder build diambil alih sebelum disalin" || gagal "urutan hak folder build: $URUT"
 
 jalankan
 [ "$KODE" = 0 ] && [ "$(kali)" = 1 ] && lulus "commit yang sama tidak dirilis ulang" || gagal "commit sama dirilis ulang"
