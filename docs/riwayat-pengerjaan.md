@@ -28,6 +28,20 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2027-01-02: Rilis otomatis dipasang di server produksi
+
+**Ruang lingkup:** infra, docs
+
+**Alasan:** pengguna meminta rilis otomatis dipasang supaya rilis berikutnya tidak perlu sandi sudo.
+
+**Perubahan:**
+
+- Server: `deploy/pasang-autorilis.sh` dari commit `e0b2796` dijalankan dengan sudo (sandi diketik pengguna). Terpasang pengguna `diip-bangun`, folder `/www/diip-autorilis`, cron `/etc/cron.d/diip-autorilis`, dan konfigurasi nginx dengan `/autorilis.json`.
+
+**Verifikasi:** keluaran pemasang `nginx -t` berhasil dan `SELESAI.`; syslog mencatat cron menjalankan `autorilis.sh`; halaman utama 200; layanan `cron`, `diip`, dan `nginx` aktif; versi aplikasi tetap `releases/20270101145833`.
+
+**Catatan:** cabang `produksi` belum ada, jadi belum ada rilis dan `/autorilis.json` masih 404. Build di server baru teruji pada rilis otomatis pertama.
+
 ## 2027-01-01: Pengamanan folder build rilis otomatis
 
 **Ruang lingkup:** infra, docs
