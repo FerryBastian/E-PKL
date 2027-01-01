@@ -28,6 +28,22 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2027-01-01: Ikon mata kata sandi di semua lebar layar
+
+**Ruang lingkup:** frontend | docs
+
+**Alasan:** permintaan pengguna: kolom kata sandi di halaman masuk diberi ikon mata untuk melihat isinya. Tombolnya sudah ada, tetapi disembunyikan di layar 768px ke atas.
+
+**Perubahan:**
+
+- `frontend/src/components/PasswordInput.vue`: tombol mata tampil di semua lebar layar (juga di halaman Atur ulang kata sandi karena komponennya sama), diberi warna hover, dan ikon mata bawaan Edge disembunyikan.
+- `frontend/src/components/PasswordInput.test.js`: satu test baru.
+- `docs/DESIGN.md`: aturan tombol mata diperbarui.
+
+**Verifikasi:** test baru gagal dulu lalu lulus; test `PasswordInput` dan `views/public`: 26 lulus; `eslint` pada dua file yang diubah bersih; `vite build` berhasil. Uji browser `/masuk` di 1280px (mode gelap) dan 375px (mode terang): ikon tampil, klik menampilkan isi, tombol Spasi menyembunyikannya lagi, ukuran tombol 44px.
+
+**Catatan:** belum dicoba di Edge. Backend tidak dijalankan saat uji browser, jadi proses masuk tidak diuji.
+
 ## 2026-12-29: Rilis b8cd306 ke produksi
 
 **Ruang lingkup:** infra, docs

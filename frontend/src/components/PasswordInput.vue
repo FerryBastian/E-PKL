@@ -5,7 +5,7 @@ import ViewOff from '@carbon/icons/es/view--off/20';
 import AppIcon from './AppIcon';
 import TextInput from './TextInput.vue';
 
-// Isian kata sandi. Di HP salah ketik sulit terlihat, jadi tersedia tombol untuk menampilkan isinya.
+// Isian kata sandi dengan tombol mata. Ikon mata bawaan Edge disembunyikan supaya tidak dobel.
 defineProps({
   id: { type: String, required: true },
   autocomplete: { type: String, required: true },
@@ -25,11 +25,11 @@ const shown = ref(false);
       :autocomplete="autocomplete"
       :invalid="invalid"
       :described-by="describedBy"
-      class="max-md:pr-11"
+      class="pr-11 [&::-ms-reveal]:hidden"
     />
     <button
       type="button"
-      class="absolute right-0 top-0 inline-flex size-11 items-center justify-center rounded-md text-teks-lembut md:hidden"
+      class="absolute right-0 top-0 inline-flex size-11 items-center justify-center rounded-md text-teks-lembut transition-colors duration-150 hover:text-teks"
       :aria-label="shown ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'"
       :aria-pressed="shown ? 'true' : 'false'"
       @click="shown = !shown"

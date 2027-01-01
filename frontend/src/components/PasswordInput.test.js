@@ -11,6 +11,13 @@ describe('PasswordInput', () => {
     expect(input.attributes('autocomplete')).toBe('current-password');
   });
 
+  it('tombol mata tampil di semua lebar layar, tanpa ikon ganda bawaan Edge', () => {
+    const wrapper = render();
+    expect(wrapper.find('button').classes().join(' ')).not.toMatch(/hidden/);
+    expect(wrapper.find('input').classes()).toContain('pr-11');
+    expect(wrapper.find('input').classes()).toContain('[&::-ms-reveal]:hidden');
+  });
+
   it('tombol menampilkan dan menyembunyikan isinya tanpa mengirim formulir', async () => {
     const wrapper = render();
     const button = wrapper.find('button');
