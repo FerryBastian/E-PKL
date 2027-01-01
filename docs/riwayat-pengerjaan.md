@@ -28,6 +28,20 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2027-01-01: Rilis f1a3349 ke produksi
+
+**Ruang lingkup:** infra, docs
+
+**Alasan:** permintaan pengguna: ikon mata kata sandi dipasang di diip.dtech-engineering.com.
+
+**Perubahan:**
+
+- Di server: `deploy/perbarui.sh` dijalankan dari komputer pengembang, kata sandi sudo diketik pengguna. Versi aktif `releases/20270101145833`, versi sebelumnya `releases/20261229041307`. Cadangan database `/www/wwwroot/diip/cadangan/diip-20270101145833.dump`. Konfigurasi nginx sudah sesuai dan tidak diubah.
+
+**Verifikasi:** sebelum rilis, 619 test frontend lulus, lint dan build lulus. Sesudah rilis, `/api/v1/health` lewat domain menjawab status dan database `ok`, berkas frontend di server sama dengan paket, service `diip` dan `nginx` aktif, dan log 10 menit terakhir tanpa error. Di halaman masuk produksi pada lebar 1024px tombol mata tampil dan menampilkan isi kolom, tanpa error console. Proses masuk dan halaman setelah masuk tidak dicek.
+
+**Catatan:** dari luar kantor pakai `C:\Windows\System32\OpenSSH\ssh.exe` dengan alias `eproc-prod-via-vps` (`eproc-prod-luar` ditolak saat rilis ini; `ssh` Git Bash tidak bisa memakai kunci di ssh-agent). Untuk kembali ke versi lama, sebagai root: `ln -sfn /www/wwwroot/diip/releases/20261229041307 /www/wwwroot/diip/current && systemctl restart diip`.
+
 ## 2027-01-01: Ikon mata kata sandi di semua lebar layar
 
 **Ruang lingkup:** frontend | docs
