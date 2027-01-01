@@ -28,6 +28,25 @@ Bagian Catatan opsional. Bagian lainnya wajib diisi.
 
 ---
 
+## 2027-01-01: Skrip rilis otomatis
+
+**Ruang lingkup:** infra, docs
+
+**Alasan:** permintaan pengguna: DIIP bisa dirilis dari luar kantor tanpa mengetik sandi sudo, seperti E-Proc.
+
+**Perubahan:**
+
+- `deploy/autorilis.sh`: dijalankan cron root tiap 2 menit; bila cabang `produksi` berubah, membangun frontend sebagai pengguna `diip-bangun`, menyusun paket, lalu menjalankan `perbarui.sh` yang terpasang. Commit gagal tidak dicoba ulang. Status ditulis ke `autorilis.json`.
+- `deploy/pasang-autorilis.sh`: pemasang sekali jalan (pengguna build, folder, cron, nginx). Repo publik, jadi tanpa deploy key.
+- `deploy/rilis-jauh.mjs`: pemicu dari komputer pengembang; menolak rilis bermigration atau berdependency backend baru, dan tidak memaksa push tanpa `--paksa`.
+- `deploy/uji-autorilis.sh`, `deploy/uji-rilis-jauh.sh`: uji kedua skrip.
+- `deploy/nginx-diip.conf`: lokasi `/autorilis.json`.
+- `docs/rilis-otomatis.md`: cara pakai dan langkah pemasangan.
+
+**Verifikasi:** `uji-autorilis.sh` 11 lulus, `uji-rilis-jauh.sh` 9 lulus, `uji-perbarui.sh` 6 lulus (semua di Git Bash; kasus tautan simbolik hanya berjalan di Linux, jadi belum diuji). `npm ci --workspace frontend` dan `vite build` dari salinan bersih repo berhasil di Windows. Belum dipasang atau dijalankan di server.
+
+**Catatan:** siapa pun yang bisa push ke `produksi` bisa merilis ke produksi. Langkah pemasangan ada di `docs/rilis-otomatis.md`.
+
 ## 2027-01-01: Rilis f1a3349 ke produksi
 
 **Ruang lingkup:** infra, docs
